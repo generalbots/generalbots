@@ -258,151 +258,192 @@ pub async fn handle_create_collection<S: ResearchState>(
 
     Html(html)
 }
+#[derive(Debug, diesel::QueryableByName)]
+#[diesel(check_for_backend(diesel::pg::Pg))]
+struct CollectionIdentityRow {
+    #[diesel(sql_type = diesel::sql_types::Uuid)]
+    id: uuid::Uuid,
+    #[diesel(sql_type = diesel::sql_types::Text)]
+    name: String,
+}
+
+#[derive(Debug, diesel::QueryableByName)]
+#[diesel(check_for_backend(diesel::pg::Pg))]
+struct SavedCollectionItemRow {
+    #[diesel(sql_type = diesel::sql_types::Uuid)]
+    id: uuid::Uuid,
+    #[diesel(sql_type = diesel::sql_types::Text)]
+    title: String,
+    #[diesel(sql_type = diesel::sql_types::Text)]
+    content: String,
+    #[diesel(sql_type = diesel::sql_types::Text)]
+    url: String,
+}
+
+struct CollectionContents {
+    id: uuid::Uuid,
+    name: String,
+    documents: Vec<KbDocumentRow>,
+    saved_items: Vec<SavedCollectionItemRow>,
+}
+
+enum CollectionReadFailure {
+    NotFound,
+    Storage(String),
+}
+
+fn collection_error_response(
+    status: StatusCode,
+    message_key: &str,
+    fallback: &str,
+) -> axum::response::Response {
+    let html = format!(
+        r#"<div class="collection-results collection-error" role="alert" aria-live="assertive" data-collection-read-error="true"><p data-i18n="{}">{}</p></div>"#,
+        html_escape(message_key),
+        html_escape(fallback)
+    );
+    (status, Html(html)).into_response()
+}
+
+fn render_saved_collection_item(item: &SavedCollectionItemRow) -> String {
+    let (answer, references) =
+        super::handle_export_citations::decode_saved_item_content(&item.content);
+    let mut html = format!(
+        "<article class=\"collection-saved-item\" data-saved-item-id=\"{}\"><h4 class=\"collection-saved-title\">{}</h4><div class=\"collection-saved-answer\">{}</div>",
+        html_escape(&item.id.to_string()),
+        html_escape(&item.title),
+        html_escape(&answer).replace('\n', "<br>")
+    );
+    if references.is_empty() && super::handle_export_citations::is_safe_reference_url(&item.url) {
+        html.push_str("<div class=\"collection-saved-answer\"><a href=\"");
+        html.push_str(&html_escape(&item.url));
+        html.push_str("\" target=\"_blank\" rel=\"noopener noreferrer\">");
+        html.push_str(&html_escape(&item.url));
+        html.push_str("</a></div>");
+    }
+    if !references.is_empty() {
+        html.push_str("<ul class=\"collection-saved-references\">");
+        for reference in &references {
+            let label = if reference.title.is_empty() { reference.url.as_str() } else { reference.title.as_str() };
+            let mut rendered = if super::handle_export_citations::is_safe_reference_url(&reference.url) {
+                format!(
+                    "<a href=\"{}\" target=\"_blank\" rel=\"noopener noreferrer\">{}</a>",
+                    html_escape(&reference.url),
+                    html_escape(label)
+                )
+            } else {
+                format!("<span>{}</span>", html_escape(label))
+            };
+            if !reference.snippet.is_empty() {
+                rendered.push_str(&format!("<p>{}</p>", html_escape(&reference.snippet)));
+            }
+            html.push_str(&format!("<li class=\"collection-saved-reference\">{rendered}</li>"));
+        }
+        html.push_str("</ul>");
+    }
+    html.push_str("</article>");
+    html
+}
+
 pub async fn handle_get_collection<S: ResearchState>(
     State(state): State<Arc<S>>,
     headers: axum::http::HeaderMap,
     Path(id): Path<String>,
-) -> impl IntoResponse {
+) -> axum::response::Response {
+    let Some(scope) = state.resolve_scope(&headers) else {
+        return collection_error_response(StatusCode::FORBIDDEN, "research-collection-not-found", "Collection not found.");
+    };
+    let collection_id = match uuid::Uuid::parse_str(id.trim()) {
+        Ok(value) => value,
+        Err(_) => return collection_error_response(StatusCode::BAD_REQUEST, "research-collection-not-found", "Collection not found."),
+    };
     let conn = state.db_pool().clone();
-    let scope = bot_scope_clause(&state.resolve_scope(&headers));
-
-    let documents = tokio::task::spawn_blocking(move || {
-        let mut db_conn = match conn.get() {
-            Ok(c) => c,
-            Err(e) => {
-                log::error!("DB connection error: {}", e);
-                return Vec::new();
-            }
+    let loaded = tokio::task::spawn_blocking(move || -> Result<CollectionContents, CollectionReadFailure> {
+        let mut db_conn = conn.get().map_err(|e| CollectionReadFailure::Storage(format!("DB connection error: {e}")))?;
+        let collection = diesel::sql_query("SELECT id, name FROM kb_collections WHERE id = $1 AND bot_id = $2")
+            .bind::<diesel::sql_types::Uuid, _>(collection_id)
+            .bind::<diesel::sql_types::Uuid, _>(scope.bot_id)
+            .get_result::<CollectionIdentityRow>(&mut db_conn)
+            .optional()
+            .map_err(|e| CollectionReadFailure::Storage(format!("Failed to load collection: {e}")))?;
+        let Some(collection) = collection else {
+            return Err(CollectionReadFailure::NotFound);
         };
-
-        let collection_id = match uuid::Uuid::parse_str(&id) {
-            Ok(u) => u.to_string(),
-            Err(_) => return Vec::new(),
-        };
-
-        diesel::sql_query(format!(
-            "SELECT id, file_path, collection_name, metadata FROM kb_documents WHERE collection_name = $1{} ORDER BY file_path ASC LIMIT 50",
-            scope
-        ))
-        .bind::<diesel::sql_types::Text, _>(&collection_id)
+        let documents = diesel::sql_query(
+            "SELECT id, file_path, collection_name, metadata FROM kb_documents
+             WHERE collection_name = $1 AND bot_id = $2
+             ORDER BY file_path ASC LIMIT 50",
+        )
+        .bind::<diesel::sql_types::Text, _>(&collection.name)
+        .bind::<diesel::sql_types::Uuid, _>(scope.bot_id)
         .load::<KbDocumentRow>(&mut db_conn)
-        .unwrap_or_else(|e| {
-            log::warn!("Failed to load collection documents: {e}");
-            Vec::new()
+        .map_err(|e| CollectionReadFailure::Storage(format!("Failed to load collection documents: {e}")))?;
+        let saved_items = diesel::sql_query(
+            "SELECT i.id, i.title, i.content, i.url
+             FROM research_collection_items i
+             WHERE i.bot_id = $1 AND i.collection_id = $2
+               AND NOT EXISTS (
+                   SELECT 1 FROM research_shares s
+                   WHERE s.id = i.id AND s.bot_id = i.bot_id
+               )
+             ORDER BY i.created_at ASC, i.id ASC",
+        )
+        .bind::<diesel::sql_types::Uuid, _>(scope.bot_id)
+        .bind::<diesel::sql_types::Uuid, _>(collection_id)
+        .load::<SavedCollectionItemRow>(&mut db_conn)
+        .map_err(|e| CollectionReadFailure::Storage(format!("Failed to load collection items: {e}")))?;
+        Ok(CollectionContents {
+            id: collection.id,
+            name: collection.name,
+            documents,
+            saved_items,
         })
     })
-    .await
-    .unwrap_or_else(|e| {
-        log::warn!("Collection documents task failed: {e}");
-        Vec::new()
-    });
+    .await;
 
-    let mut html = String::new();
-    html.push_str("<div class=\"collection-results\">");
-    html.push_str("<div class=\"results-header\">");
-    html.push_str("<h3>Collection Contents</h3>");
-    html.push_str("<span class=\"result-count\">");
-    html.push_str(&documents.len().to_string());
-    html.push_str(" documents</span>");
-    html.push_str("</div>");
-    html.push_str("<div class=\"results-list\">");
-
-    if documents.is_empty() {
-        html.push_str("<div class=\"empty-state\">");
-        html.push_str("<p>No documents in this collection</p>");
-        html.push_str("<p class=\"hint\">Add documents to build your knowledge base</p>");
-        html.push_str("</div>");
-    } else {
-        for doc in &documents {
-            html.push_str(&format_search_result(doc));
+    match loaded {
+        Ok(Ok(contents)) => {
+            let mut html = String::new();
+            html.push_str("<div class=\"collection-results\" data-collection-id=\"");
+            html.push_str(&html_escape(&contents.id.to_string()));
+            html.push_str("\" data-collection-name=\"");
+            html.push_str(&html_escape(&contents.name));
+            html.push_str("\"><div class=\"results-header\"><h3>Collection Contents</h3><span class=\"result-count\">");
+            html.push_str(&(contents.documents.len() + contents.saved_items.len()).to_string());
+            html.push_str(" documents</span></div><div class=\"results-list\">");
+            if contents.documents.is_empty() && contents.saved_items.is_empty() {
+                html.push_str("<div class=\"empty-state\"><p>No documents in this collection</p><p class=\"hint\">Add documents to build your knowledge base</p></div>");
+            } else {
+                for doc in &contents.documents {
+                    html.push_str(&format_search_result(doc));
+                }
+                for item in &contents.saved_items {
+                    html.push_str(&render_saved_collection_item(item));
+                }
+            }
+            html.push_str("</div></div>");
+            Html(html).into_response()
+        }
+        Ok(Err(CollectionReadFailure::NotFound)) => collection_error_response(StatusCode::NOT_FOUND, "research-collection-not-found", "Collection not found."),
+        Ok(Err(CollectionReadFailure::Storage(message))) => {
+            log::error!("{message}");
+            collection_error_response(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "research-collection-load-failed",
+                "Could not load this collection. Your current results are still shown.",
+            )
+        }
+        Err(e) => {
+            log::error!("Collection documents task failed: {e}");
+            collection_error_response(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "research-collection-load-failed",
+                "Could not load this collection. Your current results are still shown.",
+            )
         }
     }
-
-    html.push_str("</div>");
-    html.push_str("</div>");
-
-    Html(html)
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    const BOT_A: &str = "11111111-1111-4111-8111-111111111111";
-    const BOT_B: &str = "22222222-2222-4222-8222-222222222222";
-    const BRANCH_A: &str = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-    const BRANCH_B: &str = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
-
-    fn scope(bot: &str, branch: &str) -> ResearchScope {
-        ResearchScope {
-            bot_id: uuid::Uuid::parse_str(bot).unwrap(),
-            branch_id: uuid::Uuid::parse_str(branch).unwrap(),
-        }
-    }
-
-    #[test]
-    fn verified_matching_branch_is_authorized() {
-        let owner = scope(BOT_A, BRANCH_A);
-        let caller = uuid::Uuid::parse_str(BRANCH_A).unwrap();
-        assert_eq!(authorize_scope(owner, Some(caller)), Some(owner));
-    }
-
-    #[test]
-    fn mismatched_branch_is_denied() {
-        let owner = scope(BOT_A, BRANCH_A);
-        let other = uuid::Uuid::parse_str(BRANCH_B).unwrap();
-        assert_eq!(authorize_scope(owner, Some(other)), None);
-    }
-
-    #[test]
-    fn unverified_caller_is_denied() {
-        let owner = scope(BOT_A, BRANCH_A);
-        assert_eq!(authorize_scope(owner, None), None);
-    }
-
-    #[test]
-    fn unverified_caller_never_yields_an_unscoped_filter() {
-        let filter = bot_scope_clause(&None);
-        assert!(!filter.is_empty(), "an empty filter exposes every tenant");
-        assert!(
-            filter.contains("1 = 0"),
-            "denied filter must match no rows: {filter}"
-        );
-        assert!(!filter.contains("bot_id"), "no bot id to scope by: {filter}");
-    }
-
-    #[test]
-    fn verified_scope_filters_by_its_resolved_bot() {
-        let owner = scope(BOT_B, BRANCH_B);
-        let filter = bot_scope_clause(&Some(owner));
-        assert_eq!(filter, format!(" AND bot_id = '{BOT_B}'"));
-    }
-
-    #[test]
-    fn cross_tenant_bot_cannot_be_used_to_build_a_filter() {
-        let owner = scope(BOT_A, BRANCH_A);
-        let other_branch = uuid::Uuid::parse_str(BRANCH_B).unwrap();
-        let denied = authorize_scope(owner, Some(other_branch));
-        assert_eq!(bot_scope_clause(&denied), " AND 1 = 0");
-    }
-
-    #[test]
-    fn identical_friendly_names_never_share_a_collection_or_filter() {
-        let tenant_a = scope(BOT_A, BRANCH_A);
-        let tenant_b = scope(BOT_B, BRANCH_B);
-        let scope_a = KbTenantScope::new(tenant_a.bot_id, tenant_a.branch_id).unwrap();
-        let scope_b = KbTenantScope::new(tenant_b.bot_id, tenant_b.branch_id).unwrap();
-
-        let collection_a = scope_a.collection_name("hr");
-        let collection_b = scope_b.collection_name("hr");
-        assert_ne!(collection_a, collection_b, "tenant collections must not collide");
-        assert!(collection_a.contains(BOT_A) && collection_a.contains(BRANCH_A));
-        assert!(collection_b.contains(BOT_B) && collection_b.contains(BRANCH_B));
-        assert_ne!(scope_a.filter(), scope_b.filter());
-        assert_eq!(scope_a.filter()["must"][0]["match"]["value"], BOT_A);
-        assert_eq!(scope_b.filter()["must"][0]["match"]["value"], BOT_B);
-
-        let unverified = authorize_scope(tenant_a, Some(uuid::Uuid::parse_str(BRANCH_B).unwrap()));
-        assert!(unverified.is_none());
-    }
-}
+#[path = "bot_scope_clause_tests.rs"]
+mod tests;

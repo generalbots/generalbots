@@ -109,7 +109,9 @@ pub async fn handle_search<S: ResearchState>(
             html.push_str(&results.len().to_string());
             html.push_str(" sources</span>");
             html.push_str("</div>");
-            html.push_str("<div class=\"ai-answer\" id=\"answer-content\">");
+            html.push_str("<div class=\"result-card\" data-result-id=\"ai-answer\">");
+            html.push_str("<div class=\"result-answer\">");
+            html.push_str("<div class=\"ai-answer answer-content\" id=\"answer-content\">");
             html.push_str(&html_escape(&answer).replace('\n', "<br>"));
             html.push_str("</div>");
             if !results.is_empty() {
@@ -121,11 +123,14 @@ pub async fn handle_search<S: ResearchState>(
                 }
                 html.push_str("</div>");
             }
+            html.push_str("</div>");
             html.push_str("<div class=\"results-list\">");
             for doc in &results {
                 html.push_str(&format_search_result(doc));
             }
-            html.push_str("</div></div>");
+            html.push_str("</div>");
+            html.push_str("</div>");
+            html.push_str("</div>");
             html.push_str(&sources_oob(&results));
             return Html(html);
         }

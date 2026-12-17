@@ -124,12 +124,23 @@ behind `/suite/research/new`.
 
 ### Detail — `GET /api/ui/research/collections/:id`
 
-Returns the documents of one collection as HTML, `LIMIT 50`
-(`bot_scope_clause.rs:251-315`). **The link is broken:** the query compares
-`kb_documents.collection_name` with the *UUID string* of `kb_collections.id`
-(`:268-277`), while `collection_name` holds the friendly name (the sample data
-writes `"Product Docs"`, `botsampledata/src/db/seed_calendar.rs:87-98`). A
-clicked collection therefore renders the “No documents in this collection”
+Returns the documents and saved answers of one collection as HTML
+(`bot_scope_clause.rs`). The handler first loads `kb_collections` by `id` and
+the caller's `bot_id`; a missing or out-of-scope collection answers an explicit
+error fragment, never an empty collection. Knowledge-base documents are matched
+on `kb_documents.collection_name` with the collection's **name** (the friendly
+name the sample data writes, `botsampledata/src/db/seed_calendar.rs`), scoped to
+the caller's bot and ordered by `file_path`, `LIMIT 50`.
+
+Saved answers come from `research_collection_items` where `bot_id` matches the
+caller and `collection_id` matches the requested collection. Unassigned rows
+(`collection_id IS NULL`) and `research_shares` rows are excluded. Each saved
+answer is decoded from its stored content envelope (`answer` plus de-duplicated
+`references`) and rendered once with its references inside
+`article.collection-saved-item`. The fragment carries
+`data-collection-id`/`data-collection-name` so the suite can keep the
+destination through HTMX swaps. A database or storage failure answers
+`503` with a `data-collection-read-error` fragment instead of rendering the
 empty state.
 
 ## Search — `POST /api/ui/research/search`
@@ -193,12 +204,18 @@ parameter (`:95`), while the app sends `category`
 
 | Route | Body | Effect |
 |---|---|---|
-| `POST /collections/save` | JSON `{collection_id?, title?, content?, url?}` | inserts one `research_collection_items` row for the caller's bot; answers `{ok:true, saved:true}` or `{ok:false, error:"save_failed"\|"internal"\|"tenant_scope_unavailable"}` (`handle_export_citations.rs:141-199`) |
-| `POST /share` | JSON `{title?, url?, channel?}` | inserts one `research_shares` row; answers `{ok:true, share_url:"/suite/research?share=<uuid>"}` (`:200-256`) |
+| `POST /collections/save` | JSON `{collection_id, title?, content, url?, sources?}` | validates the caller scope, a collection UUID that belongs to the caller's bot, and a non-empty answer; inserts one `research_collection_items` row through `INSERT ... SELECT FROM kb_collections` so a missing/out-of-scope destination writes no orphan row; stores the answer and references in the content envelope; answers `{ok:true, saved:true, id, collection_id}` or `{ok:false, saved:false, error:"tenant_scope_unavailable"\|"collection_id_required"\|"content_required"\|"collection_not_found"\|"save_failed"\|"internal"}` (`handle_export_citations.rs`) |
+| `POST /share` | JSON `{title?, url?, channel?}` | inserts one `research_shares` row; answers `{ok:true, share_url:"/suite/research?share=<uuid>"}` (`share.rs`) |
 
-Neither route reads the saved item back — no listing route exists for
-`research_collection_items` or `research_shares`, and the app never renders
-`?share=`. The saved row exists only in the database.
+Saved answers are read back only from the owning collection detail
+(`GET /collections/:id`), which joins on the authorized `collection_id` and
+`bot_id`. Share records stay separate (`research_shares` + unassigned
+`research_collection_items.collection_id IS NULL`) and are never shown as
+collection contents. The suite captures the selected answer, its existing source
+references and the active destination when Save is clicked, disables the button
+while the request is pending, and acknowledges Saved only after the server
+confirms `{ok:true, saved:true}`. A missing destination or blank answer is refused
+before any request; failure leaves the selected answer in place.
 
 ## Web search — `POST /api/ui/research/web/search`
 
@@ -301,7 +318,7 @@ The following were documented before and do not exist in the code:
 | Claimed | Reality |
 |---|---|
 | Pagination, `sort`, `order` on collections | list query has no parameters |
-| Collection items with `type`, `summary`, `source`, `tags` | items live only as `research_collection_items` rows, written but never read |
+| Collection items with `type`, `summary`, `source`, `tags` | items live in `research_collection_items` with an answer/references content envelope, read only from collection detail |
 | `POST /search` returning JSON with `relevance_score` | form-encoded request, HTML answer, substring match |
 | Trending topics with `related_topics`, `collection_count` | counts of past queries only |
 | Prompt templates with `category`/`instruction` | collection names posted as searches |
@@ -316,12 +333,13 @@ The following were documented before and do not exist in the code:
 
 | Defect | Evidence |
 |---|---|
-| Collection detail matches `collection_name` against a UUID → always empty | `bot_scope_clause.rs:268-277` vs `seed_calendar.rs:87-98` |
 | “New collection” button posts no body → 400 | `research-templates.js:6` vs `NewCollectionRequest` (`lib.rs:69-72`) |
 | `?category=` filter on `/sources` is ignored (handler reads `q`) | `handle_export_citations.rs:95`, `research-inline.js:184` |
 | `/source-counts` always reports `web: 0` | `bot_scope_clause.rs:103-113` |
-| Search results use `.result-item`; the shell's template and hook use `.result-card`/`.answer-content`, so save/share actions never attach | `handle_search.rs:161-167`, `research.html:237`, `research-inline.js:210-230` |
-| Saved items and shares have no read path | only INSERTs in `handle_export_citations.rs:170-256` |
+
+Saved answers are no longer write-only: reopening the owning collection reads
+both its knowledge-base documents and its saved items, and storage errors are
+reported separately from an empty collection.
 
 ## See also
 

@@ -329,6 +329,9 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("research");
                 "research-collection-load-failed",
                 "Could not load this collection. Your current results are still shown.",
             ));
+            if (typeof event.stopImmediatePropagation === "function") {
+                event.stopImmediatePropagation();
+            }
         });
 
         function attachResultActions(card) {
@@ -534,6 +537,8 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("research");
             }
             const title = currentResultTitle(btn, card);
             const references = currentResultReferences(card);
+            const primaryReference = references.find(function (reference) { return reference.url; });
+            const resultURL = primaryReference ? primaryReference.url : location.href;
             const request = {
                 token: ++saveSequence,
                 pending: true,
@@ -576,7 +581,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("research");
                     collection_id: destination.id,
                     title: title,
                     content: answer,
-                    url: "",
+                    url: resultURL,
                     sources: references,
                 }),
             })
@@ -732,6 +737,12 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("research");
                 .catch(function () {});
         }
 
+        htmx.on("#collections-list", "htmx:afterSwap", function () {
+            if (collectionContext.id) {
+                setActiveCollection(collectionContext.id, collectionContext.name);
+            }
+        });
+
         document.addEventListener("click", function (e) {
             const collectionItem = e.target.closest(".collection-item");
             if (!collectionItem) return;
@@ -765,6 +776,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("research");
             if (form) form.requestSubmit();
         };
 
-        window.toggleResearchSidebar = functio sidebar.classList.toggle("open");
+        window.toggleResearchSidebar = function () {
+            sidebar.classList.toggle("open");
         };
     })();

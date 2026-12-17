@@ -8,6 +8,10 @@ pub fn configure_research_routes<S: ResearchState>() -> Router<Arc<S>> {
             ROUTE_RESEARCH_COLLECTIONS_NEW,
             post(handle_create_collection::<S>),
         )
+        .route(
+            ROUTE_RESEARCH_COLLECTIONS_SAVE,
+            post(handle_collections_save::<S>),
+        )
         .route(ROUTE_RESEARCH_COLLECTION_BY_ID, get(handle_get_collection::<S>))
         .route(ROUTE_RESEARCH_SEARCH, post(handle_search::<S>))
         .route(ROUTE_RESEARCH_RECENT, get(handle_recent_searches::<S>))
@@ -19,10 +23,6 @@ pub fn configure_research_routes<S: ResearchState>() -> Router<Arc<S>> {
         )
         .route(ROUTE_RESEARCH_SOURCE_COUNTS, get(handle_source_counts::<S>))
         .route(ROUTE_RESEARCH_SOURCES, get(handle_sources::<S>))
-        .route(
-            ROUTE_RESEARCH_COLLECTIONS_SAVE,
-            post(handle_collections_save::<S>),
-        )
         .route(ROUTE_RESEARCH_SHARE, post(handle_share::<S>))
         .route(ROUTE_RESEARCH_SHARE_BY_ID, get(handle_get_share::<S>))
 }

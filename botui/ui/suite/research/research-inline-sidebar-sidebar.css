@@ -153,8 +153,19 @@
         transition: background 0.15s;
     }
 
-    .collection-item:hover {
+    .collection-item:hover,
+    .collection-item.is-active {
         background: var(--id-fill);
+    }
+
+    .collection-item.is-active {
+        background: var(--id-accent-soft);
+        color: var(--id-accent-text);
+    }
+
+    .collection-item:focus-visible {
+        box-shadow: var(--id-focus);
+        outline: none;
     }
 
     .collection-icon {
