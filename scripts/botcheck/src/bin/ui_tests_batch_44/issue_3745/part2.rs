@@ -7,7 +7,12 @@ fn gantt_renderer_source_and_schedule_contract() {
     let schedule_js = suite("project/project-schedule.js");
     let calendar_js = suite("project/project-schedule-calendar.js");
 
-    require_text(&schedule_js, "function linkGeometry(link, layout)", "link geometry export");
+    require_text(
+        &calendar_js,
+        "function linkGeometry(link, layout)",
+        "link geometry implementation",
+    );
+    require_text(&schedule_js, "linkGeometry: calendarApi.linkGeometry", "link geometry export");
     require_text(&schedule_js, "function normalizeType(value)", "normalize type");
     require_text(&calendar_js, "function createCalendar(options)", "calendar factory");
     require_text(&gantt, "function ganttRenderArrows(", "arrow renderer");

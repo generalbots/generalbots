@@ -324,7 +324,7 @@ fn variants_agree_markup_ids_are_unique_and_scripts_reveal_active_tab() {
             "data-tab handler preserved: {tab}"
         );
     }
-    assert!(html.contains("/suite/drive/drive.css?v=2"), "drive.css cache-busted");
+    assert!(html.contains("/suite/drive/drive.css?v=3"), "drive.css cache-busted");
     let drive_css = suite("drive/drive.css");
     assert!(
         drive_css.contains("drive-mobile.css"),
