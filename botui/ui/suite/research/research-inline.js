@@ -16,6 +16,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("research");
         let sharePanelSequence = 0;
         let saveSequence = 0;
         let sourcesView = "search";
+        let sourcesOpener = null;
         let collectionNavigationId = "";
         const collectionContext = { id: "", name: "" };
 
@@ -40,6 +41,9 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("research");
 
         function openSourcesPanel(options) {
             if (!sourcesPanel) return;
+            if (options && options.opener && !sourcesPanel.contains(options.opener)) {
+                sourcesOpener = options.opener;
+            }
             const expanded = options && typeof options.expanded === "boolean"
                 ? options.expanded
                 : sourcesPanel.classList.contains("is-expanded");
@@ -52,8 +56,8 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("research");
             const hadFocus = Boolean(active && sourcesPanel.contains && sourcesPanel.contains(active));
             syncSourcesPanel(false, false);
             if (!hadFocus || (options && options.restoreFocus === false)) return;
-            const viewAll = document.getElementById("view-all-sources");
-            if (viewAll && typeof viewAll.focus === "function") viewAll.focus();
+            const focusTarget = sourcesOpener && sourcesOpener.isConnected ? sourcesOpener : searchInput;
+            focusTarget.focus({ preventScroll: true });
         }
 
         function sourcesListHasCards() {
@@ -188,9 +192,9 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("research");
             });
         }
 
-        function revealSource(item) {
+        function revealSource(item, opener) {
             if (!item || !sourcesPanel) return;
-            openSourcesPanel();
+            openSourcesPanel({ opener });
             item.classList.add("is-open");
             item.scrollIntoView({ behavior: "smooth", block: "center" });
             item.classList.add("highlight");
@@ -203,6 +207,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("research");
                 const sourceNum = citation.textContent.replace(/[^0-9]/g, "");
                 revealSource(
                     sourcesPanel.querySelector(`[data-source="${sourceNum}"]`),
+                    citation,
                 );
                 return;
             }
@@ -215,6 +220,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("research");
                     sourcesPanel.querySelector(
                         `.source-detail-card[data-id="${id}"]`,
                     ),
+                    citeBtn,
                 );
                 return;
             }
@@ -229,7 +235,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("research");
             const category = e.target.closest(".source-category");
             if (category) {
                 const value = category.dataset.category || "all";
-                openSourcesPanel();
+                openSourcesPanel({ opener: category });
                 sourcesView = "category";
                 htmx.ajax(
                     "GET",
@@ -293,6 +299,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("research");
         htmx.on("#main-results", "htmx:afterSwap", function () {
             suggestionsPanel.classList.add("hidden");
             sourcesView = "search";
+            sourcesOpener = null;
             openSourcesPanel();
 
             useResultTemplate();
