@@ -107,19 +107,24 @@ pub(crate) fn load_milestone_gates_for_review(
                 row.milestone_source_uid,
             )
         });
+        let accepted = events
+            .iter()
+            .filter(|event| event.link_id == row.link_id && event.event_type == "accepted")
+            .max_by(|left, right| left.created_at.cmp(&right.created_at));
         let meta = model::MilestoneMeta {
             measurement_mode: mode,
             acceptance_criteria: row.acceptance_criteria.clone(),
             approver_id: row.approver_id,
             approver_name: row.approver_id.and_then(|id| names.get(&id).cloned()),
             latest_event_type: latest_type,
-            evidence_ref: latest.and_then(|event| event.evidence_ref.clone()),
-            evidence_at: latest.map(|event| event.created_at),
-            accepted_at: latest
-                .filter(|event| event.event_type == "accepted")
-                .map(|event| event.created_at),
-            accepted_revision: latest
-                .filter(|event| event.event_type == "accepted")
+            evidence_ref: latest
+                .and_then(|event| event.evidence_ref.clone())
+                .or_else(|| accepted.and_then(|event| event.evidence_ref.clone())),
+            evidence_at: accepted
+                .map(|event| event.created_at)
+                .or_else(|| latest.map(|event| event.created_at)),
+            accepted_at: accepted.map(|event| event.created_at),
+            accepted_revision: accepted
                 .map(|event| u64::try_from(event.project_revision).unwrap_or(0)),
         };
         let detail = match (project, task) {

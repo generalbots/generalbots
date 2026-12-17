@@ -150,9 +150,7 @@
       return "<li>" + esc(when(event.created_at)) + " · " + esc(stateLabel(event.event_type === "submitted" ? "awaiting_acceptance" : event.event_type)) +
         " · r" + esc(event.project_revision) + (event.evidence_ref ? " · " + esc(event.evidence_ref) : "") + "</li>";
     }).join("");
-    var evidence = state.evidenceRef[link.id] != null
-      ? state.evidenceRef[link.id]
-      : (link.evidence_ref || "");
+    var evidence = state.evidenceRef[link.id] != null ? state.evidenceRef[link.id] : (link.evidence_ref || "");
     return '<article class="milestone-link-row" data-ms-link="' + esc(link.id) + '">' +
       '<div class="milestone-candidate-head"><strong>' + esc(link.milestone_name || link.name || link.milestone_id) + "</strong>" +
       '<span class="milestone-badge" data-state="' + esc(link.state) + '">' + esc(stateLabel(link.state)) + "</span>" +
@@ -216,6 +214,7 @@
     html += '<ul class="milestone-candidates">' + (milestones.length ? milestones.map(function (info) { return candidateHtml(info, state); }).join("") :
       '<li class="empty-message">' + esc(t("goals-milestone-no-milestones", "No milestones in this project revision.")) + "</li>") + "</ul>";
     html += '<div class="milestone-links-actions">' +
+      '<button type="button" class="btn-secondary" data-ms-refresh>' + esc(t("goals-refresh", "Refresh")) + "</button>" +
       '<button type="button" class="btn-secondary" data-ms-preview>' + esc(t("goals-milestone-preview", "Preview effect")) + "</button>" +
       '<button type="button" class="btn-primary" data-ms-save>' + esc(t("goals-milestone-link-selected", "Link selected milestones")) + "</button></div>";
     html += previewHtml(state.preview || data.preview, state.preview ? state.preview.numerator : data.numerator, state.preview ? state.preview.denominator : data.denominator);
@@ -367,6 +366,12 @@
         var target = event.target && event.target.closest ? event.target.closest("button") : null;
         var active = element.__gbMilestoneState;
         if (!target || !active || active.saving) return;
+        if (target.hasAttribute("data-ms-refresh")) {
+          active.saving = true; active.selected = {}; active.preview = null;
+          Promise.all([loadCandidates(active), loadKeyResultData(active)]).then(function () { active.saving = false; setStatus(active, "", ""); })
+            .catch(function (error) { active.saving = false; setStatus(active, failureMessage(error, "goals-milestone-load-failed", "Milestones could not be loaded."), "error"); });
+          return;
+        }
         if (target.hasAttribute("data-ms-preview")) {
           if (!active.keyResultId) return;
           active.saving = true;

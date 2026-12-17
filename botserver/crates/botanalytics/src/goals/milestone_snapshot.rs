@@ -144,20 +144,16 @@ pub(crate) fn build_snapshot(
         let link_mode = MeasurementMode::parse(&link.measurement_mode).unwrap_or(mode);
         let latest = latest_event(link.id, &events);
         let latest_type = latest.and_then(|event| event_type(&event.event_type));
-        let evidence_ref = latest
-            .and_then(|event| event.evidence_ref.clone())
-            .or_else(|| {
-                events
-                    .iter()
-                    .filter(|event| event.link_id == link.id && event.event_type == "accepted")
-                    .max_by(|left, right| left.created_at.cmp(&right.created_at))
-                    .and_then(|event| event.evidence_ref.clone())
-            });
-        let evidence_at = latest.map(|event| event.created_at);
         let accepted = events
             .iter()
             .filter(|event| event.link_id == link.id && event.event_type == "accepted")
             .max_by(|left, right| left.created_at.cmp(&right.created_at));
+        let evidence_ref = latest
+            .and_then(|event| event.evidence_ref.clone())
+            .or_else(|| accepted.and_then(|event| event.evidence_ref.clone()));
+        let evidence_at = accepted
+            .map(|event| event.created_at)
+            .or_else(|| latest.map(|event| event.created_at));
         let meta = model::MilestoneMeta {
             measurement_mode: link_mode,
             acceptance_criteria: link.acceptance_criteria.clone(),

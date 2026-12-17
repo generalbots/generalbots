@@ -56,8 +56,12 @@ fn meta_for_row(
         approver_id: row.approver_id,
         approver_name: row.approver_id.and_then(|id| names.get(&id).cloned()),
         latest_event_type: latest_type,
-        evidence_ref: latest.and_then(|event| event.evidence_ref.clone()),
-        evidence_at: latest.map(|event| event.created_at),
+        evidence_ref: latest
+            .and_then(|event| event.evidence_ref.clone())
+            .or_else(|| accepted.and_then(|event| event.evidence_ref.clone())),
+        evidence_at: accepted
+            .map(|event| event.created_at)
+            .or_else(|| latest.map(|event| event.created_at)),
         accepted_at: accepted.map(|event| event.created_at),
         accepted_revision: accepted
             .map(|event| u64::try_from(event.project_revision).unwrap_or(0)),

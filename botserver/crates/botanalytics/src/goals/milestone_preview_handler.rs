@@ -54,6 +54,11 @@ pub async fn preview_milestone_links(
         if let Some(id) = body.milestone_id {
             selected_ids.push(id);
         }
+        let mut seen = std::collections::HashSet::new();
+        let selected_ids: Vec<Uuid> = selected_ids
+            .into_iter()
+            .filter(|id| seen.insert(*id))
+            .collect();
         let selected = if selected_ids.is_empty() {
             None
         } else {

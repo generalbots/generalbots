@@ -99,6 +99,17 @@
   .milestone-links-actions .btn-primary,
   .milestone-links-actions .btn-secondary { min-height: 44px; }
 }
+.kr-milestones {
+  padding: var(--id-space-1) var(--id-space-2);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-control);
+  background: transparent;
+  color: var(--id-ink);
+  font-size: var(--id-text-xs);
+  cursor: pointer;
+}
+.kr-milestones:hover { background: var(--id-fill); }
+.kr-milestones:focus-visible { outline: none; box-shadow: var(--id-focus); }
 #goals-modal > .goal-milestone-modal { width: min(56rem, 100%); }
 .project-milestone-acceptance {
   margin: var(--id-space-2) var(--id-space-4);
