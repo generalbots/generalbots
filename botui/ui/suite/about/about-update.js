@@ -122,6 +122,13 @@
     return null;
   }
 
+  function refreshDiagnostics() {
+    var box = $("about-diagnostics");
+    var pre = $("about-diagnostics-text");
+    if (!box || !pre || box.hidden) return;
+    pre.textContent = summaryText(state.config, state.version);
+  }
+
   function renderUpdateMeta() {
     var channel = $("about-summary-channel");
     if (channel) {
@@ -134,6 +141,7 @@
       if (usable(state.lastVerified)) last.dataset.verified = String(state.lastVerified);
       else last.removeAttribute("data-verified");
     }
+    refreshDiagnostics();
   }
 
   function verifiedTimestamp(info) {
@@ -161,18 +169,27 @@
     renderUpdateMeta();
   }
 
+  function summaryEdition(config) {
+    if (config && usable(config.edition)) return config.edition;
+    if (config && usable(config.product)) return config.product;
+    return "";
+  }
+
+  function summaryBuild(config) {
+    var parts = [];
+    if (config && usable(config.build_date)) parts.push(config.build_date);
+    if (config && usable(config.commit)) parts.push(config.commit);
+    return parts.join(" · ");
+  }
+
   function summaryText(config, version) {
     var lines = [t("about-summary-product", "Product") + ": " + ((config && config.name) || "General Bots")];
     lines.push(t("about-version", "Version") + ": " + (usable(version) ? version : t("about-version-unavailable-short", "unavailable")));
-    if (config && usable(config.build_date)) {
-      lines.push(t("about-summary-build", "Build") + ": " + config.build_date);
-    }
+    lines.push(t("about-summary-build", "Build") + ": " + (summaryBuild(config) || "—"));
     if (config && usable(config.commit)) {
       lines.push(t("about-commit", "commit {hash}", { hash: config.commit }));
     }
-    if (config && usable(config.edition)) {
-      lines.push(t("about-summary-edition", "Edition") + ": " + config.edition);
-    }
+    lines.push(t("about-summary-edition", "Edition") + ": " + (summaryEdition(config) || "—"));
     lines.push(t("about-update-channel", "Update channel") + ": " + normalizeChannel(state.channel));
     lines.push(t("about-update-last-check", "Last verified update check") + ": " + formatTimestamp(state.lastVerified));
     return lines.join("\n");
@@ -183,11 +200,10 @@
     state.version = version || "";
     text("about-summary-product", (config && config.name) || "General Bots");
     text("about-summary-version", usable(version) ? version : t("about-version-unavailable-short", "unavailable"));
-    var build = [];
-    if (config && usable(config.build_date)) build.push(config.build_date);
-    if (config && usable(config.commit)) build.push(config.commit);
-    text("about-summary-build", build.length ? build.join(" · ") : "—");
-    text("about-summary-edition", (config && (config.edition || config.product)) || "—");
+    var build = summaryBuild(config);
+    text("about-summary-build", build || "—");
+    var edition = summaryEdition(config);
+    text("about-summary-edition", edition || "—");
     var product = $("about-product-name");
     if (product && config && config.name) product.textContent = config.name;
     syncUpdateMeta();
@@ -271,8 +287,10 @@
       if (!response.ok) throw new Error("HTTP " + response.status);
       return response.json();
     }).then(function (config) {
-      fillSummary(config, (window.GBAboutState && window.GBAboutState.version) || config.version || "");
-      if (window.GBAboutState && window.GBAboutState.versionError) {
+      var version = (window.GBAboutState && window.GBAboutState.version) || config.version || "";
+      fillSummary(config, version);
+      var versionError = !usable(version);
+      if (versionError) {
         buildFailed(t("about-build-version-missing",
           "The build did not report a version. Retry, or use Help & documentation below."));
       } else {
@@ -396,6 +414,7 @@
         status.textContent = t("about-diagnostics-manual",
           "This browser blocked the clipboard. Select the text above and copy it manually.");
       }
+      pre.focus();
       var range = document.createRange();
       range.selectNodeContents(pre);
       var selection = window.getSelection();
@@ -403,12 +422,15 @@
         selection.removeAllRanges();
         selection.addRange(range);
       }
-      pre.focus();
     }
     if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
-      navigator.clipboard.writeText(payload).then(function () {
-        if (status) status.textContent = t("about-diagnostics-copied", "Copied the version summary.");
-      }).catch(fallback);
+      try {
+        navigator.clipboard.writeText(payload).then(function () {
+          if (status) status.textContent = t("about-diagnostics-copied", "Copied the version summary.");
+        }).catch(fallback);
+      } catch (error) {
+        fallback();
+      }
     } else {
       fallback();
     }
@@ -452,10 +474,16 @@
 
   document.addEventListener("gb-about-loaded", function (event) {
     var detail = (event && event.detail) || {};
-    fillSummary(detail.config || null, detail.version || "");
+    var version = detail.version || "";
+    fillSummary(detail.config || null, version);
     if (detail.buildError) {
       buildFailed(t("about-build-unavailable",
         "Build details could not be loaded. Retry, or use Help & documentation below."));
+    } else if (!usable(version)) {
+      buildFailed(t("about-build-version-missing",
+        "The build did not report a version. Retry, or use Help & documentation below."));
+    } else {
+      buildFailed("");
     }
     renderComponents(detail.config || null);
   });

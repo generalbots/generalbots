@@ -95,17 +95,22 @@ if (window.CSSLoader && typeof window.CSSLoader.loadMultiple === "function") {
     }));
 
     var buildEl = document.getElementById('about-build');
-    if (buildEl && config) {
+    if (buildEl) {
       var details = [];
-      if (usable(config.build_date)) {
-        details.push(t('about-built-date', 'Built {date}', { date: config.build_date }));
-      }
-      if (usable(config.commit)) {
-        details.push(t('about-commit', 'commit {hash}', { hash: config.commit }));
+      if (config) {
+        if (usable(config.build_date)) {
+          details.push(t('about-built-date', 'Built {date}', { date: config.build_date }));
+        }
+        if (usable(config.commit)) {
+          details.push(t('about-commit', 'commit {hash}', { hash: config.commit }));
+        }
       }
       if (details.length) {
         buildEl.textContent = details.join(' · ');
         buildEl.hidden = false;
+      } else {
+        buildEl.textContent = '';
+        buildEl.hidden = true;
       }
     }
 
