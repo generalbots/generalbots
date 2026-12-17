@@ -2,6 +2,16 @@ use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+/// #4281 — distinguish an omitted `parent_id` from an explicit `null` so
+/// outdenting a task can clear its old parent instead of keeping it.
+fn deserialize_double_option<'de, D, T>(deserializer: D) -> Result<Option<Option<T>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    Option::<T>::deserialize(deserializer).map(Some)
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Project {
     pub id: Uuid,
@@ -776,7 +786,7 @@ pub struct UpdateTaskRequest {
     pub notes: Option<Option<String>>,
     #[serde(default)]
     pub is_milestone: Option<bool>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_double_option")]
     pub parent_id: Option<Option<Uuid>>,
     #[serde(default)]
     pub wbs: Option<String>,

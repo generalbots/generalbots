@@ -1,5 +1,28 @@
 use super::*;
 
+/// #4281 — compare dotted WBS segments numerically so `1.2`, `1.10` and
+/// top-level `2`, `10` keep the task-sheet order after a reload.
+fn compare_wbs(left: &str, right: &str) -> std::cmp::Ordering {
+    let mut left_parts = left.split('.');
+    let mut right_parts = right.split('.');
+    loop {
+        match (left_parts.next(), right_parts.next()) {
+            (None, None) => return std::cmp::Ordering::Equal,
+            (None, Some(_)) => return std::cmp::Ordering::Less,
+            (Some(_), None) => return std::cmp::Ordering::Greater,
+            (Some(left_part), Some(right_part)) => {
+                let order = match (left_part.parse::<u64>(), right_part.parse::<u64>()) {
+                    (Ok(left_number), Ok(right_number)) => left_number.cmp(&right_number),
+                    _ => left_part.cmp(right_part),
+                };
+                if order != std::cmp::Ordering::Equal {
+                    return order;
+                }
+            }
+        }
+    }
+}
+
 impl ProjectService {
     pub fn new() -> Self {
         Self::with_optional_pool(None)
@@ -272,7 +295,11 @@ impl ProjectService {
             .filter(|t| t.project_id == project_id)
             .cloned()
             .collect();
-        project_tasks.sort_by(|a, b| a.wbs.cmp(&b.wbs));
+        project_tasks.sort_by(|a, b| {
+            compare_wbs(&a.wbs, &b.wbs)
+                .then_with(|| a.created_at.cmp(&b.created_at))
+                .then_with(|| a.id.cmp(&b.id))
+        });
         project_tasks
     }
 

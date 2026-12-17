@@ -149,20 +149,8 @@
 
 @media (max-width: 1024px) {
     .gantt-table {
-        width: 300px;
-        min-width: 300px;
-    }
-
-    .gantt-table-header,
-    .gantt-table-row {
-        grid-template-columns: minmax(120px, 1fr) 80px 80px 60px;
-    }
-
-    .gantt-table-header .col-progress,
-    .gantt-table-header .col-assignee,
-    .gantt-table-row .col-progress,
-    .gantt-table-row .col-assignee {
-        display: none;
+        width: min(560px, 52%);
+        min-width: 320px;
     }
 }
 

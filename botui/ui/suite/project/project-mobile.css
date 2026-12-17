@@ -329,21 +329,40 @@
     .gantt-table-row {
         grid-template-columns: minmax(0, 1fr) 72px;
         gap: 0.5rem;
+        min-width: 0;
     }
 
     .gantt-table-row {
         height: 44px;
     }
 
+    .gantt-table-header .col-id,
+    .gantt-table-header .col-indicators,
+    .gantt-table-header .col-mode,
+    .gantt-table-header .col-wbs,
     .gantt-table-header .col-end,
     .gantt-table-header .col-duration,
+    .gantt-table-header .col-predecessors,
+    .gantt-table-header .col-resources,
     .gantt-table-header .col-progress,
     .gantt-table-header .col-assignee,
+    .gantt-table-row .col-id,
+    .gantt-table-row .col-indicators,
+    .gantt-table-row .col-mode,
+    .gantt-table-row .col-wbs,
     .gantt-table-row .col-end,
     .gantt-table-row .col-duration,
+    .gantt-table-row .col-predecessors,
+    .gantt-table-row .col-resources,
     .gantt-table-row .col-progress,
     .gantt-table-row .col-assignee {
         display: none;
+    }
+
+    .gantt-table .col-name {
+        position: static;
+        left: auto;
+        box-shadow: none;
     }
 
     .gantt-chart {

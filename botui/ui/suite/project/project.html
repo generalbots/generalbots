@@ -11,6 +11,18 @@
             <div class="sidebar-header-actions">
                 <button
                     class="btn-icon"
+                    id="project-ai-schedule-btn-sidebar"
+                    type="button"
+                    title="Build schedule with AI"
+                    data-i18n-title="project-planning-open"
+                    aria-label="Build schedule with AI"
+                    data-i18n-aria-label="project-planning-open"
+                    onclick="openProjectPlanning()"
+                >
+                    <span data-i18n="project-planning-short">AI</span>
+                </button>
+                <button
+                    class="btn-icon"
                     id="new-project-btn"
                     title="New Project"
                     data-i18n-title="deploy-new-project"
@@ -209,6 +221,17 @@
                 </button>
                 <button
                     class="btn-secondary"
+                    id="project-planning-review-btn"
+                    type="button"
+                    title="Review generated plan"
+                    data-i18n-title="project-planning-open"
+                    aria-label="Review generated plan"
+                    data-i18n-aria-label="project-planning-open"
+                >
+                    <span data-i18n="project-planning-open">Review plan</span>
+                </button>
+                <button
+                    class="btn-secondary"
                     id="project-import-btn"
                     onclick="triggerImportPicker()"
                     title="Open an MS Project XML (.xml), CSV, or JSON file."
@@ -264,6 +287,28 @@
             aria-atomic="true"
             hidden
         ></div>
+
+        <!-- #4269 — one-shot deep-link explanation (filtered, archived,
+             removed or inaccessible). -->
+        <div
+            id="project-navigation-notice"
+            class="project-import-notice"
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
+            hidden
+        ></div>
+
+        <!-- #4291 — typed planning draft review, change summary and publish -->
+        <section
+            id="project-planning-review"
+            class="project-planning-review"
+            role="region"
+            aria-live="polite"
+            aria-label="Plan review"
+            data-i18n-aria-label="project-planning-title"
+            hidden
+        ></section>
 
         <!-- View Containers -->
         <div class="project-views">
@@ -332,8 +377,14 @@
                     <button type="button" class="btn-secondary" id="project-reschedule-btn" data-i18n="project-reschedule-remaining">Move remaining work</button>
                     <button type="button" class="btn-secondary" id="project-handover-btn" data-i18n="project-handover-report">Handover report</button>
                     <button type="button" class="btn-secondary" id="project-import-csv-btn" data-i18n="project-import-csv">Open</button>
+                    <label class="project-tracking-field">
+                        <span data-i18n="project-accelerate-months">Months earlier</span>
+                        <input type="number" id="project-accelerate-months" class="form-input" min="1" max="24" value="3" />
+                    </label>
+                    <button type="button" class="btn-secondary" id="project-accelerate-btn" data-i18n="project-accelerate-action">Simulate earlier delivery</button>
                     <div id="project-tracking-status" class="project-tracking-status" role="status" aria-live="polite" aria-atomic="true"></div>
                 </div>
+                <section id="project-acceleration-panel" class="project-load project-acceleration" aria-live="polite"></section>
 
                 <div class="gantt-container">
                     <div class="gantt-table">
@@ -448,14 +499,25 @@
             <div class="empty-state-icon">&#x1F4CB;</div>
             <h2 data-i18n="project-no-project-selected-title">No Project Selected</h2>
             <p data-i18n="project-select-from-sidebar">Select a project from the sidebar or create a new one</p>
-            <button
-                class="btn-primary"
-                hx-get="/api/ui/project/new"
-                hx-target="#project-modal"
-                hx-swap="innerHTML"
-            >
-                <span>+</span> Create Project
-            </button>
+            <div class="project-empty-actions">
+                <button
+                    class="btn-primary"
+                    hx-get="/api/ui/project/new"
+                    hx-target="#project-modal"
+                    hx-swap="innerHTML"
+                >
+                    <span>+</span> Create Project
+                </button>
+                <button
+                    class="btn-primary"
+                    id="project-ai-schedule-btn"
+                    type="button"
+                    data-i18n="project-planning-open"
+                    onclick="openProjectPlanning()"
+                >
+                    Build schedule with AI
+                </button>
+            </div>
         </div>
     </main>
 
@@ -474,6 +536,8 @@
 
     <!-- Modal Container -->
     <div id="project-modal" class="modal-container" aria-live="polite"></div>
+    <!-- #4287 — plain-language schedule intake; nothing is committed here. -->
+    <div id="project-planning-root" hidden aria-hidden="true"></div>
 
     <!-- Hidden file input for project import. MPP14 (Project 2010+) is read
          directly; an older or protected .mpp is explained inline with the XML
@@ -493,8 +557,10 @@
 <link rel="stylesheet" href="/suite/project/project-status-panel.css?v=1" />
 <link rel="stylesheet" href="/suite/project/project-simulation.css?v=1" />
 <link rel="stylesheet" href="/suite/project/project-modals.css?v=1" />
+<link rel="stylesheet" href="/suite/project/project-planning.css?v=1" />
 <link rel="stylesheet" href="/suite/project/project-engineering.css?v=1" />
 <link rel="stylesheet" href="/suite/project/project-mobile.css?v=1" />
+<link rel="stylesheet" href="/suite/project/project-planning-review.css?v=1" />
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
 <script src="/suite/js/collab-audience.js"></script>
@@ -502,10 +568,10 @@
 <script src="/suite/js/collab-comments/02_data.js"></script>
 <script src="/suite/js/collab-comments/99_panel.js"></script>
 <script src="/suite/project/project-schedule-calendar.js?v=1"></script>
-<script src="/suite/project/project-schedule.js?v=2"></script>
-<script src="/suite/project/project-gantt.js?v=4"></script>
+<script src="/suite/project/project-schedule.js?v=3"></script>
+<script src="/suite/project/project-gantt.js?v=5"></script>
 <script src="/suite/project/project-analysis.js?v=1"></script>
-<script src="/suite/project/project-state_a.js?v=3"></script>
+<script src="/suite/project/project-state_a.js?v=4"></script>
 <script src="/suite/project/project-task-sheet.js?v=1"></script>
 <script src="/suite/project/project-task-sheet-edit.js?v=1"></script>
 <script src="/suite/project/project-tracking-ui.js?v=2"></script>
@@ -513,9 +579,14 @@
 <script src="/suite/project/project-simulation.js?v=1"></script>
 <script src="/suite/project/project-simulation-preview.js?v=1"></script>
 <script src="/suite/project/project-simulation-level.js?v=1"></script>
+<script src="/suite/project/project-acceleration.js?v=1"></script>
 <script src="/suite/project/project-simulation-view.js?v=1"></script>
 <script src="/suite/project/project-state_b.js?v=2"></script>
-<script src="/suite/project/project-import.js?v=5"></script>
+<script src="/suite/project/project-navigation.js?v=1"></script>
+<script src="/suite/project/project-import.js?v=6"></script>
 <script src="/suite/js/entity-chat.js"></script>
-<script src="/suite/project/project-status-panel.js?v=1"></script>
+<script src="/suite/project/project-status-panel.js?v=2"></script>
+<script src="/suite/project/project-task-inspector.js?v=1"></script>
+<script src="/suite/project/project-planning-review-render.js?v=1"></script>
+<script src="/suite/project/project-planning-review.js?v=1"></script>
 <script src="/suite/project/project-mobile.js?v=1"></script>
