@@ -11,6 +11,8 @@ A professional-grade browser extension for **Firefox** and **Brave**, developed 
 - Message Replacement: Updates the message with processed content before sending
 - UI Enhancement: Option to hide the contact list for more chat space
 - User-friendly Settings: Simple configuration through the extension popup
+- Privacy by default: original-message storage is off by default; no analytics or telemetry is collected
+- Matches the General Bots assistant identity: DESIGN-SYSTEM.md tokens, warm paper surfaces, Inter/Fira Sans local fonts and the official GB icon
 - Free AI Router: Routes GeneralBots SaaS chats through each person's own free AI providers
   (Kiro Free, NVIDIA NIM, LLM7.io, FreeAI, Free.ai, Pollinations, OpenRouter free models,
   Groq, Cerebras, Google Gemini and Mistral free tiers, plus any custom OpenAI-compatible API)

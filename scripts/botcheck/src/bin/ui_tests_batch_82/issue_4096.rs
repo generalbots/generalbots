@@ -7,18 +7,61 @@ fn quarter(year: i32, month_index: i32, start_month: i32, months_per_period: i32
     (period, fiscal_year)
 }
 
+fn days_from_civil(year: i32, month: i32, day: i32) -> i64 {
+    let y = year as i64 - if month <= 2 { 1 } else { 0 };
+    let era = if y >= 0 { y } else { y - 399 } / 400;
+    let yoe = y - era * 400;
+    let mp = (month as i64 + 9) % 12;
+    let doy = (153 * mp + 2) / 5 + day as i64 - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146_097 + doe - 719_468
+}
+
+fn civil_from_days(days: i64) -> (i32, i32, i32) {
+    let z = days + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let y = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = y + if month <= 2 { 1 } else { 0 };
+    (year as i32, month as i32, day as i32)
+}
+
+fn review_iso_day(year: i32, month_index: i32, day: i32) -> String {
+    let total_months = year as i64 * 12 + month_index as i64;
+    let norm_year = total_months.div_euclid(12) as i32;
+    let norm_month = total_months.rem_euclid(12) as i32 + 1;
+    let base = days_from_civil(norm_year, norm_month, 1) + day as i64 - 1;
+    let (y, m, d) = civil_from_days(base);
+    format!("{y:04}-{m:02}-{d:02}")
+}
+
+fn period_dates(
+    year: i32,
+    month_index: i32,
+    start_month: i32,
+    months_per_period: i32,
+) -> (String, String) {
+    let shifted = (month_index - start_month).rem_euclid(12);
+    let period = shifted / months_per_period + 1;
+    let fiscal_year = if month_index < start_month { year - 1 } else { year };
+    let mut period_year = fiscal_year;
+    let mut period_month = start_month + (period - 1) * months_per_period;
+    if period_month >= 12 {
+        period_month -= 12;
+        period_year += 1;
+    }
+    let start = review_iso_day(period_year, period_month, 1);
+    let end = review_iso_day(period_year, period_month + months_per_period, 0);
+    (start, end)
+}
+
 fn cycle_dates(year: i32, month_index: i32) -> (String, String) {
-    let start_month = (month_index / 3) * 3 + 1;
-    let end_month = start_month + 2;
-    let last = match end_month {
-        3 | 12 => 31,
-        6 | 9 => 30,
-        _ => 30,
-    };
-    (
-        format!("{year:04}-{start_month:02}-01"),
-        format!("{year:04}-{end_month:02}-{last:02}"),
-    )
+    period_dates(year, month_index, 0, 3)
 }
 
 fn suggestion(
@@ -87,7 +130,7 @@ fn edge_4096_review_cycle_uses_local_calendar_and_declared_fiscal_year() {
     assert_eq!(cycle_dates(2026, 7), ("2026-07-01".to_string(), "2026-09-30".to_string()));
     assert_eq!(suggestion(2026, 1, 3, 3, Some("{period}º período {year}"), None), "4º período 2025");
     assert_eq!(suggestion(2026, 0, 6, 6, Some("H{period} FY{year}"), None), "H2 FY2025");
-    assert_eq!(cycle_dates(2026, 0), ("2026-01-01".to_string(), "2026-06-30".to_string()));
+    assert_eq!(period_dates(2026, 0, 6, 6), ("2026-01-01".to_string(), "2026-06-30".to_string()));
     assert_eq!(suggestion(2026, 6, 0, 3, None, Some("Ciclo anual 2026")), "Ciclo anual 2026");
     assert_eq!(cycle_dates(2026, 6), ("2026-07-01".to_string(), "2026-09-30".to_string()));
 
