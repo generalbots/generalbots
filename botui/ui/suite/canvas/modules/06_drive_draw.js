@@ -270,11 +270,23 @@
     var prevUndo = window._canvasApp && window._canvasApp.undo;
     var prevRedo = window._canvasApp && window._canvasApp.redo;
 
+    function isPromiseLike(value) {
+        return !!value && typeof value.then === "function";
+    }
+
     function driveSync(fn) {
         return function () {
-            var r = fn ? fn.apply(this, arguments) : undefined;
+            var result = fn ? fn.apply(this, arguments) : undefined;
+            if (isPromiseLike(result)) {
+                return result.then(function (cleared) {
+                    if (cleared !== false && driveFileOpen()) saveDriveDraw();
+                    return cleared;
+                }, function () {
+                    return false;
+                });
+            }
             if (driveFileOpen()) saveDriveDraw();
-            return r;
+            return result;
         };
     }
 
@@ -301,6 +313,11 @@
     }
     window.saveCanvas = saveCanvasDispatch;
     window.newCanvas = newCanvas;
+    window.clearCanvas = function canvasClearHandler() {
+        var handler = window._canvasApp && window._canvasApp.clearCanvas;
+        if (typeof handler !== "function") return Promise.resolve(false);
+        return handler.apply(window._canvasApp, arguments);
+    };
 
     (function waitBoot() {
         if (document.getElementById("main-canvas")) {

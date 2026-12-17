@@ -133,8 +133,14 @@
         saveProjectDraw();
     }
     function syncClear() {
-        if (origClear) origClear();
-        saveProjectDraw();
+        if (!origClear) return Promise.resolve(false);
+        var result = origClear.apply(this, arguments);
+        return Promise.resolve(result).then(function (cleared) {
+            if (cleared !== false) saveProjectDraw();
+            return cleared;
+        }, function () {
+            return false;
+        });
     }
     function syncUndo() {
         if (origUndo) origUndo();

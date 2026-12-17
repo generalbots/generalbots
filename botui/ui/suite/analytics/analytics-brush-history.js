@@ -155,7 +155,9 @@
     var select = filterSelect(root);
     if (filter && select && select.value !== filter) {
       select.value = filter;
-      if (typeof window.updateTimeRange === "function") window.updateTimeRange(filter, root);
+      var periods = window.GBAnalyticsPeriods;
+      if (periods && typeof periods.update === "function") periods.update(filter, root);
+      else if (typeof window.updateTimeRange === "function") window.updateTimeRange(filter, root);
     }
     var applied = false;
     var host = root || document;

@@ -35,7 +35,8 @@ The Product tab's period selector updates Messages Over Time and Response
 Time Distribution. Each chart keeps its selected period when refreshed
 manually or on its regular timer. The last successful period is shown below
 each chart. If a new period fails to load, the previous chart stays visible
-and Retry requests the currently selected period.
+and Retry requests the currently selected period. A successful empty result
+shows the empty-period message without a failure state or Retry.
 
 Short periods show smaller time buckets, while 30 and 90 days use daily
 buckets. UTC bucket boundaries come from the service and are shared by the

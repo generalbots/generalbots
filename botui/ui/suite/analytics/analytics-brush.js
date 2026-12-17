@@ -410,6 +410,7 @@
 
   ["htmx:responseError", "htmx:sendError", "htmx:timeout"].forEach(function (name) {
     document.addEventListener(name, function (event) {
+      if (window.GBAnalyticsPeriods && typeof window.GBAnalyticsPeriods.isStale === "function" && window.GBAnalyticsPeriods.isStale(event.detail && event.detail.xhr)) return;
       var target = event && (event.target || (event.detail && event.detail.target));
       if (target && target.classList && target.classList.contains("chart-container")) markStale(target);
     });
