@@ -178,24 +178,26 @@ fn sheet_modules_formula_fill_paste_i18n_undo_select_and_ranges() -> Result<(), 
     assert_eq!((captured.0, captured.2, captured.1, captured.3), (5, 5, 0, 25));
 
     let mut ranges: Vec<(i32, i32, i32, i32)> = Vec::new();
-    let mut add_range = |r1: i32, c1: i32, r2: i32, c2: i32| {
-        let norm = (r1.min(r2), c1.min(c2), r1.max(r2), c1.max(c2));
-        if let Some(pos) = ranges.iter().position(|r| *r == norm) {
-            ranges.remove(pos);
-        } else {
-            ranges.push(norm);
-        }
-    };
-    add_range(1, 1, 3, 3);
-    add_range(5, 0, 5, 2);
+    macro_rules! add_range {
+        ($r1:expr, $c1:expr, $r2:expr, $c2:expr) => {{
+            let (r1, c1, r2, c2) = ($r1, $c1, $r2, $c2);
+            let norm = (r1.min(r2), c1.min(c2), r1.max(r2), c1.max(c2));
+            if let Some(pos) = ranges.iter().position(|r| *r == norm) {
+                ranges.remove(pos);
+            } else {
+                ranges.push(norm);
+            }
+        }};
+    }
+    add_range!(1, 1, 3, 3);
+    add_range!(5, 0, 5, 2);
     assert_eq!(ranges.len(), 2);
     assert_eq!(ranges[0].0, 1);
     assert_eq!(ranges[1].3, 2);
-    add_range(1, 1, 3, 3);
+    add_range!(1, 1, 3, 3);
     assert_eq!(ranges.len(), 1);
-    add_range(9, 9, 10, 10);
+    add_range!(9, 9, 10, 10);
     assert_eq!(ranges.len(), 2);
-    drop(add_range);
     ranges.clear();
     assert_eq!(ranges.len(), 0);
 

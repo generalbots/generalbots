@@ -9,7 +9,7 @@ pub const ACCOUNT: &str = "account-1";
 pub const DRAFT_KEY: &str = "gb-mail-draft:https://mail.example:account-1";
 
 #[derive(Default)]
-struct Store {
+pub struct Store {
     data: BTreeMap<String, String>,
     failing: bool,
 }
