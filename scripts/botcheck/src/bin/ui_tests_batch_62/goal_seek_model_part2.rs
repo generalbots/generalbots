@@ -34,7 +34,7 @@ impl GoalEnv {
         }
     }
 
-    fn cell_data(&self, row: i32, col: i32) -> Option<&Cell> {
+    pub(super) fn cell_data(&self, row: i32, col: i32) -> Option<&Cell> {
         self.cells.get(&(row, col))
     }
 

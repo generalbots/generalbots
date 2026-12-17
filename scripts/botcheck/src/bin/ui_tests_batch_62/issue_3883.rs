@@ -162,7 +162,7 @@ fn slides_bulk_labels_3883() {
     );
     assert!(
         detail.iter().all(|text| !text.contains('{')),
-        "no {n} or {title}"
+        "no {{n}} or {{title}}"
     );
 
     // Move keeps the label with the slide and the selection by key.

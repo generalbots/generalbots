@@ -27,11 +27,11 @@ impl BulkWorld {
         }
     }
 
-    fn confirm_delete(&mut self) {
+    pub(super) fn confirm_delete(&mut self) {
         self.confirm_action("delete");
     }
 
-    fn confirm_hide(&mut self) {
+    pub(super) fn confirm_hide(&mut self) {
         self.confirm_action("hide");
     }
 
@@ -92,7 +92,7 @@ impl BulkWorld {
         next
     }
 
-    fn move_selection(&mut self, direction: i64) {
+    pub(super) fn move_selection(&mut self, direction: i64) {
         let entries = self.selected_entries();
         if entries.is_empty() {
             self.status = self.provider.translate(

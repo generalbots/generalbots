@@ -50,7 +50,7 @@ impl InsertHub {
         }
     }
 
-    fn render_grid(&mut self) {
+    pub(super) fn render_grid(&mut self) {
         self.cards.clear();
         self.grid_has_empty = false;
         self.grid_has_retry = false;

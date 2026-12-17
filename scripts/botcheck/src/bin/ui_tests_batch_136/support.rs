@@ -98,6 +98,13 @@ impl TagCounts {
     }
 }
 
+fn compile(pattern: &str, label: &str) -> Regex {
+    match Regex::new(pattern) {
+        Ok(rx) => rx,
+        Err(error) => panic!("bad {label}: {error}"),
+    }
+}
+
 fn parse_attrs(tag_text: &str) -> BTreeMap<String, String> {
     let mut attrs = BTreeMap::new();
     let attr_re = compile(

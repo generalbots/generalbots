@@ -69,7 +69,7 @@ pub struct ReviewWorld {
     trigger_expanded: bool,
     app: usize,
     row: usize,
-    right: usize,
+    pub(super) right: usize,
     thumbs: usize,
 }
 

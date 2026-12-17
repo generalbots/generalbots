@@ -125,7 +125,8 @@ fn static_no_script_level_form_factor_gating_in_shipped_html() {
     let hits: usize = files
         .iter()
         .filter(|rel| {
-            let markup = comment_rx.replace_all(&suite(rel.as_str()), "");
+            let source = suite(rel.as_str());
+            let markup = comment_rx.replace_all(&source, "");
             markup.contains("matchMedia")
         })
         .count();
