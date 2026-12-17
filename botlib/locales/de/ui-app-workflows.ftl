@@ -345,6 +345,7 @@ retail-stock-unverified = Zu prüfende Bestandsangaben: {count}
 retail-stock-none-assessed = Keine Bestandsangabe konnte geprüft werden
 retail-stock-mixed = {low} niedrig · {unknown} ungeprüft
 retail-stock-reading-missing = Angabe fehlt
+retail-stock-unlimited = Unbegrenzt
 retail-no-top-products = No top products for this branch and period.
 retail-no-promotions = No active promotions
 retail-no-suppliers = No suppliers

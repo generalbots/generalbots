@@ -2223,3 +2223,7 @@ plan-server-unavailable = Не удалось подключиться к сер
 plan-server-retry = Повторить подключение
 
 learn-app-status-unavailable = Недоступно
+
+retail-replenish-unlimited = Запас без ограничений: закупка не предлагается.
+retail-replenish-supply-unavailable = Поставка запасов недоступна, поэтому закупка не предлагается.
+retail-replenish-stock-unavailable = Данные о запасах сейчас недоступны, поэтому пополнение невозможно спланировать.

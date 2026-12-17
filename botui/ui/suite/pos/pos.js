@@ -337,10 +337,11 @@ const PosApp = {
         const confirmBtn = document.getElementById('pos-confirm');
         if (confirmBtn) { confirmBtn.disabled = true; confirmBtn.textContent = this.t('pos-checking-sale', 'Checking whether the sale was recorded…'); }
         const order = this.buildOrder();
+        // Persist the immutable pending attempt and exact reference before the request leaves.
+        this.state.pendingOrder = { order, at: Date.now() }; if (typeof this.persistCart === 'function') this.persistCart();
         try {
             const saved = await this.api('/api/pos/orders', { method: 'POST', body: JSON.stringify(order) });
             if (this.isDraftOrder(saved)) {
-                this.state.pendingOrder = { order, at: Date.now() };
                 this.announce(this.t('pos-draft-pending', 'The sale is still pending and has not been finalized.'), 'alert');
                 return;
             }

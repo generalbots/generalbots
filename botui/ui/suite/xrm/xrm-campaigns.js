@@ -61,6 +61,7 @@
         "unavailable": gbT("xrm-cp-unavailable", "Audience preview unavailable. Check your server version."),
         "result": gbT("xrm-cp-result", "Delivery results"),
         "metrics-error": gbT("xrm-cp-metrics-error", "Live metrics unavailable. Showing saved counters."),
+        "transport-unavailable": gbT("xrm-cp-transport-unavailable", "Delivery transport is not configured. The draft and audience were kept; configure the channel and try again."),
         "source": gbT("xrm-cp-source", "Message source (HTML)")
     };
     let campaigns = [], categories = [], generation = 0;
@@ -283,6 +284,12 @@
                     const result = await request(route(c) + (sending ? "/send" : "/approval"), "POST",
                         {action, note: note?.value, fingerprint: audience.fingerprint});
                     if (sending) {
+                        if (result && result.error === "transport_unavailable") {
+                            warning.textContent = t["transport-unavailable"];
+                            actions.querySelectorAll("button").forEach(btn => btn.disabled = false);
+                            reload();
+                            return;
+                        }
                         if (!result || result.status !== "completed") {
                             throw Object.assign(new Error(), { status: 409 });
                         }

@@ -389,3 +389,6 @@ pub async fn update_row_by_pk(
         message: format!("Row updated in {safe_name}"),
     }))
 }
+
+#[cfg(test)]
+mod tests;

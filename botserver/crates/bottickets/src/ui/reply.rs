@@ -9,6 +9,7 @@ pub struct UiReplyForm {
     pub content: String,
     pub is_internal: Option<serde_json::Value>,
     pub author_name: Option<String>,
+    pub client_request_id: Option<String>,
 }
 
 fn internal_flag(raw: &Option<serde_json::Value>) -> bool {
@@ -42,6 +43,7 @@ pub(super) async fn handle_ticket_reply(
         is_internal: Some(internal_flag(&form.is_internal)),
         author_name: form.author_name,
         author_email: None,
+        client_request_id: form.client_request_id,
     };
 
     match crate::add_comment(

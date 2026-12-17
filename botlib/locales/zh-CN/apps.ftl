@@ -2220,3 +2220,7 @@ plan-server-unavailable = 无法连接到服务器。您的计划保存在此设
 plan-server-retry = 重试连接
 
 learn-app-status-unavailable = 不可用
+
+retail-replenish-unlimited = 库存无限，不建议采购。
+retail-replenish-supply-unavailable = 库存供应不可用，因此不建议采购。
+retail-replenish-stock-unavailable = 当前库存数据不可用，因此无法规划补货。

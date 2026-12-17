@@ -89,6 +89,7 @@ xrm-cp-failed = 실패
 xrm-cp-copy = 사본
 xrm-cp-error = 캠페인 작업에 실패했습니다. 새로 고침 후 다시 시도하세요.
 xrm-cp-conflict = 캠페인 또는 수신 대상이 변경되었습니다. 새로 고침 후 다시 검토하세요.
+xrm-cp-transport-unavailable = 전송 트랜스포트가 구성되지 않았습니다. 초안과 대상은 유지되었습니다. 채널을 구성하고 다시 시도하세요.
 xrm-cp-empty = 아직 캠페인이 없습니다. 초안을 만들어 시작하세요.
 xrm-cp-none = 조건에 맞는 캠페인이 없습니다.
 xrm-cp-legacy = XRM 이메일 수신 대상이 없는 캠페인은 Campaign Studio를 사용하세요.

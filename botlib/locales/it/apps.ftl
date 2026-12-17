@@ -2223,3 +2223,7 @@ plan-server-unavailable = Impossibile raggiungere il server. Il piano resta salv
 plan-server-retry = Riprova connessione
 
 learn-app-status-unavailable = Non disponibile
+
+retail-replenish-unlimited = Scorta illimitata: non viene proposto alcun acquisto.
+retail-replenish-supply-unavailable = La disponibilità di stock non è disponibile, quindi non viene proposto alcun acquisto.
+retail-replenish-stock-unavailable = I dati di stock non sono disponibili in questo momento, quindi non è possibile pianificare il riassortimento.

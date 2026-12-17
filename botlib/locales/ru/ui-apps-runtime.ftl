@@ -683,6 +683,7 @@ campaigns-edit-title = Изменить кампанию
 campaigns-create-title = Создать кампанию
 campaigns-published-totals = Опубликовано: отправлено { $sent }, сбоев { $failed }, пропущено { $skipped } по { $channels }.
 campaigns-published-errors = Нет провайдера для: { $channels }. По этим каналам ничего не отправлено.
+campaigns-published-unavailable = Канал недоступен: { $channels }. По этим каналам ничего не отправлено. Настройте транспорт доставки и повторите попытку.
 
 # semantic i18n key (#2542)
 campaigns-ai-image-generator = ▪ Генератор изображений IA

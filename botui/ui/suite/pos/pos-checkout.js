@@ -46,6 +46,7 @@
         // A lost response is not proof of failure. Keep the cart and ask the
         // server whether the sale exists before allowing another charge.
         this.state.pendingOrder = { order, at: Date.now() };
+        if (typeof this.persistCart === 'function') this.persistCart();
         this.announce(this.t('pos-unconfirmed', 'The last confirmation has no response. The cart was preserved.'), 'alert');
         await this.checkSaleStatus();
     };

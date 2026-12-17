@@ -20,7 +20,41 @@ use crate::campaign_audience::{conflict, db_error, resolve, targeted};
 use crate::campaigns::{authorize_campaign, XrmCampaign};
 use crate::email_bulk::{plain_param, render_personalized, render_plain};
 use crate::schema::{marketing_campaigns, marketing_contacts, marketing_recipients, marketing_templates};
-use crate::state::AppState;
+use crate::state::{is_configured_receipt, is_transport_unavailable, AppState};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct SendTerminalState {
+    row_status: &'static str,
+    metrics_status: &'static str,
+    response_status: &'static str,
+    sent_at: bool,
+}
+
+/// #4416 — only an accepted recipient makes a campaign "sent". When nothing
+/// was accepted the campaign is never stamped as sent; a campaign that was
+/// still a draft stays a draft (with its audience) so it can be retried once
+/// the delivery transport is configured.
+fn terminal_send_state(sent: i32, original_status: Option<&str>) -> SendTerminalState {
+    if sent > 0 {
+        SendTerminalState {
+            row_status: "sent",
+            metrics_status: "sent",
+            response_status: "completed",
+            sent_at: true,
+        }
+    } else {
+        SendTerminalState {
+            row_status: if original_status == Some("draft") {
+                "draft"
+            } else {
+                "failed"
+            },
+            metrics_status: "failed",
+            response_status: "failed",
+            sent_at: false,
+        }
+    }
+}
 
 #[derive(Debug, Deserialize)]
 pub struct SendCampaignRequest {
@@ -195,6 +229,7 @@ pub async fn send_campaign(
 
     let mut sent = 0i32;
     let mut failed = 0i32;
+    let mut transport_unavailable = false;
 
     let is_whatsapp = campaign_type == "whatsapp";
 
@@ -203,7 +238,7 @@ pub async fn send_campaign(
             let message = render_plain(body_html.as_deref().unwrap_or(""), &name, &email);
             let safe_name = plain_param(&name);
             match (state.send_whatsapp)(bot_id, &email, &message, Some(safe_name.as_str()), None) {
-                Ok(_) => {
+                Ok(receipt) if is_configured_receipt(&receipt) => {
                     if let Err(e) =
                         set_recipient_status(&mut conn, campaign_id, contact_id, "sent", None)
                     {
@@ -211,7 +246,23 @@ pub async fn send_campaign(
                     }
                     sent += 1;
                 }
+                Ok(_) => {
+                    let error = "WhatsApp transport did not acknowledge delivery".to_string();
+                    if let Err(status_err) = set_recipient_status(
+                        &mut conn,
+                        campaign_id,
+                        contact_id,
+                        "failed",
+                        Some(error),
+                    ) {
+                        log::warn!("Failed to record failed status: {status_err}");
+                    }
+                    failed += 1;
+                }
                 Err(e) => {
+                    if is_transport_unavailable(&e) {
+                        transport_unavailable = true;
+                    }
                     if let Err(status_err) =
                         set_recipient_status(&mut conn, campaign_id, contact_id, "failed", Some(e))
                     {
@@ -238,12 +289,25 @@ pub async fn send_campaign(
                 recipient_id: (!category_campaign).then_some(contact_id),
             };
             let result = crate::email::send_campaign_email(&state, bot_id, payload).await;
-            if let Err(error) = &result {
-                if !category_campaign {
-                    return Err((StatusCode::INTERNAL_SERVER_ERROR, error.clone()));
+            let delivered = match &result {
+                Ok(response) if response.success => true,
+                Ok(response) => {
+                    if matches!(response.error.as_deref(), Some(e) if is_transport_unavailable(e)) {
+                        transport_unavailable = true;
+                    }
+                    false
                 }
-            }
-            if result.is_ok_and(|response| response.success) {
+                Err(error) => {
+                    if is_transport_unavailable(error) {
+                        transport_unavailable = true;
+                    }
+                    if !category_campaign {
+                        return Err((StatusCode::INTERNAL_SERVER_ERROR, error.clone()));
+                    }
+                    false
+                }
+            };
+            if delivered {
                 sent += 1;
             } else {
                 failed += 1;
@@ -253,6 +317,8 @@ pub async fn send_campaign(
 
     // #3074 — keep the approval decision, segment and template metadata in
     // the metrics jsonb; only the counters change when a send completes.
+    let terminal = terminal_send_state(sent, campaign.status.as_deref());
+    let completed_at = Utc::now();
     let mut metrics = campaign
         .metrics
         .clone()
@@ -260,29 +326,40 @@ pub async fn send_campaign(
         .unwrap_or_else(Default::default);
     metrics.insert("sent".to_string(), serde_json::json!(sent));
     metrics.insert("failed".to_string(), serde_json::json!(failed));
-    metrics.insert("status".to_string(), serde_json::json!("sent"));
-    metrics.insert("sent_at".to_string(), serde_json::json!(Utc::now().to_rfc3339()));
+    metrics.insert("status".to_string(), serde_json::json!(terminal.metrics_status));
+    if terminal.sent_at {
+        metrics.insert(
+            "sent_at".to_string(),
+            serde_json::json!(completed_at.to_rfc3339()),
+        );
+    } else {
+        metrics.remove("sent_at");
+    }
     if let Err(e) = diesel::update(
         marketing_campaigns::table.filter(marketing_campaigns::id.eq(campaign_id)),
     )
     .set((
         marketing_campaigns::metrics.eq(Some(serde_json::Value::Object(metrics))),
-        marketing_campaigns::status.eq(Some("sent".to_string())),
-        marketing_campaigns::sent_at.eq(Some(Utc::now())),
-        marketing_campaigns::updated_at.eq(Some(Utc::now())),
+        marketing_campaigns::status.eq(Some(terminal.row_status.to_string())),
+        marketing_campaigns::sent_at.eq(terminal.sent_at.then_some(completed_at)),
+        marketing_campaigns::updated_at.eq(Some(completed_at)),
     ))
     .execute(&mut conn)
     {
         return Err(db_error(e));
     }
 
-    Ok(Json(serde_json::json!({
+    let mut response = serde_json::json!({
         "campaign_id": campaign_id,
         "total": sent + failed,
         "sent": sent,
         "failed": failed,
-        "status": "completed"
-    })))
+        "status": terminal.response_status
+    });
+    if transport_unavailable && sent == 0 {
+        response["error"] = serde_json::json!("transport_unavailable");
+    }
+    Ok(Json(response))
 }
 
 /// Marks a campaign recipient as sent or failed, recording the error message
@@ -309,4 +386,32 @@ fn set_recipient_status(
         marketing_recipients::error_message.eq(error_message),
     ))
     .execute(conn)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn zero_accepted_recipients_never_stamp_campaign_as_sent() {
+        let draft = terminal_send_state(0, Some("draft"));
+        assert_eq!(draft.row_status, "draft");
+        assert_eq!(draft.metrics_status, "failed");
+        assert_eq!(draft.response_status, "failed");
+        assert!(!draft.sent_at);
+
+        let other = terminal_send_state(0, Some("approved"));
+        assert_eq!(other.row_status, "failed");
+        assert!(!other.sent_at);
+        assert_eq!(other.response_status, "failed");
+    }
+
+    #[test]
+    fn accepted_recipients_complete_the_campaign() {
+        let partial = terminal_send_state(1, Some("draft"));
+        assert_eq!(partial.row_status, "sent");
+        assert_eq!(partial.metrics_status, "sent");
+        assert_eq!(partial.response_status, "completed");
+        assert!(partial.sent_at);
+    }
 }

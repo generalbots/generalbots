@@ -34,6 +34,18 @@ fn absent(haystack: &str, needle: &str, label: &str) {
     assert!(!haystack.contains(needle), "unexpected {label}: {needle}");
 }
 
+/// Rejects an exact identifier occurrence without matching longer property names
+/// such as `record.last_sync_attempt_at` when checking for legacy `last_sync_at`.
+fn absent_property(haystack: &str, needle: &str, label: &str) {
+    let mut rest = haystack;
+    while let Some(index) = rest.find(needle) {
+        let after = rest[index + needle.len()..].chars().next();
+        let exact = !matches!(after, Some(c) if c.is_ascii_alphanumeric() || c == '_');
+        assert!(!exact, "unexpected {label}: {needle}");
+        rest = &rest[index + needle.len()..];
+    }
+}
+
 #[test]
 fn profile_sync_only_succeeds_after_a_complete_durable_import() {
     let decision = read("botserver/crates/botbanking/src/bank_feed.rs");
@@ -158,21 +170,23 @@ fn connection_metadata_never_labels_legacy_timestamps_as_verified() {
         contains(&handlers, needle, "connection exposes persisted banking sync state");
     }
     let state = read("botui/ui/suite/integrations/modules/01_state.js");
-    let state_without_attempt = state.replace("record.last_sync_attempt_at", "");
-    absent(&state_without_attempt, "record.last_sync_at", "legacy last_sync_at is not promoted to verified");
+    absent_property(&state, "record.last_sync_at", "legacy last_sync_at is not promoted to verified");
+    absent_property(&state, "record.banking_consent.last_sync_at", "legacy consent last_sync_at is not promoted to verified");
     absent(&state, "record.last_verified_at", "ambiguous timestamp is not promoted to verified");
     contains(&state, "record.last_verified_sync_at", "explicit verified timestamp is read");
     contains(&state, "record.last_sync_outcome", "connection sync outcome is parsed");
 
     let meta = read("botui/ui/suite/integrations/modules/02_source_kind.js");
-    absent(&meta, "row.last_sync_at", "connected list never shows legacy timestamp as verified");
+    absent_property(&meta, "row.last_sync_at", "connected list never shows legacy timestamp as verified");
+    absent_property(&meta, "consent.last_sync_at", "connected list never promotes legacy consent timestamp");
     absent(&meta, "row.last_verified_at", "connected list uses explicit verification");
     contains(&meta, "row.last_verified_sync_at", "connected list reads verified timestamp");
     contains(&meta, "integrations-banking-sync-state", "connected list localizes sync outcome");
     contains(&meta, "data-banking-sync-outcome", "connected list exposes outcome state");
 
     let detail = read("botui/ui/suite/integrations/modules/03d_banking_detail.js");
-    absent(&detail, "row.last_sync_at", "connection detail never labels legacy timestamp as verified");
+    absent_property(&detail, "row.last_sync_at", "connection detail never labels legacy timestamp as verified");
+    absent_property(&detail, "consent.last_sync_at", "connection detail never promotes legacy consent timestamp");
     absent(&detail, "row.last_verified_at", "connection detail uses explicit verification");
     absent(&detail, "consent.last_verified_at", "connection detail never promotes consent fallback");
     contains(&detail, "row.last_verified_sync_at", "connection detail reads persisted verified time");

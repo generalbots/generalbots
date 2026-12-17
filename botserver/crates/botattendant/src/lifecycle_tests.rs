@@ -156,3 +156,56 @@ fn status_badges_map_to_the_published_css_classes() {
         assert_eq!(agent_status_class(status), class);
     }
 }
+
+#[test]
+fn a_repeated_transfer_to_the_current_destination_is_a_noop() {
+    let agent = Uuid::new_v4();
+    let queue = Uuid::new_v4();
+    let other = Uuid::new_v4();
+
+    assert!(transfer_is_noop(
+        TransferTarget::Agent(agent),
+        Some(agent),
+        Some(queue),
+        "active"
+    ));
+    assert!(!transfer_is_noop(
+        TransferTarget::Agent(agent),
+        Some(other),
+        Some(queue),
+        "active"
+    ));
+    assert!(transfer_is_noop(
+        TransferTarget::Queue(queue),
+        None,
+        Some(queue),
+        "waiting"
+    ));
+    assert!(!transfer_is_noop(
+        TransferTarget::Queue(queue),
+        Some(agent),
+        Some(queue),
+        "waiting"
+    ));
+    assert!(!transfer_is_noop(
+        TransferTarget::Queue(queue),
+        None,
+        Some(queue),
+        "active"
+    ));
+    assert!(!transfer_is_noop(
+        TransferTarget::Unrouted,
+        None,
+        None,
+        "waiting"
+    ));
+}
+
+#[test]
+fn conflict_owner_labels_name_the_agent_queue_or_unassigned_state() {
+    let agent = Uuid::new_v4();
+    let queue = Uuid::new_v4();
+    assert_eq!(owner_label(Some(agent), Some(queue)), format!("agent {agent}"));
+    assert_eq!(owner_label(None, Some(queue)), format!("queue {queue}"));
+    assert_eq!(owner_label(None, None), "unassigned");
+}

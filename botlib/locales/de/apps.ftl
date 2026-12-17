@@ -2220,3 +2220,7 @@ plan-server-unavailable = Der Server ist nicht erreichbar. Ihr Plan bleibt auf d
 plan-server-retry = Verbindung erneut versuchen
 
 learn-app-status-unavailable = Nicht verfügbar
+
+retail-replenish-unlimited = Unbegrenzter Bestand: kein Einkauf vorgeschlagen.
+retail-replenish-supply-unavailable = Die Bestandsversorgung ist nicht verfügbar, daher wird kein Einkauf vorgeschlagen.
+retail-replenish-stock-unavailable = Die Bestandsdaten sind derzeit nicht verfügbar, daher kann keine Nachbestückung geplant werden.

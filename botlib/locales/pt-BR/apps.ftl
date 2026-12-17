@@ -2221,3 +2221,7 @@ plan-server-unavailable = Não foi possível conectar ao servidor. Seu plano fic
 plan-server-retry = Tentar conexão novamente
 
 learn-app-status-unavailable = Indisponível
+
+retail-replenish-unlimited = Estoque ilimitado: nenhuma compra é proposta.
+retail-replenish-supply-unavailable = O suprimento de estoque está indisponível, por isso nenhuma compra é proposta.
+retail-replenish-stock-unavailable = Os dados de estoque estão indisponíveis no momento, por isso o reabastecimento não pode ser planejado.

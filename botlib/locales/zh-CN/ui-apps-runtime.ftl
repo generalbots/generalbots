@@ -447,6 +447,7 @@ campaigns-edit-title = 编辑活动
 campaigns-create-title = 创建活动
 campaigns-published-totals = 已发布：{ $channels } 发送 { $sent }、失败 { $failed }、跳过 { $skipped }。
 campaigns-published-errors = 没有可用的服务商：{ $channels }。这些渠道没有发送任何内容。
+campaigns-published-unavailable = 渠道不可用：{ $channels }。这些渠道没有发送任何内容。请配置投递传输并重试。
 
 # semantic i18n key (#2542)
 campaigns-ai-image-generator = 🖼 AI 图像生成器

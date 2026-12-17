@@ -16,6 +16,9 @@ use botbiometry::kyc::KycState;
 
 use crate::actor;
 use crate::approval;
+use crate::commit::{
+    commit_decision, CommittedDecision, DecisionRequest, DecisionTx, KycUpdateError,
+};
 use crate::db;
 use crate::decisions;
 use crate::lifecycle;
@@ -128,35 +131,10 @@ fn validate_decision(
     Ok(reason)
 }
 
-#[derive(Debug)]
-enum KycUpdateError {
-    Http(StatusCode, String),
-    Db(diesel::result::Error),
-}
-
-impl From<diesel::result::Error> for KycUpdateError {
-    fn from(error: diesel::result::Error) -> Self {
-        Self::Db(error)
-    }
-}
-
-impl From<(StatusCode, String)> for KycUpdateError {
-    fn from(error: (StatusCode, String)) -> Self {
-        Self::Http(error.0, error.1)
-    }
-}
-
-impl KycUpdateError {
-    fn into_http(self) -> (StatusCode, String) {
-        match self {
-            Self::Http(status, message) => (status, message),
-            Self::Db(error) => db::map_diesel_err(error),
-        }
-    }
-}
-
-fn http_error(status: StatusCode, message: impl Into<String>) -> KycUpdateError {
-    KycUpdateError::Http(status, message.into())
+/// An identical repeat of a terminal decision is a read of the already
+/// recorded case, never a second transition or history entry.
+pub(crate) fn is_replay_terminal(state: KycState, current: &str) -> bool {
+    state.is_terminal() && current == state.as_status()
 }
 
 /// Locks and returns the stored status of one case of the tenant branch.
@@ -223,130 +201,27 @@ pub async fn update_verification(
             format!("Pool error: {e}"),
         )
     })?;
-    type Decision = (Verification, Option<(String, chrono::DateTime<Utc>)>);
-    let (decided, audit) = conn
+    type Decision = CommittedDecision;
+    let decided = conn
         .transaction::<Decision, KycUpdateError, _>(|tx| {
-            let Some(current) = lock_current_status(tx, branch, parsed)? else {
-                return Err(http_error(
-                    StatusCode::NOT_FOUND,
-                    format!("Verification {id} not found"),
-                ));
-            };
-            // An identical repeat of a terminal decision is a read of the
-            // already recorded case: no second decision row, timeline entry or
-            // audit event is appended.
-            if state.is_terminal() && current == state.as_status() {
-                let existing = verification::load_one(tx, branch, parsed)?
-                    .ok_or_else(|| {
-                        http_error(
-                            StatusCode::NOT_FOUND,
-                            format!("Verification {id} not found"),
-                        )
-                    })?;
-                return Ok((existing, None));
-            }
-            if let Err(error) = lifecycle::check_transition(&current, state) {
-                return Err(http_error(
-                    StatusCode::CONFLICT,
-                    format!("KYC case {id} is {error}"),
-                ));
-            }
-            // Snapshot the facts the reviewer is deciding on inside the lock:
-            // the score stored in the decision trail is the one visible before
-            // the status changes.
-            let seen = verification::load_one(tx, branch, parsed)?
-                .ok_or_else(|| {
-                    http_error(
-                        StatusCode::NOT_FOUND,
-                        format!("Verification {id} not found"),
-                    )
-                })?;
-            let now = Utc::now();
-            let completed_at = if state.is_terminal() { Some(now) } else { None };
-            let updated = diesel::sql_query(
-                "UPDATE identity_kyc_workflows SET status = $1, \
-                 completed_at = COALESCE($2, completed_at) \
-                 WHERE id = $3 AND branch_id = $4",
-            )
-            .bind::<diesel::sql_types::Text, _>(state.as_status())
-            .bind::<diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>, _>(completed_at)
-            .bind::<diesel::sql_types::Uuid, _>(parsed)
-            .bind::<diesel::sql_types::Uuid, _>(branch)
-            .execute(tx)?;
-            if updated != 1 {
-                return Err(http_error(
-                    StatusCode::CONFLICT,
-                    format!("KYC case {id} changed while it was being decided"),
-                ));
-            }
-            if let Some(documents) = req.documents.as_ref() {
-                let value = serde_json::to_value(documents).map_err(|e| {
-                    http_error(
-                        StatusCode::INTERNAL_SERVER_ERROR,
-                        format!("Encode documents: {e}"),
-                    )
-                })?;
-                let stored = diesel::sql_query(
-                    "UPDATE identity_kyc_workflows SET steps_completed = $1 \
-                     WHERE id = $2 AND branch_id = $3",
-                )
-                .bind::<diesel::sql_types::Jsonb, _>(value)
-                .bind::<diesel::sql_types::Uuid, _>(parsed)
-                .bind::<diesel::sql_types::Uuid, _>(branch)
-                .execute(tx)?;
-                if stored != 1 {
-                    return Err(http_error(
-                        StatusCode::CONFLICT,
-                        format!("KYC case {id} changed while it was being decided"),
-                    ));
-                }
-            }
-            // Bind the audit actor to the authenticated principal, not to the
-            // PUT body.
-            let reviewer = actor::display_name(tx, branch, Some(&actor))
-                .or_else(|| fallback_reviewer.clone())
-                .map(|label| label.trim().to_string())
-                .filter(|label| !label.is_empty())
-                .unwrap_or_else(|| "system".to_string());
-            decisions::insert(
-                tx,
+            let mut store = PgDecisionTx { conn: tx };
+            commit_decision(
+                &mut store,
                 branch,
                 parsed,
-                &actor,
-                &current,
-                state.as_status(),
-                reason.as_deref(),
-                seen.risk_score,
-            )?;
-            // A terminal decision also persists the facts it decided on: the
-            // covered documents become verified and the risk is recomputed
-            // from the new facts (#3080).
-            if state.is_terminal() {
-                let mut covered = seen.documents.clone();
-                if let Some(documents) = req.documents.as_ref() {
-                    covered.extend(documents.iter().cloned());
-                }
-                approval::apply_decision(tx, branch, seen.user_id, &covered, state.as_status())?;
-            }
-            if let Some(contact_id) = seen.contact_id {
-                let subject = timeline::subject(state);
-                let description =
-                    timeline::description(state, seen.risk_score, reason.as_deref(), &reviewer);
-                timeline::record_checked(tx, branch, contact_id, subject, &description)?;
-            }
-            let result = verification::load_one(tx, branch, parsed)?
-                .ok_or_else(|| {
-                    http_error(
-                        StatusCode::NOT_FOUND,
-                        format!("Verification {id} not found"),
-                    )
-                })?;
-            Ok((result, Some((current, now))))
+                DecisionRequest {
+                    state,
+                    documents: req.documents.as_deref(),
+                    reason: reason.as_deref(),
+                    actor: &actor,
+                    fallback_reviewer: fallback_reviewer.as_deref(),
+                },
+            )
         })
         .map_err(KycUpdateError::into_http)?;
     // The structured biometric audit event is logged only after the decision
     // transaction commits, so a rolled-back write is never audited.
-    if let Some((current, now)) = audit {
+    if let Some((current, now)) = decided.audit.clone() {
         let event = build_state_change_audit(&actor, branch, parsed, &current, state.as_status(), now);
         log::info!(
             "biometric audit: action={:?} id={} tenant={} actor={} payload={}",
@@ -357,7 +232,128 @@ pub async fn update_verification(
             event.payload_json
         );
     }
-    Ok(Json(decided))
+    Ok(Json(decided.case))
+}
+
+/// Diesel adapter binding the decision-transaction seam to the locked
+/// connection. Every write stays on `self.conn`, never on a separate pool
+/// connection, so one failed statement rolls all of them back.
+struct PgDecisionTx<'a> {
+    conn: &'a mut PgConnection,
+}
+
+impl DecisionTx for PgDecisionTx<'_> {
+    fn lock_status(
+        &mut self,
+        branch: Uuid,
+        case_id: Uuid,
+    ) -> Result<Option<String>, KycUpdateError> {
+        lock_current_status(&mut *self.conn, branch, case_id).map_err(KycUpdateError::from)
+    }
+
+    fn load_case(
+        &mut self,
+        branch: Uuid,
+        case_id: Uuid,
+    ) -> Result<Option<Verification>, KycUpdateError> {
+        verification::load_one(&mut *self.conn, branch, case_id).map_err(KycUpdateError::from)
+    }
+
+    fn update_status(
+        &mut self,
+        branch: Uuid,
+        case_id: Uuid,
+        status: &str,
+        completed_at: Option<chrono::DateTime<Utc>>,
+    ) -> Result<usize, KycUpdateError> {
+        let updated = diesel::sql_query(
+            "UPDATE identity_kyc_workflows SET status = $1, \
+             completed_at = COALESCE($2, completed_at) \
+             WHERE id = $3 AND branch_id = $4",
+        )
+        .bind::<diesel::sql_types::Text, _>(status)
+        .bind::<diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>, _>(completed_at)
+        .bind::<diesel::sql_types::Uuid, _>(case_id)
+        .bind::<diesel::sql_types::Uuid, _>(branch)
+        .execute(&mut *self.conn)?;
+        Ok(updated)
+    }
+
+    fn store_documents(
+        &mut self,
+        branch: Uuid,
+        case_id: Uuid,
+        documents: &[String],
+    ) -> Result<usize, KycUpdateError> {
+        let value = serde_json::to_value(documents).map_err(|e| {
+            KycUpdateError::Http(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("Encode documents: {e}"),
+            )
+        })?;
+        let stored = diesel::sql_query(
+            "UPDATE identity_kyc_workflows SET steps_completed = $1 \
+             WHERE id = $2 AND branch_id = $3",
+        )
+        .bind::<diesel::sql_types::Jsonb, _>(value)
+        .bind::<diesel::sql_types::Uuid, _>(case_id)
+        .bind::<diesel::sql_types::Uuid, _>(branch)
+        .execute(&mut *self.conn)?;
+        Ok(stored)
+    }
+
+    fn reviewer(&mut self, branch: Uuid, actor: &str, fallback: Option<&str>) -> String {
+        actor::display_name(&mut *self.conn, branch, Some(actor))
+            .or_else(|| fallback.map(str::to_string))
+            .map(|label| label.trim().to_string())
+            .filter(|label| !label.is_empty())
+            .unwrap_or_else(|| "system".to_string())
+    }
+
+    fn insert_decision(
+        &mut self,
+        branch: Uuid,
+        case_id: Uuid,
+        actor: &str,
+        from_status: &str,
+        to_status: &str,
+        reason: Option<&str>,
+        risk_score: Option<i32>,
+    ) -> Result<(), KycUpdateError> {
+        decisions::insert(
+            &mut *self.conn,
+            branch,
+            case_id,
+            actor,
+            from_status,
+            to_status,
+            reason,
+            risk_score,
+        )?;
+        Ok(())
+    }
+
+    fn apply_decision(
+        &mut self,
+        branch: Uuid,
+        profile_id: Uuid,
+        documents: &[String],
+        status: &str,
+    ) -> Result<i32, KycUpdateError> {
+        approval::apply_decision(&mut *self.conn, branch, profile_id, documents, status)
+            .map_err(KycUpdateError::from)
+    }
+
+    fn record_timeline(
+        &mut self,
+        branch: Uuid,
+        contact_id: Uuid,
+        subject: &str,
+        description: &str,
+    ) -> Result<(), KycUpdateError> {
+        timeline::record_checked(&mut *self.conn, branch, contact_id, subject, description)?;
+        Ok(())
+    }
 }
 
 /// `POST /api/kyc/verifications/:id/verify` — the row-level verb the KYC app

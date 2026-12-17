@@ -18,6 +18,7 @@ pub mod list_members;
 pub mod metrics;
 pub mod metrics_api;
 pub mod publish;
+mod publish_outcome;
 pub mod publish_support;
 pub mod routes;
 pub mod schema;

@@ -89,6 +89,7 @@ xrm-cp-failed = Failed
 xrm-cp-copy = Copy
 xrm-cp-error = Campaign action failed. Refresh and try again.
 xrm-cp-conflict = Campaign or audience changed. Refresh and review again.
+xrm-cp-transport-unavailable = Delivery transport is not configured. The draft and audience were kept; configure the channel and try again.
 xrm-cp-empty = No campaigns yet. Create a draft to start.
 xrm-cp-none = No campaigns match these filters.
 xrm-cp-legacy = Use Campaign Studio for campaigns without an XRM email audience.

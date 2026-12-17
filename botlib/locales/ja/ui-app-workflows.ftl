@@ -345,6 +345,7 @@ retail-stock-unverified = 確認が必要な在庫値: {count} 件
 retail-stock-none-assessed = 評価できた在庫値はありません
 retail-stock-mixed = 低在庫 {low} 件 · 未確認 {unknown} 件
 retail-stock-reading-missing = 値がありません
+retail-stock-unlimited = 無制限
 retail-no-top-products = No top products for this branch and period.
 retail-no-promotions = No active promotions
 retail-no-suppliers = No suppliers

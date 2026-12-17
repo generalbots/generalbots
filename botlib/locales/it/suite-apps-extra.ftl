@@ -527,6 +527,7 @@ tickets-save-note = Salva nota
 tickets-saving = Salvataggio…
 tickets-reply-failed = Impossibile salvare la risposta
 tickets-reply-refresh-failed = Risposta salvata. Aggiorna il ticket per visualizzarla.
+tickets-reply-uncertain = Impossibile confermare la risposta. Il testo è stato mantenuto; invialo di nuovo per verificare.
 social-inline-title = Scrivi in questa community
 social-destination = Destinazione
 social-audience = Pubblico

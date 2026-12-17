@@ -21,13 +21,9 @@ pub async fn list_products(headers: HeaderMap) -> Result<Json<Vec<Product>>, (St
     let branch = resolve_branch(&headers)?;
     let pool = db::pool()?;
     let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
-    let rows: Vec<crate::product_map::PosRow> = diesel::sql_query(
-        "SELECT id, sku, name, price, stock, category, active, created_at, product_id
-         FROM pos_products WHERE branch_id = $1 ORDER BY name ASC LIMIT 500",
-    )
-    .bind::<diesel::sql_types::Uuid, _>(branch)
-    .load(&mut conn)
-    .map_err(db::map_diesel_err)?;
+    let rows: Vec<crate::product_map::PosRow> =
+        crate::product_map::load_pos_products(&mut conn, branch)
+            .map_err(db::map_diesel_err)?;
     let has_products = crate::product_map::relation_exists(&mut conn, "products")
         .map_err(db::map_diesel_err)?;
     let products = if has_products {

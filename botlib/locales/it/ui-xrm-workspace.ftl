@@ -92,6 +92,7 @@ xrm-cp-failed = Errori
 xrm-cp-copy = Copia
 xrm-cp-error = Operazione sulla campagna non riuscita. Aggiorna e riprova.
 xrm-cp-conflict = La campagna o i destinatari sono cambiati. Aggiorna e ripeti la revisione.
+xrm-cp-transport-unavailable = Il trasporto di consegna non è configurato. Bozza e destinatari sono stati conservati; configura il canale e riprova.
 xrm-cp-empty = Nessuna campagna. Crea una bozza per iniziare.
 xrm-cp-none = Nessuna campagna corrisponde a questi filtri.
 xrm-cp-legacy = Usa Campaign Studio per le campagne senza destinatari email di XRM.

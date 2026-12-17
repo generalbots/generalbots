@@ -128,6 +128,7 @@ diesel::table! {
         to_queue_id -> Nullable<Uuid>,
         reason -> Nullable<Varchar>,
         notes -> Nullable<Text>,
+        audit_only -> Bool,
         created_at -> Timestamptz,
     }
 }

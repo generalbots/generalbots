@@ -84,6 +84,7 @@ pub struct TicketComment {
     pub is_internal: bool,
     pub attachments: serde_json::Value,
     pub created_at: DateTime<Utc>,
+    pub client_request_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Queryable, Insertable, AsChangeset)]
@@ -196,6 +197,7 @@ pub struct CreateCommentRequest {
     pub is_internal: Option<bool>,
     pub author_name: Option<String>,
     pub author_email: Option<String>,
+    pub client_request_id: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -264,6 +266,7 @@ pub struct AddActivityRequest {
     pub description: String,
     pub actor_name: String,
     pub metadata: Option<serde_json::Value>,
+    pub client_request_id: Option<String>,
 }
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -280,6 +283,7 @@ pub struct AiSuggestion {
 
 mod get_bot_context;
 mod change_status;
+mod reply_policy;
 mod list_categories;
 mod list_activities;
 mod ai_suggest_for_ticket;

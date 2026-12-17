@@ -89,6 +89,7 @@ xrm-cp-failed = 失败
 xrm-cp-copy = 副本
 xrm-cp-error = 营销活动操作失败。请刷新后重试。
 xrm-cp-conflict = 营销活动或受众已更改。请刷新并重新审核。
+xrm-cp-transport-unavailable = 未配置投递传输。草稿和受众已保留；请配置该渠道并重试。
 xrm-cp-empty = 暂无营销活动。请创建草稿开始。
 xrm-cp-none = 没有符合筛选条件的营销活动。
 xrm-cp-legacy = 没有 XRM 邮件受众的营销活动请使用 Campaign Studio。

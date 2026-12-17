@@ -50,10 +50,24 @@
         return values.reduce(function (total, value) { return total + value; }, 0);
     }
 
+    function isUnlimited(row) {
+        if (!row) return false;
+        var availability = String(row.availability || "").toLowerCase();
+        if (availability === "unlimited") return true;
+        var available = finite(row.available);
+        var onHand = finite(row.on_hand);
+        return (available !== null && available < 0) || (onHand !== null && onHand < 0);
+    }
+
     /* #4091 — the only stock classifier. A row is low or ok only when both
      * readings are finite; anything null, absent, blank or invalid is
-     * "unknown" and must never be counted as a passing check. */
+     * "unknown" and must never be counted as a passing check. #4419 —
+     * unlimited supply is not low or missing, and an unavailable supply
+     * source stays unknown rather than becoming a false shortage. */
     function classify(row) {
+        var availability = String(row && row.availability || "").toLowerCase();
+        if (availability === "unavailable") return "unknown";
+        if (isUnlimited(row)) return "ok";
         var available = finite(row && row.available);
         var minimum = finite(row && row.min);
         if (available === null || minimum === null) return "unknown";
@@ -135,6 +149,7 @@
         count: count,
         revenue: revenue,
         orders: orders,
+        isUnlimited: isUnlimited,
         classify: classify,
         stockAssessment: stockAssessment,
         lowStockValue: lowStockValue,

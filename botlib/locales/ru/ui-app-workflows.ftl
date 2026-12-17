@@ -345,6 +345,7 @@ retail-stock-unverified = Показания запасов для провер�
 retail-stock-none-assessed = Ни одно показание запасов не удалось оценить
 retail-stock-mixed = {low} низких · {unknown} непроверенных
 retail-stock-reading-missing = Показание отсутствует
+retail-stock-unlimited = Без ограничений
 retail-no-top-products = No top products for this branch and period.
 retail-no-promotions = No active promotions
 retail-no-suppliers = No suppliers

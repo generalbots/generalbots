@@ -149,6 +149,7 @@ pub(crate) async fn delete_page(
         .transaction::<Uuid, WorkspacesError, _>(|conn| {
             let page: DbWorkspacePage = aiworkspace_pages::table
                 .filter(aiworkspace_pages::id.eq(page_id))
+                .for_update()
                 .first(conn).optional().map_err(|e| WorkspacesError::DbError(e.to_string()))?
                 .ok_or(WorkspacesError::PageNotFound)?;
             let workspace: DbWorkspace = aiworkspaces::table

@@ -146,17 +146,22 @@ function renderStock(){
     }
     tbody.innerHTML=filtered.map(function(s){
         var avail = metricFinite(s.available), min = metricFinite(s.min);
-        var status=avail===null?'unknown':avail<=0?'out':(min!==null&&avail<=min)?'low':'in';
+        var availability = String(s.availability||'').toLowerCase();
+        var unlimited = availability==='unlimited' || (avail!==null && avail<0);
+        var unavailable = availability==='unavailable' || (!unlimited && avail===null);
+        var status=unlimited?'unlimited':unavailable?'unknown':avail<=0?'out':(min!==null&&avail<=min)?'low':'in';
+        var statusText=status==='unlimited'?label('retail-stock-unlimited','Unlimited'):status;
+        var quantity=function(value){ return unlimited?label('retail-stock-unlimited','Unlimited'):String(value==null?'':value); };
         var subject = s.product_id || s.sku || s.id || '';
         return '<tr data-retail-sku="'+escapeHtml(String(s.sku||''))+'" data-retail-key="'+escapeHtml(stockSku(s))+'" data-retail-product="'+escapeHtml(String(s.product||''))+'" data-retail-branch="'+escapeHtml(stockBranch(s))+'">'
             +'<td>'+escapeHtml(s.sku||'')+'</td>'
             +'<td>'+escapeHtml(s.product||'')+'</td>'
             +'<td>'+escapeHtml(s.branch_name||'')+'</td>'
-            +'<td>'+escapeHtml(String(s.on_hand==null?'':s.on_hand))+'</td>'
+            +'<td>'+escapeHtml(quantity(s.on_hand))+'</td>'
             +'<td>'+escapeHtml(String(s.reserved==null?'':s.reserved))+'</td>'
-            +'<td>'+escapeHtml(String(s.available==null?'':s.available))+'</td>'
+            +'<td>'+escapeHtml(quantity(s.available))+'</td>'
             +'<td>'+escapeHtml(String(s.min==null?'':s.min))+'</td>'
-            +'<td><span class="retail-badge '+escapeHtml(status)+'">'+escapeHtml(status)+'</span></td>'
+            +'<td><span class="retail-badge '+escapeHtml(status)+'">'+escapeHtml(statusText)+'</span></td>'
             +'<td><button class="retail-btn" type="button" data-retail-goal="'+escapeHtml(String(subject))+'">'+escapeHtml(goalLabel())+'</button></td>'
             +'</tr>';
     }).join('');

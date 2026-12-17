@@ -2223,3 +2223,7 @@ plan-server-unavailable = 서버에 연결할 수 없습니다. 계획은 이 �
 plan-server-retry = 연결 다시 시도
 
 learn-app-status-unavailable = 사용할 수 없음
+
+retail-replenish-unlimited = 재고가 무제한이므로 구매가 제안되지 않습니다.
+retail-replenish-supply-unavailable = 재고 공급을 사용할 수 없으므로 구매가 제안되지 않습니다.
+retail-replenish-stock-unavailable = 현재 재고 데이터를 사용할 수 없으므로 보충을 계획할 수 없습니다.

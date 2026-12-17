@@ -345,6 +345,7 @@ retail-stock-unverified = Relevés de stock à vérifier : {count}
 retail-stock-none-assessed = Aucun relevé de stock n'a pu être évalué
 retail-stock-mixed = {low} bas · {unknown} non vérifiés
 retail-stock-reading-missing = Relevé manquant
+retail-stock-unlimited = Illimité
 retail-no-top-products = No top products for this branch and period.
 retail-no-promotions = No active promotions
 retail-no-suppliers = No suppliers

@@ -117,6 +117,29 @@ pub fn build_progress(
     }
 }
 
+pub fn next_lesson(
+    lessons: &[LessonOutline],
+    completed: &HashSet<Uuid>,
+    lesson: &LessonOutline,
+    completed_lesson: bool,
+) -> Option<Uuid> {
+    if !completed_lesson {
+        return Some(lesson.id);
+    }
+    lessons
+        .iter()
+        .find(|item| {
+            item.lesson_order > lesson.lesson_order && !completed.contains(&item.id)
+        })
+        .map(|item| item.id)
+        .or_else(|| {
+            lessons
+                .iter()
+                .find(|item| !completed.contains(&item.id))
+                .map(|item| item.id)
+        })
+}
+
 pub fn progress_summary_value(
     user_id: Uuid,
     hours_learned: f32,
@@ -182,3 +205,7 @@ pub fn catalog_json(
     }
     Ok(result)
 }
+
+#[cfg(test)]
+#[path = "tests.rs"]
+mod tests;

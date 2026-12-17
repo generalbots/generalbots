@@ -520,6 +520,7 @@ tickets-save-note = メモを保存
 tickets-saving = 保存中…
 tickets-reply-failed = 返信を保存できませんでした
 tickets-reply-refresh-failed = 返信を保存しました。表示するにはチケットを更新してください。
+tickets-reply-uncertain = 返信を確認できませんでした。入力内容は保持されています。再送信して確認してください。
 social-inline-title = このコミュニティに投稿
 social-destination = 投稿先
 social-audience = 公開範囲

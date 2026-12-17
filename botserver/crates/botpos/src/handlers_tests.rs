@@ -4,7 +4,8 @@
 //! the `items` JSONB column. Both decisions are pure and live in `order_total`
 //! and `items_from_json`; the SQL shell around them is integration-tested.
 
-use super::{items_from_json, normalize_reference, order_tax, order_total, OrderItem};
+use super::{items_from_json, normalize_reference, order_tax, order_total, Order, OrderItem};
+use crate::order_snapshot::order_snapshot_matches;
 use axum::http::StatusCode;
 use rust_decimal::Decimal;
 use std::str::FromStr;
@@ -121,4 +122,114 @@ fn an_unbounded_or_control_recovery_key_is_rejected() {
         let err = normalize_reference(Some(value)).expect_err("must reject");
         assert_eq!(err.0, StatusCode::BAD_REQUEST);
     }
+}
+
+fn line(product: u128, price: &str, quantity: i64) -> OrderItem {
+    OrderItem {
+        product_id: Uuid::from_u128(product),
+        quantity,
+        unit_price: price.to_string(),
+    }
+}
+
+fn stored_order(items: Vec<OrderItem>, tax: &str, total: &str, payment_method: &str) -> Order {
+    Order {
+        id: Uuid::from_u128(99),
+        items,
+        tax: tax.to_string(),
+        total: total.to_string(),
+        status: "completed".to_string(),
+        payment_method: payment_method.to_string(),
+        created_at: chrono::Utc::now(),
+        client_reference: Some("ref-1".to_string()),
+        currency: "USD".to_string(),
+        contact_id: None,
+        account_id: None,
+        settlement_status: "method_recorded".to_string(),
+        handoff_status: "walk_in".to_string(),
+        handoff_pending_step: None,
+        xrm_order_id: None,
+        invoice_id: None,
+        payment_id: None,
+        payment_reference: None,
+        lifecycle_limitations: Vec::new(),
+    }
+}
+
+fn decimal(value: &str) -> Decimal {
+    Decimal::from_str(value).expect("literal decimal")
+}
+
+#[test]
+fn equal_total_orders_with_different_baskets_never_match() {
+    let thirty = decimal("30.00");
+    let stored = stored_order(vec![line(10, "30.00", 1)], "0.00", "30.00", "cash");
+    assert!(order_snapshot_matches(&stored, &[line(10, "30.00", 1)], Decimal::ZERO, thirty, "cash")
+        .expect("valid snapshot"));
+    assert!(!order_snapshot_matches(&stored, &[line(20, "15.00", 2)], Decimal::ZERO, thirty, "cash")
+        .expect("valid snapshot"));
+    let two_lines = stored_order(
+        vec![line(21, "15.00", 1), line(22, "15.00", 1)],
+        "0.00",
+        "30.00",
+        "cash",
+    );
+    assert!(!order_snapshot_matches(
+        &two_lines,
+        &[line(10, "30.00", 1)],
+        Decimal::ZERO,
+        thirty,
+        "cash"
+    )
+    .expect("valid snapshot"));
+}
+
+#[test]
+fn snapshot_replay_matches_only_identical_purchase_details() {
+    let stored = stored_order(vec![line(10, "10.50", 2)], "0.75", "21.75", "card");
+    let total = decimal("21.75");
+    let tax = decimal("0.75");
+    // Equivalent decimal precision and line order/aggregation replay the sale.
+    assert!(order_snapshot_matches(
+        &stored,
+        &[line(10, "10.5", 1), line(10, "10.500", 1)],
+        tax,
+        total,
+        "card"
+    )
+    .expect("valid snapshot"));
+    // Changing a product, quantity, price, tax, total or payment method conflicts.
+    for (items, request_tax, request_total, payment) in [
+        (vec![line(10, "10.50", 1)], tax, total, "card"),
+        (vec![line(10, "10.50", 3)], tax, decimal("31.50"), "card"),
+        (vec![line(10, "11.00", 2)], tax, total, "card"),
+        (vec![line(10, "10.50", 2)], decimal("1.00"), total, "card"),
+        (vec![line(10, "10.50", 2)], tax, decimal("22.00"), "card"),
+        (vec![line(10, "10.50", 2)], tax, total, "cash"),
+        (vec![line(11, "10.50", 2)], tax, total, "card"),
+    ] {
+        assert!(
+            !order_snapshot_matches(&stored, &items, request_tax, request_total, payment)
+                .expect("valid snapshot"),
+            "changed purchase details must not replay: {items:?} tax={request_tax} total={request_total} payment={payment}"
+        );
+    }
+}
+
+#[test]
+fn corrupt_stored_order_snapshot_is_reported_without_panicking() {
+    let stored = stored_order(vec![line(10, "10.50", 1)], "0.00", "10.50", "cash");
+    let mut bad_total = stored.clone();
+    bad_total.total = "not-a-number".to_string();
+    let err = order_snapshot_matches(&bad_total, &[line(10, "10.50", 1)], Decimal::ZERO, decimal("10.50"), "cash")
+        .expect_err("corrupt stored total must fail");
+    assert_eq!(err.0, StatusCode::INTERNAL_SERVER_ERROR);
+    let mut bad_tax = stored.clone();
+    bad_tax.tax = "not-a-number".to_string();
+    let err = order_snapshot_matches(&bad_tax, &[line(10, "10.50", 1)], Decimal::ZERO, decimal("10.50"), "cash")
+        .expect_err("corrupt stored tax must fail");
+    assert_eq!(err.0, StatusCode::INTERNAL_SERVER_ERROR);
+    let err = order_snapshot_matches(&stored, &[line(10, "bad", 1)], Decimal::ZERO, decimal("10.50"), "cash")
+        .expect_err("invalid requested price must fail");
+    assert_eq!(err.0, StatusCode::BAD_REQUEST);
 }
