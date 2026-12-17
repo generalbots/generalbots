@@ -1,5 +1,5 @@
 use super::vibe_db_csv::{build_csv, escape_html};
-use super::vibe_db_model::{DbModel, RequestKind};
+use super::vibe_db_model::{DbModel, Download, Request, RequestKind};
 use serde_json::Value;
 
 impl DbModel {
