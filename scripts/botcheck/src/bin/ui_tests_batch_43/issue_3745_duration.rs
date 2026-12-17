@@ -100,8 +100,23 @@ fn cpm_duration_semantics_remain_inclusive() {
 fn server_create_and_update_keep_end_date_inside_inclusive_duration() {
     let create = read("botserver/crates/botproject/src/handlers/forbidden.rs");
     let update = read("botserver/crates/botproject/src/handlers/get_timeline.rs");
+    assert!(
+        create.contains("duration_days.max(1).saturating_mul(day_minutes)"),
+        "create duration counts the inclusive working day"
+    );
+    assert!(
+        create.contains("add_working_minutes("),
+        "create computes finish on the project working calendar"
+    );
+    assert!(
+        update.contains("working_end_date("),
+        "update computes the inclusive working end date"
+    );
+    assert!(
+        update.contains("saturating_sub(1)"),
+        "update inclusive end date offset missing"
+    );
     for source in [&create, &update] {
-        assert!(source.contains("saturating_sub(1)"), "inclusive end date missing");
         assert!(
             !source.contains("Duration::days(req.duration_days as i64)"),
             "exclusive end date returned"

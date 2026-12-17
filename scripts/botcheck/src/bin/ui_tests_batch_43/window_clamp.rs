@@ -7,8 +7,8 @@ impl Manager {
         let bounds = self.workspace.unwrap_or_else(|| {
             bounds_rect(0.0, 0.0, self.width as f64, self.height as f64)
         });
-        let left = bounds.left + win.style.left.parse::<f64>().unwrap_or(0.0);
-        let top = bounds.top + win.style.top.parse::<f64>().unwrap_or(0.0);
+        let left = bounds.left + css_length(&win.style.left);
+        let top = bounds.top + css_length(&win.style.top);
         (left, top, css_length(&win.style.width), css_length(&win.style.height))
     }
 
@@ -72,8 +72,8 @@ impl Manager {
         let (rect_left, rect_top, layout_w, layout_h) = self.measure_window(&self.windows[index]);
         let _ = rect_left;
         let _ = rect_top;
-        let cur_top = self.windows[index].style.top.parse::<f64>().unwrap_or(0.0);
-        let cur_left = self.windows[index].style.left.parse::<f64>().unwrap_or(0.0);
+        let cur_top = css_length(&self.windows[index].style.top);
+        let cur_left = css_length(&self.windows[index].style.left);
         let avail_w = 160.0_f64.max(b.width - b.margin * 2.0);
         let clamp_h = if layout_h > b.height {
             Some(b.height.floor())
