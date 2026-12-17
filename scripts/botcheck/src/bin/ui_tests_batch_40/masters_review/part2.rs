@@ -236,7 +236,7 @@ pub fn review(state: &MastersState, options: &ReviewOptions) -> Vec<Finding> {
                         "{theme}: {key} uses “{font}”, which is not in the approved brand fonts",
                     );
                     finding.theme_id = Some(theme_id.clone());
-                    finding.params.insert("theme".to_string(), theme_name);
+                    finding.params.insert("theme".to_string(), theme_name.clone());
                     finding.params.insert("key".to_string(), key.to_string());
                     finding.params.insert("font".to_string(), font.clone());
                     finding.details = Some(json!({
