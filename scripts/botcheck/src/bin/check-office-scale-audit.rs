@@ -29,11 +29,18 @@ const REL_POLICY: &str = "botserver/crates/botcore/src/shared/memory_admission/p
 const REL_ERROR: &str = "botserver/crates/botcore/src/shared/memory_admission/error.rs";
 const REL_GB_BUDGET: &str = "botserver/crates/botcore/src/shared/memory_admission/budget.rs";
 const REL_OFFICE_MEMORY: &str = "scripts/botcheck/src/bin/check-office-memory.rs";
-const REL_MOBILE_JS: &str = "botui/ui/suite/tests/webtest-ui-mobile-office.js";
+const REL_MOBILE_RUST_DIR: &str = "scripts/botcheck/src/bin/ui_tests_batch_138";
+const MOBILE_RUST_MODULES: [&str; 5] = [
+    "docs_runtime.rs",
+    "slides_runtime.rs",
+    "desktop_gating.rs",
+    "sheet_overflow.rs",
+    "static_gaps.rs",
+];
 const REL_SLO: &str = "ops/office-slo.yaml";
 const REL_CI: &str = ".github/workflows/ci.yml";
 
-const SOURCES: [&str; 15] = [
+const SOURCES: [&str; 14] = [
     REL_WINDOW,
     REL_XLSX,
     REL_IMPORT_MOD,
@@ -46,7 +53,6 @@ const SOURCES: [&str; 15] = [
     REL_ERROR,
     REL_GB_BUDGET,
     REL_OFFICE_MEMORY,
-    REL_MOBILE_JS,
     REL_SLO,
     REL_CI,
 ];
@@ -317,7 +323,6 @@ fn audit(root: &Path) -> Result<Vec<Check>, String> {
     let error = source(&sources, REL_ERROR)?;
     let gb_budget = source(&sources, REL_GB_BUDGET)?;
     let memory_py = source(&sources, REL_OFFICE_MEMORY)?;
-    let mobile_js = source(&sources, REL_MOBILE_JS)?;
     let slo_yaml = source(&sources, REL_SLO)?;
     let ci = source(&sources, REL_CI)?;
     let mut checks: Vec<Check> = Vec::new();
@@ -593,7 +598,7 @@ fn audit(root: &Path) -> Result<Vec<Check>, String> {
         "office_largefile_corpus",
         "check-office-memory --self-test",
         "check-office-memory --check",
-        "webtest-ui-mobile-office.js",
+        "ui-tests-batch-*.rs",
     ];
     let missing_ci: Vec<&str> = ci_commands
         .iter()
@@ -668,30 +673,23 @@ fn audit(root: &Path) -> Result<Vec<Check>, String> {
     };
     let last_line = memory_out.lines().last().unwrap_or("no output");
     checks.push(Check::new(
-        "ci.office_memory_selftest_20",
-        memory_rc == 0 && count == 20,
+        "ci.office_memory_selftest_22",
+        memory_rc == 0 && count == 22,
         format!(
-            "{REL_OFFICE_MEMORY} -> rc={memory_rc} count={count}/20; {last_line}"
+            "{REL_OFFICE_MEMORY} -> rc={memory_rc} count={count}/22; {last_line}"
         ),
     ));
-    let mobile_modules = [
-        "00_harness",
-        "10_docs_runtime",
-        "11_slides_runtime",
-        "12_desktop_gating",
-        "13_sheet_overflow",
-        "20_static_gaps",
-    ];
-    let mobile_modules_ok = mobile_modules.iter().all(|module| {
-        let needle = format!("require(\"./webtest-ui-mobile-office/{module}\")");
-        mobile_js.contains(needle.as_str())
+    let mobile_modules_ok = MOBILE_RUST_MODULES.iter().all(|module| {
+        let path = root.join(REL_MOBILE_RUST_DIR).join(module);
+        fs::metadata(&path).map(|meta| meta.len() > 0).unwrap_or(false)
     });
+    let mobile_entry_ok = read(root, "scripts/botcheck/src/bin/ui-tests-batch-137.rs").is_ok()
+        && read(root, "scripts/botcheck/src/bin/ui-tests-batch-138.rs").is_ok();
     checks.push(Check::new(
         "ci.mobile_office_source_intact",
-        mobile_modules_ok && mobile_js.contains("harness.finish();"),
+        mobile_modules_ok && mobile_entry_ok,
         format!(
-            "{} loads shipped mobile IIFE modules and finishes",
-            locator(REL_MOBILE_JS, mobile_js, "harness.finish();")
+            "{REL_MOBILE_RUST_DIR} ships the five mobile-office runtime Rust modules and both batch entries"
         ),
     ));
     Ok(checks)

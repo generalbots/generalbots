@@ -22,8 +22,8 @@ const REL_UPLOAD_ERROR: &str = "botserver/crates/botsecurity-core/src/upload_err
 const REL_IMPORT_HANDLER: &str = "botserver/crates/botsheet/src/handlers/export_import.rs";
 
 const REL_SHEET_UI: &str = "botui/ui/suite/sheet/sheet.html";
-const REL_FIDELITY_JS: &str = "botui/ui/suite/tests/webtest-office-fidelity.js";
-const REL_FIDELITY_DIR: &str = "botui/ui/suite/tests/webtest-office-fidelity";
+const REL_FIDELITY_RUST: &str = "scripts/botcheck/src/bin/ui-tests-batch-106.rs";
+const REL_FIDELITY_RUST_DIR: &str = "scripts/botcheck/src/bin/ui_tests_batch_106";
 
 const ODF_REGRESSION_TESTS: [&str; 7] = [
     "refuses_a_package_with_too_many_entries",
@@ -372,15 +372,15 @@ fn audit(root: &Path) -> Result<Vec<Check>, AuditError> {
         format!("{REL_SHEET_UI}: Sheets ODS import entry point must be present"),
     ));
 
-    let fidelity_dir = root.join(REL_FIDELITY_DIR);
+    let fidelity_dir = root.join(REL_FIDELITY_RUST_DIR);
     let mut modules: Vec<PathBuf> = Vec::new();
     if fidelity_dir.is_dir() {
         if let Ok(entries) = fs::read_dir(&fidelity_dir) {
             for entry in entries.flatten() {
                 let path = entry.path();
-                let is_js = path.extension().and_then(|ext| ext.to_str()) == Some("js");
+                let is_rs = path.extension().and_then(|ext| ext.to_str()) == Some("rs");
                 let non_empty = fs::metadata(&path).map(|meta| meta.len() > 0).unwrap_or(false);
-                if is_js && path.is_file() && non_empty {
+                if is_rs && path.is_file() && non_empty {
                     modules.push(path);
                 }
             }
@@ -391,14 +391,14 @@ fn audit(root: &Path) -> Result<Vec<Check>, AuditError> {
         "ui.harness_files_present",
         modules.len() >= 5,
         format!(
-            "{REL_FIDELITY_DIR}: expected >=5 non-empty interop fidelity modules, found {}",
+            "{REL_FIDELITY_RUST_DIR}: expected >=5 non-empty interop fidelity Rust modules, found {}",
             modules.len()
         ),
     ));
 
     let mut ui_files: Vec<(String, String)> = vec![
         (REL_SHEET_UI.to_string(), sheet_ui),
-        (REL_FIDELITY_JS.to_string(), read(root, REL_FIDELITY_JS)?),
+        (REL_FIDELITY_RUST.to_string(), read(root, REL_FIDELITY_RUST)?),
     ];
     for path in &modules {
         let rel = path

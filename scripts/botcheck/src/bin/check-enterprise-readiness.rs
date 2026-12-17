@@ -14,9 +14,6 @@ use std::process::{Command, ExitCode, ExitStatus, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
-const PYTHON: &str = "{python}";
-const INTERPRETER: &str = "python3";
-
 #[derive(Clone, Copy)]
 struct Gate {
     id: &'static str,
@@ -47,7 +44,7 @@ const GATES: &[Gate] = &[
     Gate { id: "basic-bindings", title: "Every advertised BASIC spelling has a verified binding", timeout: 600,
         command: &["cargo", "run", "--locked", "--quiet", "--manifest-path", "scripts/botcheck/Cargo.toml", "--no-default-features", "--features", "tools", "--bin", "check-basic-bindings"] },
     Gate { id: "basic-reference", title: "The generated BASIC reference matches the source registrations", timeout: 600,
-        command: &[PYTHON, "scripts/gen_basic_reference.py", "--check"] },
+        command: &["cargo", "run", "--locked", "--quiet", "--manifest-path", "scripts/botcheck/Cargo.toml", "--no-default-features", "--features", "tools,audit", "--bin", "content-tools", "--", "gen_basic_reference", "--check"] },
     Gate { id: "security-exceptions", title: "Every automated security exception is owned, scoped and unexpired", timeout: 600,
         command: &["cargo", "run", "--locked", "--quiet", "--manifest-path", "scripts/botcheck/Cargo.toml", "--no-default-features", "--features", "tools", "--bin", "check-security-exceptions"] },
     Gate { id: "change-trace", title: "Production request -> deploy -> rollback provenance is intact", timeout: 600,
@@ -57,15 +54,13 @@ const GATES: &[Gate] = &[
     Gate { id: "mobile-budget", title: "Suite mobile debt stays within the checked-in ratchet", timeout: 600,
         command: &["cargo", "run", "--locked", "--quiet", "--manifest-path", "scripts/botcheck/Cargo.toml", "--no-default-features", "--features", "tools", "--bin", "check-mobile-budget", "--", "--check"] },
     Gate { id: "botbook-guards", title: "BotBook chapters, links, versions and ports are traceable", timeout: 600,
-        command: &[PYTHON, "scripts/botbook_guards.py", "--check"] },
+        command: &["cargo", "run", "--locked", "--quiet", "--manifest-path", "scripts/botcheck/Cargo.toml", "--no-default-features", "--features", "tools", "--bin", "botbook-tools", "--", "botbook_guards", "--check"] },
     Gate { id: "i18n", title: "Locale catalogs and the keys the UI asks for are consistent", timeout: 600,
         command: &["bash", "scripts/check-i18n.sh"] },
 ];
 
 fn command_for(gate: &Gate) -> Vec<String> {
-    gate.command.iter().map(|part| {
-        if *part == PYTHON { INTERPRETER.to_string() } else { (*part).to_string() }
-    }).collect()
+    gate.command.iter().map(|part| (*part).to_string()).collect()
 }
 
 fn read_all<R: Read>(stream: Option<R>) -> Vec<u8> {
@@ -213,9 +208,9 @@ fn summarize(results: &[GateResult]) -> i32 {
 }
 
 fn self_test() -> i32 {
-    let passed = Gate { id: "self-pass", title: "injected pass", timeout: 600, command: &[PYTHON, "-c", "print('ok')"] };
+    let passed = Gate { id: "self-pass", title: "injected pass", timeout: 600, command: &["sh", "-c", "printf ok"] };
     let failed = Gate { id: "self-fail", title: "injected failure", timeout: 600,
-        command: &[PYTHON, "-c", "import sys; print('injected failure'); sys.exit(7)"] };
+        command: &["sh", "-c", "printf 'injected failure\\n'; exit 7"] };
     let results = vec![run_gate(passed), run_gate(failed)];
     let mut problems: Vec<&str> = Vec::new();
     let first = results.first();

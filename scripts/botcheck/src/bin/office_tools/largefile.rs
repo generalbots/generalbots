@@ -526,7 +526,7 @@ pub fn build_manifest(cases: &[Value]) -> Result<String, String> {
         key(a).cmp(&key(b))
     });
     let document = json!({
-        "generated_by": "scripts/office_largefile_corpus.py",
+        "generated_by": "scripts/botcheck/src/bin/office_tools/largefile.rs",
         "issue": ISSUE,
         "synthetic_only": true,
         "compression": "ZIP_STORED",

@@ -12,6 +12,11 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 const KINDS: [&str; 3] = ["docx", "xlsx", "pptx"];
+const RATCHET_CEILINGS_MB: [(&str, f64); 3] = [
+    ("docs-large", 900.0),
+    ("sheets-large", 1200.0),
+    ("slides-large", 1100.0),
+];
 const MEASURED_FIELDS: [&str; 6] = [
     "peak_rss_mb",
     "baseline_rss_mb",
@@ -430,6 +435,19 @@ fn validate_config(config: &Value) -> Vec<String> {
         let positive = number_f64(Some(ceiling)).map(|value| value > 0.0).unwrap_or(false);
         if !positive {
             problems.push(format!("ceiling for {identifier} must be a positive number"));
+        }
+    }
+    for (identifier, expected) in RATCHET_CEILINGS_MB {
+        match ceilings.get(identifier).and_then(|value| number_f64(Some(value))) {
+            Some(actual) if actual > expected => problems.push(format!(
+                "rss_ceilings_mb.{identifier} loosened: {} MB exceeds shrink-only ratchet {} MB",
+                fmt_f64_py(actual),
+                fmt_f64_py(expected)
+            )),
+            Some(_) => {}
+            None => problems.push(format!(
+                "rss_ceilings_mb.{identifier} has no shrink-only ratchet ceiling"
+            )),
         }
     }
 
@@ -1116,6 +1134,31 @@ fn run_self_test_checks(config_path: &Path, st: &mut SelfTest) -> Result<(), Str
     st.check(
         !validate_config(&bad_ceiling).is_empty(),
         "missing ceiling is rejected",
+    );
+
+    let mut loosened = config.clone();
+    loosened
+        .get_mut("rss_ceilings_mb")
+        .and_then(Value::as_object_mut)
+        .ok_or_else(|| "rss_ceilings_mb is missing".to_string())?
+        .insert("docs-large".to_string(), json!(901.0));
+    let loosened_problems = validate_config(&loosened);
+    st.check(
+        loosened_problems
+            .iter()
+            .any(|problem| problem.contains("loosened")),
+        "loosened ceiling fails the shrink-only ratchet",
+    );
+
+    let mut tightened = config.clone();
+    tightened
+        .get_mut("rss_ceilings_mb")
+        .and_then(Value::as_object_mut)
+        .ok_or_else(|| "rss_ceilings_mb is missing".to_string())?
+        .insert("docs-large".to_string(), json!(899.0));
+    st.check(
+        validate_config(&tightened).is_empty(),
+        "lowered ceiling is accepted by the shrink-only ratchet",
     );
 
     st.check(

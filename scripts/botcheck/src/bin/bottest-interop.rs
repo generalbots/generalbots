@@ -18,7 +18,7 @@ use support::{
 const SELF_TEST_DIR: &str = "/tmp/opencode";
 const SCHEMA: &str = "gb-interop-conversion-report/1";
 const ISSUE: i64 = 2463;
-const GENERATOR: &str = "bottest/tools/interop/interop.py";
+const GENERATOR: &str = "scripts/botcheck/src/bin/bottest-interop.rs";
 const KINDS: [&str; 3] = ["docx", "pptx", "xlsx"];
 const COUNT_FEATURES: [&str; 4] = ["headings", "tables", "images", "formulas"];
 

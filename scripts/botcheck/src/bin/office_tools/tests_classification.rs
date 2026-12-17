@@ -6,7 +6,6 @@ use regex::Regex;
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 use std::fs;
-use std::process::Command;
 
 fn read(rel: &str) -> Result<String, String> {
     fs::read_to_string(repo_root().join(rel)).map_err(|error| format!("{rel}: {error}"))
@@ -395,35 +394,21 @@ fn test_client_module_is_the_same_policy() -> Result<(), String> {
 }
 
 #[test]
-fn test_node_fixture_matrix_passes() -> Result<(), String> {
-    let root = repo_root();
-    let script = root.join("botui/tests/artifact_classification_3718.test.js");
-    assert!(script.is_file(), "the Node fixture matrix is missing");
-    let output = Command::new("node")
-        .arg(&script)
-        .current_dir(&root)
-        .output()
-        .map_err(|error| error.to_string())?;
-    let combined = format!(
-        "{}{}",
-        String::from_utf8_lossy(&output.stdout),
-        String::from_utf8_lossy(&output.stderr)
+fn test_rust_fixture_matrix_is_shipped() -> Result<(), String> {
+    let port = read("scripts/botcheck/src/bin/ui-tests-batch-01.rs")?;
+    for needle in [
+        "an empty metadata object is unclassified",
+        "an explicitly shareable document may be reshared",
+        "no_audience_decision.code == Some(\"artifact_reshare_denied\")",
+        "artifact_expiry_missing",
+        "classification_invalid",
+        "decorateThumbnails",
+    ] {
+        anchor(&port, needle, "classification fixture matrix Rust port");
+    }
+    assert!(
+        !port.contains("Command::new(\"node\")"),
+        "the fixture matrix must not spawn Node"
     );
-    assert!(output.status.success(), "{combined}");
-    let pattern = Regex::new(r"TOTAL: (\d+) \| PASS: (\d+) \| FAIL: (\d+)").map_err(|e| e.to_string())?;
-    let captures = match pattern.captures(&combined) {
-        Some(captures) => captures,
-        None => {
-            assert!(false, "{combined}");
-            return Ok(());
-        }
-    };
-    let total: usize = captures.get(1).and_then(|m| m.as_str().parse().ok()).unwrap_or(0);
-    let passed: usize = captures.get(2).and_then(|m| m.as_str().parse().ok()).unwrap_or(0);
-    let failed: usize = captures.get(3).and_then(|m| m.as_str().parse().ok()).unwrap_or(0);
-    assert!(total >= 40, "the fixture matrix is too small");
-    assert_eq!((passed, failed), (total, 0), "{combined}");
-    assert!(combined.contains("explicitly shareable"));
-    assert!(combined.contains("unclassified"));
     Ok(())
 }

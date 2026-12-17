@@ -16,7 +16,7 @@ const DETECTOR: &str = "desktop/os/graphics/extra/usr/local/libexec/gb-graphics/
 const PROFILES: &str =
     "desktop/os/graphics/extra/usr/local/libexec/gb-graphics/gpu-driver-profiles.psv";
 const README: &str = "desktop/os/graphics/README.md";
-const GUARD: &str = "scripts/check_graphics_support.py";
+const GUARD: &str = "scripts/botcheck/src/bin/check-graphics-support.rs";
 const DIAG_HTML: &str = "botui/ui/suite/settings/partials/15_os_appliance.html";
 const DIAG_REPORT: &str = "desktop/os/tests/step_99_report.sh";
 const CHECK_SOURCES: [&str; 4] = [
@@ -372,20 +372,20 @@ fn g_guard_script(root: &Path) -> Res<(bool, String)> {
     if guard.is_empty() {
         return Ok((
             false,
-            "scripts/check_graphics_support.py missing".to_string(),
+            "scripts/botcheck/src/bin/check-graphics-support.rs missing".to_string(),
         ));
     }
-    for token in ["--self-test", "def check(", "MISSING"] {
+    for token in ["--self-test", "fn check(", "MISSING"] {
         if !guard.contains(token) {
             return Ok((
                 false,
-                format!("check_graphics_support.py lost '{token}'"),
+                format!("check-graphics-support lost '{token}'"),
             ));
         }
     }
     Ok((
         true,
-        "check_graphics_support.py present with --check/--self-test".to_string(),
+        "check-graphics-support present with --check/--self-test".to_string(),
     ))
 }
 
@@ -427,12 +427,12 @@ fn c_webkit_fallback(root: &Path) -> Res<(bool, String)> {
 }
 
 fn c_guard(root: &Path) -> Res<(bool, String)> {
-    let hits = source_hits(root, r"check_graphics_support\.py", None)?;
+    let hits = source_hits(root, r"check-graphics-support", None)?;
     let ci_hit = hits.iter().any(|h| h.ends_with("ci.yml"));
     if !ci_hit {
         return Ok((
             false,
-            "no check_graphics_support.py invocation in .github/workflows/ci.yml".to_string(),
+            "no check-graphics-support invocation in .github/workflows/ci.yml".to_string(),
         ));
     }
     Ok((true, hits.join(", ")))

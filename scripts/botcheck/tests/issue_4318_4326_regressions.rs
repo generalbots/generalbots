@@ -60,14 +60,13 @@ fn goals_template_rename_preserves_key_result_metadata() {
 
 #[test]
 fn goals_automation_permission_test_recognizes_scoped_admin_constant() {
-    let test = read("botui/ui/suite/goals/tests/3228_automation_states_test.js");
+    let port = read("scripts/botcheck/src/bin/ui_tests_batch_16/automation_states.rs");
     let automation = read("botserver/src/main_module/routes/goal_runs/automation.rs");
     let roles = read("botserver/src/security/user_role.rs");
 
-    contains(&test, "resolve_user_role_for_bot", "test checks scoped resolver");
-    contains(&test, "ROLE_ADMIN", "test checks canonical admin constant");
-    contains(&test, "if user == scope.owner_id", "test keeps owner rule");
-    contains(&test, "StatusCode::FORBIDDEN", "test keeps refusal rule");
+    contains(&port, "server_source.contains(\"if user == scope.owner_id\")", "port checks owner rule");
+    contains(&port, "server_source.contains(\"StatusCode::FORBIDDEN\")", "port checks refusal rule");
+    contains(&port, "server_source.contains(\"role.eq_ignore_ascii_case(\\\"admin\\\")\")", "port checks admin branch");
     contains(&automation, "role.eq_ignore_ascii_case(crate::security::user_role::ROLE_ADMIN)", "server admin branch intact");
     contains(&roles, "pub const ROLE_ADMIN: &str = \"admin\";", "canonical role is admin");
 }

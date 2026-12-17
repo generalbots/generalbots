@@ -219,77 +219,8 @@ jobs:
       - name: Feature-stub guard (#2586)
         run: |
           set -euo pipefail
-          python3 - <<'PY'
-          import pathlib
-          import sys
-
-          try:
-              import tomllib
-          except ImportError:  # Python < 3.11 fallback for mirrored runners.
-              tomllib = None
-
-          NAMES = ("mobile", "thin-client")
-          MANIFEST = pathlib.Path("botapp/Cargo.toml")
-
-
-          def empty(values):
-              return sorted(name for name in NAMES if not values.get(name))
-
-
-          def parse_without_tomllib(raw):
-              """Read the [features] table, ignoring # comments (no cargo needed)."""
-              features, section, pending, buffer = {}, None, None, ""
-              for line in raw.splitlines():
-                  code = line.split("#", 1)[0].strip()
-                  if not code:
-                      continue
-                  if code.startswith("[") and code.endswith("]"):
-                      section = code[1:-1].strip()
-                      continue
-                  if section != "features":
-                      continue
-                  if pending:
-                      buffer += " " + code
-                      if buffer.count("[") <= buffer.count("]"):
-                          body = buffer[buffer.find("[") + 1:buffer.rfind("]")]
-                          features[pending] = body.replace(",", " ").split()
-                          pending = buffer = ""
-                      continue
-                  name, sep, value = code.partition("=")
-                  name = name.strip()
-                  if not sep or name not in NAMES:
-                      continue
-                  if "[" in value and "]" not in value:
-                      pending, buffer = name, value
-                  else:
-                      features[name] = value.strip().strip("[]").replace(",", " ").split()
-              return features
-
-
-          # Self-test: an empty stub pair must fail, an implemented pair must pass.
-          if empty({"mobile": [], "thin-client": []}) != list(NAMES):
-              print("::error::guard self-test did not detect empty stubs")
-              sys.exit(1)
-          if empty({"mobile": ["tauri"], "thin-client": ["mobile"]}):
-              print("::error::guard self-test rejected implemented features")
-              sys.exit(1)
-
-          raw = MANIFEST.read_text(encoding="utf-8")
-          if tomllib is not None:
-              parsed = tomllib.loads(raw).get("features", {})
-              values = {name: parsed.get(name) for name in NAMES}
-          else:
-              values = parse_without_tomllib(raw)
-
-          missing = empty(values)
-          if missing:
-              print(
-                  f"::error::{MANIFEST} still declares empty mobile feature stubs: "
-                  f"{', '.join(missing)} - implement them before Phase B"
-              )
-              sys.exit(1)
-          print(f"{MANIFEST}: mobile and thin-client are real features")
-          PY
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-mobile-features --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-mobile-features
 
   mobile-android-check:
     name: Android compile check (#2586, non-blocking Phase A)
@@ -445,7 +376,6 @@ jobs:
       - name: Check the baseline
         run: |
           set -euo pipefail
-          python3 --version
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin quality-tools -- adequacy_guard --baseline issues/adequacy/baseline.json
       # A PR that touches a directory with a known deviation must fix that
       # directory instead of adding to the repo-wide backlog. Only source files
@@ -474,7 +404,7 @@ jobs:
             --baseline issues/adequacy/baseline.json "${args[@]}"
 
       # #3247 — the environment is not a settings store (epic #3241). Only the
-      # fourteen names in scripts/env_allowlist.py may be read: Vault's own
+      # fourteen names in the `quality-tools env_allowlist` gate may be read: Vault's own
       # connection, the log filter, the installer's stack/services/desktop
       # switches, the local engine's two slots and the test rig. Everything else
       # is Vault, Settings, the generated stack config or a code constant. Reads
@@ -510,7 +440,6 @@ jobs:
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin recovery-tools -- recovery_objectives --self-test
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin advisory-tools -- incident_response_checklist
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin advisory-tools -- incident_response_checklist --self-test
-          python3 -m unittest scripts.tests.test_recovery_checklists
 
       # #2125 — no unverified JWT decoder and no payload-only identity read
       # outside the shared verifier. Pure Python, fails in under a second with
@@ -823,55 +752,18 @@ jobs:
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-office-toolbar-parity
 
       # #2459 — real, PR-blocking budget gate for the office performance
-      # budgets. The boot-graph half is the strict check_boot_budget.py ratchet
+      # budgets. The boot-graph half is the strict check-boot-budget ratchet
       # already wired in the `check` job (kept there to avoid a duplicate scan);
-      # this step closes the other half. check_office_memory.py --check is the
-      # strict declaration gate. The inline wrapper invokes the checker's own
-      # validate_config()/evaluate_snapshot() functions: it fails the PR if a
-      # declared RSS ceiling is loosened (shrink-only ratchet) or if the checker
-      # ever stops rejecting an over-ceiling snapshot. No RSS number is
-      # fabricated as PASS: the 4 GB soak stays UNVERIFIED until a measured
-      # snapshot is supplied by the hardware job (#2530/#2531).
+      # this step closes the other half. `check-office-memory --check` is the
+      # strict declaration gate and its Rust self-test proves that a loosened
+      # RSS ceiling fails the shrink-only ratchet and an over-ceiling snapshot
+      # is rejected. No RSS number is fabricated as PASS: the 4 GB soak stays
+      # UNVERIFIED until a measured snapshot is supplied (#2530/#2531).
       - name: "Guard: office budget gate — memory ceilings (#2459/#2530)"
         run: |
           set -euo pipefail
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-office-memory --self-test
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-office-memory --check
-          python3 -c '
-          import sys
-          sys.path.insert(0, "scripts")
-          import check_office_memory as m
-          config = m.load_config()
-          problems = m.validate_config(config)
-          if problems:
-              print("invalid office memory declaration:", file=sys.stderr)
-              for problem in problems:
-                  print(f"  {problem}", file=sys.stderr)
-              sys.exit(1)
-          RATCHET = {"docs-large": 900, "sheets-large": 1200, "slides-large": 1100}
-          raised = []
-          for case, ceiling in config["rss_ceilings_mb"].items():
-              expected = RATCHET.get(case)
-              if expected is None or float(ceiling) > float(expected):
-                  raised.append(f"{case}: {expected} -> {ceiling} MB")
-          if raised:
-              print("office memory ceiling(s) loosened:", file=sys.stderr)
-              for item in raised:
-                  print(f"  {item}", file=sys.stderr)
-              sys.exit(1)
-          over = {"cases": {case: {
-              "peak_rss_mb": float(ceiling) + 1,
-              "baseline_rss_mb": 600.0,
-              "return_rss_mb": 620.0,
-              "cycles": int(config["soak"]["cycles"]),
-              "session_cache_growth_mb": 0.0,
-              "events_with_content": 0,
-          } for case, ceiling in config["rss_ceilings_mb"].items()}}
-          if m.evaluate_snapshot(config, over)["ok"]:
-              print("evaluate_snapshot accepted an over-ceiling snapshot", file=sys.stderr)
-              sys.exit(1)
-          n = len(config["rss_ceilings_mb"])
-          print(f"office memory: {n} ceilings ratcheted; over-ceiling detection OK")
-          '
 
       # #2459/#2463 — machine-readable Office performance budgets and the
       # interop conversion-report validator. Self-tests prove both gates fail
@@ -1107,8 +999,8 @@ jobs:
       - name: Install deploy dependency
         run: |
           set -euo pipefail
-          python3 -m venv /tmp/botbook-deploy-venv
-          /tmp/botbook-deploy-venv/bin/pip install paramiko==3.5.1
+          sudo apt-get update
+          sudo apt-get install -y sshpass
       - name: Publish and verify
         env:
           DOCS_DEPLOY_HOST: ${{ secrets.DOCS_DEPLOY_HOST }}
@@ -1395,7 +1287,6 @@ jobs:
       - name: Check always/preview/hidden classification, matrix and budget
         run: |
           set -euo pipefail
-          python3 --version
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin quality-tools -- product_profile_check
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin quality-tools -- app_complexity_budget
 
@@ -1460,90 +1351,65 @@ jobs:
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-suite-infrastructure -- --check-reference-apps
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin suite-tools -- app-404-smoke --self-test
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-suite-assets -- js-size
-          node botui/ui/suite/tests/webtest-ui-bootbudget.js
-          node botui/ui/suite/tests/webtest-sanitize-xss.js
-          node botui/ui/suite/tests/webtest-ui-aria.js
-          node botui/ui/suite/tests/webtest-route-contract.js
+          mapfile -t ui_bins < <(find scripts/botcheck/src/bin -maxdepth 1 -name 'ui-tests-batch-*.rs' -printf '%f\n' | sed 's/\.rs$//' | sort)
+          ui_args=()
+          for ui_bin in "${ui_bins[@]}"; do ui_args+=(--bin "$ui_bin"); done
+          cargo test --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools "${ui_args[@]}"
           # #3664 — the suite data scope inventory, resolver precedence and the
           # isolated branch/organization/personal fixture contract.
-          node botui/ui/suite/tests/issue_3664_scope_contract_offline.js
           # #3622/#3623/#3624 — credential/session/logging source guards: no JWT
           # in storage or a navigation URL, no token in the proxy log, no tool
           # arguments or org settings at INFO, constant-time secret compares.
-          node botui/ui/suite/tests/issue_3622_security_hygiene_test.js
           # #3670 — one readable-credential resolver: transport modules delegate
           # to GBSecurity.getToken(); a new independent token-key lookup fails.
-          node botui/ui/suite/tests/issue_3670_transport_offline.js
           # #3693 — the standalone analytics route loads htmx + htmx-auth itself
           # and processes its hx-get panels; the desktop shell path stays intact.
-          node botui/ui/suite/tests/issue_3693_analytics_htmx_offline.js
           # #3702 — the virtual grid cell cache is bounded and a failed viewport
           # offers one Retry at the same scroll position.
-          node botui/ui/suite/tests/issue_3702_sheet_virtual_grid_cache_offline.js
           # #3704 — edit-time recalculation is incremental, invalidates exactly
           # the changed dependency edges and stops at the configured cap.
-          node botui/ui/suite/tests/issue_3704_sheet_incremental_recalc_offline.js
           # #3705 — five editors against one saved workbook: shared revision
           # cursor, explicit stale-write resolution, per-author undo, reconnect
           # merge and saved identity through a deterministic in-process server.
-          node botui/ui/suite/tests/issue_3705_sheet_five_editors_offline.js
           # #3780 — an export belongs to the workbook that started it: switching
           # workbooks mid-flight still downloads A's bytes under A's name in all
           # seven formats, and a stale reply never lands in B's save state.
-          node botui/ui/suite/tests/issue_3780_sheet_export_identity_offline.js
           # #3298 — the Mail outbox strip: a queued message shows its waiting
           # time and next retry from the spool entry, a dead-letter is announced.
-          node botui/ui/suite/tests/webtest-mail-queue-status.js
           # #3236 — Settings → Model: the model/provider/url fields are editable
           # and the API key only ever reaches the Vault-backed /api/llm/config.
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features runner -- test settings.model-key
           # #3260 — Settings › AI accounts: per-agent model toggles render the
           # reported list, a flip PUTs the documented {"enabled":[...]} body and
           # a refused save restores the previous switches.
-          node botui/ui/suite/tests/webtest-settings-agent-models.js
           # #3260 — the unlinked state: the catalogue is shown read-only with the
           # reason, no switch is flippable and nothing is written until linked.
-          node botui/ui/suite/tests/webtest-settings-agent-models-unlinked.js
           # #3246 — Vibe limits: the GET populates the fields, a change PUTs the
           # documented body, a value above the code ceiling is refused without a
           # request and a failed save restores the previous values.
-          node botui/ui/suite/tests/webtest-settings-vibe-limits.js
           # #3235 — Integrations: every catalog credential field renders with
           # its label/required/secret markers and the connect form posts the
           # secrets-only body the connection endpoint expects (one provider per
           # family; the catalog capture is re-checked by the botserver test
           # `integration_catalog::connect_form_fixture`).
-          node botui/ui/suite/tests/webtest-integrations-connect.js
           # #3445 — SharePoint list → GB CSV: the Files tab builds the exact
           # body the route validates, refuses an unsafe id/path, exposes the
           # re-import policy and matches the server's safe_id /
           # safe_destination_key vectors (shared fixture, re-checked in botdrive).
-          node botui/ui/suite/tests/webtest-integrations-sharepoint-transfer.js
-          node botui/ui/suite/tests/webtest-ui-mobile-office.js
           # #3357 — mobile layouts, RBAC declarations, contextual Chat drafts and
           # People/HR reconciliation for the business apps.
-          node botui/ui/suite/tests/3357_business_areas_test.js
-          node botui/ui/suite/hr/tests/candidate_review_test.js
           # #3301 — a refused DOCX write-back is visible: the untouched file, the
           # reason and the paragraph that could not be preserved, never a raw code.
-          node botui/ui/suite/tests/3301_docs_refusal_notice_test.js
           # #3467 — Canvas .draw files keep every value while v3 stores short
           # keys and numeric type codes (v2 loads and migrates on the next save).
-          node botui/ui/suite/tests/3467_canvas_storage_test.js
-          node botui/ui/suite/mail/tests/3212_imip_invite_test.js
-          node botui/ui/suite/calendar/tests/3212_calendar_rsvp_test.js
           # #3156 — the event form offers every real calendar, not three fake ones.
-          node botui/ui/suite/calendar/tests/3156_calendar_select_test.js
           # #3752 — phone header keeps New Event/Find a time in frame and the
           # month grid fits without an internal 43px scroll.
-          node botui/ui/suite/calendar/tests/3752_calendar_mobile_test.js
           # #4076 — a late 30-minute result never replaces a 60-minute search,
           # stale replies/errors are ignored and a draft is re-checked before save.
-          node botui/ui/suite/tests/issue_4076_calendar_availability_race.js
           # #4100 — a versioned 45/45/10 split stays 450/450/100 across
           # shuffles and duplicates, and no winner is declared before the
           # observation window and sample size are satisfied.
-          node botui/ui/suite/tests/issue_4100_ab_holdout_offline.js
 
       # #4167 — reviewed offline regression inventory and the first three
       # selected standalone cases (shared-device draft lifecycle, Docs startup
@@ -1553,146 +1419,6 @@ jobs:
         run: |
           set -euo pipefail
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features runner --bin botcheck -- offline-inventory
-          node botui/ui/suite/tests/issue_3723_offline_draft_retention_offline.js
-          node botui/ui/suite/tests/issue_3866_docs_startup_recovery_offline.js
-          node botui/ui/suite/tests/issue_4137_office_save_receipt_scope_offline.js
-
-      # #4267 — native Microsoft Project (.mpp) support is a release blocker:
-      # the refusal guard and the shipped MPP14 reader contract run in CI.
-      - name: "Guard: native Project MPP reader and refusal (#4267)"
-        run: |
-          set -euo pipefail
-          node botui/ui/suite/tests/issue_3698_project_mpp_guard_offline.js
-          node botui/ui/suite/tests/issue_3699_project_mpp_reader_offline.js
-
-      # #2457 — Office fidelity gate. The harness scores the docx/pptx/xlsx
-      # corpus and prints a per-app fidelity matrix on every PR. It exits
-      # non-zero on any FAIL (a regression in a previously passing corpus file)
-      # but tolerates deliberately documented DEGRADED results. No server,
-      # browser or cargo: the shipped export/preview IIFEs run in a Node vm.
-      - name: "Guard: Office fidelity score and corpus regression (#2457)"
-        run: |
-          set -euo pipefail
-          node botui/ui/suite/tests/webtest-office-fidelity.js
-
-      # #3656/#3657 — desktop and Assistant share appearance state. A theme switch
-      # is atomic: the old link/attribute stay until the
-      # new sheet loads, a failed sheet keeps the previous theme and raises a
-      # GBToasts failure, and stale A→B→C onload/onerror handlers are ignored.
-      - name: "Guard: shared appearance and atomic stylesheet recovery (#3656, #3657)"
-        run: |
-          set -euo pipefail
-          node botui/tests/issue_3656_theme_state.test.js
-          node botui/ui/suite/tests/issue_3657_offline.js
-
-      # #3671 — a window close disposes by instance id, not by app id. The
-      # offline vm suite opens/closes the same app ten times and asserts the
-      # named pollers leave no timer or listener behind.
-      - name: "Guard: window lifecycle instance disposers (#3671)"
-        run: |
-          set -euo pipefail
-          node botui/ui/suite/tests/issue_3671_offline.js
-
-      # #2457 — Office search (#2505) and office translation (#2511) offline
-      # harnesses currently run only ad-hoc. Wire both into every PR: they
-      # execute the shipped suite modules in a Node vm with stubbed browser
-      # globals — no server, browser or cargo — and fail on any regression.
-      - name: "Guard: Office search and translation static harnesses (#2457)"
-        run: |
-          set -euo pipefail
-          node botui/ui/suite/tests/webtest-office-search.js
-          node botui/ui/suite/tests/webtest-office-translate.js
-
-      # #3724 — paste/replace must emit the pasted text at the PRE-edit
-      # selection, never the following characters at the post-edit caret. Runs
-      # the shipped docs state/editor/collab modules in a Node vm over a
-      # text-node DOM (and MiniNode in the original harness): no server.
-      - name: "Guard: Docs paste/replace delta payload (#3724)"
-        run: |
-          set -euo pipefail
-          node botui/ui/suite/tests/issue_3724_docs_paste_offline.js
-          node botui/ui/suite/tests/issue_3724_docs_paste_caret_vm.js
-
-      # #3738 — replace-undo is bound to {editor instance, docId, revision}:
-      # replacing in A, switching to B and undoing leaves B and storage intact.
-      - name: "Guard: Docs replace-undo document isolation (#3738)"
-        run: |
-          set -euo pipefail
-          node botui/ui/suite/tests/issue_3738_undo_isolation_offline.js
-
-      # #4124 — a collaborator read belongs to the item that requested it: a
-      # late list, link list, error or empty hint for A never replaces Beta's
-      # rows after A → B, A → B → A or a close while the read is in flight.
-      - name: "Guard: share dialog item-bound collaborator reads (#4124)"
-        run: |
-          set -euo pipefail
-          node botui/ui/suite/tests/issue_4124_collab_share_stale_read_offline.js
-
-      # #4131 — Add submits one invitation, once: a double click or Enter+click
-      # on the same Add is a no-op, the control is disabled while the request
-      # is outstanding, and a failure restores it for a deliberate retry.
-      - name: "Guard: share dialog one invitation per activation (#4131)"
-        run: |
-          set -euo pipefail
-          node botui/ui/suite/tests/issue_4131_share_double_activation_offline.js
-
-      # #4129 — an incoming Docs share is distinct from an owned file in the
-      # Files sidebar: owner and effective role render before opening, and the
-      # badge survives a refresh and a rename because it comes from the share
-      # relationship, not the title. Offline Node fixtures, no server.
-      - name: "Guard: Docs shared-vs-owned Files sidebar (#4129)"
-        run: |
-          set -euo pipefail
-          node botui/ui/suite/tests/issue_4129_docs_shared_sidebar_offline.js
-
-      # #3710 — five editors on one Docs body: the client merges independent
-      # blocks and retries; the server refuses a stale expected_version with
-      # 409 carrying the current revision/body, and old callers stay accepted.
-      - name: "Guard: Docs five-editor save conflict (#3710)"
-        run: |
-          set -euo pipefail
-          node botui/ui/suite/tests/issue_3710_docs_five_editors_offline.js
-          node botui/ui/suite/tests/issue_3710_docs_autosave_conditional_offline.js
-
-      # #3709 — the real 400-page DOCX editor, not just the fixture panel:
-      # revisioned model feed, block-scoped comment anchors, outline from the
-      # model and measured font/image heights. Offline Node over the shipped
-      # docs modules; the live browser pass stays a UAT step.
-      - name: "Guard: Docs virtualized 400-page editor (#3709)"
-        run: |
-          set -euo pipefail
-          node botui/ui/suite/tests/issue_3709_docs_virtual.js
-
-      # #2531 — large-document degradation harnesses were only run ad-hoc.
-      # Both are offline Node suites over the shipped suite modules, so a
-      # regression in the docs/office GAP matrix fails the PR.
-      - name: "Guard: large-document degradation suites (#2531)"
-        run: |
-          set -euo pipefail
-          node botui/ui/suite/tests/webtest-docs-large.js
-          # #3210 — an offline review decision replays into the server state.
-          node botui/ui/suite/tests/webtest-docs-offline.js
-          # #3314 — the server product profile wins over the Tauri heuristic.
-          node botui/ui/suite/tests/3314_edition_precedence.js
-          node botui/ui/suite/tests/webtest-office-large.js
-
-      # #3700 — executable Office large-file gate. Generated, deterministic
-      # fixtures: 50,000,000-byte and 50 MiB XLSX, a 400-page DOCX and a
-      # 100-slide PPTX. Assertions cover real bytes, SHA-256, structural
-      # counts and the shipped viewport/save/window limits; any breach fails.
-      - name: "Guard: Office large-file size/limit gate (#3700)"
-        run: |
-          set -euo pipefail
-          node botui/ui/suite/tests/office_largefile_gate.js
-
-      # #2470 — data-protection safety guards (pre-restore snapshot + path
-      # validation) must not regress silently. Static source audit + bash -n;
-      # no destructive commands run in CI.
-      - name: "Guard: Data-protection restore safety (#2470)"
-        run: |
-          set -euo pipefail
-          node botui/ui/suite/tests/webtest-data-protection.js
-          node botui/ui/suite/tests/webtest-os-data-protection-ui.js
 
       # #2441 — the offline payload manifest must stay consistent with
       # 3rdparty.toml (filenames + checksums) and carry no network URL/secret.
@@ -1700,110 +1426,6 @@ jobs:
         run: |
           set -euo pipefail
           cargo test --locked --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin offline-payload
-
-      # #3555 — reconcile both catalogs: the client registry, the server
-      # registry and the product profiles must name the same surviving ids,
-      # compatibility aliases must resolve to a permitted surface, and a
-      # restored session must never open a blank window.
-      - name: "Guard: suite navigation reconciliation (#3555)"
-        run: |
-          set -euo pipefail
-          node botui/ui/suite/tests/issue_3555_offline.js
-
-      # #3552 — every selected app resolves its stylesheet once, a cold or
-      # restored window gates reveal on the real CSS load, a failed/stalled
-      # sheet stays diagnosable, and a narrow window gets the one-pane contract
-      # without leaking rules into the shell.
-      - name: "Guard: suite style matrix and window surfaces (#3552)"
-        run: |
-          set -euo pipefail
-          node botui/ui/suite/tests/issue_3552_offline.js
-
-      # #3661 — windows are positioned inside #desktop-content, so default
-      # sizes and the clamp must use the workspace rect. Regression: a 1000px
-      # workspace at a 1280px viewport and a 390px viewport keep #window-sheet
-      # and #window-xrm inside the workspace.
-      - name: "Guard: window geometry stays inside the workspace (#3661)"
-        run: |
-          set -euo pipefail
-          node botui/ui/suite/tests/issue_3661_offline.js
-
-      # #3742 — Snap Assist: Right third resolves to its own rect (never Two
-      # thirds) and Restore returns the pre-snap rect/radius. The second file
-      # runs the shipped module chain (real `_viewportBounds`, clamp wrapper and
-      # snap-assist keyboard map) so the 4px inset and restore cannot drift.
-      - name: "Guard: Snap Assist rects and restore (#3742)"
-        run: |
-          set -euo pipefail
-          node botui/ui/suite/tests/issue_3742_snap_layout_test.js
-          node botui/ui/suite/tests/issue_3742_snap_chain_offline.js
-
-      # #3750 — Approvals and Translation long forms keep one scroll owner,
-      # a sticky primary-action footer and 44px targets at 360x640/390x844.
-      - name: "Guard: compact form scroll path and sticky actions (#3750)"
-        run: |
-          set -euo pipefail
-          node botui/ui/suite/tests/issue_3750_compact_forms_offline.js
-
-      # #3669 — one transport lookup for the 71-app window-manager registry:
-      # the 25 #2337 verdicts stay exact, every other registry app is listed as
-      # explicitly unknown with a reason, and the window manager reads the
-      # contract instead of guessing from injected markup.
-      - name: "Guard: app transport registry reconciliation (#3669)"
-        run: |
-          set -euo pipefail
-          node botui/ui/suite/tests/issue_3669_transport_reconcile_offline.js
-
-      # #3344/#3372/#3373/#3375/#3468/#3469/#3485/#3486/#3554 — the offline
-      # harnesses for XRM harvesting/prompts, Goals consent/history/outcomes,
-      # Mail tone/threads/tracking controls and the suite honesty checks. They
-      # run the shipped modules in a Node vm with a controlled fetch: no server,
-      # browser, database or cargo.
-      - name: "Guard: XRM, Goals, Mail and suite honesty regressions"
-        run: |
-          set -euo pipefail
-          node botui/ui/suite/tests/issue_3344_offline.js
-          node botui/ui/suite/tests/issue_3372_offline.js
-          node botui/ui/suite/goals/tests/3372_consent_binding_test.js
-          node botui/ui/suite/tests/webtest-goals-autotask-card.js
-          node botui/ui/suite/tests/issue_3373_offline.js
-          node botui/ui/suite/goals/tests/3373_runs_history_test.js
-          node botui/ui/suite/goals/tests/3375_autotask_outcome_test.js
-          node botui/ui/suite/mail/tests/3468_3469_tracking_test.js
-          node botui/ui/suite/mail/tests/3485_tone_review_test.js
-          node botui/ui/suite/mail/tests/3486_thread_context_test.js
-          # #3820 — a short compose window top-aligns one scrolling form: the
-          # account and To rows stay reachable and Send is reachable by scroll.
-          node botui/ui/suite/tests/issue_3820_mail_short_compose_offline.js
-          # #3814 — at 360/390 the mailbox drawer toggle lives in the visible
-          # toolbar (44px), outside the off-canvas rail.
-          node botui/ui/suite/mail/tests/3814_mail_drawer_toggle_test.js
-          # #4141 — a new-message draft always exposes a 44px Close in the
-          # composer header (1366x768 and 1024x768), Escape asks before
-          # discarding unsent content, and Keep editing preserves it.
-          node botui/ui/suite/mail/tests/4141_compose_close_test.js
-          # #3952 — a 550px Mail surface keeps search, reader toggle, refresh
-          # and help reachable: the compact toolbar wraps at its container
-          # width, commands are 44px, and no fixed grid column overflows.
-          node botui/ui/suite/tests/issue_3952_mail_compact_toolbar_offline.js
-          # #3746 — sender/folder/attachment/date/unread chips are independent
-          # request parameters, survive reload and continue past 50 rows.
-          node botui/ui/suite/tests/issue_3746_mail_search_offline.js
-          # #3746 — folders rendered by htmx after boot stay clickable through
-          # the document delegation, so currentFolder no longer pins to inbox.
-          node botui/ui/suite/tests/issue_3746_mail_folder_delegation_offline.js
-          # #3902 — flipping a saved rule writes that rule's enabled flag once,
-          # shows the acknowledged value and rolls back with a reason on failure.
-          node botui/ui/suite/tests/issue_3902_mail_rule_toggle_offline.js
-          # #3888 — Automatic Replies keeps its values and announces "saved"
-          # only after the server acknowledges the persisted reply; a rejected
-          # or unconfirmed write shows a localized error instead of closing.
-          node botui/ui/suite/tests/issue_3888_mail_autoreply_save_offline.js
-          # #3892 — an empty Rules lookup paints the real empty state with no
-          # switches and a failed lookup offers a localized retry; the sample
-          # "Auto-archive newsletters" and "Label work emails" rows never render.
-          node botui/ui/suite/tests/issue_3892_mail_rules_empty_error_offline.js
-          node botui/ui/suite/tests/issue_3554_offline.js
 
       # #3361/#3363/#3383/#3464/#3614 — the app-audit, campaign-template and
       # per-app workflow suites added in this wave. They run the shipped
@@ -1814,39 +1436,10 @@ jobs:
         run: |
           set -euo pipefail
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-suite-assets -- duplicate-scripts
-          node botui/ui/suite/tests/issue_3361_offline.js
-          node botui/ui/suite/tests/issue_3361_handoff_kyc_offline.js
           # #4103 — a delayed response for a customer the agent already left
           # never replaces the visible handoff thread, events or scroll.
-          node botui/ui/suite/tests/issue_4103_handoff_thread_offline.js
           # #4115 — a briefing snapshot keeps the messages that arrived after
           # it visible until the recipient deliberately reviews them.
-          node botui/ui/suite/tests/issue_4115_handoff_briefing_catchup_offline.js
-          node botui/ui/suite/tests/issue_3361_clock_o365_offline.js
-          node botui/ui/suite/tests/issue_3361_banking_retail_offline.js
-          node botui/ui/suite/tests/issue_3361_confirmed_rows_offline.js
-          node botui/ui/suite/tests/issue_3383_offline.js
-          node botui/ui/suite/tests/issue_3363_settings_about_offline.js
-          node botui/ui/suite/tests/issue_3363_mobile_shell_offline.js
-          node botui/ui/suite/tests/issue_3363_analytics_events_offline.js
-          node botui/ui/suite/tests/issue_3363_campaigns_approvals_offline.js
-          node botui/ui/suite/tests/issue_3363_lists_launchers_offline.js
-          node botui/ui/suite/tests/issue_3464_billing_products_offline.js
-          node botui/ui/suite/tests/issue_3464_browser_fraud_offline.js
-          node botui/ui/suite/tests/issue_3464_hr_people_offline.js
-          node botui/ui/suite/tests/issue_3464_monitoring_automations_offline.js
-          node botui/ui/suite/tests/issue_3464_paper_plan_project_offline.js
-          node botui/ui/suite/tests/issue_3464_research_jukebox_offline.js
-          node botui/ui/suite/tests/issue_3614_offline.js
-          node botui/ui/suite/tests/issue_3463_offline.js
-          node botui/ui/suite/tests/issue_3525_offline.js
-          node botui/ui/suite/tests/issue_3528_offline.js
-          node botui/ui/suite/tests/issue_3529_offline.js
-          node botui/ui/suite/hr/tests/candidate_actions_test.js
-          node botui/ui/suite/hr/tests/candidate_review_test.js
-          node botui/ui/suite/tests/webtest-integrations-sharepoint-transfer.js
-          node botui/tests/issue_3478_attendant_drafts.test.js
-          node botui/tests/issue_3534_timeclock_contract.test.js
 
       # #2440/#2441/#2470/#2471/#2478 — the OS-shell static audits were only
       # run ad-hoc. Each one asserts its hard guarantees with file:line evidence
@@ -1882,7 +1475,6 @@ jobs:
         run: |
           set -euo pipefail
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin pilot-tools -- pilot_signoff_evidence --self-test
-          python3 -m unittest scripts.tests.test_pilot_signoff_evidence
 
       # #3772 — signup and the operator capacity view read one off-request
       # snapshot. Missing, stale, pressure and sample-failure states fail
@@ -1892,7 +1484,6 @@ jobs:
         run: |
           set -euo pipefail
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin pilot-tools -- pilot_capacity_snapshot --self-test
-          python3 -m unittest scripts.tests.test_pilot_capacity_snapshot
 
       # #2119 — flake policy. The committed registry must be complete and
       # inside its 14-day SLA on every PR. The history scan needs CI logs, so it
@@ -1993,7 +1584,6 @@ jobs:
       - name: Run the consolidated offline readiness gates
         run: |
           set -euo pipefail
-          python3 --version
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-enterprise-readiness --self-test
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-enterprise-readiness
 
@@ -2481,8 +2071,8 @@ jobs:
       - name: Smoke every app; fail on the first console error or warning
         run: |
           set -euo pipefail
-          BOT=$(python3 -c 'import json;print(json.load(open("/tmp/gb-smoke-account.json"))["bot_name"])')
-          GB_TEST_TOKEN=$(python3 -c 'import json;print(json.load(open("/tmp/gb-smoke-account.json"))["token"])')
+          BOT=$(jq -r '.bot_name' /tmp/gb-smoke-account.json)
+          GB_TEST_TOKEN=$(jq -r '.token' /tmp/gb-smoke-account.json)
           export GB_TEST_TOKEN
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin suite-tools -- app-404-smoke \
             --cdp http://127.0.0.1:9222 --base http://localhost:3000 --bot "$BOT" \
@@ -2494,8 +2084,8 @@ jobs:
       - name: Chat VM PDF UAT (blocking, Incus test double)
         run: |
           set -euo pipefail
-          BOT=$(python3 -c 'import json;print(json.load(open("/tmp/gb-smoke-account.json"))["bot_name"])')
-          GB_TEST_TOKEN=$(python3 -c 'import json;print(json.load(open("/tmp/gb-smoke-account.json"))["token"])')
+          BOT=$(jq -r '.bot_name' /tmp/gb-smoke-account.json)
+          GB_TEST_TOKEN=$(jq -r '.token' /tmp/gb-smoke-account.json)
           export GB_TEST_TOKEN
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin suite-tools -- chat-vm-pdf-uat --self-test
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin suite-tools -- chat-vm-pdf-uat \

@@ -11,7 +11,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-pub const GENERATOR: &str = "bottest/tools/officestress/officestress.py";
+pub const GENERATOR: &str = "scripts/botcheck/src/bin/officestress_tools/generator.rs";
 pub const ACCEPTANCE_SIZES: [i64; 5] = [5, 10, 25, 50, 100];
 pub const ACCEPTANCE_KINDS: [&str; 3] = ["docx", "xlsx", "pptx"];
 

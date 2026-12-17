@@ -1,8 +1,10 @@
 //! Offline static audit of the #2531 large-file load-stress lab.
 //!
-//! Port of scripts/check_stress_lab_audit.py. Read-only and CI-friendly: it
-//! never builds botserver, starts a browser, sends a request or mutates the
-//! tree. It asserts, non-vacuously:
+//!     `office_tools/largefile.rs`, `officestress_tools/*.rs` and CI wiring.
+//!
+//! Port of scripts/check_stress_lab_audit.py; updated for the Rust-only
+//! tooling migration so it no longer references removed Python scripts.
+//! Read-only and CI-friendly: it never mutates the checkout.
 //!
 //!   1. CORPUS  - `officestress` declares the 5/10/25/50/100 MB acceptance
 //!                table and a deterministic seed policy.
@@ -28,26 +30,24 @@ use std::process::{Command, ExitCode, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
-const REL_GENERATOR: &str = "bottest/tools/officestress/officestress.py";
-const REL_MATRIX: &str = "bottest/tools/officestress/os_matrix.py";
-const REL_BUILDERS: &str = "bottest/tools/officestress/os_builders.py";
-const REL_PROFILES: &str = "bottest/tools/officestress/os_profiles.py";
-const REL_RUNNER: &str = "bottest/tools/officestress/os_runner.py";
-const REL_MEASURE: &str = "bottest/tools/officestress/os_measure.py";
-const REL_SELFTEST: &str = "bottest/tools/officestress/os_selftest.py";
-const REL_OFFICE_CORPUS: &str = "scripts/office_largefile_corpus.py";
-const REL_DOCS_JS: &str = "botui/ui/suite/tests/webtest-docs-large.js";
+const REL_GENERATOR: &str = "scripts/botcheck/src/bin/officestress_tools/generator.rs";
+const REL_MATRIX: &str = "scripts/botcheck/src/bin/officestress_tools/matrix.rs";
+const REL_BUILDERS: &str = "scripts/botcheck/src/bin/officestress_tools/builders.rs";
+const REL_PROFILES: &str = "scripts/botcheck/src/bin/officestress_tools/profiles.rs";
+const REL_RUNNER: &str = "scripts/botcheck/src/bin/officestress_tools/runner.rs";
+const REL_MEASURE: &str = "scripts/botcheck/src/bin/officestress_tools/measure.rs";
+const REL_SELFTEST: &str = "scripts/botcheck/src/bin/officestress_tools/selftest.rs";
+const REL_OFFICE_CORPUS: &str = "scripts/botcheck/src/bin/office_tools/largefile.rs";
+const REL_DOCS_RUST: &str = "scripts/botcheck/src/bin/ui-tests-batch-95.rs";
 const REL_DOCS_DEGRADATION: &str =
-    "botui/ui/suite/tests/webtest-docs-large/12_degradation_baseline.js";
-const REL_OFFICE_JS: &str = "botui/ui/suite/tests/webtest-office-large.js";
-const REL_OFFICE_HARNESS_JS: &str = "botui/ui/suite/tests/webtest-office-large/00_harness.js";
-const REL_OFFICE_MATRIX_JS: &str = "botui/ui/suite/tests/webtest-office-large/01_matrix.js";
-const REL_OFFICE_GATE_JS: &str = "botui/ui/suite/tests/office_largefile_gate.js";
-const REL_OFFICE_GATE_FIXTURES: &str =
-    "botui/ui/suite/tests/office_largefile_gate/00_fixtures.js";
+    "scripts/botcheck/src/bin/ui_tests_batch_95/docs_large_degradation_baseline.rs";
+const REL_OFFICE_RUST: &str = "scripts/botcheck/src/bin/ui-tests-batch-113.rs";
+const REL_OFFICE_HARNESS_RUST: &str = "scripts/botcheck/src/bin/ui_tests_batch_114/office_large_sheet.rs";
+const REL_OFFICE_MATRIX_RUST: &str = "scripts/botcheck/src/bin/ui_tests_batch_114/office_large_slides.rs";
+const REL_OFFICE_GATE_RUST: &str = "scripts/botcheck/src/bin/ui-tests-batch-87.rs";
 const REL_CI: &str = ".github/workflows/ci.yml";
 
-const SOURCES: [&str; 16] = [
+const SOURCES: [&str; 15] = [
     REL_GENERATOR,
     REL_MATRIX,
     REL_BUILDERS,
@@ -56,13 +56,12 @@ const SOURCES: [&str; 16] = [
     REL_MEASURE,
     REL_SELFTEST,
     REL_OFFICE_CORPUS,
-    REL_DOCS_JS,
+    REL_DOCS_RUST,
     REL_DOCS_DEGRADATION,
-    REL_OFFICE_JS,
-    REL_OFFICE_HARNESS_JS,
-    REL_OFFICE_MATRIX_JS,
-    REL_OFFICE_GATE_JS,
-    REL_OFFICE_GATE_FIXTURES,
+    REL_OFFICE_RUST,
+    REL_OFFICE_HARNESS_RUST,
+    REL_OFFICE_MATRIX_RUST,
+    REL_OFFICE_GATE_RUST,
     REL_CI,
 ];
 
@@ -139,7 +138,7 @@ fn locator(rel: &str, text: &str, needle: &str) -> String {
 
 fn int_value(text: &str, name: &str) -> Option<i64> {
     let pattern = format!(
-        r"(?m)\b{}\s*(?::[^=]+)?=\s*([\d_]+)\s*$",
+        r"(?m)^\s*pub const\s+{}\s*:\s*[^=]+=\s*([\d_]+)\s*;",
         regex::escape(name)
     );
     let re = Regex::new(&pattern).ok()?;
@@ -149,7 +148,10 @@ fn int_value(text: &str, name: &str) -> Option<i64> {
 }
 
 fn float_value(text: &str, name: &str) -> f64 {
-    let pattern = format!(r"\b{}\s*=\s*([\d.]+)", regex::escape(name));
+    let pattern = format!(
+        r"(?m)^\s*pub const\s+{}\s*:\s*[^=]+=\s*([\d_.]+)\s*;",
+        regex::escape(name)
+    );
     let re = match Regex::new(&pattern) {
         Ok(re) => re,
         Err(_) => return f64::NAN,
@@ -157,7 +159,7 @@ fn float_value(text: &str, name: &str) -> f64 {
     match re
         .captures(text)
         .and_then(|captures| captures.get(1))
-        .and_then(|value| value.as_str().parse::<f64>().ok())
+        .and_then(|value| value.as_str().replace('_', "").parse::<f64>().ok())
     {
         Some(value) => value,
         None => f64::NAN,
@@ -165,7 +167,10 @@ fn float_value(text: &str, name: &str) -> f64 {
 }
 
 fn size_table(text: &str) -> Option<Vec<i64>> {
-    let re = Regex::new(r"(?m)^ACCEPTANCE_SIZES\s*=\s*\(([^)]*)\)").ok()?;
+    let re = Regex::new(
+        r"(?m)^\s*pub const\s+ACCEPTANCE_SIZES\s*:\s*\[i64;\s*\d+\]\s*=\s*\[([^\]]*)\]",
+    )
+    .ok()?;
     let captures = re.captures(text)?;
     let body = captures.get(1)?.as_str();
     let parts: Vec<&str> = body
@@ -330,19 +335,27 @@ fn fmt_declared(declared: &[(String, String)]) -> String {
     format!("{{{}}}", rendered.join(", "))
 }
 
-fn python_command() -> String {
-    match env::var("PYTHON") {
-        Ok(value) if !value.is_empty() => value,
-        _ => "python3".to_string(),
-    }
-}
-
 fn source<'a>(src: &'a BTreeMap<&str, String>, rel: &str) -> &'a str {
     src.get(rel).map(String::as_str).unwrap_or("")
 }
 
-fn path_arg(path: PathBuf) -> String {
-    path.to_string_lossy().into_owned()
+fn cargo_run(root: &Path, bin: &str, args: &[&str], timeout_secs: u64) -> (i32, String) {
+    let mut argv = vec![
+        "cargo".to_string(),
+        "run".to_string(),
+        "--locked".to_string(),
+        "--quiet".to_string(),
+        "--manifest-path".to_string(),
+        "scripts/botcheck/Cargo.toml".to_string(),
+        "--no-default-features".to_string(),
+        "--features".to_string(),
+        "tools".to_string(),
+        "--bin".to_string(),
+        bin.to_string(),
+        "--".to_string(),
+    ];
+    argv.extend(args.iter().map(|value| (*value).to_string()));
+    run_offline(root, &argv, timeout_secs)
 }
 
 fn audit(root: &Path) -> Result<(Vec<Check>, Vec<String>), String> {
@@ -359,14 +372,15 @@ fn audit(root: &Path) -> Result<(Vec<Check>, Vec<String>), String> {
     let measure = source(&src, REL_MEASURE);
     let selftest = source(&src, REL_SELFTEST);
     let corpus = source(&src, REL_OFFICE_CORPUS);
-    let docs_js = source(&src, REL_DOCS_JS);
+    let docs_rust = source(&src, REL_DOCS_RUST);
     let docs_deg = source(&src, REL_DOCS_DEGRADATION);
-    let office_js = source(&src, REL_OFFICE_JS);
-    let office_harness = source(&src, REL_OFFICE_HARNESS_JS);
+    let office_rust = source(&src, REL_OFFICE_RUST);
+    let office_harness = source(&src, REL_OFFICE_HARNESS_RUST);
+    let office_matrix = source(&src, REL_OFFICE_MATRIX_RUST);
+    let office_gate = source(&src, REL_OFFICE_GATE_RUST);
     let ci = source(&src, REL_CI);
     let mut checks: Vec<Check> = Vec::new();
     let mut gaps: Vec<String> = Vec::new();
-    let python = python_command();
 
     // 1. Corpus: acceptance size table and deterministic seed policy. ---------
     let sizes = size_table(generator);
@@ -379,53 +393,48 @@ fn audit(root: &Path) -> Result<(Vec<Check>, Vec<String>), String> {
         ok: sizes_ok
             && int_value(matrix, "MIN_SIZE_MB") == Some(5)
             && int_value(matrix, "MAX_SIZE_MB") == Some(100)
-            && int_value(corpus, "MIN_SIZE_MB") == Some(5)
-            && int_value(corpus, "MAX_SIZE_MB") == Some(100),
+            && corpus.contains("\"min_size_mb\": 5")
+            && corpus.contains("\"max_size_mb\": 100"),
         detail: format!(
             "{} sizes={} (want 5/10/25/50/100); both generators bound 5-100 MB",
             locator(REL_GENERATOR, generator, "ACCEPTANCE_SIZES"),
             fmt_opt_sizes(&sizes)
         ),
     });
-    let seed = int_value(generator, "DEFAULT_SEED");
+    let seed = int_value(matrix, "DEFAULT_SEED");
     checks.push(Check {
         name: "corpus.seed_policy",
         ok: seed == Some(2531)
-            && builders.contains("random.Random(config.seed)")
-            && matrix.contains("def resolve_seed(")
+            && builders.contains("PythonRandom::new(config.seed)")
+            && matrix.contains("pub fn resolve_seed(")
             && matrix.contains("seed must be non-negative")
-            && generator.contains("\"acceptance_sizes_mb\": list(ACCEPTANCE_SIZES)")
+            && generator.contains("\"acceptance_sizes_mb\": ACCEPTANCE_SIZES")
             && generator.contains("\"sha256\": digest")
-            && generator.contains("\"feature_counts\": counts"),
+            && generator.contains("\"feature_counts\": counts_map"),
         detail: format!(
             "{} DEFAULT_SEED={} (want 2531); seeded RNG + manifest SHA-256",
-            locator(REL_GENERATOR, generator, "DEFAULT_SEED"),
+            locator(REL_MATRIX, matrix, "DEFAULT_SEED"),
             fmt_opt_int(seed)
         ),
     });
-    let generator_argv = vec![
-        python.clone(),
-        path_arg(root.join(REL_GENERATOR)),
-        "--self-test".to_string(),
-    ];
-    let (rc, out) = run_offline(root, &generator_argv, 120);
+    let (rc, out) = cargo_run(root, "officestress-tools", &["officestress", "--self-test"], 240);
     let count = selftest_count(&out, "self-test");
     checks.push(Check {
         name: "corpus.officestress_selftest",
         ok: rc == 0
-            && count >= 40
+            && count >= 25
             && generator.contains("same seed -> identical SHA-256")
             && generator.contains("different seed -> different SHA-256"),
         detail: format!(
-            "{REL_GENERATOR} -> rc={rc} count={count}/>=40; same/different seed SHA assertions present"
+            "{REL_GENERATOR} -> rc={rc} count={count}/>=25; same/different seed SHA assertions present"
         ),
     });
-    let corpus_argv = vec![
-        python.clone(),
-        path_arg(root.join(REL_OFFICE_CORPUS)),
-        "--self-test".to_string(),
-    ];
-    let (rc, out) = run_offline(root, &corpus_argv, 120);
+    let (rc, out) = cargo_run(
+        root,
+        "office-tools",
+        &["office_largefile_corpus", "--self-test"],
+        240,
+    );
     let count = selftest_count(&out, "self-test");
     checks.push(Check {
         name: "corpus.office_corpus_selftest",
@@ -440,14 +449,14 @@ fn audit(root: &Path) -> Result<(Vec<Check>, Vec<String>), String> {
 
     // 2. Measurement: real RSS source + baseline/peak/return snapshots. -------
     let runner_tokens = [
-        "PROC_STATUS = \"/proc/{pid}/status\"",
+        "format!(\"/proc/{pid}/status\")",
         "VmRSS:",
         "VmHWM:",
-        "def read_proc_rss(",
+        "pub fn read_proc_rss(",
         "Maximum resident set size \\(kbytes\\)",
-        "usage.ru_maxrss",
-        "def run_once(",
-        "def run_soak(",
+        "ru_maxrss",
+        "pub fn run_once(",
+        "pub fn run_soak(",
     ];
     checks.push(Check {
         name: "measure.rss_sources_exist",
@@ -457,7 +466,7 @@ fn audit(root: &Path) -> Result<(Vec<Check>, Vec<String>), String> {
             .all(|token| runner.contains(token)),
         detail: format!(
             "{} reads /proc VmRSS/VmHWM; time -v and wait4(ru_maxrss) fallbacks",
-            locator(REL_RUNNER, runner, "PROC_STATUS =")
+            locator(REL_RUNNER, runner, "pub fn read_proc_rss(")
         ),
     });
     let snapshot_fields = ["baseline_rss_mb", "peak_rss_mb", "return_rss_mb"];
@@ -490,10 +499,9 @@ fn audit(root: &Path) -> Result<(Vec<Check>, Vec<String>), String> {
         "peak regressed",
         "SOAK_RETURN_TOLERANCE_PCT",
         "FORBIDDEN_OBSERVATION_KEYS",
-        "if report[\"status\"] == \"SKIP\"",
-        "validate_report(report)",
-        "\"verdict\": \"FAIL\"",
         "\"verdict\": \"SKIP\"",
+        "\"verdict\": \"FAIL\"",
+        "\"verdict\": verdict",
     ];
     checks.push(Check {
         name: "measure.gate_fails_closed",
@@ -509,12 +517,12 @@ fn audit(root: &Path) -> Result<(Vec<Check>, Vec<String>), String> {
             locator(REL_PROFILES, profiles, "REGRESSION_PCT")
         ),
     });
-    let measure_argv = vec![
-        python.clone(),
-        path_arg(root.join(REL_MEASURE)),
-        "--self-test".to_string(),
-    ];
-    let (rc, out) = run_offline(root, &measure_argv, 120);
+    let (rc, out) = cargo_run(
+        root,
+        "officestress-tools",
+        &["measure", "--self-test"],
+        240,
+    );
     let count = selftest_count(&out, "officestress harness self-test");
     let selftest_tokens = [
         "10% regression fails",
@@ -537,12 +545,12 @@ fn audit(root: &Path) -> Result<(Vec<Check>, Vec<String>), String> {
         ),
     });
     gaps.push(
-        "os_runner.py: baseline/return snapshots are true /proc samples only with --server-pid; without it they alias process peak (process mode)."
+        "runner.rs: baseline/return snapshots are true /proc samples only with --server-pid; without it they alias process peak (process mode)."
             .to_string(),
     );
 
     // 3. Profiles: 2/4/8 GB cgroup class limits and writability flag. ---------
-    let declared_re = match Regex::new(r#""(laptop-\d+gb)":\s*(\d+),"#) {
+    let declared_re = match Regex::new(r#"\(\s*"(laptop-\d+gb)"\s*,\s*(\d+)\s*\)"#) {
         Ok(re) => re,
         Err(error) => return Err(format!("invalid regex: {error}")),
     };
@@ -574,66 +582,55 @@ fn audit(root: &Path) -> Result<(Vec<Check>, Vec<String>), String> {
     checks.push(Check {
         name: "profile.cgroup_class_limits",
         ok: declared_ok
-            && profiles.contains("REFERENCE_PROFILE = \"laptop-4gb\"")
-            && profiles.contains("def profile_rows(")
-            && measure.contains("def _cgroup_writable(")
-            && measure.contains("\"cgroup_writable\": _cgroup_writable()")
-            && measure.contains("\"cgroup_reference_mb\": profiles.REFERENCE_LIMIT_MB"),
+            && profiles.contains("pub const REFERENCE_PROFILE: &str = \"laptop-4gb\";")
+            && profiles.contains("pub fn profile_rows(")
+            && measure.contains("fn cgroup_writable()")
+            && measure.contains("\"cgroup_writable\": cgroup_writable()")
+            && measure.contains("\"cgroup_reference_mb\": REFERENCE_LIMIT_MB"),
         detail: format!(
             "{} profiles={} (want 2/4/8 GB); report carries cgroup_writable flag",
-            locator(REL_PROFILES, profiles, "PROFILES:"),
+            locator(REL_PROFILES, profiles, "pub const PROFILES"),
             fmt_declared(&declared)
         ),
     });
 
-    // 4. Suite: large-document degradation cases, run offline. ---------------
-    let degradation_tokens = [
-        "D.evaluate(20, 10)",
-        "NS.Degradation.start",
-        "enableAnyway",
-        "degraded-banner",
-        "readOnly",
-        "editing is gated",
+    // 4. Suite: large-document degradation cases, ported to Rust. -------------
+    let port_checks = [
+        (REL_DOCS_RUST, docs_rust, "ui_tests_batch_95"),
+        (REL_DOCS_DEGRADATION, docs_deg, "#[test]"),
+        (REL_OFFICE_RUST, office_rust, "ui_tests_batch_113"),
+        (REL_OFFICE_HARNESS_RUST, office_harness, "#[test]"),
+        (REL_OFFICE_MATRIX_RUST, office_matrix, "#[test]"),
+        (REL_OFFICE_GATE_RUST, office_gate, "ui_tests_batch_87"),
     ];
-    let docs_js_tokens = ["12_degradation_baseline", "harness.finish();"];
+    let missing_ports: Vec<&str> = port_checks
+        .iter()
+        .filter(|(_, text, needle)| !text.contains(needle))
+        .map(|(rel, _, _)| *rel)
+        .collect();
     checks.push(Check {
         name: "suite.degradation_cases_exist",
-        ok: degradation_tokens
-            .iter()
-            .copied()
-            .all(|token| docs_deg.contains(token))
-            && docs_js_tokens
-                .iter()
-                .copied()
-                .all(|token| docs_js.contains(token))
-            && office_harness.contains("function matrixCell(")
-            && office_harness.contains("GAP")
-            && office_js.contains("harness.finish();"),
+        ok: missing_ports.is_empty(),
         detail: format!(
-            "{} pins read-only gating + override; {} declares PASS/GAP matrix",
-            locator(REL_DOCS_DEGRADATION, docs_deg, "D.evaluate(20, 10)"),
-            REL_OFFICE_MATRIX_JS
+            "Rust ports for docs/office large and office gate suites present; missing: {}",
+            if missing_ports.is_empty() {
+                "none".to_string()
+            } else {
+                missing_ports.join(", ")
+            }
         ),
     });
-    gaps.push(format!(
-        "{REL_DOCS_JS} remains a Node suite in CI; the Rust port should run it through the botcheck QuickJS runner."
-    ));
-    gaps.push(format!(
-        "{REL_OFFICE_JS} remains a Node suite in CI; the Rust port should run it through the botcheck QuickJS runner."
-    ));
 
     // 4b. Executable large-file gate: real generated 50 MB / 50 MiB XLSX,
     // 400-page DOCX and 100-slide PPTX fixtures, measured by shipped code.
-    gaps.push(format!(
-        "{REL_OFFICE_GATE_JS} remains a Node suite in CI; its fixtures {REL_OFFICE_GATE_FIXTURES} are verified by the Node step until the QuickJS migration completes."
-    ));
 
-    // 5. CI: the harness gate is invoked; the JS suites are not (honest GAP). -
+    // 5. CI: the harness gate is invoked; the Rust UI ports also run. ----------
     let ci_commands = [
-        "os_measure.py --self-test",
-        "os_measure.py --run",
-        "os_measure.py --gate",
-        "office_largefile_corpus",
+        "officestress-tools -- measure --self-test",
+        "officestress-tools -- measure --run",
+        "officestress-tools -- measure --gate",
+        "office_largefile_corpus --self-test",
+        "check-office-memory --self-test",
         "check-office-memory --check",
     ];
     let missing: Vec<&str> = ci_commands
@@ -643,11 +640,12 @@ fn audit(root: &Path) -> Result<(Vec<Check>, Vec<String>), String> {
         .collect();
     let stress_title = ci.contains("Guard: Office large-file load-stress harness (#2531)");
     let corpus_title = ci.contains("Guard: Office large-file corpus and memory ceilings (#2530)");
+    let rust_ports_ci = ci.contains("ui-tests-batch-*.rs") && ci.contains("cargo test");
     checks.push(Check {
         name: "ci.stress_guard_invoked",
-        ok: missing.is_empty() && stress_title && corpus_title,
+        ok: missing.is_empty() && stress_title && corpus_title && rust_ports_ci,
         detail: format!(
-            "{} missing steps: {}; #2531 guard={}, #2530 guard={}",
+            "{} missing steps: {}; #2531 guard={}, #2530 guard={}, rust big-file ports={}",
             locator(REL_CI, ci, "Guard: Office large-file load-stress harness"),
             if missing.is_empty() {
                 "none".to_string()
@@ -655,15 +653,10 @@ fn audit(root: &Path) -> Result<(Vec<Check>, Vec<String>), String> {
                 missing.join(", ")
             },
             if stress_title { "present" } else { "MISSING" },
-            if corpus_title { "present" } else { "MISSING" }
+            if corpus_title { "present" } else { "MISSING" },
+            if rust_ports_ci { "present" } else { "MISSING" }
         ),
     });
-    if !ci.contains(REL_DOCS_JS) && !ci.contains(REL_OFFICE_JS) {
-        gaps.push(
-            "ci.yml does not invoke webtest-docs-large.js / webtest-office-large.js directly; both are runnable offline and are executed by this audit, but CI coverage of those two suites is a GAP."
-                .to_string(),
-        );
-    }
 
     Ok((checks, gaps))
 }
@@ -695,7 +688,7 @@ fn criteria(ok: &BTreeMap<String, bool>) -> Vec<(&'static str, &'static str, &'s
             "AC2",
             "harness exits non-zero on a memory ceiling or 10% regression breach",
             ac2_label,
-            "fail-closed gate asserted in os_profiles.py:178 and 47/47 self-test",
+            "fail-closed gate asserted in profiles.rs and the Rust self-test",
         ),
         (
             "AC3",

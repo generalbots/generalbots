@@ -14,7 +14,7 @@ autobins = false
 default = ["runner", "site", "audit", "tools"]
 runner = ["dep:rquickjs", "dep:serde", "dep:serde_json", "dep:regex"]
 site = ["dep:serde", "dep:html5ever", "dep:regex", "dep:serde_json"]
-tools = ["dep:toml", "dep:regex", "dep:serde_json"]
+tools = ["dep:toml", "dep:regex", "dep:serde", "dep:serde_json"]
 audit = ["dep:serde", "dep:url", "dep:serde_json", "dep:regex"]
 
 [dependencies]
@@ -1404,4 +1404,9 @@ required-features = ["tools"]
 [[bin]]
 name = "ui-tests-batch-141"
 path = "src/bin/ui-tests-batch-141.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-143"
+path = "src/bin/ui-tests-batch-143.rs"
 required-features = ["tools"]

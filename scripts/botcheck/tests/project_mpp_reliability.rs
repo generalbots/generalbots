@@ -80,10 +80,9 @@ fn native_mpp_reader_is_declared_and_invoked() {
 }
 
 #[test]
-fn native_mpp_entry_is_discoverable_and_ships_in_npm_checks() {
+fn native_mpp_entry_is_discoverable_and_ships_in_rust_checks() {
     let html = read("botui/ui/suite/project/project.html");
     let frontend = read("botui/ui/suite/project/project-import.js");
-    let package = read("botui/package.json");
 
     assert!(html.contains("id=\"project-import-mpp-menu-btn\""));
     assert!(html.contains("data-i18n=\"project-import-mpp-action\""));
@@ -93,8 +92,12 @@ fn native_mpp_entry_is_discoverable_and_ships_in_npm_checks() {
     assert!(frontend.contains("function triggerMppImportPicker()"));
     assert!(frontend.contains("data-allow-mpp"));
     assert!(frontend.contains("projectImportMppVersion"));
-    assert!(package.contains("issue_3698_project_mpp_guard_offline.js"));
-    assert!(package.contains("issue_3699_project_mpp_reader_offline.js"));
+    assert!(root()
+        .join("scripts/botcheck/src/bin/ui_tests_batch_37/issue_3698_project_guard.rs")
+        .is_file());
+    assert!(root()
+        .join("scripts/botcheck/src/bin/ui_tests_batch_37/issue_3699_project_reader.rs")
+        .is_file());
 }
 
 #[test]

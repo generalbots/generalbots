@@ -7,9 +7,18 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-const REQUIRED_APPS: [&str; 11] = [
-    "timer", "notes", "notepad", "recycle", "snapshot", "calculator", "weather",
-    "store", "timeclock", "lists", "photos",
+const REQUIRED_APPS: [(&str, &str); 11] = [
+    ("timer", "scripts/botcheck/src/bin/ui_tests_batch_90/timer.rs"),
+    ("notes", "scripts/botcheck/src/bin/ui_tests_batch_89/notes.rs"),
+    ("notepad", "scripts/botcheck/src/bin/ui_tests_batch_89/notepad.rs"),
+    ("recycle", "scripts/botcheck/src/bin/ui_tests_batch_89/recycle.rs"),
+    ("snapshot", "scripts/botcheck/src/bin/ui_tests_batch_89/snapshot.rs"),
+    ("calculator", "scripts/botcheck/src/bin/ui_tests_batch_89/calculator.rs"),
+    ("weather", "scripts/botcheck/src/bin/ui_tests_batch_90/weather.rs"),
+    ("store", "scripts/botcheck/src/bin/ui_tests_batch_90/store.rs"),
+    ("timeclock", "scripts/botcheck/src/bin/ui_tests_batch_90/timeclock.rs"),
+    ("lists", "scripts/botcheck/src/bin/ui_tests_batch_89/lists.rs"),
+    ("photos", "scripts/botcheck/src/bin/ui_tests_batch_89/photos.rs"),
 ];
 const UTILITY_APPS: [&str; 12] = [
     "timer", "notes", "notepad", "recycle", "snapshot", "calculator", "weather",
@@ -47,7 +56,6 @@ fn contract_rows(contract: &Path) -> Result<Vec<(String, String, String, String)
 
 fn run() -> Result<ExitCode, Box<dyn std::error::Error>> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let test_dir = root.join("botui/ui/suite/tests/webtest-apps");
     let contract = root.join("issues/app-contracts/utility-apps.toml");
     let args: Vec<String> = env::args().skip(1).collect();
     let mut report: Option<PathBuf> = None;
@@ -68,25 +76,24 @@ fn run() -> Result<ExitCode, Box<dyn std::error::Error>> {
     }
     let mut present = Vec::new();
     let mut missing = Vec::new();
-    for app in REQUIRED_APPS {
-        let path = test_dir.join(format!("{app}.js"));
-        if path.exists() {
-            present.push(app);
+    for (app, port) in REQUIRED_APPS {
+        if root.join(port).is_file() {
+            present.push((app, port));
         } else {
-            missing.push(app);
+            missing.push((app, port));
         }
     }
-    println!("webtest-apps budget (#2418)");
-    println!("  test dir: {}", test_dir.display());
+    println!("utility app Rust port budget (#2418/#4175)");
+    println!("  port dir: scripts/botcheck/src/bin/ui_tests_batch_89|90");
     println!("  required: {}", REQUIRED_APPS.len());
     println!("  present : {}", present.len());
-    for app in &present {
-        println!("    ✓ {app} -> {}", test_dir.join(format!("{app}.js")).display());
+    for (app, port) in &present {
+        println!("    ✓ {app} -> {port}");
     }
     if !missing.is_empty() {
         println!("  missing : {}", missing.len());
-        for app in &missing {
-            println!("    ✗ {app} (expected {})", test_dir.join(format!("{app}.js")).display());
+        for (app, port) in &missing {
+            println!("    ✗ {app} (expected {port})");
         }
         return Ok(ExitCode::FAILURE);
     }
@@ -111,7 +118,7 @@ fn run() -> Result<ExitCode, Box<dyn std::error::Error>> {
         let payload = json!({"issue": 4019, "rows": rows_json});
         fs::write(&path, format!("{}\n", serde_json::to_string_pretty(&payload)?))?;
     }
-    println!("  result  : OK (suite files and offline contract agree)");
+    println!("  result  : OK (Rust ports and offline contract agree)");
     Ok(ExitCode::SUCCESS)
 }
 

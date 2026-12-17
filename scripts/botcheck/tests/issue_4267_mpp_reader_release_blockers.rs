@@ -40,7 +40,7 @@ fn the_five_reader_release_checks_are_enforced() {
     let matrix = read("botserver/crates/botproject/src/import/mpp_support.rs");
     let html = read("botui/ui/suite/project/project.html");
     let frontend = read("botui/ui/suite/project/project-import.js");
-    let package = read("botui/package.json");
+    let port = read("scripts/botcheck/src/bin/ui-tests-batch-37.rs");
 
     // 1. A license-compatible local decoder is declared and locked.
     assert!(workspace.contains("alterion-mpp-parser = \"0.1.1\""));
@@ -91,9 +91,9 @@ fn the_five_reader_release_checks_are_enforced() {
     assert!(frontend.contains("data-allow-mpp"));
     assert!(frontend.contains("projectImportMppVersion"));
 
-    // 5. Both the refusal guard and the reader contract are in npm test.
-    assert!(package.contains("issue_3698_project_mpp_guard_offline.js"));
-    assert!(package.contains("issue_3699_project_mpp_reader_offline.js"));
+    // 5. Both the refusal guard and the reader contract are ported to Rust.
+    assert!(port.contains("issue_3698_project_guard"));
+    assert!(port.contains("issue_3699_project_reader"));
 }
 
 #[test]
@@ -143,17 +143,20 @@ fn both_mpp_suites_are_normal_ci_release_blockers() {
     let guard = "botui/ui/suite/tests/issue_3698_project_mpp_guard_offline.js";
     let reader = "botui/ui/suite/tests/issue_3699_project_mpp_reader_offline.js";
 
-    assert!(ci.contains(&format!("node {guard}")));
-    assert!(ci.contains(&format!("node {reader}")));
-    assert!(package.contains("issue_3698_project_mpp_guard_offline.js"));
-    assert!(package.contains("issue_3699_project_mpp_reader_offline.js"));
-    assert!(scheduled.contains(&format!(
-        "{guard}\tstandalone-offline\tsuite-offline\tnpm,ci\t-\tscheduled"
-    )));
-    assert!(scheduled.contains(&format!(
-        "{reader}\tstandalone-offline\tsuite-offline\tnpm,ci\t-\tscheduled"
-    )));
-    assert!(!pending.contains(reader), "reader no longer pending-review");
+    assert!(ci.contains("ui-tests-batch-*.rs") && ci.contains("cargo test"));
+    assert!(!package.contains("issue_3698_project_mpp_guard_offline.js"));
+    assert!(!package.contains("issue_3699_project_mpp_reader_offline.js"));
+    assert!(!package.contains("node tests/"));
+    assert!(!scheduled.contains(guard));
+    assert!(!scheduled.contains(reader));
+    assert!(!pending.contains(guard));
+    assert!(!pending.contains(reader));
+    assert!(root()
+        .join("scripts/botcheck/src/bin/ui_tests_batch_37/issue_3698_project_guard.rs")
+        .is_file());
+    assert!(root()
+        .join("scripts/botcheck/src/bin/ui_tests_batch_37/issue_3699_project_reader.rs")
+        .is_file());
 }
 
 #[test]
