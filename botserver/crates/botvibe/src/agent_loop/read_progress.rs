@@ -27,7 +27,11 @@ impl ReadProgress {
                 self.redundant_turns = 0;
                 return false;
             }
-            let Some(result) = call.result.as_ref().filter(|result| result.success) else {
+            if !call.handler_succeeded() {
+                self.redundant_turns = 0;
+                return false;
+            }
+            let Some(result) = call.result.as_ref() else {
                 self.redundant_turns = 0;
                 return false;
             };

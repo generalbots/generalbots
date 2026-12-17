@@ -57,6 +57,10 @@ pub(crate) async fn execute_run(
                     success: false,
                     message: None,
                     error: Some("Run not found".to_string()),
+                    tool: None,
+                    result: None,
+                    latency_ms: None,
+                    failure_kind: None,
                 });
             }
         }
@@ -84,14 +88,6 @@ pub(crate) async fn execute_run(
     }
 
     for (index, tool_call) in tool_calls.iter().enumerate() {
-        if !tool_call.approved && tool_call.requires_approval {
-            return Json(ActionResponse {
-                success: false,
-                message: Some("Approval required".to_string()),
-                error: None,
-            });
-        }
-
         let mut owned = tool_call.clone();
         crate::tool_executor::stamp_acting_user(
             &owned.tool_name,
@@ -106,29 +102,89 @@ pub(crate) async fn execute_run(
             state_runs.insert(run_id, current_run.clone());
         }
         let started = std::time::Instant::now();
-        let dispatch = api
-            .tool_executor
-            .execute_scoped(
-                &mut owned,
-                use_case,
-                state_clone.as_ref(),
-                project_id.as_deref(),
-            )
-            .await;
+        let (failure_kind, failure) = if !tool_call.approved && tool_call.requires_approval {
+            let error = "tool requires interactive approval; it was not executed".to_string();
+            owned.attempts = 0;
+            owned.result = Some(crate::types::VibeToolResult {
+                success: false,
+                data: serde_json::Value::Null,
+                error: Some(error.clone()),
+                latency_ms: 0,
+            });
+            (Some("refused"), Some(error))
+        } else {
+            let dispatch = api
+                .tool_executor
+                .execute_scoped(
+                    &mut owned,
+                    use_case,
+                    state_clone.as_ref(),
+                    project_id.as_deref(),
+                )
+                .await;
+            match dispatch {
+                Ok(()) => match owned.recorded_failure() {
+                    Some(error) => {
+                        let kind = if owned.result.is_some() {
+                            "handler_failed"
+                        } else {
+                            "missing_result"
+                        };
+                        (Some(kind), Some(error))
+                    }
+                    None => (None, None),
+                },
+                Err(error) => {
+                    let latency_ms = owned
+                        .result
+                        .as_ref()
+                        .map(|recorded| recorded.latency_ms)
+                        .unwrap_or_else(|| started.elapsed().as_millis() as u64);
+                    if owned.result.is_none() {
+                        owned.result = Some(crate::types::VibeToolResult {
+                            success: false,
+                            data: serde_json::Value::Null,
+                            error: Some(error.clone()),
+                            latency_ms,
+                        });
+                    }
+                    (Some(dispatch_failure_kind(&error)), Some(error))
+                }
+            }
+        };
         let latency_ms = owned
             .result
             .as_ref()
             .map(|recorded| recorded.latency_ms)
             .unwrap_or_else(|| started.elapsed().as_millis() as u64);
-        let failure = match dispatch {
-            Ok(()) => owned.recorded_failure(),
-            Err(error) => Some(error),
-        };
         let success = failure.is_none() && owned.handler_succeeded();
         let recorded_error = failure.clone();
+        let call_id = owned.call_id.to_string();
+        let result_payload = owned
+            .result
+            .as_ref()
+            .map(|recorded| recorded.data.clone())
+            .unwrap_or(serde_json::Value::Null);
         if let Some(call) = current_run.tool_calls.get_mut(index) {
             *call = owned;
             call.attempts = call.attempts.max(1);
+        }
+        if !success {
+            // Dependent calls after a failed step never execute; keep them
+            // visible as skipped rather than as missing results.
+            for pending in current_run.tool_calls.iter_mut().skip(index + 1) {
+                pending.skipped = true;
+                pending.attempts = 0;
+            }
+        }
+        let mut metadata = std::collections::HashMap::new();
+        metadata.insert("call_id".to_string(), call_id);
+        metadata.insert(
+            "outcome".to_string(),
+            if success { "completed" } else { "failed" }.to_string(),
+        );
+        if let Some(kind) = failure_kind {
+            metadata.insert("failure_kind".to_string(), kind.to_string());
         }
         api.telemetry
             .record_tool_call(ToolCallRecord {
@@ -140,7 +196,7 @@ pub(crate) async fn execute_run(
                 cost: 0.0,
                 success,
                 error: recorded_error.clone(),
-                metadata: std::collections::HashMap::new(),
+                metadata,
             })
             .await;
         current_run.current_operation = None;
@@ -160,10 +216,8 @@ pub(crate) async fn execute_run(
             });
             error!("Vibe run {run_id} tool '{}' failed: {message}", tool_call.tool_name);
             current_run.transition(VibeRunState::Failed);
-            current_run.error = Some(format!(
-                "Tool '{}' failed: {message}",
-                tool_call.tool_name
-            ));
+            let error_text = format!("Tool '{}' failed: {message}", tool_call.tool_name);
+            current_run.error = Some(error_text.clone());
             current_run.current_operation = None;
             current_run.waiting_condition = None;
             if let Err(e) = api.runs_store.save_run(&current_run) {
@@ -180,10 +234,11 @@ pub(crate) async fn execute_run(
             return Json(ActionResponse {
                 success: false,
                 message: None,
-                error: Some(format!(
-                    "Tool '{}' failed: {message}",
-                    tool_call.tool_name
-                )),
+                error: Some(error_text),
+                tool: Some(tool_call.tool_name.clone()),
+                result: Some(result_payload),
+                latency_ms: Some(latency_ms),
+                failure_kind: failure_kind.map(str::to_string),
             });
         }
         info!("Tool {} executed successfully", tool_call.tool_name);
@@ -196,6 +251,18 @@ pub(crate) async fn execute_run(
     if let Err(e) = api.runs_store.save_run(&current_run) {
         error!("Vibe: persist completed run {run_id} failed: {e}");
     }
+    let last_call = current_run.tool_calls.last();
+    let tool = last_call.map(|call| call.tool_name.clone());
+    let result = last_call.and_then(|call| {
+        call.result
+            .as_ref()
+            .map(|recorded| recorded.data.clone())
+    });
+    let latency_ms = last_call.and_then(|call| {
+        call.result
+            .as_ref()
+            .map(|recorded| recorded.latency_ms)
+    });
     {
         let mut runs = api.runs.write().await;
         runs.insert(run_id, current_run.clone());
@@ -208,5 +275,9 @@ pub(crate) async fn execute_run(
         success: true,
         message: Some("Run executed".to_string()),
         error: None,
+        tool,
+        result,
+        latency_ms,
+        failure_kind: None,
     })
 }

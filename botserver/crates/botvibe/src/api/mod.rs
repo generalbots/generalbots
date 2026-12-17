@@ -38,7 +38,7 @@ use std::sync::Arc;
 use tokio::sync::RwLock;
 use uuid::Uuid;
 
-pub(crate) use core::{parse_site_env_param, parse_use_case, SiteEnvQuery};
+pub(crate) use core::{dispatch_failure_kind, parse_site_env_param, parse_use_case, SiteEnvQuery};
 pub use core::{ActionResponse, CancelRunRequest, CapabilitiesResponse, PipelineQuery};
 pub(crate) use metrics::create_run;
 pub use metrics::{CreateRunResponse, ListRunsQuery, MetricsResponse};

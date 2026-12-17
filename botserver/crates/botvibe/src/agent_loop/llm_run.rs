@@ -51,21 +51,41 @@ impl AgentLoop {
         let triggered = self.skills.auto_trigger(&run.intent).await;
         let grounding_refs: Vec<String> = triggered.iter().map(|s| s.content.clone()).collect();
 
-        // #1446 G8 — the planner sidecar was a pure REST router the loop
-        // never called; the loop now decomposes the intent planner-style
-        // with the run's own LLM and injects the steps as guidance. On
-        // planner failure (or timeout) the normal loop path continues
-        // unchanged.
-        self.inject_planner_guidance(run, &mut context).await;
-        if self.refresh_cancellation(run).await {
-            return;
-        }
-
         // #3246 — the unknown-model price fallback comes from the project
         // record / branch policy; read once per run, not once per LLM call.
         let cost_fallback_per_1m =
             crate::policy::for_run(self.state.db_pool(), run.config.project_id.as_deref())
                 .llm_cost_per_1m_tokens;
+
+        // #1446 G8 — the planner sidecar was a pure REST router the loop
+        // never called; the loop now decomposes the intent planner-style
+        // with the run's own LLM and injects the steps as guidance. On
+        // planner failure (or timeout) the normal loop path continues
+        // unchanged. A reached budget stops before this paid request (#4515).
+        match self
+            .inject_planner_guidance(run, &mut context, cost_fallback_per_1m)
+            .await
+        {
+            Ok(()) => {}
+            Err(LlmCallError::BudgetReached) => {
+                self.finish_budget_reached(
+                    run,
+                    "planning and all remaining agent steps including workspace review (self-verification)",
+                    None,
+                )
+                .await;
+                return;
+            }
+            Err(LlmCallError::Failed(error)) => {
+                log::debug!(
+                    "Vibe run {}: planner decomposition skipped: {error}",
+                    run.run_id
+                );
+            }
+        }
+        if self.refresh_cancellation(run).await {
+            return;
+        }
 
         let mut empty_parse_rounds: u32 = 0;
         let mut verify_failures: u32 = 0;
@@ -78,16 +98,12 @@ impl AgentLoop {
             }
 
             if self.budget_exceeded(run).await {
-                run.transition(VibeRunState::Failed);
-                run.error = Some(format!(
-                    "Budget cap exceeded ({} cents)",
-                    run.config.budget_cents
-                ));
-                self.sync_active_run(run).await;
-                self.telemetry
-                    .record_run_completion(run, 0, None, 0.0)
-                    .await;
-                self.broadcast_event(run, "failed", "Budget cap exceeded", 100);
+                self.finish_budget_reached(
+                    run,
+                    "remaining agent steps and workspace review (self-verification)",
+                    None,
+                )
+                .await;
                 return;
             }
 
@@ -112,13 +128,22 @@ impl AgentLoop {
             if self.refresh_cancellation(run).await {
                 return;
             }
-            let (llm_response, llm_usage) = match llm_result {
-                Ok((response, usage)) => (response, usage),
-                Err(e) => {
-                    error!("LLM call failed at step {}: {}", step, e);
+            let completion = match llm_result {
+                Ok(completion) => completion,
+                Err(LlmCallError::BudgetReached) => {
+                    self.finish_budget_reached(
+                        run,
+                        "current model step and workspace review (self-verification)",
+                        None,
+                    )
+                    .await;
+                    return;
+                }
+                Err(LlmCallError::Failed(error)) => {
+                    error!("LLM call failed at step {}: {}", step, error);
                     run.transition(VibeRunState::Failed);
                     run.error = Some(format!(
-                        "LLM call failed at step {step} after {} attempts: {e}",
+                        "LLM call failed at step {step} after {} attempts: {error}",
                         MAX_LLM_RETRIES + 1
                     ));
                     self.sync_active_run(run).await;
@@ -129,35 +154,32 @@ impl AgentLoop {
                 }
             };
 
-            // #923 — record real provider usage so the budget meter and cost
-            // accounting reflect actual spend instead of a hardcoded 0.0.
-            if let Some(usage) = llm_usage {
-                let model = run.config.model.clone().unwrap_or_else(String::new);
-                let cost = estimate_llm_cost(
-                    &model,
-                    usage.prompt_tokens,
-                    usage.completion_tokens,
+            // #923/#4515 — record the actual resolved model and provider usage
+            // once, including explicit unknown usage when the provider omits it.
+            if let Some(model) = completion.model.as_deref() {
+                self.record_llm_usage(
+                    run,
+                    model,
+                    "agent_step",
+                    completion.usage,
                     cost_fallback_per_1m,
-                );
-                let mut meta = std::collections::HashMap::new();
-                meta.insert("input_tokens".to_string(), usage.prompt_tokens.to_string());
-                meta.insert(
-                    "output_tokens".to_string(),
-                    usage.completion_tokens.to_string(),
-                );
-                self.telemetry
-                    .record_tool_call(ToolCallRecord {
-                        run_id: run.run_id,
-                        use_case: run.use_case,
-                        tool_name: "llm/chat".to_string(),
-                        latency_ms: model_started.elapsed().as_millis() as u64,
-                        tokens: Some(usage.prompt_tokens.saturating_add(usage.completion_tokens)),
-                        cost,
-                        success: true,
-                        error: None,
-                        metadata: meta,
-                    })
-                    .await;
+                    model_started.elapsed().as_millis() as u64,
+                    true,
+                    None,
+                    &[],
+                )
+                .await;
+            }
+            let llm_response = completion.content;
+
+            if self.budget_exceeded(run).await {
+                self.finish_budget_reached(
+                    run,
+                    "workspace tool calls for this step and workspace review (self-verification)",
+                    None,
+                )
+                .await;
+                return;
             }
 
             let tool_calls = self.parse_tool_calls(&llm_response);
@@ -181,7 +203,7 @@ impl AgentLoop {
                                 | "shell/run"
                                 | "git/commit"
                                 | "publish/project"
-                        ) && call.result.as_ref().is_some_and(|result| result.success)
+                        ) && call.handler_succeeded()
                     });
                 if !looks_like_tool_intent(&llm_response) && !mutation_pending
                     || empty_parse_rounds + 1 >= MAX_EMPTY_PARSE_RETRIES
@@ -288,6 +310,17 @@ impl AgentLoop {
                 if self.refresh_cancellation(run).await {
                     return;
                 }
+                // #4515 — never start the paid self-verification after the cap
+                // is reached; produced files stay in the workspace.
+                if self.budget_exceeded(run).await {
+                    self.finish_budget_reached(
+                        run,
+                        "workspace review (self-verification)",
+                        None,
+                    )
+                    .await;
+                    return;
+                }
                 self.broadcast_event(run, "verifying", "Reviewing the latest tool results", progress);
                 let verified = self.verify_latest(&mut context, run, cost_fallback_per_1m).await;
                 if self.refresh_cancellation(run).await {
@@ -295,16 +328,43 @@ impl AgentLoop {
                 }
                 match verified {
                     Ok(()) => {
+                        if self.budget_exceeded(run).await {
+                            self.finish_budget_reached(
+                                run,
+                                "remaining agent steps after workspace review",
+                                None,
+                            )
+                            .await;
+                            return;
+                        }
                         verify_failures = 0;
                         review_failure = None;
                     }
-                    Err(reason) => {
+                    Err(VerifyFailure::BudgetReached) => {
+                        self.finish_budget_reached(
+                            run,
+                            "workspace review (self-verification)",
+                            None,
+                        )
+                        .await;
+                        return;
+                    }
+                    Err(VerifyFailure::Reason(reason)) => {
                         review_failure = Some(reason);
                         verify_failures += 1;
                         self.broadcast_event(run, "verifying", reason, progress);
                         context.add_user_message(
                             format!("{reason} Use the last tool result to address the issue. Keep earlier work.")
                         );
+                        if self.budget_exceeded(run).await {
+                            self.finish_budget_reached(
+                                run,
+                                "remaining agent steps after workspace review",
+                                Some(reason),
+                            )
+                            .await;
+                            return;
+                        }
                         if verify_failures >= MAX_VERIFY_FAILURES {
                             self.finish_truthfully(run, "Agent finished", review_failure).await;
                             return;
@@ -346,112 +406,4 @@ impl AgentLoop {
         }
     }
 
-    /// Resolves (model, api_key, api_url) for a run: explicit run overrides >
-    /// the run's agent slot provider (Settings → Vibe, per-agent type) >
-    /// per-bot config (Vault for secrets, Drive config.csv for the rest) >
-    /// environment > built-in defaults.
-    pub(crate) fn resolve_llm(&self, run: &VibeRun) -> (String, String, String) {
-        // #1654 — a subscription slot is served by the local bridge so the
-        // loop still sees one OpenAI-compatible endpoint. It never falls back
-        // to another user's bot/global key. `agentic` is the default slot.
-        let agent = run.config.agent.as_deref().unwrap_or("agentic");
-        if let Some(llm) =
-            self.state
-                .subscription_llm(&run.bot_id, agent, run.user_id, run.session_id)
-        {
-            let model = run.config.model.clone().unwrap_or(llm.model);
-            return (model, llm.key, llm.url);
-        }
-        let llm = run
-            .config
-            .agent
-            .as_deref()
-            .and_then(|agent| self.state.llm_config_for(&run.bot_id, agent))
-            .or_else(|| self.state.llm_config(&run.bot_id));
-        let model = run
-            .config
-            .model
-            .clone()
-            .or_else(|| llm.as_ref().map(|l| l.model.clone()))
-            .or_else(|| {
-                // #3243 — Settings → Model, never `LLM_MODEL`.
-                Some(botcore::config::llm_model()).filter(|model| !model.trim().is_empty())
-            })
-            .unwrap_or_else(|| "gpt-5.6-sol".to_string());
-        let api_key = run
-            .config
-            .llm_key
-            .clone()
-            .or_else(|| llm.as_ref().map(|l| l.key.clone()))
-            .or_else(|| {
-                // #3243 — Vault-backed key, never `LLM_KEY`.
-                Some(botcore::config::llm_key()).filter(|key| !key.trim().is_empty())
-            })
-            .unwrap_or_else(String::new);
-        let api_url = run
-            .config
-            .llm_url
-            .clone()
-            .or_else(|| llm.as_ref().map(|l| l.url.clone()))
-            .or_else(|| {
-                // #3243 — Settings → Model, never `LLM_URL`.
-                Some(botcore::config::llm_url()).filter(|url| !url.trim().is_empty())
-            })
-            .unwrap_or_else(|| "https://api.openai.com/v1/chat/completions".to_string());
-        (model, api_key, api_url)
-    }
-
-    /// #1446 G8 — planner decomposition before the loop: decomposes the
-    /// intent into a short numbered plan with the run's own LLM and injects
-    /// the steps as guidance into the system prompt. Resilient by design:
-    /// any failure (no LLM, timeout, unparsable JSON) is logged and the
-    /// normal loop path continues unchanged.
-    pub(crate) async fn inject_planner_guidance(
-        &self,
-        run: &VibeRun,
-        context: &mut crate::types::VibeContext,
-    ) {
-        let (model, api_key, api_url) = self.resolve_llm(run);
-        let settings = crate::llm_client::LlmSettings {
-            url: api_url,
-            model,
-            key: api_key,
-        };
-        let decompose = crate::llm_client::chat_completion(
-            &settings,
-            "You decompose an intent into a short numbered execution plan. Reply with ONLY a JSON \
-             array of step strings, no prose, no markdown fences.",
-            &run.intent,
-        );
-        let parsed = match timeout(Duration::from_secs(20), decompose).await {
-            Ok(Ok(raw)) => {
-                let json = crate::llm_client::extract_json(&raw);
-                serde_json::from_str::<Vec<String>>(&json).ok()
-            }
-            Ok(Err(e)) => {
-                log::debug!(
-                    "Vibe run {}: planner decomposition skipped: {e}",
-                    run.run_id
-                );
-                None
-            }
-            Err(_) => {
-                log::debug!("Vibe run {}: planner decomposition timed out", run.run_id);
-                None
-            }
-        };
-        let Some(plan) = parsed else {
-            return;
-        };
-        if plan.is_empty() {
-            return;
-        }
-        let mut guidance =
-            String::from("\n\nPLANNED STEPS (follow in order; adapt when verification fails):\n");
-        for (i, step) in plan.iter().enumerate().take(10) {
-            guidance.push_str(&format!("{}. {step}\n", i + 1));
-        }
-        context.system_prompt.push_str(&guidance);
-        self.broadcast_event(run, "planning", &format!("Plan: {} steps", plan.len()), 15);
-    }
 }

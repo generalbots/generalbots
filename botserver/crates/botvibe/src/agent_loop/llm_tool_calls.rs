@@ -227,6 +227,9 @@ impl AgentLoop {
                         "result_summary".to_string(),
                         truncate(&result_summary, 240),
                     );
+                    if let Some(kind) = tool_call.recorded_failure_kind() {
+                        metadata.insert("failure_kind".to_string(), kind.to_string());
+                    }
 
                     self.telemetry
                         .record_tool_call(ToolCallRecord {
@@ -263,6 +266,7 @@ impl AgentLoop {
                     metadata.insert("attempts".to_string(), "1".to_string());
                     metadata.insert("retries".to_string(), "0".to_string());
                     metadata.insert("outcome".to_string(), "failed".to_string());
+                    metadata.insert("failure_kind".to_string(), crate::api::dispatch_failure_kind(&e).to_string());
                     self.telemetry
                         .record_tool_call(ToolCallRecord {
                             run_id: run.run_id,
@@ -318,7 +322,7 @@ impl AgentLoop {
                 metadata.insert("retries".to_string(), "0".to_string());
                 metadata.insert("outcome".to_string(), "failed".to_string());
                 metadata.insert("timeout".to_string(), "true".to_string());
-                self.telemetry
+                metadata.insert("failure_kind".to_string(), "execution_failed".to_string());                self.telemetry
                     .record_tool_call(ToolCallRecord {
                         run_id,
                         use_case,
@@ -417,8 +421,7 @@ pub(crate) fn project_scoped_arguments(
             .is_none_or(path_requires_repair)
     {
         let previous_read = run.tool_calls.iter().rev().find_map(|call| {
-            (call.tool_name == "file/read"
-                && call.result.as_ref().is_some_and(|result| result.success))
+            (call.tool_name == "file/read" && call.handler_succeeded())
             .then(|| call.arguments.get("path").and_then(|value| value.as_str()))
             .flatten()
             .filter(|path| !path_requires_repair(path))

@@ -317,7 +317,7 @@ impl PipelineEngine {
                 BudgetOutcome::Completed { .. } => stage_outcome(
                     &Ok(()),
                     tool_call.result.as_ref().map(|r| r.success),
-                    tool_call.result.as_ref().and_then(|r| r.error.clone()),
+                    tool_call.recorded_failure(),
                 ),
                 BudgetOutcome::Failed { error, .. } => (StageStatus::Failed, Some(error.clone())),
             };

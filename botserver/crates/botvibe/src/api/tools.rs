@@ -354,7 +354,10 @@ pub(crate) async fn execute_tool_direct(
             Json(serde_json::json!({
                 "success": false,
                 "tool": tool_name,
+                "result": serde_json::Value::Null,
                 "error": "this tool executes commands and is only available through an authorized project run",
+                "latency_ms": 0,
+                "requires_approval": false,
                 "failure_kind": "refused"
             })),
         )
@@ -371,6 +374,22 @@ pub(crate) async fn execute_tool_direct(
     // otherwise they are refused here (no approval surface on this path).
     let mode = api.permissions.mode().await;
     let needs_approval = api.permissions.requires_approval(false, &tool_name, mode);
+    if needs_approval && !matches!(mode, crate::permissions::PermissionMode::Bypass) {
+        warn!("Vibe direct tool '{tool_name}' refused: interactive approval required");
+        return (
+            axum::http::StatusCode::FORBIDDEN,
+            Json(serde_json::json!({
+                "success": false,
+                "tool": tool_name,
+                "result": serde_json::Value::Null,
+                "error": "tool requires interactive approval; it is not available through this direct tool path",
+                "latency_ms": 0,
+                "requires_approval": true,
+                "failure_kind": "refused"
+            })),
+        )
+            .into_response();
+    }
     let mut arguments = body.arguments;
     // #1280/#1291/#2751 — deploy/domain tools are RBAC-gated downstream; the
     // tool runs server-side without a session, so stamp the CALLING user's id
@@ -382,6 +401,7 @@ pub(crate) async fn execute_tool_direct(
     if matches!(mode, crate::permissions::PermissionMode::Bypass) {
         call.approved = true;
     }
+    let started = std::time::Instant::now();
     let result = api
         .tool_executor
         .execute(
@@ -390,6 +410,7 @@ pub(crate) async fn execute_tool_direct(
             api.state.as_ref(),
         )
         .await;
+    let elapsed_ms = started.elapsed().as_millis() as u64;
     match result {
         Ok(()) => match call.result.as_ref() {
             Some(recorded) if recorded.success => Json(serde_json::json!({
@@ -408,7 +429,9 @@ pub(crate) async fn execute_tool_direct(
                 let error = call
                     .recorded_failure()
                     .unwrap_or_else(|| format!("tool '{tool_name}' failed without a result"));
-                let latency_ms = recorded.map(|r| r.latency_ms).unwrap_or(0);
+                let latency_ms = recorded
+                    .map(|r| r.latency_ms)
+                    .unwrap_or(elapsed_ms);
                 warn!("Vibe direct tool '{tool_name}' failed: {error}");
                 (
                     axum::http::StatusCode::UNPROCESSABLE_ENTITY,
@@ -427,30 +450,30 @@ pub(crate) async fn execute_tool_direct(
         },
         Err(e) => {
             warn!("Vibe direct tool '{tool_name}' failed: {e}");
-            let failure_kind = if e.contains("não registrada") || e.contains("não encontrada") {
-                "unknown_tool"
-            } else if e.contains("não disponível para caso de uso") {
-                "unavailable_capability"
-            } else if e.contains("Parâmetro obrigatório")
-                || e.contains("Parâmetro desconhecido")
-                || e.contains("Argument '")
-                || e.contains("Required argument")
-            {
-                "invalid_arguments"
-            } else {
-                "execution_failed"
-            };
+            let failure_kind = dispatch_failure_kind(&e);
             let status = match failure_kind {
                 "unknown_tool" => axum::http::StatusCode::NOT_FOUND,
                 "invalid_arguments" => axum::http::StatusCode::BAD_REQUEST,
                 _ => axum::http::StatusCode::UNPROCESSABLE_ENTITY,
             };
+            let latency_ms = call
+                .result
+                .as_ref()
+                .map(|recorded| recorded.latency_ms)
+                .unwrap_or(elapsed_ms);
+            let result_payload = call
+                .result
+                .as_ref()
+                .map(|recorded| recorded.data.clone())
+                .unwrap_or(serde_json::Value::Null);
             (
                 status,
                 Json(serde_json::json!({
                     "success": false,
                     "tool": tool_name,
+                    "result": result_payload,
                     "error": e,
+                    "latency_ms": latency_ms,
                     "requires_approval": call.requires_approval,
                     "failure_kind": failure_kind,
                 })),

@@ -354,6 +354,22 @@ impl VibeToolCall {
             ),
         }
     }
+
+    /// Stable outcome kind for a non-successful tool call. Missing results and
+    /// handler-reported failures stay distinguishable in API responses,
+    /// telemetry and persisted history.
+    pub fn recorded_failure_kind(&self) -> Option<&'static str> {
+        if self.handler_succeeded() {
+            return None;
+        }
+        if self.skipped {
+            return Some("skipped");
+        }
+        match self.result.as_ref() {
+            None => Some("missing_result"),
+            Some(_) => Some("handler_failed"),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
