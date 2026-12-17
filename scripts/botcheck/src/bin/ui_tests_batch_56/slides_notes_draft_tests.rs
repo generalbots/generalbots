@@ -33,7 +33,7 @@ fn notes_present_seed_reviewable_chat_draft_bound_to_active_slide() {
     assert_eq!(fixture.delivered.len(), 1);
     let payload = fixture.delivered[0].clone();
     assert_eq!(payload.notes.as_deref(), Some("QA-42"));
-    assert_eq!(payload.notes_key.as_deref(), payload.source.as_deref());
+    assert_eq!(payload.notes_key.as_deref(), Some(payload.source.as_str()));
     assert_eq!(payload.source, "slides:deck-3834:slide:2");
     assert!(!payload.question.contains("QA-42"));
     assert!(payload.question.chars().count() <= 240);
