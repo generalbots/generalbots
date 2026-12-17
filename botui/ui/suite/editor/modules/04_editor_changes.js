@@ -850,17 +850,14 @@
                 disk: buffer.server,
                 local: buffer.value
             };
-            visibleConflict = buffer.conflict;
+            if (isActiveBuffer(buffer)) visibleConflict = buffer.conflict;
             renderConflict(buffer);
             renderTabs();
         }
 
         function renderConflict(buffer) {
             if (!conflictEl || !buffer || !buffer.conflict) return;
-            if (!isActiveBuffer(buffer)) {
-                conflictEl.hidden = true;
-                return;
-            }
+            if (!isActiveBuffer(buffer)) return;
             var diskEl = conflictEl.querySelector("[data-editor-disk]");
             var mineEl = conflictEl.querySelector("[data-editor-mine]");
             if (diskEl) diskEl.textContent = buffer.conflict.disk;

@@ -14,11 +14,14 @@
 //! as `botcore`'s SafeCommand (allowlist + forbidden shell metacharacters).
 
 pub mod cmd;
+mod conditional_write;
 pub mod file_tools;
 pub mod git_tools;
 pub mod log_tools;
 pub mod run_tools;
 pub mod test_tools;
+
+pub use conditional_write::{content_revision, write_rel_file_checked, WriteRelFileOutcome};
 
 use std::path::{Component, Path, PathBuf};
 
@@ -190,13 +193,16 @@ pub fn read_rel_file(project: &str, rel: &str, max_bytes: u64) -> Result<Vec<u8>
 
 pub fn write_rel_file(project: &str, rel: &str, bytes: &[u8]) -> Result<(), String> {
     let path = resolve_workspace_path(project, rel)?;
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent).map_err(|e| format!("mkdir {parent:?}: {e}"))?;
-    }
     if bytes.len() > 4 * 1024 * 1024 {
         return Err("file exceeds 4 MiB write limit".into());
     }
-    std::fs::write(&path, bytes).map_err(|e| format!("write {rel}: {e}"))
+    let write_guard = conditional_write::lock_writes()?;
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| format!("mkdir {parent:?}: {e}"))?;
+    }
+    std::fs::write(&path, bytes).map_err(|e| format!("write {rel}: {e}"))?;
+    drop(write_guard);
+    Ok(())
 }
 
 /// Write a starter file only when the path does not exist yet (#3927).
@@ -206,13 +212,14 @@ pub fn write_rel_file(project: &str, rel: &str, bytes: &[u8]) -> Result<(), Stri
 /// existing bytes are left untouched.
 pub fn write_rel_file_new(project: &str, rel: &str, bytes: &[u8]) -> Result<bool, String> {
     let path = resolve_workspace_path(project, rel)?;
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent).map_err(|e| format!("mkdir {parent:?}: {e}"))?;
-    }
     if bytes.len() > 4 * 1024 * 1024 {
         return Err("file exceeds 4 MiB write limit".into());
     }
-    match std::fs::OpenOptions::new()
+    let write_guard = conditional_write::lock_writes()?;
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| format!("mkdir {parent:?}: {e}"))?;
+    }
+    let outcome = match std::fs::OpenOptions::new()
         .write(true)
         .create_new(true)
         .open(&path)
@@ -227,7 +234,9 @@ pub fn write_rel_file_new(project: &str, rel: &str, bytes: &[u8]) -> Result<bool
         },
         Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => Ok(false),
         Err(e) => Err(format!("write {rel}: {e}")),
-    }
+    };
+    drop(write_guard);
+    outcome
 }
 
 /// List entries under a workspace dir, recursively with depth limit.
