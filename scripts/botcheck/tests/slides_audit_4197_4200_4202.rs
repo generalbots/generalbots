@@ -97,7 +97,7 @@ fn save_close_target_and_stale_generation_contracts() {
     );
     require(
         &close,
-        "if (!meta && state.notPersisted)",
+        "(!meta && state.notPersisted) ||",
         "only a legacy missing meta treats a refused save as local-only",
     );
     reject(
@@ -166,7 +166,7 @@ fn files_browser_and_object_badge_contracts() {
         "drive picker renders one heading and tolerates missing list",
     );
     let heading_count = files
-        .matches("t(\"slides-open-drive\", \"Open from Drive\")")
+        .matches("title.textContent = t(\"slides-open-drive\", \"Open from Drive\")")
         .count();
     assert_eq!(heading_count, 1, "drive picker must not duplicate its heading");
     require(
