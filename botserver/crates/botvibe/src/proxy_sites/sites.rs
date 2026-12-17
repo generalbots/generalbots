@@ -17,7 +17,7 @@ pub(crate) const MAX_SINGLE_FILE_BYTES: usize = 10 * 1024 * 1024; // 10 MiB per 
 /// appending a tenant tag must never turn a reserved name like `admin` into
 /// an accepted one.
 pub(crate) fn site_slug_base(project_name: &str) -> String {
-    crate::vm_lifecycle::VmLifecycle::alm_repo(project_name)
+    crate::vm_lifecycle::VmLifecycle::project_slug(project_name)
 }
 
 /// #2648 — site directory/host slug, scoped by the owning tenant. Two

@@ -25,7 +25,7 @@ use uuid::Uuid;
 pub const MAX_DB_NAME_LEN: usize = 63;
 
 /// Sanitize a path component into a legal database-name fragment.
-/// Mirrors `vm_lifecycle::sanitize_part` but keeps underscores (DB names).
+/// Mirrors `vm_lifecycle::VmLifecycle::project_slug` but keeps underscores (DB names).
 fn sanitize_db_part(s: &str) -> String {
     let mut out = String::new();
     let mut last_underscore = false;

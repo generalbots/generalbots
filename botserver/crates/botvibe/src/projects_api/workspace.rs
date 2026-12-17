@@ -15,6 +15,11 @@ pub(crate) async fn create_project(
     if req.name.trim().is_empty() {
         return err_response("project name must not be empty".into());
     }
+    // Validate with the same canonical slug the checkout/seed/editor use so a
+    // name accepted here can never fail later on characters seeding accepted.
+    if let Err(e) = harness::sanitize_project_id(&req.name) {
+        return err_response(e);
+    }
     // #918 — tenant scope comes from the authenticated principal, never from
     // untrusted request fields; a caller cannot create a project under another
     // organization.
@@ -57,7 +62,7 @@ pub(crate) async fn create_project(
         return err_response(e);
     }
     match registry.create(&req) {
-        Ok(p) => {
+        Ok(mut p) => {
             // #1386 — a `bot`-kind Vibe project IS a real bot: ensure its
             // `bots` row (branch-scoped, public for the WS gateway) so the
             // project surfaces in the desktop app launcher (`bot-{slug}`
@@ -148,12 +153,12 @@ pub(crate) async fn create_project(
             // github-mode projects clone the caller's external repository into
             // the workspace instead (payload.clone_url).
             if p.source_control == "github" || p.source_control == "import" {
-                if let Err(e) = crate::git_mode::ensure_github_clone(&p).await {
-                    log::error!("github-mode wiring for project {} failed: {e}", p.id);
-                    if let Err(de) = registry.delete(p.id) {
-                        log::error!("compensating delete for failed checkout {} failed: {de}", p.id);
+                match super::checkout::run_source_checkout(&registry, &p).await {
+                    Ok(checked_out) => p = checked_out,
+                    Err(e) => {
+                        log::error!("source checkout for project {} failed: {e}", p.id);
+                        return super::checkout::retained_checkout_failure(&registry, &p, &e);
                     }
-                    return err_response(format!("source checkout failed: {e}"));
                 }
             } else if p.source_control == "git" {
                 if let Err(e) = crate::git_mode::ensure_git_repo(&p).await {
@@ -181,6 +186,15 @@ pub(crate) async fn update_project(
     match rbac.require_role(user.user_id, id, required_role) {
         Ok(_) => {}
         Err(e) => return forbidden(e),
+    }
+    if let Some(ref name) = req.name {
+        if name.trim().is_empty() {
+            return err_response("project name must not be empty".into());
+        }
+        // Keep renames on the same canonical workspace-key rules as create.
+        if let Err(e) = harness::sanitize_project_id(name) {
+            return err_response(e);
+        }
     }
     match registry.update(id, &req) {
         Ok(true) => match registry.get(id) {
@@ -289,6 +303,12 @@ pub fn projects_router(
             post(write_project_file),
         )
         .route("/api/vibe/projects/:project_id/export", get(export_project))
+        // #4522 — retry a failed/interrupted github/import checkout without
+        // deleting the project row or workspace.
+        .route(
+            "/api/vibe/projects/:project_id/checkout/retry",
+            post(super::checkout::retry_project_checkout),
+        )
         .route(
             "/api/vibe/projects/:project_id/git/pr",
             post(create_project_pr),
@@ -387,7 +407,7 @@ pub struct WorkspaceFilesResponse {
 }
 
 pub(crate) fn workspace_key(project: &Project) -> String {
-    VmLifecycle::alm_repo(&project.name)
+    VmLifecycle::project_slug(&project.name)
 }
 
 pub(crate) fn ws_ok(project_id: Uuid, key: String) -> WorkspaceFilesResponse {

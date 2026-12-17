@@ -132,9 +132,35 @@ impl VmLifecycle {
         }
     }
 
+    /// Canonical project slug for every project -> directory mapping: ALM
+    /// repo, workspace key, deploy/publish collection, proxy site slug and VM
+    /// container label. Dots and punctuation are dropped, uppercase is
+    /// lowercased and whitespace/underscore/hyphen separators collapse to a
+    /// single dash, so "standard.generalbots.org" and "My Web App" always map
+    /// to the same directory everywhere.
+    pub fn project_slug(project_name: &str) -> String {
+        let mut out = String::new();
+        let mut last_dash = false;
+        for ch in project_name.trim().chars().take(32) {
+            if ch.is_ascii_alphanumeric() {
+                out.push(ch.to_ascii_lowercase());
+                last_dash = false;
+            } else if (ch == '-' || ch == '_' || ch.is_whitespace()) && !out.is_empty() && !last_dash
+            {
+                out.push('-');
+                last_dash = true;
+            }
+        }
+        if out.is_empty() {
+            "app".to_string()
+        } else {
+            out
+        }
+    }
+
     /// ALM repo name from the project name (g.tmp #744 — repo=project).
     pub fn alm_repo(project_name: &str) -> String {
-        sanitize_part(project_name)
+        Self::project_slug(project_name)
     }
 
     /// #2648 — deterministic tenant discriminator for names shared across
@@ -184,7 +210,7 @@ impl VmLifecycle {
 
     /// #2648 — container names carry the tenant tag so two branches with the
     /// same project name never resolve to the same Incus instance. Format:
-    /// `{project}-{tenant}-{env}[-runner]`. `sanitize_part` caps the project
+    /// `{project}-{tenant}-{env}[-runner]`. `project_slug` caps the project
     /// component at 32 chars; with an 8-char tag and the longest env/runner
     /// suffix the total stays under 64, so the name is a legal DNS label.
     pub fn container_name(project_name: &str, env: &str, runner: bool, branch_id: Uuid) -> String {
@@ -195,7 +221,7 @@ impl VmLifecycle {
         let suffix = if runner { "-runner" } else { "" };
         format!(
             "{}-{}-{}{}",
-            sanitize_part(project_name),
+            Self::project_slug(project_name),
             Self::tenant_tag(branch_id),
             env,
             suffix
@@ -411,21 +437,4 @@ impl VmRow {
     }
 }
 
-pub(crate) fn sanitize_part(s: &str) -> String {
-    let mut out = String::new();
-    let mut last_dash = false;
-    for ch in s.chars().take(32) {
-        if ch.is_ascii_alphanumeric() {
-            out.push(ch.to_ascii_lowercase());
-            last_dash = false;
-        } else if (ch == '-' || ch == '_' || ch.is_whitespace()) && !out.is_empty() && !last_dash {
-            out.push('-');
-            last_dash = true;
-        }
-    }
-    if out.is_empty() {
-        "app".to_string()
-    } else {
-        out
-    }
-}
+

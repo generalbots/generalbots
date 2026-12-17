@@ -105,13 +105,18 @@ pub(crate) fn resolve_project(
             let canonical = Uuid::parse_str(pid)
                 .ok()
                 .and_then(|id| registry.get(id).ok().flatten())
-                .map(|project| crate::vm_lifecycle::VmLifecycle::alm_repo(&project.name));
+                .map(|project| crate::vm_lifecycle::VmLifecycle::project_slug(&project.name));
             (
                 Some(pid.to_string()),
-                canonical.or_else(|| name.map(String::from)),
+                canonical.or_else(|| {
+                    name.map(|value| crate::vm_lifecycle::VmLifecycle::project_slug(value))
+                }),
             )
         }
-        (None, Some(name)) => (None, Some(crate::vm_lifecycle::VmLifecycle::alm_repo(name))),
+        (None, Some(name)) => (
+            None,
+            Some(crate::vm_lifecycle::VmLifecycle::project_slug(name)),
+        ),
         (None, None) => {
             // "Deploy/Run the selected|current project" without a picker
             // selection is not a NEW project: minting one from the intent slug
@@ -136,7 +141,7 @@ pub(crate) fn resolve_project(
                     })
                     .map(|mut v| v.drain(..).next())
                 {
-                    let key = crate::vm_lifecycle::VmLifecycle::alm_repo(&existing.name);
+                    let key = crate::vm_lifecycle::VmLifecycle::project_slug(&existing.name);
                     return (Some(existing.id.to_string()), Some(key));
                 }
             }
@@ -155,9 +160,16 @@ pub(crate) fn resolve_project(
                         .unwrap_or_else(|| "native".to_string()),
                 ),
                 clone_url: req.clone_url.clone(),
+                clone_depth: None,
+                shallow_clone: None,
+                clone_timeout_secs: None,
+                import_push_timeout_secs: None,
                 // #1312 — the run intent is the LLM scaffold prompt for
                 // chat-created projects.
                 description: Some(req.intent.clone()),
+                payload: None,
+                publish_root: None,
+                site_config: None,
                 org_id: Some(org_id),
                 branch_id: None,
             };
@@ -174,7 +186,7 @@ pub(crate) fn resolve_project(
                     // workspace it owns on Run, so the guarantee holds even if
                     // the scaffold is slow. A github/import checkout is wired
                     // by the run handler after this resolver returns.
-                    let key = crate::vm_lifecycle::VmLifecycle::alm_repo(&p.name);
+                    let key = crate::vm_lifecycle::VmLifecycle::project_slug(&p.name);
                     // #3927 — a github/import project's workspace IS the
                     // caller's checkout (cloned async right after this
                     // resolver). Seeding a starter here races that clone and
@@ -216,11 +228,11 @@ pub(crate) fn resolve_project(
                     {
                         error!("Vibe: grant owner on auto-created project '{name}' failed: {e}");
                     }
-                    (Some(p.id.to_string()), Some(p.name))
+                    (Some(p.id.to_string()), Some(key))
                 }
                 Err(e) => {
                     error!("Vibe: auto-create project '{name}' failed: {e}");
-                    (None, Some(name))
+                    (None, Some(crate::vm_lifecycle::VmLifecycle::project_slug(&name)))
                 }
             }
         }

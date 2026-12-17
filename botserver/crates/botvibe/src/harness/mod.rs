@@ -41,19 +41,24 @@ pub fn workspace_root() -> PathBuf {
     crate::settings::workspace_root()
 }
 
-/// Validate a project id: alphanumerics, dash, underscore, dot — no path
-/// separators, no traversal.
+/// Validate a project id/name and return its canonical workspace key.
+///
+/// Dotted, uppercase, spaced and punctuated names are normalized through the
+/// same [`crate::vm_lifecycle::VmLifecycle::project_slug`] used by the ALM
+/// repo, site slug and publish/collect paths, so every subsystem resolves the
+/// identical directory. Path separators, NUL and traversal names stay refused.
 pub fn sanitize_project_id(project: &str) -> Result<String, String> {
-    if project.is_empty() || project.len() > 128 || project == "." || project == ".." {
+    let trimmed = project.trim();
+    if trimmed.is_empty() || trimmed.len() > 128 || trimmed == "." || trimmed == ".." {
         return Err("invalid project id: empty or too long".into());
     }
-    if project
+    if trimmed
         .chars()
-        .any(|c| !(c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.'))
+        .any(|c| c == '/' || c == '\\' || c == '\0')
     {
         return Err(format!("invalid project id: {project}"));
     }
-    Ok(project.to_string())
+    Ok(crate::vm_lifecycle::VmLifecycle::project_slug(trimmed))
 }
 
 /// Containment barrier: canonicalizes `path` and verifies it stays inside

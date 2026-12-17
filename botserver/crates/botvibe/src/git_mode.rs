@@ -29,6 +29,8 @@ use std::path::Path;
 mod clone_helpers;
 #[path = "git_mode_checkout.rs"]
 mod checkout_policy;
+#[path = "git_mode_import.rs"]
+mod import_helpers;
 
 const GIT_USER_NAME: &str = "Vibe Agent";
 const GIT_USER_EMAIL: &str = "vibe@gbo.local";
@@ -92,7 +94,7 @@ pub async fn ensure_git_repo(project: &Project) -> Result<(), String> {
     }
 
     let org = VmLifecycle::alm_org(project.branch_id);
-    let repo = VmLifecycle::alm_repo(&project.name);
+    let repo = VmLifecycle::project_slug(&project.name);
 
     // 1. Create (or fetch existing) repo in Forgejo.
     let client = botdeployment::ForgejoClient::new(alm_base.clone(), alm_token.clone());
@@ -230,6 +232,9 @@ pub async fn ensure_github_clone(project: &Project) -> Result<(), String> {
     let root = crate::harness::workspace_root();
     crate::harness::ensure_contained(&cwd, &root)?;
     if cwd.join(".git").exists() {
+        if project.source_control == "import" {
+            import_helpers::finish_existing_import(project, &cwd).await?;
+        }
         info!(
             "Vibe github-mode {}: workspace already cloned",
             project.name
@@ -261,25 +266,72 @@ pub async fn ensure_github_clone(project: &Project) -> Result<(), String> {
     // abort every fresh checkout. Check the existing parent instead — the
     // sanitized name makes the joined temp dir a direct child of it.
     crate::harness::ensure_contained(parent, &root)?;
-    if tmp.exists() {
-        std::fs::remove_dir_all(&tmp).map_err(|e| format!("clean temp clone: {e}"))?;
-    }
-    let owned = vec![
-        "clone".to_string(),
-        "--quiet".to_string(),
-        clone_url.clone(),
-        tmp.to_string_lossy().to_string(),
-    ];
-    match run("git", &owned, parent, 180) {
-        Ok(out) if out.exit_code == Some(0) => {}
-        Ok(out) => {
-            return Err(redact_url_userinfo(&format!(
-                "git clone {} failed: {}",
-                clone_url,
-                out.stderr.trim()
-            )))
+    let options = checkout_policy::CheckoutOptions::from_project(project);
+    let mut resumed = false;
+    if tmp.exists() || std::fs::symlink_metadata(&tmp).is_ok() {
+        if checkout_policy::temp_has_matching_origin(&tmp, &clone_url) {
+            match checkout_policy::resume_partial_clone(&tmp, &clone_url, options) {
+                Ok(()) => {
+                    resumed = true;
+                    info!(
+                        "Vibe github-mode {}: resuming interrupted clone",
+                        project.name
+                    );
+                }
+                Err(e) if e.contains("timed out") => {
+                    return Err(redact_url_userinfo(&e));
+                }
+                Err(e) => {
+                    warn!(
+                        "Vibe github-mode {}: partial clone unusable, restarting fresh: {}",
+                        project.name,
+                        redact_url_userinfo(&e)
+                    );
+                }
+            }
         }
-        Err(e) => return Err(format!("git clone: {e}")),
+        if !resumed {
+            clone_helpers::clear_temp_clone(&tmp, parent)?;
+        }
+    }
+    if !resumed {
+        let owned = checkout_policy::clone_args(&clone_url, &tmp, options);
+        let started = std::time::Instant::now();
+        match run("git", &owned, parent, options.clone_timeout_secs) {
+            Ok(out) if out.exit_code == Some(0) => {}
+            Ok(out) => {
+                let stats = checkout_policy::dir_stats(&tmp);
+                return Err(redact_url_userinfo(&checkout_policy::clone_exit_error(
+                    &clone_url,
+                    started.elapsed().as_secs(),
+                    options.clone_timeout_secs,
+                    out.stderr.trim(),
+                    stats,
+                )));
+            }
+            Err(e) => {
+                let elapsed = started.elapsed().as_secs();
+                let stats = checkout_policy::dir_stats(&tmp);
+                let message = match e {
+                    crate::harness::cmd::GuardError::Timeout => {
+                        checkout_policy::clone_timeout_error(
+                            &clone_url,
+                            elapsed,
+                            options.clone_timeout_secs,
+                            stats,
+                        )
+                    }
+                    _ => format!(
+                        "git clone {} failed after {elapsed}s (timeout {}s, partial checkout {} bytes in {} files): {e}",
+                        redact_url_userinfo(&clone_url),
+                        options.clone_timeout_secs,
+                        stats.bytes,
+                        stats.files
+                    ),
+                };
+                return Err(redact_url_userinfo(&message));
+            }
+        }
     }
     // #3927 — an interrupted import/clone retry can find a partial, non-Git
     // workspace (the failed attempt deleted its project row but not the
@@ -317,102 +369,8 @@ pub async fn ensure_github_clone(project: &Project) -> Result<(), String> {
         redact_url_userinfo(&clone_url)
     );
     if project.source_control == "import" {
-        import_into_internal(project, &cwd).await?;
+        import_helpers::import_into_internal(project, &cwd).await?;
     }
-    Ok(())
-}
-
-/// #1951 — publishes an imported checkout into the internal Git (ALM/Forgejo)
-/// and leaves that repository as `origin`, so Run/Deploy treat the project
-/// like any other git-mode one.
-async fn import_into_internal(project: &Project, cwd: &Path) -> Result<(), String> {
-    let (alm_base, alm_token, _org) = botcoresecrets::alm_config();
-    if alm_base.is_empty() || alm_token.is_empty() {
-        return Err(format!(
-            "import project '{}' needs ALM config (vault secret/gbo/alm) — got base='{alm_base}' token={}",
-            project.name,
-            if alm_token.is_empty() { "empty" } else { "set" }
-        ));
-    }
-    let org = VmLifecycle::alm_org(project.branch_id);
-    let repo = VmLifecycle::alm_repo(&project.name);
-    let client = botdeployment::ForgejoClient::new(alm_base.clone(), alm_token.clone());
-    if let Err(e) = client
-        .create_repository(
-            &org,
-            &repo,
-            &format!("Imported project {}", project.name),
-            false,
-        )
-        .await
-    {
-        return Err(format!("import create Forgejo repo {org}/{repo}: {e}"));
-    }
-    // #2861: token-free origin + ephemeral auth env on the pushes below.
-    let internal_url = plain_clone_url(&alm_base, &org, &repo);
-    let auth_env = git_auth_env(&alm_token);
-    // The external remote is replaced on purpose: after the import the
-    // internal repository is the source of truth.
-    if let Err(e) = run(
-        "git",
-        &[
-            "remote".to_string(),
-            "remove".to_string(),
-            "origin".to_string(),
-        ],
-        cwd,
-        15,
-    ) {
-        log::warn!("Vibe git_mode: remove stale origin remote failed: {e}");
-    }
-    git(
-        cwd,
-        &["remote", "add", "origin", &internal_url],
-        "remote add origin (import)",
-    )?;
-    let push = run_with_env(
-        "git",
-        &[
-            "push".to_string(),
-            "--all".to_string(),
-            "--force".to_string(),
-            "origin".to_string(),
-        ],
-        cwd,
-        600,
-        &auth_env,
-    )
-    .map_err(|e| redact_alm_secret(&format!("import push --all: {e}"), &alm_token))?;
-    if push.exit_code != Some(0) {
-        return Err(redact_alm_secret(
-            &format!("import push --all {org}/{repo}: {}", push.stderr.trim()),
-            &alm_token,
-        ));
-    }
-    if let Ok(tags) = run_with_env(
-        "git",
-        &[
-            "push".to_string(),
-            "--tags".to_string(),
-            "--force".to_string(),
-            "origin".to_string(),
-        ],
-        cwd,
-        120,
-        &auth_env,
-    ) {
-        if tags.exit_code != Some(0) {
-            warn!(
-                "Vibe import {}: push --tags failed: {}",
-                project.name,
-                redact_alm_secret(tags.stderr.trim(), &alm_token)
-            );
-        }
-    }
-    info!(
-        "Vibe import {}: pushed to internal {org}/{repo}",
-        project.name
-    );
     Ok(())
 }
 

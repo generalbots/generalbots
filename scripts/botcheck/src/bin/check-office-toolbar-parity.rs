@@ -28,6 +28,9 @@ const REL_TOOLBARS: [&str; 3] = [
 #[cfg(test)]
 #[path = "slides_canvas_scene_tests.rs"]
 mod slides_canvas_scene_tests;
+#[cfg(test)]
+#[path = "office_toolbar_usability_4282.rs"]
+mod office_toolbar_usability_4282;
 const REL_CATALOG: &str = "botserver/src/apps/commands";
 
 #[derive(Debug)]

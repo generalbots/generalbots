@@ -100,7 +100,7 @@ pub async fn delete_project_assets(p: &Project, lifecycle: &VmLifecycle) -> Vec<
 
     // 3. Remove the workspace directory (the disk leak — it can hold node_modules,
     //    venvs and build output for the whole project lifetime).
-    let key = VmLifecycle::alm_repo(&p.name);
+    let key = VmLifecycle::project_slug(&p.name);
     if !key.is_empty() && !key.contains("..") && !key.contains('/') {
         let dir = crate::harness::workspace_root().join(&key);
         match tokio::fs::remove_dir_all(&dir).await {

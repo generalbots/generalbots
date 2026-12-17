@@ -15,9 +15,13 @@ use serde_json::Value;
 #[path = "mcp_support.rs"]
 mod support;
 
+use std::sync::atomic::Ordering;
+
 use support::{
-    authorize_project_mutation, direct_call_available, initialize_result, parse_use_case_param,
-    resolve_project_for_mcp, resolve_query_project, tool_error_result, tool_success_result,
+    authorize_project_mutation, begin_pending_request, cancel_pending_request,
+    direct_call_available, finish_pending_request, initialize_result, parse_use_case_param,
+    resolve_project_for_mcp, resolve_query_project, rpc_error, rpc_error_value, rpc_result,
+    tool_error_result, tool_success_result,
 };
 
 pub(crate) const SUPPORTED_MCP_VERSIONS: &[&str] = &["2025-06-18", "2025-03-26", "2024-11-05"];
@@ -90,32 +94,6 @@ pub(crate) async fn vibe_mcp_rpc(
     }
 }
 
-fn rpc_error(status: StatusCode, id: Value, code: i64, message: impl Into<String>) -> Response {
-    let message: String = message.into();
-    (
-        status,
-        Json(serde_json::json!({
-            "jsonrpc": "2.0",
-            "id": id,
-            "error": { "code": code, "message": message }
-        })),
-    )
-        .into_response()
-}
-
-fn rpc_result(id: Value, result: Value) -> Value {
-    serde_json::json!({ "jsonrpc": "2.0", "id": id, "result": result })
-}
-
-fn rpc_error_value(id: Value, code: i64, message: impl Into<String>) -> Value {
-    let message: String = message.into();
-    serde_json::json!({
-        "jsonrpc": "2.0",
-        "id": id,
-        "error": { "code": code, "message": message }
-    })
-}
-
 async fn handle_one(
     api: &Arc<VibeApiInner>,
     user: &AuthenticatedUser,
@@ -123,26 +101,38 @@ async fn handle_one(
     request: &Value,
 ) -> Option<Value> {
     let Some(object) = request.as_object() else {
-        return Some(rpc_error_value(
-            Value::Null,
-            -32600,
-            "invalid JSON-RPC request",
-        ));
+        return Some(rpc_error_value(Value::Null, -32600, "invalid JSON-RPC request"));
     };
     let id_present = object.contains_key("id");
-    let id = object.get("id").cloned().unwrap_or(Value::Null);
-    let method = object.get("method").and_then(Value::as_str);
+    let raw_id = object.get("id").cloned().unwrap_or(Value::Null);
+    let valid_id = raw_id.is_null() || raw_id.is_string() || raw_id.is_number();
+    let id = if valid_id { raw_id } else { Value::Null };
     if object.get("jsonrpc").and_then(Value::as_str) != Some("2.0") {
-        return id_present.then(|| rpc_error_value(id, -32600, "invalid JSON-RPC request"));
+        return Some(rpc_error_value(id, -32600, "invalid JSON-RPC request"));
     }
-    let Some(method) = method else {
-        return id_present.then(|| rpc_error_value(id, -32600, "invalid JSON-RPC request"));
+    let Some(method) = object.get("method").and_then(Value::as_str) else {
+        return Some(rpc_error_value(id, -32600, "invalid JSON-RPC request"));
     };
+    if id_present && !valid_id {
+        return Some(rpc_error_value(Value::Null, -32600, "invalid JSON-RPC request"));
+    }
+    let raw_params = object.get("params");
     if !id_present {
+        if method == "notifications/cancelled" {
+            if let Some(request_id) = raw_params
+                .and_then(|params| params.get("requestId"))
+            {
+                cancel_pending_request(user, request_id);
+            }
+        }
         // Notifications (initialized, cancelled, …) never receive a reply.
         return None;
     }
-    let params = object.get("params").cloned().unwrap_or_else(|| serde_json::json!({}));
+    let params = match raw_params {
+        None => serde_json::json!({}),
+        Some(value) if value.is_object() => value.clone(),
+        Some(_) => return Some(rpc_error_value(id, -32602, "params must be an object")),
+    };
     match method {
         "initialize" => Some(rpc_result(id, initialize_result(&params))),
         "ping" => Some(rpc_result(id, serde_json::json!({}))),
@@ -150,12 +140,8 @@ async fn handle_one(
             Ok(result) => rpc_result(id, result),
             Err(error) => rpc_error_value(id, error.0, error.1),
         }),
-        "tools/call" => Some(call_tool(api, user, query, &id, &params).await),
-        other => Some(rpc_error_value(
-            id,
-            -32601,
-            format!("method not found: {other}"),
-        )),
+        "tools/call" => call_tool(api, user, query, &id, &params).await,
+        other => Some(rpc_error_value(id, -32601, format!("method not found: {other}"))),
     }
 }
 
@@ -165,10 +151,15 @@ async fn list_tools(
     query: &VibeMcpQuery,
     params: &Value,
 ) -> Result<Value, (i64, String)> {
-    let use_case = parse_use_case_param(query, params);
-    let cursor = params.get("cursor").and_then(Value::as_str);
+    let use_case = parse_use_case_param(query, params)?;
+    let cursor = match params.get("cursor") {
+        None | Some(Value::Null) => None,
+        Some(Value::String(raw)) if raw.is_empty() => None,
+        Some(Value::String(raw)) => Some(raw.as_str()),
+        Some(_) => return Err((-32602, "invalid tools/list cursor".to_string())),
+    };
     let offset = match cursor {
-        None | Some("") => 0usize,
+        None => 0usize,
         Some(raw) => raw
             .parse::<usize>()
             .map_err(|_| (-32602, "invalid tools/list cursor".to_string()))?,
@@ -203,6 +194,8 @@ async fn list_tools(
             } else {
                 descriptor.schema.parameters.clone()
             };
+            let mutating =
+                is_mutating_tool(&descriptor.schema.name) || descriptor.schema.requires_approval;
             let entry = serde_json::json!({
                 "name": wire_name,
                 "description": descriptor.schema.description,
@@ -211,11 +204,11 @@ async fn list_tools(
                     "vibe/toolName": descriptor.schema.name,
                     "vibe/source": &descriptor.schema.source,
                     "vibe/requiresApproval": descriptor.schema.requires_approval,
-                    "vibe/mutating": is_mutating_tool(&descriptor.schema.name),
+                    "vibe/mutating": mutating,
                 },
                 "annotations": {
-                    "readOnlyHint": !is_mutating_tool(&descriptor.schema.name),
-                    "destructiveHint": descriptor.schema.requires_approval,
+                    "readOnlyHint": !mutating,
+                    "destructiveHint": mutating,
                 }
             });
             (wire_name, entry)
@@ -243,21 +236,25 @@ async fn call_tool(
     query: &VibeMcpQuery,
     id: &Value,
     params: &Value,
-) -> Value {
+) -> Option<Value> {
     let Some(wire_name) = params
         .get("name")
         .and_then(Value::as_str)
         .map(str::trim)
         .filter(|name| !name.is_empty())
     else {
-        return rpc_error_value(id.clone(), -32602, "tools/call requires params.name");
+        return Some(rpc_error_value(id.clone(), -32602, "tools/call requires params.name"));
     };
     let raw_arguments = params
         .get("arguments")
         .cloned()
         .unwrap_or_else(|| serde_json::json!({}));
     let Some(arguments_object) = raw_arguments.as_object() else {
-        return rpc_error_value(id.clone(), -32602, "tools/call arguments must be an object");
+        return Some(rpc_error_value(id.clone(), -32602, "tools/call arguments must be an object"));
+    };
+    let use_case = match parse_use_case_param(query, params) {
+        Ok(use_case) => use_case,
+        Err((code, message)) => return Some(rpc_error_value(id.clone(), code, message)),
     };
     let mut arguments = Value::Object(arguments_object.clone());
 
@@ -278,20 +275,18 @@ async fn call_tool(
         match resolve_project_for_mcp(api, user, project_ref) {
             Ok(Some(project)) => Some(project),
             Ok(None) => {
-                return rpc_error_value(
+                return Some(rpc_error_value(
                     id.clone(),
                     -32602,
                     "project not found or not accessible",
-                );
+                ));
             }
-            Err(message) => return rpc_error_value(id.clone(), -32602, message),
+            Err(message) => return Some(rpc_error_value(id.clone(), -32602, message)),
         }
     } else {
         None
     };
-    let project_id = scoped_project
-        .as_ref()
-        .map(|project| project.id.to_string());
+    let project_id = scoped_project.as_ref().map(|project| project.id.to_string());
     let scoped_tools = api
         .tool_executor
         .list_tools_scoped(api.state.db_pool(), project_id.as_deref())
@@ -308,37 +303,35 @@ async fn call_tool(
         .into_iter()
         .find(|descriptor| descriptor.schema.name == original_name)
     else {
-        return rpc_error_value(
+        return Some(rpc_error_value(
             id.clone(),
             -32602,
             format!("unknown tool: {wire_name}"),
-        );
+        ));
     };
-    let use_case = parse_use_case_param(query, params);
     if !descriptor.schema.allowed_use_cases.is_empty()
         && !descriptor.schema.allowed_use_cases.contains(&use_case)
     {
-        return rpc_error_value(
+        return Some(rpc_error_value(
             id.clone(),
             -32602,
             format!(
-                "tool '{original_name}' is not available for use case {}",
-                use_case
+                "tool '{original_name}' is not available for use case {use_case}"
             ),
-        );
+        ));
     }
     if !direct_call_available(&original_name) {
-        return rpc_error_value(
+        return Some(rpc_error_value(
             id.clone(),
             -32602,
             format!(
                 "tool '{original_name}' requires an authorized project VM run and is not available through direct MCP dispatch"
             ),
-        );
+        ));
     }
     if let Some(project) = scoped_project.as_ref() {
         if let Err(message) = authorize_project_mutation(api, user, project, &original_name) {
-            return rpc_error_value(id.clone(), -32602, message);
+            return Some(rpc_error_value(id.clone(), -32602, message));
         }
         let properties = descriptor
             .schema
@@ -349,16 +342,13 @@ async fn call_tool(
             if let Some(object) = arguments.as_object_mut() {
                 object.insert(
                     "project".to_string(),
-                    Value::String(crate::vm_lifecycle::VmLifecycle::alm_repo(&project.name)),
+                    Value::String(crate::vm_lifecycle::VmLifecycle::project_slug(&project.name)),
                 );
             }
         }
         if properties.is_some_and(|props| props.contains_key("project_id")) {
             if let Some(object) = arguments.as_object_mut() {
-                object.insert(
-                    "project_id".to_string(),
-                    Value::String(project.id.to_string()),
-                );
+                object.insert("project_id".to_string(), Value::String(project.id.to_string()));
             }
         }
     }
@@ -372,7 +362,7 @@ async fn call_tool(
         )
         .await
     {
-        return rpc_error_value(id.clone(), -32602, message);
+        return Some(rpc_error_value(id.clone(), -32602, message));
     }
 
     let mode = api.permissions.mode().await;
@@ -382,13 +372,13 @@ async fn call_tool(
         mode,
     );
     if needs_approval {
-        return tool_error_result(
+        return Some(tool_error_result(
             &original_name,
             "tool requires interactive approval; it is not available through this MCP surface",
             "refused",
             None,
             0,
-        );
+        ));
     }
     crate::tool_executor::stamp_acting_user(&original_name, &mut arguments, user.user_id);
     let mut call = crate::types::VibeToolCall::new(
@@ -398,19 +388,36 @@ async fn call_tool(
         descriptor.schema.requires_approval,
     );
     call.approved = true;
+    let (cancel_key, pending) = begin_pending_request(user, id);
     let started = std::time::Instant::now();
-    let dispatch = api
-        .tool_executor
-        .execute_scoped(
+    let dispatch = {
+        let future = api.tool_executor.execute_scoped(
             &mut call,
             use_case,
             api.state.as_ref(),
             project_id.as_deref(),
-        )
-        .await;
+        );
+        tokio::pin!(future);
+        if pending.cancelled.load(Ordering::SeqCst) {
+            None
+        } else {
+            tokio::select! {
+                biased;
+                _ = pending.notify.notified() => None,
+                result = &mut future => Some(result),
+            }
+        }
+    };
+    finish_pending_request(&cancel_key);
     let elapsed = started.elapsed().as_millis() as u64;
-    match dispatch {
-        Err(error) => rpc_error_value(id.clone(), -32602, error),
+    let Some(dispatch) = dispatch else {
+        return None;
+    };
+    let response = match dispatch {
+        Err(error) => {
+            let failure_kind = dispatch_failure_kind(&error);
+            tool_error_result(&original_name, &error, failure_kind, None, elapsed)
+        }
         Ok(()) => {
             if let Some(recorded) = call.result.as_ref() {
                 if recorded.success {
@@ -431,15 +438,10 @@ async fn call_tool(
                 let error = call
                     .recorded_failure()
                     .unwrap_or_else(|| format!("tool '{original_name}' returned no result"));
-                tool_error_result(
-                    &original_name,
-                    &error,
-                    "missing_result",
-                    None,
-                    elapsed,
-                )
+                tool_error_result(&original_name, &error, "missing_result", None, elapsed)
             }
         }
-    }
+    };
+    Some(response)
 }
 

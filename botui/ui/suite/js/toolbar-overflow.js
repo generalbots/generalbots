@@ -174,7 +174,8 @@
     if (meta.group.id) entry.setAttribute("data-command-group", meta.group.id);
     if (meta.shortcut) entry.setAttribute("aria-keyshortcuts", meta.shortcut);
     entry.setAttribute("data-source-tag", tagName(meta.el));
-    entry.setAttribute("data-source-id", meta.el.id || attr(meta.el, "data-gb-color-for") || "");
+    entry.setAttribute("data-source-id", TC.sourceIdOf ? TC.sourceIdOf(meta.el)
+      : (meta.el.id || attr(meta.el, "data-gb-color-for") || ""));
     if (meta.checked) entry.setAttribute("aria-checked", "true");
     if (meta.icon) {
       var icon = document.createElement("span");
