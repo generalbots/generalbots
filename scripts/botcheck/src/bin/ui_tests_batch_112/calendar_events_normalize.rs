@@ -116,7 +116,7 @@ fn error_state_reuses_shipped_localized_calendar_state() {
     );
     forbid_match(
         &cal,
-        r"gbT\(\s*['\"]",
+        r#"gbT\(\s*['"]"#,
         "the loader never invents an inline catalog key",
     );
     let auth_key = read("botlib/locales/en/ui-auth.ftl");
