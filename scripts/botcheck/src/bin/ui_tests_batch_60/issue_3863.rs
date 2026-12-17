@@ -76,7 +76,7 @@ fn layout(trigger: &Rect, viewport_width: f64, viewport_height: f64) -> BoxPlace
             placement: "below",
         };
     }
-    let above_space = (trigger.top() - GAP - MARGIN).max(120.0);
+    let above_space = (trigger.top - GAP - MARGIN).max(120.0);
     BoxPlacement {
         left,
         top: MARGIN,

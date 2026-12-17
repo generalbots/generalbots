@@ -6,7 +6,7 @@ use super::hierarchy_model::{
 };
 use super::hierarchy_view::{
     alignment_list_html, hierarchy_count, hierarchy_error_html, hierarchy_html, index_hierarchy,
-    merge_hierarchy,
+    merge_hierarchy, objectives_empty_message,
 };
 use super::{read_repo, regex_is_match};
 use serde_json::{json, Value};

@@ -66,7 +66,7 @@ fn target_and_hash(base: &str, url: &str) -> (String, String) {
 #[test]
 fn static_attributes_resolve_against_root_and_nested_documents() {
     let base = proxy_base();
-    let root_html = r#"<!doctype html><html><head>
+    let root_html = r##"<!doctype html><html><head>
 <script>window.__early = '<link href="literal.css">';</script>
 </head><body>
 <link rel="stylesheet" href="style.css">
@@ -80,7 +80,7 @@ fn static_attributes_resolve_against_root_and_nested_documents() {
 <a href="/api/vibe/projects/other/vm-preview?port=1&amp;path=%2F">Existing</a>
 <p>src="not-an-attribute.png"</p>
 <!-- <img src="commented.png"> -->
-</body></html>"#;
+</body></html>"##;
     let root = preview_html::transform_preview_html(root_html, &base, "/");
     assert!(root.contains(&format!("href=\"{}\"", proxied(&base, "/style.css"))));
     assert!(root.contains(&format!("src='{}'", proxied(&base, "/img/logo.png"))));
@@ -108,7 +108,7 @@ fn static_attributes_resolve_against_root_and_nested_documents() {
     assert_eq!(root.matches("/* gb vm-preview proxy shim */").count(), 1);
     assert!(root.contains("var docPath = \"/\";"));
 
-    let nested_html = r#"<html><head>
+    let nested_html = r##"<html><head>
 <script>var marker = 'href="items?page=2"';</script>
 </head><body>
 <link rel="stylesheet" href="style.css">
@@ -120,7 +120,7 @@ fn static_attributes_resolve_against_root_and_nested_documents() {
 <a href="#part">Frag</a>
 <a href="mailto:help@example.com">Mail</a>
 <a href="page.html#part">Other</a>
-</body></html>"#;
+</body></html>"##;
     let nested =
         preview_html::transform_preview_html(nested_html, &base, "/reports/view.html?tab=summary");
     assert!(nested.contains(&format!("href=\"{}\"", proxied(&base, "/reports/style.css"))));
@@ -149,7 +149,7 @@ fn static_attributes_resolve_against_root_and_nested_documents() {
     assert_eq!(nested.matches("/* gb vm-preview proxy shim */").count(), 1);
 }
 
-const HARNESS_JS: &str = r#"
+const HARNESS_JS: &str = r##"
 globalThis.recorded = [];
 globalThis.window = globalThis;
 globalThis.fetch = function(input, init) {
@@ -167,9 +167,9 @@ FakeXHR.prototype.open = function(method, url) {
 };
 FakeXHR.prototype.send = function() {};
 globalThis.XMLHttpRequest = FakeXHR;
-"#;
+"##;
 
-const SCENARIO_JS: &str = r#"
+const SCENARIO_JS: &str = r##"
 window.fetch("/init", { method: "POST", body: "boot=1" });
 window.fetch("items?page=2", { method: "POST", body: "x=1&y=2" });
 window.fetch("/api/data?first=1&second=2");
@@ -182,7 +182,7 @@ window.fetch("/api/vibe/projects/222/vm-preview?port=1&path=%2F");
 var xhr = new XMLHttpRequest();
 xhr.open("PUT", "items?page=2");
 JSON.stringify(globalThis.recorded);
-"#;
+"##;
 
 fn run_shim(document_path: &str) -> Vec<Value> {
     let base = proxy_base();

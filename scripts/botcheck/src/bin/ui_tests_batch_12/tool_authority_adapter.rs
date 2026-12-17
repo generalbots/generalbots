@@ -7,7 +7,7 @@ pub const STATUS_COMPLETED: &str = "completed";
 pub const STATUS_DECLINED: &str = "declined";
 pub const STATUS_EXPIRED: &str = "expired";
 
-fn canonical(value: &Value) -> String {
+pub(super) fn canonical(value: &Value) -> String {
     match value {
         Value::Array(items) => {
             let parts: Vec<String> = items.iter().map(canonical).collect();

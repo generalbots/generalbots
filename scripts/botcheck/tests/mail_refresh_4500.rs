@@ -20,7 +20,7 @@ fn refresh_recovers_when_folder_navigation_is_missing() {
     let refresh = panels
         .split("function refreshMailList()")
         .nth(1)
-        .and_then(|source| source.split('\n  }').next())
+        .and_then(|source| source.split("\n  }").next())
         .expect("refresh implementation");
     assert!(refresh.contains("htmx.trigger(folderEl, \"click\")"));
     assert!(refresh.contains("boot.start({ force: true, folder: currentFolder || \"inbox\" })"));

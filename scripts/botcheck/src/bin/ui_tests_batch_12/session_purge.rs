@@ -298,6 +298,7 @@ pub fn run_purge() -> Checker {
     }
 
     // Static wiring checks: the writers consult the isolation scope.
+    let root = repo_root();
     let draft = read_root_file(&root, "botui/ui/suite/js/offline-draft.js");
     let notifications = read_root_file(&root, "botui/ui/suite/js/gb-notifications-sync.js");
     let isolation = read_root_file(&root, "botui/ui/suite/js/session-isolation.js");
