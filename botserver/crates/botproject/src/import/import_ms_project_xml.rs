@@ -56,7 +56,10 @@ impl ProjectImportService {
                 .filter(|minutes| *minutes > 0)
                 .map(|minutes| minutes as f32 / 60.0)
         });
-        let source_plan_uid = ms_project.source_plan_uid.or(ms_project.uid);
+        let source_plan_uid = ms_project
+            .source_plan_uid
+            .or(ms_project.uid)
+            .filter(|uid| *uid != 0);
         let source_plan_id = ms_project
             .source_plan_id
             .as_deref()
@@ -163,7 +166,6 @@ impl ProjectImportService {
 
         let mut tasks = Vec::new();
         let mut task_uid_map: HashMap<i32, Uuid> = HashMap::new();
-        let mut summary_uid_zero_seen = false;
 
         if let Some(ms_tasks) = &ms_project.tasks {
             for ms_task in &ms_tasks.task {
@@ -175,7 +177,6 @@ impl ProjectImportService {
                 // summary row. It is represented by the Project itself and is
                 // never imported as a duplicate work/summary task.
                 if ms_task.uid == 0 {
-                    summary_uid_zero_seen = true;
                     stats.tasks_skipped += 1;
                     warnings.push(ImportWarning {
                         code: "SUMMARY_TASK_UID_ZERO".to_string(),
@@ -567,7 +568,7 @@ impl ProjectImportService {
                             source: SourceIdentity {
                                 source_plan_id: source_plan_id.clone(),
                                 source_uid: Some(i64::from(ms_resource.uid)),
-                                sibling_order: None,
+                                sibling_order: Some(stats.resources_imported),
                             },
                             calendar_uid: ms_resource.calendar_uid.filter(|uid| *uid > 0),
                             units_version: Some(units_version_for_type(resource_type)),
@@ -664,7 +665,7 @@ impl ProjectImportService {
                                     source: SourceIdentity {
                                         source_plan_id: source_plan_id.clone(),
                                         source_uid: Some(i64::from(ms_assignment.uid)),
-                                        sibling_order: None,
+                                        sibling_order: Some(stats.assignments_imported),
                                     },
                                     units_version: Some(units_version_for_type(resource_type)),
                                     units_present: Some(units_present),
@@ -1015,9 +1016,6 @@ impl ProjectImportService {
             }
         }
 
-        if summary_uid_zero_seen && project.settings.source_plan_uid.is_none() {
-            project.settings.source_plan_uid = Some(0);
-        }
         for task in &mut tasks {
             if task.meta.source.source_plan_id.is_none() {
                 task.meta.source.source_plan_id = source_plan_id.clone();

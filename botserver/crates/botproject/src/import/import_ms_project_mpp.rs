@@ -83,6 +83,10 @@ impl ProjectImportService {
             #[serde(default)]
             status_date: Option<String>,
             #[serde(default)]
+            source_plan_id: Option<String>,
+            #[serde(default)]
+            source_plan_uid: Option<i64>,
+            #[serde(default)]
             settings: Option<ProjectSettings>,
             #[serde(default)]
             baselines: Option<Vec<ProjectBaselineSlot>>,
@@ -91,7 +95,21 @@ impl ProjectImportService {
 
         #[derive(Deserialize)]
         struct JsonTask {
+            #[serde(default)]
+            id: Option<Uuid>,
             name: String,
+            #[serde(default)]
+            description: Option<String>,
+            #[serde(default)]
+            notes: Option<String>,
+            #[serde(default)]
+            parent_id: Option<Uuid>,
+            #[serde(default)]
+            source_plan_id: Option<String>,
+            #[serde(default)]
+            source_uid: Option<i64>,
+            #[serde(default)]
+            sibling_order: Option<u32>,
             start_date: Option<String>,
             end_date: Option<String>,
             duration: Option<u32>,
@@ -149,6 +167,26 @@ impl ProjectImportService {
         let json_project: JsonProject =
             serde_json::from_str(&content).map_err(|e| format!("Failed to parse JSON: {e}"))?;
 
+        let mut settings = json_project.settings.unwrap_or_default();
+        if settings.source_plan_id.is_none() {
+            settings.source_plan_id = json_project
+                .source_plan_id
+                .clone()
+                .or_else(|| {
+                    json_project
+                        .tasks
+                        .as_ref()
+                        .and_then(|tasks| {
+                            tasks
+                                .iter()
+                                .find_map(|task| task.source_plan_id.clone())
+                        })
+                });
+        }
+        if settings.source_plan_uid.is_none() {
+            settings.source_plan_uid = json_project.source_plan_uid;
+        }
+
         let project = Project {
             id: Uuid::new_v4(),
             organization_id: options.organization_id,
@@ -170,8 +208,9 @@ impl ProjectImportService {
             revision: 0,
             baselines: json_project.baselines.unwrap_or_default(),
             reporting_publications: Vec::new(),
+            revision_rollbacks: Vec::new(),
             updated_at: Utc::now(),
-            settings: json_project.settings.unwrap_or_default(),
+            settings,
         };
 
         let mut tasks = Vec::new();
@@ -185,6 +224,8 @@ impl ProjectImportService {
             custom_fields_imported: 0,
             import_duration_ms: 0,
         };
+        let mut old_id_map: HashMap<Uuid, Uuid> = HashMap::new();
+        let mut raw_parent_ids: Vec<Option<Uuid>> = Vec::new();
 
         if let Some(json_tasks) = json_project.tasks {
             for (idx, json_task) in json_tasks.iter().enumerate() {
@@ -233,12 +274,17 @@ impl ProjectImportService {
                     .deadline
                     .as_ref()
                     .and_then(|s| parse_date_flexible(s));
+                let task_id = Uuid::new_v4();
+                if let Some(old_id) = json_task.id {
+                    old_id_map.insert(old_id, task_id);
+                }
+                raw_parent_ids.push(json_task.parent_id);
                 let task = ProjectTask {
-                    id: Uuid::new_v4(),
+                    id: task_id,
                     project_id: project.id,
                     parent_id: None,
                     name: json_task.name.clone(),
-                    description: None,
+                    description: json_task.description.clone(),
                     task_type: if json_task.is_milestone.unwrap_or(false) {
                         TaskType::Milestone
                     } else if json_task.is_summary.unwrap_or(false) {
@@ -264,7 +310,7 @@ impl ProjectImportService {
                     estimated_hours: None,
                     actual_hours: json_task.actual_hours,
                     cost: None,
-                    notes: None,
+                    notes: json_task.notes.clone(),
                     wbs: json_task
                         .wbs
                         .clone()
@@ -291,6 +337,16 @@ impl ProjectImportService {
                     fixed_cost: json_task.fixed_cost,
                     is_manual: Some(task_mode == TaskMode::Manual),
                     meta: TaskMeta {
+                        source: SourceIdentity {
+                            source_plan_id: json_task
+                                .source_plan_id
+                                .clone()
+                                .or_else(|| project.settings.source_plan_id.clone()),
+                            source_uid: json_task
+                                .source_uid
+                                .or(Some((idx as i64).saturating_add(1))),
+                            sibling_order: json_task.sibling_order.or(Some(idx as u32)),
+                        },
                         start_datetime,
                         end_datetime,
                         elapsed_duration: json_task.elapsed_duration,
@@ -299,13 +355,50 @@ impl ProjectImportService {
                         constraint_type: Some(constraint_type),
                         constraint_date,
                         deadline,
-                        ..TaskMeta::default()
                     },
                 };
 
                 tasks.push(task);
                 stats.tasks_imported += 1;
             }
+        }
+
+        for (index, task) in tasks.iter_mut().enumerate() {
+            let raw_parent = raw_parent_ids.get(index).copied().flatten();
+            task.parent_id = raw_parent.and_then(|old| old_id_map.get(&old).copied());
+            let mut remapped = Vec::new();
+            for mut dependency in std::mem::take(&mut task.dependencies) {
+                if let Some(mapped) = old_id_map.get(&dependency.predecessor_id).copied() {
+                    dependency.predecessor_id = mapped;
+                    remapped.push(dependency);
+                } else if old_id_map.is_empty() {
+                    remapped.push(dependency);
+                } else {
+                    warnings.push(ImportWarning {
+                        code: "UNRESOLVED_PREDECESSOR".to_string(),
+                        message: format!(
+                            "Task '{}' references predecessor {} that is not in the imported file.",
+                            task.name, dependency.predecessor_id
+                        ),
+                        source_element: Some(format!("Task {}", task.wbs)),
+                        suggested_action: Some(
+                            "The unresolved dependency was skipped.".to_string(),
+                        ),
+                    });
+                }
+            }
+            task.dependencies = remapped;
+        }
+        let has_explicit_parents = tasks.iter().any(|task| task.parent_id.is_some());
+        let missing_sibling_order = tasks
+            .iter()
+            .any(|task| task.meta.source.sibling_order.is_none());
+        if has_explicit_parents {
+            if missing_sibling_order {
+                self.assign_sibling_order(&mut tasks);
+            }
+        } else {
+            self.resolve_task_hierarchy(&mut tasks);
         }
 
         // #4276 — disclose unsupported combination rules before the imported

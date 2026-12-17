@@ -80,6 +80,7 @@ impl ProjectImportService {
             revision: 0,
             baselines: Vec::new(),
             reporting_publications: Vec::new(),
+            revision_rollbacks: Vec::new(),
         };
 
         let mut stats = ImportStats {
@@ -173,6 +174,7 @@ impl ProjectImportService {
                 .and_then(parse_percent)
                 .unwrap_or(0);
 
+            let source_uid = (tasks.len() as i64).saturating_add(1);
             tasks.push(ProjectTask {
                 id: Uuid::new_v4(),
                 project_id: project.id,
@@ -209,7 +211,14 @@ impl ProjectImportService {
                 actual_work: Vec::new(),
                 fixed_cost: None,
                 is_manual: None,
-                meta: Default::default(),
+                meta: TaskMeta {
+                    source: SourceIdentity {
+                        source_plan_id: None,
+                        source_uid: Some(source_uid),
+                        sibling_order: Some((source_uid - 1) as u32),
+                    },
+                    ..TaskMeta::default()
+                },
             });
             stats.tasks_imported += 1;
         }

@@ -155,6 +155,7 @@ impl CalendarSummary {
         calendar_uid: Option<i32>,
         calendars: Option<&MsProjectCalendars>,
         resource_calendar_uids: &[i32],
+        source_plan_id: Option<&str>,
     ) -> Self {
         let list = calendars.map(|c| c.calendar.as_slice()).unwrap_or(&[]);
         let selected = select_calendar(list, calendar_uid);
@@ -191,7 +192,10 @@ impl CalendarSummary {
         let selected_uid = selected.map(|calendar| calendar.uid);
         let stored_calendars = list
             .iter()
-            .map(|calendar| calendar_definition(list, calendar))
+            .enumerate()
+            .map(|(index, calendar)| {
+                calendar_definition(list, calendar, source_plan_id, index as u32)
+            })
             .collect::<Vec<_>>();
         let stored_uids: Vec<i32> = stored_calendars
             .iter()
@@ -401,6 +405,8 @@ fn resolve_exceptions(
 fn calendar_definition(
     list: &[MsProjectCalendar],
     calendar: &MsProjectCalendar,
+    source_plan_id: Option<&str>,
+    sibling_order: u32,
 ) -> CalendarDefinition {
     let specs = resolve_week_specs(list, calendar, 0);
     let mut working_days = Vec::new();
@@ -421,6 +427,11 @@ fn calendar_definition(
         working_days,
         working_windows,
         exceptions,
+        source: SourceIdentity {
+            source_plan_id: source_plan_id.map(str::to_string),
+            source_uid: Some(i64::from(calendar.uid)),
+            sibling_order: Some(sibling_order),
+        },
     }
 }
 

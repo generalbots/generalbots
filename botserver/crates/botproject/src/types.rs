@@ -227,7 +227,7 @@ pub struct CalendarDefinition {
     pub exceptions: Vec<CalendarException>,
     /// #4275 — source plan lineage, typed source UID and sibling order kept
     /// beside the legacy numeric calendar UID.
-    #[serde(default, flatten)]
+    #[serde(flatten)]
     pub source: SourceIdentity,
 }
 

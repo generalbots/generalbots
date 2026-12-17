@@ -160,6 +160,7 @@ fn preflight_counts_calendar_exceptions_and_calendars() {
         working_days: Vec::new(),
         working_windows: Vec::new(),
         exceptions: Vec::new(),
+        source: crate::types::SourceIdentity::default(),
     }];
     let preflight = mpp_save_preflight(&project, &[], &[], false);
     let exceptions = preflight

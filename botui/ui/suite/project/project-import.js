@@ -367,6 +367,27 @@ async function handleImportFile(input) {
         return;
     }
 
+    if (window.ProjectImportRevision &&
+        typeof window.ProjectImportRevision.offerMode === 'function' &&
+        typeof currentProjectId !== 'undefined' && currentProjectId &&
+        typeof projectIsLoaded === 'function' && projectIsLoaded()) {
+        window.ProjectImportRevision.offerMode(file, input, function () {
+            performImportFile(file, input);
+        });
+        return;
+    }
+    return performImportFile(file, input);
+}
+
+async function performImportFile(file, input) {
+    if (!file) return;
+
+    if (projectImportIsNativeMpp(file) && input.getAttribute('data-allow-mpp') !== '1') {
+        input.value = '';
+        showUnsupportedMppImportNotice();
+        return;
+    }
+
     const idempotencyKey = projectImportIdempotencyKey(file);
     const unsavedText = projectT('project-import-unsaved',
         'The import was not durably saved. The current plan is unchanged.');

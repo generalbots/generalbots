@@ -89,11 +89,13 @@ mod tests {
 mod forbidden;
 mod get_timeline;
 mod export_project;
+mod import_revision;
 mod tracking;
 mod acceleration;
 
 pub use forbidden::*;
 pub use get_timeline::*;
 pub use export_project::*;
+pub use import_revision::*;
 pub use tracking::*;
 pub use acceleration::*;

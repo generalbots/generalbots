@@ -161,7 +161,7 @@ fn ordered_tasks_for_export(tasks: &[ProjectTask]) -> Vec<&ProjectTask> {
                 .sibling_order
                 .unwrap_or(u32::MAX)
                 .cmp(&right.meta.source.sibling_order.unwrap_or(u32::MAX))
-                .then_with(|| compare_wbs_codes(&left.wbs, &right.wbs))
+                .then_with(|| compare_wbs_codes(left.wbs.as_str(), right.wbs.as_str()))
                 .then_with(|| left_index.cmp(right_index))
         });
     }
@@ -283,6 +283,25 @@ pub fn export_ms_project_xml(
             1
         }
     ));
+    // #4275 — keep each row's source UID; only rows without one (or with a
+    // duplicate/non-positive UID) receive a fresh 1-based UID. Built before
+    // baseline blocks so baseline task/resource references use the same IDs.
+    let task_uid: HashMap<Uuid, i32> = build_source_uid_map(
+        tasks,
+        |task| task.id,
+        |task| task.meta.source.source_uid,
+    );
+    let resource_uid: HashMap<Uuid, i32> = build_source_uid_map(
+        resources,
+        |resource| resource.id,
+        |resource| resource.meta.source.source_uid,
+    );
+    let assignment_uid: HashMap<Uuid, i32> = build_source_uid_map(
+        assignments,
+        |assignment| assignment.id,
+        |assignment| assignment.meta.source.source_uid,
+    );
+
     if !project.baselines.is_empty() {
         out.push_str("<BaselineSlots>\n");
         for slot in &project.baselines {
@@ -519,24 +538,6 @@ pub fn export_ms_project_xml(
         out.push_str("</Calendars>\n");
     }
 
-    // #4275 — keep each row's source UID; only rows without one (or with a
-    // duplicate/non-positive UID) receive a fresh 1-based UID.
-    let task_uid: HashMap<Uuid, i32> = build_source_uid_map(
-        tasks,
-        |task| task.id,
-        |task| task.meta.source.source_uid,
-    );
-    let resource_uid: HashMap<Uuid, i32> = build_source_uid_map(
-        resources,
-        |resource| resource.id,
-        |resource| resource.meta.source.source_uid,
-    );
-    let assignment_uid: HashMap<Uuid, i32> = build_source_uid_map(
-        assignments,
-        |assignment| assignment.id,
-        |assignment| assignment.meta.source.source_uid,
-    );
-
     out.push_str("<Tasks>\n");
     for task in ordered_tasks_for_export(tasks) {
         out.push_str("<Task>\n");
@@ -544,6 +545,13 @@ pub fn export_ms_project_xml(
             "<UID>{}</UID>\n",
             task_uid.get(&task.id).copied().unwrap_or(0)
         ));
+        if let Some(parent_id) = task.parent_id {
+            if parent_id != task.id {
+                if let Some(parent_uid) = task_uid.get(&parent_id) {
+                    out.push_str(&format!("<ParentUID>{parent_uid}</ParentUID>\n"));
+                }
+            }
+        }
         out.push_str(&format!("<Name>{}</Name>\n", escape_xml(&task.name)));
         if !task.wbs.is_empty() {
             out.push_str(&format!("<WBS>{}</WBS>\n", escape_xml(&task.wbs)));
@@ -904,6 +912,10 @@ pub fn export_json(project: &Project, tasks: &[ProjectTask]) -> String {
         description: Option<&'a String>,
         start_date: NaiveDate,
         status_date: Option<NaiveDate>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        source_plan_id: Option<&'a String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        source_plan_uid: Option<i64>,
         settings: &'a ProjectSettings,
         baselines: &'a Vec<ProjectBaselineSlot>,
         tasks: Vec<JsonTask<'a>>,
@@ -968,6 +980,8 @@ pub fn export_json(project: &Project, tasks: &[ProjectTask]) -> String {
         description: project.description.as_ref(),
         start_date: project.start_date,
         status_date: project.status_date,
+        source_plan_id: project.settings.source_plan_id.as_ref(),
+        source_plan_uid: project.settings.source_plan_uid,
         settings: &project.settings,
         baselines: &project.baselines,
         tasks: tasks

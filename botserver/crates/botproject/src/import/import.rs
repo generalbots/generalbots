@@ -58,6 +58,7 @@ impl ProjectImportService {
             revision: 0,
             baselines: Vec::new(),
             reporting_publications: Vec::new(),
+            revision_rollbacks: Vec::new(),
         };
 
         Ok(ImportResult {
@@ -90,14 +91,37 @@ impl ProjectImportService {
     /// depth-2 row to the last depth-2 row in the whole plan).
     pub(super) fn resolve_task_hierarchy(&self, tasks: &mut [ProjectTask]) {
         let mut stack: Vec<(u32, Uuid)> = Vec::new();
+        let mut sibling_counts: HashMap<Option<Uuid>, u32> = HashMap::new();
 
         for task in tasks.iter_mut() {
             let level = task.outline_level.max(1);
             while matches!(stack.last(), Some((stack_level, _)) if *stack_level >= level) {
                 stack.pop();
             }
-            task.parent_id = stack.last().map(|(_, id)| *id);
+            let parent = match task.parent_id {
+                Some(explicit) => Some(explicit),
+                None => stack.last().map(|(_, id)| *id),
+            };
+            task.parent_id = parent;
+            let next_order = sibling_counts.entry(parent).or_insert(0);
+            task.meta.source.sibling_order = Some(*next_order);
+            *next_order = (*next_order).saturating_add(1);
             stack.push((level, task.id));
+        }
+    }
+
+    /// #4275 — assign sibling order for explicit parent links without replacing
+    /// the parent relationship already present in a JSON/round-trip snapshot.
+    pub(super) fn assign_sibling_order(&self, tasks: &mut [ProjectTask]) {
+        let mut counts: HashMap<Option<Uuid>, u32> = HashMap::new();
+        for task in tasks.iter_mut() {
+            let key = match task.parent_id {
+                Some(parent) if task.parent_id != Some(task.id) => Some(parent),
+                _ => None,
+            };
+            let next_order = counts.entry(key).or_insert(0);
+            task.meta.source.sibling_order = Some(*next_order);
+            *next_order = (*next_order).saturating_add(1);
         }
     }
 }
