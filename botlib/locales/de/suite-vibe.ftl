@@ -99,6 +99,13 @@ vibe-project-delete-confirm = Projekt '{ $name }' löschen? Dadurch werden seine
 vibe-project-delete-default-confirm = Standard-Bot-Projekt löschen: { $message }
 vibe-project-delete-failed = Projekt konnte nicht gelöscht werden: { $reason }
 vibe-project-deleting = Projekt wird gelöscht…
+vibe-project-delete-vm-pending = Das Projekt '{ $name }' wurde nicht gelöscht, weil die Entfernung der VM im Schritt { $phase } nicht bestätigt werden konnte. Versuchen Sie es erneut, wenn der VM-Anbieter verfügbar ist.
+vibe-project-delete-phase-check = Anbieterprüfung
+vibe-project-delete-phase-stop = VM stoppen
+vibe-project-delete-phase-delete = VM entfernen
+vibe-project-delete-phase-confirm = Entfernung bestätigen
+vibe-project-delete-phase-record = Bereinigungsprotokoll
+vibe-project-delete-phase-ownership = Eigentumsprüfung
 vibe-unknown-error = unbekannt
 
 # semantic i18n key (#2542)
@@ -271,3 +278,16 @@ vibe-run-status-start-failed = START FEHLGESCHLAGEN
 vibe-run-status-deploying = WIRD BEREITGESTELLT
 vibe-run-deploy-failed = BEREITSTELLUNG FEHLGESCHLAGEN
 vibe-run-run-in-progress = Eine Ausführung ist bereits aktiv — stoppen Sie sie vor der Bereitstellung.
+
+# #4518 — Veröffentlichungsverzeichnis für importierte Sites mit index.html in einem Unterverzeichnis.
+vibe-publish-root-label = Veröffentlichungsverzeichnis
+vibe-publish-root-placeholder = z. B. site
+vibe-publish-root-hint = Ordner mit index.html (oder app.py). Leer lassen, um aus dem Repository-Stammverzeichnis zu veröffentlichen.
+vibe-publish-root-save = Veröffentlichungsverzeichnis speichern
+vibe-publish-root-saved = Veröffentlichungsverzeichnis gespeichert.
+vibe-publish-root-save-failed = Veröffentlichungsverzeichnis konnte nicht gespeichert werden
+vibe-projects-checkout-failed = Checkout fehlgeschlagen
+vibe-projects-checkout-error = Checkout-Fehler
+vibe-projects-retry-checkout = Checkout wiederholen
+vibe-np-checkout-failed-kept = Das Projekt wurde behalten, aber der Quell-Checkout ist fehlgeschlagen: { $reason }
+vibe-np-shallow-label = Oberflächlicher Clone (Tiefe 1 — schneller für große Repositorys)

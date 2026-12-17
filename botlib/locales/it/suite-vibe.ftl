@@ -99,6 +99,13 @@ vibe-project-delete-confirm = Eliminare il progetto '{ $name }'? Questa operazio
 vibe-project-delete-default-confirm = Elimina progetto bot predefinito: { $message }
 vibe-project-delete-failed = Non è stato possibile eliminare il progetto: { $reason }
 vibe-project-deleting = Eliminazione progetto in corso…
+vibe-project-delete-vm-pending = Il progetto '{ $name }' non è stato eliminato perché non è stato possibile confermare la rimozione della VM nella fase { $phase }. Riprova quando il provider VM è disponibile.
+vibe-project-delete-phase-check = controllo del provider
+vibe-project-delete-phase-stop = arresto della VM
+vibe-project-delete-phase-delete = rimozione della VM
+vibe-project-delete-phase-confirm = conferma rimozione
+vibe-project-delete-phase-record = registrazione pulizia
+vibe-project-delete-phase-ownership = controllo proprietà
 vibe-unknown-error = sconosciuto
 
 # semantic i18n key (#2542)
@@ -276,3 +283,16 @@ vibe-dev-vm-stop-invalid = Risposta non valida durante l'arresto della VM
 vibe-dev-vm-stop-failed = Arresto della VM non riuscito
 vibe-dev-vm-stop-mismatch = La risposta di arresto della VM si riferisce a un'altra istanza
 vibe-dev-vm-stop-unconfirmed = Il provider VM non ha confermato l'arresto dell'istanza
+
+# #4518 — directory di pubblicazione per siti importati con index.html in una sottocartella.
+vibe-publish-root-label = Directory di pubblicazione
+vibe-publish-root-placeholder = es. site
+vibe-publish-root-hint = Cartella che contiene index.html (o app.py). Lascia vuoto per pubblicare dalla radice del repository.
+vibe-publish-root-save = Salva directory di pubblicazione
+vibe-publish-root-saved = Directory di pubblicazione salvata.
+vibe-publish-root-save-failed = Impossibile salvare la directory di pubblicazione
+vibe-projects-checkout-failed = Checkout non riuscito
+vibe-projects-checkout-error = Errore di checkout
+vibe-projects-retry-checkout = Riprova checkout
+vibe-np-checkout-failed-kept = Il progetto è stato mantenuto, ma il checkout del sorgente non è riuscito: { $reason }
+vibe-np-shallow-label = Clone superficiale (profondità 1 — più rapido per repository grandi)

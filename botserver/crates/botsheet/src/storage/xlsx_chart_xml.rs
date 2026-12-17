@@ -1,5 +1,6 @@
 //! Minimal chart part XML for create/patch on the preserve path (#4214).
 
+use super::xlsx_formula::rename_formula_sheet_refs;
 use crate::storage::chart_read::resolve_chart_data;
 use crate::types::{ChartConfig, Worksheet};
 
@@ -35,7 +36,12 @@ struct SeriesXml {
     values_ref: String,
 }
 
-fn series_for(chart: &ChartConfig, worksheets: &[Worksheet], sheet_index: usize) -> Vec<SeriesXml> {
+fn series_for(
+    chart: &ChartConfig,
+    worksheets: &[Worksheet],
+    sheet_index: usize,
+    renames: &[(String, String)],
+) -> Vec<SeriesXml> {
     if let Some(definition) = chart.definition.as_ref() {
         let specs: Vec<SeriesXml> = definition
             .series
@@ -44,7 +50,8 @@ fn series_for(chart: &ChartConfig, worksheets: &[Worksheet], sheet_index: usize)
             .filter_map(|(index, series)| {
                 let values_ref = series
                     .values_ref
-                    .clone()
+                    .as_deref()
+                    .map(|value| rename_formula_sheet_refs(value, renames))
                     .filter(|value| !value.trim().is_empty())?;
                 let fallback_name = chart
                     .datasets
@@ -53,8 +60,14 @@ fn series_for(chart: &ChartConfig, worksheets: &[Worksheet], sheet_index: usize)
                     .filter(|label| !label.trim().is_empty());
                 Some(SeriesXml {
                     name: series.name.clone().or(fallback_name),
-                    name_ref: series.name_ref.clone(),
-                    categories_ref: series.categories_ref.clone(),
+                    name_ref: series
+                        .name_ref
+                        .as_deref()
+                        .map(|value| rename_formula_sheet_refs(value, renames)),
+                    categories_ref: series
+                        .categories_ref
+                        .as_deref()
+                        .map(|value| rename_formula_sheet_refs(value, renames)),
                     values_ref,
                 })
             })
@@ -63,15 +76,17 @@ fn series_for(chart: &ChartConfig, worksheets: &[Worksheet], sheet_index: usize)
             return specs;
         }
     }
+    let data_range = rename_formula_sheet_refs(&chart.data_range, renames);
+    let label_range_text = rename_formula_sheet_refs(&chart.label_range, renames);
     let label_range = {
-        let trimmed = chart.label_range.trim();
+        let trimmed = label_range_text.trim();
         if trimmed.is_empty() {
             None
         } else {
             Some(trimmed)
         }
     };
-    let resolved = resolve_chart_data(&chart.data_range, label_range, sheet_index, worksheets);
+    let resolved = resolve_chart_data(&data_range, label_range, sheet_index, worksheets);
     resolved
         .series
         .into_iter()
@@ -85,9 +100,13 @@ fn series_for(chart: &ChartConfig, worksheets: &[Worksheet], sheet_index: usize)
                 .filter(|label| !label.trim().is_empty());
             Some(SeriesXml {
                 name: series.name.or(fallback_name),
-                name_ref: series.name_ref,
-                categories_ref: series.categories_ref,
-                values_ref,
+                name_ref: series
+                    .name_ref
+                    .map(|value| rename_formula_sheet_refs(&value, renames)),
+                categories_ref: series
+                    .categories_ref
+                    .map(|value| rename_formula_sheet_refs(&value, renames)),
+                values_ref: rename_formula_sheet_refs(&values_ref, renames),
             })
         })
         .collect()
@@ -157,8 +176,9 @@ pub(super) fn chart_xml(
     worksheets: &[Worksheet],
     sheet_index: usize,
     original: Option<&str>,
+    renames: &[(String, String)],
 ) -> String {
-    let series = series_for(chart, worksheets, sheet_index);
+    let series = series_for(chart, worksheets, sheet_index, renames);
     let series_body = series_xml(&series);
     let tag = chart_type_tag(&chart.chart_type);
     let plot = match tag {
@@ -249,13 +269,14 @@ pub(super) fn matches_model(
     chart: &ChartConfig,
     worksheets: &[Worksheet],
     sheet_index: usize,
+    renames: &[(String, String)],
 ) -> bool {
     let tag = chart_type_tag(&chart.chart_type);
     let has_type = xml.contains(&format!("<c:{tag}")) || xml.contains(&format!("<{tag}"));
     if !has_type {
         return false;
     }
-    let series = series_for(chart, worksheets, sheet_index);
+    let series = series_for(chart, worksheets, sheet_index, renames);
     let count = xml.matches("<c:ser").count().max(xml.matches("<ser").count());
     if count != series.len() {
         return false;

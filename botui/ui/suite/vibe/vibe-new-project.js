@@ -18,7 +18,7 @@
     };
 
     var state = {
-        kind: 0, tier: 0, source: 0, name: "", desc: "", cloneUrl: "", creating: false,
+        kind: 0, tier: 0, source: 0, name: "", desc: "", cloneUrl: "", publishRoot: "", shallowClone: false, creating: false,
         framework: "", frameworks: {}, frameworkNotice: ""
     };
 
@@ -114,7 +114,11 @@
             : "GitHub repository URL";
         return '<label class="vibe-np-label" for="vnpCloneUrl">' + esc(label) + '</label>' +
             '<input type="url" id="vnpCloneUrl" class="vibe-np-input" placeholder="https://github.com/owner/repo.git"' +
-            ' value="' + esc(state.cloneUrl || "") + '">';
+            ' value="' + esc(state.cloneUrl || "") + '">' +
+            '<label class="vibe-np-hint" for="vnpShallow" style="display:flex;align-items:center;gap:6px;cursor:pointer;">' +
+            '<input type="checkbox" id="vnpShallow"' + (state.shallowClone ? " checked" : "") + '> ' +
+            esc(npText("vibe-np-shallow-label", "Shallow clone (depth 1 — faster for large repositories)")) +
+            "</label>";
     }
 
     function focusRestore(selector, scrollY) {
@@ -157,6 +161,9 @@
             '<label class="vibe-np-label">Source control</label>' +
             '<div class="vibe-np-opts">' + sourceHtml() + "</div>" +
             cloneUrlHtml() +
+            '<label class="vibe-np-label" for="vnpPublishRoot">' + esc(npText("vibe-publish-root-label", "Publish directory")) + "</label>" +
+            '<input type="text" id="vnpPublishRoot" class="vibe-np-input" placeholder="' + esc(npText("vibe-publish-root-placeholder", "e.g. site")) + '" value="' + esc(state.publishRoot || "") + '">' +
+            '<div class="vibe-np-hint">' + esc(npText("vibe-publish-root-hint", "Folder that contains index.html (or app.py). Leave empty to publish from the repository root.")) + "</div>" +
             '<label class="vibe-np-label">Env tier</label>' +
             '<div class="vibe-np-opts">' + optionHtml(TIERS, "tier") + "</div>" +
             (FRAMEWORKS[kind.id] ?
@@ -223,6 +230,18 @@
         if (cloneUrlInput) {
             cloneUrlInput.addEventListener("input", function () {
                 state.cloneUrl = this.value;
+            });
+        }
+        var shallowInput = document.getElementById("vnpShallow");
+        if (shallowInput) {
+            shallowInput.addEventListener("change", function () {
+                state.shallowClone = !!this.checked;
+            });
+        }
+        var publishRootInput = document.getElementById("vnpPublishRoot");
+        if (publishRootInput) {
+            publishRootInput.addEventListener("input", function () {
+                state.publishRoot = this.value;
             });
         }
         var nameInput = document.getElementById("vnpName");
@@ -301,6 +320,11 @@
                 return;
             }
         }
+        var publishRootEl = document.getElementById("vnpPublishRoot");
+        var publishRoot = publishRootEl
+            ? publishRootEl.value.trim()
+            : String(state.publishRoot || "").trim();
+        state.publishRoot = publishRoot;
         state.creating = true;
         var createBtn = document.getElementById("vnpCreateBtn");
         if (createBtn) {
@@ -314,9 +338,11 @@
             framework: frameworkListNow.length ? state.framework : null,
             source_control: source.id === "internal" ? "git" : source.id,
             clone_url: cloneUrl || null,
+            shallow_clone: (source.id === "github" || source.id === "import") ? !!state.shallowClone : null,
             description: (state.desc || "").trim() || null,
             payload: {
                 env_tier: tier,
+                publish_root: publishRoot || null,
                 creator: "vibe-new"
             }
         };
@@ -336,8 +362,14 @@
                     createBtn.removeAttribute("aria-busy");
                 }
                 var failure = npText("vibe-np-create-failed-kept", "Não foi possível criar o projeto. Sua descrição foi mantida.");
+                if (data.code === "checkout_failed") {
+                    failure = npText("vibe-np-checkout-failed-kept",
+                        "The project was kept, but its source checkout failed: { $reason }",
+                        { reason: data.error || ("HTTP " + resp.status) });
+                    if (typeof loadVibeProjects === "function") loadVibeProjects();
+                }
                 if (err) {
-                    err.textContent = failure + " " + (data.error || "HTTP " + resp.status);
+                    err.textContent = failure + (data.code === "checkout_failed" ? "" : " " + (data.error || "HTTP " + resp.status));
                     err.focus();
                 }
                 npStatus("CREATE FAILED — " + (data.error || "HTTP " + resp.status), "error");
@@ -362,6 +394,8 @@
             state.name = "";
             state.desc = "";
             state.cloneUrl = "";
+            state.shallowClone = false;
+            state.publishRoot = "";
             state.frameworkNotice = "";
             close();
             npStatus("PROJECT " + canonicalName.toUpperCase() + " CREATED", "running");

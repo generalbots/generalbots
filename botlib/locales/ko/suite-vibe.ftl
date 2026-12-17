@@ -99,6 +99,13 @@ vibe-project-delete-confirm = 프로젝트 '{ $name }'을(를) 삭제할까요? 
 vibe-project-delete-default-confirm = 기본 봇 프로젝트 삭제: { $message }
 vibe-project-delete-failed = 프로젝트를 삭제하지 못했습니다: { $reason }
 vibe-project-deleting = 프로젝트를 삭제하는 중…
+vibe-project-delete-vm-pending = 프로젝트 '{ $name }'이(가) 삭제되지 않았습니다. { $phase } 단계에서 VM 제거를 확인할 수 없습니다. VM 제공자가 사용 가능해지면 다시 시도하세요.
+vibe-project-delete-phase-check = 공급자 확인
+vibe-project-delete-phase-stop = VM 중지
+vibe-project-delete-phase-delete = VM 제거
+vibe-project-delete-phase-confirm = 제거 확인
+vibe-project-delete-phase-record = 정리 기록
+vibe-project-delete-phase-ownership = 소유권 확인
 vibe-unknown-error = 알 수 없음
 
 # semantic i18n key (#2542)
@@ -276,3 +283,16 @@ vibe-dev-vm-stop-invalid = VM 중지 응답이 잘못되었습니다
 vibe-dev-vm-stop-failed = VM 중지에 실패했습니다
 vibe-dev-vm-stop-mismatch = VM 중지 응답이 다른 인스턴스를 가리킵니다
 vibe-dev-vm-stop-unconfirmed = VM 공급자가 인스턴스 중지를 확인하지 않았습니다
+
+# #4518 — 하위 디렉터리에 index.html이 있는 가져온 사이트용 배포 루트.
+vibe-publish-root-label = 배포 디렉터리
+vibe-publish-root-placeholder = 예: site
+vibe-publish-root-hint = index.html(또는 app.py)이 있는 폴더입니다. 비워 두면 저장소 루트에서 배포합니다.
+vibe-publish-root-save = 배포 디렉터리 저장
+vibe-publish-root-saved = 배포 디렉터리를 저장했습니다.
+vibe-publish-root-save-failed = 배포 디렉터리를 저장할 수 없습니다
+vibe-projects-checkout-failed = 체크아웃 실패
+vibe-projects-checkout-error = 체크아웃 오류
+vibe-projects-retry-checkout = 체크아웃 다시 시도
+vibe-np-checkout-failed-kept = 프로젝트는 유지되었지만 소스 체크아웃에 실패했습니다: { $reason }
+vibe-np-shallow-label = 얕은 클론(깊이 1 — 대규모 저장소에 더 빠름)

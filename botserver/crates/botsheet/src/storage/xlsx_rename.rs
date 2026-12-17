@@ -8,7 +8,12 @@
 //! before any entry is committed, so a workbook is never half-renamed.
 
 use super::xlsx_formula::rename_formula_sheet_refs;
-use super::xlsx_xml::{attr_by_local, is_spreadsheet_tag, xml_escape, xml_unescape, XmlScanner};
+use super::xlsx_xml::{
+    attr_by_local, is_spreadsheet_tag, xml_escape, xml_unescape, XmlScanner, XmlTag,
+};
+
+const EXCEL_2006_MAIN_NS: &str = "http://schemas.microsoft.com/office/excel/2006/main";
+const EXCEL_2006_STRICT_NS: &str = "http://purl.oclc.org/ooxml/office/excel/2006/main";
 
 /// Rewrites local sheet references in every reference-bearing part.
 pub fn rename_sheet_references(
@@ -41,13 +46,16 @@ pub fn rename_sheet_references(
 enum PartKind {
     None,
     Worksheet,
+    WorksheetRels,
     Workbook,
     Chart,
     Pivot,
 }
 
 fn part_kind(name: &str) -> PartKind {
-    if name.starts_with("xl/worksheets/") && name.ends_with(".xml") {
+    if name.starts_with("xl/worksheets/_rels/") && name.ends_with(".xml.rels") {
+        PartKind::WorksheetRels
+    } else if name.starts_with("xl/worksheets/") && name.ends_with(".xml") {
         PartKind::Worksheet
     } else if name == "xl/workbook.xml" {
         PartKind::Workbook
@@ -57,6 +65,23 @@ fn part_kind(name: &str) -> PartKind {
         PartKind::Pivot
     } else {
         PartKind::None
+    }
+}
+
+fn is_worksheet_formula_tag(tag: &XmlTag) -> bool {
+    if tag.closing {
+        return false;
+    }
+    match tag.local.as_str() {
+        "formula" => is_spreadsheet_tag(tag, "formula"),
+        "f" => {
+            is_spreadsheet_tag(tag, "f")
+                || matches!(
+                    tag.ns.as_deref(),
+                    Some(EXCEL_2006_MAIN_NS) | Some(EXCEL_2006_STRICT_NS)
+                )
+        }
+        _ => false,
     }
 }
 
@@ -90,29 +115,28 @@ fn rewrite_part(
             continue;
         }
         let target_text = match kind {
-            PartKind::Worksheet => {
-                is_spreadsheet_tag(&tag, "f") || is_spreadsheet_tag(&tag, "formula")
-            }
+            PartKind::Worksheet => is_worksheet_formula_tag(&tag),
             PartKind::Workbook => is_spreadsheet_tag(&tag, "definedName"),
             PartKind::Chart => tag.local == "f",
-            PartKind::Pivot => false,
-            PartKind::None => false,
+            PartKind::WorksheetRels | PartKind::Pivot | PartKind::None => false,
         };
         if target_text && !tag.self_closing {
             open_text.push((tag.local.clone(), tag.end));
         }
         match kind {
-            PartKind::Worksheet if is_spreadsheet_tag(&tag, "hyperlink") => {
+            PartKind::Worksheet if tag.local == "hyperlink" => {
                 rewrite_formula_attr(&tag, "location", renames, &mut edits);
             }
-            PartKind::Worksheet if is_spreadsheet_tag(&tag, "dataValidation") => {
+            PartKind::Worksheet if tag.local == "dataValidation" => {
                 rewrite_formula_attr(&tag, "formula1", renames, &mut edits);
                 rewrite_formula_attr(&tag, "formula2", renames, &mut edits);
+            }
+            PartKind::WorksheetRels if tag.local == "Relationship" => {
+                rewrite_internal_link_rel(&tag, renames, &mut edits);
             }
             PartKind::Pivot if tag.local == "worksheetSource" => {
                 rewrite_plain_sheet_attr(&tag, "sheet", renames, &mut edits);
             }
-            PartKind::Worksheet if is_spreadsheet_tag(&tag, "formula1") => {}
             _ => {}
         }
     }
@@ -131,7 +155,7 @@ fn rewrite_part(
 }
 
 fn rewrite_formula_attr(
-    tag: &super::xlsx_xml::XmlTag,
+    tag: &XmlTag,
     local: &str,
     renames: &[(String, String)],
     edits: &mut Vec<(usize, usize, String)>,
@@ -149,8 +173,115 @@ fn rewrite_formula_attr(
     }
 }
 
+fn rewrite_internal_link_rel(
+    tag: &XmlTag,
+    renames: &[(String, String)],
+    edits: &mut Vec<(usize, usize, String)>,
+) {
+    let is_hyperlink = attr_by_local(tag, "Type")
+        .map(|attr| attr.value.ends_with("/hyperlink"))
+        .unwrap_or(false);
+    let external = attr_by_local(tag, "TargetMode")
+        .map(|attr| attr.value.eq_ignore_ascii_case("External"))
+        .unwrap_or(false);
+    if !is_hyperlink || external {
+        return;
+    }
+    let Some(target) = attr_by_local(tag, "Target") else {
+        return;
+    };
+    let Some(fragment) = target.value.strip_prefix('#') else {
+        return;
+    };
+    let changed = rename_internal_fragment(fragment, renames);
+    if changed != fragment {
+        edits.push((
+            target.value_start,
+            target.value_end,
+            xml_escape(&format!("#{changed}"), true),
+        ));
+    }
+}
+
+fn rename_internal_fragment(fragment: &str, renames: &[(String, String)]) -> String {
+    let direct = rename_formula_sheet_refs(fragment, renames);
+    if direct != fragment || !fragment.contains('%') {
+        return direct;
+    }
+    let Some(decoded) = percent_decode(fragment) else {
+        return direct;
+    };
+    let changed = rename_formula_sheet_refs(&decoded, renames);
+    if changed == decoded {
+        return direct;
+    }
+    percent_encode_fragment(&changed)
+}
+
+fn percent_decode(text: &str) -> Option<String> {
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut index = 0usize;
+    while index < bytes.len() {
+        if bytes[index] == b'%' && index + 2 < bytes.len() {
+            if let (Some(high), Some(low)) = (hex_value(bytes[index + 1]), hex_value(bytes[index + 2]))
+            {
+                out.push((high << 4) | low);
+                index += 3;
+                continue;
+            }
+        }
+        out.push(bytes[index]);
+        index += 1;
+    }
+    String::from_utf8(out).ok()
+}
+
+fn hex_value(byte: u8) -> Option<u8> {
+    match byte {
+        b'0'..=b'9' => Some(byte - b'0'),
+        b'a'..=b'f' => Some(byte - b'a' + 10),
+        b'A'..=b'F' => Some(byte - b'A' + 10),
+        _ => None,
+    }
+}
+
+fn percent_encode_fragment(text: &str) -> String {
+    let mut out = String::with_capacity(text.len() + 8);
+    for byte in text.bytes() {
+        let safe = byte.is_ascii_alphanumeric()
+            || matches!(
+                byte,
+                b'-' | b'_'
+                    | b'.'
+                    | b'~'
+                    | b'\''
+                    | b'!'
+                    | b'$'
+                    | b'&'
+                    | b'('
+                    | b')'
+                    | b'*'
+                    | b'+'
+                    | b','
+                    | b';'
+                    | b'='
+                    | b':'
+                    | b'@'
+                    | b'/'
+                    | b'?'
+            );
+        if safe {
+            out.push(byte as char);
+        } else {
+            out.push_str(&format!("%{byte:02X}"));
+        }
+    }
+    out
+}
+
 fn rewrite_plain_sheet_attr(
-    tag: &super::xlsx_xml::XmlTag,
+    tag: &XmlTag,
     local: &str,
     renames: &[(String, String)],
     edits: &mut Vec<(usize, usize, String)>,

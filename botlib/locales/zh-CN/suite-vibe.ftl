@@ -99,6 +99,13 @@ vibe-project-delete-confirm = 删除项目 '{ $name }'?这将移除其 VM 和工
 vibe-project-delete-default-confirm = 删除默认机器人项目:{ $message }
 vibe-project-delete-failed = 无法删除项目:{ $reason }
 vibe-project-deleting = 正在删除项目…
+vibe-project-delete-vm-pending = 项目“{ $name }”未被删除，因为在 { $phase } 步骤无法确认虚拟机已移除。请在 VM 提供程序可用后重试。
+vibe-project-delete-phase-check = 提供程序检查
+vibe-project-delete-phase-stop = 停止 VM
+vibe-project-delete-phase-delete = 移除 VM
+vibe-project-delete-phase-confirm = 移除确认
+vibe-project-delete-phase-record = 清理记录
+vibe-project-delete-phase-ownership = 所有权检查
 vibe-unknown-error = 未知
 
 # semantic i18n key (#2542)
@@ -271,3 +278,16 @@ vibe-run-status-start-failed = 启动失败
 vibe-run-status-deploying = 正在部署
 vibe-run-deploy-failed = 部署失败
 vibe-run-run-in-progress = 已有运行处于活动状态——请先停止再部署。
+
+# #4518 — 适用于 index.html 位于子目录中的导入站点的发布根目录。
+vibe-publish-root-label = 发布目录
+vibe-publish-root-placeholder = 例如 site
+vibe-publish-root-hint = 包含 index.html（或 app.py）的文件夹。留空则从仓库根目录发布。
+vibe-publish-root-save = 保存发布目录
+vibe-publish-root-saved = 发布目录已保存。
+vibe-publish-root-save-failed = 无法保存发布目录
+vibe-projects-checkout-failed = 检出失败
+vibe-projects-checkout-error = 检出错误
+vibe-projects-retry-checkout = 重试检出
+vibe-np-checkout-failed-kept = 项目已保留，但源仓库检出失败：{ $reason }
+vibe-np-shallow-label = 浅克隆（深度 1 — 更大仓库更快）

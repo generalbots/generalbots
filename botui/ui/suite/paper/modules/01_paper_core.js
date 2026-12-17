@@ -2,6 +2,29 @@
 if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
 
 (function (app) {
+    // #4489 — scope every Paper lookup to the window that owns this script so
+    // a second Paper window or Docs alongside cannot redirect the editor,
+    // toolbar or slash menu of another app.
+    function appScope(el) {
+        return (el && el.closest &&
+            (el.closest('[data-app-id], [data-gb-window-app], [id^="window-body-"], .gb-app'))) || document;
+    }
+
+    const moduleRoot = appScope(document.currentScript);
+
+    function scopedById(id) {
+        if (moduleRoot && moduleRoot !== document && moduleRoot.querySelector) {
+            if (moduleRoot.id === id) return moduleRoot;
+            return moduleRoot.querySelector("#" + id);
+        }
+        return document.getElementById ? document.getElementById(id) : null;
+    }
+
+    function scopedQuery(selector) {
+        if (moduleRoot && moduleRoot.querySelector) return moduleRoot.querySelector(selector);
+        return document.querySelector ? document.querySelector(selector) : null;
+    }
+
     let editor = null;
     let title = null;
     let slashMenu = null;
@@ -9,40 +32,157 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
     let sidebar = null;
     let documentRevision = 0;
 
-    let slashPosition = null;
+    let slashTrigger = null;
+
+    function nodeText(node) {
+        if (!node) return "";
+        if (typeof node.nodeValue === "string") return node.nodeValue;
+        return typeof node.textContent === "string" ? node.textContent : "";
+    }
+
+    function lastTextNode(node) {
+        if (!node) return null;
+        if (node.nodeType === 3) return node;
+        const children = node.childNodes || [];
+        for (let i = children.length - 1; i >= 0; i -= 1) {
+            const found = lastTextNode(children[i]);
+            if (found) return found;
+        }
+        return null;
+    }
+
+    function firstTextNode(node) {
+        if (!node) return null;
+        if (node.nodeType === 3) return node;
+        const children = node.childNodes || [];
+        for (let i = 0; i < children.length; i += 1) {
+            const found = firstTextNode(children[i]);
+            if (found) return found;
+        }
+        return null;
+    }
+
+    function locateTextOffset(root, charOffset) {
+        let remaining = charOffset;
+        let found = null;
+        function walk(node) {
+            if (found || !node) return;
+            if (node.nodeType === 3) {
+                const length = nodeText(node).length;
+                if (remaining <= length) {
+                    found = { node: node, offset: remaining };
+                    return;
+                }
+                remaining -= length;
+                return;
+            }
+            const children = node.childNodes || [];
+            for (let i = 0; i < children.length; i += 1) {
+                walk(children[i]);
+                if (found) return;
+            }
+        }
+        walk(root);
+        return found;
+    }
+
+    function caretTextPosition(range, root) {
+        if (!range || !range.startContainer) return null;
+        const container = range.startContainer;
+        const offset = typeof range.startOffset === "number" ? range.startOffset : 0;
+        if (container.nodeType === 3) {
+            const length = nodeText(container).length;
+            if (offset < 0 || offset > length) return null;
+            return { node: container, offset: offset };
+        }
+        const children = container.childNodes || [];
+        if (offset > 0 && offset <= children.length) {
+            const node = lastTextNode(children[offset - 1]);
+            if (node) return { node: node, offset: nodeText(node).length };
+        }
+        if (offset === 0 && children.length) {
+            const node = firstTextNode(children[0]);
+            if (node) return { node: node, offset: 0 };
+        }
+        // Synthetic ranges use the editor element with a character offset.
+        if (offset > children.length || !children.length) {
+            return locateTextOffset(root || container, offset);
+        }
+        return null;
+    }
+
+    function makeTextRange(node, start, end) {
+        if (typeof document.createRange !== "function") return null;
+        try {
+            const range = document.createRange();
+            range.setStart(node, start);
+            range.setEnd(node, end);
+            return range;
+        } catch (error) {
+            return null;
+        }
+    }
+
+    function setRangeBounds(range, node, start, end) {
+        if (!range || typeof range.setStart !== "function" || typeof range.setEnd !== "function") return false;
+        try {
+            range.setStart(node, start);
+            range.setEnd(node, end);
+            return true;
+        } catch (error) {
+            return false;
+        }
+    }
+
+    function selectionInsideEditor() {
+        const selection = typeof window.getSelection === "function" ? window.getSelection() : null;
+        if (!selection || !selection.rangeCount) return null;
+        const range = selection.getRangeAt(0);
+        if (!range || !range.startContainer || !editor) return null;
+        if (!editor.contains(range.startContainer)) return null;
+        if (range.endContainer && !editor.contains(range.endContainer)) return null;
+        return range;
+    }
 
     function boot() {
-        const editor = document.getElementById("editor-content");
+        const editor = scopedById("editor-content");
         if (!editor) { setTimeout(boot, 100); return; }
         init(editor);
     }
 
     function init(editorArg) {
         editor = editorArg;
-        title = document.getElementById("paper-title");
-        slashMenu = document.getElementById("slash-menu");
-        aiPanel = document.getElementById("ai-panel");
-        sidebar = document.getElementById("paper-sidebar");
+        title = scopedById("paper-title");
+        slashMenu = scopedById("slash-menu");
+        aiPanel = scopedById("ai-panel");
+        sidebar = scopedById("paper-sidebar");
 
         editor.addEventListener("input", function (e) {
             documentRevision += 1;
             updateWordCount();
 
-            const selection = window.getSelection();
-            const range = selection.getRangeAt(0);
-            const text = range.startContainer.textContent || "";
-            const cursorPos = range.startOffset;
-
-            if (text[cursorPos - 1] === "/") {
+            const range = selectionInsideEditor();
+            if (!range) {
+                if (slashMenu && !slashMenu.classList.contains("hidden")) hideSlashMenu();
+                return;
+            }
+            if (slashMenu && !slashMenu.classList.contains("hidden")) {
+                if (slashTrigger) updateSlashFilter(range);
+                else hideSlashMenu();
+                return;
+            }
+            const caret = caretTextPosition(range, editor);
+            if (!caret) return;
+            const value = nodeText(caret.node);
+            if (caret.offset > 0 && value.charAt(caret.offset - 1) === "/") {
+                slashTrigger = {
+                    editor: editor,
+                    node: caret.node,
+                    startOffset: caret.offset - 1,
+                    endOffset: caret.offset,
+                    range: makeTextRange(caret.node, caret.offset - 1, caret.offset),
+                };
                 showSlashMenu(range);
-            } else if (slashMenu && !slashMenu.classList.contains("hidden")) {
-                const slashIndex = text.lastIndexOf("/");
-                if (slashIndex >= 0 && cursorPos > slashIndex) {
-                    const filter = text
-                        .substring(slashIndex + 1, cursorPos)
-                        .toLowerCase();
-                    filterSlashMenu(filter);
-                }
             }
         });
 
@@ -53,7 +193,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
         }
 
         editor.addEventListener("keydown", function (e) {
-            if (!slashMenu.classList.contains("hidden")) {
+            if (slashMenu && !slashMenu.classList.contains("hidden")) {
                 if (e.key === "Escape") {
                     hideSlashMenu();
                     e.preventDefault();
@@ -94,29 +234,34 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
         });
 
         function showSlashMenu(range) {
-            const rect = range.getBoundingClientRect();
-            const editorRect = editor.getBoundingClientRect();
+            if (!slashMenu) return;
+            const rect = typeof range.getBoundingClientRect === "function"
+                ? range.getBoundingClientRect()
+                : { bottom: 0, left: 0 };
+            const editorRect = typeof editor.getBoundingClientRect === "function"
+                ? editor.getBoundingClientRect()
+                : { top: 0, left: 0 };
 
             slashMenu.style.top =
                 rect.bottom - editorRect.top + editor.scrollTop + 8 + "px";
             slashMenu.style.left = rect.left - editorRect.left + "px";
             slashMenu.classList.remove("hidden");
-            slashPosition = range.startOffset;
         }
 
         function hideSlashMenu() {
-            slashMenu.classList.add("hidden");
-            slashPosition = null;
+            if (slashMenu) slashMenu.classList.add("hidden");
+            slashTrigger = null;
         }
 
         function filterSlashMenu(filter) {
+            if (!slashMenu) return;
             const items = slashMenu.querySelectorAll(".slash-item");
             let firstVisible = null;
 
             items.forEach((item) => {
-                const label = item
-                    .querySelector(".slash-label")
-                    .textContent.toLowerCase();
+                const labelEl = item.querySelector(".slash-label");
+                const label = (labelEl ? labelEl.textContent : item.textContent || "")
+                    .toLowerCase();
                 const matches = label.includes(filter);
                 item.style.display = matches ? "flex" : "none";
                 if (matches && !firstVisible) firstVisible = item;
@@ -126,7 +271,39 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
             if (firstVisible) firstVisible.classList.add("selected");
         }
 
+        function updateSlashFilter(range) {
+            const trigger = slashTrigger;
+            if (!trigger || trigger.editor !== editor || !trigger.node ||
+                !editor.contains(trigger.node)) {
+                hideSlashMenu();
+                return;
+            }
+            const caret = caretTextPosition(range, editor);
+            if (!caret || caret.node !== trigger.node) {
+                hideSlashMenu();
+                return;
+            }
+            const value = nodeText(trigger.node);
+            if (trigger.startOffset < 0 || trigger.startOffset >= value.length ||
+                value.charAt(trigger.startOffset) !== "/" ||
+                caret.offset <= trigger.startOffset || caret.offset > value.length) {
+                hideSlashMenu();
+                return;
+            }
+            const filter = value.slice(trigger.startOffset + 1, caret.offset);
+            if (/\s/.test(filter)) {
+                hideSlashMenu();
+                return;
+            }
+            trigger.endOffset = caret.offset;
+            if (!setRangeBounds(trigger.range, trigger.node, trigger.startOffset, caret.offset)) {
+                trigger.range = makeTextRange(trigger.node, trigger.startOffset, caret.offset);
+            }
+            filterSlashMenu(filter.toLowerCase());
+        }
+
         function navigateSlashMenu(direction) {
+            if (!slashMenu) return;
             const items = Array.from(
                 slashMenu.querySelectorAll(".slash-item"),
             ).filter((i) => i.style.display !== "none");
@@ -140,27 +317,64 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
             if (next < 0) next = items.length - 1;
             if (next >= items.length) next = 0;
 
-            items[next]?.classList.add("selected");
-            items[next]?.scrollIntoView({ block: "nearest" });
+            if (items[next]) {
+                items[next].classList.add("selected");
+                if (typeof items[next].scrollIntoView === "function") {
+                    items[next].scrollIntoView({ block: "nearest" });
+                }
+            }
+        }
+
+        function consumeSlashTrigger(trigger) {
+            if (!trigger || trigger.editor !== editor || !trigger.node ||
+                !editor.contains(trigger.node)) return false;
+            const node = trigger.node;
+            const text = nodeText(node);
+            if (trigger.startOffset < 0 || trigger.startOffset >= text.length ||
+                text.charAt(trigger.startOffset) !== "/") return false;
+            let end = typeof trigger.endOffset === "number" ? trigger.endOffset : trigger.startOffset + 1;
+            if (end < trigger.startOffset + 1 || end > text.length) end = trigger.startOffset + 1;
+            const removed = text.slice(trigger.startOffset, end);
+            if (!removed || removed.charAt(0) !== "/") return false;
+
+            let caretRange = trigger.range;
+            let removedByRange = false;
+            if (caretRange && typeof caretRange.deleteContents === "function" &&
+                caretRange.startContainer === node && caretRange.endContainer === node &&
+                caretRange.startOffset === trigger.startOffset && caretRange.endOffset === end) {
+                try {
+                    caretRange.deleteContents();
+                    if (typeof caretRange.collapse === "function") caretRange.collapse(true);
+                    removedByRange = nodeText(node) === text.slice(0, trigger.startOffset) + text.slice(end);
+                } catch (error) {
+                    removedByRange = false;
+                }
+            }
+            if (!removedByRange) {
+                // Touch only this text node; never replace the paragraph or
+                // flatten styled runs around the slash.
+                const nextValue = text.slice(0, trigger.startOffset) + text.slice(end);
+                try { node.nodeValue = nextValue; } catch (error) { return false; }
+                if (nodeText(node) !== nextValue) return false;
+                caretRange = makeTextRange(node, trigger.startOffset, trigger.startOffset);
+            }
+            try {
+                if (typeof editor.focus === "function") editor.focus({ preventScroll: true });
+            } catch (error) { /* focus is best effort */ }
+            const selection = typeof window.getSelection === "function" ? window.getSelection() : null;
+            if (selection && caretRange) {
+                try {
+                    selection.removeAllRanges();
+                    selection.addRange(caretRange);
+                } catch (error) { /* selection restore is best effort */ }
+            }
+            return true;
         }
 
         function executeSlashCommand(cmd) {
+            const trigger = slashTrigger;
             hideSlashMenu();
-
-            const selection = window.getSelection();
-            const range = selection.getRangeAt(0);
-            const text = range.startContainer.textContent;
-            const slashIndex = text.lastIndexOf("/");
-
-            if (slashIndex >= 0) {
-                range.startContainer.textContent =
-                    text.substring(0, slashIndex) +
-                    text.substring(range.startOffset);
-                range.setStart(range.startContainer, slashIndex);
-                range.collapse(true);
-                selection.removeAllRanges();
-                selection.addRange(range);
-            }
+            if (!consumeSlashTrigger(trigger)) return false;
 
             switch (cmd) {
                 case "h1":
@@ -235,7 +449,22 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
         }
 
         function insertImage() {
+            const selection = typeof window.getSelection === "function" ? window.getSelection() : null;
+            const savedRange = selection && selection.rangeCount && typeof selection.getRangeAt(0).cloneRange === "function"
+                ? selection.getRangeAt(0).cloneRange()
+                : null;
+            function restoreDraftCaret() {
+                if (!savedRange || !editor || !editor.contains(savedRange.startContainer)) return;
+                const sel = typeof window.getSelection === "function" ? window.getSelection() : null;
+                if (!sel) return;
+                try {
+                    if (typeof editor.focus === "function") editor.focus({ preventScroll: true });
+                    sel.removeAllRanges();
+                    sel.addRange(savedRange);
+                } catch (error) { /* caret restoration is best effort */ }
+            }
             GBModal.prompt("Image URL", "", "Insert image", function (url) {
+                restoreDraftCaret();
                 if (!url) return;
                 const safe = String(url).replace(/"/g, "&quot;").trim();
                 if (!/^(https?:|data:image\/|\/)/i.test(safe)) {
@@ -247,9 +476,11 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
         }
 
         function openAIPanel(action) {
-            const selectedText = window.getSelection().toString();
-            document.getElementById("selected-text-input").value = selectedText;
-            aiPanel.classList.remove("hidden");
+            const selection = typeof window.getSelection === "function" ? window.getSelection() : null;
+            const selectedText = selection ? selection.toString() : "";
+            const input = scopedById("selected-text-input");
+            if (input) input.value = selectedText;
+            if (aiPanel) aiPanel.classList.remove("hidden");
         }
 
         function updateWordCount() {
@@ -260,19 +491,26 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
                 .filter((w) => w.length > 0).length;
             const chars = text.length;
 
-            const wordEl = document.getElementById("word-count");
-            const charEl = document.getElementById("char-count");
+            const wordEl = scopedById("word-count");
+            const charEl = scopedById("char-count");
 
-            if (window.i18n && window.i18n.loaded) {
-                wordEl.textContent = window.i18n.t("paper-word-count", {
-                    count: words,
-                });
-                charEl.textContent = window.i18n.t("paper-char-count", {
-                    count: chars,
-                });
-            } else {
-                wordEl.textContent = words + " words";
-                charEl.textContent = chars + " characters";
+            if (wordEl) {
+                if (window.i18n && window.i18n.loaded) {
+                    wordEl.textContent = window.i18n.t("paper-word-count", {
+                        count: words,
+                    });
+                } else {
+                    wordEl.textContent = words + " words";
+                }
+            }
+            if (charEl) {
+                if (window.i18n && window.i18n.loaded) {
+                    charEl.textContent = window.i18n.t("paper-char-count", {
+                        count: chars,
+                    });
+                } else {
+                    charEl.textContent = chars + " characters";
+                }
             }
         }
 
@@ -318,7 +556,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
         }
 
         function documentId() {
-            const appRoot = document.getElementById("paper-app");
+            const appRoot = scopedById("paper-app");
             let id = appRoot ? appRoot.getAttribute("data-note-id") : "";
             if (!id) {
                 try {
@@ -359,13 +597,13 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
                 const draft = JSON.parse(raw);
                 if (!draft || typeof draft.content !== "string" ||
                     (!draft.content && !(draft.title && String(draft.title).trim()))) return false;
-                const appRoot = document.getElementById("paper-app");
+                const appRoot = scopedById("paper-app");
                 if (appRoot) appRoot.setAttribute("data-note-id", id);
                 try { localStorage.setItem("gb-paper-active-id", id); } catch (error) { /* storage disabled */ }
                 if (title && draft.title) title.innerText = draft.title;
                 editor.innerHTML = draft.content;
                 editor.dispatchEvent(new Event("input", { bubbles: true }));
-                const status = document.getElementById("save-status");
+                const status = scopedById("save-status");
                 if (status) {
                     status.textContent = paperText("paper-local-restored", "Local draft restored — not yet saved");
                     status.className = "status-item save-status error";
@@ -380,8 +618,8 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
 
         function renderLocalDraftChoices(entries) {
             if (!entries.length) return;
-            const host = document.querySelector(".paper-main") || document.getElementById("paper-app");
-            if (!host || document.getElementById("paper-local-recovery")) return;
+            const host = scopedQuery(".paper-main") || scopedById("paper-app");
+            if (!host || scopedById("paper-local-recovery")) return;
             const panel = document.createElement("div");
             panel.id = "paper-local-recovery";
             panel.className = "paper-local-recovery";
@@ -401,7 +639,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
         }
 
         function restoreLocalDraft() {
-            const current = document.getElementById("paper-app");
+            const current = scopedById("paper-app");
             const explicitId = current && current.getAttribute("data-note-id");
             if (explicitId && restoreLocalDraftById(explicitId)) return true;
             const entries = readLocalDraftIndex().filter(function (entry) {
@@ -415,7 +653,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
         }
 
         function saveDocument() {
-            const status = document.getElementById("save-status");
+            const status = scopedById("save-status");
             if (!status) return;
             const saveRevision = documentRevision;
             const saveId = documentId();

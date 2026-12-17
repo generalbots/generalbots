@@ -57,8 +57,10 @@ pub fn merge_into_original_report(
     super::xlsx_pivots_write::patch_entries(&mut entries, sheet, false)?;
 
     // 5c. Patch intentional chart edits and attach new chart parts (#4214).
+    // Renames are forwarded so the model's retained chart references are
+    // compared/emitted under the new sheet names instead of reverting them.
     #[cfg(feature = "xlsx")]
-    super::xlsx_chart_patch::patch_chart_entries(&mut entries, sheet)?;
+    super::xlsx_chart_patch::patch_chart_entries(&mut entries, sheet, &resolution.renames())?;
 
     // 6. Write the new package: every untouched part is copied as raw
     //    compressed data, so its bytes and metadata survive the save (#3266).

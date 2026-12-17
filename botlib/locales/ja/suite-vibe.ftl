@@ -99,6 +99,13 @@ vibe-project-delete-confirm = プロジェクト '{ $name }' を削除します�
 vibe-project-delete-default-confirm = 既定のボットプロジェクトを削除: { $message }
 vibe-project-delete-failed = プロジェクトを削除できませんでした: { $reason }
 vibe-project-deleting = プロジェクトを削除しています…
+vibe-project-delete-vm-pending = プロジェクト「{ $name }」は削除されませんでした。{ $phase } の手順で VM の削除を確認できませんでした。VM プロバイダーが利用可能になってから再試行してください。
+vibe-project-delete-phase-check = プロバイダー確認
+vibe-project-delete-phase-stop = VM 停止
+vibe-project-delete-phase-delete = VM 削除
+vibe-project-delete-phase-confirm = 削除確認
+vibe-project-delete-phase-record = クリーンアップ記録
+vibe-project-delete-phase-ownership = 所有権確認
 vibe-unknown-error = 不明
 
 # semantic i18n key (#2542)
@@ -271,3 +278,16 @@ vibe-dev-vm-stop-invalid = VM 停止の応答が無効です
 vibe-dev-vm-stop-failed = VM を停止できませんでした
 vibe-dev-vm-stop-mismatch = VM 停止の応答が別のインスタンスを指しています
 vibe-dev-vm-stop-unconfirmed = VM プロバイダーがインスタンスの停止を確認しませんでした
+
+# #4518 — サブディレクトリに index.html があるインポート済みサイト向けの公開ルート。
+vibe-publish-root-label = 公開ディレクトリ
+vibe-publish-root-placeholder = 例: site
+vibe-publish-root-hint = index.html（または app.py）を含むフォルダー。空欄の場合はリポジトリのルートから公開します。
+vibe-publish-root-save = 公開ディレクトリを保存
+vibe-publish-root-saved = 公開ディレクトリを保存しました。
+vibe-publish-root-save-failed = 公開ディレクトリを保存できませんでした
+vibe-projects-checkout-failed = チェックアウトに失敗しました
+vibe-projects-checkout-error = チェックアウトエラー
+vibe-projects-retry-checkout = チェックアウトを再試行
+vibe-np-checkout-failed-kept = プロジェクトは保持されましたが、ソースのチェックアウトに失敗しました: { $reason }
+vibe-np-shallow-label = 浅いクローン（深さ 1 — 大規模リポジトリで高速）

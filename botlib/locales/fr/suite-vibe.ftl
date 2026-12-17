@@ -99,6 +99,13 @@ vibe-project-delete-confirm = Supprimer le projet '{ $name }' ? Cela supprime se
 vibe-project-delete-default-confirm = Supprimer le projet de bot par défaut : { $message }
 vibe-project-delete-failed = Impossible de supprimer le projet : { $reason }
 vibe-project-deleting = Suppression du projet…
+vibe-project-delete-vm-pending = Le projet '{ $name }' n'a pas été supprimé car la suppression de la VM n'a pas pu être confirmée à l'étape { $phase }. Réessayez lorsque le fournisseur de VM sera disponible.
+vibe-project-delete-phase-check = vérification du fournisseur
+vibe-project-delete-phase-stop = arrêt de la VM
+vibe-project-delete-phase-delete = suppression de la VM
+vibe-project-delete-phase-confirm = confirmation de la suppression
+vibe-project-delete-phase-record = journal de nettoyage
+vibe-project-delete-phase-ownership = vérification de propriété
 vibe-unknown-error = inconnu
 
 # semantic i18n key (#2542)
@@ -271,3 +278,16 @@ vibe-run-status-start-failed = ÉCHEC DU DÉMARRAGE
 vibe-run-status-deploying = DÉPLOIEMENT
 vibe-run-deploy-failed = ÉCHEC DU DÉPLOIEMENT
 vibe-run-run-in-progress = Une exécution est déjà active — arrêtez-la avant de déployer.
+
+# #4518 — répertoire de publication pour les sites importés avec index.html dans un sous-répertoire.
+vibe-publish-root-label = Répertoire de publication
+vibe-publish-root-placeholder = ex. site
+vibe-publish-root-hint = Dossier contenant index.html (ou app.py). Laissez vide pour publier depuis la racine du dépôt.
+vibe-publish-root-save = Enregistrer le répertoire de publication
+vibe-publish-root-saved = Répertoire de publication enregistré.
+vibe-publish-root-save-failed = Impossible d'enregistrer le répertoire de publication
+vibe-projects-checkout-failed = Échec du checkout
+vibe-projects-checkout-error = Erreur de checkout
+vibe-projects-retry-checkout = Réessayer le checkout
+vibe-np-checkout-failed-kept = Le projet a été conservé, mais le checkout du dépôt a échoué : { $reason }
+vibe-np-shallow-label = Clone superficiel (profondeur 1 — plus rapide pour les dépôts volumineux)

@@ -99,6 +99,13 @@ vibe-project-delete-confirm = Удалить проект "{ $name }"? Это у
 vibe-project-delete-default-confirm = Удалить проект по умолчанию:{ $message }
 vibe-project-delete-failed = Невозможно удалить проект:{ $reason }
 vibe-project-deleting = Удаление проекта...
+vibe-project-delete-vm-pending = Проект '{ $name }' не удалён: не удалось подтвердить удаление VM на этапе «{ $phase }». Повторите попытку, когда поставщик VM будет доступен.
+vibe-project-delete-phase-check = проверка поставщика
+vibe-project-delete-phase-stop = остановка VM
+vibe-project-delete-phase-delete = удаление VM
+vibe-project-delete-phase-confirm = подтверждение удаления
+vibe-project-delete-phase-record = запись очистки
+vibe-project-delete-phase-ownership = проверка владельца
 vibe-unknown-error = неизвестно
 
 # semantic i18n key (#2542)
@@ -276,3 +283,16 @@ vibe-dev-vm-stop-invalid = Некорректный ответ при остан
 vibe-dev-vm-stop-failed = Не удалось остановить ВМ
 vibe-dev-vm-stop-mismatch = Ответ об остановке ВМ относится к другому экземпляру
 vibe-dev-vm-stop-unconfirmed = Провайдер ВМ не подтвердил остановку экземпляра
+
+# #4518 — каталог публикации для импортированных сайтов с index.html в подкаталоге.
+vibe-publish-root-label = Каталог публикации
+vibe-publish-root-placeholder = напр. site
+vibe-publish-root-hint = Папка с index.html (или app.py). Оставьте пустым, чтобы публиковать из корня репозитория.
+vibe-publish-root-save = Сохранить каталог публикации
+vibe-publish-root-saved = Каталог публикации сохранён.
+vibe-publish-root-save-failed = Не удалось сохранить каталог публикации
+vibe-projects-checkout-failed = Не удалось получить репозиторий
+vibe-projects-checkout-error = Ошибка получения репозитория
+vibe-projects-retry-checkout = Повторить получение репозитория
+vibe-np-checkout-failed-kept = Проект сохранён, но не удалось получить исходный репозиторий: { $reason }
+vibe-np-shallow-label = Поверхностное клонирование (глубина 1 — быстрее для больших репозиториев)

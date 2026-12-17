@@ -149,28 +149,14 @@ pub(crate) fn collect_workspace_files(project: &Project) -> Result<Vec<Value>, S
             continue;
         }
         let walk_dir = match publish_root.as_deref() {
-            Some(root) => {
-                let selected = dir.join(root);
-                let meta = std::fs::symlink_metadata(&selected).map_err(|e| {
-                    format!("publish_root '{root}' not found in workspace '{key}': {e}")
-                })?;
-                if meta.file_type().is_symlink() {
-                    return Err(format!(
-                        "publish_root '{root}' must be a directory, not a symlink"
-                    ));
-                }
-                if !meta.is_dir() {
-                    return Err(format!("publish_root '{root}' is not a directory"));
-                }
-                selected
-            }
+            Some(root) => super::collect::validate_publish_root_dir(&dir, root, &key)?,
             None => dir.clone(),
         };
         let mut out = Vec::new();
         let mut total_bytes = 0u64;
         match walk_workspace(
             &walk_dir,
-            &walk_dir,
+            &dir,
             publish_root.as_deref(),
             &mut out,
             &mut total_bytes,

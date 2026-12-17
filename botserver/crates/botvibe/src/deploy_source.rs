@@ -1,11 +1,12 @@
 //! Reform #1505 — git-revision deploy source for website payloads.
 //!
 //! A deploy must ship **committed state**, not whatever happens to sit in the
-//! agent workspace. For `source_control = "git"` projects the payload is
-//! materialized with `git archive` from the checkout HEAD (the same revision
-//! the deploy pipeline snapshotted into `release/deploy-<ts>`), so PROD is
-//! always byte-identical to the pushed commit and a rollback re-materializes
-//! from history instead of live workspace state.
+//! agent workspace. Git-backed projects (`git`, external `github` clones and
+//! `import`ed checkouts) have the payload materialized with `git archive` from
+//! the checkout HEAD (the same revision the deploy pipeline snapshotted into
+//! `release/deploy-<ts>`), so PROD is always byte-identical to the pushed
+//! commit and a rollback re-materializes from history instead of live
+//! workspace state.
 //!
 //! Native-mode projects (no checkout) keep the legacy workspace walk.
 
@@ -15,6 +16,107 @@ use crate::publish::{
     check_payload_budget, format_payload_diagnostics, site_workspace_budget, BudgetViolation,
     PayloadFile, PayloadFileMeta,
 };
+use serde_json::Value;
+
+/// Source-control modes whose workspace is a real git checkout and therefore
+/// deploys committed state (#1505). `github` clones the caller's repository
+/// and `import` clones then pushes it into internal ALM, but both keep their
+/// original `source_control` value — deploy must treat them like `git` (#4516).
+pub fn is_git_backed(source_control: &str) -> bool {
+    matches!(source_control, "git" | "github" | "import")
+}
+
+/// Key in a project's payload holding the optional publish root directory.
+pub const PUBLISH_ROOT_KEY: &str = "publish_root";
+
+/// Validate an optional publish root: a relative POSIX directory path inside
+/// the workspace/repository (e.g. `site`). An empty value means the repository
+/// root. Absolute paths, traversal segments, backslashes and control bytes are
+/// rejected so stripping can never escape the checkout.
+pub fn validate_publish_root(raw: &str) -> Result<String, String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Ok(String::new());
+    }
+    if trimmed.len() > 255 {
+        return Err("publish_root must be at most 255 characters".to_string());
+    }
+    if trimmed.contains('\0') || trimmed.contains('\\') {
+        return Err("publish_root must be a relative POSIX path".to_string());
+    }
+    if trimmed.starts_with('/') {
+        return Err("publish_root must be a relative path".to_string());
+    }
+    let mut parts = Vec::new();
+    for part in trimmed.split('/') {
+        if part.is_empty() || part == "." || part == ".." {
+            return Err(format!(
+                "publish_root '{raw}' contains an invalid path segment"
+            ));
+        }
+        if part.chars().any(char::is_control) {
+            return Err(format!(
+                "publish_root '{raw}' contains an invalid character"
+            ));
+        }
+        parts.push(part);
+    }
+    Ok(parts.join("/"))
+}
+
+/// Read and validate `payload.publish_root` from a project.
+pub fn project_publish_root(project: &Project) -> Result<Option<String>, String> {
+    let Some(value) = project.payload.get(PUBLISH_ROOT_KEY) else {
+        return Ok(None);
+    };
+    match value {
+        Value::Null => Ok(None),
+        Value::String(raw) => {
+            let normalized = validate_publish_root(raw)?;
+            if normalized.is_empty() {
+                Ok(None)
+            } else {
+                Ok(Some(normalized))
+            }
+        }
+        _ => Err("publish_root must be a relative path string".to_string()),
+    }
+}
+
+/// Strip `publish_root` from a relative payload path. `Ok(None)` means the
+/// path is valid but lies outside the selected root (so it is not shipped).
+/// Invalid paths (absolute, traversal, NUL, backslash or empty components) are
+/// rejected.
+pub fn strip_publish_root(
+    path: &str,
+    publish_root: Option<&str>,
+) -> Result<Option<String>, String> {
+    if path.is_empty()
+        || path.contains('\0')
+        || path.contains('\\')
+        || path.starts_with('/')
+    {
+        return Err(format!("invalid publish path '{path}'"));
+    }
+    for part in path.split('/') {
+        if part.is_empty() || part == "." || part == ".." {
+            return Err(format!("invalid publish path '{path}'"));
+        }
+    }
+    match publish_root {
+        None => Ok(Some(path.to_string())),
+        Some(root) => {
+            if path == root {
+                return Ok(None);
+            }
+            let prefix = format!("{root}/");
+            match path.strip_prefix(&prefix) {
+                Some(rest) if !rest.is_empty() => Ok(Some(rest.to_string())),
+                _ => Ok(None),
+            }
+        }
+    }
+}
 
 /// Run a `git` command inside `cwd`, returning trimmed stdout. Any failure
 /// (binary missing, non-zero exit, timeout) collapses into a descriptive
@@ -28,9 +130,9 @@ fn git_run(cwd: &std::path::Path, args: &[&str]) -> Result<String, String> {
     Ok(out.stdout.trim().to_string())
 }
 
-/// The workspace checkout of `project`, if it is a real git-mode clone.
+/// The workspace checkout of `project`, if it is a real git-backed clone.
 fn git_checkout(project: &Project) -> Result<std::path::PathBuf, String> {
-    if project.source_control != "git" {
+    if !is_git_backed(&project.source_control) {
         return Err(format!("project '{}' is not git-controlled", project.name));
     }
     let safe = crate::vm_lifecycle::VmLifecycle::project_slug(&project.name);
@@ -84,53 +186,84 @@ fn deploy_budget_error(violation: &BudgetViolation, metas: &[PayloadFileMeta]) -
     }
 }
 
-fn read_archive_metadata(path: &std::path::Path) -> Result<Vec<PayloadFileMeta>, String> {
+fn archive_entry_rel<R: std::io::Read>(
+    entry: &tar::Entry<'_, R>,
+    publish_root: Option<&str>,
+    project_name: &str,
+) -> Result<Option<String>, String> {
+    let path = match entry.path() {
+        Ok(path) => path.to_string_lossy().replace('\\', "/"),
+        Err(_) => return Ok(None),
+    };
+    let entry_type = entry.header().entry_type();
+    if let Some(root) = publish_root {
+        let under_root = path == root || path.starts_with(&format!("{root}/"));
+        // A symlink/hardlink at or inside the publish root could escape the
+        // checkout when extracted — reject the deploy instead of shipping it.
+        if under_root && (entry_type.is_symlink() || entry_type.is_hard_link()) {
+            return Err(format!(
+                "publish_root '{root}' contains a symlink entry: {path}"
+            ));
+        }
+    }
+    // git archive output is trusted (no `..`, no absolute paths), but the
+    // guard stays — the payload shape is shared with user-facing staging.
+    let rel = match strip_publish_root(&path, publish_root) {
+        Ok(Some(rel)) => rel,
+        Ok(None) => return Ok(None),
+        Err(e) => {
+            log::warn!("Vibe deploy-source {project_name}: skipping {path}: {e}");
+            return Ok(None);
+        }
+    };
+    if !entry_type.is_file() {
+        return Ok(None);
+    }
+    Ok(Some(rel))
+}
+
+fn read_archive_metadata(
+    path: &std::path::Path,
+    publish_root: Option<&str>,
+    project_name: &str,
+) -> Result<Vec<PayloadFileMeta>, String> {
     let file = std::fs::File::open(path).map_err(|e| format!("open deploy archive: {e}"))?;
     let mut archive = tar::Archive::new(std::io::BufReader::new(file));
     let mut metas = Vec::new();
     for entry in archive.entries().map_err(|e| format!("tar: {e}"))? {
         let entry = entry.map_err(|e| format!("tar entry: {e}"))?;
-        if !entry.header().entry_type().is_file() {
+        let Some(rel) = archive_entry_rel(&entry, publish_root, project_name)? else {
             continue;
-        }
-        let path = match entry.path() {
-            Ok(p) => p.to_string_lossy().replace('\\', "/"),
-            Err(_) => continue,
         };
-        // git archive output is trusted (no `..`, no absolute paths), but the
-        // guard stays — the payload shape is shared with user-facing staging.
-        if path.is_empty() || path.contains("..") {
-            continue;
-        }
         let bytes = entry
             .header()
             .size()
-            .map_err(|e| format!("tar size {path}: {e}"))?;
-        metas.push(PayloadFileMeta { path, bytes });
+            .map_err(|e| format!("tar size {rel}: {e}"))?;
+        metas.push(PayloadFileMeta { path: rel, bytes });
     }
     Ok(metas)
 }
 
-fn read_archive_contents(path: &std::path::Path) -> Result<Vec<PayloadFile>, String> {
+fn read_archive_contents(
+    path: &std::path::Path,
+    publish_root: Option<&str>,
+    project_name: &str,
+) -> Result<Vec<PayloadFile>, String> {
     let file = std::fs::File::open(path).map_err(|e| format!("open deploy archive: {e}"))?;
     let mut archive = tar::Archive::new(std::io::BufReader::new(file));
     let mut out = Vec::new();
     for entry in archive.entries().map_err(|e| format!("tar: {e}"))? {
         let mut entry = entry.map_err(|e| format!("tar entry: {e}"))?;
-        if !entry.header().entry_type().is_file() {
+        let Some(rel) = archive_entry_rel(&entry, publish_root, project_name)? else {
             continue;
-        }
-        let path = match entry.path() {
-            Ok(p) => p.to_string_lossy().replace('\\', "/"),
-            Err(_) => continue,
         };
-        if path.is_empty() || path.contains("..") {
-            continue;
-        }
         let mut content = Vec::new();
         std::io::Read::read_to_end(&mut entry, &mut content)
-            .map_err(|e| format!("read {path}: {e}"))?;
-        out.push(PayloadFile { path, content });
+            .map_err(|e| format!("read {rel}: {e}"))?;
+        out.push(PayloadFile {
+            path: rel,
+            content,
+        });
     }
     Ok(out)
 }
@@ -138,6 +271,8 @@ fn read_archive_contents(path: &std::path::Path) -> Result<Vec<PayloadFile>, Str
 fn materialize_git_archive(
     cwd: &std::path::Path,
     revision: &str,
+    project: &Project,
+    publish_root: Option<&str>,
 ) -> Result<Vec<PayloadFile>, String> {
     let archive_path = std::env::temp_dir().join(format!(
         "vibe-deploy-{}.tar",
@@ -158,7 +293,7 @@ fn materialize_git_archive(
         if out.exit_code != Some(0) {
             return Err(format!("git archive: {}", out.stderr.trim()));
         }
-        let metas = read_archive_metadata(&archive_path)?;
+        let metas = read_archive_metadata(&archive_path, publish_root, &project.name)?;
         if metas.is_empty() {
             return Ok(Vec::new());
         }
@@ -166,7 +301,7 @@ fn materialize_git_archive(
         if let Err(violation) = check_payload_budget(&metas, budget) {
             return Err(deploy_budget_error(&violation, &metas));
         }
-        read_archive_contents(&archive_path)
+        read_archive_contents(&archive_path, publish_root, &project.name)
     })();
     if archive_path.exists() {
         if let Err(e) = std::fs::remove_file(&archive_path) {
@@ -184,11 +319,12 @@ fn materialize_git_archive(
 /// Files come from `git archive`, i.e. the committed tree: uncommitted
 /// workspace edits never leak into a deploy.
 pub fn materialize_files(project: &Project, rev: Option<&str>) -> Result<Vec<PayloadFile>, String> {
-    // Native-mode projects (source_control != "git") keep the legacy
-    // workspace walk — the module contract. Git-mode projects never fall
-    // back here: a pending provisioning or git failure must fail the
-    // deploy rather than ship uncommitted workspace state (#1505).
-    if project.source_control != "git" {
+    let publish_root = project_publish_root(project)?;
+    // Native-mode projects (not git-backed) keep the legacy workspace walk —
+    // the module contract. Git-backed projects (`git`, `github`, `import`)
+    // never fall back here: a pending provisioning or git failure must fail
+    // the deploy rather than ship uncommitted workspace state (#1505/#4516).
+    if !is_git_backed(&project.source_control) {
         return fallback_files(project, "native mode");
     }
     let revision = match deploy_revision(project, rev)? {
@@ -196,8 +332,14 @@ pub fn materialize_files(project: &Project, rev: Option<&str>) -> Result<Vec<Pay
         None => return fallback_files(project, "no commits yet"),
     };
     let cwd = git_checkout(project)?;
-    let files = materialize_git_archive(&cwd, &revision)?;
+    let files = materialize_git_archive(&cwd, &revision, project, publish_root.as_deref())?;
     if files.is_empty() {
+        if let Some(root) = publish_root.as_deref() {
+            return Err(format!(
+                "publish_root '{root}' has no files in revision {}",
+                botlib::text::truncate_at_char_boundary(&revision, 12)
+            ));
+        }
         return fallback_files(project, "empty tree");
     }
     log::info!(

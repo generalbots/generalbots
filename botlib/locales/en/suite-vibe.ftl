@@ -99,6 +99,13 @@ vibe-project-delete-confirm = Delete project '{ $name }'? This removes its VMs a
 vibe-project-delete-default-confirm = Delete default bot project: { $message }
 vibe-project-delete-failed = Could not delete project: { $reason }
 vibe-project-deleting = Deleting project…
+vibe-project-delete-vm-pending = Project '{ $name }' was not deleted because its VM could not be confirmed removed at the { $phase } step. Retry when the VM provider is available.
+vibe-project-delete-phase-check = provider check
+vibe-project-delete-phase-stop = VM stop
+vibe-project-delete-phase-delete = VM removal
+vibe-project-delete-phase-confirm = removal confirmation
+vibe-project-delete-phase-record = cleanup record
+vibe-project-delete-phase-ownership = ownership check
 vibe-unknown-error = unknown
 
 # semantic i18n key (#2542)
@@ -276,3 +283,16 @@ vibe-dev-vm-stop-invalid = Invalid VM stop response
 vibe-dev-vm-stop-failed = VM stop failed
 vibe-dev-vm-stop-mismatch = VM stop response named another instance
 vibe-dev-vm-stop-unconfirmed = The VM provider did not confirm that the instance stopped
+
+# #4518 — publish root for imported sites with index.html in a subdirectory.
+vibe-publish-root-label = Publish directory
+vibe-publish-root-placeholder = e.g. site
+vibe-publish-root-hint = Folder that contains index.html (or app.py). Leave empty to publish from the repository root.
+vibe-publish-root-save = Save publish directory
+vibe-publish-root-saved = Publish directory saved.
+vibe-publish-root-save-failed = Could not save publish directory
+vibe-projects-checkout-failed = Checkout failed
+vibe-projects-checkout-error = Checkout error
+vibe-projects-retry-checkout = Retry checkout
+vibe-np-checkout-failed-kept = The project was kept, but its source checkout failed: { $reason }
+vibe-np-shallow-label = Shallow clone (depth 1 — faster for large repositories)

@@ -24,6 +24,14 @@ function projectInfoHtml(p) {
         ["Updated", p.updated_at ? gbFormatDateTime(new Date(p.updated_at)) : "—"],
     ];
     var limits = p.limits || {};
+    var payload = (p.payload && typeof p.payload === "object" && !Array.isArray(p.payload)) ? p.payload : {};
+    if (payload.checkout_failure && payload.checkout_failure.message) {
+        rows.push([
+            gbT("vibe-projects-checkout-error", "Checkout error"),
+            String(payload.checkout_failure.message)
+        ]);
+    }
+    var publishRoot = payload.publish_root || "";
     return (
         '<div style="padding:14px 16px;font-size: var(--id-text-xs);color:var(--text,var(--id-gray-100));min-width:360px;max-width:520px">' +
         '<div style="font-weight:800;font-size: var(--id-text-xs);margin-bottom:10px;border-bottom:1px solid var(--border,var(--id-ink));padding-bottom:8px"><span style="display:inline-flex;vertical-align:-2px;margin-right:5px" aria-hidden="true"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></span>' +
@@ -57,6 +65,12 @@ function projectInfoHtml(p) {
         '<label>' + gbT("vibe-limit-cost", "Fallback cost per 1M tokens (USD)") + ' <input type="number" min="0" step="0.01" id="vibe-limit-cost" value="' + esc(limits.llm_cost_per_1m_tokens == null ? 0 : limits.llm_cost_per_1m_tokens) + '"></label>' +
         '<button type="button" class="vibe-btn" data-pi-save-limits="' + esc(id) + '">' + gbT("vibe-limits-save", "Save limits") + '</button>' +
         '<span id="vibe-limit-status" role="status" aria-live="polite"></span></div>' +
+        '<div class="vibe-project-limits">' +
+        '<label for="vibe-publish-root">' + gbT("vibe-publish-root-label", "Publish directory") + '</label>' +
+        '<input type="text" id="vibe-publish-root" placeholder="' + esc(gbT("vibe-publish-root-placeholder", "e.g. site")) + '" value="' + esc(publishRoot) + '">' +
+        '<div style="color:var(--text-muted,#999)">' + gbT("vibe-publish-root-hint", "Folder that contains index.html (or app.py). Leave empty to publish from the repository root.") + '</div>' +
+        '<button type="button" class="vibe-btn" data-pi-save-publish-root="' + esc(id) + '">' + gbT("vibe-publish-root-save", "Save publish directory") + '</button>' +
+        '<span id="vibe-publish-root-status" role="status" aria-live="polite"></span></div>' +
         '<div id="vibe-pi-history" style="margin-top:10px">' +
         '<div style="font-weight:800;font-size: var(--id-text-xs);margin-bottom:6px">🗂 Run history</div>' +
         '<div id="vibe-pi-runs" style="max-height:180px;overflow-y:auto;border:1px solid var(--border,var(--id-ink));border-radius:6px">' +
@@ -177,6 +191,26 @@ function renderProjectInfoHost(host, p, closeFn) {
             if (status) status.textContent = gbT("vibe-limits-saved", "Saved");
         }).catch(function (e) { if (status) status.textContent = e.message || gbT("vibe-limits-save-failed", "Save failed"); })
           .finally(function () { saveLimits.disabled = false; });
+    });
+    var savePublishRoot = host.querySelector("[data-pi-save-publish-root]");
+    if (savePublishRoot) savePublishRoot.addEventListener("click", function () {
+        var input = host.querySelector("#vibe-publish-root");
+        var value = input ? String(input.value || "").trim() : "";
+        var status = host.querySelector("#vibe-publish-root-status");
+        savePublishRoot.disabled = true;
+        if (status) status.textContent = "";
+        vibeAuthFetch("/api/vibe/projects/" + encodeURIComponent(p.id || p.project_id), {
+            method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ publish_root: value })
+        }).then(function (r) { return r.json(); }).then(function (data) {
+            if (!data || !data.success) throw new Error((data && data.error) || gbT("vibe-publish-root-save-failed", "Could not save publish directory"));
+            var updated = (data.project && data.project.payload && typeof data.project.payload === "object") ? data.project.payload : {};
+            if (value) updated.publish_root = value;
+            else delete updated.publish_root;
+            p.payload = updated;
+            if (status) status.textContent = gbT("vibe-publish-root-saved", "Publish directory saved.");
+        }).catch(function (e) {
+            if (status) status.textContent = (e && e.message) || gbT("vibe-publish-root-save-failed", "Could not save publish directory");
+        }).finally(function () { savePublishRoot.disabled = false; });
     });
     return true;
 }

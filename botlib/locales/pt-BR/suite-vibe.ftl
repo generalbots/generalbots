@@ -99,6 +99,13 @@ vibe-project-delete-confirm = Excluir o projeto '{ $name }'? Isso remove suas VM
 vibe-project-delete-default-confirm = Excluir o projeto do bot padrão: { $message }
 vibe-project-delete-failed = Não foi possível excluir o projeto: { $reason }
 vibe-project-deleting = Excluindo projeto…
+vibe-project-delete-vm-pending = O projeto '{ $name }' não foi excluído porque não foi possível confirmar a remoção da VM na etapa { $phase }. Tente novamente quando o provedor de VM estiver disponível.
+vibe-project-delete-phase-check = verificação do provedor
+vibe-project-delete-phase-stop = parada da VM
+vibe-project-delete-phase-delete = remoção da VM
+vibe-project-delete-phase-confirm = confirmação da remoção
+vibe-project-delete-phase-record = registro de limpeza
+vibe-project-delete-phase-ownership = verificação de propriedade
 vibe-unknown-error = desconhecido
 
 # semantic i18n key (#2542)
@@ -276,3 +283,16 @@ vibe-dev-vm-stop-invalid = Resposta inválida ao parar a VM
 vibe-dev-vm-stop-failed = Falha ao parar a VM
 vibe-dev-vm-stop-mismatch = A resposta de parada da VM se refere a outra instância
 vibe-dev-vm-stop-unconfirmed = O provedor de VM não confirmou que a instância parou
+
+# #4518 — diretório de publicação para sites importados com index.html em subdiretório.
+vibe-publish-root-label = Diretório de publicação
+vibe-publish-root-placeholder = ex.: site
+vibe-publish-root-hint = Pasta que contém index.html (ou app.py). Deixe vazio para publicar da raiz do repositório.
+vibe-publish-root-save = Salvar diretório de publicação
+vibe-publish-root-saved = Diretório de publicação salvo.
+vibe-publish-root-save-failed = Não foi possível salvar o diretório de publicação
+vibe-projects-checkout-failed = Falha no checkout
+vibe-projects-checkout-error = Erro no checkout
+vibe-projects-retry-checkout = Tentar checkout novamente
+vibe-np-checkout-failed-kept = O projeto foi mantido, mas o checkout do repositório falhou: { $reason }
+vibe-np-shallow-label = Clone raso (profundidade 1 — mais rápido para repositórios grandes)

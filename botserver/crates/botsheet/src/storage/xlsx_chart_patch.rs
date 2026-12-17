@@ -23,6 +23,7 @@ const CHART_CT: &str =
 pub(super) fn patch_chart_entries(
     entries: &mut Vec<(String, Vec<u8>)>,
     sheet: &Spreadsheet,
+    renames: &[(String, String)],
 ) -> Result<bool, String> {
     let has_charts = sheet
         .worksheets
@@ -126,7 +127,8 @@ pub(super) fn patch_chart_entries(
                 .as_ref()
                 .and_then(|path| entry_text(entries, path));
             if let (Some(path), Some(existing)) = (existing_path.as_ref(), existing_xml.as_ref()) {
-                let updated = if matches_model(existing, chart, &sheet.worksheets, sheet_index) {
+                let updated =
+                    if matches_model(existing, chart, &sheet.worksheets, sheet_index, renames) {
                     title_only_patch(existing, &chart.title)
                 } else {
                     Some(chart_xml(
@@ -134,6 +136,7 @@ pub(super) fn patch_chart_entries(
                         &sheet.worksheets,
                         sheet_index,
                         Some(existing),
+                        renames,
                     ))
                 };
                 if let Some(updated) = updated {
@@ -155,7 +158,7 @@ pub(super) fn patch_chart_entries(
             }
             max_chart += 1;
             let path = format!("xl/charts/chart{max_chart}.xml");
-            let xml = chart_xml(chart, &sheet.worksheets, sheet_index, None);
+            let xml = chart_xml(chart, &sheet.worksheets, sheet_index, None, renames);
             upsert_entry(entries, &path, xml.into_bytes());
             let chart_rel_id = max_rel_id(&drawing_rels_xml) + 1;
             drawing_rels_xml = append_xml_child(
