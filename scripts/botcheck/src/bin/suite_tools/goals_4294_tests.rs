@@ -140,7 +140,7 @@ fn goals_ui_has_localized_plan_entry_and_typed_preview() -> Result<(), String> {
         "/api/goals/growth-plan/draft",
         "/api/goals/growth-plan/revenue/query",
         "method: \"PUT\"",
-        "plan_id: currentDraft.draft_id",
+        "plan_id: G.currentDraft.draft_id",
         "sessionStorage",
         "goals-plan-provisional",
         "goals-plan-no-live-records",
