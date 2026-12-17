@@ -183,6 +183,11 @@ pub async fn build(
                 session_id,
             )))
         }
+        crate::core::ai_accounts::FREE => {
+            let provider =
+                crate::llm::free_relay::FreeRelayProvider::new(user_id, resolved.model.clone());
+            Ok(Arc::new(provider) as Arc<dyn botlib::traits::LLMProvider>)
+        }
         crate::core::ai_accounts::CHATGPT_PLAN => {
             let manager = botcoresecrets::SecretsManager::get()
                 .map_err(|error| format!("Secrets are unavailable: {error}"))?;

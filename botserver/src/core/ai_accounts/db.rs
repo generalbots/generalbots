@@ -93,7 +93,11 @@ pub fn mark_linked(
 pub fn is_subscription_provider(provider: &str) -> bool {
     matches!(
         normalize_provider(provider),
-        Some(CLAUDE_CODE) | Some(CHATGPT_PLAN) | Some(CODEX_CLI) | Some(ANTIGRAVITY)
+        Some(CLAUDE_CODE)
+            | Some(CHATGPT_PLAN)
+            | Some(CODEX_CLI)
+            | Some(ANTIGRAVITY)
+            | Some(FREE)
     )
 }
 
@@ -104,6 +108,7 @@ pub fn default_model(provider: &str) -> &'static str {
         Some(CHATGPT_PLAN) => botllm::openai_responses::DEFAULT_MODEL,
         Some(CODEX_CLI) => "codex-default",
         Some(ANTIGRAVITY) => "antigravity-default",
+        Some(FREE) => "auto",
         _ => "",
     }
 }
@@ -197,8 +202,32 @@ pub fn provider_label(provider: &str) -> &'static str {
         CHATGPT_PLAN => "ChatGPT plan",
         CODEX_CLI => "Codex",
         ANTIGRAVITY => "Antigravity",
+        FREE => "Free AI",
         _ => "AI",
     }
+}
+
+/// Persists the model catalog announced by the browser extension's free AI
+/// router. Only metadata is stored; credentials stay in the browser.
+pub fn save_router_catalog(pool: &DbPool, user_id: Uuid, models: &Value) -> Result<(), String> {
+    if user_id.is_nil() {
+        return Err("Anonymous sessions cannot own a free AI router.".to_string());
+    }
+    let value = serde_json::to_string(models).map_err(|error| error.to_string())?;
+    let mut conn = pool.get().map_err(|error| error.to_string())?;
+    diesel::sql_query(
+        "INSERT INTO user_llm_accounts (user_id, provider, metadata, updated_at) \
+         VALUES ($1, $2, jsonb_build_object('router_models', $3::jsonb), NOW()) \
+         ON CONFLICT (user_id, provider) DO UPDATE SET \
+           metadata = user_llm_accounts.metadata || jsonb_build_object('router_models', $3::jsonb), \
+           updated_at = NOW()",
+    )
+    .bind::<DieselUuid, _>(user_id)
+    .bind::<Text, _>(FREE)
+    .bind::<Text, _>(value)
+    .execute(&mut conn)
+    .map_err(|error| error.to_string())?;
+    Ok(())
 }
 
 pub fn list_accounts(pool: &DbPool, user_id: Uuid) -> Vec<Value> {

@@ -16,7 +16,63 @@ use uuid::Uuid;
 
 use botcore::shared::utils::DbPool;
 
-use super::{normalize_provider, provider_label, ANTIGRAVITY, CLAUDE_CODE, CODEX_CLI};
+use super::{normalize_provider, provider_label, ANTIGRAVITY, CLAUDE_CODE, CODEX_CLI, FREE};
+
+/// Default model id for the browser-relayed free AI router.
+pub const FREE_DEFAULT_ID: &str = "auto";
+
+/// The catalog the browser extension announced for this person's free
+/// providers. Always includes `auto` so `default_model("free")` resolves.
+pub fn router_catalog(pool: &DbPool, user_id: Uuid) -> Vec<CliModel> {
+    #[derive(diesel::QueryableByName)]
+    struct Row {
+        #[diesel(sql_type = Nullable<Text>)]
+        models: Option<String>,
+    }
+    let mut out: Vec<CliModel> = Vec::new();
+    if let Ok(mut conn) = pool.get() {
+        let loaded = diesel::sql_query(
+            "SELECT (metadata->'router_models')::text AS models FROM user_llm_accounts \
+             WHERE user_id = $1 AND provider = $2 LIMIT 1",
+        )
+        .bind::<DieselUuid, _>(user_id)
+        .bind::<Text, _>(FREE)
+        .load::<Row>(&mut conn)
+        .unwrap_or_default();
+        if let Some(raw) = loaded.into_iter().next().and_then(|row| row.models) {
+            if let Ok(entries) = serde_json::from_str::<Vec<Value>>(&raw) {
+                for entry in entries {
+                    let Some(id) = entry.get("id").and_then(Value::as_str).map(str::trim) else {
+                        continue;
+                    };
+                    if id.is_empty() || out.iter().any(|model| model.id == id) {
+                        continue;
+                    }
+                    let label = entry
+                        .get("label")
+                        .and_then(Value::as_str)
+                        .map(str::trim)
+                        .filter(|label| !label.is_empty())
+                        .unwrap_or(id);
+                    out.push(CliModel {
+                        id: id.to_string(),
+                        label: label.to_string(),
+                    });
+                }
+            }
+        }
+    }
+    if !out.iter().any(|model| model.id == FREE_DEFAULT_ID) {
+        out.insert(
+            0,
+            CliModel {
+                id: FREE_DEFAULT_ID.to_string(),
+                label: "Auto".to_string(),
+            },
+        );
+    }
+    out
+}
 
 /// The CLI behind a subscription provider; `None` for a provider that does
 /// not run a CLI in the VM.
@@ -58,10 +114,15 @@ fn effective_enabled(stored: Option<Vec<String>>) -> Vec<String> {
 /// Everything a GET paints for one agent: its label, the default id, the
 /// on/total counters and one row per model — one round trip for Settings.
 pub fn snapshot(provider: &str, list: &[CliModel], enabled: &[String]) -> am::Snapshot {
+    let default_id = if normalize_provider(provider) == Some(FREE) {
+        FREE_DEFAULT_ID
+    } else {
+        DEFAULT_ID
+    };
     am::snapshot(
         provider,
         provider_label(provider),
-        DEFAULT_ID,
+        default_id,
         &options(list),
         enabled,
     )
@@ -160,7 +221,12 @@ fn load_enabled(pool: &DbPool, user_id: Uuid, provider: &str) -> Option<Vec<Stri
 
 /// The switches in effect for one person and agent.
 pub fn enabled_for(pool: &DbPool, user_id: Uuid, provider: &str) -> Vec<String> {
-    effective_enabled(load_enabled(pool, user_id, provider))
+    let default_id = if normalize_provider(provider) == Some(FREE) {
+        FREE_DEFAULT_ID
+    } else {
+        DEFAULT_ID
+    };
+    am::effective(load_enabled(pool, user_id, provider), default_id)
 }
 
 /// A PUT: validate against the agent's list, store, and read back so the
@@ -211,7 +277,7 @@ pub fn chat_subscriptions(pool: &DbPool, user_id: Uuid) -> Vec<Value> {
         return Vec::new();
     }
     let vm = vm_name(user_id);
-    CLI_PROVIDERS
+    let mut out: Vec<Value> = CLI_PROVIDERS
         .iter()
         .filter_map(|provider| {
             super::linked_account(pool, user_id, provider)?;
@@ -225,7 +291,18 @@ pub fn chat_subscriptions(pool: &DbPool, user_id: Uuid) -> Vec<Value> {
                 "models": menu_models(&known, &enabled),
             }))
         })
-        .collect()
+        .collect();
+    if super::linked_account(pool, user_id, FREE).is_some() {
+        let known = router_catalog(pool, user_id);
+        let enabled = enabled_for(pool, user_id, FREE);
+        out.push(json!({
+            "provider": FREE,
+            "label": provider_label(FREE),
+            "linked": true,
+            "models": menu_models(&known, &enabled),
+        }));
+    }
+    out
 }
 
 /// The chat turn's model check against a list already in hand: a model the
@@ -249,6 +326,11 @@ pub async fn choose_model(
     provider: &str,
     model: &str,
 ) -> Result<String, am::ChoiceError> {
+    if normalize_provider(provider) == Some(FREE) {
+        let known = router_catalog(pool, user_id);
+        let enabled = enabled_for(pool, user_id, FREE);
+        return choose_listed(FREE, model, &known, &enabled);
+    }
     let Some(cli) = cli_for(provider) else {
         let label = normalize_provider(provider).map_or("AI", provider_label);
         return Err(am::ChoiceError::NoChoice {
@@ -332,6 +414,10 @@ mod tests {
         assert_eq!(parse_choice(" sub:claude-code/opus "), Some(("claude-code", Some("opus"))));
         assert_eq!(parse_choice("sub:codex-cli/gpt-6.2-sol"), Some(("codex-cli", Some("gpt-6.2-sol"))));
         assert_eq!(parse_choice("sub:antigravity/"), Some(("antigravity", None)));
+        assert_eq!(
+            parse_choice("sub:free/nvidia/z-ai/glm-5.3-flash"),
+            Some(("free", Some("nvidia/z-ai/glm-5.3-flash")))
+        );
         assert_eq!(parse_choice("sub:"), None);
         assert_eq!(parse_choice("acct:x/y"), None);
     }

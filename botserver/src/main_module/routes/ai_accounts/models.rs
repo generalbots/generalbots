@@ -16,6 +16,7 @@ use serde::Deserialize;
 use serde_json::json;
 
 use super::shared::{ensure_user, err, err_db, provider_or_error, ApiError};
+use crate::core::ai_accounts;
 use crate::core::ai_accounts::models as m;
 use crate::security::auth_api::types::AuthenticatedUser;
 
@@ -24,11 +25,15 @@ pub struct EnabledModelsBody {
     pub enabled: Vec<String>,
 }
 
-fn cli_or_error(
+async fn models_for(
     locale: &botcore::i18n::Locale,
-    provider: &str,
-) -> Result<(&'static str, botagent::cli_models::Cli), ApiError> {
-    let provider = provider_or_error(locale, provider)?;
+    pool: &botcore::shared::utils::DbPool,
+    provider: &'static str,
+    user_id: uuid::Uuid,
+) -> Result<Vec<botagent::cli_models::CliModel>, ApiError> {
+    if provider == ai_accounts::FREE {
+        return Ok(m::router_catalog(pool, user_id));
+    }
     let cli = m::cli_for(provider).ok_or_else(|| {
         err(
             locale,
@@ -36,7 +41,7 @@ fn cli_or_error(
             "error-ai-account-unknown-provider",
         )
     })?;
-    Ok((provider, cli))
+    Ok(m::resolve_list(user_id, cli).await)
 }
 
 /// GET /api/ai-accounts/:provider/models
@@ -51,8 +56,8 @@ pub async fn list_models(
     Path(provider): Path<String>,
 ) -> Result<Json<Snapshot>, ApiError> {
     let locale = request_locale.locale();
-    let (provider, cli) = cli_or_error(locale, &provider)?;
-    let list = m::resolve_list(user.user_id, cli).await;
+    let provider = provider_or_error(locale, &provider)?;
+    let list = models_for(locale, &state.conn, provider, user.user_id).await?;
     let enabled = m::enabled_for(&state.conn, user.user_id, provider);
     Ok(Json(m::snapshot(provider, &list, &enabled)))
 }
@@ -70,9 +75,9 @@ pub async fn save_models(
     Json(body): Json<EnabledModelsBody>,
 ) -> Result<Json<Snapshot>, ApiError> {
     let locale = request_locale.locale();
-    let (provider, cli) = cli_or_error(locale, &provider)?;
+    let provider = provider_or_error(locale, &provider)?;
     ensure_user(locale, &state, &user)?;
-    let list = m::resolve_list(user.user_id, cli).await;
+    let list = models_for(locale, &state.conn, provider, user.user_id).await?;
     let enabled = m::save_toggles(&state.conn, user.user_id, provider, &body.enabled, &list)
         .map_err(|error| match error {
             ToggleError::UnknownModel(model) => (

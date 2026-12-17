@@ -34,6 +34,7 @@ pub mod feature_routers;
 #[cfg(feature = "goals")]
 pub mod goal_runs;
 pub mod group_budgets;
+pub mod free_router_ws;
 pub mod misc_handlers;
 pub mod notes_routes;
 pub mod org_handlers;

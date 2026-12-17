@@ -1,3 +1,5 @@
+importScripts("free-providers.js", "llm-router.js");
+
 const DEFAULT_CONFIG = {
   serverUrl: "https://api.generalbots.com",
   gbServerUrl: "https://api.pragmatismo.com.br",
@@ -8,6 +10,8 @@ const DEFAULT_CONFIG = {
   whatsappNumber: "",
   authToken: "",
   instanceId: "",
+  llmRouterEnabled: true,
+  llmRouterServerUrl: "",
 };
 
 chrome.runtime.onInstalled.addListener(async (details) => {
@@ -423,3 +427,4 @@ chrome.alarms?.onAlarm.addListener(async (alarm) => {
 });
 
 console.log("General Bots: Background service worker initialized");
+if (globalThis.LLMRouter) globalThis.LLMRouter.init();

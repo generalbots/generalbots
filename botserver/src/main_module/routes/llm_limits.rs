@@ -140,11 +140,12 @@ async fn provider_accounts() -> Vec<AccountRef> {
 /// answer, `headers` with each HTTP response, `none` only when the plan is spent.
 #[cfg(feature = "agent-vm")]
 fn reports(provider: &str) -> &'static str {
-    use crate::core::ai_accounts::{CHATGPT_PLAN, CLAUDE_CODE, CODEX_CLI};
+    use crate::core::ai_accounts::{CHATGPT_PLAN, CLAUDE_CODE, CODEX_CLI, FREE};
     match provider {
         CODEX_CLI => "live",
         CLAUDE_CODE => "turns",
         CHATGPT_PLAN => "headers",
+        FREE => "none",
         _ => "none",
     }
 }
@@ -256,6 +257,7 @@ async fn subscription_engines(
             ai_accounts::ANTIGRAVITY => {
                 no_source("subscription", ai_accounts::ANTIGRAVITY, "Antigravity")
             }
+            ai_accounts::FREE => no_source("subscription", ai_accounts::FREE, "Free AI"),
             _ => continue,
         };
         if let Some((_, vm_name)) = vm.as_ref() {

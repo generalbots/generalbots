@@ -194,7 +194,7 @@ pub(crate) async fn resolve_bot_llm_provider(
     #[cfg(not(feature = "agent-vm"))]
     if matches!(
         llm_provider.trim(),
-        "claude-code" | "chatgpt-plan" | "codex-cli" | "antigravity"
+        "claude-code" | "chatgpt-plan" | "codex-cli" | "antigravity" | "free"
     ) {
         let label = crate::core::ai_accounts::provider_label(&llm_provider);
         botlog::safe_warn!(

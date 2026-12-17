@@ -43,6 +43,8 @@ fn provider_aliases_are_canonicalized() {
     assert_eq!(normalize_provider("codex"), Some("codex-cli"));
     assert_eq!(normalize_provider("codex-cli"), Some("codex-cli"));
     assert_eq!(normalize_provider("antigravity"), Some("antigravity"));
+    assert_eq!(normalize_provider("free"), Some("free"));
+    assert_eq!(normalize_provider("free-router"), Some("free"));
     assert_eq!(normalize_provider("kilo"), None);
 }
 
@@ -84,6 +86,8 @@ fn a_linked_account_wins_and_keeps_the_bot_model() {
 fn default_models_are_provider_specific() {
     assert_eq!(super::default_model("claude"), "claude-sonnet-4-5");
     assert_eq!(super::default_model("chatgpt"), "gpt-5-codex");
+    assert_eq!(super::default_model("free"), "auto");
     assert!(super::is_subscription_provider("claude-code"));
+    assert!(super::is_subscription_provider("free"));
     assert!(!super::is_subscription_provider("openai"));
 }

@@ -13,7 +13,23 @@
   "host_permissions": [
     "https://web.whatsapp.com/*",
     "https://*.pragmatismo.com.br/*",
-    "https://api.generalbots.com/*"
+    "https://api.generalbots.com/*",
+    "https://*.generalbots.org/*",
+    "https://*.generalbots.com/*",
+    "https://*.kiro.dev/*",
+    "https://*.amazonaws.com/*",
+    "https://integrate.api.nvidia.com/*",
+    "https://api.llm7.io/*",
+    "https://www.freeai.com/*",
+    "https://api.free.ai/*",
+    "https://text.pollinations.ai/*",
+    "https://openrouter.ai/*",
+    "https://api.groq.com/*",
+    "https://api.cerebras.ai/*",
+    "https://generativelanguage.googleapis.com/*",
+    "https://api.mistral.ai/*",
+    "http://localhost:8080/*",
+    "http://127.0.0.1:8080/*"
   ],
   "action": {
     "default_popup": "popup.html",

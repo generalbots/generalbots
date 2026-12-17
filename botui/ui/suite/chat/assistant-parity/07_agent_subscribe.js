@@ -179,9 +179,12 @@
     }
     say("");
   }
+  function needsVm(provider) {
+    return String(provider || "") !== "free";
+  }
   function sync() {
     var value = selected();
-    if (isSubscription(value)) lockSwitch(providerOf(value));
+    if (isSubscription(value) && needsVm(providerOf(value))) lockSwitch(providerOf(value));
     else unlockSwitch();
   }
   function agentGroup() {

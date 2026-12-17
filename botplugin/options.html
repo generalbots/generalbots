@@ -117,6 +117,88 @@
                         </button>
                     </div>
                 </div>
+
+                <div class="card" id="llm-router-card">
+                    <h3 class="card-title">
+                        <span class="icon">☁️</span> Free AI Router (botplugin)
+                    </h3>
+                    <p class="form-hint" style="margin-bottom: 14px">
+                        Route GeneralBots chats through this person's free AI accounts and API keys.
+                        Credentials stay in this browser and are sent only to the selected provider.
+                    </p>
+
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">Enable free AI router</div>
+                            <div class="setting-hint">
+                                Keep this extension connected to General Bots as the free AI provider router
+                            </div>
+                        </div>
+                        <label class="switch">
+                            <input type="checkbox" id="llm-router-enabled" checked />
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+
+                    <div class="form-group" style="margin-top: 16px">
+                        <label class="form-label">Router server URL (optional)</label>
+                        <input
+                            type="text"
+                            class="form-input"
+                            id="llm-router-server-url"
+                            placeholder="Uses the General Bots API URL above"
+                        />
+                    </div>
+
+                    <div class="form-group" style="margin-top: 16px">
+                        <label class="form-label">Pair with the General Bots web app</label>
+                        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                            <input
+                                type="text"
+                                class="form-input"
+                                id="llm-router-pairing-code"
+                                placeholder="ABCD-EFGH-1234"
+                                style="max-width:260px"
+                            />
+                            <button type="button" class="btn btn-primary" id="btn-llm-pair">
+                                🔗 Pair extension
+                            </button>
+                        </div>
+                        <p class="form-hint">
+                            In General Bots web → Settings → AI accounts → Free AI, click Connect,
+                            copy the pairing code and enter it here. The extension receives its token
+                            automatically.
+                        </p>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">General Bots session token (manual)</label>
+                        <input
+                            type="password"
+                            class="form-input"
+                            id="llm-router-token"
+                            placeholder="Leave blank to keep the current token"
+                        />
+                        <p class="form-hint">
+                            The signed-in suite/cloud token for the SaaS account that owns this router.
+                        </p>
+                    </div>
+
+                    <div id="llm-router-providers"></div>
+
+                    <div class="btn-group">
+                        <button class="btn btn-primary" id="btn-llm-save">
+                            ☁️ Save free AI providers
+                        </button>
+                        <button class="btn btn-danger" id="btn-llm-clear">
+                            Disconnect all providers
+                        </button>
+                    </div>
+
+                    <div class="form-hint" id="llm-router-status" role="status" aria-live="polite" style="margin-top: 12px">
+                        Checking free AI router…
+                    </div>
+                </div>
             </div>
 
             <!-- AI Settings Tab -->
@@ -434,7 +516,9 @@
             </div>
         </div>
 
+        <script src="free-providers.js"></script>
         <script src="options/01_tabs_settings.js"></script>
         <script src="options/02_actions_boot.js"></script>
+        <script src="options/03_llm_router.js"></script>
     </body>
 </html>
