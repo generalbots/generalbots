@@ -224,17 +224,24 @@ pub struct CreateServiceRequest {
     pub category: Option<String>,
     #[serde(default, alias = "billing_type")]
     pub service_type: Option<String>,
+    #[serde(default, deserialize_with = "service_rules::deserialize_optional_amount")]
     pub hourly_rate: Option<f64>,
+    #[serde(default, deserialize_with = "service_rules::deserialize_optional_amount")]
     pub fixed_price: Option<f64>,
+    #[serde(default, deserialize_with = "service_rules::deserialize_optional_amount")]
     pub price: Option<f64>,
     pub currency: Option<String>,
+    #[serde(default, deserialize_with = "service_rules::deserialize_optional_integer")]
     pub duration_minutes: Option<i32>,
     pub unit: Option<String>,
     pub status: Option<String>,
     pub is_active: Option<bool>,
     pub billing_cycle: Option<String>,
+    #[serde(default, deserialize_with = "service_rules::deserialize_optional_integer")]
     pub trial_days: Option<i32>,
+    #[serde(default, deserialize_with = "service_rules::deserialize_optional_amount")]
     pub min_hours: Option<f64>,
+    #[serde(default, deserialize_with = "service_rules::deserialize_optional_amount")]
     pub max_hours: Option<f64>,
     pub taxable: Option<String>,
 }
@@ -246,17 +253,24 @@ pub struct UpdateServiceRequest {
     pub category: Option<String>,
     #[serde(default, alias = "billing_type")]
     pub service_type: Option<String>,
+    #[serde(default, deserialize_with = "service_rules::deserialize_optional_amount")]
     pub hourly_rate: Option<f64>,
+    #[serde(default, deserialize_with = "service_rules::deserialize_optional_amount")]
     pub fixed_price: Option<f64>,
+    #[serde(default, deserialize_with = "service_rules::deserialize_optional_amount")]
     pub price: Option<f64>,
     pub currency: Option<String>,
+    #[serde(default, deserialize_with = "service_rules::deserialize_optional_integer")]
     pub duration_minutes: Option<i32>,
     pub unit: Option<String>,
     pub is_active: Option<bool>,
     pub status: Option<String>,
     pub billing_cycle: Option<String>,
+    #[serde(default, deserialize_with = "service_rules::deserialize_optional_integer")]
     pub trial_days: Option<i32>,
+    #[serde(default, deserialize_with = "service_rules::deserialize_optional_amount")]
     pub min_hours: Option<f64>,
+    #[serde(default, deserialize_with = "service_rules::deserialize_optional_amount")]
     pub max_hours: Option<f64>,
     pub taxable: Option<String>,
 }
@@ -270,6 +284,7 @@ pub struct CreateCategoryRequest {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct CreatePriceListRequest {
     pub name: String,
     pub description: Option<String>,
@@ -389,6 +404,7 @@ mod bd;
 mod create_product;
 mod update_product;
 mod adjust_stock;
+mod service_handlers;
 mod service_rules;
 mod list_price_lists;
 mod handle_products_items;
@@ -402,6 +418,7 @@ use bd::*;
 pub use create_product::*;
 pub use update_product::update_product;
 pub use adjust_stock::*;
+pub use service_handlers::*;
 pub use list_price_lists::*;
 use handle_products_items::*;
 use handle_products_pricelists::*;

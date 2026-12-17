@@ -55,6 +55,15 @@ fn parse_price_list_validity(
     Ok((from, until))
 }
 
+fn parse_discount_percent(value: Option<f64>) -> Result<f64, ()> {
+    let percent = value.unwrap_or(0.0);
+    if percent.is_finite() && (0.0..=100.0).contains(&percent) {
+        Ok(percent)
+    } else {
+        Err(())
+    }
+}
+
 pub async fn create_price_list(
     State(state): State<Arc<ProductsState>>,
     headers: HeaderMap,
@@ -75,6 +84,8 @@ pub async fn create_price_list(
     let (valid_from, valid_until) =
         parse_price_list_validity(req.valid_from.as_deref(), req.valid_until.as_deref())
             .map_err(|_| api_error(&locale, StatusCode::BAD_REQUEST, "error-invalid-value"))?;
+    let discount_percent = parse_discount_percent(req.discount_percent)
+        .map_err(|_| api_error(&locale, StatusCode::BAD_REQUEST, "error-invalid-value"))?;
 
     let price_list = PriceList {
     id,
@@ -93,7 +104,7 @@ pub async fn create_price_list(
     description: req.description,
     is_default: false,
     customer_group: req.customer_group,
-    discount_percent: bd(req.discount_percent.unwrap_or(0.0)),
+    discount_percent: bd(discount_percent),
 };
 
     diesel::insert_into(price_lists::table)
