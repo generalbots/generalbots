@@ -14,6 +14,7 @@ const DEFAULT_CONFIG = {
   instanceId: "",
   llmRouterEnabled: true,
   llmRouterServerUrl: "",
+  storeOriginals: false,
 };
 
 chrome.runtime.onInstalled.addListener(async (details) => {

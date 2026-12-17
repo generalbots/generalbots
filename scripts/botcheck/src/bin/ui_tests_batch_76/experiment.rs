@@ -312,9 +312,9 @@ pub fn quotas(total: i64, weights: &Weights) -> BTreeMap<String, i64> {
     order.sort_by(|left, right| {
         if (right.1 - left.1).abs() > 1e-9 {
             if right.1 > left.1 {
-                std::cmp::Ordering::Less
-            } else if right.1 < left.1 {
                 std::cmp::Ordering::Greater
+            } else if right.1 < left.1 {
+                std::cmp::Ordering::Less
             } else {
                 std::cmp::Ordering::Equal
             }

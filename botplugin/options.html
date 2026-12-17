@@ -3,7 +3,10 @@
     <head>
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <title>General Bots - Options</title>
+        <title>General Bots</title>
+        <script src="theme-init.js"></script>
+        <link rel="stylesheet" href="identity-tokens.css">
+        <link rel="stylesheet" href="fonts.css">
         <link rel="stylesheet" href="options/01_layout_forms.css">
         <link rel="stylesheet" href="options/02_controls_feedback.css">
     </head>
@@ -12,25 +15,24 @@
             <div class="header">
                 <img src="icons/icon128.png" alt="General Bots" />
                 <div class="header-text">
-                    <h1>General Bots Options</h1>
-                    <p>Configure advanced settings for the extension</p>
+                    <h1>General Bots</h1>
+                    <p>// BROWSER EXTENSION · FREE AI ROUTER &amp; WHATSAPP ASSISTANT</p>
                 </div>
             </div>
 
             <div class="tabs">
-                <button class="tab active" data-tab="connection">
-                    🔗 Connection
+                <button class="tab active" data-tab="connection">Connection
                 </button>
-                <button class="tab" data-tab="ai">🤖 AI Settings</button>
-                <button class="tab" data-tab="privacy">🔒 Privacy</button>
-                <button class="tab" data-tab="advanced">⚙️ Advanced</button>
+                <button class="tab" data-tab="ai">AI Settings</button>
+                <button class="tab" data-tab="privacy">Privacy</button>
+                <button class="tab" data-tab="advanced">Advanced</button>
             </div>
 
             <!-- Connection Tab -->
             <div class="tab-content active" id="connection">
                 <div class="card">
                     <h3 class="card-title">
-                        <span class="icon">🌐</span> Server Configuration
+                        <span class="icon"></span> Server Configuration
                     </h3>
 
                     <div class="form-group">
@@ -83,7 +85,7 @@
 
                 <div class="card">
                     <h3 class="card-title">
-                        <span class="icon">🔐</span> Connection
+                        <span class="icon"></span> Connection
                     </h3>
 
                     <div class="setting-row">
@@ -108,7 +110,7 @@
 
                 <div class="card" id="llm-router-card">
                     <h3 class="card-title">
-                        <span class="icon">☁️</span> Free AI Router (botplugin)
+                        <span class="icon"></span> Free AI Router
                     </h3>
                     <p class="form-hint" style="margin-bottom: 14px">
                         Route GeneralBots chats through this person's free AI accounts and API keys.
@@ -149,7 +151,7 @@
                                 style="max-width:260px"
                             />
                             <button type="button" class="btn btn-primary" id="btn-llm-pair">
-                                🔗 Pair extension
+                                 Pair extension
                             </button>
                         </div>
                         <p class="form-hint">
@@ -176,7 +178,7 @@
 
                     <div class="btn-group">
                         <button class="btn btn-primary" id="btn-llm-save">
-                            ☁️ Save free AI providers
+                             Save free AI providers
                         </button>
                         <button class="btn btn-danger" id="btn-llm-clear">
                             Disconnect all providers
@@ -193,7 +195,7 @@
             <div class="tab-content" id="ai">
                 <div class="card">
                     <h3 class="card-title">
-                        <span class="icon">✨</span> Grammar Correction
+                        <span class="icon"></span> Grammar Correction
                     </h3>
 
                     <div class="setting-row">
@@ -244,11 +246,11 @@
 
                 <div class="card">
                     <h3 class="card-title">
-                        <span class="icon">🤖</span> Auto-Reply Mode
+                        <span class="icon"></span> Auto-Reply Mode
                     </h3>
 
                     <div class="alert alert-warning">
-                        ⚠️ Auto-reply mode requires authentication and should be
+                         Auto-reply mode requires authentication and should be
                         used responsibly.
                     </div>
 
@@ -309,7 +311,7 @@
             <div class="tab-content" id="privacy">
                 <div class="card">
                     <h3 class="card-title">
-                        <span class="icon">👁️</span> Privacy Settings
+                        <span class="icon"></span> Privacy Settings
                     </h3>
 
                     <div class="setting-row">
@@ -357,7 +359,7 @@
 
                 <div class="card">
                     <h3 class="card-title">
-                        <span class="icon">📊</span> Data Management
+                        <span class="icon"></span> Data Management
                     </h3>
 
                     <div class="setting-row">
@@ -373,7 +375,6 @@
                             <input
                                 type="checkbox"
                                 id="store-originals"
-                                checked
                             />
                             <span class="slider"></span>
                         </label>
@@ -391,10 +392,10 @@
 
                     <div class="btn-group">
                         <button class="btn btn-secondary" id="btn-export">
-                            📤 Export Data
+                             Export Data
                         </button>
                         <button class="btn btn-danger" id="btn-clear">
-                            🗑️ Clear All Data
+                             Clear All Data
                         </button>
                     </div>
                 </div>
@@ -404,7 +405,7 @@
             <div class="tab-content" id="advanced">
                 <div class="card">
                     <h3 class="card-title">
-                        <span class="icon">🔧</span> Developer Options
+                        <span class="icon"></span> Developer Options
                     </h3>
 
                     <div class="setting-row">
@@ -454,7 +455,7 @@
 
                 <div class="card">
                     <h3 class="card-title">
-                        <span class="icon">📋</span> Activity Log
+                        <span class="icon"></span> Activity Log
                     </h3>
 
                     <div class="log-viewer" id="log-viewer">
@@ -469,17 +470,17 @@
 
                     <div class="btn-group">
                         <button class="btn btn-secondary" id="btn-copy-logs">
-                            📋 Copy Logs
+                             Copy Logs
                         </button>
                         <button class="btn btn-secondary" id="btn-clear-logs">
-                            🗑️ Clear Logs
+                             Clear Logs
                         </button>
                     </div>
                 </div>
 
                 <div class="card">
                     <h3 class="card-title">
-                        <span class="icon">🔄</span> Reset
+                        <span class="icon"></span> Reset
                     </h3>
 
                     <p style="color: var(--text-secondary); margin-bottom: 16px">
@@ -488,7 +489,7 @@
                     </p>
 
                     <button class="btn btn-danger" id="btn-reset">
-                        🔄 Reset All Settings
+                         Reset All Settings
                     </button>
                 </div>
             </div>
@@ -499,7 +500,7 @@
                     Cancel
                 </button>
                 <button class="btn btn-primary" id="btn-save">
-                    💾 Save All Settings
+                     Save All Settings
                 </button>
             </div>
         </div>

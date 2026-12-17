@@ -1,6 +1,6 @@
-/* ============================================
-   Auto Mode Indicator
-   ============================================ */
+/* General Bots assistant identity — indicators, toasts and responsive rules. */
+
+/* Auto mode indicator. */
 .gb-auto-indicator {
     position: fixed;
     top: 20px;
@@ -8,87 +8,79 @@
     transform: translateX(-50%);
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 8px 16px;
-    background: var(--gb-success);
-    color: white;
-    border-radius: 20px;
-    font-size: 12px;
-    font-weight: 500;
-    box-shadow: var(--gb-shadow);
+    gap: var(--id-space-2);
+    padding: var(--id-space-1) var(--id-space-3);
+    background: var(--id-surface-solid);
+    color: var(--id-success-text);
+    border: 1px solid var(--id-success-soft);
+    border-radius: var(--id-radius-pill);
+    font-family: var(--id-font-mono);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: .03em;
+    text-transform: uppercase;
+    box-shadow: var(--id-shadow-card);
     z-index: 99999;
     animation: gb-pulse 2s infinite;
 }
 
 @keyframes gb-pulse {
-    0%,
-    100% {
-        opacity: 1;
-    }
-    50% {
-        opacity: 0.8;
-    }
+    0%, 100% { opacity: 1; }
+    50% { opacity: .8; }
 }
 
 .gb-auto-dot {
-    width: 8px;
-    height: 8px;
-    background: white;
+    width: 6px;
+    height: 6px;
+    background: var(--id-success);
     border-radius: 50%;
     animation: gb-blink 1s infinite;
 }
 
 @keyframes gb-blink {
-    0%,
-    100% {
-        opacity: 1;
-    }
-    50% {
-        opacity: 0.3;
-    }
+    0%, 100% { opacity: 1; }
+    50% { opacity: .3; }
 }
 
-/* ============================================
-   Contact Controls
-   ============================================ */
+/* Contact controls. */
 .gb-contact-controls {
     display: flex;
     align-items: center;
     margin-left: auto;
-    padding-right: 16px;
+    padding-right: var(--id-space-4);
 }
 
 .gb-contact-btn {
     display: flex;
     align-items: center;
-    gap: 6px;
-    padding: 6px 12px;
-    background: rgba(255, 255, 255, 0.1);
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    border-radius: 20px;
-    color: rgba(255, 255, 255, 0.8);
-    font-size: 12px;
+    gap: var(--id-space-1);
+    padding: var(--id-space-1) var(--id-space-3);
+    background: var(--id-surface-solid);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-pill);
+    color: var(--id-text);
+    font-family: var(--id-font-sans);
+    font-size: var(--id-text-sm);
     cursor: pointer;
-    transition: var(--gb-transition);
+    transition: background var(--id-dur-fast) var(--id-ease), border-color var(--id-dur-fast) var(--id-ease);
 }
 
 .gb-contact-btn:hover {
-    background: rgba(255, 255, 255, 0.2);
+    background: var(--id-fill);
+    color: var(--id-ink);
 }
 
 .gb-contact-btn.active {
-    background: var(--gb-success);
-    border-color: var(--gb-success);
-    color: white;
+    background: var(--id-accent-soft);
+    border-color: var(--id-accent);
+    color: var(--id-accent-text);
 }
 
 .gb-contact-btn .gb-icon {
-    font-size: 14px;
+    font-size: var(--id-text-sm);
 }
 
-/* ============================================
-   Processing Indicator
-   ============================================ */
+/* Processing indicator. */
 .gb-processing-indicator {
     position: absolute;
     bottom: 100%;
@@ -97,43 +89,46 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 10px;
-    padding: 10px;
-    background: var(--gb-bg-dark);
-    border-radius: var(--gb-radius) var(--gb-radius) 0 0;
-    color: var(--gb-text-light);
-    font-size: 13px;
+    gap: var(--id-space-2);
+    padding: var(--id-space-2);
+    background: var(--id-surface-solid);
+    border: 1px solid var(--id-line);
+    border-bottom: none;
+    border-radius: var(--id-radius-control) var(--id-radius-control) 0 0;
+    color: var(--id-muted);
+    font-family: var(--id-font-mono);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: .03em;
     z-index: 100;
 }
 
 .gb-spinner {
-    width: 16px;
-    height: 16px;
-    border: 2px solid var(--gb-border);
-    border-top-color: var(--gb-primary);
+    width: 14px;
+    height: 14px;
+    border: 2px solid var(--id-line);
+    border-top-color: var(--id-accent);
     border-radius: 50%;
-    animation: gb-spin 0.8s linear infinite;
+    animation: gb-spin .8s linear infinite;
 }
 
 @keyframes gb-spin {
-    to {
-        transform: rotate(360deg);
-    }
+    to { transform: rotate(360deg); }
 }
 
-/* ============================================
-   Processed Message Indicator
-   ============================================ */
+/* Processed message indicator. */
 .gb-processed-indicator {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: var(--id-space-1);
+    font-family: var(--id-font-mono);
     font-size: 10px;
-    color: var(--gb-success);
-    margin-top: 4px;
-    padding: 2px 6px;
-    background: rgba(34, 197, 94, 0.1);
-    border-radius: 4px;
+    font-weight: 600;
+    color: var(--id-success-text);
+    margin-top: var(--id-space-1);
+    padding: 2px var(--id-space-2);
+    background: var(--id-success-soft);
+    border-radius: var(--id-radius-sm);
 }
 
 .gb-processed-message {
@@ -147,43 +142,44 @@
     top: 0;
     bottom: 0;
     width: 3px;
-    background: var(--gb-success);
+    background: var(--id-success);
     border-radius: 2px;
 }
 
-/* ============================================
-   Monitored Input Indicator
-   ============================================ */
+/* Monitored input marker. */
 .gb-monitored-input {
     position: relative;
 }
 
 .gb-monitored-input::after {
-    content: "✨";
+    content: "//";
     position: absolute;
     right: 8px;
     top: 50%;
     transform: translateY(-50%);
-    font-size: 12px;
-    opacity: 0.5;
+    font-family: var(--id-font-mark);
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--id-accent-text);
+    opacity: .7;
     pointer-events: none;
 }
 
-/* ============================================
-   Tooltip
-   ============================================ */
+/* Tooltip. */
 .gb-tooltip {
     position: absolute;
-    background: var(--gb-bg-dark);
-    color: var(--gb-text-light);
-    padding: 8px 12px;
-    border-radius: var(--gb-radius);
-    font-size: 12px;
+    background: var(--id-surface-solid);
+    color: var(--id-ink);
+    border: 1px solid var(--id-line);
+    padding: var(--id-space-2) var(--id-space-3);
+    border-radius: var(--id-radius-control);
+    font-family: var(--id-font-sans);
+    font-size: var(--id-text-xs);
     white-space: nowrap;
     z-index: 100000;
-    box-shadow: var(--gb-shadow);
+    box-shadow: var(--id-shadow-float);
     pointer-events: none;
-    animation: gb-fade-in 0.2s ease;
+    animation: gb-fade-in var(--id-dur-normal) var(--id-ease);
 }
 
 .gb-tooltip::before {
@@ -194,84 +190,61 @@
     transform: translateX(-50%);
     border-left: 6px solid transparent;
     border-right: 6px solid transparent;
-    border-top: 6px solid var(--gb-bg-dark);
+    border-top: 6px solid var(--id-line);
 }
 
-/* ============================================
-   Notification Toast
-   ============================================ */
+/* Toast. */
 .gb-toast {
     position: fixed;
     bottom: 20px;
     right: 20px;
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 14px 20px;
-    background: var(--gb-bg-dark);
-    border-radius: var(--gb-radius);
-    box-shadow: var(--gb-shadow-lg);
-    color: var(--gb-text-light);
-    font-size: 14px;
+    gap: var(--id-space-3);
+    padding: var(--id-space-3) var(--id-space-4);
+    background: var(--id-surface-solid);
+    border: 1px solid var(--id-line);
+    border-left: 3px solid var(--id-accent);
+    border-radius: var(--id-radius-control);
+    box-shadow: var(--id-shadow-float);
+    color: var(--id-ink);
+    font-family: var(--id-font-sans);
+    font-size: var(--id-text-base);
     z-index: 999999;
-    animation: gb-slide-in 0.3s ease;
-    border-left: 4px solid var(--gb-primary);
+    animation: gb-slide-in var(--id-dur-normal) var(--id-ease);
 }
 
 .gb-toast.success {
-    border-left-color: var(--gb-success);
+    border-left-color: var(--id-success);
 }
 
 .gb-toast.error {
-    border-left-color: var(--gb-error);
+    border-left-color: var(--id-danger);
 }
 
 .gb-toast.warning {
-    border-left-color: var(--gb-warning);
+    border-left-color: var(--id-warn);
 }
 
 @keyframes gb-slide-in {
-    from {
-        transform: translateX(100%);
-        opacity: 0;
-    }
-    to {
-        transform: translateX(0);
-        opacity: 1;
-    }
+    from { transform: translateX(100%); opacity: 0; }
+    to { transform: translateX(0); opacity: 1; }
 }
 
 .gb-toast-close {
     background: none;
     border: none;
-    color: var(--gb-secondary);
+    color: var(--id-muted);
     cursor: pointer;
-    padding: 4px;
+    padding: var(--id-space-1);
     font-size: 18px;
     line-height: 1;
 }
 
 .gb-toast-close:hover {
-    color: var(--gb-text-light);
+    color: var(--id-ink);
 }
 
-/* ============================================
-   Dark Mode Overrides for WhatsApp
-   ============================================ */
-[data-theme="dark"] #gb-control-panel,
-.dark #gb-control-panel {
-    background: #0b141a;
-    border-color: #222d34;
-}
-
-[data-theme="dark"] .gb-panel-body,
-.dark .gb-panel-body {
-    background: #0b141a;
-}
-
-/* ============================================
-   Responsive Design
-   ============================================ */
 @media (max-width: 768px) {
     #gb-control-panel {
         width: 260px;
@@ -285,7 +258,17 @@
     }
 
     .gb-auto-indicator {
-        font-size: 11px;
-        padding: 6px 12px;
+        font-size: 10px;
+        padding: 4px var(--id-space-3);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #gb-control-panel *,
+    .gb-correction-modal *,
+    .gb-toast,
+    .gb-auto-indicator {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
     }
 }

@@ -165,7 +165,7 @@ fn parse_instant(value: &str) -> Option<i64> {
 fn last_sunday_days(year: i64, month: i64) -> i64 {
     let first = days_from_civil(year, month, 1);
     let weekday_first = (first + 4).rem_euclid(7);
-    let offset = (6 - weekday_first).rem_euclid(7);
+    let offset = (7 - weekday_first).rem_euclid(7);
     let next_month = if month == 12 { 1 } else { month + 1 };
     let next_year = if month == 12 { year + 1 } else { year };
     let month_days = days_from_civil(next_year, next_month, 1) - first;

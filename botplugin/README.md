@@ -60,9 +60,9 @@ credentials, and announces the available models to the server.
 
 1. In General Bots web, open **Settings → AI accounts → Free AI** and click **Connect**.
    Copy the pairing code shown there.
-2. In the extension, open **Advanced / Options → Connection → Free AI Router (botplugin)**,
-   paste the pairing code and click **Pair extension**. The extension receives its session
-   token automatically (the manual token field remains as a fallback).
+2. Pair by code from the extension toolbar popup or **Advanced / Options → Connection → Free AI Router (botplugin)**:
+   paste the pairing code shown in the web app and click **Pair by code**. The extension
+   receives its session token automatically (the manual token field remains as a fallback).
 3. Enable the providers you use and fill in their keys/credentials:
    - **Kiro**: paste the token JSON from Kiro CLI (`access_token`, `refresh_token`,
      optional `profile_arn`, or Builder ID `client_id`/`client_secret`; a raw social refresh token also works).

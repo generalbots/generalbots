@@ -270,7 +270,7 @@ impl ThreadUi {
     }
 
     fn message_count(&self) -> usize {
-        self.thread_html.matches("class=\"handoff-message").count()
+        self.thread_html.matches("<div class=\"handoff-message ").count()
     }
 
     fn first_author(&self) -> String {

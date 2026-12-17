@@ -1,0 +1,40 @@
+/* Local identity fonts (offline, no CDN). */
+@font-face {
+    font-family: "Inter";
+    font-style: normal;
+    font-display: swap;
+    font-weight: 100 900;
+    src: url("fonts/inter-latin-wght-normal.woff2") format("woff2");
+}
+
+@font-face {
+    font-family: "Fira Sans";
+    font-style: normal;
+    font-display: swap;
+    font-weight: 400;
+    src: url("fonts/fira-sans-latin-400-normal.woff2") format("woff2");
+}
+
+@font-face {
+    font-family: "Fira Sans";
+    font-style: normal;
+    font-display: swap;
+    font-weight: 500;
+    src: url("fonts/fira-sans-latin-500-normal.woff2") format("woff2");
+}
+
+@font-face {
+    font-family: "Fira Sans";
+    font-style: normal;
+    font-display: swap;
+    font-weight: 600;
+    src: url("fonts/fira-sans-latin-600-normal.woff2") format("woff2");
+}
+
+@font-face {
+    font-family: "Fira Sans";
+    font-style: normal;
+    font-display: swap;
+    font-weight: 700;
+    src: url("fonts/fira-sans-latin-700-normal.woff2") format("woff2");
+}

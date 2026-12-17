@@ -9,6 +9,7 @@ document.addEventListener("DOMContentLoaded", async function () {
     authToken: "",
     instanceId: "",
     llmRouterServerUrl: "",
+    storeOriginals: false,
     authenticated: false,
     stats: {
       messagesProcessed: 0,
@@ -169,7 +170,7 @@ document.addEventListener("DOMContentLoaded", async function () {
             `Paired${response.email ? " as " + response.email : ""}!`,
             "success",
           );
-          checkAuthStatus();
+          setTimeout(checkAuthStatus, 1200);
         } else {
           showNotification(
             (response && response.error) || "Pairing failed",

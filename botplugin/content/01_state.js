@@ -9,6 +9,7 @@
     hideContacts: false,
     autoMode: false,
     grammarCorrection: true,
+    storeOriginals: false,
     authenticated: false,
   };
 

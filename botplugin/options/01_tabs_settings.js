@@ -30,7 +30,7 @@ async function loadSettings() {
         hideContacts: false,
         hideIndicators: false,
         localOnly: false,
-        storeOriginals: true,
+        storeOriginals: false,
         debugMode: false,
         showPanel: true,
         shortcut: "Ctrl+Shift+G",

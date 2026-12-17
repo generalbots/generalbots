@@ -1,0 +1,84 @@
+/* Identity tokens scoped to the injected General Bots surfaces.
+   Values mirror suite/css/identity-tokens.css so WhatsApp's own page is untouched. */
+:where(#gb-control-panel, .gb-correction-modal, .gb-toast, .gb-auto-indicator, .gb-tooltip, .gb-processing-indicator) {
+    --id-accent: #F28C28;
+    --id-accent-hover: #D4751C;
+    --id-accent-text: #B45309;
+    --id-accent-soft: rgb(242 140 40 / .1);
+    --id-on-accent: #2C2C2C;
+    --id-paper: #FFF8F2;
+    --id-ink: #2C2C2C;
+    --id-text: #4B5563;
+    --id-muted: #5F6673;
+    --id-gray-300: #d1d5db;
+    --id-gray-400: #9ca3af;
+    --id-surface-solid: #ffffff;
+    --id-line: rgb(229 231 235 / .8);
+    --id-line-soft: rgb(243 244 246 / .9);
+    --id-fill: rgb(243 244 246 / .8);
+    --id-success: #22c55e;
+    --id-success-text: #16a34a;
+    --id-success-soft: rgb(34 197 94 / .06);
+    --id-danger: #dc2626;
+    --id-danger-text: #b91c1c;
+    --id-danger-soft: rgb(220 38 38 / .06);
+    --id-warn: #d97706;
+    --id-warn-text: #92400e;
+    --id-warn-soft: rgb(234 179 8 / .08);
+    --id-radius-control: .75rem;
+    --id-radius-panel: 1.125rem;
+    --id-radius-sm: max(4px, calc(.75rem - 4px));
+    --id-radius-pill: 999px;
+    --id-shadow-card: 0 1px 2px rgb(0 0 0 / .05);
+    --id-shadow-float: 0 10px 15px -3px rgb(0 0 0 / .04), 0 4px 6px -4px rgb(0 0 0 / .04);
+    --id-font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --id-font-heading: 'Fira Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --id-font-mark: 'Fira Sans', system-ui, sans-serif;
+    --id-font-mono: ui-monospace, 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+    --id-text-xs: 0.75rem;
+    --id-text-sm: 0.75rem;
+    --id-text-base: 0.875rem;
+    --id-text-md: 0.9375rem;
+    --id-text-lg: 1rem;
+    --id-space-1: 4px;
+    --id-space-2: 8px;
+    --id-space-3: 12px;
+    --id-space-4: 16px;
+    --id-dur-fast: 150ms;
+    --id-dur-normal: 200ms;
+    --id-ease: cubic-bezier(.22, 1, .36, 1);
+    --id-focus: 0 0 0 2px var(--id-accent-text);
+    --id-disabled-opacity: .45;
+    --id-overlay-heavy: rgb(0 0 0 / .7);
+    --gb-field: color-mix(in srgb, var(--id-surface-solid) 97%, var(--id-ink));
+}
+
+@media (prefers-color-scheme: dark) {
+    :where(#gb-control-panel, .gb-correction-modal, .gb-toast, .gb-auto-indicator, .gb-tooltip, .gb-processing-indicator) {
+        --id-accent: hsl(30 89% 55%);
+        --id-accent-hover: color-mix(in srgb, hsl(30 89% 55%) 86%, #000);
+        --id-accent-text: hsl(32 96% 72%);
+        --id-accent-soft: color-mix(in srgb, hsl(30 89% 55%) 12%, transparent);
+        --id-on-accent: hsl(0 0% 17%);
+        --id-paper: hsl(34 11% 12%);
+        --id-ink: hsl(240 12% 91%);
+        --id-text: color-mix(in srgb, hsl(240 12% 91%) 82%, hsl(34 11% 12%));
+        --id-muted: hsl(226 11% 56%);
+        --id-gray-300: color-mix(in srgb, hsl(240 12% 91%) 22%, hsl(34 11% 12%));
+        --id-gray-400: color-mix(in srgb, hsl(240 12% 91%) 46%, hsl(34 11% 12%));
+        --id-surface-solid: hsl(240 15% 17%);
+        --id-line: color-mix(in srgb, hsl(240 12% 26%) 90%, transparent);
+        --id-line-soft: color-mix(in srgb, hsl(240 12% 26%) 55%, transparent);
+        --id-fill: color-mix(in srgb, hsl(240 15% 21%) 80%, transparent);
+        --id-success: #4ade80;
+        --id-success-text: #86efac;
+        --id-success-soft: rgb(34 197 94 / .12);
+        --id-danger: #f87171;
+        --id-danger-text: #fca5a5;
+        --id-danger-soft: rgb(220 38 38 / .12);
+        --id-warn: #fbbf24;
+        --id-warn-text: #fde68a;
+        --id-warn-soft: rgb(234 179 8 / .15);
+        --id-overlay-heavy: rgb(0 0 0 / .8);
+    }
+}
