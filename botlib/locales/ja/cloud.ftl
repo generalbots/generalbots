@@ -450,3 +450,4 @@ cloud-home-link-copied = リンクをコピーしました
 cloud-home-copy-failed = コピーに失敗しました
 cloud-home-sign-in-required = サインインしてボットを読み込んでください。
 cloud-home-noscript = ボットを開いて新規作成するには JavaScript を有効にしてください。
+cloud-brand-name = クラウド

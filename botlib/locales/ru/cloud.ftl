@@ -452,3 +452,4 @@ cloud-home-link-copied = Ссылка скопирована
 cloud-home-copy-failed = Ошибка копирования
 cloud-home-sign-in-required = Войдите, чтобы загрузить ваших ботов.
 cloud-home-noscript = Включите JavaScript, чтобы открывать ботов и создавать новых.
+cloud-brand-name = Облако

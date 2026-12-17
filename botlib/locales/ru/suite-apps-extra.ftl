@@ -775,3 +775,5 @@ lists-name-required = Введите название списка.
 
 fraud-reports-unavailable = Создание отчетов недоступно в этой сборке
 fraud-error-refresh-reports = Не удалось обновить отчеты; показан последний загруженный список
+lists-members-load-error = Не удалось загрузить участников.
+lists-no-list-selected = Список не выбран

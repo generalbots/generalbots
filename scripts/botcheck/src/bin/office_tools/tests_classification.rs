@@ -395,7 +395,16 @@ fn test_client_module_is_the_same_policy() -> Result<(), String> {
 
 #[test]
 fn test_rust_fixture_matrix_is_shipped() -> Result<(), String> {
-    let port = read("scripts/botcheck/src/bin/ui-tests-batch-01.rs")?;
+    let port = [
+        "scripts/botcheck/src/bin/ui_tests_batch_01/artifact_classification.rs",
+        "scripts/botcheck/src/bin/ui_tests_batch_01/artifact_classification_test.rs",
+        "scripts/botcheck/src/bin/ui_tests_batch_01/artifact_classification_cases.rs",
+        "scripts/botcheck/src/bin/ui_tests_batch_01/artifact_classification_part2.rs",
+    ]
+    .iter()
+    .map(|path| read(path))
+    .collect::<Result<Vec<_>, _>>()?
+    .join("\n");
     for needle in [
         "an empty metadata object is unclassified",
         "an explicitly shareable document may be reshared",

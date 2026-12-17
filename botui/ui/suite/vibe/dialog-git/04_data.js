@@ -288,7 +288,7 @@
             notifyGit(t("vibe-git-commit-error", "Commit error: {reason}", { reason: err }), "error");
         }).finally(function () {
             if (btn) { btn.textContent = "Commit"; }
-            if (pushBtn) { pushBtn.textContent = "Commit & Push"; }
+            if (pushBtn) { pushBtn.textContent = t("git-commit-push", "Commit & Push"); }
             commitInFlight = false;
             if (M.updateSelectionCount) M.updateSelectionCount();
         });

@@ -450,3 +450,4 @@ cloud-home-link-copied = 链接已复制
 cloud-home-copy-failed = 复制失败
 cloud-home-sign-in-required = 登录以加载您的机器人。
 cloud-home-noscript = 启用 JavaScript 以打开您的机器人并创建新机器人。
+cloud-brand-name = 云端

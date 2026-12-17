@@ -767,3 +767,5 @@ lists-name-required = Geben Sie einen Namen für diese Liste ein.
 
 fraud-reports-unavailable = Die Berichtserstellung ist in diesem Build nicht verfügbar
 fraud-error-refresh-reports = Berichte konnten nicht aktualisiert werden; die zuletzt geladene Liste wird angezeigt
+lists-members-load-error = Mitglieder konnten nicht geladen werden.
+lists-no-list-selected = Keine Liste ausgewählt

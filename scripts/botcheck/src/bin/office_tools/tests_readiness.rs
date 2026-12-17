@@ -796,7 +796,14 @@ fn assert_rust_gap(receipt: Option<&Value>, needle: &str) -> Result<(), String> 
 fn test_valid_ci_receipt_satisfies_runtime_claim() -> Result<(), String> {
     let report = evaluate_rust_receipt(Some(&valid_receipt()))?;
     assert_eq!(status_of(&report), "PASS", "{}", detail_of(&report));
-    assert!(detail_of(&report).contains("verified CI receipt"));
+    let evidence_detail = report["claims"][0]["required"][0]["detail"]
+        .as_str()
+        .unwrap_or("");
+    assert!(
+        evidence_detail.contains("verified CI receipt"),
+        "detail '{}' did not contain 'verified CI receipt'",
+        evidence_detail
+    );
     assert_eq!(
         report["claims"][0]["required"][0]["evidence_state"].as_str(),
         Some("verified_ci")

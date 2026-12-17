@@ -74,7 +74,7 @@
         var secBox = D.el("div", "vibe-card");
         secBox.style.margin = "12px 0 0";
         var secHead = D.el("div", "vibe-dialog-title");
-        secHead.textContent = "🔐 APP SECURITY";
+        secHead.textContent = window.gbT ? window.gbT("vibe-deploy-app-security", "🔐 APP SECURITY") : "🔐 APP SECURITY";
         secHead.style.padding = "10px";
         var secHint = D.el("div");
         secHint.style.cssText = "font-size: var(--id-text-xs);color:var(--text-muted);padding:0 10px 8px;";

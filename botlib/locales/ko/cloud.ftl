@@ -450,3 +450,4 @@ cloud-home-link-copied = 링크 복사됨
 cloud-home-copy-failed = 복사 실패
 cloud-home-sign-in-required = 로그인하여 봇을 불러오세요.
 cloud-home-noscript = 봇을 열고 새 봇을 만들려면 JavaScript를 활성화하세요.
+cloud-brand-name = 클라우드

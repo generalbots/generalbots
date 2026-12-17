@@ -768,3 +768,5 @@ lists-name-required = 请输入此列表的名称。
 
 fraud-reports-unavailable = 此版本无法生成报告
 fraud-error-refresh-reports = 无法刷新报告；正在显示上次加载的列表
+lists-members-load-error = 加载成员时出错。
+lists-no-list-selected = 未选择列表

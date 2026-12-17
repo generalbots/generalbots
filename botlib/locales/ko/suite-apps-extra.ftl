@@ -776,3 +776,5 @@ lists-name-required = 이 목록의 이름을 입력하세요.
 
 fraud-reports-unavailable = 이 빌드에서는 보고서 생성을 사용할 수 없습니다
 fraud-error-refresh-reports = 보고서를 새로 고치지 못했습니다. 마지막으로 불러온 목록을 표시합니다
+lists-members-load-error = 구성원을 불러오지 못했습니다.
+lists-no-list-selected = 선택된 목록이 없습니다

@@ -301,3 +301,4 @@ vibe-projects-checkout-error = チェックアウトエラー
 vibe-projects-retry-checkout = チェックアウトを再試行
 vibe-np-checkout-failed-kept = プロジェクトは保持されましたが、ソースのチェックアウトに失敗しました: { $reason }
 vibe-np-shallow-label = 浅いクローン（深さ 1 — 大規模リポジトリで高速）
+vibe-deploy-app-security = 🔐 アプリのセキュリティ

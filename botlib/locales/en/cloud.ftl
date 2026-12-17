@@ -452,3 +452,4 @@ cloud-home-link-copied = Link copied
 cloud-home-copy-failed = Copy failed
 cloud-home-sign-in-required = Sign in to load your bots.
 cloud-home-noscript = Enable JavaScript to open your bots and create a new one.
+cloud-brand-name = Cloud

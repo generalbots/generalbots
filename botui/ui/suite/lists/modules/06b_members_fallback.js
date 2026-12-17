@@ -69,7 +69,8 @@
       });
     } catch (error) {
       if (membersListId && String(id) !== String(membersListId)) return;
-      content.innerHTML = '<div style="color:var(--id-danger-icon)">Error loading members.</div>';
+      content.innerHTML = '<div style="color:var(--id-danger-icon)">' +
+        esc(t("lists-members-load-error", "Error loading members.")) + "</div>";
     }
   }
 
@@ -94,7 +95,7 @@
     if (!input) return;
     var email = input.value.trim();
     if (!email) return;
-    if (!membersListId) { toast("No list selected", "error"); return; }
+    if (!membersListId) { toast(t("lists-no-list-selected", "No list selected"), "error"); return; }
     try {
       var resp = await fetch("/api/xrm/lists/" + encodeURIComponent(membersListId) + "/members", {
         method: "POST",

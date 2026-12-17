@@ -73,7 +73,7 @@
     return '<div class="cloud-rail-head">' +
       '<a href="/dashboard" class="cloud-rail-brand" aria-label="General Bots Cloud">' +
       '<img src="/cloud/images/logo-square.svg" alt="" width="32" height="32">' +
-      '<span class="cloud-rail-brand-text"><strong>General Bots</strong><small>Cloud</small></span></a>' +
+      '<span class="cloud-rail-brand-text"><strong>General Bots</strong><small>' + t('cloud-brand-name', 'Cloud') + '</small></span></a>' +
       '<button type="button" class="cloud-rail-collapse" aria-controls="mgmt-sidebar" aria-expanded="true">' +
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>' +
       '</button>' +
@@ -86,11 +86,11 @@
   function buildBreadcrumb() {
     var nav = document.createElement('nav');
     nav.className = 'cloud-breadcrumb';
-    nav.setAttribute('aria-label', 'Breadcrumb');
+    nav.setAttribute('aria-label', t('cloud-breadcrumb-label', 'Breadcrumb'));
     nav.setAttribute('data-i18n-aria-label', 'cloud-breadcrumb-label');
     var home = document.createElement('a');
     home.href = '/dashboard';
-    home.textContent = 'Cloud';
+    home.textContent = t('cloud-brand-name', 'Cloud');
     home.setAttribute('data-i18n', 'cloud-portal-title');
     nav.appendChild(home);
     function sep() {

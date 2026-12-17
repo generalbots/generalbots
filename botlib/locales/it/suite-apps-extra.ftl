@@ -775,3 +775,5 @@ lists-name-required = Inserisci un nome per questa lista.
 
 fraud-reports-unavailable = La generazione dei report non è disponibile in questa build
 fraud-error-refresh-reports = Impossibile aggiornare i report; viene mostrato l'ultimo elenco caricato
+lists-members-load-error = Errore nel caricamento dei membri.
+lists-no-list-selected = Nessuna lista selezionata
