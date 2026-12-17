@@ -838,6 +838,7 @@ pub fn resolve_revenue(
                     }
                 }
                 Err((reason, question)) => {
+                    provisional = true;
                     if reason == "mixed_currency_needs_conversion"
                         || reason == "invalid_exchange_rate"
                         || reason.starts_with("unsupported_currency")
@@ -1192,19 +1193,6 @@ pub fn resolve_revenue(
         redact_revenue(&mut redacted);
         return redacted;
     }
-    let gross_or_net = baseline_input
-        .and_then(|b| b.gross_or_net.as_deref())
-        .unwrap_or("net")
-        .to_string();
-    let includes_cancellations = baseline_input
-        .and_then(|b| b.includes_cancellations)
-        .unwrap_or(false);
-    let includes_returns = baseline_input
-        .and_then(|b| b.includes_returns)
-        .unwrap_or(false);
-    let includes_taxes = baseline_input
-        .and_then(|b| b.includes_taxes)
-        .unwrap_or(false);
     RevenueResolution {
         metric: metric.clone(),
         metric_label: metric_label(&metric),

@@ -192,6 +192,12 @@ fn redact_financial_detail(draft: &mut GrowthPlanDraft) {
     }
 }
 
+fn redact_draft_for_role(draft: &mut GrowthPlanDraft, role: &str) {
+    if finance_restricted_for_role(role) {
+        redact_financial_detail(draft);
+    }
+}
+
 fn is_global_role(role: &str) -> bool {
     matches!(
         role.trim().to_ascii_lowercase().as_str(),
@@ -699,7 +705,9 @@ pub async fn update_growth_plan_draft(
             if let Some(detail) = edit.detail_unit.as_deref() {
                 apply_detail_filter(&mut view, detail);
             }
-            redact_draft_for_role(&mut view, &role);
+            if finance_restricted_for_role(&role) {
+                redact_financial_detail(&mut view);
+            }
             return Ok(view);
         }
         if !is_global_role(&role) {
@@ -836,7 +844,9 @@ pub async fn update_growth_plan_draft(
         if let Some(detail) = edit.detail_unit.as_deref() {
             apply_detail_filter(&mut view, detail);
         }
-        redact_draft_for_role(&mut view, &role);
+        if finance_restricted_for_role(&role) {
+            redact_financial_detail(&mut view);
+        }
         Ok(view)
     })
     .await
@@ -1079,28 +1089,24 @@ pub async fn reject_growth_plan_branch(
         if request.expected_revision != draft.revision {
             return Err(GrowthPlanError::conflict("stale_revision", draft_id));
         }
-        for initiative in draft.initiatives.iter_mut() {
-            if initiative.item_key == request.branch_key
-                || initiative.title.eq_ignore_ascii_case(&request.branch_key)
-            {
-                initiative.included = false;
-                initiative.excluded_reason = Some(
-                    request
-                        .reason
-                        .clone()
-                        .unwrap_or_else(|| "rejected_branch".to_string()),
-                );
+        if !super::review::can_edit_plan(&role) {
+            return Err(GrowthPlanError::forbidden("read_only_observer"));
+        }
+        if !is_global_role(&role) {
+            let led = led_unit_ids(&draft, user_id);
+            if !led.is_empty() && !scope_covers_draft(&draft, &led) {
+                return Err(GrowthPlanError::forbidden("outside_department_scope"));
             }
         }
-        draft.contribution_reconciliation = reconcile_contributions(
-            draft
-                .revenue
-                .incremental_delta
-                .as_ref()
-                .map(|delta| delta.amount.as_str()),
-            &draft.contributions,
-            &draft.currency,
+        let rejected_keys = reject_branch(
+            &mut draft,
+            &request.branch_key,
+            request.reason.as_deref(),
         );
+        if rejected_keys.is_empty() {
+            return Err(GrowthPlanError::not_found(draft_id));
+        }
+        draft.revision = draft.revision.saturating_add(1);
         if let Some(existing) = draft.approval.as_mut() {
             existing.valid = false;
             existing.invalidated_reason = Some("branch_rejected".to_string());
@@ -1176,6 +1182,9 @@ pub async fn cancel_growth_plan_draft(
                 return Err(GrowthPlanError::conflict("stale_revision", draft_id));
             }
         }
+        if !super::review::can_edit_plan(&role) {
+            return Err(GrowthPlanError::forbidden("read_only_observer"));
+        }
         draft.status = "cancelled".to_string();
         draft.publication.cancelled = true;
         if let Some(existing) = draft.approval.as_mut() {
@@ -1194,12 +1203,40 @@ pub async fn cancel_growth_plan_draft(
         );
         draft.consent_history.push(consent.clone());
         draft.updated_at = Utc::now();
+        let updated_review = build_review(ReviewSources {
+            draft_id,
+            revision: draft.revision,
+            revenue: &draft.revenue,
+            org_units: &draft.org_units,
+            objectives: &draft.objectives,
+            contributions: &draft.contributions,
+            reconciliation: &draft.contribution_reconciliation,
+            initiatives: &draft.initiatives,
+            work_items: &draft.work_items,
+            assignment: &draft.assignment_preview,
+            notifications: &draft.notifications,
+            approval: draft.approval.as_ref(),
+            consent_history: &draft.consent_history,
+            actor_role: &role,
+            revenue_changed: false,
+            restricted_finance: draft.revenue.finance_detail_restricted,
+        });
+        draft.review = updated_review;
         store::save_consent(
             &mut conn,
             super::activity::ActivityContext::new(org_id, bot_id, branch_id, user_id),
             draft_id,
             &consent,
         )?;
+        if draft.publication.status != "not_started"
+            && !draft.publication.idempotency_key.is_empty()
+        {
+            store::save_publication(
+                &mut conn,
+                super::activity::ActivityContext::new(org_id, bot_id, branch_id, user_id),
+                &draft.publication,
+            )?;
+        }
         store::save_draft(
             &mut conn,
             super::activity::ActivityContext::new(org_id, bot_id, branch_id, user_id),

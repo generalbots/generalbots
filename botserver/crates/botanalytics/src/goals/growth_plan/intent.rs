@@ -4,7 +4,7 @@
 //! parser never invents revenue, departments or employees: what is absent stays
 //! an unresolved input for the draft.
 
-use super::money::{format_percent, parse_percent};
+use super::money::{canonical_metric, format_percent, parse_percent};
 use super::types::*;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -38,6 +38,12 @@ fn first_percent(text: &str) -> Option<String> {
         while start > 0 {
             let previous = chars[start - 1];
             if previous.is_ascii_digit() || matches!(previous, ',' | '.' | '-' | '+') {
+                start -= 1;
+            } else if previous.is_whitespace()
+                && start >= 2
+                && (chars[start - 2].is_ascii_digit()
+                    || matches!(chars[start - 2], ',' | '.' | '-' | '+'))
+            {
                 start -= 1;
             } else {
                 break;
@@ -105,21 +111,74 @@ pub fn extract_scenario(text: &str) -> Option<String> {
     None
 }
 
+fn quarter_marker(lowered: &str) -> Option<u32> {
+    for quarter in 1..=4 {
+        let ordinal = match quarter {
+            1 => ["q1", "1st quarter", "first quarter", "1º trimestre", "primeiro trimestre"],
+            2 => ["q2", "2nd quarter", "second quarter", "2º trimestre", "segundo trimestre"],
+            3 => ["q3", "3rd quarter", "third quarter", "3º trimestre", "terceiro trimestre"],
+            _ => ["q4", "4th quarter", "fourth quarter", "4º trimestre", "quarto trimestre"],
+        };
+        if ordinal.iter().any(|marker| lowered.contains(marker)) {
+            return Some(quarter);
+        }
+    }
+    None
+}
+
 fn extract_period(text: &str, lowered: &str) -> (Option<String>, Option<String>) {
     let year = text
         .split(|character: char| !character.is_ascii_digit())
-        .find(|part| part.len() == 4 && part.starts_with("20"));
-    if lowered.contains("próximo ano") || lowered.contains("proximo ano") || lowered.contains("next year") {
-        let target = year.map(|value| format!("annual-{value}"));
-        return (target.clone(), target);
+        .find(|part| part.len() == 4 && part.starts_with("20"))
+        .and_then(|part| part.parse::<i32>().ok());
+    let next_year = lowered.contains("próximo ano")
+        || lowered.contains("proximo ano")
+        || lowered.contains("next year");
+    if next_year {
+        let target_year = year;
+        let target = target_year.map(|value| format!("annual-{value}"));
+        let comparison = target_year
+            .and_then(|value| value.checked_sub(1))
+            .map(|value| format!("annual-{value}"));
+        return (target, comparison);
+    }
+    if let Some(quarter) = quarter_marker(lowered) {
+        if let Some(year) = year {
+            return (Some(format!("q{quarter}-{year}")), None);
+        }
+        return (None, None);
+    }
+    let first_half = lowered.contains("h1")
+        || lowered.contains("1st half")
+        || lowered.contains("first half")
+        || lowered.contains("1º semestre")
+        || lowered.contains("primeiro semestre");
+    let second_half = lowered.contains("h2")
+        || lowered.contains("2nd half")
+        || lowered.contains("second half")
+        || lowered.contains("2º semestre")
+        || lowered.contains("segundo semestre");
+    if first_half || second_half {
+        if let Some(year) = year {
+            return (
+                Some(format!("{}-{year}", if first_half { "h1" } else { "h2" })),
+                None,
+            );
+        }
+        return (None, None);
+    }
+    if lowered.contains("semestre") || lowered.contains("semester") || lowered.contains("half") {
+        return (None, None);
     }
     if lowered.contains("ano") || lowered.contains("annual") || lowered.contains("full year") {
         let target = year.map(|value| format!("annual-{value}"));
         return (target, None);
     }
     if lowered.contains("trimestre") || lowered.contains("quarter") {
-        let target = year.map(|value| format!("annual-{value}"));
-        return (target, None);
+        return (None, None);
+    }
+    if let Some(year) = year {
+        return (Some(format!("annual-{year}")), None);
     }
     (None, None)
 }
@@ -214,6 +273,23 @@ pub fn interpret_request(
     period_hint: Option<&str>,
 ) -> IntentInterpretation {
     let parsed = classify_prompt(&request.intent);
+    let request_metric = request
+        .revenue
+        .as_ref()
+        .and_then(|revenue| revenue.metric.clone())
+        .filter(|value| !value.trim().is_empty())
+        .or_else(|| {
+            request
+                .baseline
+                .as_ref()
+                .and_then(|baseline| baseline.metric.clone())
+                .filter(|value| !value.trim().is_empty())
+        });
+    let explicit_metric = parsed.metric.clone().or(request_metric);
+    let metric = match explicit_metric.as_deref() {
+        Some(value) => canonical_metric(Some(value)),
+        None => "net_invoiced_revenue".to_string(),
+    };
     let explicit_period = request
         .period
         .as_deref()
@@ -269,7 +345,7 @@ pub fn interpret_request(
             provisional_allowed: true,
         });
     }
-    if parsed.metric.is_none() && matches!(parsed.kind, RequestKind::GrowthPlan) {
+    if explicit_metric.is_none() && matches!(parsed.kind, RequestKind::GrowthPlan) {
         unresolved.push(UnresolvedInput {
             field: "metric".to_string(),
             reason: "metric_ambiguous".to_string(),
@@ -283,10 +359,7 @@ pub fn interpret_request(
     IntentInterpretation {
         kind: parsed.kind.clone(),
         original_intent: request.intent.trim().to_string(),
-        metric: parsed
-            .metric
-            .clone()
-            .unwrap_or_else(|| "net_invoiced_revenue".to_string()),
+        metric,
         relative_change_percent: relative_change,
         comparison_period,
         target_period,
