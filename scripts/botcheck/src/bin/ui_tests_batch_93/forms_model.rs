@@ -1,7 +1,7 @@
 use serde_json::Value;
 use std::collections::BTreeMap;
 
-use super::forms_forms_controls::{self, Control, OptionsInput, PatchValue};
+use super::forms_controls::{self, Control, OptionsInput, PatchValue};
 use super::forms_state::{
     default_state, load_state_value, state_to_json, Banner, FormsState, StatusRegion,
 };

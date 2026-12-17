@@ -15,3 +15,10 @@
 #[cfg(test)]
 #[path = "ui_tests_batch_14/mod.rs"]
 mod batch14;
+
+fn main() {
+    println!(
+        "ui-tests-batch-14 is compiled as #[cfg(test)] tests; \
+         run cargo test --bin ui-tests-batch-14"
+    );
+}
