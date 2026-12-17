@@ -53,7 +53,7 @@
             const node = GBDesignerState.nodes.get(GBDesignerState.selectedNode);
             if (!node) return;
 
-            const newNode = {...node, fields: {...node.fields}};
+            const newNode = cloneDesignerValue(node);
             newNode.id = 'node-' + GBDesignerState.nextNodeId++;
             newNode.x += 40;
             newNode.y += 40;
