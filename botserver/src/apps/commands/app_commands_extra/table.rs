@@ -5,6 +5,7 @@ mod browser_video_and_photos;
 mod docs_and_sheet_crud;
 mod office_create_and_utilities;
 mod office_review_ops;
+mod project_planning_ops;
 mod sheet_slides_and_canvas;
 mod system_store_and_media;
 #[cfg(feature = "consent")]
@@ -38,6 +39,7 @@ pub fn all() -> &'static [AppCommand] {
                 + sheet_slides_and_canvas::SHEET_SLIDES_AND_CANVAS.len()
                 + office_review_ops::OFFICE_REVIEW_OPS.len()
                 + task_deadline_ops::TASK_DEADLINE_OPS.len()
+                + project_planning_ops::PROJECT_PLANNING_OPS.len()
                 + undo.len(),
         );
         v.extend_from_slice(office_create_and_utilities::OFFICE_CREATE_AND_UTILITIES);
@@ -47,6 +49,7 @@ pub fn all() -> &'static [AppCommand] {
         v.extend_from_slice(sheet_slides_and_canvas::SHEET_SLIDES_AND_CANVAS);
         v.extend_from_slice(office_review_ops::OFFICE_REVIEW_OPS);
         v.extend_from_slice(task_deadline_ops::TASK_DEADLINE_OPS);
+        v.extend_from_slice(project_planning_ops::PROJECT_PLANNING_OPS);
         v.extend_from_slice(undo);
         v
     })

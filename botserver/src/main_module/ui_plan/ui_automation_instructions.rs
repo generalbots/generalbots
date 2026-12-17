@@ -84,6 +84,20 @@ fn task_deadline_notes() -> Vec<String> {
     ]
 }
 
+/// #4287 — plain-language Project planning is a typed draft operation, never a
+/// per-task UI click plan or an early success claim. Follow-ups bind the exact
+/// draft/project and questions stay read-only.
+fn project_planning_notes() -> Vec<String> {
+    vec![
+        "For a plain-language Project request (\"Monte um cronograma ...\", \"build a schedule ...\"), call project.planning.draft with one structured brief and typed operation (create_or_update_draft, allocate_roster, level_resources, simulate_earlier or refine_scope) — never emit a click per task and never report the project as created before the draft loads. The response returns the draft id; open Project on it with app://project?draft_id=<id> and tell the user the draft is editable and not yet published."
+            .to_string(),
+        "Extract scope, requested horizon, headcount ceiling, start or finish date, site calendar, optional roster and budget from the brief and show known constraints as editable draft fields. Ask only for missing information that changes the outcome; with no start date offer relative months, and with no roster plan by role and label named assignments unavailable. Use the draft comparison fields for a change to the active project revision."
+            .to_string(),
+        "Distinguish a new draft, a change to the active revision and a read-only question. Bind every follow-up to the exact draft_id and project_id; use project.planning.question (or a read-only question close such as \"quem esta sobrecarregado?\"/\"explain the delay\"/\"compare the revised deadline\") and keep the draft revision unchanged. If automation is disabled, the service is unavailable or the caller has viewer permissions, keep the brief and offer the manual Project form path; do not claim success. Intake must commit no Project rows, assignments or notifications."
+            .to_string(),
+    ]
+}
+
 /// Builds the system-prompt fragment teaching the LLM the `__ui_plan__`
 /// contract. Includes the app catalog so the model only references apps
 /// that actually exist in this build.
@@ -128,6 +142,7 @@ pub fn ui_automation_instructions(client_caps: Option<&serde_json::Value>) -> St
     let (apps, deep_links, seq_hints) = catalog_lines(available);
     let translation_notes = translation_workspace_notes();
     let task_deadline_notes = task_deadline_notes();
+    let project_planning_notes = project_planning_notes();
     format!(
         r##"---
 ## Agentic UI Automation
@@ -237,6 +252,9 @@ plan should navigate the app realistically instead of guessing buttons.
 ### Tasks deadlines, follow-ups and transfers (web and chat)
 {task_deadline_notes}
 
+### Project planning drafts (web and chat)
+{project_planning_notes}
+
 ### Migration import (web only)
 {migration_notes}
 
@@ -247,6 +265,7 @@ plan should navigate the app realistically instead of guessing buttons.
         deep_links = deep_links.join("\n"),
         seq_hints = seq_hints.join("\n"),
         task_deadline_notes = task_deadline_notes.join("\n"),
+        project_planning_notes = project_planning_notes.join("\n"),
         migration_notes = crate::main_module::migration::automation_instructions().join("\n"),
         translation_notes = translation_notes.join("\n"),
     )
