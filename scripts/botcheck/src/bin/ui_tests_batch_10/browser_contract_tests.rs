@@ -1,5 +1,6 @@
 use crate::browser_contract::*;
 use crate::cdp_client::BrowserInfo;
+use crate::cdp_page::OpenOptions;
 use crate::cdp_ws::CdpError;
 use crate::common;
 use serde_json::json;

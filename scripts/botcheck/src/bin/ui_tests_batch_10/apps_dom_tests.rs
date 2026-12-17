@@ -188,9 +188,10 @@ use crate::apps_dom::*;
         let element = make_element("div");
         let calls = Rc::new(RefCell::new(Vec::new()));
         let target = element.clone();
+        let calls_in = calls.clone();
         let boxed: Box<dyn FnMut(&Event)> = Box::new(move |_event: &Event| {
             target.set_attribute("data-clicked", "yes");
-            calls.borrow_mut().push("clicked".to_string());
+            calls_in.borrow_mut().push("clicked".to_string());
         });
         let handler: Listener = Rc::new(RefCell::new(boxed));
         element.add_event_listener("click", handler);
