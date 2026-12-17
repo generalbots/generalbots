@@ -20,7 +20,8 @@ fn read(path: &str) -> String {
 
 fn attr(tag: &str, name: &str) -> Option<String> {
     let prefix = format!("{name}=\"");
-    let start = tag.find(&prefix)? + prefix.len();
+    let start = tag.match_indices(&prefix)
+        .find(|(index, _)| tag[..*index].ends_with(char::is_whitespace))?.0 + prefix.len();
     let rest = &tag[start..];
     let end = rest.find('"')?;
     Some(rest[..end].to_string())
