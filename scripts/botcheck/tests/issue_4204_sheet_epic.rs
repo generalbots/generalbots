@@ -239,9 +239,9 @@ fn pivot_engine_and_preview_handle_row_only_and_col_only_layouts() {
     assert_contains(&dialog, "pct = Math.max(0, Math.min(100, pct));", "progress percentage stays clamped");
 
     let estimate = suite_file("22a2_pivot_estimate.js");
-    assert_contains(&estimate, "t(\"pivot-estimate_max_rows\"", "row-limit estimate warning is localized");
+    assert_contains(&estimate, "t(\"pivot-estimate-max-rows\"", "row-limit estimate warning is localized");
     assert_contains(&estimate, "{ max: F.MAX_SOURCE_ROWS }", "row-limit warning passes max rows");
-    assert_contains(&estimate, "t(\"pivot-estimate_blocked_cells\"", "blocked estimate message is localized");
-    assert_contains(&estimate, "t(\"pivot-estimate_warn_cells\"", "large estimate warning is localized");
+    assert_contains(&estimate, "t(\"pivot-estimate-blocked-cells\"", "blocked estimate message is localized");
+    assert_contains(&estimate, "t(\"pivot-estimate-warn-cells\"", "large estimate warning is localized");
     assert_contains(&estimate, "{ cells: possible.toLocaleString() }", "cell warnings pass cell count");
 }
