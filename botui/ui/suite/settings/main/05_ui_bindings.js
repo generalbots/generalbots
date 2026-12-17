@@ -74,10 +74,19 @@ function bindFormValidation() {
 
 function initLanguageSettings() {
   var languageSelect = document.getElementById("language-select");
-  var savedLocale = localStorage.getItem(STORAGE_KEYS.LOCALE) || "en";
+  var savedLocale = null;
+  try {
+    savedLocale = localStorage.getItem(STORAGE_KEYS.LOCALE);
+  } catch (e) { }
+  if (!savedLocale && window.i18n && typeof window.i18n.getLocale === "function") {
+    savedLocale = window.i18n.getLocale();
+  }
+  savedLocale = savedLocale || document.documentElement.lang || "en";
   if (languageSelect) languageSelect.value = savedLocale;
   document.querySelectorAll(".language-option").forEach(function (opt) {
-    opt.classList.toggle("active", opt.dataset.locale === savedLocale);
+    var active = opt.dataset.locale === savedLocale;
+    opt.classList.toggle("active", active);
+    opt.setAttribute("aria-pressed", active ? "true" : "false");
   });
 }
 

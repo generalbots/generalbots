@@ -330,6 +330,12 @@
     }
     gbLog.debug(`i18n: Detected locale: ${locale}`);
     await loadTranslations(locale);
+    try {
+      if (!localStorage.getItem(STORAGE_KEY) && currentLocale === locale) {
+        localStorage.setItem(STORAGE_KEY, currentLocale);
+      }
+    } catch (e) {
+    }
 
     const lang = currentLocale.split("-")[0];
     document.documentElement.setAttribute("lang", currentLocale);

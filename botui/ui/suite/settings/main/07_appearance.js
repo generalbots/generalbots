@@ -14,6 +14,14 @@
     return headers;
   }
 
+function markLanguage(locale) {
+  document.querySelectorAll(".language-option[data-locale]").forEach(function (opt) {
+    var active = opt.dataset.locale === locale;
+    opt.classList.toggle("active", active);
+    opt.setAttribute("aria-pressed", active ? "true" : "false");
+  });
+}
+
 function languageChangedLabel() {
   if (window.i18n && typeof window.i18n.tOr === "function") {
     return window.i18n.tOr("settings-language-changed", "Language changed");
@@ -24,6 +32,7 @@ function languageChangedLabel() {
 function applyLocale(locale) {
   localStorage.setItem(STORAGE_KEYS.LOCALE, locale);
   document.documentElement.lang = locale;
+  markLanguage(locale);
   if (window.i18n && typeof window.i18n.setLocale === "function") {
     return window.i18n.setLocale(locale);
   }
@@ -32,16 +41,10 @@ function applyLocale(locale) {
 }
 
 window.changeLanguage = function (locale) {
-  var element = null;
-  document.querySelectorAll(".language-option[data-locale]").forEach(function (opt) {
-    if (opt.dataset.locale === locale) element = opt;
-  });
-  return window.selectLanguage(locale, element);
+  return window.selectLanguage(locale, null);
 };
 window.selectLanguage = function (locale, element) {
-  document.querySelectorAll(".language-option").forEach(function (o) {
-    o.classList.remove("active");
-  });
+  markLanguage(locale);
   if (element) element.classList.add("active");
   applyLocale(locale).then(function () {
     showToast(languageChangedLabel());
