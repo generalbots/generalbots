@@ -599,7 +599,8 @@ pub(crate) async fn run_project_app(
                 // rejects private hosts, and iframes cannot set headers).
                 "url": format!("/api/vibe/projects/{project_id}/vm-preview?port={port}"),
                 "host_url": success.url,
-                "revision": success.revision,
+                "revision": success.revision.clone(),
+                "serving_revision": success.revision,
                 "vm_id": vm.id,
                 "container": vm.container_name,
                 "tier": vm.tier,
@@ -607,10 +608,14 @@ pub(crate) async fn run_project_app(
                 "project": project.name,
             })),
         ),
-        Err(failure) => super::workspace_run_tier::run_failure_response(
-            StatusCode::BAD_REQUEST,
-            failure.phase,
-            failure.reason,
-        ),
+        Err(failure) => {
+            super::workspace_run_tier::run_failure_response_with_revisions(
+                StatusCode::BAD_REQUEST,
+                failure.phase,
+                failure.reason,
+                failure.serving_revision.as_deref(),
+                failure.attempted_revision.as_deref(),
+            )
+        }
     }
 }

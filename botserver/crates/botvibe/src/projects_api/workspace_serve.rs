@@ -1,6 +1,7 @@
 //! `projects_api::workspace_serve` — split per #1443 (AGENTS.md 450-line rule).
 
 use super::*;
+use botsecurity_core::request_id::RequestId;
 
 // The Properties dialog keeps a bounded history list for performance. Its
 // rolled-up token totals and run count are computed by a separate project-wide
@@ -97,29 +98,96 @@ pub(crate) async fn write_project_file(
     Extension(registry): Extension<ProjectRegistryRef>,
     Extension(rbac): Extension<ProjectRbac>,
     Extension(user): Extension<AuthenticatedUser>,
+    Extension(request_id): Extension<RequestId>,
     Path(id): Path<Uuid>,
     Json(req): Json<WriteWorkspaceFileRequest>,
 ) -> (StatusCode, Json<WorkspaceFilesResponse>) {
+    let rid = request_id.id.as_str();
     if let Err(e) = rbac.require_role(user.user_id, id, ProjectRole::Developer) {
         return ws_forbidden(e);
     }
     if req.path.trim().is_empty() {
-        return ws_err(Some(id), None, "path must not be empty".to_string());
+        return ws_error(
+            StatusCode::BAD_REQUEST,
+            "invalid_path",
+            Some(id),
+            None,
+            "path must not be empty".to_string(),
+            Some(rid),
+        );
     }
     let project = match registry.get(id) {
         Ok(Some(p)) => p,
-        Ok(None) => return ws_err(Some(id), None, format!("project {id} not found")),
-        Err(e) => return ws_err(Some(id), None, e),
+        Ok(None) => {
+            return ws_error(
+                StatusCode::NOT_FOUND,
+                "project_not_found",
+                Some(id),
+                None,
+                format!("project {id} not found"),
+                Some(rid),
+            )
+        }
+        Err(e) => {
+            return ws_error(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "workspace_unavailable",
+                Some(id),
+                None,
+                e,
+                Some(rid),
+            )
+        }
     };
     let key = workspace_key(&project);
-    match harness::write_rel_file(&key, &req.path, req.content.as_bytes()) {
-        Ok(()) => {
+    // The editor persistence path is the host workspace itself. It is
+    // deliberately independent of the project VM/runtime: an authorized editor
+    // can still save README/source when provisioning or the app failed to start.
+    let expected_revision = req.expected_revision.as_deref();
+    match harness::write_rel_file_checked(&key, &req.path, req.content.as_bytes(), expected_revision) {
+        Ok(harness::WriteRelFileOutcome::Written { revision }) => {
+            log::info!(
+                request_id = %rid,
+                project_id = %id,
+                path = %req.path,
+                bytes = %req.content.len(),
+                "Vibe workspace file written"
+            );
             let mut resp = ws_ok(id, key);
             resp.path = Some(req.path.clone());
             resp.bytes = Some(req.content.len());
+            resp.revision = Some(revision);
+            resp.request_id = Some(request_id.id.clone());
             (StatusCode::OK, Json(resp))
         }
-        Err(e) => ws_err(Some(id), Some(key), e),
+        Ok(harness::WriteRelFileOutcome::Conflict { revision, content }) => {
+            log::warn!(
+                request_id = %rid,
+                project_id = %id,
+                path = %req.path,
+                "Vibe workspace write conflict: file revision changed"
+            );
+            (
+                StatusCode::CONFLICT,
+                Json(WorkspaceFilesResponse {
+                    success: false,
+                    project_id: Some(id),
+                    workspace: Some(key),
+                    files: None,
+                    path: Some(req.path.clone()),
+                    content: Some(String::from_utf8_lossy(&content).into_owned()),
+                    bytes: Some(content.len()),
+                    revision: Some(revision),
+                    error: Some("file changed on disk; write rejected".to_string()),
+                    code: Some("revision_conflict".to_string()),
+                    request_id: Some(request_id.id.clone()),
+                }),
+            )
+        }
+        Err(e) => {
+            let (status, code) = classify_workspace_error(&e);
+            ws_error(status, code, Some(id), Some(key), e, Some(rid))
+        }
     }
 }
 
