@@ -416,3 +416,5 @@ xrm-delete-stage-confirm = Delete stage "{ $name }"? Blocked while leads still u
 xrm-close-select-first = 请先选择行
 xrm-close-failed = 关闭失败——未更改任何行
 xrm-close-lost-unavailable = 无法打开输单原因对话框——请在套件中打开 XRM
+bulk-select-first = 请先选择行
+bulk-action-failed = 批量操作失败——请刷新以查看这些行。

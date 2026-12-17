@@ -416,3 +416,5 @@ xrm-delete-stage-confirm = Delete stage "{ $name }"? Blocked while leads still u
 xrm-close-select-first = 먼저 행을 선택하세요
 xrm-close-failed = 종료하지 못했습니다 — 변경된 행이 없습니다
 xrm-close-lost-unavailable = 실패 사유 대화상자를 사용할 수 없습니다 — 스위트에서 XRM을 여세요
+bulk-select-first = 먼저 행을 선택하세요
+bulk-action-failed = 일괄 작업에 실패했습니다 — 새로고침하여 행을 확인하세요.

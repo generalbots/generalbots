@@ -420,3 +420,5 @@ xrm-delete-stage-confirm = Delete stage "{ $name }"? Blocked while leads still u
 xrm-close-select-first = Selecciona filas primero
 xrm-close-failed = Error al cerrar: ninguna fila modificada
 xrm-close-lost-unavailable = El diálogo de motivo de pérdida no está disponible: abre XRM en el suite
+bulk-select-first = Selecciona filas primero
+bulk-action-failed = La acción masiva falló — actualiza para revisar las filas.

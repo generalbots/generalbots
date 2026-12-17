@@ -89,6 +89,21 @@ pub fn caller_visibility(conn: &mut PgConnection, headers: &HeaderMap) -> Visibi
     }
 }
 
+impl Visibility {
+    /// Whether this caller may modify a record with `record_owner`.
+    /// Mirrors [`ensure_can_modify`] so batch paths can decide once per request
+    /// from one batch-loaded visibility snapshot instead of re-querying per row.
+    pub fn can_modify(&self, record_owner: Option<Uuid>) -> bool {
+        if self.is_admin || self.user_id.is_none() {
+            return true;
+        }
+        match record_owner {
+            None => true,
+            Some(owner) => Some(owner) == self.user_id,
+        }
+    }
+}
+
 /// `Ok(())` only for an admin (or a service caller with no resolvable
 /// identity). Used by the category/pipeline editors (#3328): the field schema
 /// and the stage order are branch-wide settings, not record data.

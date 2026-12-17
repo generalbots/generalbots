@@ -420,3 +420,5 @@ xrm-delete-stage-confirm = Delete stage "{ $name }"? Blocked while leads still u
 xrm-close-select-first = Select rows first
 xrm-close-failed = Close failed — no rows changed
 xrm-close-lost-unavailable = Lost-reason dialog unavailable — open XRM in the suite
+bulk-select-first = Select rows first
+bulk-action-failed = Bulk action failed — refresh to review the rows.

@@ -14,8 +14,9 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::audit;
+use crate::handlers::stage_preview::{is_default_stage, load_stage_catalog, StageCatalog};
 use crate::handlers::stage_transition::{apply_stage_transition, StageTransition};
-use crate::models::{stage_probability, XrmContact, XrmDeal};
+use crate::models::{XrmContact, XrmDeal};
 use crate::requests::{LeadBulkActionRequest, LeadBulkActionResult};
 use crate::schema::{xrm_contacts, xrm_deals};
 use crate::scope::branch_from_jwt;
@@ -53,6 +54,12 @@ pub async fn bulk_leads(
     if action == "stage" && req.stage.is_none() {
         return Err((StatusCode::BAD_REQUEST, "action 'stage' requires a stage".to_string()));
     }
+    if action == "stage" {
+        let candidate = req.stage.as_deref().unwrap_or("").trim();
+        if candidate.is_empty() || candidate.len() > 60 {
+            return Err((StatusCode::BAD_REQUEST, "stage must be 1..60 chars".to_string()));
+        }
+    }
     if action == "owner" && req.owner_id.is_none() {
         return Err((StatusCode::BAD_REQUEST, "action 'owner' requires owner_id".to_string()));
     }
@@ -60,14 +67,22 @@ pub async fn bulk_leads(
     let mut conn = state.db_pool.get().map_err(db_err)?;
     let branch_id = branch_from_jwt(&headers, &mut conn).unwrap_or_else(|| get_bot_context(&state));
 
+    // Apply each distinct id once, even if the request repeats one.
+    let mut seen = std::collections::HashSet::new();
+    let unique_ids: Vec<Uuid> = req
+        .ids
+        .iter()
+        .copied()
+        .filter(|id| seen.insert(*id))
+        .collect();
+
     // Snapshot before-values for the audit trail in one round trip.
     let before_rows: Vec<XrmDeal> = xrm_deals::table
         .filter(xrm_deals::branch_id.eq(branch_id))
-        .filter(xrm_deals::id.eq_any(&req.ids))
+        .filter(xrm_deals::id.eq_any(&unique_ids))
         .load(&mut conn)
         .map_err(db_err)?;
-    let failed: Vec<Uuid> = req
-        .ids
+    let mut failed: Vec<Uuid> = unique_ids
         .iter()
         .filter(|id| !before_rows.iter().any(|r| &r.id == *id))
         .copied()
@@ -75,11 +90,49 @@ pub async fn bulk_leads(
 
     let result = match action {
         "stage" => {
-            let stage = crate::value_or_default(req.stage.clone());
+            let stage = crate::value_or_default(req.stage.clone()).trim().to_string();
             let now = chrono::Utc::now();
-            let probability = stage_probability(&stage);
+            let catalog = match load_stage_catalog(&mut conn, branch_id) {
+                Ok(catalog) => catalog,
+                Err(error) => {
+                    log::warn!("XRM stage catalogue failed for bulk stage: {error}");
+                    StageCatalog::default()
+                }
+            };
+            let pipeline_for = |row: &XrmDeal| {
+                catalog.pipeline_for(row.custom_fields.as_ref(), row.category_slug.as_deref())
+            };
+            let stage_allowed = |pipeline_id: Option<Uuid>| {
+                catalog.has_definition(&stage, pipeline_id) || is_default_stage(&stage)
+            };
+            if !before_rows.is_empty()
+                && !before_rows.iter().any(|row| stage_allowed(pipeline_for(row)))
+            {
+                return Err((StatusCode::NOT_FOUND, "Stage not found".to_string()));
+            }
+            let visibility = crate::authz::caller_visibility(&mut conn, &headers);
             let mut updated = 0u64;
+            let mut skipped: Vec<Uuid> = Vec::new();
             for row in &before_rows {
+                if !visibility.can_modify(row.owner_id) {
+                    skipped.push(row.id);
+                    continue;
+                }
+                let pipeline_id = pipeline_for(row);
+                if !stage_allowed(pipeline_id) {
+                    failed.push(row.id);
+                    continue;
+                }
+                let required = catalog.required_fields_for(&stage, pipeline_id);
+                let stored = row.custom_fields.as_ref().and_then(|value| value.as_object());
+                let missing = required
+                    .iter()
+                    .any(|key| stored.map(|map| !map.contains_key(key)).unwrap_or(true));
+                if missing {
+                    failed.push(row.id);
+                    continue;
+                }
+                let probability = catalog.probability_for(&stage, pipeline_id);
                 let outcome = apply_stage_transition(
                     &mut conn,
                     StageTransition {
@@ -95,6 +148,17 @@ pub async fn bulk_leads(
                 .map_err(db_err)?;
                 if outcome.changed {
                     updated += 1;
+                    if let Some(old) = outcome.before.stage.clone() {
+                        if old != stage {
+                            (state.trigger_deal_stage_change)(
+                                &mut conn,
+                                row.id,
+                                &old,
+                                &stage,
+                                branch_id,
+                            );
+                        }
+                    }
                     audit::record(
                         &state,
                         audit::AuditRecord {
@@ -104,20 +168,20 @@ pub async fn bulk_leads(
                             entity_id: Some(row.id),
                             action: "bulk_stage",
                             before: Some(serde_json::json!({ "stage": outcome.before.stage })),
-                            after: Some(serde_json::json!({ "stage": stage })),
+                            after: Some(serde_json::json!({ "stage": stage.as_str() })),
                             detail: None,
                         },
                     );
                 }
             }
-            LeadBulkActionResult { updated, deleted: 0, failed, skipped: Vec::new() }
+            LeadBulkActionResult { updated, deleted: 0, failed, skipped }
         }
         "owner" => {
             let owner = crate::value_or_default(req.owner_id);
             let updated = diesel::update(
                 xrm_deals::table
                     .filter(xrm_deals::branch_id.eq(branch_id))
-                    .filter(xrm_deals::id.eq_any(&req.ids)),
+                    .filter(xrm_deals::id.eq_any(&unique_ids)),
             )
             .set((
                 xrm_deals::owner_id.eq(Some(owner)),

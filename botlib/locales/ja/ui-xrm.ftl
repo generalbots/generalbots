@@ -416,3 +416,5 @@ xrm-delete-stage-confirm = Delete stage "{ $name }"? Blocked while leads still u
 xrm-close-select-first = 先に行を選択してください
 xrm-close-failed = クローズに失敗しました — 行は変更されていません
 xrm-close-lost-unavailable = 失注理由ダイアログを利用できません — スイートで XRM を開いてください
+bulk-select-first = 先に行を選択してください
+bulk-action-failed = 一括操作に失敗しました — 更新して行を確認してください。

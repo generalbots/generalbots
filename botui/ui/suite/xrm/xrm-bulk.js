@@ -69,6 +69,7 @@
                 notice: function(text) { notice(grid, text); },
                 onResult: function(result) {
                     notice(grid, selections[grid].summary(result), (result.failed || 0) > 0);
+                    if ((result.skipped || 0) > 0) escalateNotice(grid);
                     if (result.succeeded || result.skipped) refreshXrmAfterChange(grid);
                 }
             });
@@ -92,10 +93,19 @@
         setTimeout(function() { if (el) el.textContent = ''; }, 8000);
     }
 
+    function escalateNotice(grid) {
+        var cfg = config(grid);
+        var el = cfg && cfg.result ? document.getElementById(cfg.result) : null;
+        if (!el) return;
+        el.setAttribute('role', 'alert');
+        el.setAttribute('aria-live', 'assertive');
+        el.setAttribute('aria-atomic', 'true');
+    }
+
     function bulk(grid, action, extra) {
         var ids = selectedIds(grid);
         var sel = selection(grid);
-        if (!ids.length) { notice(grid, 'Select rows first'); return; }
+        if (!ids.length) { notice(grid, t('bulk-select-first', 'Select rows first')); return; }
         var endpoint = grid === 'contacts' ? '/api/xrm/contacts/bulk' : '/api/xrm/leads/bulk';
         function submit(chunk) {
             return fetch(endpoint, {
@@ -109,7 +119,7 @@
         }
         var run = sel ? sel.runBatched(ids, submit) : Promise.resolve(null);
         run.catch(function (fetchError) {
-            notice(grid, 'Bulk action failed — no rows changed');
+            notice(grid, t('bulk-action-failed', 'Bulk action failed — refresh to review the rows.'), true);
             window.gbLogError ? gbLogError(fetchError, "bulk")
                               : console.error("bulk", fetchError);
         });

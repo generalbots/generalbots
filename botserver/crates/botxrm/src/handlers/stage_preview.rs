@@ -18,7 +18,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use uuid::Uuid;
 
-use crate::models::{stage_probability, XrmPipelineStage};
+use crate::models::stage_probability;
 use crate::schema::{
     xrm_accounts, xrm_categories, xrm_contacts, xrm_deals, xrm_pipeline_stages,
 };
@@ -94,25 +94,6 @@ pub(crate) fn pipeline_id_for_branch(
         })
 }
 
-/// One stage row for a branch, scoped to a pipeline when the deal belongs to
-/// one. `pipeline_id = NULL` addresses the legacy global stages.
-pub(crate) fn stage_row(
-    conn: &mut diesel::PgConnection,
-    branch_id: Uuid,
-    stage: &str,
-    pipeline_id: Option<Uuid>,
-) -> Option<XrmPipelineStage> {
-    let query = xrm_pipeline_stages::table
-        .filter(xrm_pipeline_stages::branch_id.eq(branch_id))
-        .filter(xrm_pipeline_stages::name.eq(stage))
-        .into_boxed();
-    let query = match pipeline_id {
-        Some(id) => query.filter(xrm_pipeline_stages::pipeline_id.eq(id)),
-        None => query.filter(xrm_pipeline_stages::pipeline_id.is_null()),
-    };
-    query.first::<XrmPipelineStage>(conn).ok()
-}
-
 #[derive(Debug, Clone)]
 struct StageDefinition {
     pipeline_id: Option<Uuid>,
@@ -120,6 +101,7 @@ struct StageDefinition {
     probability: i32,
     is_won: bool,
     is_lost: bool,
+    required_fields: Vec<String>,
 }
 
 /// Branch-scoped stage catalogue and category pipeline map, loaded once per
@@ -135,7 +117,7 @@ pub(crate) fn load_stage_catalog(
     conn: &mut diesel::PgConnection,
     branch_id: Uuid,
 ) -> diesel::result::QueryResult<StageCatalog> {
-    let stage_rows: Vec<(Option<Uuid>, String, i32, bool, bool)> =
+    let stage_rows: Vec<(Option<Uuid>, String, i32, bool, bool, serde_json::Value)> =
         xrm_pipeline_stages::table
             .filter(xrm_pipeline_stages::branch_id.eq(branch_id))
             .select((
@@ -144,6 +126,7 @@ pub(crate) fn load_stage_catalog(
                 xrm_pipeline_stages::probability,
                 xrm_pipeline_stages::is_won,
                 xrm_pipeline_stages::is_lost,
+                xrm_pipeline_stages::required_fields,
             ))
             .load(conn)?;
     let branch_categories: Vec<(String, Option<Uuid>)> = xrm_categories::table
@@ -161,18 +144,14 @@ pub(crate) fn load_stage_catalog(
     for (slug, pipeline_id) in branch_categories {
         category_pipelines.insert(slug, pipeline_id);
     }
-    let stages = stage_rows
-        .into_iter()
-        .map(
-            |(pipeline_id, name, probability, is_won, is_lost)| StageDefinition {
-                pipeline_id,
-                name,
-                probability,
-                is_won,
-                is_lost,
-            },
-        )
-        .collect();
+    let stages = stage_rows.into_iter().map(|(pipeline_id, name, probability, is_won, is_lost, required_fields)| {
+        StageDefinition {
+            pipeline_id, name, probability, is_won, is_lost,
+            required_fields: required_fields.as_array().map(|fields| {
+                fields.iter().filter_map(|value| value.as_str().map(str::to_string)).collect()
+            }).unwrap_or_default(),
+        }
+    }).collect();
     Ok(StageCatalog {
         stages,
         category_pipelines,
@@ -210,6 +189,19 @@ impl StageCatalog {
 
     pub(crate) fn has_definition(&self, stage: &str, pipeline_id: Option<Uuid>) -> bool {
         self.definition_for(stage, pipeline_id).is_some()
+    }
+
+    pub(crate) fn required_fields_for(
+        &self,
+        stage: &str,
+        pipeline_id: Option<Uuid>,
+    ) -> Vec<String> {
+        if pipeline_id.is_none() {
+            return Vec::new();
+        }
+        self.definition_for(stage, pipeline_id)
+            .map(|row| row.required_fields.clone())
+            .unwrap_or_default()
     }
 
     pub(crate) fn probability_for(&self, stage: &str, pipeline_id: Option<Uuid>) -> i32 {
@@ -251,7 +243,7 @@ pub(crate) fn stage_probability_for(
     }
 }
 
-fn is_default_stage(stage: &str) -> bool {
+pub(crate) fn is_default_stage(stage: &str) -> bool {
     crate::stages::DEFAULT_STAGES
         .iter()
         .any(|(name, _, _)| name.eq_ignore_ascii_case(stage))
@@ -266,18 +258,12 @@ pub(crate) fn required_fields_for(
     let Some(pipeline_id) = pipeline_id else {
         return Vec::new();
     };
-    match stage_row(conn, branch_id, stage, Some(pipeline_id)) {
-        Some(row) => row
-            .required_fields
-            .as_array()
-            .map(|fields| {
-                fields
-                    .iter()
-                    .filter_map(|value| value.as_str().map(str::to_string))
-                    .collect()
-            })
-            .unwrap_or_default(),
-        None => Vec::new(),
+    match load_stage_catalog(conn, branch_id) {
+        Ok(catalog) => catalog.required_fields_for(stage, Some(pipeline_id)),
+        Err(error) => {
+            log::warn!("XRM stage catalogue failed for required fields lookup: {error}");
+            Vec::new()
+        }
     }
 }
 
