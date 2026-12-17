@@ -27,12 +27,12 @@ mod xlsx_chart_cache;
 pub mod xlsx_comments;
 pub mod xlsx_external_links;
 pub mod xlsx_formula;
+pub(crate) mod xlsx_formula_translate;
 pub mod xlsx_pivot_refresh;
 #[cfg(test)]
 mod xlsx_dirty_patch_tests;
 #[cfg(test)]
 mod xlsx_dirty_rich_tests;
-pub mod xlsx_external_links;
 #[cfg(feature = "xlsx")]
 pub mod xlsx_first_window;
 pub mod xlsx_layout;
@@ -42,6 +42,7 @@ pub mod xlsx_normalize;
 pub mod xlsx_passthrough;
 #[cfg(test)]
 mod xlsx_passthrough_tests;
+pub(crate) mod xlsx_print_names;
 #[cfg(feature = "xlsx")]
 pub mod xlsx_pivots;
 #[cfg(feature = "xlsx")]
@@ -57,6 +58,9 @@ pub mod xlsx_rename;
 pub mod xlsx_rich_text;
 pub mod xlsx_rules;
 pub mod xlsx_rules_context;
+pub mod xlsx_rules_eval;
+pub mod xlsx_rules_eval_parse;
+pub mod xlsx_rules_tables;
 pub mod xlsx_shared_strings;
 pub mod xlsx_source;
 pub mod xlsx_workbook;

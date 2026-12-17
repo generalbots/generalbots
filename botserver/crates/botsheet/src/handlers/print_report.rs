@@ -149,9 +149,23 @@ fn report_options(
             ScaleMode::Percent(req.percent.unwrap_or(100).clamp(10, 200))
         }
         Some(_) => ScaleMode::Fit(req.fit_to_width.unwrap_or(1).min(20)),
-        None => match setup.and_then(|setup| setup.fit_to_width) {
-            Some(width) => ScaleMode::Fit(width.min(20)),
-            None => ScaleMode::Fit(1),
+        None => match setup {
+            Some(setup) if setup.fit_to_page == Some(true) => {
+                let width = setup.fit_to_width.unwrap_or(1);
+                let width = if width == 0 { 1 } else { width.min(20) };
+                ScaleMode::Fit(width)
+            }
+            Some(setup) if setup.fit_to_page == Some(false) => match setup.scale {
+                Some(percent) if percent > 0 => ScaleMode::Percent(percent.clamp(10, 200)),
+                _ => match setup.fit_to_width {
+                    Some(width) => ScaleMode::Fit(width.min(20)),
+                    None => ScaleMode::Fit(1),
+                },
+            },
+            _ => match setup.and_then(|setup| setup.fit_to_width) {
+                Some(width) => ScaleMode::Fit(width.min(20)),
+                None => ScaleMode::Fit(1),
+            },
         },
     };
     let repeat_rows = req

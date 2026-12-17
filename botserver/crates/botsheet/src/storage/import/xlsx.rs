@@ -318,17 +318,19 @@ fn parse_xlsx_to_worksheets_inner(
                 }
 
                 // Print areas + titles live in workbook defined names (#788 E11).
-                let print_areas = super::super::xlsx_layout::extract_print_areas(&workbook);
-                for (sheet_index, areas) in print_areas {
-                    if let Some(ws) = worksheets.get_mut(sheet_index) {
-                        ws.print_areas = Some(areas);
+                // Read the raw workbook.xml because local names are attached to
+                // worksheets by umya and a comma in a quoted sheet name must not
+                // split the range union (#4264).
+                match botcore::office_zip::read_part_text(bytes, "xl/workbook.xml") {
+                    Ok(Some(xml)) => {
+                        super::super::xlsx_layout::apply_print_definitions_from_xml(
+                            &xml,
+                            &mut worksheets,
+                        );
                     }
-                }
-                let print_titles = super::super::xlsx_layout::extract_print_titles(&workbook);
-                for (sheet_index, titles) in print_titles {
-                    if let Some(ws) = worksheets.get_mut(sheet_index) {
-                        let setup = ws.print_setup.get_or_insert_with(Default::default);
-                        setup.print_titles = Some(titles);
+                    Ok(None) => {}
+                    Err(error) => {
+                        log::warn!("xlsx print definition extraction skipped: {error}");
                     }
                 }
 

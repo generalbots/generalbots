@@ -148,78 +148,86 @@ pub fn extract_images(sheet: &umya_spreadsheet::Worksheet) -> Option<Vec<SheetIm
     }
 }
 
-/// Splits a defined-name union on commas outside quoted sheet names. A quoted
-/// sheet name may contain commas and doubled apostrophes (#4264).
-pub(crate) fn split_defined_union(address: &str) -> Vec<&str> {
-    let bytes = address.as_bytes();
-    let mut parts = Vec::new();
-    let mut start = 0usize;
-    let mut quoted = false;
-    let mut index = 0usize;
-    while index < bytes.len() {
-        let byte = bytes[index];
-        if byte == b'\'' {
-            if quoted && bytes.get(index + 1) == Some(&b'\'') {
-                index += 2;
-                continue;
-            }
-            quoted = !quoted;
-        } else if byte == b',' && !quoted {
-            parts.push(&address[start..index]);
-            start = index + 1;
-        }
-        index += 1;
-    }
-    parts.push(&address[start..]);
-    parts
+pub(crate) use super::xlsx_print_names::{split_defined_union, strip_defined_name_sheet};
+
+/// Reads local and workbook-scoped print areas/titles from raw workbook XML,
+/// preserving quoted sheet names and mixed row/column title spans (#4264).
+pub fn extract_print_definitions_from_xml(
+    workbook_xml: &str,
+    sheet_names: &[String],
+) -> (HashMap<usize, Vec<String>>, HashMap<usize, PrintTitles>) {
+    let raw = super::xlsx_print_names::extract_print_definitions(workbook_xml, sheet_names);
+    let titles = raw
+        .titles
+        .into_iter()
+        .map(|(index, ranges)| {
+            (
+                index,
+                PrintTitles { rows: ranges.rows, columns: ranges.columns },
+            )
+        })
+        .collect();
+    (raw.areas, titles)
 }
 
-/// Returns the part after the `!` that separates a (possibly quoted) sheet
-/// name from its A1 range; a `!` inside a quoted sheet name is ignored.
-pub(crate) fn strip_defined_name_sheet(part: &str) -> &str {
-    let bytes = part.as_bytes();
-    let mut quoted = false;
-    let mut index = 0usize;
-    while index < bytes.len() {
-        let byte = bytes[index];
-        if byte == b'\'' {
-            if quoted && bytes.get(index + 1) == Some(&b'\'') {
-                index += 2;
-                continue;
-            }
-            quoted = !quoted;
-        } else if byte == b'!' && !quoted {
-            return &part[index + 1..];
+/// Applies raw workbook print definitions onto the imported worksheets.
+pub fn apply_print_definitions_from_xml(workbook_xml: &str, worksheets: &mut [crate::types::Worksheet]) {
+    let sheet_names: Vec<String> = worksheets.iter().map(|ws| ws.name.clone()).collect();
+    let (areas, titles) = extract_print_definitions_from_xml(workbook_xml, &sheet_names);
+    for (sheet_index, areas) in areas {
+        if let Some(ws) = worksheets.get_mut(sheet_index) {
+            ws.print_areas = Some(areas);
         }
-        index += 1;
     }
-    part
+    for (sheet_index, titles) in titles {
+        if let Some(ws) = worksheets.get_mut(sheet_index) {
+            ws.print_setup.get_or_insert_with(Default::default).print_titles = Some(titles);
+        }
+    }
 }
 
-/// Reads the `_xlnm.Print_Titles` defined names (E11), keyed by the 0-based
-/// worksheet index. The address is normalised from `'Sheet1'!$1:$3,'Sheet1'!$A:$B`
-/// to `rows = "1:3"`, `columns = "A:B"`, splitting only outside quoted names.
+fn for_each_print_name(
+    workbook: &umya_spreadsheet::Workbook,
+    mut visit: impl FnMut(&str, usize, &str),
+) {
+    for name in workbook.defined_names() {
+        let address = name.address();
+        visit(name.name(), name.local_sheet_id() as usize, &address);
+    }
+    for (index, sheet) in workbook.sheet_collection().iter().enumerate() {
+        for name in sheet.defined_names() {
+            let sheet_index = if name.has_local_sheet_id() {
+                name.local_sheet_id() as usize
+            } else {
+                index
+            };
+            let address = name.address();
+            visit(name.name(), sheet_index, &address);
+        }
+    }
+}
+
+/// Reads the `_xlnm.Print_Titles` defined names (E11) from umya's workbook
+/// model, keyed by the 0-based worksheet index.
 pub fn extract_print_titles(workbook: &umya_spreadsheet::Workbook) -> HashMap<usize, PrintTitles> {
     let mut map: HashMap<usize, PrintTitles> = HashMap::new();
-    for name in workbook.defined_names() {
-        if name.name() != "_xlnm.Print_Titles" {
-            continue;
-        }
-        let sheet_index = name.local_sheet_id() as usize;
-        let titles = map.entry(sheet_index).or_default();
-        for part in split_defined_union(name.address()) {
-            let range = strip_defined_name_sheet(part).trim().replace('$', "");
-            if range.is_empty() {
-                continue;
-            }
-            // Row ranges are all digits ("1:3"); column ranges contain letters ("A:B").
-            if range.chars().any(|c| c.is_ascii_alphabetic()) {
-                titles.columns = Some(join_range(titles.columns.take(), &range));
-            } else {
-                titles.rows = Some(join_range(titles.rows.take(), &range));
+    for_each_print_name(workbook, |name, sheet_index, address| {
+        if name == "_xlnm.Print_Titles" {
+            let titles = map.entry(sheet_index).or_default();
+            for part in split_defined_union(address) {
+                let range = strip_defined_name_sheet(part).trim().replace('$', "");
+                if range.is_empty() {
+                    continue;
+                }
+                // Row ranges are all digits ("1:3"); column ranges contain letters ("A:B").
+                if range.chars().any(|c| c.is_ascii_alphabetic()) {
+                    titles.columns = Some(join_range(titles.columns.take(), &range));
+                } else {
+                    titles.rows = Some(join_range(titles.rows.take(), &range));
+                }
             }
         }
-    }
+    });
     map
 }
 
@@ -230,25 +238,21 @@ fn join_range(existing: Option<String>, range: &str) -> String {
     }
 }
 
-/// Reads the `_xlnm.Print_Area` defined names (E11), keyed by the 0-based
-/// worksheet index. The address is normalised from `Sheet1!$A$1:$D$10` to the
-/// bare A1 range `A1:D10`; comma-separated multi-areas are split only outside
-/// quoted sheet names, so `'Revenue, West'!$A$6:$J$78,'Revenue, West'!$M$6:$O$20`
-/// yields two areas.
+/// Reads the `_xlnm.Print_Area` defined names (E11) from umya's workbook
+/// model, keyed by the 0-based worksheet index.
 pub fn extract_print_areas(workbook: &umya_spreadsheet::Workbook) -> HashMap<usize, Vec<String>> {
     let mut map: HashMap<usize, Vec<String>> = HashMap::new();
-    for name in workbook.defined_names() {
-        if name.name() != "_xlnm.Print_Area" {
-            continue;
+    for_each_print_name(workbook, |name, sheet_index, address| {
+        if name != "_xlnm.Print_Area" {
+            return;
         }
-        let sheet_index = name.local_sheet_id() as usize;
-        for part in split_defined_union(name.address()) {
+        for part in split_defined_union(address) {
             let range = strip_defined_name_sheet(part).trim().replace('$', "");
             if !range.is_empty() {
                 map.entry(sheet_index).or_default().push(range);
             }
         }
-    }
+    });
     map
 }
 
@@ -289,6 +293,13 @@ pub fn extract_print_setup(sheet: &umya_spreadsheet::Worksheet) -> Option<PrintS
     let scale = page_setup.scale();
     let fit_to_width = page_setup.fit_to_width();
     let fit_to_height = page_setup.fit_to_height();
+    let fit_to_page = page_setup.fit_to_page();
+    let has_margins = margins.has_left()
+        || margins.has_right()
+        || margins.has_top()
+        || margins.has_bottom()
+        || margins.has_header()
+        || margins.has_footer();
 
     // Skip untouched sheets: umya defaults are paper_size/scale/fit = 0 and
     // empty header/footer text.
@@ -297,6 +308,8 @@ pub fn extract_print_setup(sheet: &umya_spreadsheet::Worksheet) -> Option<PrintS
         && scale == 0
         && fit_to_width == 0
         && fit_to_height == 0
+        && !fit_to_page
+        && !has_margins
         && odd_header.is_none()
         && odd_footer.is_none()
     {
@@ -309,6 +322,7 @@ pub fn extract_print_setup(sheet: &umya_spreadsheet::Worksheet) -> Option<PrintS
         scale: Some(scale),
         fit_to_width: Some(fit_to_width),
         fit_to_height: Some(fit_to_height),
+        fit_to_page: Some(fit_to_page),
         margin_left: Some(margins.left()),
         margin_right: Some(margins.right()),
         margin_top: Some(margins.top()),
