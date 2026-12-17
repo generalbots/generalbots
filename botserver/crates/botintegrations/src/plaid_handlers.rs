@@ -22,8 +22,8 @@ use crate::plaid_http::{
     load_plaid_credentials, load_plaid_merge_credentials, load_plaid_row, selection_json,
 };
 use crate::providers::plaid::{
-    create_link_token, evaluate_plaid_selection, exchange_public_token, PlaidSelectionRequest,
-    READ_ONLY_SCOPES,
+    create_link_token, evaluate_plaid_selection, exchange_public_token, PlaidCredentials,
+    PlaidSelectionRequest, READ_ONLY_SCOPES,
 };
 use crate::request::{parse_bot_id, parse_connection_id};
 use crate::scope::resolve_scope;

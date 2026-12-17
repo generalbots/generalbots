@@ -151,7 +151,7 @@ impl BankFeedProvider for PlaidFeedAdapter {
                 connection_id: context.connection_id.clone(),
                 environment: context.environment.clone(),
                 account_id: account_id.to_string(),
-                currency: "",
+                currency: String::new(),
                 country: credentials.country.clone().unwrap_or_default(),
             };
             let mut rows = Vec::new();

@@ -25,11 +25,12 @@ use crate::banking_ingest_schema::ensure_feed_schema;
 use crate::error::IntegrationError;
 use crate::handlers_connections::record_outcome;
 use crate::plaid_http::{load_plaid_credentials_at, load_plaid_row};
+use crate::banking_plaid::PLAID_PROVIDER;
 use crate::providers::plaid::{
     classify_client_error, classify_plaid_error, fetch_accounts, fetch_transactions_page,
-    normalize_account, normalize_environment, page_error_code, page_has_more, page_item_id,
-    page_next_cursor, plaid_notification_run_id, plaid_sync_contexts, stage_plaid_sync_pages,
-    NormalizedAccount, PlaidError, PlaidSyncState, PLAID_PROVIDER,
+    normalize_account, normalize_environment, notification_run_id as plaid_notification_run_id,
+    page_error_code, page_has_more, page_item_id, page_next_cursor, plaid_sync_contexts,
+    stage_plaid_sync_pages, NormalizedAccount, PlaidError, PlaidSyncState,
 };
 use crate::request::{parse_bot_id, parse_connection_id};
 use crate::scope::resolve_scope;

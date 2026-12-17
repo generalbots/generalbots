@@ -4,7 +4,7 @@ use base64::Engine as _;
 use serde_json::{json, Value};
 
 use super::client::{post_json, PlaidCredentials};
-use crate::providers::rest_client::ERR_INVALID_REQUEST;
+use crate::providers::ERR_INVALID_REQUEST;
 
 /// Remove a Plaid Item at the provider when the owner disconnects or revokes
 /// the connection. The access token is required and never leaves the client.
