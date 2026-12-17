@@ -6,7 +6,7 @@
 //! written safely returns `None`, and the caller refuses the whole patch.
 
 use super::scan::{ParagraphSpan, descendants, qualified_name};
-use crate::docx_fidelity::source::{complex_field_depth_before, toggle_on};
+use crate::docx_fidelity::fields::{complex_field_depth_before, toggle_on};
 use crate::math_omml_scan::next_tag;
 use crate::storage_core::decode_html_entities;
 
@@ -110,9 +110,6 @@ fn text_runs(xml: &str, spans: &[ParagraphSpan], index: usize) -> Vec<TextRun> {
             name,
             "w:instrText"
                 | "w:delInstrText"
-                | "w:footnoteReference"
-                | "w:endnoteReference"
-                | "w:commentReference"
                 | "w:drawing"
                 | "w:pict"
                 | "w:object"

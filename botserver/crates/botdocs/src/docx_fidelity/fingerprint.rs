@@ -1,9 +1,9 @@
 //! Structural snapshot of a DOCX story part (#4256/#4257/#4258).
 
-use crate::docx_fidelity::fields::{
-    bookmark_ownership_in_part, field_structures_in_part, hyperlink_anchors, protected_runs,
-    BookmarkOwnership, FieldStructure,
+use crate::docx_fidelity::anchors::{
+    bookmark_ownership_in_part, hyperlink_anchors, protected_runs, BookmarkOwnership,
 };
+use crate::docx_fidelity::fields::{field_structures_in_part, FieldStructure};
 use crate::docx_fidelity::source::parse_source_paragraph;
 use crate::math_omml_scan::next_tag;
 

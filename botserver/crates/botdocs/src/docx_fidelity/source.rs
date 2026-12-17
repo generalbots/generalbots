@@ -4,6 +4,7 @@
 //! their effective inline style signature, and the position of every review,
 //! field and note anchor relative to that text. Nothing here mutates XML.
 
+use crate::docx_fidelity::fields::{complex_field_depth_before, parse_rpr_properties};
 use crate::docx_fidelity::rich::CharStyle;
 use crate::math_omml_scan::{next_tag, tag_attr};
 use crate::storage_core::decode_html_entities;
@@ -86,40 +87,6 @@ fn marker_name(tag_body: &str) -> Option<String> {
     }
 }
 
-pub(crate) fn toggle_on(tag_body: &str) -> bool {
-    match tag_attr(tag_body, "w:val") {
-        Some(value) => !matches!(
-            value.trim().to_ascii_lowercase().as_str(),
-            "0" | "false" | "off" | "none"
-        ),
-        None => true,
-    }
-}
-
-pub(crate) fn parse_rpr_properties(rpr: &str) -> (CharStyle, bool) {
-    let mut style = CharStyle::default();
-    let mut hidden = false;
-    let mut pos = 0usize;
-    while let Some(tag) = next_tag(rpr, pos) {
-        pos = tag.end;
-        if tag.closing {
-            continue;
-        }
-        let name = qualified(tag.body);
-        if name == "w:rPr" {
-            continue;
-        }
-        match name {
-            "w:b" => style.bold = toggle_on(tag.body),
-            "w:i" => style.italic = toggle_on(tag.body),
-            "w:u" => style.underline = toggle_on(tag.body),
-            "w:vanish" | "w:webHidden" | "w:specVanish" => hidden |= toggle_on(tag.body),
-            _ => {}
-        }
-    }
-    (style, hidden)
-}
-
 struct RunBuilder {
     start: usize,
     open_end: usize,
@@ -181,30 +148,6 @@ fn tokens_text(tokens: &[RunToken], spans: &[TextSpan]) -> String {
     out
 }
 
-/// Complex field nesting depth at the start of `xml[..until]`.
-///
-/// A Word complex field can open in one paragraph and close in another (TOC
-/// fields do this). Scanning the prefix keeps a paragraph's field result marked
-/// protected even when its `begin` lives in an earlier paragraph.
-pub(crate) fn complex_field_depth_before(xml: &str, until: usize) -> usize {
-    let mut depth = 0usize;
-    let mut pos = 0usize;
-    while let Some(tag) = next_tag(xml, pos) {
-        if tag.start >= until {
-            break;
-        }
-        pos = tag.end;
-        if qualified(tag.body) == "w:fldChar" && !tag.closing {
-            match tag_attr(tag.body, "w:fldCharType").unwrap_or("") {
-                "begin" => depth += 1,
-                "end" => depth = depth.saturating_sub(1),
-                _ => {}
-            }
-        }
-    }
-    depth
-}
-
 /// Parses the paragraph occupying `xml[start..end]` (the full `<w:p>` span).
 pub fn parse_source_paragraph(xml: &str, start: usize, end: usize) -> SourceParagraph {
     let mut runs: Vec<SourceRun> = Vec::new();
@@ -240,10 +183,6 @@ pub fn parse_source_paragraph(xml: &str, start: usize, end: usize) -> SourcePara
 
         if let Some(marker) = marker_name(tag.body) {
             if !tag.closing {
-                let local = marker
-                    .rsplit_once(':')
-                    .map(|(_, local)| local)
-                    .unwrap_or(marker.as_str());
                 markers.push(Marker {
                     name: marker,
                     offset: display_len,
@@ -251,14 +190,6 @@ pub fn parse_source_paragraph(xml: &str, start: usize, end: usize) -> SourcePara
                     xml_start: tag.start,
                     xml_end: tag.end,
                 });
-                if matches!(
-                    local,
-                    "footnoteReference" | "endnoteReference" | "commentReference"
-                ) {
-                    if let Some(run) = current.as_mut() {
-                        run.protected = true;
-                    }
-                }
             }
         }
 

@@ -117,7 +117,9 @@ fn compare_fingerprints(
             .zip(after.paragraph_properties.iter())
             .position(|(old, new)| old != new);
         return Err(match changed {
-            Some(index) => format!("paragraph {index} properties changed across body patch"),
+            Some(index) => {
+                format!("paragraph properties changed across body patch at paragraph {index}")
+            }
             None => "paragraph property count changed across body patch".to_string(),
         });
     }
@@ -202,27 +204,45 @@ pub fn validate_text_edit_allowed(
     new_text: &str,
 ) -> Result<(), String> {
     let source = parse_source_paragraph(xml, span_start, span_end);
-    let (changed_start, changed_end) = text_edit_range(&source.display_text, new_text);
     let _ = old_text;
+    if new_text == source.display_text {
+        validate_review_pairing(xml)?;
+        validate_field_structure(xml, BODY_PART)?;
+        return Ok(());
+    }
+    let (changed_start, changed_end) = text_edit_range(&source.display_text, new_text);
     for marker in &source.markers {
         if changed_start < marker.offset && marker.offset < changed_end {
             return Err(format!("edit crosses {} anchor", marker.name));
         }
     }
     let mut cursor = 0usize;
+    let mut insertion_target = false;
+    let mut protected_boundary = false;
     for run in &source.runs {
         let start = cursor;
         cursor += run.display_text.len();
-        if !run.protected {
-            continue;
-        }
         if changed_start < changed_end {
-            if changed_start < cursor && changed_end > start {
+            if run.protected && changed_start < cursor && changed_end > start {
                 return Err("edit intersects a tracked revision or field result".to_string());
             }
-        } else if start <= changed_start && changed_start <= cursor {
-            return Err("insertion touches a tracked revision or field result".to_string());
+            continue;
         }
+        if run.protected {
+            if start <= changed_start && changed_start <= cursor {
+                protected_boundary = true;
+            }
+            continue;
+        }
+        let touches = (start < changed_start && changed_start < cursor)
+            || start == changed_start
+            || cursor == changed_start;
+        if touches {
+            insertion_target = true;
+        }
+    }
+    if changed_start == changed_end && (protected_boundary || !insertion_target) {
+        return Err("insertion touches a tracked revision or field result".to_string());
     }
     validate_review_pairing(xml)?;
     validate_field_structure(xml, BODY_PART)?;

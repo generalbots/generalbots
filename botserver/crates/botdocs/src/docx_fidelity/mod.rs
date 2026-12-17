@@ -4,6 +4,7 @@
 //! detach review/field/bookmark/note anchors, and validates section, header,
 //! list and floating-object preservation around body patches.
 
+pub mod anchors;
 pub mod fields;
 pub mod fingerprint;
 pub mod format;
@@ -15,17 +16,20 @@ pub mod sections;
 pub mod source;
 pub mod validate;
 
+pub use anchors::{
+    snapshot_bookmarks, BookmarkOwnership, BookmarkSnapshot, StoryLocation,
+};
 pub use fields::{
-    field_structures_in_part, snapshot_bookmarks, snapshot_fields, validate_field_structure,
-    BookmarkOwnership, BookmarkSnapshot, FieldKind, FieldSnapshot, FieldStructure, StoryLocation,
+    field_structures_in_part, snapshot_fields, validate_field_structure, FieldKind, FieldSnapshot,
+    FieldStructure,
 };
 pub use fingerprint::{
     count_logical_floating_objects, fingerprint_document, AnchorMark, StructuralFingerprint,
 };
 pub use format::{patch_rich_paragraph, FidelitySplice, RichPatchResult};
 pub use notes::{
-    note_references_in_part, parse_note_part, validate_note_parts, NoteKind, NotePartSnapshot,
-    NoteReference,
+    note_references_in_part, parse_note_part, resolve_note_links, validate_note_parts, NoteKind,
+    NoteLink, NotePartSnapshot, NoteReference,
 };
 pub use package::{
     list_restarts_from_numbering, validate_package_fidelity, validate_sections_in_package,
