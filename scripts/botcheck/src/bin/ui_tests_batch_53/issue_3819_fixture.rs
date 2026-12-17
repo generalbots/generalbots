@@ -83,7 +83,7 @@ pub fn position_menu(width: f64, height: f64, anchor: Rect) -> Rect {
     let margin = 8.0;
     let available_width = 44.0f64.max(width - margin * 2.0);
     let menu_width = clamp(200.0, 44.0, available_width);
-    let menu_height = 4.0 * 44.0 + 24.0;
+    let menu_height: f64 = 4.0 * 44.0 + 24.0;
     let max_height = 44.0f64.max(height - margin * 2.0);
     let menu_height = menu_height.min(max_height);
     let left = clamp(

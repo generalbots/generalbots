@@ -1,6 +1,7 @@
 use super::support::{
     parse_addresses, require_absent, require_match, require_text, suite, ChipModel,
 };
+use std::collections::BTreeMap;
 
 fn restore_with_cc_bcc() -> ChipModel {
     let mut composer = ChipModel::new();
@@ -13,7 +14,7 @@ fn restore_with_cc_bcc() -> ChipModel {
     composer
 }
 
-fn assert_payload_matches_visible(composer: &ChipModel, label: &str) {
+fn assert_payload_matches_visible(composer: &ChipModel, label: &str) -> BTreeMap<String, String> {
     let data = composer.payload();
     for field in ["to", "cc", "bcc"] {
         let visible = composer.visible_chips(field);

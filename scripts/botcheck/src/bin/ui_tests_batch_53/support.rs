@@ -127,6 +127,7 @@ pub struct Chip {
 /// `valueFor`/`moveChip` semantics. Visibility is modelled per field: the
 /// To row is always visible; both Cc and Bcc share one `.cc-bcc` row that
 /// starts collapsed and is revealed whenever a field in it holds chips.
+#[derive(Clone, Debug)]
 pub struct ChipModel {
     pub fields: [Vec<Chip>; 3],
     pub cc_row_display: String,
