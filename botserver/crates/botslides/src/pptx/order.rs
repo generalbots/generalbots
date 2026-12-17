@@ -11,6 +11,10 @@
 //! sequence is accepted. A legal whitespace/quote/alias variant must yield the
 //! exact same IDs and parts; a partial list, duplicate relationship ID, missing
 //! target or non-slide target is an error, never a shorter writable deck.
+//!
+//! The former scanner kept whatever it happened to parse with
+//! `names.retain(|name| archive.by_name(name).is_ok())`, so one legal line feed
+//! silently shortened the deck. Unresolved entries are now rejected instead.
 
 use std::collections::{HashMap, HashSet};
 use std::io::{Cursor, Read, Seek};
@@ -89,11 +93,30 @@ fn presentation_order<R: Read + Seek>(
     let Some((presentation_id, _presentation_el)) =
         document.root_in_ns("presentation", PRESENTATION_NS)
     else {
+        return Err("ppt/presentation.xml has no presentation root".to_string());
+    };
+    let Some(list_id) = find_slide_list(&document, presentation_id) else {
         return Ok(None);
     };
-    if !children_have_slide_list(&document, presentation_id) {
-        return Ok(None);
+    let list = document
+        .element(list_id)
+        .ok_or_else(|| "p:sldIdLst is outside presentation.xml".to_string())?;
+    let list_children: Vec<usize> = list.children.clone();
+    let mut entry_ids = Vec::new();
+    for child_id in list_children {
+        let entry = document
+            .element(child_id)
+            .ok_or_else(|| "p:sldIdLst child is outside presentation.xml".to_string())?;
+        if crate::ooxml::xml::element_matches(entry, "sldId", PRESENTATION_NS) {
+            entry_ids.push(child_id);
+        }
     }
+    // A present slide list is authoritative even when empty: slide parts in the
+    // ZIP that the list does not name are unreferenced content, never slides.
+    if entry_ids.is_empty() {
+        return Ok(Some(Vec::new()));
+    }
+
     let Some(rels) = read_part(archive, "ppt/_rels/presentation.xml.rels")? else {
         return Err(
             "ppt/presentation.xml lists slides but ppt/_rels/presentation.xml.rels is missing"
@@ -124,6 +147,7 @@ fn presentation_order<R: Read + Seek>(
             .or_else(|| crate::ooxml::xml::attr_any_local(rel, "Type"))
             .ok_or_else(|| format!("relationship {id} has no Type"))?;
         let external = attr_unprefixed(rel, "TargetMode")
+            .or_else(|| crate::ooxml::xml::attr_any_local(rel, "TargetMode"))
             .is_some_and(|mode| mode.eq_ignore_ascii_case("External"));
         relationships.insert(
             id.to_string(),
@@ -136,25 +160,13 @@ fn presentation_order<R: Read + Seek>(
         );
     }
 
-    let Some(list_id) = find_slide_list(&document, presentation_id) else {
-        return Ok(None);
-    };
-    let list = document
-        .element(list_id)
-        .ok_or_else(|| "p:sldIdLst is outside presentation.xml".to_string())?;
-    let list_children: Vec<usize> = list.children.clone();
     let mut out = Vec::new();
     let mut persistent_ids = HashSet::new();
     let mut target_parts = HashSet::new();
-    let mut found_entry = false;
-    for child_id in list_children {
+    for child_id in entry_ids {
         let entry = document
             .element(child_id)
             .ok_or_else(|| "p:sldIdLst child is outside presentation.xml".to_string())?;
-        if !crate::ooxml::xml::element_matches(entry, "sldId", PRESENTATION_NS) {
-            continue;
-        }
-        found_entry = true;
         let persistent = attr_unprefixed(entry, "id")
             .map(str::trim)
             .filter(|value| !value.is_empty())
@@ -200,9 +212,6 @@ fn presentation_order<R: Read + Seek>(
             relationship_id: Some(rel.id.clone()),
         });
     }
-    if !found_entry {
-        return Ok(None);
-    }
     Ok(Some(out))
 }
 
@@ -211,10 +220,6 @@ struct RelationshipEntry {
     target: String,
     kind: String,
     external: bool,
-}
-
-fn children_have_slide_list(document: &Document, presentation_id: usize) -> bool {
-    find_slide_list(document, presentation_id).is_some()
 }
 
 fn find_slide_list(document: &Document, presentation_id: usize) -> Option<usize> {
@@ -228,16 +233,12 @@ fn find_slide_list(document: &Document, presentation_id: usize) -> Option<usize>
         return direct;
     }
     // A few producers wrap the slide list in an extension; accept a descendant
-    // only when it is the sole list with slide entries.
+    // only when it is the sole list under the presentation element.
     let mut found = None;
-    for element in &document.elements {
+    for (index, element) in document.descendants(presentation_id) {
         if !crate::ooxml::xml::element_matches(element, "sldIdLst", PRESENTATION_NS) {
             continue;
         }
-        let index = document
-            .elements
-            .iter()
-            .position(|candidate| std::ptr::eq(candidate, element))?;
         if found.replace(index).is_some() {
             return None;
         }
@@ -246,8 +247,12 @@ fn find_slide_list(document: &Document, presentation_id: usize) -> Option<usize>
 }
 
 fn relationship_is_slide(kind: &str) -> bool {
-    let trimmed = kind.trim_end_matches('/');
-    trimmed.rsplit('/').next() == Some("slide")
+    matches!(
+        kind.trim(),
+        "slide"
+            | "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide"
+            | "http://purl.oclc.org/ooxml/officeDocument/relationships/slide"
+    )
 }
 
 fn validate_slide_part<R: Read + Seek>(
@@ -260,12 +265,11 @@ fn validate_slide_part<R: Read + Seek>(
     let xml = String::from_utf8_lossy(&bytes);
     let document = Document::parse(&xml)
         .map_err(|error| format!("slide part {part} is not readable XML: {error}"))?;
-    let Some((_, root)) = document.root_in_ns("sld", PRESENTATION_NS) else {
+    if document.root_in_ns("sld", PRESENTATION_NS).is_none() {
         return Err(format!(
             "slide relationship {relationship_id} targets {part}, which is not a slide part"
         ));
-    };
-    let _ = root;
+    }
     Ok(())
 }
 

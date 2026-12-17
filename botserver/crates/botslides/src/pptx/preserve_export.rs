@@ -90,6 +90,11 @@ pub async fn export_presentation_pptx<D: DriveOps>(
                     presentation.id
                 );
                 reason = Some("source_unreadable");
+                // The source manifest could not be validated (a missing part,
+                // duplicate relationship id or non-slide target). A regenerated
+                // recovery preview may still be downloaded, but it must never
+                // be written back as an authoritative sequence.
+                refused = true;
             }
         }
     }

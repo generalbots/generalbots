@@ -73,6 +73,7 @@ pub fn load_pptx(bytes: &[u8]) -> Result<Presentation, String> {
             &source_theme,
             master_chain.as_ref(),
         ));
+
     }
 
     let slide_size = read_slide_size(&mut archive);
@@ -109,11 +110,24 @@ fn read_slide_size(archive: &mut ZipArchive<Cursor<&[u8]>>) -> Option<crate::typ
         .ok()?
         .read_to_string(&mut xml)
         .ok()?;
-    let start = xml.find("<p:sldSz")?;
-    let tag = &xml[start..];
-    let tag = &tag[..tag.find('>')?];
-    let cx = super::paint::attr_value(tag, "cx")?.trim().parse::<f64>().ok()?;
-    let cy = super::paint::attr_value(tag, "cy")?.trim().parse::<f64>().ok()?;
+    let document = crate::ooxml::xml::Document::parse(&xml).ok()?;
+    let (root_id, _) = document.root_in_ns(
+        "presentation",
+        crate::ooxml::xml::PRESENTATION_NS,
+    )?;
+    let (_, size) = document.child_in_ns(
+        root_id,
+        "sldSz",
+        crate::ooxml::xml::PRESENTATION_NS,
+    )?;
+    let cx = crate::ooxml::xml::attr_unprefixed(size, "cx")?
+        .trim()
+        .parse::<f64>()
+        .ok()?;
+    let cy = crate::ooxml::xml::attr_unprefixed(size, "cy")?
+        .trim()
+        .parse::<f64>()
+        .ok()?;
     let (width, height) = (cx / EMU_PER_PX, cy / EMU_PER_PX);
     if width.is_finite() && height.is_finite() && width > 0.0 && height > 0.0 {
         Some(crate::types::SlideSize::new(width, height))
@@ -204,10 +218,16 @@ fn parse_slide_xml(
     xml: &str,
     archive: &mut ZipArchive<Cursor<&[u8]>>,
     rels: &HashMap<String, String>,
-    theme: &ThemeColors,
+    fallback_theme: &ThemeColors,
     master_chain: Option<&super::master::MasterChain>,
 ) -> Slide {
     let resolved = master_chain.map(|chain| chain.resolve_slide(slide_part, xml));
+    // #4263 — a mixed-template deck resolves each slide with the theme part
+    // reached through its own layout and master, never a deck-wide theme1.
+    let resolved_theme = master_chain
+        .zip(resolved.as_ref())
+        .and_then(|(chain, resolved)| chain.theme_colors_for_resolved(resolved));
+    let theme = resolved_theme.as_ref().unwrap_or(fallback_theme);
     // #4189 — walk the drawing tree once in authored paint order so a picture
     // placed before a shape or page number keeps its stacking order.
     let mut elements: Vec<SlideElement> = Vec::new();
@@ -409,7 +429,7 @@ fn parse_shape_element(sp_xml: &str, theme: &ThemeColors) -> Option<SlideElement
                 text: Some(text),
                 ..Default::default()
             },
-            style: text_style(sp_xml),
+            style: text_style(sp_xml, theme),
             animations: Vec::new(),
             z_index: 0,
             locked: false,
@@ -420,7 +440,7 @@ fn parse_shape_element(sp_xml: &str, theme: &ThemeColors) -> Option<SlideElement
     // formatting is still mirrored from the package: the preserve path compares
     // every `p:sp` with a model shape, so an empty placeholder must carry the
     // alignment its source paragraph has or an untouched save would patch it.
-    let mut style = text_style(sp_xml);
+    let mut style = text_style(sp_xml, theme);
     // #3812 — paint with the colour the deck authored: an explicit `a:srgbClr`,
     // a theme `a:schemeClr` resolved through the theme part, or a `p:style`
     // `a:fillRef`. Gray is only for a fill the package states but this model
@@ -1046,17 +1066,43 @@ fn shape_stroke(xml: &str, theme: &ThemeColors) -> Option<(String, f64)> {
 /// The formatting the source shape already carries, so an untouched deck hands
 /// the package back byte-identical (#3268). Sizes are stored in editor pixels
 /// (`a:rPr/@sz` hundredths of a point = px * 75).
-fn text_style(sp_xml: &str) -> ElementStyle {
+fn text_style(sp_xml: &str, theme: &ThemeColors) -> ElementStyle {
     let format = crate::ooxml::format::scan_format(sp_xml, 0, sp_xml.len()).baseline();
+    // A locally overridden run can state its colour as `a:schemeClr`; resolve
+    // it with this slide's own master theme so the explicit override is not
+    // replaced by the inherited colour (#4263).
+    let color = format
+        .color
+        .or_else(|| first_run_scheme_color(sp_xml, theme));
     ElementStyle {
         font_size: format.size_px,
         font_weight: format.bold.map(weight_name),
         font_style: format.italic.map(style_name),
-        color: format.color,
+        color,
         font_family: format.font,
         text_align: format.align,
         ..Default::default()
     }
+}
+
+fn first_run_scheme_color(sp_xml: &str, theme: &ThemeColors) -> Option<String> {
+    let start = find_tag(sp_xml, "<a:rPr")?;
+    let rest = &sp_xml[start..];
+    let open_end = rest.find('>')?;
+    if rest[..=open_end].trim_end().ends_with("/>") {
+        return None;
+    }
+    let body = &rest[open_end + 1..];
+    let end = body.find("</a:rPr>").unwrap_or(body.len());
+    let rpr = &body[..end];
+    let fill_start = find_tag(rpr, "<a:solidFill")?;
+    let fill = &rpr[fill_start..];
+    let fill_end = fill
+        .find("</a:solidFill>")
+        .map(|offset| offset + "</a:solidFill>".len())
+        .unwrap_or(fill.len());
+    let hex = fragment_color(&fill[..fill_end], theme)?;
+    crate::ooxml::format::normalize_color(&hex)
 }
 
 fn weight_name(bold: bool) -> String {

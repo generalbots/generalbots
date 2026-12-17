@@ -83,6 +83,17 @@ impl Node {
             .map(|(_, value)| value.as_str())
     }
 
+    /// Relationship id attribute (`r:id` or the same attribute through a
+    /// namespace alias), never the unprefixed persistent `id` attribute.
+    fn relationship_id_attr(&self) -> Option<&str> {
+        self.attr("r:id").or_else(|| {
+            self.attrs
+                .iter()
+                .find(|(key, _)| key.contains(':') && local_name(key) == "id")
+                .map(|(_, value)| value.as_str())
+        })
+    }
+
     fn bool_attr(&self, name: &str) -> Option<bool> {
         self.attrs
             .iter()
@@ -1712,12 +1723,47 @@ impl MasterChain {
     fn layout_master_part(&self, layout_part: &str) -> Option<String> {
         self.related_part_by_kind(layout_part, "slideMaster")
             .or_else(|| {
+                // Some producers omit the layout → master relationship and
+                // declare ownership from the master side. Match by part, never
+                // by the layout's display name: two masters can legitimately
+                // ship layouts with the same name (#4263).
+                self.masters
+                    .keys()
+                    .find(|master| {
+                        self.rels.get(*master).is_some_and(|entries| {
+                            entries.iter().any(|rel| {
+                                rel.kind() == "slideLayout"
+                                    && resolve_target(master.as_str(), &rel.target)
+                                        == layout_part
+                            })
+                        })
+                    })
+                    .cloned()
+            })
+            .or_else(|| {
                 if self.masters.len() == 1 {
                     self.masters.keys().next().cloned()
                 } else {
                     None
                 }
             })
+    }
+
+    /// Resolves the theme palette used by one slide's specific master chain.
+    /// Every shape, chart and local scheme override on a mixed-template slide
+    /// must use its own master's theme and colour map (#4263).
+    pub(super) fn theme_colors_for_resolved(
+        &self,
+        resolved: &ResolvedSlide,
+    ) -> Option<super::paint::ThemeColors> {
+        let theme = resolved
+            .theme_part
+            .as_deref()
+            .and_then(|part| self.themes.get(part))?;
+        Some(super::paint::ThemeColors::from_source_theme(
+            theme,
+            &resolved.color_map,
+        ))
     }
 
     fn slide_layout_part(&self, slide_part: &str) -> Option<String> {
@@ -1734,14 +1780,7 @@ impl MasterChain {
             .and_then(|part| self.layouts.get(part));
         let master_part = layout_part
             .as_deref()
-            .and_then(|part| self.related_part_by_kind(part, "slideMaster"))
-            .or_else(|| {
-                if self.masters.len() == 1 {
-                    self.masters.keys().next().cloned()
-                } else {
-                    None
-                }
-            });
+            .and_then(|part| self.layout_master_part(part));
         let master = master_part
             .as_deref()
             .and_then(|part| self.masters.get(part));
@@ -2326,10 +2365,7 @@ fn parse_presentation_order(
     if let Some(presentation) = presentation {
         if let Some(list) = presentation.child("sldIdLst") {
             for entry in list.children_named("sldId") {
-                if let Some(rid) = entry
-                    .attr("r:id")
-                    .or_else(|| entry.attr_local("id"))
-                {
+                if let Some(rid) = entry.relationship_id_attr() {
                     if let Some(rel) = rels
                         .get(owner)
                         .and_then(|rels| rels.iter().find(|rel| rel.id == rid))
@@ -2341,10 +2377,7 @@ fn parse_presentation_order(
         }
         if let Some(list) = presentation.child("sldMasterIdLst") {
             for entry in list.children_named("sldMasterId") {
-                if let Some(rid) = entry
-                    .attr("r:id")
-                    .or_else(|| entry.attr_local("id"))
-                {
+                if let Some(rid) = entry.relationship_id_attr() {
                     if let Some(rel) = rels
                         .get(owner)
                         .and_then(|rels| rels.iter().find(|rel| rel.id == rid))
