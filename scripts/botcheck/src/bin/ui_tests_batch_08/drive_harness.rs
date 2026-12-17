@@ -313,7 +313,9 @@ impl DriveHarness {
         }
         self.content_html = "<div class=\"loading-state\">Loading files...</div>".to_string();
         self.current_backend = "otterio".to_string();
-        let target = self.current_target(generation, &self.current_path, &self.current_scope);
+        let current_path = self.current_path.clone();
+        let current_scope = self.current_scope.clone();
+        let target = self.current_target(generation, &current_path, &current_scope);
         self.reset_page_state();
         let params = self.list_page_params(
             &self.current_backend,

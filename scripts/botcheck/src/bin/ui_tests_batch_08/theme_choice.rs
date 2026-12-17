@@ -153,10 +153,11 @@ pub(super) fn resolve(choice: &Choice, os_dark: bool) -> Resolved {
         if os_dark { "dark" } else { "light" }
     } else {
         normalized.scheme.as_str()
-    };
+    }
+    .to_string();
     Resolved {
         choice: normalized,
-        resolved_scheme: resolved_scheme.to_string(),
+        resolved_scheme,
     }
 }
 

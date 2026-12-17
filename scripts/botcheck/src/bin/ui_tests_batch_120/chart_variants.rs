@@ -102,8 +102,8 @@ fn bar_geometry(ctx: &VCtx, stacked: bool) -> (f64, f64) {
             values.push(value_at(series, index));
         }
     }
-    let mut positive = 0.0;
-    let mut negative = 0.0;
+    let mut positive: f64 = 0.0;
+    let mut negative: f64 = 0.0;
     if stacked {
         for index in 0..ctx.labels.len() {
             let mut up = 0.0;

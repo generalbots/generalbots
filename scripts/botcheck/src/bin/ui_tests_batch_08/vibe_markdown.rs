@@ -146,14 +146,16 @@ impl Sandbox {
             Some(index) => *index,
             None => return Ok(()),
         };
-        let rendered = self.render_markdown(Some(&self.stream_content));
+        let content = self.stream_content.clone();
+        let rendered = self.render_markdown(Some(&content));
         self.set_inner_html(index, &rendered)
     }
 
     fn finalize_stream(&mut self) -> Result<(), String> {
         if let Some(id) = self.stream_id.clone() {
             if let Some(index) = self.elements.get(&id).copied() {
-                let rendered = self.render_markdown(Some(&self.stream_content));
+                let content = self.stream_content.clone();
+                let rendered = self.render_markdown(Some(&content));
                 self.set_inner_html(index, &rendered)?;
                 self.elements.remove(&id);
             }

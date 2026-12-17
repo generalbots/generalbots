@@ -236,7 +236,8 @@ fn dto_fields_match_handlers() {
 
 #[test]
 fn botbook_ai_sections_describe_real_dto_and_statuses() {
-    let slides_doc = doc_section(&read_with_probe(SLIDES_DOC), "AI assistant");
+    let slides_text = read_with_probe(SLIDES_DOC);
+    let slides_doc = doc_section(&slides_text, "AI assistant");
     require_text(slides_doc, "POST /api/slides/ai", "slides endpoint");
     require_text(slides_doc, "SlidesAiRequest", "slides request DTO");
     require_text(slides_doc, "{response, action?, data?}", "slides response shape");
@@ -257,7 +258,8 @@ fn botbook_ai_sections_describe_real_dto_and_statuses() {
         forbid_text(slides_doc, stale, "fabricated Slides field removed");
     }
 
-    let sheet_doc = doc_section(&read_with_probe(SHEET_DOC), "AI");
+    let sheet_text = read_with_probe(SHEET_DOC);
+    let sheet_doc = doc_section(&sheet_text, "AI");
     require_text(sheet_doc, "POST /api/sheet/ai", "sheet endpoint");
     require_text(sheet_doc, "SheetAiRequest", "sheet request DTO");
     require_text(sheet_doc, "{response, action?, data?}", "sheet response shape");

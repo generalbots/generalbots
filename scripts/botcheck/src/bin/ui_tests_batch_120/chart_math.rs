@@ -228,7 +228,7 @@ fn chart_five_number_quantile_and_trends_match_js() {
     assert_eq!(slope, 2.0);
     assert_eq!(intercept, 1.0);
     assert_eq!(intercept + slope * 3.0, 7.0);
-    let logs: Vec<f64> = [1.0, 2.0, 4.0, 8.0].iter().map(|v| v.ln()).collect();
+    let logs: Vec<f64> = [1.0_f64, 2.0, 4.0, 8.0].iter().map(|v| v.ln()).collect();
     let (exp_slope, exp_intercept) = regression(&logs);
     assert!((exp_intercept + exp_slope * 2.0).exp() > 0.0);
     assert_eq!(

@@ -207,8 +207,9 @@ fn named_accents_inherit_shared_neutral_roles() {
         "focus tracks accent text",
     );
 
+    let default_css = suite("public/themes/default.css");
     let defaults = css_rule(
-        &suite("public/themes/default.css"),
+        &default_css,
         ":root[data-theme][data-color-scheme]",
     );
     for alias in [

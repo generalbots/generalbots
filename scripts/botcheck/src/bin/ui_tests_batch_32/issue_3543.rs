@@ -1,4 +1,4 @@
-use crate::common::{ensure, locale_text, read_suite, re_match, LOCALES};
+use crate::common::{ensure, locale_text, read_repo, read_suite, re_match, LOCALES};
 
 const GRID: f64 = 20.0;
 const THRESHOLD: f64 = 6.0;
