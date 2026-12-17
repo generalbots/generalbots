@@ -191,17 +191,10 @@
   }
 
   async function addKeyResult(objectiveId) {
-    const title = await gbAsk(t("goals-enter-key-result-title", "Enter key result title:"));
-    if (!title) return;
-
-    const targetValue = await gbAsk(t("goals-enter-target-value", "Enter target value:"), "100");
-    if (!targetValue) return;
-
-    createKeyResult(objectiveId, {
-      title,
-      target_value: parseFloat(targetValue) || 100,
-      current_value: 0,
-    });
+    if (typeof app.openKeyResultForm === "function") {
+      app.openKeyResultForm(objectiveId, null);
+      return;
+    }
   }
 
   async function createKeyResult(objectiveId, data) {
@@ -216,18 +209,23 @@
       );
       if (response.ok) {
         showNotification(t("goals-key-result-added", "Key result added."), "success");
+        closeCreateObjectiveModal();
         loadObjectives().then(function () {
           // Refresh the open details panel with the new key result (#3254).
           if (state.selectedObjective && typeof app.hydrateKeyResults === "function") {
             app.hydrateKeyResults(state.selectedObjective);
           }
         });
-      } else {
-        showNotification(t("goals-key-result-add-failed", "Could not add the key result."), "error");
+        if (document.body) document.body.dispatchEvent(new Event("objectiveCreated"));
+        return { ok: true };
       }
+      const refusal = await readRefusal(response);
+      showNotification(t("goals-key-result-add-failed", "Could not add the key result."), "error");
+      return Object.assign({ ok: false }, refusal);
     } catch (e) {
       console.error("Failed to create key result:", e);
       showNotification(t("goals-key-result-add-failed", "Could not add the key result."), "error");
+      return { ok: false, status: 0, code: null, reason: null };
     }
   }
 

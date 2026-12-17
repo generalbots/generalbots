@@ -2,14 +2,17 @@ pub(crate) mod acceleration;
 pub mod export;
 pub mod import;
 pub mod reporting;
+pub mod revision;
 pub mod tracking;
 mod types;
 mod service;
 pub(crate) mod analysis;
 mod handlers;
+mod resource_units;
 mod work_time;
 
 pub use types::*;
+pub use resource_units::*;
 pub use reporting::*;
 pub use tracking::*;
 pub use acceleration::*;
@@ -170,8 +173,36 @@ pub fn configure(service: Arc<ProjectService>) -> Router<Arc<ProjectService>> {
             post(import_project)
                 .layer(upload_policy::body_limit(upload_policy::UploadClass::ProjectImport)),
         )
+        .route(
+            "/api/projects/import/preview",
+            post(preview_project_import)
+                .layer(upload_policy::body_limit(upload_policy::UploadClass::ProjectImport)),
+        )
+        .route(
+            "/api/projects/import/compare",
+            post(compare_project_import)
+                .layer(upload_policy::body_limit(upload_policy::UploadClass::ProjectImport)),
+        )
+        .route(
+            "/api/projects/:project_id/revisions/:rollback_id/restore",
+            post(restore_project_revision),
+        )
         .route("/api/projects/:project_id/export", get(export_project))
         .route("/projects/import", post(import_project))
+        .route(
+            "/projects/import/preview",
+            post(preview_project_import)
+                .layer(upload_policy::body_limit(upload_policy::UploadClass::ProjectImport)),
+        )
+        .route(
+            "/projects/import/compare",
+            post(compare_project_import)
+                .layer(upload_policy::body_limit(upload_policy::UploadClass::ProjectImport)),
+        )
+        .route(
+            "/projects/:project_id/revisions/:rollback_id/restore",
+            post(restore_project_revision),
+        )
         .route("/projects/:project_id/export", get(export_project))
         .with_state(service)
 }

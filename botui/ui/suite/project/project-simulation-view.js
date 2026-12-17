@@ -427,6 +427,8 @@
       calendar_exceptions: settings.calendar_exceptions || settings.calendarExceptions,
       hours_per_day: settings.hours_per_day != null ? settings.hours_per_day : settings.hoursPerDay,
       project_start: settings.project_start || project.start_date || project.startDate,
+      resource_units_version: settings.resource_units_version != null
+        ? settings.resource_units_version : settings.resourceUnitsVersion,
       milestone_id: root.currentContractualMilestoneId ||
         project.contractual_milestone_id || project.contractualMilestoneId ||
         settings.contractual_milestone_id || settings.contractualMilestoneId || null,

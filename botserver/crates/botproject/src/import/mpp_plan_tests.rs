@@ -90,7 +90,11 @@ fn uids_carry_relationships_and_hierarchy_independent_of_row_numbers() {
 
     assert_eq!(design.percent_complete, 50);
     assert_eq!(design.status, TaskStatus::InProgress);
-    assert_eq!(result.assignments[0].units, 0.5);
+    assert_eq!(result.assignments[0].units, 50.0);
+    assert_eq!(
+        result.assignments[0].meta.units_version,
+        Some(RESOURCE_UNITS_PERCENT_VERSION)
+    );
     assert!(design.assigned_to.contains(&result.assignments[0].resource_id));
 
     assert!(result

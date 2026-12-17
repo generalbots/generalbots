@@ -118,17 +118,38 @@ pub struct CreateKeyResultRequest {
     pub unit: Option<String>,
     pub weight: Option<f32>,
     pub due_date: Option<NaiveDate>,
+    /// #4271 — authoring mode selected in the key-result form. Absent keeps
+    /// the legacy `linear` default for older clients.
+    #[serde(default)]
+    pub scoring_type: Option<ScoringType>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct UpdateKeyResultRequest {
     pub title: Option<String>,
     pub description: Option<String>,
+    #[serde(default)]
+    pub metric_type: Option<MetricType>,
+    #[serde(default)]
+    pub start_value: Option<f64>,
     pub target_value: Option<f64>,
     pub current_value: Option<f64>,
+    #[serde(default)]
+    pub unit: Option<String>,
     pub weight: Option<f32>,
-    pub due_date: Option<NaiveDate>,
+    /// `null` clears the due date, a date sets it, absent leaves it alone.
+    #[serde(default, deserialize_with = "nullable_date")]
+    pub due_date: Option<Option<NaiveDate>>,
+    #[serde(default)]
+    pub scoring_type: Option<ScoringType>,
     pub status: Option<KRStatus>,
+}
+
+fn nullable_date<'de, D>(deserializer: D) -> Result<Option<Option<NaiveDate>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    Option::<NaiveDate>::deserialize(deserializer).map(Some)
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

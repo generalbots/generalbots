@@ -2,7 +2,7 @@
 //! CSV, or JSON. The XML shape mirrors [`crate::import`]'s parser so an
 //! exported file round-trips through import.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use chrono::NaiveDate;
 use uuid::Uuid;
 
@@ -119,6 +119,117 @@ fn link_lag_ticks(dep: &TaskDependency, hours_per_day: f32) -> i64 {
     ticks.round().clamp(i64::MIN as f64, i64::MAX as f64) as i64
 }
 
+/// #4275 — compare dotted WBS segments numerically, keeping coded WBS
+/// separate from row position so 1.2 precedes 1.10 in exports.
+fn compare_wbs_codes(left: &str, right: &str) -> std::cmp::Ordering {
+    let mut left_parts = left.split('.');
+    let mut right_parts = right.split('.');
+    loop {
+        match (left_parts.next(), right_parts.next()) {
+            (None, None) => return std::cmp::Ordering::Equal,
+            (None, Some(_)) => return std::cmp::Ordering::Less,
+            (Some(_), None) => return std::cmp::Ordering::Greater,
+            (Some(left_part), Some(right_part)) => {
+                let order = match (left_part.parse::<u64>(), right_part.parse::<u64>()) {
+                    (Ok(left_number), Ok(right_number)) => left_number.cmp(&right_number),
+                    _ => left_part.cmp(right_part),
+                };
+                if order != std::cmp::Ordering::Equal {
+                    return order;
+                }
+            }
+        }
+    }
+}
+
+/// #4275 — emit tasks in explicit parent/sibling preorder, falling back to
+/// numeric WBS and original position. This keeps hierarchy and sibling order
+/// stable across repeated exports even when coded WBS labels are custom.
+fn ordered_tasks_for_export(tasks: &[ProjectTask]) -> Vec<&ProjectTask> {
+    let ids: HashSet<Uuid> = tasks.iter().map(|task| task.id).collect();
+    let mut children: HashMap<Option<Uuid>, Vec<(usize, &ProjectTask)>> = HashMap::new();
+    for (index, task) in tasks.iter().enumerate() {
+        let parent = task
+            .parent_id
+            .filter(|parent| *parent != task.id && ids.contains(parent));
+        children.entry(parent).or_default().push((index, task));
+    }
+    for siblings in children.values_mut() {
+        siblings.sort_by(|(left_index, left), (right_index, right)| {
+            left.meta
+                .source
+                .sibling_order
+                .unwrap_or(u32::MAX)
+                .cmp(&right.meta.source.sibling_order.unwrap_or(u32::MAX))
+                .then_with(|| compare_wbs_codes(&left.wbs, &right.wbs))
+                .then_with(|| left_index.cmp(right_index))
+        });
+    }
+    let mut ordered: Vec<&ProjectTask> = Vec::with_capacity(tasks.len());
+    let mut stack: Vec<(usize, &ProjectTask)> = children
+        .get(&None)
+        .cloned()
+        .unwrap_or_default()
+        .into_iter()
+        .rev()
+        .collect();
+    let mut visited: HashSet<Uuid> = HashSet::new();
+    while let Some((_, task)) = stack.pop() {
+        if !visited.insert(task.id) {
+            continue;
+        }
+        ordered.push(task);
+        if let Some(kids) = children.get(&Some(task.id)) {
+            for kid in kids.iter().rev() {
+                stack.push(*kid);
+            }
+        }
+    }
+    if ordered.len() < tasks.len() {
+        for task in tasks {
+            if visited.insert(task.id) {
+                ordered.push(task);
+            }
+        }
+    }
+    ordered
+}
+
+/// #4275 — preserve a typed source UID when it is positive and unique,
+/// assigning fresh positive UIDs only to rows that have none.
+fn build_source_uid_map<T, I, U>(items: &[T], id_of: I, source_uid_of: U) -> HashMap<Uuid, i32>
+where
+    I: Fn(&T) -> Uuid,
+    U: Fn(&T) -> Option<i64>,
+{
+    let mut used: HashSet<i32> = HashSet::new();
+    let mut map: HashMap<Uuid, i32> = HashMap::new();
+    let mut pending: Vec<Uuid> = Vec::new();
+    for item in items {
+        let id = id_of(item);
+        if let Some(uid) = source_uid_of(item) {
+            if uid > 0 && uid <= i64::from(i32::MAX) {
+                let typed = uid as i32;
+                if used.insert(typed) {
+                    map.insert(id, typed);
+                    continue;
+                }
+            }
+        }
+        pending.push(id);
+    }
+    let mut next = 1_i32;
+    for id in pending {
+        while used.contains(&next) {
+            next = next.saturating_add(1);
+        }
+        used.insert(next);
+        map.insert(id, next);
+        next = next.saturating_add(1);
+    }
+    map
+}
+
 /// Build an MS Project XML document from the project snapshot.
 pub fn export_ms_project_xml(
     project: &Project,
@@ -131,6 +242,15 @@ pub fn export_ms_project_xml(
     out.push_str("<Project xmlns=\"http://schemas.microsoft.com/project\">\n");
 
     out.push_str(&format!("<Name>{}</Name>\n", escape_xml(&project.name)));
+    if let Some(plan_id) = &project.settings.source_plan_id {
+        out.push_str(&format!(
+            "<SourcePlanId>{}</SourcePlanId>\n",
+            escape_xml(plan_id)
+        ));
+    }
+    if let Some(plan_uid) = project.settings.source_plan_uid {
+        out.push_str(&format!("<SourcePlanUID>{plan_uid}</SourcePlanUID>\n"));
+    }
     if let Some(desc) = &project.description {
         out.push_str(&format!("<Notes>{}</Notes>\n", escape_xml(desc)));
     }
@@ -399,20 +519,26 @@ pub fn export_ms_project_xml(
         out.push_str("</Calendars>\n");
     }
 
-    // UID assignment mirrors the importer: 1-based index per collection.
-    let task_uid: HashMap<Uuid, i32> = tasks
-        .iter()
-        .enumerate()
-        .map(|(i, t)| (t.id, (i + 1) as i32))
-        .collect();
-    let resource_uid: HashMap<Uuid, i32> = resources
-        .iter()
-        .enumerate()
-        .map(|(i, r)| (r.id, (i + 1) as i32))
-        .collect();
+    // #4275 — keep each row's source UID; only rows without one (or with a
+    // duplicate/non-positive UID) receive a fresh 1-based UID.
+    let task_uid: HashMap<Uuid, i32> = build_source_uid_map(
+        tasks,
+        |task| task.id,
+        |task| task.meta.source.source_uid,
+    );
+    let resource_uid: HashMap<Uuid, i32> = build_source_uid_map(
+        resources,
+        |resource| resource.id,
+        |resource| resource.meta.source.source_uid,
+    );
+    let assignment_uid: HashMap<Uuid, i32> = build_source_uid_map(
+        assignments,
+        |assignment| assignment.id,
+        |assignment| assignment.meta.source.source_uid,
+    );
 
     out.push_str("<Tasks>\n");
-    for task in tasks {
+    for task in ordered_tasks_for_export(tasks) {
         out.push_str("<Task>\n");
         out.push_str(&format!(
             "<UID>{}</UID>\n",
@@ -584,9 +710,12 @@ pub fn export_ms_project_xml(
     out.push_str("</Resources>\n");
 
     out.push_str("<Assignments>\n");
-    for (i, assignment) in assignments.iter().enumerate() {
+    for assignment in assignments {
         out.push_str("<Assignment>\n");
-        out.push_str(&format!("<UID>{}</UID>\n", i + 1));
+        out.push_str(&format!(
+            "<UID>{}</UID>\n",
+            assignment_uid.get(&assignment.id).copied().unwrap_or(0)
+        ));
         out.push_str(&format!(
             "<TaskUID>{}</TaskUID>\n",
             task_uid.get(&assignment.task_id).copied().unwrap_or(0)
@@ -783,6 +912,18 @@ pub fn export_json(project: &Project, tasks: &[ProjectTask]) -> String {
     struct JsonTask<'a> {
         id: Uuid,
         name: &'a str,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        description: Option<&'a String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        notes: Option<&'a String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        parent_id: Option<Uuid>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        source_plan_id: Option<&'a String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        source_uid: Option<i64>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        sibling_order: Option<u32>,
         wbs: &'a str,
         outline_level: u32,
         is_summary: bool,
@@ -834,6 +975,12 @@ pub fn export_json(project: &Project, tasks: &[ProjectTask]) -> String {
             .map(|t| JsonTask {
                 id: t.id,
                 name: &t.name,
+                description: t.description.as_ref(),
+                notes: t.notes.as_ref(),
+                parent_id: t.parent_id,
+                source_plan_id: t.meta.source.source_plan_id.as_ref(),
+                source_uid: t.meta.source.source_uid,
+                sibling_order: t.meta.source.sibling_order,
                 wbs: &t.wbs,
                 outline_level: t.outline_level,
                 is_summary: t.is_summary,

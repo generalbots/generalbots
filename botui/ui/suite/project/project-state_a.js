@@ -4,6 +4,44 @@ var currentZoom = 'week';
 function projectT(key, fallback, params) {
     return window.gbT ? window.gbT(key, fallback, params) : fallback;
 }
+// #4273 — every project mutation carries the last acknowledged revision so the
+// server can reject a stale edit with a comparison instead of overwriting a
+// newer committed plan. A rejected edit keeps the current plan intact.
+function projectRevision() {
+    var project = currentProjectData ||
+        (typeof window !== 'undefined' ? window.currentProjectData : null);
+    if (!project || project.revision == null) return null;
+    var value = Number(project.revision);
+    return isFinite(value) ? value : null;
+}
+function projectMutationBody(payload) {
+    var body = Object.assign({}, payload || {});
+    if (body.base_revision == null) {
+        var revision = projectRevision();
+        if (revision != null) body.base_revision = revision;
+    }
+    return body;
+}
+function projectIsConflict(status, data) {
+    return status === 409 || !!(data && data.code === 'revision_conflict');
+}
+function projectConflictMessage(data) {
+    var message = projectT('project-edit-conflict',
+        'The project changed elsewhere. Your draft is kept; reload before saving.');
+    if (data && data.expected_revision != null && data.current_revision != null) {
+        message += ' ' + projectT('project-edit-conflict-revisions',
+            'Expected revision ' + data.expected_revision + ', current revision ' + data.current_revision + '.',
+            { expected: data.expected_revision, current: data.current_revision });
+    }
+    return message;
+}
+function projectReadError(resp) {
+    return resp.text().then(function (text) {
+        var data = null;
+        try { data = text ? JSON.parse(text) : null; } catch (error) { data = null; }
+        return { ok: resp.ok, status: resp.status, data: data };
+    });
+}
 
 function projectAlert(message, title) {
     if (window.GBModal && typeof window.GBModal.alert === 'function') {
@@ -405,13 +443,21 @@ async function updateProjectStatus(status) {
         const resp = await fetch(`/api/projects/${currentProjectId}/status`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ status })
+            body: JSON.stringify(projectMutationBody({ status }))
         });
         if (resp.ok) {
             loadProjectData(currentProjectId);
+        } else {
+            const result = await projectReadError(resp);
+            projectAlert(projectIsConflict(result.status, result.data)
+                ? projectConflictMessage(result.data)
+                : projectT('project-status-rejected',
+                    'The status change was rejected: {error}. The project and its tasks are unchanged.',
+                    { error: (result.data && result.data.error) || ('HTTP ' + result.status) }));
         }
     } catch (e) {
         console.error('Failed to update project status:', e);
+        projectAlert(projectT('project-error', 'Error: ' + (e.message || String(e)), { error: e.message }));
     }
 }
 
@@ -636,10 +682,24 @@ async function renderResourceView() {
             return;
         }
         let html = '<table class="task-list-table resource-table"><thead><tr><th>Name</th><th>Type</th><th>Email</th><th>Max Units</th><th>Rate</th></tr></thead><tbody>';
+        const projectUnitsVersion = currentProjectData && currentProjectData.settings
+            ? (currentProjectData.settings.resource_units_version != null
+                ? currentProjectData.settings.resource_units_version
+                : currentProjectData.settings.resourceUnitsVersion)
+            : null;
+        const resourceUnitsText = (r, type) => {
+            const isWork = !type || String(type).toLowerCase() === 'work';
+            if (r.max_units == null) return isWork ? '100%' : '-';
+            let value = Number(r.max_units);
+            if (!isFinite(value)) return '-';
+            const version = r.units_version != null ? r.units_version : projectUnitsVersion;
+            if (version === 'ratio' || version === 1 || version === '1') value *= 100;
+            return isWork ? `${value}%` : String(value);
+        };
         for (const r of resources) {
             const type = (r.resource_type && typeof r.resource_type === 'string') ? r.resource_type : 'work';
             const rate = r.standard_rate != null ? r.standard_rate : '-';
-            const units = r.max_units != null ? `${r.max_units}%` : '100%';
+            const units = resourceUnitsText(r, type);
             html += `
                 <tr>
                     <td>${r.name || ''}</td>

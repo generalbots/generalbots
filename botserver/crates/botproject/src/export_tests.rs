@@ -28,6 +28,7 @@ fn project() -> Project {
         revision: 0,
         baselines: Vec::new(),
         reporting_publications: Vec::new(),
+        revision_rollbacks: Vec::new(),
     }
 }
 
@@ -80,7 +81,7 @@ fn resource(project_id: Uuid) -> Resource {
         name: "Ana".to_string(),
         resource_type: ResourceType::Work,
         email: Some("ana@example.com".to_string()),
-        max_units: 1.0,
+        max_units: 100.0,
         standard_rate: Some(60.0),
         overtime_rate: None,
         cost_per_use: None,
@@ -288,7 +289,7 @@ fn xml_export_round_trips_through_the_importer() {
         id: Uuid::from_u128(9),
         task_id: design.id,
         resource_id: resource.id,
-        units: 1.0,
+        units: 100.0,
         work_hours: 16.0,
         start_date: date(2026, 9, 1),
         end_date: date(2026, 9, 3),

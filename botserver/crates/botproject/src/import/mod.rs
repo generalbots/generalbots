@@ -6,6 +6,7 @@ pub(crate) use super::{
 };
 pub(crate) use chrono::Utc;
 pub(crate) use serde::{Deserialize, Serialize};
+pub(crate) use crate::resource_units::*;
 pub(crate) use std::collections::HashMap;
 pub(crate) use std::io::Read;
 pub(crate) use uuid::Uuid;
@@ -88,6 +89,15 @@ pub struct ImportError {
 
 #[derive(Debug, Clone, Deserialize)]
 struct MsProjectXml {
+    /// #4275 — source plan lineage identity and typed unique ID. Older and
+    /// hand-authored files may only carry one of these; both are kept so a
+    /// revision preview can verify lineage instead of matching by row order.
+    #[serde(rename = "GUID", default)]
+    guid: Option<String>,
+    #[serde(rename = "SourcePlanId", default)]
+    source_plan_id: Option<String>,
+    #[serde(rename = "SourcePlanUID", default)]
+    source_plan_uid: Option<i64>,
     #[serde(rename = "UID", default)]
     uid: Option<i64>,
     #[serde(rename = "Name", default)]
@@ -280,6 +290,8 @@ struct MsTaskBaseline {
 struct MsProjectTask {
     #[serde(rename = "UID", default)]
     uid: i32,
+    #[serde(rename = "ParentUID", default)]
+    parent_uid: Option<i32>,
     #[serde(rename = "Name", default)]
     name: Option<String>,
     #[serde(rename = "IsNull", default)]

@@ -565,4 +565,246 @@ impl ProjectService {
         })
         .await
     }
+
+    /// #4275 — apply one contractor revision as a single durable write with a
+    /// rollback record. A repeated apply key returns the current snapshot
+    /// without creating another revision.
+    pub async fn apply_revision_durable(
+        &self,
+        project_id: Uuid,
+        expected_revision: Option<u64>,
+        apply_key: String,
+        output: crate::revision::RevisionApplyOutput,
+    ) -> Result<crate::revision::RevisionApplyResult, ProjectStoreError> {
+        self.commit_staged(project_id, expected_revision, move |maps| {
+            let crate::revision::RevisionApplyOutput {
+                project: next_project,
+                tasks: next_tasks,
+                resources: next_resources,
+                assignments: next_assignments,
+                applied_changes,
+                warnings,
+            } = output;
+            let Some(existing) = maps.0.get(&project_id).cloned() else {
+                return Err(ProjectStoreError::NotFound);
+            };
+            if existing
+                .settings
+                .applied_revision_keys
+                .iter()
+                .any(|key| key == &apply_key)
+            {
+                let tasks = maps
+                    .1
+                    .values()
+                    .filter(|task| task.project_id == project_id)
+                    .cloned()
+                    .collect();
+                let resources = maps
+                    .2
+                    .values()
+                    .filter(|resource| resource.project_id == project_id)
+                    .cloned()
+                    .collect();
+                let task_ids: HashSet<Uuid> = maps
+                    .1
+                    .values()
+                    .filter(|task| task.project_id == project_id)
+                    .map(|task| task.id)
+                    .collect();
+                let assignments = maps
+                    .3
+                    .values()
+                    .filter(|assignment| task_ids.contains(&assignment.task_id))
+                    .cloned()
+                    .collect();
+                return Ok((
+                    crate::revision::RevisionApplyResult {
+                        project: existing.clone(),
+                        tasks,
+                        resources,
+                        assignments,
+                        revision: existing.revision,
+                        idempotent: true,
+                        rollback_id: None,
+                        applied_changes: crate::revision::RevisionChangeSummary::default(),
+                        warnings,
+                    },
+                    false,
+                ));
+            }
+            let previous_tasks: Vec<ProjectTask> = maps
+                .1
+                .values()
+                .filter(|task| task.project_id == project_id)
+                .cloned()
+                .collect();
+            let previous_task_ids: HashSet<Uuid> =
+                previous_tasks.iter().map(|task| task.id).collect();
+            let previous_resources: Vec<Resource> = maps
+                .2
+                .values()
+                .filter(|resource| resource.project_id == project_id)
+                .cloned()
+                .collect();
+            let previous_assignments: Vec<ResourceAssignment> = maps
+                .3
+                .values()
+                .filter(|assignment| previous_task_ids.contains(&assignment.task_id))
+                .cloned()
+                .collect();
+            let mut previous_project = existing.clone();
+            previous_project.revision_rollbacks.clear();
+            let rollback_id = Uuid::new_v4();
+            let applied_revision = existing.revision.saturating_add(1);
+            let rollback = ProjectRevisionRollback {
+                id: rollback_id,
+                created_at: Utc::now(),
+                applied_revision,
+                previous_revision: existing.revision,
+                source_plan_id: next_project.settings.source_plan_id.clone(),
+                import_key: Some(apply_key.clone()),
+                previous_project: Box::new(previous_project),
+                previous_tasks,
+                previous_resources,
+                previous_assignments,
+            };
+            let mut merged = next_project;
+            merged.id = project_id;
+            merged.organization_id = existing.organization_id;
+            merged.owner_id = existing.owner_id;
+            merged.created_at = existing.created_at;
+            merged.revision = applied_revision;
+            merged.updated_at = Utc::now();
+            merged.settings.applied_revision_keys = existing.settings.applied_revision_keys.clone();
+            if !merged
+                .settings
+                .applied_revision_keys
+                .iter()
+                .any(|key| key == &apply_key)
+            {
+                merged.settings.applied_revision_keys.push(apply_key);
+            }
+            merged.revision_rollbacks = existing.revision_rollbacks.clone();
+            merged.revision_rollbacks.push(rollback);
+
+            maps.1.retain(|_, task| task.project_id != project_id);
+            maps.2
+                .retain(|_, resource| resource.project_id != project_id);
+            maps.3
+                .retain(|_, assignment| !previous_task_ids.contains(&assignment.task_id));
+            let mut stored_tasks = Vec::with_capacity(next_tasks.len());
+            for mut task in next_tasks {
+                task.project_id = project_id;
+                maps.1.insert(task.id, task.clone());
+                stored_tasks.push(task);
+            }
+            let mut stored_resources = Vec::with_capacity(next_resources.len());
+            for mut resource in next_resources {
+                resource.project_id = project_id;
+                maps.2.insert(resource.id, resource.clone());
+                stored_resources.push(resource);
+            }
+            let mut stored_assignments = Vec::with_capacity(next_assignments.len());
+            for assignment in next_assignments {
+                maps.3.insert(assignment.id, assignment.clone());
+                stored_assignments.push(assignment);
+            }
+            maps.0.insert(project_id, merged.clone());
+            Ok((
+                crate::revision::RevisionApplyResult {
+                    revision: applied_revision,
+                    project: merged,
+                    tasks: stored_tasks,
+                    resources: stored_resources,
+                    assignments: stored_assignments,
+                    idempotent: false,
+                    rollback_id: Some(rollback_id),
+                    applied_changes,
+                    warnings,
+                },
+                true,
+            ))
+        })
+        .await
+    }
+
+    /// #4275 — restore the snapshot captured before a revision apply.
+    pub async fn restore_revision_rollback_durable(
+        &self,
+        project_id: Uuid,
+        rollback_id: Uuid,
+        expected_revision: Option<u64>,
+    ) -> Result<Option<crate::revision::RevisionApplyResult>, ProjectStoreError> {
+        self.commit_staged(project_id, expected_revision, move |maps| {
+            let Some(existing) = maps.0.get(&project_id).cloned() else {
+                return Ok((None, false));
+            };
+            let Some(rollback) = existing
+                .revision_rollbacks
+                .iter()
+                .find(|record| record.id == rollback_id)
+                .cloned()
+            else {
+                return Ok((None, false));
+            };
+            let old_task_ids: HashSet<Uuid> = maps
+                .1
+                .values()
+                .filter(|task| task.project_id == project_id)
+                .map(|task| task.id)
+                .collect();
+            let mut restored = (*rollback.previous_project).clone();
+            restored.id = project_id;
+            restored.organization_id = existing.organization_id;
+            restored.owner_id = existing.owner_id;
+            restored.revision = existing.revision.saturating_add(1);
+            restored.updated_at = Utc::now();
+            restored.revision_rollbacks = existing
+                .revision_rollbacks
+                .iter()
+                .filter(|record| record.id != rollback_id)
+                .cloned()
+                .collect();
+
+            maps.1.retain(|_, task| task.project_id != project_id);
+            maps.2
+                .retain(|_, resource| resource.project_id != project_id);
+            maps.3
+                .retain(|_, assignment| !old_task_ids.contains(&assignment.task_id));
+            let mut stored_tasks = Vec::with_capacity(rollback.previous_tasks.len());
+            for mut task in rollback.previous_tasks {
+                task.project_id = project_id;
+                maps.1.insert(task.id, task.clone());
+                stored_tasks.push(task);
+            }
+            let mut stored_resources = Vec::with_capacity(rollback.previous_resources.len());
+            for mut resource in rollback.previous_resources {
+                resource.project_id = project_id;
+                maps.2.insert(resource.id, resource.clone());
+                stored_resources.push(resource);
+            }
+            let mut stored_assignments = Vec::with_capacity(rollback.previous_assignments.len());
+            for assignment in rollback.previous_assignments {
+                maps.3.insert(assignment.id, assignment.clone());
+                stored_assignments.push(assignment);
+            }
+            maps.0.insert(project_id, restored.clone());
+            Ok((
+                Some(crate::revision::RevisionApplyResult {
+                    revision: restored.revision,
+                    project: restored,
+                    tasks: stored_tasks,
+                    resources: stored_resources,
+                    assignments: stored_assignments,
+                    idempotent: false,
+                    rollback_id: Some(rollback_id),
+                    applied_changes: crate::revision::RevisionChangeSummary::default(),
+                    warnings: Vec::new(),
+                }),
+                true,
+            ))
+        })
+        .await
+    }
 }

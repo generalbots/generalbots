@@ -41,6 +41,26 @@ pub struct Project {
     /// a later baseline change never rewrites a published figure.
     #[serde(default)]
     pub reporting_publications: Vec<crate::reporting::PublishedPerformanceMeasure>,
+    /// #4275 — single-revision rollback records captured before an import
+    /// revision replaced tasks, resources or assignments.
+    #[serde(default)]
+    pub revision_rollbacks: Vec<ProjectRevisionRollback>,
+}
+
+/// #4275 — previous state of a project revision so an applied contractor
+/// schedule import can be rolled back as one atomic change.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ProjectRevisionRollback {
+    pub id: Uuid,
+    pub created_at: DateTime<Utc>,
+    pub applied_revision: u64,
+    pub previous_revision: u64,
+    pub source_plan_id: Option<String>,
+    pub import_key: Option<String>,
+    pub previous_project: Box<Project>,
+    pub previous_tasks: Vec<ProjectTask>,
+    pub previous_resources: Vec<Resource>,
+    pub previous_assignments: Vec<ResourceAssignment>,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
@@ -100,17 +120,30 @@ pub struct ProjectSettings {
     #[serde(default)]
     pub source_plan_uid: Option<i64>,
     /// #4274 — capacity/assignment unit provenance. 0 = legacy snapshot with
-    /// unknown provenance (never guessed by magnitude); 2 = percentage points
-    /// where 100 is one full-time resource.
+    /// unversioned percentage-point numbers (never guessed by magnitude);
+    /// 1 = ratio where 1.0 is 100%; 2 = percentage points where 100 is one
+    /// full-time resource.
     #[serde(default)]
     pub resource_units_version: u8,
     /// #4273 — idempotency key for a durable import retry.
     #[serde(default)]
     pub import_key: Option<String>,
+    /// #4275 — including a second import of the same contractor revision
+    /// returns the current project without creating another revision.
+    #[serde(default)]
+    pub applied_revision_keys: Vec<String>,
 }
 
-/// Internal unit version for resource capacity and assignment units.
+/// #4274 — internal unit version for work resource capacity and assignment
+/// units: percentage points where 100 = one full-time resource.
 pub const RESOURCE_UNITS_PERCENT_VERSION: u8 = 2;
+/// #4274 — legacy unversioned snapshots were already presented by the API and
+/// UI as percentage points; convert them deterministically, never by magnitude.
+pub const RESOURCE_UNITS_LEGACY_VERSION: u8 = 0;
+/// #4274 — explicit ratio provenance (Microsoft Project XML: 1 = 100%).
+pub const RESOURCE_UNITS_RATIO_VERSION: u8 = 1;
+/// #4274 — material/cost quantities and rates are kept raw, not as capacity.
+pub const RESOURCE_UNITS_RAW_VERSION: u8 = 3;
 
 impl Default for ProjectSettings {
     fn default() -> Self {
@@ -140,6 +173,7 @@ impl Default for ProjectSettings {
             source_plan_uid: None,
             resource_units_version: RESOURCE_UNITS_PERCENT_VERSION,
             import_key: None,
+            applied_revision_keys: Vec::new(),
         }
     }
 }
@@ -191,6 +225,10 @@ pub struct CalendarDefinition {
     pub working_windows: Vec<WorkingWindow>,
     #[serde(default)]
     pub exceptions: Vec<CalendarException>,
+    /// #4275 — source plan lineage, typed source UID and sibling order kept
+    /// beside the legacy numeric calendar UID.
+    #[serde(default, flatten)]
+    pub source: SourceIdentity,
 }
 
 impl WorkingWindow {
@@ -237,7 +275,7 @@ impl Default for TaskConstraintType {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq, Eq)]
 pub struct SourceIdentity {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_plan_id: Option<String>,
@@ -279,6 +317,10 @@ pub struct AssignmentMeta {
     #[serde(flatten)]
     pub source: SourceIdentity,
     pub units_version: Option<u8>,
+    /// #4274 — distinguish an explicit zero allocation from an assignment
+    /// whose source carried no Units/Work information.
+    pub units_present: Option<bool>,
+    pub work_present: Option<bool>,
     pub start_datetime: Option<chrono::NaiveDateTime>,
     pub end_datetime: Option<chrono::NaiveDateTime>,
 }
@@ -700,6 +742,9 @@ pub struct UpdateProjectRequest {
 #[derive(Debug, Deserialize)]
 pub struct UpdateProjectStatusRequest {
     pub status: ProjectStatus,
+    /// #4273 — optional base revision; stale status changes are rejected.
+    #[serde(default)]
+    pub base_revision: Option<u64>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -736,11 +781,17 @@ pub struct CreateTaskRequest {
     pub wbs: Option<String>,
     #[serde(default)]
     pub outline_level: Option<u32>,
+    /// #4273 — optional base revision; a stale insert is rejected.
+    #[serde(default)]
+    pub base_revision: Option<u64>,
 }
 
 #[derive(Debug, Deserialize)]
 pub struct UpdateProgressRequest {
     pub percent_complete: u8,
+    /// #4273 — optional base revision; a stale progress edit is rejected.
+    #[serde(default)]
+    pub base_revision: Option<u64>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -752,6 +803,9 @@ pub struct AddDependencyRequest {
     /// `7FS+2d` or `12SS-4h` (tenths of a minute, the MS Project unit).
     #[serde(default)]
     pub lag_working_ticks: Option<i32>,
+    /// #4273 — optional base revision; a stale dependency edit is rejected.
+    #[serde(default)]
+    pub base_revision: Option<u64>,
 }
 
 /// Partial task update (issue #872). `None` leaves a field unchanged; for
@@ -824,6 +878,9 @@ pub struct UpdateTaskRequest {
 #[derive(Debug, Deserialize)]
 pub struct RemoveDependencyRequest {
     pub predecessor_id: Uuid,
+    /// #4273 — optional base revision; a stale removal is rejected.
+    #[serde(default)]
+    pub base_revision: Option<u64>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -843,6 +900,9 @@ pub struct CreateResourceRequest {
     pub overtime_rate: Option<f64>,
     #[serde(default)]
     pub cost_per_use: Option<f64>,
+    /// #4273 — optional base revision; a stale resource insert is rejected.
+    #[serde(default)]
+    pub base_revision: Option<u64>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -850,6 +910,9 @@ pub struct AssignResourceRequest {
     pub resource_id: Uuid,
     pub units: f32,
     pub work_hours: f32,
+    /// #4273 — optional base revision; a stale assignment is rejected.
+    #[serde(default)]
+    pub base_revision: Option<u64>,
 }
 
 /// #4272 — viewer-scoped bulk assignment read with revision, coverage and
@@ -900,6 +963,9 @@ pub struct CreateBaselineRequest {
     pub approved: bool,
     #[serde(default)]
     pub effective_at: Option<DateTime<Utc>>,
+    /// #4273 — optional base revision; a stale baseline approval is rejected.
+    #[serde(default)]
+    pub base_revision: Option<u64>,
 }
 
 /// #4278 — status-date actuals and remaining work for one task. `None` leaves
@@ -926,11 +992,17 @@ pub struct UpdateTaskTrackingRequest {
     pub actual_work: Option<Vec<DailyActualWork>>,
     #[serde(default)]
     pub fixed_cost: Option<Option<f64>>,
+    /// #4273 — optional base revision; a stale actuals edit is rejected.
+    #[serde(default)]
+    pub base_revision: Option<u64>,
 }
 
 #[derive(Debug, Deserialize)]
 pub struct SetStatusDateRequest {
     pub status_date: Option<NaiveDate>,
+    /// #4273 — optional base revision; a stale status-date edit is rejected.
+    #[serde(default)]
+    pub base_revision: Option<u64>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -939,4 +1011,7 @@ pub struct RescheduleRemainingRequest {
     pub status_date: Option<NaiveDate>,
     #[serde(default)]
     pub move_remaining_to: Option<NaiveDate>,
+    /// #4273 — optional base revision; a stale reschedule is rejected.
+    #[serde(default)]
+    pub base_revision: Option<u64>,
 }

@@ -28,6 +28,8 @@ pub struct KeyResultGrade {
     pub target_value: f64,
     pub current_value: f64,
     pub score: f32,
+    /// Weighted share of the objective score (`score * weight / total weight`).
+    pub contribution: f32,
 }
 
 /// The graded objective as the API publishes it.
@@ -226,8 +228,9 @@ pub async fn get_key_result_grade(
             record.current_value.to_f64().unwrap_or(0.0),
             today,
         );
+        let total_weight = scoring_weight_total(&key_results);
         Ok::<_, GoalsError>(KeyResultGradeDetail {
-            key_result: key_result_grade(&record),
+            key_result: key_result_grade(&record, total_weight),
             objective_id: objective.id,
             objective_title: objective.title.clone(),
             objective_score: view.score,
@@ -275,6 +278,7 @@ fn load_grade_response(
         grade.as_ref(),
         Utc::now().date_naive(),
     );
+    let total_weight = scoring_weight_total(&key_results);
     Ok(ObjectiveGrade {
         objective_id: objective.id,
         title: objective.title,
@@ -289,7 +293,10 @@ fn load_grade_response(
         pace: view.pace,
         grade: view.grade,
         suggestion: view.suggestion,
-        key_results: key_results.iter().map(key_result_grade).collect(),
+        key_results: key_results
+            .iter()
+            .map(|record| key_result_grade(record, total_weight))
+            .collect(),
         override_reason: grade.as_ref().and_then(|row| row.override_reason.clone()),
         override_by: grade.as_ref().and_then(|row| row.override_by),
         override_at: grade.as_ref().and_then(|row| row.override_at),
@@ -300,8 +307,28 @@ fn load_grade_response(
     })
 }
 
-fn key_result_grade(record: &KeyResultRecord) -> KeyResultGrade {
+fn scoring_weight_total(key_results: &[KeyResultRecord]) -> f64 {
+    key_results
+        .iter()
+        .filter_map(|record| {
+            let weight = record.weight.to_f64().unwrap_or(1.0);
+            if weight.is_finite() && weight > 0.0 {
+                Some(weight)
+            } else {
+                None
+            }
+        })
+        .sum()
+}
+
+fn key_result_grade(record: &KeyResultRecord, total_weight: f64) -> KeyResultGrade {
     let input = KeyResultScoreInput::from_record(record);
+    let score = key_result_score(&input);
+    let contribution = if total_weight > 0.0 && input.weight.is_finite() && input.weight > 0.0 {
+        round_score(f64::from(score) * input.weight / total_weight)
+    } else {
+        0.0
+    };
     KeyResultGrade {
         key_result_id: record.id,
         title: record.title.clone(),
@@ -310,7 +337,8 @@ fn key_result_grade(record: &KeyResultRecord) -> KeyResultGrade {
         start_value: input.start_value,
         target_value: input.target_value,
         current_value: input.current_value,
-        score: key_result_score(&input),
+        score,
+        contribution,
     }
 }
 

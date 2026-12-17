@@ -23,6 +23,12 @@ fn compare_wbs(left: &str, right: &str) -> std::cmp::Ordering {
     }
 }
 
+#[derive(QueryableByName)]
+struct SnapshotRevisionRow {
+    #[diesel(sql_type = diesel::sql_types::BigInt)]
+    revision: i64,
+}
+
 impl ProjectService {
     pub fn new() -> Self {
         Self::with_optional_pool(None)
@@ -53,13 +59,15 @@ impl ProjectService {
 
         #[derive(QueryableByName)]
         struct Row {
+            #[diesel(sql_type = diesel::sql_types::Uuid)]
+            org_id: Uuid,
             #[diesel(sql_type = diesel::sql_types::Jsonb)]
             payload: serde_json::Value,
         }
 
         let loaded = tokio::task::spawn_blocking(move || {
             let mut conn = pool.get().map_err(|e| e.to_string())?;
-            diesel::sql_query("SELECT payload FROM project_snapshots")
+            diesel::sql_query("SELECT org_id, payload FROM project_snapshots ORDER BY org_id")
                 .load::<Row>(&mut conn)
                 .map_err(|e| e.to_string())
         })
@@ -78,14 +86,23 @@ impl ProjectService {
         };
 
         for row in rows {
-            let snap: OrgSnapshot = match serde_json::from_value(row.payload) {
+            let org_id = row.org_id;
+            let mut snap: OrgSnapshot = match serde_json::from_value(row.payload) {
                 Ok(s) => s,
                 Err(e) => {
                     warn!("project snapshot parse failed: {e}");
                     continue;
                 }
             };
-            if let Some(org_id) = snap.projects.first().map(|p| p.organization_id) {
+            crate::resource_units::normalize_snapshot_units(
+                &mut snap.projects,
+                &mut snap.resources,
+                &mut snap.assignments,
+            );
+            // The snapshot revision is per organization even when the last
+            // project in it was deleted; keep the counter so a later recreate
+            // never collides with the durable row.
+            {
                 let mut revisions = self.org_revisions.write().await;
                 let slot = revisions.entry(org_id).or_insert(0);
                 if snap.revision > *slot {
@@ -116,15 +133,6 @@ impl ProjectService {
                     assignments.entry(a.id).or_insert(a);
                 }
             }
-        }
-    }
-
-    /// Persist the whole in-memory store as one JSONB row per organization.
-    /// Kept for compatibility; durable mutations call
-    /// [`ProjectService::commit_org_snapshot`] and propagate errors instead.
-    pub async fn persist_all(&self) {
-        if let Err(error) = self.persist_all_checked().await {
-            warn!("project persist_all failed: {error}");
         }
     }
 
@@ -170,10 +178,14 @@ impl ProjectService {
                 })
                 .collect()
         };
+        let pending: Vec<(Uuid, u64)> = grouped
+            .iter()
+            .map(|(org, (next, _))| (*org, *next))
+            .collect();
         let result = Self::write_org_rows(pool, grouped).await;
         if result.is_ok() {
             let mut revisions = self.org_revisions.write().await;
-            for (org, (next, _)) in grouped {
+            for (org, next) in pending {
                 revisions.insert(org, next);
             }
         }
@@ -181,49 +193,105 @@ impl ProjectService {
         result
     }
 
+    /// Write every supplied organization snapshot atomically in one SQL
+    /// transaction. Serialization happens before the transaction starts, and
+    /// the conditional upsert rejects an older revision instead of letting a
+    /// late writer overwrite a newer snapshot. Only the affected rows are
+    /// touched, so an unrelated organization is never rewritten.
     pub(super) async fn write_org_rows(
         pool: DbPool,
         grouped: HashMap<Uuid, (u64, OrgSnapshot)>,
     ) -> Result<(), ProjectStoreError> {
+        struct OrgRow {
+            org_id: Uuid,
+            revision: u64,
+            payload: serde_json::Value,
+            bytes: usize,
+        }
         let mut rows = Vec::with_capacity(grouped.len());
         for (org, (revision, snap)) in grouped {
-            let payload = serde_json::to_value(&snap)
-                .map_err(|error| ProjectStoreError::Storage(error.to_string()))?;
-            rows.push((org, revision, payload));
+            let payload = serde_json::to_value(&snap).map_err(|error| {
+                ProjectStoreError::Storage(format!("snapshot serialization failed: {error}"))
+            })?;
+            let bytes = serde_json::to_vec(&payload)
+                .map_err(|error| {
+                    ProjectStoreError::Storage(format!("snapshot serialization failed: {error}"))
+                })?
+                .len();
+            rows.push(OrgRow {
+                org_id: org,
+                revision,
+                payload,
+                bytes,
+            });
         }
-        let joined = tokio::task::spawn_blocking(move || {
-            let mut conn = pool.get().map_err(|e| e.to_string())?;
-            for (org, revision, payload) in rows {
-                let affected = diesel::sql_query(
-                    "INSERT INTO project_snapshots (org_id, payload, updated_at) \
-                     VALUES ($1, $2, NOW()) \
-                     ON CONFLICT (org_id) DO UPDATE SET payload = EXCLUDED.payload, updated_at = NOW() \
-                     WHERE COALESCE((project_snapshots.payload->>'revision')::bigint, 0) < $3",
-                )
-                .bind::<diesel::sql_types::Uuid, _>(org)
-                .bind::<diesel::sql_types::Jsonb, _>(payload)
-                .bind::<diesel::sql_types::BigInt, _>(revision as i64)
-                .execute(&mut conn)
-                .map_err(|e| e.to_string())?;
-                if affected == 0 {
-                    return Err(format!("stale snapshot revision {revision} for org {org}"));
+        let org_count = rows.len();
+        let joined = tokio::task::spawn_blocking(move || -> Result<usize, ProjectStoreError> {
+            let mut conn = pool.get().map_err(|error| {
+                ProjectStoreError::TransientStorage(format!("connection error: {error}"))
+            })?;
+            let written_bytes = conn.transaction::<usize, ProjectStoreError, _>(|conn| {
+                let mut written = 0usize;
+                for row in rows {
+                    let OrgRow {
+                        org_id,
+                        revision,
+                        payload,
+                        bytes,
+                    } = row;
+                    let affected = diesel::sql_query(
+                        "INSERT INTO project_snapshots (org_id, payload, updated_at) \
+                         VALUES ($1, $2, NOW()) \
+                         ON CONFLICT (org_id) DO UPDATE SET payload = EXCLUDED.payload, updated_at = NOW() \
+                         WHERE COALESCE((project_snapshots.payload->>'revision')::bigint, 0) < $3",
+                    )
+                    .bind::<diesel::sql_types::Uuid, _>(org_id)
+                    .bind::<diesel::sql_types::Jsonb, _>(payload)
+                    .bind::<diesel::sql_types::BigInt, _>(revision as i64)
+                    .execute(&mut *conn)?;
+                    if affected == 0 {
+                        let row = diesel::sql_query(
+                            "SELECT COALESCE((payload->>'revision')::bigint, 0) AS revision \
+                             FROM project_snapshots WHERE org_id = $1",
+                        )
+                        .bind::<diesel::sql_types::Uuid, _>(org_id)
+                        .get_result::<SnapshotRevisionRow>(&mut *conn)?;
+                        let actual = u64::try_from(row.revision).map_err(|_| {
+                            ProjectStoreError::Storage(format!(
+                                "negative snapshot revision {} for organization {org_id}",
+                                row.revision
+                            ))
+                        })?;
+                        return Err(ProjectStoreError::StaleSnapshot {
+                            org_id,
+                            attempted: revision,
+                            actual,
+                        });
+                    }
+                    written = written.saturating_add(bytes);
                 }
-            }
-            Ok::<(), String>(())
+                Ok(written)
+            })?;
+            Ok(written_bytes)
         })
         .await
-        .map_err(|error| ProjectStoreError::Storage(error.to_string()))?
-        .map_err(ProjectStoreError::Storage);
-        joined
+        .map_err(|error| {
+            ProjectStoreError::Storage(format!("project snapshot worker failed: {error}"))
+        })??;
+        log::info!(
+            "project snapshot write completed org_rows={org_count} written_bytes={joined}"
+        );
+        Ok(())
     }
 
     pub async fn create_project(&self, project: Project) -> Project {
-        {
-            let mut projects = self.projects.write().await;
-            projects.insert(project.id, project.clone());
+        match self.create_project_durable(project.clone()).await {
+            Ok(created) => created,
+            Err(error) => {
+                warn!("project create failed: {error}");
+                project
+            }
         }
-        self.persist_all().await;
-        project
     }
 
     pub async fn get_project(&self, project_id: Uuid) -> Option<Project> {
@@ -246,41 +314,33 @@ impl ProjectService {
     }
 
     pub async fn update_project(&self, project: Project) -> Option<Project> {
-        let updated = {
-            let mut projects = self.projects.write().await;
-            match projects.get_mut(&project.id) {
-                Some(slot) => {
-                    *slot = project.clone();
-                    Some(project)
-                }
-                None => None,
+        match self.update_project_durable(project, None).await {
+            Ok(updated) => updated,
+            Err(error) => {
+                warn!("project update failed: {error}");
+                None
             }
-        };
-        self.persist_all().await;
-        updated
+        }
     }
 
     pub async fn delete_project(&self, project_id: Uuid) -> bool {
-        let removed = {
-            let mut projects = self.projects.write().await;
-            let mut tasks = self.tasks.write().await;
-            let mut resources = self.resources.write().await;
-
-            tasks.retain(|_, t| t.project_id != project_id);
-            resources.retain(|_, r| r.project_id != project_id);
-            projects.remove(&project_id).is_some()
-        };
-        self.persist_all().await;
-        removed
+        match self.delete_project_durable(project_id).await {
+            Ok(removed) => removed,
+            Err(error) => {
+                warn!("project delete failed: {error}");
+                false
+            }
+        }
     }
 
     pub async fn create_task(&self, task: ProjectTask) -> ProjectTask {
-        {
-            let mut tasks = self.tasks.write().await;
-            tasks.insert(task.id, task.clone());
+        match self.create_task_durable(task.clone(), None).await {
+            Ok(created) => created,
+            Err(error) => {
+                warn!("project task create failed: {error}");
+                task
+            }
         }
-        self.persist_all().await;
-        task
     }
 
     pub async fn get_task(&self, task_id: Uuid) -> Option<ProjectTask> {
@@ -304,29 +364,22 @@ impl ProjectService {
     }
 
     pub async fn update_task(&self, task: ProjectTask) -> Option<ProjectTask> {
-        let updated = {
-            let mut tasks = self.tasks.write().await;
-            match tasks.get_mut(&task.id) {
-                Some(slot) => {
-                    *slot = task.clone();
-                    Some(task)
-                }
-                None => None,
+        match self.update_task_durable(task, None).await {
+            Ok(updated) => updated,
+            Err(error) => {
+                warn!("project task update failed: {error}");
+                None
             }
-        };
-        self.persist_all().await;
-        updated
+        }
     }
 
     pub async fn delete_task(&self, task_id: Uuid) -> bool {
-        let removed = {
-            let mut tasks = self.tasks.write().await;
-            let mut assignments = self.assignments.write().await;
-
-            assignments.retain(|_, a| a.task_id != task_id);
-            tasks.remove(&task_id).is_some()
-        };
-        self.persist_all().await;
-        removed
+        match self.delete_task_durable(task_id).await {
+            Ok(removed) => removed,
+            Err(error) => {
+                warn!("project task delete failed: {error}");
+                false
+            }
+        }
     }
 }

@@ -56,11 +56,29 @@ impl ProjectImportService {
                 .filter(|minutes| *minutes > 0)
                 .map(|minutes| minutes as f32 / 60.0)
         });
+        let source_plan_uid = ms_project.source_plan_uid.or(ms_project.uid);
+        let source_plan_id = ms_project
+            .source_plan_id
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .map(str::to_string)
+            .or_else(|| {
+                ms_project
+                    .guid
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|value| !value.is_empty())
+                    .map(|value| format!("ms-project-guid:{value}"))
+            })
+            .or_else(|| source_plan_uid.map(|uid| format!("ms-project-uid:{uid}")));
+
         let calendar = CalendarSummary::from_project(
             declared_hours,
             ms_project.calendar_uid,
             ms_project.calendars.as_ref(),
             &resource_calendar_uids,
+            source_plan_id.as_deref(),
         );
         fidelity.apply_calendar(&calendar);
         let hours_per_day = calendar.hours_per_day;
@@ -127,6 +145,10 @@ impl ProjectImportService {
                 } else {
                     ScheduleDirection::Forward
                 },
+                source_plan_id: source_plan_id.clone(),
+                source_plan_uid,
+                // #4274 — internal work-unit contract: percentage points.
+                resource_units_version: RESOURCE_UNITS_PERCENT_VERSION,
                 ..ProjectSettings::default()
             },
             status_date: ms_project
@@ -136,10 +158,12 @@ impl ProjectImportService {
             revision: 0,
             baselines: Vec::new(),
             reporting_publications: Vec::new(),
+            revision_rollbacks: Vec::new(),
         };
 
         let mut tasks = Vec::new();
         let mut task_uid_map: HashMap<i32, Uuid> = HashMap::new();
+        let mut summary_uid_zero_seen = false;
 
         if let Some(ms_tasks) = &ms_project.tasks {
             for ms_task in &ms_tasks.task {
@@ -147,10 +171,45 @@ impl ProjectImportService {
                     continue;
                 }
 
+                // #4275 — MS Project reserves task UID 0 for the project
+                // summary row. It is represented by the Project itself and is
+                // never imported as a duplicate work/summary task.
+                if ms_task.uid == 0 {
+                    summary_uid_zero_seen = true;
+                    stats.tasks_skipped += 1;
+                    warnings.push(ImportWarning {
+                        code: "SUMMARY_TASK_UID_ZERO".to_string(),
+                        message: "Task UID 0 is the project summary row and is represented by the project itself; it was not imported as a work task.".to_string(),
+                        source_element: Some("Task UID 0".to_string()),
+                        suggested_action: Some(
+                            "Use the project fields for the summary row; child tasks keep their own source UIDs."
+                                .to_string(),
+                        ),
+                    });
+                    continue;
+                }
+
                 if ms_task.name.is_none()
                     || ms_task.name.as_ref().map(|n| n.is_empty()).unwrap_or(true)
                 {
                     stats.tasks_skipped += 1;
+                    continue;
+                }
+
+                if task_uid_map.contains_key(&ms_task.uid) {
+                    stats.tasks_skipped += 1;
+                    warnings.push(ImportWarning {
+                        code: "DUPLICATE_TASK_UID".to_string(),
+                        message: format!(
+                            "Task UID {} appears more than once; the later duplicate was skipped.",
+                            ms_task.uid
+                        ),
+                        source_element: Some(format!("Task UID {}", ms_task.uid)),
+                        suggested_action: Some(
+                            "Give every source task a unique UID before comparing revisions."
+                                .to_string(),
+                        ),
+                    });
                     continue;
                 }
 
@@ -368,6 +427,11 @@ impl ProjectImportService {
                     fixed_cost: ms_task.fixed_cost,
                     is_manual: Some(task_mode == TaskMode::Manual),
                     meta: TaskMeta {
+                        source: SourceIdentity {
+                            source_plan_id: source_plan_id.clone(),
+                            source_uid: Some(i64::from(ms_task.uid)),
+                            sibling_order: None,
+                        },
                         start_datetime: Some(task_start_datetime),
                         end_datetime: Some(task_end_datetime),
                         elapsed_duration,
@@ -376,7 +440,6 @@ impl ProjectImportService {
                         constraint_type: Some(constraint_type),
                         constraint_date,
                         deadline,
-                        ..TaskMeta::default()
                     },
                 };
 
@@ -448,6 +511,22 @@ impl ProjectImportService {
                         continue;
                     }
 
+                    if resource_uid_map.contains_key(&ms_resource.uid) {
+                        warnings.push(ImportWarning {
+                            code: "DUPLICATE_RESOURCE_UID".to_string(),
+                            message: format!(
+                                "Resource UID {} appears more than once; the later duplicate was skipped.",
+                                ms_resource.uid
+                            ),
+                            source_element: Some(format!("Resource UID {}", ms_resource.uid)),
+                            suggested_action: Some(
+                                "Give every source resource a unique UID before comparing revisions."
+                                    .to_string(),
+                            ),
+                        });
+                        continue;
+                    }
+
                     let resource_id = Uuid::new_v4();
                     resource_uid_map.insert(ms_resource.uid, resource_id);
 
@@ -457,6 +536,12 @@ impl ProjectImportService {
                         2 => ResourceType::Cost,
                         _ => ResourceType::Work,
                     };
+                    // #4274 — MS Project MaxUnits is a ratio for work
+                    // resources (1 = 100%); convert once to internal percent.
+                    let max_units = units_from_xml_ratio(
+                        ms_resource.max_units.unwrap_or(1.0),
+                        resource_type,
+                    );
 
                     let resource = Resource {
                         id: resource_id,
@@ -468,7 +553,7 @@ impl ProjectImportService {
                         name: ms_resource.name.clone().unwrap_or_default(),
                         resource_type,
                         email: ms_resource.email_address.clone(),
-                        max_units: ms_resource.max_units.unwrap_or(1.0) as f32,
+                        max_units,
                         standard_rate: Some(
                             ms_resource
                                 .standard_rate
@@ -479,7 +564,13 @@ impl ProjectImportService {
                         calendar_id: None,
                         created_at: Utc::now(),
                         meta: ResourceMeta {
+                            source: SourceIdentity {
+                                source_plan_id: source_plan_id.clone(),
+                                source_uid: Some(i64::from(ms_resource.uid)),
+                                sibling_order: None,
+                            },
                             calendar_uid: ms_resource.calendar_uid.filter(|uid| *uid > 0),
+                            units_version: Some(units_version_for_type(resource_type)),
                             ..ResourceMeta::default()
                         },
                     };
@@ -491,10 +582,29 @@ impl ProjectImportService {
         }
 
         let mut assignments = Vec::new();
+        let mut assignment_uids: std::collections::HashSet<i32> = std::collections::HashSet::new();
 
         if options.import_assignments {
             if let Some(ms_assignments) = &ms_project.assignments {
                 for ms_assignment in &ms_assignments.assignment {
+                    if !assignment_uids.insert(ms_assignment.uid) {
+                        warnings.push(ImportWarning {
+                            code: "DUPLICATE_ASSIGNMENT_UID".to_string(),
+                            message: format!(
+                                "Assignment UID {} appears more than once; the later duplicate was skipped.",
+                                ms_assignment.uid
+                            ),
+                            source_element: Some(format!(
+                                "Assignment UID {}",
+                                ms_assignment.uid
+                            )),
+                            suggested_action: Some(
+                                "Give every source assignment a unique UID before comparing revisions."
+                                    .to_string(),
+                            ),
+                        });
+                        continue;
+                    }
                     let task_id = task_uid_map.get(&ms_assignment.task_uid);
                     let resource_id = resource_uid_map.get(&ms_assignment.resource_uid);
 
@@ -524,18 +634,41 @@ impl ProjectImportService {
                                 }
                             }
 
-                            let work_hours = parse_ms_work(&ms_assignment.work).unwrap_or(0.0);
+                            let work_parsed = parse_ms_work(&ms_assignment.work);
+                            let work_present = work_parsed.is_some();
+                            let work_hours = work_parsed.unwrap_or(0.0);
+                            let resource_type = resources
+                                .iter()
+                                .find(|item| item.id == *rid)
+                                .map(|item| item.resource_type)
+                                .unwrap_or(ResourceType::Work);
+                            // #4274 — MS Project assignment Units is a ratio
+                            // for work resources (0.5 = 50%). Missing Units
+                            // stays unknown instead of becoming 100%.
+                            let units_present = ms_assignment.units.is_some();
+                            let units = ms_assignment
+                                .units
+                                .map(|ratio| units_from_xml_ratio(ratio, resource_type))
+                                .unwrap_or(0.0);
 
                             let assignment = ResourceAssignment {
                                 id: Uuid::new_v4(),
                                 task_id: *tid,
                                 resource_id: *rid,
-                                units: ms_assignment.units.unwrap_or(1.0) as f32,
+                                units,
                                 work_hours,
                                 start_date: assignment_start,
                                 end_date: assignment_end,
                                 cost: ms_assignment.cost.unwrap_or(0.0),
                                 meta: AssignmentMeta {
+                                    source: SourceIdentity {
+                                        source_plan_id: source_plan_id.clone(),
+                                        source_uid: Some(i64::from(ms_assignment.uid)),
+                                        sibling_order: None,
+                                    },
+                                    units_version: Some(units_version_for_type(resource_type)),
+                                    units_present: Some(units_present),
+                                    work_present: Some(work_present),
                                     start_datetime: assignment_start_datetime,
                                     end_datetime: assignment_end_datetime,
                                     ..AssignmentMeta::default()
@@ -679,6 +812,9 @@ impl ProjectImportService {
                             .and_then(parse_ms_date)
                             .unwrap_or(start_date);
                         let resource = resources.iter().find(|item| item.id == resource_id);
+                        let baseline_resource_type = resource
+                            .map(|item| item.resource_type)
+                            .unwrap_or(ResourceType::Work);
                         baseline_assignments.push(BaselineAssignment {
                             assignment_id: Uuid::new_v4(),
                             task_id,
@@ -688,7 +824,10 @@ impl ProjectImportService {
                                 .clone()
                                 .or_else(|| resource.map(|item| item.name.clone()))
                                 .unwrap_or_default(),
-                            units: assignment.units.unwrap_or(1.0) as f32,
+                            units: units_from_xml_ratio(
+                                assignment.units.unwrap_or(1.0),
+                                baseline_resource_type,
+                            ),
                             work_hours: parse_ms_work(&assignment.work).unwrap_or(0.0),
                             cost: assignment.cost.unwrap_or(0.0),
                             start_date,
@@ -840,6 +979,58 @@ impl ProjectImportService {
                         }],
                     });
                 }
+            }
+        }
+
+        if let Some(ms_tasks) = &ms_project.tasks {
+            for ms_task in &ms_tasks.task {
+                let Some(task_id) = task_uid_map.get(&ms_task.uid) else {
+                    continue;
+                };
+                let Some(parent_uid) = ms_task.parent_uid else {
+                    continue;
+                };
+                if parent_uid == 0 {
+                    continue;
+                }
+                match task_uid_map.get(&parent_uid) {
+                    Some(parent_id) if parent_id != task_id => {
+                        if let Some(task) = tasks.iter_mut().find(|task| task.id == *task_id) {
+                            task.parent_id = Some(*parent_id);
+                        }
+                    }
+                    _ => warnings.push(ImportWarning {
+                        code: "UNRESOLVED_PARENT".to_string(),
+                        message: format!(
+                            "Task UID {} references parent UID {} that is not in the plan.",
+                            ms_task.uid, parent_uid
+                        ),
+                        source_element: Some(format!("Task UID {}", ms_task.uid)),
+                        suggested_action: Some(
+                            "Parent was reconstructed from the outline where possible."
+                                .to_string(),
+                        ),
+                    }),
+                }
+            }
+        }
+
+        if summary_uid_zero_seen && project.settings.source_plan_uid.is_none() {
+            project.settings.source_plan_uid = Some(0);
+        }
+        for task in &mut tasks {
+            if task.meta.source.source_plan_id.is_none() {
+                task.meta.source.source_plan_id = source_plan_id.clone();
+            }
+        }
+        for resource in &mut resources {
+            if resource.meta.source.source_plan_id.is_none() {
+                resource.meta.source.source_plan_id = source_plan_id.clone();
+            }
+        }
+        for assignment in &mut assignments {
+            if assignment.meta.source.source_plan_id.is_none() {
+                assignment.meta.source.source_plan_id = source_plan_id.clone();
             }
         }
 

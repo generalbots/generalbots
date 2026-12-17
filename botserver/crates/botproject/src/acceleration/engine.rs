@@ -26,36 +26,16 @@ pub(super) struct Evaluation {
     pub(super) driving_path: Vec<Uuid>,
 }
 
-fn fraction_from_units(units: f32, version: Option<u8>, settings: &ProjectSettings) -> f64 {
-    if !units.is_finite() || units <= 0.0 {
-        return 0.0;
-    }
-    let ratio = version == Some(1)
-        || (version.is_none() && settings.resource_units_version == 0 && units <= 1.0);
-    if ratio {
-        f64::from(units).clamp(0.0, 100.0)
-    } else {
-        f64::from(units).clamp(0.0, 10_000.0) / 100.0
-    }
-}
-
-pub(super) fn resource_fraction(resource: &Resource, settings: &ProjectSettings) -> f64 {
-    fraction_from_units(resource.max_units, resource.meta.units_version, settings)
-        .max(0.01)
-}
-
 fn assignment_fraction(
     assignment: &ResourceAssignment,
     resource: &Resource,
     settings: &ProjectSettings,
 ) -> f64 {
-    let units = fraction_from_units(assignment.units, assignment.meta.units_version, settings);
-    let resource_max = resource_fraction(resource, settings);
-    if units <= 0.0 {
-        resource_max
-    } else {
-        units.min(resource_max).max(0.01)
-    }
+    crate::resource_units::assignment_fraction(assignment, resource, settings)
+}
+
+pub(super) fn resource_fraction(resource: &Resource, settings: &ProjectSettings) -> f64 {
+    crate::resource_units::resource_capacity_fraction(resource, settings)
 }
 
 pub(super) fn is_locked(task: &ProjectTask) -> bool {
@@ -112,6 +92,9 @@ fn task_work_hours(
     settings: &ProjectSettings,
     count: usize,
 ) -> f64 {
+    if assignment.meta.work_present == Some(true) && assignment.work_hours.is_finite() {
+        return f64::from(assignment.work_hours.max(0.0));
+    }
     if assignment.work_hours.is_finite() && assignment.work_hours > 0.0 {
         return f64::from(assignment.work_hours);
     }
@@ -142,6 +125,9 @@ fn apply_required_durations(
             let Some(resource) = resources.get(&assignment.resource_id).copied() else {
                 continue;
             };
+            if resource.resource_type != ResourceType::Work {
+                continue;
+            }
             let count = assignment_count(assignments, task.id);
             let hours = task_work_hours(task, assignment, resource, settings, count);
             *per_resource.entry(assignment.resource_id).or_insert(0.0) += hours;
@@ -181,6 +167,9 @@ fn loads_for(
         let Some(resource) = resources.get(&assignment.resource_id).copied() else {
             continue;
         };
+        if resource.resource_type != ResourceType::Work {
+            continue;
+        }
         let Some(task) = task_by_id.get(&assignment.task_id).copied() else {
             continue;
         };

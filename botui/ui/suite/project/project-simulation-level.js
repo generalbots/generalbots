@@ -117,6 +117,7 @@
           end_date: dateOf(isNaN(end) ? start : end),
           work_hours: task.effort ? ((task.effort.low_hours || 0) + (task.effort.high_hours || 0)) / 2 : 0,
           units: 100,
+          units_version: 2,
         });
       }
     }

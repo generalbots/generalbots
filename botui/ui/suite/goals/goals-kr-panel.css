@@ -51,3 +51,7 @@
 .kr-history-note { flex-basis: 100%; color: var(--id-muted); }
 .kr-side-status { margin: var(--id-space-1) 0 0; color: var(--id-danger); }
 .kr-suggest { margin-left: var(--id-space-1); }
+.kr-score { color: var(--id-muted); font-size: var(--id-text-xs); }
+.kr-score.is-missing { color: var(--id-warn-text); }
+.kr-contribution, .kr-mode { color: var(--id-muted); }
+.key-result-error { margin: var(--id-space-2) 0 0; color: var(--id-danger-text); }

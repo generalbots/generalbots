@@ -251,6 +251,25 @@ pub(super) fn plan_to_import_result(
         };
 
         let outline_level = source.outline_level.unwrap_or(1).max(1);
+        if source.uid == 0 {
+            stats.tasks_skipped += 1;
+            warnings.push(warning(
+                "MPP_SUMMARY_TASK_UID_ZERO",
+                "Task UID 0 is the project summary row and is represented by the project itself; it was not imported as a work task.",
+            ));
+            continue;
+        }
+        if task_uid_map.contains_key(&source.uid) {
+            stats.tasks_skipped += 1;
+            warnings.push(warning(
+                "MPP_DUPLICATE_TASK_UID",
+                format!(
+                    "Task UID {} appears more than once; the later duplicate was skipped.",
+                    source.uid
+                ),
+            ));
+            continue;
+        }
         let wbs = next_wbs(&mut wbs_levels, outline_level);
         let task_id = Uuid::new_v4();
         task_uid_map.insert(source.uid, task_id);

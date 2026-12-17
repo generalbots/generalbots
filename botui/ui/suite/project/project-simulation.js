@@ -67,16 +67,48 @@
     return value != null && isFinite(Number(value)) ? Math.max(0, Number(value)) : 100;
   }
 
-  /* A resource may be capped below 100% and may carry per-resource hours.
-   * Internal units are percentage points (100 = one full-time person). A source
-   * payload can declare its own versioned unit explicitly; never guess by
-   * magnitude, because 1 may mean 1% or 100%. */
-  function resourceUnits(resource) {
+  /* #4274 — internal work units are percentage points (100 = one full-time
+   * person). A source payload can declare ratio provenance (MS Project XML:
+   * 1 = 100%); convert only when that version is explicit, never by magnitude,
+   * because a stored 1 may mean 1% or 100%. Legacy snapshots without a
+   * version are already percentage points. */
+  function unitsVersion(record, options) {
+    var version = record && (record.units_version != null
+      ? record.units_version : record.unitsVersion);
+    if (version == null && options) {
+      version = options.resource_units_version != null
+        ? options.resource_units_version : options.resourceUnitsVersion;
+    }
+    return version;
+  }
+
+  function isRatioVersion(version) {
+    return version === "ratio" || version === 1 || version === "1";
+  }
+
+  function percentFromStored(value, version) {
+    if (value == null || value === "") return NaN;
+    var parsed = Number(value);
+    if (!isFinite(parsed)) return NaN;
+    var percent = Math.max(0, parsed);
+    if (isRatioVersion(version)) percent *= 100;
+    return percent;
+  }
+
+  function resourceUnits(resource, options) {
     var raw = resource && (resource.max_units != null ? resource.max_units : resource.maxUnits);
-    var version = resource && (resource.units_version != null ? resource.units_version : resource.unitsVersion);
-    var value = recordedPercent(raw);
-    if (version === "ratio" || version === 1 || version === "1") value *= 100;
-    return Math.max(0, value) / 100;
+    var percent = raw == null
+      ? 100
+      : percentFromStored(raw, unitsVersion(resource, options));
+    if (!isFinite(percent)) percent = recordedPercent(raw);
+    return Math.max(0, percent) / 100;
+  }
+
+  function isWorkResource(resource) {
+    if (!resource) return true;
+    var type = resource.resource_type != null ? resource.resource_type : resource.resourceType;
+    if (type == null) return true;
+    return String(type).toLowerCase() === "work";
   }
 
   function resourceHours(resource, fallback) {
@@ -107,10 +139,10 @@
     return out;
   }
 
-  function dayCapacity(calendar, resource, day, unavailable, hpd) {
+  function dayCapacity(calendar, resource, day, unavailable, hpd, options) {
     if (unavailable[day]) return 0;
     if (!calendar.isWorking(day)) return 0;
-    return roundHours(resourceHours(resource, hpd) * resourceUnits(resource));
+    return roundHours(resourceHours(resource, hpd) * resourceUnits(resource, options));
   }
 
   function dayReason(calendar, day, unavailable) {
@@ -151,7 +183,7 @@
     return (task && (task.name || task.title)) || fallback || idOf(task && task.id);
   }
 
-  function buildAllocations(assignments, resources, calendar, hpd) {
+  function buildAllocations(assignments, resources, calendar, hpd, options) {
     var byId = {};
     resources.forEach(function (resource) {
       var id = idOf(resource && resource.id);
@@ -171,24 +203,31 @@
       if (isNaN(start)) return;
       var end = dayValue(assignment.end_date != null ? assignment.end_date : assignment.endDate);
       var resource = byId[resourceId] || {};
+      if (!isWorkResource(resource)) return;
       var days = workingSpan(calendar, start, end);
-      var work = toNumber(
-        assignment.work_hours != null ? assignment.work_hours : assignment.workHours,
-        NaN
-      );
-      var units = toNumber(assignment.units, NaN);
-      var unitVersion = assignment.units_version != null
-        ? assignment.units_version : assignment.unitsVersion;
-      if (isFinite(units) && (unitVersion === "ratio" || unitVersion === 1 || unitVersion === "1")) {
-        units *= 100;
-      }
-      var knownWork = isFinite(work) && work > 0;
-      var knownUnits = isFinite(units) && units > 0;
+      var workRaw = assignment.work_hours != null ? assignment.work_hours : assignment.workHours;
+      var work = workRaw == null || workRaw === "" ? NaN : toNumber(workRaw, NaN);
+      var workPresent = assignment.work_present != null
+        ? assignment.work_present : assignment.workPresent;
+      var hasWork = workPresent === true
+        ? isFinite(work)
+        : (workPresent === false ? false : (isFinite(work) && work > 0));
+      var unitsRaw = assignment.units;
+      var unitsValue = unitsRaw == null || unitsRaw === ""
+        ? NaN : toNumber(unitsRaw, NaN);
+      var unitsPresent = assignment.units_present != null
+        ? assignment.units_present : assignment.unitsPresent;
+      var units = percentFromStored(unitsRaw, unitsVersion(assignment, options));
+      var hasUnits = unitsPresent === true
+        ? isFinite(units)
+        : (unitsPresent === false ? false : (isFinite(units) && unitsValue != null));
+      var knownWork = hasWork;
+      var knownUnits = hasUnits;
       var perDay = 0;
       if (knownWork) {
-        perDay = work / Math.max(1, days.length);
+        perDay = Math.max(0, work) / Math.max(1, days.length);
       } else if (knownUnits) {
-        perDay = (units / 100) * resourceHours(resource, hpd);
+        perDay = (Math.max(0, units) / 100) * resourceHours(resource, hpd);
       }
       out.push({
         id: idOf(assignment.id) || "assignment-" + index,
@@ -249,7 +288,7 @@
       var id = idOf(resource && resource.id);
       if (id) resourceById[id] = resource;
     });
-    var allocations = buildAllocations(assignmentList, resourceList, calendar, hpd);
+    var allocations = buildAllocations(assignmentList, resourceList, calendar, hpd, opts);
     var buckets = bucketAllocations(allocations);
 
     var orderedIds = [];
@@ -285,7 +324,7 @@
       var cursor = start;
       var guard = 0;
       while (cursor <= end && guard < 3660) {
-        var capacity = dayCapacity(calendar, resource, cursor, unavailable, hpd);
+        var capacity = dayCapacity(calendar, resource, cursor, unavailable, hpd, opts);
         var reason = dayReason(calendar, cursor, unavailable);
         var bucket = buckets[resourceId + "|" + cursor] || {};
         var taskRows = [];
@@ -380,6 +419,7 @@
     workingSpan: workingSpan,
     workingDelta: workingDelta,
     dayCapacity: dayCapacity,
+    resourceUnits: resourceUnits,
   };
 
   root.GBProjectSimulation = api;

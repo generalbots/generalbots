@@ -161,7 +161,14 @@ pub(crate) fn raw_attainment(input: &KeyResultScoreInput) -> f64 {
             input.current_value,
             Direction::Lower,
         ),
-        ScoringType::Binary => reached(input.current_value, input.target_value, Direction::Higher),
+        ScoringType::Binary => {
+            let direction = if input.target_value < input.start_value {
+                Direction::Lower
+            } else {
+                Direction::Higher
+            };
+            reached(input.current_value, input.target_value, direction)
+        }
     }
 }
 

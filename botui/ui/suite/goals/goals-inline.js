@@ -112,8 +112,18 @@ window.submitCheckIn = function (event, keyResultId) {
     if (window.GBSecurity && typeof window.GBSecurity.buildAuthHeaders === 'function') {
         headers = window.GBSecurity.buildAuthHeaders(headers);
     }
+    var rawValue = form.elements.new_value && form.elements.new_value.value;
+    var parsedValue = window.__gbGoals && typeof window.__gbGoals.parseDecimalInput === "function"
+        ? window.__gbGoals.parseDecimalInput(rawValue)
+        : (rawValue != null && String(rawValue).trim() !== "" ? Number(rawValue) : null);
+    if (parsedValue === null || !Number.isFinite(parsedValue)) {
+        restoreControls();
+        var invalidStatus = setStatus(tr('goals-check-in-invalid-number', 'Enter a valid number.'), true);
+        focusCurrentForm(invalidStatus);
+        return;
+    }
     var payload = {
-        new_value: Number(form.elements.new_value && form.elements.new_value.value),
+        new_value: parsedValue,
         note: (form.elements.note && form.elements.note.value) || '',
         confidence: (form.elements.confidence && form.elements.confidence.value) || 'medium',
         blockers: (form.elements.blockers && form.elements.blockers.value) || ''

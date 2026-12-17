@@ -122,6 +122,10 @@ pub struct KeyResult {
     pub title: String,
     pub description: Option<String>,
     pub metric_type: MetricType,
+    /// #4271 — persisted scoring mode (`linear`, `percentage`, `inverse`,
+    /// `binary`). The client edits this field; the grade reads use it.
+    #[serde(default = "default_scoring_type")]
+    pub scoring_type: ScoringType,
     pub start_value: f64,
     pub target_value: f64,
     pub current_value: f64,
@@ -131,6 +135,10 @@ pub struct KeyResult {
     pub status: KRStatus,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+}
+
+fn default_scoring_type() -> ScoringType {
+    ScoringType::Linear
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]

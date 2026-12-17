@@ -26,6 +26,7 @@ fn project() -> Project {
         revision: 0,
         baselines: Vec::new(),
         reporting_publications: Vec::new(),
+        revision_rollbacks: Vec::new(),
     }
 }
 
@@ -98,6 +99,7 @@ fn actuals_capture_and_reschedule_preserve_history() {
                 DailyActualWork { date: date(2026, 3, 3), hours: 8.0 },
             ]),
             fixed_cost: None,
+            base_revision: None,
         },
     );
     assert!(result.is_ok());
@@ -155,7 +157,7 @@ fn resource(id: u128, standard: Option<f64>, overtime: Option<f64>) -> Resource 
         name: format!("Resource {id}"),
         resource_type: ResourceType::Work,
         email: None,
-        max_units: 1.0,
+        max_units: 100.0,
         standard_rate: standard,
         overtime_rate: overtime,
         cost_per_use: None,
@@ -170,7 +172,7 @@ fn assignment(id: u128, task_id: uuid::Uuid, resource_id: uuid::Uuid, hours: f32
         id: Uuid::from_u128(id),
         task_id,
         resource_id,
-        units: 1.0,
+        units: 100.0,
         work_hours: hours,
         start_date: date(2026, 1, 5),
         end_date: date(2026, 1, 16),

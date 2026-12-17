@@ -57,6 +57,7 @@ pub(super) async fn persist_publish(
         .collect();
     let mut settings = draft.calendar.clone();
     settings.import_key = Some(operation_key);
+    settings.resource_units_version = RESOURCE_UNITS_PERCENT_VERSION;
     let project = Project {
         id: project_id,
         organization_id: draft.organization_id,
@@ -84,6 +85,10 @@ pub(super) async fn persist_publish(
         reporting_publications: existing_project
             .as_ref()
             .map(|project| project.reporting_publications.clone())
+            .unwrap_or_default(),
+        revision_rollbacks: existing_project
+            .as_ref()
+            .map(|project| project.revision_rollbacks.clone())
             .unwrap_or_default(),
     };
     let mut resources: Vec<Resource> = Vec::new();
@@ -293,6 +298,8 @@ pub(super) async fn persist_publish(
                     sibling_order: None,
                 },
                 units_version: Some(RESOURCE_UNITS_PERCENT_VERSION),
+                units_present: Some(true),
+                work_present: Some(assignment.hours.is_finite() && assignment.hours > 0.0),
                 start_datetime: None,
                 end_datetime: None,
             },
@@ -317,7 +324,10 @@ pub(super) async fn persist_publish(
         },
     };
     let stored = service
-        .import_data_durable(result)
+        .import_data_durable_checked(
+            result,
+            existing_project.as_ref().map(|project| project.revision),
+        )
         .await
         .map_err(PublishError::Storage)?;
     let project_start_date = stored.project.start_date;

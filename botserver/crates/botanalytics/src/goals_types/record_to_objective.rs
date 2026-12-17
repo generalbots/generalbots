@@ -44,6 +44,7 @@ pub(crate) fn record_to_key_result(record: KeyResultRecord) -> KeyResult {
         title: record.title,
         description: record.description,
         metric_type: MetricType::from_label(&record.metric_type),
+        scoring_type: ScoringType::from_label(&record.scoring_type),
         start_value: record.start_value.to_f64().unwrap_or(0.0),
         target_value: record.target_value.to_f64().unwrap_or(0.0),
         current_value: record.current_value.to_f64().unwrap_or(0.0),
