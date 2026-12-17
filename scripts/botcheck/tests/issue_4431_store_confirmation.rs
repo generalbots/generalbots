@@ -93,7 +93,11 @@ fn store_confirms_local_mutation_before_announcing() {
     contains(&store, "if (pendingActions[id]) return pendingActions[id];", "pending dedupe");
     contains(&store, "function mutateInstalled(id, shouldExist)", "verifiable mutation");
     contains(&store, "const verified = readInstalledState();", "write readback");
-    contains(&store, "if (!sameList(verified.list, list))", "stored state reconciliation");
+    contains(
+        &store,
+        "if (!verified.ok || !sameList(verified.list, list)) {\n      return { ok: false, list: verified.list };",
+        "failed readback or mismatched stored list rejects the mutation",
+    );
     contains(&store, "if (!mutation.ok) throw", "write failure breaks transition");
     contains(&store, "if (!mutation.changed)", "no event without local transition");
     assert_eq!(

@@ -129,6 +129,11 @@ fn collection_reopen_reads_the_same_identity_and_saved_content() {
         .split("pub async fn handle_get_collection")
         .nth(1)
         .unwrap_or_else(|| panic!("collection reader boundary"));
+    let error_response = reader
+        .split_once("fn collection_error_response(")
+        .and_then(|(_, source)| source.split_once("\nfn "))
+        .map(|(source, _)| source)
+        .unwrap_or_else(|| panic!("collection error response boundary"));
 
     contains(
         &read_handler,
@@ -176,19 +181,19 @@ fn collection_reopen_reads_the_same_identity_and_saved_content() {
         "collection context is carried through the HTMX result fragment",
     );
     contains(
-        &read_handler,
+        error_response,
         "data-collection-read-error=\"true\"",
         "read failures are explicit fragments",
     );
     contains(
-        &read_handler,
-        "StatusCode::SERVICE_UNAVAILABLE",
-        "storage failure is not rendered as an empty collection",
+        error_response,
+        "(status, Html(html)).into_response()",
+        "read failure fragments retain the HTTP error status",
     );
     contains(
-        &read_handler,
-        "\"research-collection-load-failed\"",
-        "read failure uses the catalog key",
+        &read_handler.split_whitespace().collect::<Vec<_>>().join(" "),
+        "collection_error_response( StatusCode::SERVICE_UNAVAILABLE, \"research-collection-load-failed\"",
+        "storage failures return a localized error fragment instead of an empty collection",
     );
     excludes(
         &read_handler,
