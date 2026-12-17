@@ -246,7 +246,7 @@ fn all_locales_define_the_new_vibe_consent_copy() {
                 .lines()
                 .find(|line| line.starts_with(&key_prefix))
                 .unwrap_or("");
-            assert!(line.contains("{ $id }"), "{locale}: {key} must keep the { $id } placeholder");
+            assert!(line.contains("{ $id }"), "{locale}: {key} must keep the {{ $id }} placeholder");
         }
     }
     let en = read("botlib/locales/en/ui-chat.ftl");

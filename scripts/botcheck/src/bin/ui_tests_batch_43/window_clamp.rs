@@ -1,5 +1,5 @@
 use super::window_model::{
-    bounds_rect, css_length, px, DesktopBounds, Manager, Win,
+    bounds_rect, css_length, px, DesktopBounds, Manager, Style, Win,
 };
 
 impl Manager {
