@@ -77,6 +77,13 @@
     window.__gbAppParams__ = existed
       ? Object.assign({}, window.__gbAppParams__ || {}, params || {})
       : Object.assign({}, params || {});
+    // #4505 — app modules read the params that belong to their own window
+    // instead of whichever global params the last deep link happened to set.
+    const launchBody = document.getElementById(`window-body-${targetId}`);
+    const launchHost = document.getElementById(`window-${targetId}`);
+    const launchParams = Object.assign({}, params || {});
+    if (launchBody) launchBody.__gbWindowParams = launchParams;
+    if (launchHost) launchHost.__gbWindowParams = launchParams;
     if (existed) {
       const rec = this.openWindows.find((w) => w.id === targetId);
       // #4152 — a deep link to an app that is already open must bring it back.
@@ -202,6 +209,10 @@
     this.open(id, title, "", { tool: true, ownerId: opts.ownerId || null, noMaximize: opts.noMaximize === true });
     if (existed) return;
     window.__gbAppParams__ = Object.assign({}, window.__gbAppParams__ || {}, params || {});
+    const toolBody = document.getElementById(`window-body-${id}`);
+    const toolHost = document.getElementById(`window-${id}`);
+    if (toolBody) toolBody.__gbWindowParams = Object.assign({}, params || {});
+    if (toolHost) toolHost.__gbWindowParams = Object.assign({}, params || {});
     const qs = Object.keys(params || {}).map((k) => `${encodeURIComponent(k)}=${encodeURIComponent(params[k])}`).join("&");
     const sep = hxGet.indexOf("?") === -1 ? "?" : "&";
     fetch(hxGet + sep + (qs ? qs + "&" : "") + "_=" + Date.now())

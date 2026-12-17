@@ -386,6 +386,14 @@
     if (!hxGet && app && typeof app.hxGet === "string") hxGet = app.hxGet;
     const existed = this.getWindow(id) !== null;
     this.open(id, title, "", Object.assign({ noMaximize: id === "vibe" }, opts));
+    if (!existed) {
+      // #4505 — a fresh launcher launch carries no deep-link params; do not
+      // inherit a project/context left in the global params by another window.
+      const launchedHost = document.getElementById(`window-${id}`);
+      const launchedBody = document.getElementById(`window-body-${id}`);
+      if (launchedHost) launchedHost.__gbWindowParams = {};
+      if (launchedBody) launchedBody.__gbWindowParams = {};
+    }
     // #3661 — the launch path always ends with the workspace clamp, even when
     // an explicit size or the cascade offset was applied by `open()`.
     if (typeof this._clampWindowIntoView === "function") {

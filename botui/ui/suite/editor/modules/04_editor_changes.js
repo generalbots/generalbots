@@ -686,6 +686,7 @@
         function restoreDraft(path, record) {
             var buffer = buffers[path];
             if (!buffer || !record || typeof record.c !== "string") return;
+            if (record.project != null && String(record.project) !== buffer.project) return;
             if (buffer.shared && buffer.shared.engaged()) {
                 showState(t("editor-shared-leave-recovery", "Leave shared editing before restoring a local draft."), true);
                 return;
@@ -795,7 +796,7 @@
                         renderRecoveryList();
                     }
                 } catch (err) {
-                    if (!alive()) return;
+                    if (!alive() || normalizeProject() !== requestedProject) return;
                     showState(t("editor-file-load-failed", "Could not open {path}.", { path: path }) +
                         " " + (err && err.message || ""), true);
                 }

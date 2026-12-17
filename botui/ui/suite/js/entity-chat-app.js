@@ -176,16 +176,18 @@
     });
 
     var button = typeof opts.button === "string" ? document.querySelector(opts.button) : opts.button;
-    if (button) {
-      button.addEventListener("click", open);
-      button.setAttribute("aria-keyshortcuts", "Alt+C");
-    }
-    document.addEventListener("keydown", function (event) {
+    function onButtonClick() { open(); }
+    function onDocumentKeydown(event) {
       if (!event.altKey || String(event.key).toLowerCase() !== "c") return;
       if (!button || !button.isConnected) return;
       event.preventDefault();
       open();
-    });
+    }
+    if (button) {
+      button.addEventListener("click", onButtonClick);
+      button.setAttribute("aria-keyshortcuts", "Alt+C");
+    }
+    document.addEventListener("keydown", onDocumentKeydown);
     sync();
     return {
       open: open,
@@ -195,7 +197,15 @@
         draft = String(text || "");
         input.value = draft;
       },
-      isOpen: function () { return !panel.hidden; }
+      isOpen: function () { return !panel.hidden; },
+      dispose: function () {
+        document.removeEventListener("keydown", onDocumentKeydown);
+        if (button) {
+          button.removeEventListener("click", onButtonClick);
+          button.removeAttribute("aria-keyshortcuts");
+        }
+        if (panel.parentNode) panel.parentNode.removeChild(panel);
+      }
     };
   }
 
