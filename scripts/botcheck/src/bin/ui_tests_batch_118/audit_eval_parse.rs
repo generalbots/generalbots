@@ -1,5 +1,5 @@
 use super::audit_eval_value::{
-    tokenize, EvalVal, ParseResult, Token, MAX_DEPTH, MAX_NODES,
+    ref_parts, tokenize, EvalVal, ParseResult, Token, MAX_DEPTH, MAX_NODES,
 };
 pub use super::audit_eval_value::Ast;
 use regex::Regex;
@@ -269,7 +269,7 @@ impl Parser {
             let combined = self.node(Ast {
                 kind: "binary".to_string(),
                 op: op_value,
-                left: Some(Box::new(left)),
+                left: Some(Box::new(left.clone())),
                 right: Some(Box::new(right)),
                 start,
                 end,

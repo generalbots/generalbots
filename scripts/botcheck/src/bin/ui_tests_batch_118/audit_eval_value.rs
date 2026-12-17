@@ -249,7 +249,7 @@ pub fn tokenize(source: &str) -> TokenizeResult {
     TokenizeResult { tokens, error }
 }
 
-fn ref_parts(word: &str) -> Option<(i64, i64)> {
+pub(super) fn ref_parts(word: &str) -> Option<(i64, i64)> {
     let clean = word.replace('$', "");
     let rx = match Regex::new(r"^([A-Za-z]{1,3})([1-9][0-9]{0,6})$") {
         Ok(rx) => rx,

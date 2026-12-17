@@ -1,5 +1,5 @@
 use super::sheet_a11y_impl::{
-    collect_findings, Finding, COLOUR_KEY, HEADER_KEY, MERGED_KEY, NOALT_KEY,
+    collect_findings, text_at, Finding, COLOUR_KEY, HEADER_KEY, MERGED_KEY, NOALT_KEY,
 };
 use super::support::{require_match, require_text, suite};
 use serde_json::{json, Map, Value};

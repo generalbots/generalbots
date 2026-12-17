@@ -39,7 +39,7 @@ fn js_text(value: &Value) -> String {
     }
 }
 
-fn text_at(map: &Map<String, Value>, key: &str) -> String {
+pub(super) fn text_at(map: &Map<String, Value>, key: &str) -> String {
     match map.get(key) {
         Some(value) => js_text(value),
         None => String::new(),

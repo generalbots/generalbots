@@ -330,7 +330,7 @@ fn edge_3754_sheet_sidebar_harness_contract_and_model() {
     assert_eq!(catalog.items.len(), 2);
 
     // Boot draft guard: a workbook opened while the draft is in flight wins.
-    #[derive(Clone, PartialEq)]
+    #[derive(Clone, Debug, PartialEq)]
     enum Boot {
         Scratch,
         Draft(String),
