@@ -15,6 +15,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
+#[path = "mcp_discovery_http.rs"]
 mod mcp_discovery_http;
 
 pub(super) const LATEST_PROTOCOL_VERSION: &str = "2025-06-18";

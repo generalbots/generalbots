@@ -449,13 +449,12 @@ async fn update_reply_receipt(
     let pool = config.pool.clone();
     let result = tokio::task::spawn_blocking(move || {
         let mut conn = pool.get().map_err(|error| format!("pool: {error}"))?;
-        conn.transaction::<(), String, _>(|tx| {
+        conn.transaction::<(), diesel::result::Error, _>(|tx| {
             use crate::schema::user_sessions;
             let session = user_sessions::table
                 .filter(user_sessions::id.eq(session_id))
                 .for_update()
-                .first::<crate::models::UserSession>(tx)
-                .map_err(|error| format!("session lock: {error}"))?;
+                .first::<crate::models::UserSession>(tx)?;
             let mut context = session.context_data.clone();
             set_receipt_state(&mut context, &id, &state);
             diesel::update(user_sessions::table.filter(user_sessions::id.eq(session_id)))
@@ -463,10 +462,10 @@ async fn update_reply_receipt(
                     user_sessions::context_data.eq(&context),
                     user_sessions::updated_at.eq(Utc::now()),
                 ))
-                .execute(tx)
-                .map_err(|error| format!("touch: {error}"))?;
+                .execute(tx)?;
             Ok(())
         })
+        .map_err(|error| format!("receipt transaction: {error}"))
     })
     .await;
     match result {

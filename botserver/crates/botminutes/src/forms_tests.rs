@@ -35,14 +35,14 @@ fn a_meeting_requires_a_title_date_and_time() {
         r#"{"title":"Kickoff","date":"2026-01-02","time":"09:30"}"#,
     )
     .expect("minimal meeting");
-    assert_eq!(form.duration, None);
+    assert!(form.duration.is_none());
     assert_eq!(form.location, None);
 
     let form: MeetingForm = serde_json::from_str(
         r#"{"title":"Kickoff","date":"2026-01-02","time":"09:30","duration":45,"location":"Room 1"}"#,
     )
     .expect("full meeting");
-    assert_eq!(form.duration, Some(45));
+    assert!(matches!(form.duration, Some(crate::forms::IntOrText::Int(45))));
     assert_eq!(form.location.as_deref(), Some("Room 1"));
 }
 

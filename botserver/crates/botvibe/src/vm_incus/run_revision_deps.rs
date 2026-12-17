@@ -151,6 +151,7 @@ impl VmLifecycle {
             ],
             15,
         )
+        .map(|_| ())
         .map_err(|error| format!("prepare dependency cache: {error}"))
     }
 

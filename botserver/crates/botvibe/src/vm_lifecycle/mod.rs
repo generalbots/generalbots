@@ -25,8 +25,6 @@ pub use activity::hold_vm_activity;
 pub use deletion_types::{VmCleanupFailure, VmCleanupPhase, VmDeleteReport};
 pub(crate) use cleanup_jobs::VM_CLEANUP_SCHEMA;
 
-pub(crate) use crate::vm_lifecycle::{DevRunSuccess, RunFailure};
-
 use crate::schema::ensure_schema_sql;
 use crate::types::DbPool;
 use chrono::{DateTime, Utc};
@@ -35,7 +33,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 pub(crate) use lifecycle::VmRow;
-pub(crate) use recovery::RunFailure;
+pub(crate) use recovery::{DevRunSuccess, RunFailure};
 pub use lifecycle::{
     CreateVmRequest, VmInstance, VmLifecycle, VmResult, VALID_ENVS, VALID_TIERS,
     VM_INSTANCES_SCHEMA,

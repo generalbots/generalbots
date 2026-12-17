@@ -9,7 +9,7 @@ struct RpcReply {
     session_id: Option<String>,
 }
 
-pub(super) enum HttpInit {
+pub(in super::super) enum HttpInit {
     JsonRpc(InitInfo),
     Legacy,
 }
@@ -160,7 +160,7 @@ fn is_legacy_signal(status: reqwest::StatusCode, payload: Option<&Value>) -> boo
     }
 }
 
-pub(super) async fn http_initialize(
+pub(in super::super) async fn http_initialize(
     client: &reqwest::Client,
     server: &McpServer,
 ) -> Result<HttpInit, String> {
@@ -201,7 +201,7 @@ pub(super) async fn http_initialize(
     Ok(HttpInit::JsonRpc(init))
 }
 
-pub(super) async fn http_list_tools(
+pub(in super::super) async fn http_list_tools(
     client: &reqwest::Client,
     server: &McpServer,
     init: &InitInfo,
@@ -256,7 +256,7 @@ pub(super) async fn http_list_tools(
     Err("MCP tools/list exceeded the page bound".to_string())
 }
 
-pub(super) async fn http_legacy_list_tools(
+pub(in super::super) async fn http_legacy_list_tools(
     client: &reqwest::Client,
     server: &McpServer,
 ) -> Result<Vec<McpTool>, String> {
@@ -310,7 +310,7 @@ fn parse_json_text(text: &str, content_type: &str) -> Result<Value, String> {
         .ok_or_else(|| "MCP server returned an invalid JSON response".to_string())
 }
 
-pub(super) async fn http_call_tool(
+pub(in super::super) async fn http_call_tool(
     client: &reqwest::Client,
     server: &McpServer,
     request: &McpRequest,
@@ -375,7 +375,7 @@ pub(super) async fn http_call_tool(
     Ok(response_from_rpc_result(request.id.clone(), result))
 }
 
-pub(super) async fn http_legacy_call_tool(
+pub(in super::super) async fn http_legacy_call_tool(
     client: &reqwest::Client,
     server: &McpServer,
     request: &McpRequest,

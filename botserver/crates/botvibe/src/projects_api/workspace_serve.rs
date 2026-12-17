@@ -147,11 +147,8 @@ pub(crate) async fn write_project_file(
     match harness::write_rel_file_checked(&key, &req.path, req.content.as_bytes(), expected_revision) {
         Ok(harness::WriteRelFileOutcome::Written { revision }) => {
             log::info!(
-                request_id = %rid,
-                project_id = %id,
-                path = %req.path,
-                bytes = %req.content.len(),
-                "Vibe workspace file written"
+                "Vibe workspace file written request_id={rid} project_id={id} path={:?} bytes={}",
+                req.path, req.content.len()
             );
             let mut resp = ws_ok(id, key);
             resp.path = Some(req.path.clone());
@@ -162,10 +159,8 @@ pub(crate) async fn write_project_file(
         }
         Ok(harness::WriteRelFileOutcome::Conflict { revision, content }) => {
             log::warn!(
-                request_id = %rid,
-                project_id = %id,
-                path = %req.path,
-                "Vibe workspace write conflict: file revision changed"
+                "Vibe workspace write conflict: file revision changed request_id={rid} project_id={id} path={:?}",
+                req.path
             );
             (
                 StatusCode::CONFLICT,

@@ -49,7 +49,7 @@ pub async fn discover_tools(
     timeout_seconds: i32,
 ) -> Result<Vec<McpTool>, String> {
     let server = synthetic_server(connection.clone(), auth.clone(), timeout_seconds);
-    match connection.connection_type {
+    match &connection.connection_type {
         ConnectionType::Http => {
             let client = reqwest::Client::builder()
                 .timeout(tokio::time::Duration::from_secs(timeout_seconds.max(1) as u64))
@@ -95,7 +95,7 @@ pub async fn invoke_tool_remote(
         context,
         timeout_seconds,
     };
-    match connection.connection_type {
+    match &connection.connection_type {
         ConnectionType::Http => {
             let effective_timeout = request
                 .timeout_seconds

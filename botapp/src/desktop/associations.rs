@@ -864,7 +864,7 @@ mod tests {
     #[test]
     fn partial_failure_is_reported_per_extension_and_does_not_claim_success() {
         let mut runner = FakeRunner::new();
-        runner.fail_set.push("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        runner.fail_set.push("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet".to_owned());
         let mut manifest = Manifest::default();
         let outcome = apply_with(
             &runner,

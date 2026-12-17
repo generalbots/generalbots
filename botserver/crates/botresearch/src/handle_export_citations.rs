@@ -290,9 +290,8 @@ pub(super) fn decode_saved_item_content(content: &str) -> (String, Vec<SavedRefe
     match serde_json::from_str::<SavedItemContent>(content) {
         Ok(saved) => (saved.answer, saved.sources),
         Err(_) => match serde_json::from_str::<serde_json::Value>(content) {
-            Ok(serde_json::Value::Object(map)) => {
-                if let Some(answer) = map.get("answer").and_then(|v| v.as_str()) {
-                    let value = serde_json::Value::Object(map);
+            Ok(value @ serde_json::Value::Object(_)) => {
+                if let Some(answer) = value.get("answer").and_then(|v| v.as_str()) {
                     (answer.to_string(), normalize_saved_references(&value))
                 } else {
                     (content.to_string(), Vec::new())

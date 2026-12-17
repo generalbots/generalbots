@@ -83,7 +83,11 @@ pub(super) async fn execute(
                 axum::extract::State(Arc::clone(state)),
                 database_bot_headers(bot_uuid),
                 axum::extract::Path(table),
-                axum::extract::Json(botdatabase::handlers::UpdateRowRequest { pk_value: id, data }),
+                axum::extract::Json(botdatabase::handlers::UpdateRowRequest {
+                    pk_value: id,
+                    data,
+                    expected: obj.get("expected").filter(|value| !value.is_null()).cloned(),
+                }),
             )
             .await
             .map_err(database_error)?;

@@ -156,7 +156,7 @@ impl StdioSession {
     }
 }
 
-pub(super) async fn stdio_list_tools(server: &McpServer) -> Result<Vec<McpTool>, String> {
+pub(in super::super) async fn stdio_list_tools(server: &McpServer) -> Result<Vec<McpTool>, String> {
     let timeout_secs = server.connection.timeout_seconds.max(1) as u64;
     let mut session = StdioSession::start(server).await?;
     let init = match session.initialize(timeout_secs).await {
@@ -222,7 +222,7 @@ pub(super) async fn stdio_list_tools(server: &McpServer) -> Result<Vec<McpTool>,
     Err("MCP tools/list exceeded the page bound".to_string())
 }
 
-pub(super) async fn stdio_call_tool(
+pub(in super::super) async fn stdio_call_tool(
     server: &McpServer,
     request: &McpRequest,
 ) -> Result<McpResponse, String> {

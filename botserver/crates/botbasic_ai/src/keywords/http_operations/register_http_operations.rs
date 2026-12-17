@@ -12,7 +12,7 @@ pub(crate) type RequestRunner =
 /// There is no `KEYWORD HTTP "url" WITH data` syntax and no compiler transform
 /// that rewrites it, so the keyword, the comma and the argument order here are
 /// the whole calling convention (#3560).
-fn register_body_request(
+pub(super) fn register_body_request(
     engine: &mut Engine,
     keyword: &'static str,
     method: Method,
@@ -41,7 +41,7 @@ fn register_body_request(
 }
 
 /// The registered form for a request without a body: `DELETE HTTP "url"`.
-fn register_url_request(
+pub(super) fn register_url_request(
     engine: &mut Engine,
     keyword: &'static str,
     method: Method,

@@ -33,9 +33,7 @@ pub(crate) fn ws_error(
     request_id: Option<&str>,
 ) -> (StatusCode, Json<WorkspaceFilesResponse>) {
     log::error!(
-        request_id = ?request_id,
-        code = %code,
-        "Vibe workspace files API error: {msg}"
+        "Vibe workspace files API error request_id={request_id:?} code={code}: {msg}"
     );
     let safe = botsecurity_core::error_sanitizer::ErrorSanitizer::production()
         .sanitize_message(&msg);

@@ -176,13 +176,13 @@ async fn segment_fragment_proxy(
         return if sidebar {
             login::serve_login_cloud(axum::extract::Path(sidebar_path)).await
         } else {
-            cloud::serve_cloud(axum::extract::Path(sidebar_path), OriginalUri(uri)).await
+            cloud::serve_cloud(axum::extract::Path(sidebar_path), uri).await
         };
     }
     let Some(policy) = cloud::cloud_fragment_policy(&path) else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    let mut response = proxy_api(State(state), OriginalUri(uri), req).await;
+    let mut response = proxy_api(State(state), uri, req).await;
     response.headers_mut().insert(
         header::CACHE_CONTROL,
         HeaderValue::from_static("no-store"),

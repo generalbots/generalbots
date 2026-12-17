@@ -53,7 +53,6 @@ pub async fn transfer_item(
 
     let outcome = conn
         .transaction::<TransferOutcome, TransferError, _>(|tx| -> Result<TransferOutcome, TransferError> {
-            let mut conn = tx;
 
             // Lock order is always: queue row first (branch-scoped), then the
             // affected agent seats in ascending id order (BTreeSet below).
@@ -63,7 +62,7 @@ pub async fn transfer_item(
             )
             .bind::<SqlUuid, _>(id)
             .bind::<SqlUuid, _>(actor.branch_id)
-            .get_result::<LockedQueueRow>(&mut conn)
+            .get_result::<LockedQueueRow>(tx)
             .optional()
             .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, format!("lock handoff: {e}")))?
             .ok_or_else(|| api_error(StatusCode::NOT_FOUND, format!("handoff {id} not found")))?;
@@ -89,7 +88,7 @@ pub async fn transfer_item(
                 )
                 .bind::<SqlUuid, _>(agent_id)
                 .bind::<SqlUuid, _>(actor.branch_id)
-                .get_result::<TransferTargetRow>(&mut conn)
+                .get_result::<TransferTargetRow>(tx)
                 .optional()
                 .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, format!("lock agent: {e}")))?;
                 if agent_id == req.agent_id {
@@ -128,7 +127,7 @@ pub async fn transfer_item(
             if locked.agent_id == Some(target.id)
                 && matches!(locked.status.as_str(), "assigned" | "accepted")
             {
-                let row = load_queue(&mut conn, actor.branch_id, id)?.ok_or_else(|| {
+                let row = load_queue(tx, actor.branch_id, id)?.ok_or_else(|| {
                     api_error(StatusCode::NOT_FOUND, "handoff not found after transfer")
                 })?;
                 return Ok(TransferOutcome::AlreadyAssigned {
@@ -151,11 +150,11 @@ pub async fn transfer_item(
 
             let previous_owner = locked.agent_id;
             if previous_owner != Some(target.id) {
-                set_agent_load(&mut conn, actor.branch_id, previous_owner, -1)?;
-                set_agent_load(&mut conn, actor.branch_id, Some(target.id), 1)?;
+                set_agent_load(tx, actor.branch_id, previous_owner, -1)?;
+                set_agent_load(tx, actor.branch_id, Some(target.id), 1)?;
             }
             let event_id = assign(
-                &mut conn,
+                tx,
                 actor.branch_id,
                 id,
                 target.id,
@@ -171,7 +170,7 @@ pub async fn transfer_item(
             )?;
             let transferred_at = Utc::now();
 
-            let updated = load_queue(&mut conn, actor.branch_id, id)?.ok_or_else(|| {
+            let updated = load_queue(tx, actor.branch_id, id)?.ok_or_else(|| {
                 api_error(StatusCode::NOT_FOUND, "handoff not found after transfer")
             })?;
             Ok(TransferOutcome::Transferred {

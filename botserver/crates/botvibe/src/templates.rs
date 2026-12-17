@@ -8,6 +8,7 @@
 //! minimal README starter. Seeding never clobbers agent output: an already
 //! non-empty workspace is left untouched.
 
+#[path = "templates_rust.rs"]
 mod templates_rust;
 
 const CALCULATOR_CALC_JS: &str = r#"'use strict';

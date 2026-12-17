@@ -1,4 +1,5 @@
 pub mod command;
+mod commit;
 pub mod db;
 pub mod diff;
 pub mod handlers;

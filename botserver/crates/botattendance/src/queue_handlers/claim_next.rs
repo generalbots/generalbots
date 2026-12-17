@@ -395,7 +395,7 @@ mod tests {
         let low = session(waiting(1, "2026-01-01T00:00:00Z"), now);
         let high = session(waiting(3, "2026-01-02T00:00:00Z"), now);
         let older = session(waiting(1, "2025-12-01T00:00:00Z"), now);
-        let mut rows = vec![low, high, older.clone()];
+        let mut rows = vec![low, high.clone(), older.clone()];
         rows.sort_by(older_first);
         assert_eq!(rows[0].id, high.id);
         assert_eq!(rows[1].id, older.id);

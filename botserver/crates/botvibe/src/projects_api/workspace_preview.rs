@@ -188,12 +188,11 @@ pub(crate) async fn preview_vm_app(
         }
     };
     let status = resp.status();
-    let document_path = resp
-        .url()
-        .path_and_query()
-        .map(|value| value.as_str().to_string())
-        .filter(|value| !value.is_empty())
-        .unwrap_or_else(|| requested_path.clone());
+    let url = resp.url();
+    let document_path = match url.query() {
+        Some(query) => format!("{}?{query}", url.path()),
+        None => url.path().to_owned(),
+    };
     let content_type = resp
         .headers()
         .get(reqwest::header::CONTENT_TYPE)

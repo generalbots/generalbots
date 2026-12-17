@@ -11,7 +11,7 @@ use crate::models::*;
 use crate::types::*;
 
 #[derive(Deserialize)]
-struct AiAssistRequest {
+pub(super) struct AiAssistRequest {
     title: Option<String>,
     description: Option<String>,
 }
@@ -38,7 +38,7 @@ pub async fn ai_assist_handler(
 }
 
 #[derive(Deserialize)]
-struct IssueCertPayload {
+pub(super) struct IssueCertPayload {
     user_id: Uuid,
     course_id: Uuid,
     user_name: String,
@@ -75,7 +75,7 @@ pub async fn verify_certificate_handler(
 }
 
 #[derive(Deserialize)]
-struct AwardBadgePayload {
+pub(super) struct AwardBadgePayload {
     user_id: Uuid,
     badge_type: String,
 }
@@ -101,7 +101,7 @@ pub async fn get_achievements_handler(
 }
 
 #[derive(Deserialize)]
-struct LeaderboardQuery {
+pub(super) struct LeaderboardQuery {
     limit: Option<usize>,
 }
 

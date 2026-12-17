@@ -54,6 +54,8 @@ fn checkout_failed_response(project: Project, error: &str) -> ApiResult {
             projects: None,
             error: Some(format!("source checkout failed: {error}")),
             code: Some("checkout_failed".to_string()),
+            phase: None,
+            pending: None,
         }),
     )
 }
