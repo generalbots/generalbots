@@ -31,6 +31,14 @@ fn shortcuts_guide_is_separate_and_restores_focus() {
     assert!(layout.contains("data-mail-shortcuts-close"));
     assert!(layout.contains("data-i18n=\"mail-shortcut-next\""));
 
+    assert_eq!(layout.matches("id=\"mail-shortcuts-modal\"").count(), 1);
+    assert!(layout.contains("class=\"modal-content mail-shortcut-panel\""));
+    let css = read("botui/ui/suite/mail/mail/10_mail_reader.css");
+    let panel = css.split_once("#mail-shortcuts-modal .mail-shortcut-panel {")
+        .expect("guide must have its own visible surface").1.split('}').next().unwrap();
+    assert!(panel.contains("background: var(--id-surface-solid"));
+    assert!(panel.contains("overflow: auto"));
+
     let keys = read("botui/ui/suite/mail/modules/09b_mail_keys.js");
     for contract in [
         "if (!modal || !modal.showModal || modal.open) return;",

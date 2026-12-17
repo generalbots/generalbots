@@ -278,6 +278,14 @@
     font: 600 var(--id-text-sm) var(--id-font-sans);
 }
 
+#mail-shortcuts-modal .mail-shortcut-panel {
+    background: var(--id-surface-solid, var(--surface));
+    inline-size: min(26rem, calc(100vw - 2rem));
+    max-block-size: calc(100dvh - 2rem);
+    overflow: auto;
+    box-sizing: border-box;
+}
+
 .mail-shortcut-list {
     display: grid;
     grid-template-columns: max-content 1fr;

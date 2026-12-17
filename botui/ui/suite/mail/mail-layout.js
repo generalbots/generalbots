@@ -134,7 +134,8 @@
   inject("mailTplSlot1", rail);
 
   var guide = [
-    '<dialog id="mail-shortcuts-modal" class="modal modal-small" aria-labelledby="mail-shortcuts-title">',
+    '<dialog id="mail-shortcuts-modal" class="modal" aria-labelledby="mail-shortcuts-title">',
+    '  <div class="modal-content mail-shortcut-panel">',
     '  <div class="modal-header"><h2 id="mail-shortcuts-title" data-i18n="mail-shortcuts-title">Keyboard shortcuts</h2>',
     '    <button class="icon-btn" type="button" data-mail-shortcuts-close onclick="document.getElementById(\'mail-shortcuts-modal\').close()" data-i18n-aria-label="action-close" aria-label="Close">&times;</button></div>',
     '  <dl class="mail-shortcut-list">',
@@ -151,6 +152,7 @@
     '    <dt>?</dt><dd data-i18n="mail-shortcut-help">Show this guide</dd>',
     '  </dl>',
     '  <p class="mail-shortcut-hint" data-i18n="mail-shortcut-disabled-hint">Shortcuts pause while you type in a field.</p>',
+    '  </div>',
     '</dialog>',
   ].join("\n");
 
