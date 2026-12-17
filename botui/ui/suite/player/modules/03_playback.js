@@ -266,11 +266,14 @@ function plShowTextDocument(value, name) {
     plSyncControls();
 }
 
-async function plPlayEntry(entry) {
+async function plPlayEntry(entry, owner) {
     if (!entry || !entry.path) return;
+    const activeOwner = owner || PL.owner;
+    if (!plOwnerCanRender(activeOwner)) return;
     PL.mediaRequest = (Number(PL.mediaRequest) || 0) + 1;
     const requestId = PL.mediaRequest;
     plStopPlayback();
+    if (!plOwnerCanRender(activeOwner)) return;
     PL.current = entry;
     const queued = PL.queue.findIndex((item) => (item.path || item.media_path) === entry.path);
     if (queued === -1) {
@@ -314,7 +317,7 @@ async function plPlayEntry(entry) {
             body: JSON.stringify({ path: entry.path, scope: PL_SCOPE }),
             signal: PL.loadAbort ? PL.loadAbort.signal : documentController.signal,
         });
-        if (requestId !== PL.mediaRequest || documentController.signal.aborted) return;
+        if (requestId !== PL.mediaRequest || documentController.signal.aborted || !plOwnerCanRender(activeOwner)) return;
         if (!response.ok) {
             let body = null;
             try {
@@ -322,12 +325,13 @@ async function plPlayEntry(entry) {
             } catch (e) {
                 body = null;
             }
+            if (requestId !== PL.mediaRequest || documentController.signal.aborted || !plOwnerCanRender(activeOwner)) return;
             const error = new Error(plHttpMessage(response.status, body));
             error.status = response.status;
             throw error;
         }
         const blob = await response.blob();
-        if (requestId !== PL.mediaRequest || documentController.signal.aborted) return;
+        if (requestId !== PL.mediaRequest || documentController.signal.aborted || !plOwnerCanRender(activeOwner)) return;
         if (!blob || blob.size === 0) {
             throw new Error(plTr("player-empty-file", "This file is empty."));
         }
@@ -337,7 +341,7 @@ async function plPlayEntry(entry) {
                 throw new Error(plTr("player-text-too-large", "This text file is too large to preview. Download it to open it."));
             }
             const bytes = await blob.arrayBuffer();
-            if (documentController.signal.aborted) return;
+            if (requestId !== PL.mediaRequest || documentController.signal.aborted || !plOwnerCanRender(activeOwner)) return;
             let value;
             try {
                 value = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
@@ -368,7 +372,9 @@ async function plPlayEntry(entry) {
                     throw new Error(plTr("player-document-too-large", "This text document is too large to preview. Download it instead."));
                 }
                 if (ext === "txt" || ext === "md") {
-                    plShowTextDocument(await blob.text(), entry.name);
+                    const textValue = await blob.text();
+                    if (requestId !== PL.mediaRequest || documentController.signal.aborted || !plOwnerCanRender(activeOwner)) return;
+                    plShowTextDocument(textValue, entry.name);
                 } else {
                     plShowDocument(PL.blobUrl, entry.name);
                 }
@@ -376,7 +382,7 @@ async function plPlayEntry(entry) {
             }
         }
     } catch (error) {
-        if ((error && error.name === "AbortError") || documentController.signal.aborted || requestId !== PL.mediaRequest) return;
+        if (!plOwnerCanRender(activeOwner) || (error && error.name === "AbortError") || documentController.signal.aborted || requestId !== PL.mediaRequest) return;
         if (error && error.status === 404) {
             plClearPosition(entry.path);
             plHandleMissingItem(entry);

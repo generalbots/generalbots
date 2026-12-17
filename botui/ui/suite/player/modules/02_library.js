@@ -21,11 +21,11 @@ async function plCollectMedia(owner) {
     let visited = 0;
     const signal = owner && owner.controller ? owner.controller.signal : undefined;
     const options = signal ? { signal: signal } : undefined;
-    if (!plOwnerIsActive(owner)) return [];
+    if (!plOwnerCanRender(owner)) return [];
 
     async function worker() {
         while (cursor < folders.length && visited < PL_MAX_DIRS) {
-            if (!plOwnerIsActive(owner)) return;
+            if (!plOwnerCanRender(owner)) return;
             const folder = folders[cursor];
             cursor += 1;
             visited += 1;
@@ -33,11 +33,11 @@ async function plCollectMedia(owner) {
             try {
                 items = await plListDir(folder.path, options);
             } catch (error) {
-                if (!plOwnerIsActive(owner)) return;
+                if (!plOwnerCanRender(owner)) return;
                 if (folder.depth === 0) throw error;
                 continue;
             }
-            if (!plOwnerIsActive(owner)) return;
+            if (!plOwnerCanRender(owner)) return;
             for (let i = 0; i < items.length; i += 1) {
                 const item = items[i] || {};
                 const path = String(item.path || "");
@@ -66,7 +66,7 @@ async function plCollectMedia(owner) {
     }
 
     await Promise.all([worker(), worker(), worker(), worker()]);
-    if (!plOwnerIsActive(owner)) return [];
+    if (!plOwnerCanRender(owner)) return [];
     files.sort((a, b) => a.name.localeCompare(b.name));
     return files;
 }
@@ -98,7 +98,7 @@ function plStateNode(message, tone, action) {
     return wrapper;
 }
 
-function plRowElement(entry) {
+function plRowElement(entry, owner) {
     const row = document.createElement("button");
     row.type = "button";
     row.className = "file-row";
@@ -126,15 +126,18 @@ function plRowElement(entry) {
     row.appendChild(name);
     row.appendChild(meta);
     row.addEventListener("click", () => {
-        plPlayEntry(entry);
+        if (!plOwnerCanRender(owner || PL.owner)) return;
+        plPlayEntry(entry, owner || PL.owner);
         plCloseDrawers();
     });
     return row;
 }
 
-function plRenderLibrary() {
-    const list = document.getElementById("file-list");
-    const counter = document.getElementById("library-count");
+function plRenderLibrary(owner) {
+    owner = owner || PL.owner;
+    const scope = owner && owner.root && typeof owner.root.querySelector === "function" ? owner.root : document;
+    const list = scope.querySelector("#file-list");
+    const counter = scope.querySelector("#library-count");
     if (!list) return;
     const rows = PL.media.filter(plLibraryMatches);
     list.innerHTML = "";
@@ -169,16 +172,18 @@ function plRenderLibrary() {
         return;
     }
 
-    rows.forEach((entry) => list.appendChild(plRowElement(entry)));
+    rows.forEach((entry) => list.appendChild(plRowElement(entry, owner)));
 }
 
-async function plLoadLibrary() {
-    const owner = PL.owner;
-    if (!plOwnerIsActive(owner) || PL.loadingLibrary) return;
+async function plLoadLibrary(owner) {
+    owner = owner || PL.owner;
+    if (!plOwnerCanRender(owner) || PL.loadingLibrary) return;
     PL.loadingLibrary = true;
     const request = PL.libraryRequest + 1;
     PL.libraryRequest = request;
-    const list = document.getElementById("file-list");
+    const list = owner.root && typeof owner.root.querySelector === "function"
+        ? owner.root.querySelector("#file-list")
+        : document.getElementById("file-list");
     if (list) {
         list.innerHTML = "";
         list.setAttribute("aria-busy", "true");
@@ -194,25 +199,28 @@ async function plLoadLibrary() {
             throw Object.assign(new Error("offline"), { code: "offline" });
         }
         const media = await plCollectMedia(owner);
-        if (!plOwnerIsActive(owner) || request !== PL.libraryRequest) return;
+        if (!plOwnerCanRender(owner) || request !== PL.libraryRequest) return;
         PL.media = media;
-        plRenderLibrary();
+        plRenderLibrary(owner);
     } catch (error) {
-        if (!plOwnerIsActive(owner) || request !== PL.libraryRequest || (error && error.name === "AbortError")) return;
-        plRenderLibraryError(error);
+        if (!plOwnerCanRender(owner) || request !== PL.libraryRequest || (error && error.name === "AbortError")) return;
+        plRenderLibraryError(error, owner);
     } finally {
         if (request === PL.libraryRequest) PL.loadingLibrary = false;
     }
 }
 
-function plRenderLibraryError(error) {
-    const list = document.getElementById("file-list");
+function plRenderLibraryError(error, owner) {
+    owner = owner || PL.owner;
+    const list = owner && owner.root && typeof owner.root.querySelector === "function"
+        ? owner.root.querySelector("#file-list")
+        : document.getElementById("file-list");
     if (!list) return;
     list.innerHTML = "";
     list.setAttribute("aria-busy", "false");
     const retry = {
         label: plTr("player-retry", "Retry"),
-        run: () => plLoadLibrary(),
+        run: () => plLoadLibrary(owner),
     };
     let message;
     if ((error && error.code === "offline") || plOffline()) {
@@ -241,18 +249,22 @@ function plRenderLibraryError(error) {
     plAnnounce(message, "error");
 }
 
-async function plLoadRecent() {
-    const owner = PL.owner;
-    if (!plOwnerIsActive(owner)) return;
-    const host = document.getElementById("recent-files");
+async function plLoadRecent(owner) {
+    owner = owner || PL.owner;
+    if (!plOwnerCanRender(owner)) return;
+    const host = owner.root && typeof owner.root.querySelector === "function"
+        ? owner.root.querySelector("#recent-files")
+        : document.getElementById("recent-files");
     if (!host) return;
+    const request = PL.recentRequest + 1;
+    PL.recentRequest = request;
     host.innerHTML = "";
     host.setAttribute("aria-busy", "true");
     const signal = owner && owner.controller ? owner.controller.signal : undefined;
     try {
         if (plOffline()) throw Object.assign(new Error("offline"), { code: "offline" });
         const items = await plArray("/api/files/recent?scope=" + encodeURIComponent(PL_SCOPE), signal ? { signal: signal } : undefined);
-        if (!plOwnerIsActive(owner)) return;
+        if (!plOwnerCanRender(owner) || request !== PL.recentRequest) return;
         const seen = Object.create(null);
         const recent = [];
         for (let i = 0; i < items.length && recent.length < PL_RECENT_LIMIT; i += 1) {
@@ -270,9 +282,9 @@ async function plLoadRecent() {
             host.appendChild(plStateNode(plTr("player-recent-empty", "No recent media yet.")));
             return;
         }
-        recent.forEach((entry) => host.appendChild(plRowElement(entry)));
+        recent.forEach((entry) => host.appendChild(plRowElement(entry, owner)));
     } catch (error) {
-        if (!plOwnerIsActive(owner) || (error && error.name === "AbortError")) return;
+        if (!plOwnerCanRender(owner) || request !== PL.recentRequest || (error && error.name === "AbortError")) return;
         host.setAttribute("aria-busy", "false");
         const message =
             error && error.status === 401

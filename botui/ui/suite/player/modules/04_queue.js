@@ -247,6 +247,8 @@ async function plQueueRemove(itemId) {
 function plQueuePlayAt(index) {
     const item = PL.queue[index];
     if (!item) return;
+    const owner = PL.owner;
+    if (!plOwnerCanRender(owner)) return;
     PL.queueIndex = index;
     const path = item.media_path || item.path || "";
     const name = item.title || item.name || plBaseName(path);
@@ -255,7 +257,7 @@ function plQueuePlayAt(index) {
         name: name,
         kind: item.kind || plKindFor(name) || "audio",
         size: item.size || 0,
-    });
+    }, owner);
     if (item.media_path) plRecordPlayback(item);
 }
 

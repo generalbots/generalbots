@@ -65,6 +65,7 @@ const PL = {
     playbackRate: 1,
     loadingLibrary: false,
     libraryRequest: 0,
+    recentRequest: 0,
     observer: null,
     mediaRequest: 0,
     loadAbort: null,
