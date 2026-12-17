@@ -161,6 +161,7 @@ pub(crate) fn integrations_catalog_fixtures_and_source_contracts() {
         "namespace.normalizeProvider = function",
         "priority: namespace.text(source.priority, \"standard\")",
         "namespace.createState = function",
+        "namespace.catalogUrl = \"/api/apps/integrations/catalog\"",
     ] {
         c.contains(&state_src, marker, &format!("01_state.js exposes {marker}"));
     }
@@ -170,12 +171,12 @@ pub(crate) fn integrations_catalog_fixtures_and_source_contracts() {
         "namespace.renderCatalogUnavailable = function",
         "namespace.renderConnectedNoContext = function",
         "No providers in this filter",
-        "data-action=\"show-all-providers\"",
+        "\"show-all-providers\", \"Show all \"",
         "Show all \" + state.providers.length + \" providers\"",
         "production-ready",
         "The catalog is empty",
         "does not expose the catalog API",
-        "/api/apps/integrations/catalog",
+        "namespace.catalogUrl",
         "unreachable",
         "HTTP \" + status",
         "No active bot/workspace context",

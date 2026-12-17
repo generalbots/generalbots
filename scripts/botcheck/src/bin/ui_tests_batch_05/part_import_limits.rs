@@ -9,6 +9,7 @@ pub(crate) fn import_limits_safe_failure_contract() {
     let policy = read_repo("botserver/crates/botsecurity-core/src/upload_policy.rs");
     let gate = read_repo("botserver/crates/botdrive/src/document_import.rs");
     let preview = read_repo("botui/ui/suite/drive/modules/08_preview.js");
+    let gb_open = read_repo("botui/ui/suite/js/gb-open.js");
     let mut c = Checker::new();
 
     for upload_class in [
@@ -194,6 +195,7 @@ pub(crate) fn import_limits_safe_failure_contract() {
     );
 
     let slides = read_repo("botserver/crates/botslides/src/handlers/import.rs");
+    let slides_persist = read_repo("botserver/crates/botslides/src/handlers/import_persist.rs");
     let slides_gate = between(&slides, "// #3576 — shared size/count/time gate", "let now =");
     c.contains(
         slides_gate,
@@ -206,7 +208,10 @@ pub(crate) fn import_limits_safe_failure_contract() {
         "Slides checks time before publishing the deck",
     );
     c.check(
-        slides.contains("cleanup_partial_write") || slides.contains("delete_object"),
+        slides.contains("cleanup_partial_write")
+            || slides.contains("delete_object")
+            || slides_persist.contains("cleanup_partial_write")
+            || slides_persist.contains("delete_object"),
         "Slides removes a package it wrote when a later step fails",
     );
 
@@ -267,7 +272,9 @@ pub(crate) fn import_limits_safe_failure_contract() {
         "the PDF preview is built from a local object URL",
     );
     c.check(
-        preview.contains("window.open(url") && preview.contains("\"noopener,noreferrer\""),
+        preview.contains("window.GBOpen.external(url)")
+            && preview.contains("w.opener = null")
+            && gb_open.contains("\"noopener,noreferrer\""),
         "opening the PDF elsewhere keeps no opener and no referrer",
     );
     c.contains(

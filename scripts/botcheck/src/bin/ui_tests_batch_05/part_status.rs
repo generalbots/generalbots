@@ -189,7 +189,7 @@ pub(crate) fn integrations_status_fixtures_and_source_contracts() {
         "not a disconnected account",
         "namespace.renderConnectedError = function",
         "Reported cause: ",
-        "data-action=\"retry-connected\"",
+        "\"retry-connected\", \"Check again\"",
         "namespace.buildTestCell = function",
     ] {
         let source = if marker.starts_with("namespace.buildTestCell") {

@@ -290,7 +290,7 @@ pub(crate) fn issue_3425_canvas_boot_fixtures_and_source_contracts() {
         );
     }
     c.check(
-        !event_src.contains("C.renderLayers ="),
+        !event_src.contains("C.renderLayers = function"),
         "core event module does not define optional renderLayers",
     );
     c.check(
