@@ -138,3 +138,98 @@ fn briefing_and_followup_keep_decision_safety_contracts() {
     assert!(ui.contains("data-followup-confirm"));
     assert!(ui.contains("data-followup-reassign"));
 }
+
+#[test]
+fn departmental_assignment_dedupes_cross_app_work_and_queues_uncovered_hours() {
+    let assign = read_repo("botserver/crates/botanalytics/src/goals/growth_plan/assign.rs");
+    let availability = read_repo(
+        "botserver/crates/botanalytics/src/goals/growth_plan/assign/availability.rs",
+    );
+    assert!(!assign.is_empty(), "assignment module is readable");
+    assert!(!availability.is_empty(), "assignment availability module is readable");
+
+    for needle in [
+        "for work_id in [booking.task_id, booking.project_task_id].into_iter().flatten()",
+        "aliases.push(format!(\"work:{user}:{week_key}:{work_id}\"));",
+        "if booking.locked && !target_group.booking.locked",
+        "let booked = booked_project + booked_task;",
+        "let availability_known = person.working_hours.is_some();",
+        "(working - booked - leave).max(0.0)",
+        "bookings_deduplicated: raw_count.saturating_sub(kept_count)",
+        "Some(\"availability_unknown\".to_string())",
+        "Some(\"inactive\".to_string())",
+        "Some(\"out_of_scope\".to_string())",
+    ] {
+        assert!(
+            availability.contains(needle),
+            "booking/capacity contract missing {needle:?}"
+        );
+    }
+    assert!(
+        !availability.contains("bookings_deduplicated: duplicates"),
+        "duplicate count must be per person, not the global total"
+    );
+
+    for needle in [
+        "item_in_rerun_scope(item, request)",
+        "consume_capacity(&mut people, pinned.user_id, hours);",
+        "let hours = round_hours(remaining.min(available));",
+        "queue: \"manager_unassigned\".to_string()",
+        "unknown_availability_and_insufficient_confirmed_capacity",
+        "name, hours, item.item_key, available, skills_explanation",
+        "Assignment owner: Tasks; due date: plan; completion does not credit revenue.",
+        "item.owner_of_assignment = \"Tasks\".to_string();",
+        "item.owner_of_due_date = \"Tasks\".to_string();",
+        "item.owner_of_completion = \"Tasks\".to_string();",
+        "item.completion_credits_revenue = false;",
+    ] {
+        assert!(assign.contains(needle), "assignment contract missing {needle:?}");
+    }
+    assert!(
+        !assign.contains("let _ = fixed_owner;"),
+        "accountable owner must not be discarded"
+    );
+    assert!(
+        assign.contains("item.accountable_owner_id.is_none()"),
+        "assigned work receives an accountable owner when missing"
+    );
+    assert!(
+        assign.contains("preserved_department_ids: preserved_departments"),
+        "rerun preserves other departments' assignments"
+    );
+}
+
+#[test]
+fn departmental_work_decomposition_links_department_result_and_project_activity() {
+    let initiatives =
+        read_repo("botserver/crates/botanalytics/src/goals/growth_plan/initiatives.rs");
+    assert!(!initiatives.is_empty(), "initiatives module is readable");
+    for needle in [
+        "pub fn decompose_work_items(",
+        "accountable_owner_id:",
+        "expected_output: deliverable.expected_output.clone()",
+        "acceptance_criteria: deliverable.acceptance_criteria.clone()",
+        "required_skills: match initiative.kind.as_str()",
+        "effort_hours:",
+        "due_date:",
+        "predecessor_keys:",
+        "predecessor_task_ids:",
+        "unit_id,",
+        "key_result_key,",
+        "project_activity_key:",
+        "standalone_allowed: initiative.kind == \"simple_task\"",
+        "linked_project_task_id:",
+        "make_task_consent: false,",
+        "autotask_consent: false,",
+        "outreach_consent: false,",
+    ] {
+        assert!(
+            initiatives.contains(needle),
+            "work decomposition contract missing {needle:?}"
+        );
+    }
+    assert!(
+        initiatives.contains("initiative.kind == \"simple_task\""),
+        "stand-alone actions must not require a project"
+    );
+}

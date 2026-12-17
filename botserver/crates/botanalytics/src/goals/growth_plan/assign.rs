@@ -6,189 +6,41 @@
 //! never consumes eight hours. Missing availability stays unknown; over-capacity
 //! work goes to an explicit unassigned manager queue.
 
+mod availability;
+
 use super::cascade::stable_item_id;
 use super::types::*;
+use availability::round_hours;
 use std::collections::{BTreeMap, HashSet};
+use uuid::Uuid;
 
-fn booking_identity(booking: &BookingInput, week_key: &str) -> String {
-    let user = booking.user_id;
-    if let Some(activity) = booking.project_activity_key.as_deref() {
-        let trimmed = activity.trim();
-        if !trimmed.is_empty() {
-            return format!("activity:{user}:{week_key}:{trimmed}");
-        }
-    }
-    if let (Some(task_id), Some(project_task_id)) = (booking.task_id, booking.project_task_id) {
-        if task_id == project_task_id {
-            return format!("shared:{user}:{week_key}:{task_id}");
-        }
-    }
-    if let Some(task_id) = booking.task_id {
-        return format!("task:{user}:{week_key}:{task_id}");
-    }
-    if let Some(project_task_id) = booking.project_task_id {
-        return format!("project-task:{user}:{week_key}:{project_task_id}");
-    }
-    let source_id = booking.source_id.trim();
-    if !source_id.is_empty() {
-        return format!("{user}:{week_key}:{source_id}");
-    }
-    format!(
-        "{user}:{week_key}:{}:{}:{:.3}",
-        booking.source, booking.hours, booking.locked
-    )
-}
-
-/// Collapses the same booking seen in Project and Tasks into one entry. The
-/// first occurrence wins; a locked booking wins over an unlocked duplicate.
-pub fn dedupe_bookings(
-    bookings: &[BookingInput],
-    default_week: &str,
-) -> (Vec<BookingInput>, usize) {
-    let mut by_identity: BTreeMap<String, BookingInput> = BTreeMap::new();
-    let mut duplicates = 0_usize;
-    for booking in bookings {
-        let week = booking
-            .week_key
-            .as_deref()
-            .map(str::trim)
-            .filter(|value| !value.is_empty())
-            .unwrap_or(default_week);
-        let key = booking_identity(booking, week);
-        match by_identity.get(&key) {
-            Some(existing) if existing.locked && !booking.locked => {
-                duplicates += 1;
-            }
-            Some(existing) if !existing.locked && booking.locked => {
-                duplicates += 1;
-                by_identity.insert(key, booking.clone());
-            }
-            Some(_) => {
-                duplicates += 1;
-            }
-            None => {
-                by_identity.insert(key, booking.clone());
-            }
-        }
-    }
-    (by_identity.into_values().collect(), duplicates)
-}
-
-fn round_hours(value: f64) -> f64 {
-    (value * 10.0).round() / 10.0
-}
-
-pub fn resolve_availability(
-    people: &[PersonInput],
-    bookings: &[BookingInput],
-    week_key: &str,
-    locked_task_ids: &[Uuid],
-) -> (Vec<PersonAvailability>, usize) {
-    let (deduped, duplicates) = dedupe_bookings(bookings, week_key);
-    let locked: HashSet<Uuid> = locked_task_ids.iter().copied().collect();
-    let mut rows = Vec::with_capacity(people.len());
-    for person in people {
-        let active = person.active.unwrap_or(true);
-        let in_scope = person.in_scope.unwrap_or(true);
-        let role_eligible = person.role_eligible.unwrap_or(true);
-        let mut booked_project = 0.0_f64;
-        let mut booked_task = 0.0_f64;
-        let mut locked_hours = 0.0_f64;
-        let mut deduplicated_for_person = 0_usize;
-        for booking in deduped
-            .iter()
-            .filter(|booking| booking.user_id == person.user_id)
-        {
-            let hours = booking.hours.max(0.0);
-            let is_locked = booking.locked
-                || booking
-                    .task_id
-                    .map(|id| locked.contains(&id))
-                    .unwrap_or(false);
-            if is_locked {
-                locked_hours += hours;
-            }
-            let source = booking.source.to_ascii_lowercase();
-            if source.contains("project") {
-                booked_project += hours;
-            } else {
-                booked_task += hours;
-            }
-            deduplicated_for_person += 1;
-        }
-        // The deduped list already collapsed cross-app duplicates; a person's
-        // raw count is reduced by the global duplicate count when relevant.
-        let _ = deduplicated_for_person;
-        let booked = booked_project + booked_task;
-        let leave = person.leave_hours.unwrap_or(0.0).max(0.0);
-        let availability_known = person.working_hours.is_some();
-        let available = person.working_hours.map(|working| {
-            round_hours((working - booked - leave).max(0.0))
-        });
-        let eligible = active && in_scope && role_eligible;
-        let exclusion_reason = if !active {
-            Some("inactive".to_string())
-        } else if !in_scope {
-            Some("out_of_scope".to_string())
-        } else if !role_eligible {
-            Some("role_not_eligible".to_string())
-        } else if !availability_known {
-            Some("availability_unknown".to_string())
-        } else if available.unwrap_or(0.0) <= 0.0 {
-            Some("no_remaining_capacity".to_string())
-        } else {
-            None
-        };
-        let reason = if eligible && availability_known {
-            format!(
-                "{} weekly hours - {:.1} booked ({:.1} project, {:.1} tasks, duplicates counted once) - {:.1} leave = {:.1} free",
-                person.working_hours.unwrap_or(0.0),
-                booked,
-                booked_project,
-                booked_task,
-                leave,
-                available.unwrap_or(0.0)
-            )
-        } else {
-            exclusion_reason
-                .clone()
-                .unwrap_or_else(|| "not eligible".to_string())
-        };
-        rows.push(PersonAvailability {
-            user_id: person.user_id,
-            name: person.name.clone(),
-            active,
-            in_scope,
-            role_eligible,
-            eligible,
-            weekly_hours: person.working_hours,
-            booked_project_hours: round_hours(booked_project),
-            booked_task_hours: round_hours(booked_task),
-            booked_hours: round_hours(booked),
-            leave_hours: round_hours(leave),
-            locked_hours: round_hours(locked_hours),
-            available_hours: available,
-            availability_known,
-            timezone: person.timezone.clone(),
-            bookings_deduplicated: duplicates,
-            exclusion_reason: exclusion_reason.clone(),
-            reason,
-        });
-    }
-    rows.sort_by(|left, right| {
-        right
-            .available_hours
-            .partial_cmp(&left.available_hours)
-            .unwrap_or(std::cmp::Ordering::Equal)
-            .then_with(|| left.user_id.cmp(&right.user_id))
-    });
-    (rows, duplicates)
-}
+pub use availability::{dedupe_bookings, resolve_availability};
 
 fn item_in_rerun_scope(item: &WorkItemProposal, request: &AssignmentRequest) -> bool {
     match request.rerun_department_id {
         None => true,
         Some(department_id) => item.unit_id == Some(department_id),
+    }
+}
+
+fn consume_capacity(people: &mut [PersonAvailability], user_id: Uuid, hours: f64) {
+    if let Some(person) = people.iter_mut().find(|entry| entry.user_id == user_id) {
+        if let Some(available) = person.available_hours {
+            let remaining = round_hours((available - hours.max(0.0)).max(0.0));
+            person.available_hours = Some(remaining);
+            if remaining <= 0.0 {
+                person.eligible = false;
+                person.exclusion_reason = Some("no_remaining_capacity".to_string());
+            }
+        }
+    }
+}
+
+fn add_preserved_department(departments: &mut Vec<Uuid>, unit_id: Option<Uuid>) {
+    if let Some(unit_id) = unit_id {
+        if !departments.contains(&unit_id) {
+            departments.push(unit_id);
+        }
     }
 }
 
@@ -198,84 +50,91 @@ fn item_in_rerun_scope(item: &WorkItemProposal, request: &AssignmentRequest) -> 
 pub fn assign_work(request: &AssignmentRequest) -> AssignmentPreview {
     let week = request
         .week_key
-        .clone()
-        .unwrap_or_else(|| "current".to_string());
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .unwrap_or("current")
+        .to_string();
     let (mut people, _duplicates) =
         resolve_availability(&request.people, &request.bookings, &week, &request.locked_task_ids);
     let mut assignments: Vec<WorkAssignment> = Vec::new();
     let mut unassigned: Vec<UnassignedWork> = Vec::new();
     let mut explanations = Vec::new();
-    let mut preserved_departments: Vec<Uuid> = request
-        .preserve_department_ids
-        .iter()
-        .copied()
-        .collect();
     let rerun = request.rerun_department_id;
+    let mut preserved_departments: Vec<Uuid> = Vec::new();
+    for department in &request.preserve_department_ids {
+        add_preserved_department(&mut preserved_departments, Some(*department));
+    }
     let mut preserved_items: HashSet<String> = HashSet::new();
+    let mut assigned_pairs: HashSet<(String, Uuid)> = HashSet::new();
 
-    // Preserve pinned assignments first; they consume capacity.
-    for pinned in &request.pinned {
-        let exists = request
-            .work_items
-            .iter()
-            .any(|item| item.item_key == pinned.work_item_key);
-        if !exists {
+    // Preserve existing assignments outside the rerun department and charge them
+    // against the person's weekly capacity just like any other booked work.
+    for item in &request.work_items {
+        if item_in_rerun_scope(item, request) {
             continue;
         }
-                    if let Some(item) = request
-                        .work_items
-                        .iter()
-                        .find(|item| item.item_key == pinned.work_item_key)
-                    {
-                        if !item_in_rerun_scope(item, request) {
-                            assignments.push(pinned.clone());
-                            preserved_items.insert(pinned.work_item_key.clone());
-                            continue;
-                        }
-                    }
-        if let Some(person) = people
-            .iter_mut()
-            .find(|person| person.user_id == pinned.user_id)
-        {
-            if let Some(available) = person.available_hours {
-                let hours = pinned.hours.max(0.0);
-                person.available_hours = Some(round_hours((available - hours).max(0.0)));
+        if let Some(existing) = item.assignment.as_ref() {
+            let mut preserved = existing.clone();
+            if preserved.work_item_key.trim().is_empty() {
+                preserved.work_item_key = item.item_key.clone();
+            }
+            if assigned_pairs.insert((item.item_key.clone(), preserved.user_id)) {
+                consume_capacity(&mut people, preserved.user_id, preserved.hours);
+                assignments.push(preserved);
+            }
+            preserved_items.insert(item.item_key.clone());
+            add_preserved_department(&mut preserved_departments, item.unit_id);
+        } else if let Some(reason) = item.unassigned_reason.as_ref() {
+            let hours = round_hours(item.effort_hours.max(0.0));
+            if hours > 0.0 {
+                unassigned.push(UnassignedWork {
+                    work_item_key: item.item_key.clone(),
+                    unit_id: item.unit_id,
+                    hours,
+                    reason: reason.clone(),
+                    queue: "manager_unassigned".to_string(),
+                });
+                preserved_items.insert(item.item_key.clone());
+                add_preserved_department(&mut preserved_departments, item.unit_id);
             }
         }
-        assignments.push(WorkAssignment {
-            work_item_key: pinned.work_item_key.clone(),
-            user_id: pinned.user_id,
-            hours: pinned.hours.max(0.0),
-            reason: if pinned.reason.trim().is_empty() {
-                "pinned by manager".to_string()
-            } else {
-                pinned.reason.clone()
-            },
-            pinned: true,
-        });
     }
 
-    // Preserve assignments from the draft outside the rerun department.
-    for item in &request.work_items {
-        if !item_in_rerun_scope(item, request) {
-            if let Some(existing) = item.assignment.as_ref() {
-                if !assignments.iter().any(|entry| {
-                    entry.work_item_key == existing.work_item_key
-                        && entry.user_id == existing.user_id
-                }) {
-                    assignments.push(existing.clone());
-                    explanations.push(format!(
-                        "preserved {} outside rerun department",
-                        item.item_key
-                    ));
-                }
-                preserved_items.insert(item.item_key.clone());
-                if let Some(unit_id) = item.unit_id {
-                    if !preserved_departments.contains(&unit_id) {
-                        preserved_departments.push(unit_id);
-                    }
-                }
-            }
+    // Preserve pinned assignments next; they also consume capacity.
+    for pinned in &request.pinned {
+        let Some(item) = request
+            .work_items
+            .iter()
+            .find(|item| item.item_key == pinned.work_item_key)
+        else {
+            continue;
+        };
+        let hours = pinned.hours.max(0.0);
+        let non_rerun = !item_in_rerun_scope(item, request);
+        if non_rerun && item.assignment.is_some() {
+            // A prior assignment in another department stays untouched.
+            continue;
+        }
+        if !assigned_pairs.insert((item.item_key.clone(), pinned.user_id)) {
+            continue;
+        }
+        consume_capacity(&mut people, pinned.user_id, hours);
+        let reason = if pinned.reason.trim().is_empty() {
+            "pinned by manager".to_string()
+        } else {
+            pinned.reason.clone()
+        };
+        assignments.push(WorkAssignment {
+            work_item_key: item.item_key.clone(),
+            user_id: pinned.user_id,
+            hours,
+            reason,
+            pinned: true,
+        });
+        if non_rerun {
+            preserved_items.insert(item.item_key.clone());
+            add_preserved_department(&mut preserved_departments, item.unit_id);
         }
     }
 
@@ -291,9 +150,7 @@ pub fn assign_work(request: &AssignmentRequest) -> AssignmentPreview {
             .then_with(|| left.item_key.cmp(&right.item_key))
     });
     for item in &item_order {
-        if preserved_items.contains(&item.item_key)
-            && !item_in_rerun_scope(item, request)
-        {
+        if preserved_items.contains(&item.item_key) && !item_in_rerun_scope(item, request) {
             continue;
         }
         let already_pinned: f64 = assignments
@@ -305,11 +162,8 @@ pub fn assign_work(request: &AssignmentRequest) -> AssignmentPreview {
         remaining_by_item.insert(item.item_key.clone(), round_hours(remaining));
     }
 
-    let mut unassigned_set: HashSet<String> = HashSet::new();
     for item in &item_order {
-        if preserved_items.contains(&item.item_key)
-            && !item_in_rerun_scope(item, request)
-        {
+        if preserved_items.contains(&item.item_key) && !item_in_rerun_scope(item, request) {
             continue;
         }
         let mut remaining = remaining_by_item
@@ -318,11 +172,6 @@ pub fn assign_work(request: &AssignmentRequest) -> AssignmentPreview {
             .unwrap_or(0.0);
         if remaining <= 0.0 {
             continue;
-        }
-        if let Some(fixed_owner) = item.accountable_owner_id {
-            // Keep one accountable owner only when assigned; contributors may
-            // receive split hours.
-            let _ = fixed_owner;
         }
         let mut candidates: Vec<usize> = people
             .iter()
@@ -370,13 +219,17 @@ pub fn assign_work(request: &AssignmentRequest) -> AssignmentPreview {
                 break;
             }
             let available = people[candidate].available_hours.unwrap_or(0.0);
-            let hours = remaining.min(available);
+            let hours = round_hours(remaining.min(available));
             if hours <= 0.0 {
                 continue;
             }
-            let hours = round_hours(hours);
             let person = &mut people[candidate];
-            person.available_hours = Some(round_hours((available - hours).max(0.0)));
+            let remaining_capacity = round_hours((available - hours).max(0.0));
+            person.available_hours = Some(remaining_capacity);
+            if remaining_capacity <= 0.0 {
+                person.eligible = false;
+                person.exclusion_reason = Some("no_remaining_capacity".to_string());
+            }
             let skills_explanation = if item.required_skills.is_empty() {
                 "no required skill gap".to_string()
             } else {
@@ -389,7 +242,11 @@ pub fn assign_work(request: &AssignmentRequest) -> AssignmentPreview {
                 let missing: Vec<String> = item
                     .required_skills
                     .iter()
-                    .filter(|skill| !person_skills.iter().any(|own| own.eq_ignore_ascii_case(skill)))
+                    .filter(|skill| {
+                        !person_skills
+                            .iter()
+                            .any(|own| own.eq_ignore_ascii_case(skill))
+                    })
                     .cloned()
                     .collect();
                 if missing.is_empty() {
@@ -398,16 +255,13 @@ pub fn assign_work(request: &AssignmentRequest) -> AssignmentPreview {
                     format!("skills to confirm: {}", missing.join(", "))
                 }
             };
+            let name = person
+                .name
+                .clone()
+                .unwrap_or_else(|| person.user_id.to_string());
             let explanation = format!(
                 "{} assigned {:.1}h to {}: eligible, {:.1}h free this week, {}. Assignment owner: Tasks; due date: plan; completion does not credit revenue.",
-                person
-                    .name
-                    .clone()
-                    .unwrap_or_else(|| person.user_id.to_string()),
-                hours,
-                item.item_key,
-                available,
-                skills_explanation
+                name, hours, item.item_key, available, skills_explanation
             );
             explanations.push(explanation.clone());
             assignments.push(WorkAssignment {
@@ -418,17 +272,23 @@ pub fn assign_work(request: &AssignmentRequest) -> AssignmentPreview {
                 pinned: false,
             });
             remaining = round_hours((remaining - hours).max(0.0));
-            if person.available_hours.unwrap_or(0.0) <= 0.0 {
-                person.exclusion_reason = Some("no_remaining_capacity".to_string());
-            }
         }
         if remaining > 0.0 {
             let unknown = people.iter().any(|person| {
-                person.active && person.in_scope && !person.availability_known
+                person.active
+                    && person.in_scope
+                    && person.role_eligible
+                    && !person.availability_known
+            });
+            let any_policy_eligible = people.iter().any(|person| {
+                person.active
+                    && person.in_scope
+                    && person.role_eligible
+                    && person.availability_known
             });
             let reason = if unknown {
                 "unknown_availability_and_insufficient_confirmed_capacity".to_string()
-            } else if people.iter().any(|person| person.eligible) {
+            } else if any_policy_eligible {
                 "capacity_exhausted".to_string()
             } else {
                 "no_eligible_person".to_string()
@@ -437,10 +297,9 @@ pub fn assign_work(request: &AssignmentRequest) -> AssignmentPreview {
                 work_item_key: item.item_key.clone(),
                 unit_id: item.unit_id,
                 hours: remaining,
-                reason: reason.clone(),
+                reason,
                 queue: "manager_unassigned".to_string(),
             });
-            unassigned_set.insert(item.item_key.clone());
         }
     }
 
@@ -449,19 +308,28 @@ pub fn assign_work(request: &AssignmentRequest) -> AssignmentPreview {
     }
 
     let uncovered_hours = round_hours(unassigned.iter().map(|entry| entry.hours).sum());
-    let unknown_availability_user_ids = people
+    let mut unknown_availability_user_ids: Vec<Uuid> = people
         .iter()
         .filter(|person| {
             person.active
                 && person.in_scope
+                && person.role_eligible
                 && !person.availability_known
                 && person.exclusion_reason.as_deref() == Some("availability_unknown")
         })
         .map(|person| person.user_id)
         .collect();
+    unknown_availability_user_ids.sort_unstable();
+    unknown_availability_user_ids.dedup();
+    let queue_department = request.department_id.or(request.rerun_department_id);
     let unassigned_queue_id = stable_item_id(
         Uuid::nil(),
-        &format!("growth-plan:unassigned:{}", request.department_id.map(|id| id.to_string()).unwrap_or_else(|| "all".to_string())),
+        &format!(
+            "growth-plan:unassigned:{}",
+            queue_department
+                .map(|id| id.to_string())
+                .unwrap_or_else(|| "all".to_string())
+        ),
     );
     AssignmentPreview {
         department_id: request.department_id,
@@ -485,13 +353,40 @@ pub fn apply_assignment_preview(
     preview: &AssignmentPreview,
 ) {
     for item in items.iter_mut() {
+        let in_scope = preview
+            .rerun_department_id
+            .map(|department| item.unit_id == Some(department))
+            .unwrap_or(true);
+        if !in_scope {
+            continue;
+        }
         let matches: Vec<&WorkAssignment> = preview
             .assignments
             .iter()
             .filter(|entry| entry.work_item_key == item.item_key)
             .collect();
-        item.assignment = matches.first().map(|entry| (*entry).clone());
-        item.contributor_ids = matches.iter().map(|entry| entry.user_id).collect();
+        let primary = item
+            .accountable_owner_id
+            .and_then(|owner| {
+                matches
+                    .iter()
+                    .find(|entry| entry.user_id == owner)
+                    .copied()
+            })
+            .or_else(|| matches.first().copied());
+        item.assignment = primary.cloned();
+        let mut contributors = Vec::new();
+        for entry in &matches {
+            if !contributors.contains(&entry.user_id) {
+                contributors.push(entry.user_id);
+            }
+        }
+        item.contributor_ids = contributors;
+        if item.accountable_owner_id.is_none() {
+            if let Some(primary) = primary {
+                item.accountable_owner_id = Some(primary.user_id);
+            }
+        }
         if let Some(unassigned) = preview
             .unassigned
             .iter()

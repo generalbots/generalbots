@@ -4,9 +4,10 @@
 use super::cascade::stable_item_id;
 use super::types::*;
 use chrono::{Datelike, Duration, NaiveDate};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 fn name_has(name: &str, words: &[&str]) -> bool {
-    let lowered = name.to_ascii_lowercase();
+    let lowered = name.to_lowercase();
     words.iter().any(|word| lowered.contains(word))
 }
 
@@ -22,8 +23,18 @@ fn add_workdays(start: NaiveDate, working_days: i64) -> NaiveDate {
     cursor
 }
 
-fn parse_date(value: &str) -> Option<NaiveDate> {
-    NaiveDate::parse_from_str(value.trim(), "%Y-%m-%d").ok()
+fn is_active_project(project: &ExistingProjectRef) -> bool {
+    let status = project.status.trim().to_lowercase();
+    !matches!(
+        status.as_str(),
+        "completed" | "complete" | "done" | "cancelled" | "canceled" | "archived" | "closed"
+    )
+}
+
+fn project_overlaps_period(project: &ExistingProjectRef, start: NaiveDate, end: NaiveDate) -> bool {
+    let starts_after_period = project.start_date.is_some_and(|date| date > end);
+    let ends_before_period = project.end_date.is_some_and(|date| date < start);
+    !(starts_after_period || ends_before_period)
 }
 
 fn project_matches(project: &ExistingProjectRef, unit: &OrgUnitSnapshot) -> bool {
@@ -36,15 +47,15 @@ fn project_matches(project: &ExistingProjectRef, unit: &OrgUnitSnapshot) -> bool
         project.description.clone().unwrap_or_default(),
         project.tags.join(" ")
     )
-    .to_ascii_lowercase();
-    let unit_name = unit.name.to_ascii_lowercase();
+    .to_lowercase();
+    let unit_name = unit.name.to_lowercase();
     if !unit_name.is_empty() && haystack.contains(&unit_name) {
         return true;
     }
     let keywords: Vec<&str> = if name_has(&unit.name, &["customer success", "sucesso", "expansion", "expans"]) {
         vec!["renewal", "renew", "retention", "renov", "customer success", "sucesso", "expansion"]
-    } else if name_has(&unit.name, &["marketing", "sales", "vendas"]) {
-        vec!["pipeline", "qualified", "campaign", "campanha", "lead", "sales", "vendas"]
+    } else if name_has(&unit.name, &["marketing", "sales", "vendas", "comercial"]) {
+        vec!["pipeline", "qualified", "campaign", "campanha", "lead", "sales", "vendas", "comercial"]
     } else if name_has(&unit.name, &["pricing", "precifica", "preço", "precos"]) {
         vec!["pricing", "precifica", "price", "preço"]
     } else if name_has(&unit.name, &["finance", "financ", "controladoria"]) {
@@ -55,29 +66,90 @@ fn project_matches(project: &ExistingProjectRef, unit: &OrgUnitSnapshot) -> bool
     keywords.iter().any(|keyword| haystack.contains(keyword))
 }
 
+fn project_is_accessible(
+    project: &ExistingProjectRef,
+    authorized_units: &HashSet<Uuid>,
+    denied_units: &HashSet<Uuid>,
+) -> bool {
+    if project.unit_ids.iter().any(|id| denied_units.contains(id)) {
+        return false;
+    }
+    if project.unit_ids.is_empty() {
+        return true;
+    }
+    project.unit_ids.iter().any(|id| authorized_units.contains(id))
+}
+
 fn match_existing_project<'a>(
     projects: &'a [ExistingProjectRef],
-    unit: &OrgUnitSnapshot,
+    units: &[&OrgUnitSnapshot],
     proposed_title: &str,
+    start: NaiveDate,
+    end: NaiveDate,
+    claimed_projects: &HashSet<Uuid>,
+    authorized_units: &HashSet<Uuid>,
+    denied_units: &HashSet<Uuid>,
 ) -> Option<&'a ExistingProjectRef> {
-    let title = proposed_title.to_ascii_lowercase();
+    let title = proposed_title.to_lowercase();
     projects.iter().find(|project| {
-        if project_matches(project, unit) {
+        if !is_active_project(project)
+            || claimed_projects.contains(&project.id)
+            || !project_is_accessible(project, authorized_units, denied_units)
+            || !project_overlaps_period(project, start, end)
+        {
+            return false;
+        }
+        if units.iter().any(|unit| project_matches(project, unit)) {
             return true;
         }
-        let name = project.name.to_ascii_lowercase();
+        let name = project.name.to_lowercase();
         !name.is_empty() && (name == title || title.contains(&name) || name.contains(&title))
     })
 }
 
-fn project_deep_link(project_id: Uuid) -> String {
-    format!("app://project?project_id={project_id}")
+fn date_range(project: &ExistingProjectRef) -> String {
+    format!(
+        "{}..{}",
+        project
+            .start_date
+            .map(|date| date.to_string())
+            .unwrap_or_else(|| "?".to_string()),
+        project
+            .end_date
+            .map(|date| date.to_string())
+            .unwrap_or_else(|| "?".to_string())
+    )
+}
+
+fn match_explanation(project: &ExistingProjectRef, reason: &str) -> String {
+    format!(
+        "matched active project {} ({}) by id/scope/dates {}; {}",
+        project.id,
+        project.name,
+        date_range(project),
+        reason
+    )
+}
+
+fn project_deep_link(
+    project_id: Option<Uuid>,
+    draft_id: Uuid,
+    revision: u32,
+    standalone_task: bool,
+) -> Option<String> {
+    if standalone_task {
+        return None;
+    }
+    match project_id {
+        Some(project_id) => Some(format!("app://project?project_id={project_id}")),
+        None => Some(format!(
+            "app://project?growth_plan_id={draft_id}&revision={revision}&preview=wbs"
+        )),
+    }
 }
 
 fn goals_return_link(draft_id: Uuid, revision: u32) -> String {
-    format!(
-        "app://goals?tab=growth-plan&plan_id={draft_id}&revision={revision}"
-    )
+    format!("app://goals?tab=growth-plan&plan_id={draft_id}&revision={revision}")
 }
 
 #[derive(Debug, Clone, Default)]
@@ -96,7 +168,7 @@ pub struct InitiativeContext {
     pub pinned_item_keys: Vec<String>,
     pub excluded_item_keys: Vec<String>,
     pub previous: Vec<InitiativeProposal>,
-    pub available_hours_by_unit: std::collections::BTreeMap<Uuid, f64>,
+    pub available_hours_by_unit: BTreeMap<Uuid, f64>,
 }
 
 fn key_result_keys_for_unit(objectives: &[ProposedObjective], unit_id: Uuid) -> Vec<String> {
@@ -116,32 +188,77 @@ fn contribution_for_unit<'a>(
     contributions: &'a [ContributionComponent],
     unit_id: Uuid,
 ) -> Option<&'a ContributionComponent> {
-    contributions
+    contributions.iter().find(|component| {
+        component.unit_id == unit_id || component.contributor_unit_ids.contains(&unit_id)
+    })
+}
+
+fn contribution_for_units<'a>(
+    contributions: &'a [ContributionComponent],
+    units: &[&OrgUnitSnapshot],
+) -> Option<&'a ContributionComponent> {
+    units
         .iter()
-        .find(|component| {
-            component.unit_id == unit_id || component.contributor_unit_ids.contains(&unit_id)
+        .filter_map(|unit| contribution_for_unit(contributions, unit.id))
+        .find(|component| component.amount.is_some() && component.kind.counts_toward_revenue())
+        .or_else(|| {
+            units
+                .iter()
+                .find_map(|unit| contribution_for_unit(contributions, unit.id))
         })
 }
 
+fn impact_range(
+    contribution: Option<&ContributionComponent>,
+    currency: &str,
+) -> (Option<String>, Option<String>) {
+    match contribution {
+        Some(component) => match component.amount.as_deref() {
+            Some(amount) if component.kind.counts_toward_revenue() => (
+                Some(format!("{amount} {currency}")),
+                Some(format!("up to {amount} {currency} if leading indicators convert")),
+            ),
+            Some(amount) => (
+                Some(format!("supporting indicator: {amount} {currency}; not recognized as revenue")),
+                Some(format!("up to {amount} {currency} as a leading indicator only")),
+            ),
+            None => match component.kind {
+                ContributionKind::MeasurementOwner => (
+                    Some("measurement owner: reconciliation and returns controls; no revenue attributed".to_string()),
+                    Some("no revenue recognized; controls reduce leakage risk".to_string()),
+                ),
+                ContributionKind::SupportingIndicator => (
+                    Some("supporting indicator only; not recognized as revenue".to_string()),
+                    Some("leading indicator only; no revenue recognized on completion".to_string()),
+                ),
+                _ => (
+                    Some("expected impact not yet quantified".to_string()),
+                    Some("confirm range before approval".to_string()),
+                ),
+            },
+        },
+        None => (
+            Some("expected impact not yet quantified".to_string()),
+            Some("confirm range before approval".to_string()),
+        ),
+    }
+}
+
 fn build_rows(
-    draft_id: Uuid,
     key_prefix: &str,
     deliverables: &[(String, String, Option<NaiveDate>, f64)],
     start: NaiveDate,
-    currency: &str,
 ) -> (Vec<Deliverable>, Vec<InitiativeMilestone>, Vec<GanttRow>) {
     let mut deliverables_out = Vec::new();
     let mut milestones = Vec::new();
     let mut rows = Vec::new();
-    let mut touched_date = start;
-    let _ = currency;
+    let mut cursor = start;
     for (index, (name, output, desired_due, effort)) in deliverables.iter().enumerate() {
         let item_key = format!("{key_prefix}:deliverable:{}", index + 1);
-        let due = desired_due.unwrap_or_else(|| add_workdays(touched_date, 5 + index as i64 * 3));
-        let finish = due.max(start);
-        if finish > touched_date {
-            touched_date = finish;
-        }
+        let row_start = cursor;
+        let due = desired_due.unwrap_or_else(|| add_workdays(row_start, 5 + index as i64 * 3));
+        let finish = due.max(row_start);
+        cursor = finish;
         deliverables_out.push(Deliverable {
             item_key: item_key.clone(),
             name: name.clone(),
@@ -168,7 +285,7 @@ fn build_rows(
         rows.push(GanttRow {
             item_key: item_key.clone(),
             name: name.clone(),
-            start_date: Some(start),
+            start_date: Some(row_start),
             finish_date: Some(finish),
             effort_hours: *effort,
             owner_id: None,
@@ -181,6 +298,40 @@ fn build_rows(
         });
     }
     (deliverables_out, milestones, rows)
+}
+
+fn preserve_policy(
+    mut proposal: InitiativeProposal,
+    context: &InitiativeContext,
+    previous: Option<&InitiativeProposal>,
+) -> InitiativeProposal {
+    let key = proposal.item_key.clone();
+    let was_pinned = previous.map(|item| item.pinned).unwrap_or(false);
+    proposal.pinned = was_pinned || context.pinned_item_keys.iter().any(|item| item == &key);
+    let explicitly_excluded = context.excluded_item_keys.iter().any(|item| item == &key);
+    if explicitly_excluded {
+        proposal.included = false;
+        proposal.excluded_reason = Some("excluded_by_manager".to_string());
+    } else {
+        if proposal.excluded_reason.is_none() {
+            if let Some(previous) = previous {
+                if !previous.included {
+                    proposal.included = false;
+                    proposal.excluded_reason = previous
+                        .excluded_reason
+                        .clone()
+                        .or_else(|| Some("excluded_by_manager".to_string()));
+                }
+            }
+        }
+        if proposal.pinned
+            && proposal.excluded_reason.as_deref() == Some("not_in_published_subset")
+        {
+            proposal.included = true;
+            proposal.excluded_reason = None;
+        }
+    }
+    proposal
 }
 
 /// Builds initiative proposals from the authorized department KRs. Marketing
@@ -201,17 +352,27 @@ pub fn propose_initiatives(context: &InitiativeContext) -> Result<Vec<Initiative
     let end = context
         .period_end
         .unwrap_or_else(|| start + Duration::days(364));
-    let excluded: std::collections::HashSet<String> =
-        context.excluded_item_keys.iter().cloned().collect();
-    let pinned: std::collections::HashSet<String> =
-        context.pinned_item_keys.iter().cloned().collect();
+    let excluded: HashSet<String> = context.excluded_item_keys.iter().cloned().collect();
+    let pinned: HashSet<String> = context.pinned_item_keys.iter().cloned().collect();
     let included_units: Vec<&OrgUnitSnapshot> = context
         .units
         .iter()
-        .filter(|unit| unit.included && unit.kind == "department")
+        .filter(|unit| unit.included && !unit.restricted && unit.kind == "department")
+        .collect();
+    let authorized_units: HashSet<Uuid> = context
+        .units
+        .iter()
+        .filter(|unit| unit.included && !unit.restricted)
+        .map(|unit| unit.id)
+        .collect();
+    let denied_units: HashSet<Uuid> = context
+        .units
+        .iter()
+        .filter(|unit| unit.restricted || !unit.included)
+        .map(|unit| unit.id)
         .collect();
     let mut proposals: Vec<InitiativeProposal> = Vec::new();
-    let mut handled_units: std::collections::HashSet<Uuid> = std::collections::HashSet::new();
+    let mut handled_units: HashSet<Uuid> = HashSet::new();
 
     let marketing = included_units
         .iter()
@@ -221,24 +382,40 @@ pub fn propose_initiatives(context: &InitiativeContext) -> Result<Vec<Initiative
         .iter()
         .find(|unit| name_has(&unit.name, &["sales", "vendas", "comercial"]))
         .copied();
-    let shared_units: Vec<&OrgUnitSnapshot> = [marketing, sales]
-        .into_iter()
-        .flatten()
-        .collect();
+    let shared_units: Vec<&OrgUnitSnapshot> = [marketing, sales].into_iter().flatten().collect();
+    let mut claimed_projects: HashSet<Uuid> = HashSet::new();
+    if let Some(rerun_unit) = context.rerun_unit_id {
+        for previous in &context.previous {
+            let in_rerun = if previous.item_key == "initiative:qualified-pipeline" {
+                shared_units.iter().any(|unit| unit.id == rerun_unit)
+            } else {
+                previous.item_key == format!("initiative:{rerun_unit}")
+            };
+            if !in_rerun {
+                if let Some(project_id) = previous.existing_project_id {
+                    claimed_projects.insert(project_id);
+                }
+            }
+        }
+    }
     if !shared_units.is_empty() {
         let shared_key = "initiative:qualified-pipeline".to_string();
         let previous = context
             .previous
             .iter()
             .find(|item| item.item_key == shared_key);
-        let preserve = context
+        let rerun_touches_shared = context
             .rerun_unit_id
-            .map(|department| shared_units.iter().all(|unit| unit.id != department))
-            .unwrap_or(false)
+            .is_some_and(|department| shared_units.iter().any(|unit| unit.id == department));
+        let preserve = context.rerun_unit_id.is_some()
+            && !rerun_touches_shared
             && previous.is_some();
         if preserve {
             if let Some(previous) = previous {
-                proposals.push(previous.clone());
+                if let Some(project_id) = previous.existing_project_id {
+                    claimed_projects.insert(project_id);
+                }
+                proposals.push(preserve_policy(previous.clone(), context, Some(previous)));
             }
         } else {
             let team_ids: Vec<Uuid> = shared_units.iter().map(|unit| unit.id).collect();
@@ -250,34 +427,67 @@ pub fn propose_initiatives(context: &InitiativeContext) -> Result<Vec<Initiative
                 .iter()
                 .find_map(|unit| unit.lead_user_id)
                 .or_else(|| context.units.iter().find_map(|unit| unit.lead_user_id));
+            let deliverables_spec: Vec<(String, String, Option<NaiveDate>, f64)> = vec![
+                (
+                    "Qualified pipeline campaign".to_string(),
+                    "Shared Marketing/Sales campaign brief and launch checklist".to_string(),
+                    None,
+                    40.0,
+                ),
+                (
+                    "Qualified lead handoff and conversion review".to_string(),
+                    "Weekly qualified pipeline review with conversion evidence".to_string(),
+                    None,
+                    24.0,
+                ),
+            ];
+            let total_effort: f64 = deliverables_spec.iter().map(|item| item.3).sum();
             let (deliverables, milestones, wbs) = build_rows(
-                context.draft_id,
                 &shared_key,
-                &[
-                    (
-                        "Qualified pipeline campaign".to_string(),
-                        "Shared Marketing/Sales campaign brief and launch checklist".to_string(),
-                        None,
-                        40.0,
-                    ),
-                    (
-                        "Qualified lead handoff and conversion review".to_string(),
-                        "Weekly qualified pipeline review with conversion evidence".to_string(),
-                        None,
-                        24.0,
-                    ),
-                ],
+                &deliverables_spec,
                 start,
-                &currency,
             );
+            let planned_finish = wbs
+                .iter()
+                .filter_map(|row| row.finish_date)
+                .max()
+                .unwrap_or(start);
             let existing = match_existing_project(
                 &context.existing_projects,
-                shared_units.first().copied().unwrap_or(&empty_snapshot()),
+                &shared_units,
                 "Qualified pipeline programme",
+                start,
+                end,
+                &claimed_projects,
+                &authorized_units,
+                &denied_units,
             );
-            let contribution = sales
-                .and_then(|unit| contribution_for_unit(&context.contributions, unit.id));
-            proposals.push(InitiativeProposal {
+            if let Some(project) = existing {
+                claimed_projects.insert(project.id);
+            }
+            let contribution = contribution_for_units(&context.contributions, &shared_units);
+            let (impact_low, impact_high) = match contribution.and_then(|item| item.amount.clone()) {
+                Some(amount) => (
+                    Some(format!("pipeline leading indicator for {amount} {currency}")),
+                    Some(format!(
+                        "up to {amount} {currency} if qualified pipeline converts to revenue"
+                    )),
+                ),
+                None => impact_range(contribution, &currency),
+            };
+            let mut available_total = 0.0;
+            let mut any_available = false;
+            for team_id in &team_ids {
+                if let Some(hours) = context.available_hours_by_unit.get(team_id) {
+                    available_total += *hours;
+                    any_available = true;
+                }
+            }
+            let capacity_short = any_available && available_total + 0.001 < total_effort;
+            let reason = existing
+                .map(|_| "existing active project covers the shared pipeline scope; propose reuse instead of duplicate projects")
+                .unwrap_or("no active project covers both units; propose new shared initiative");
+            let mut proposal = InitiativeProposal {
                 item_key: shared_key.clone(),
                 initiative_id: stable_item_id(context.draft_id, &shared_key),
                 title: "Qualified pipeline programme".to_string(),
@@ -285,31 +495,17 @@ pub fn propose_initiatives(context: &InitiativeContext) -> Result<Vec<Initiative
                 kind: existing.map(|_| "reuse_existing").unwrap_or("new_project").to_string(),
                 existing_project_id: existing.map(|project| project.id),
                 match_explanation: existing
-                    .map(|project| {
-                        format!(
-                            "matched active project {} by id/scope/dates {}..{}",
-                            project.id,
-                            project
-                                .start_date
-                                .map(|date| date.to_string())
-                                .unwrap_or_else(|| "?".to_string()),
-                            project
-                                .end_date
-                                .map(|date| date.to_string())
-                                .unwrap_or_else(|| "?".to_string())
-                        )
-                    })
-                    .unwrap_or_else(|| "no existing project covers both units; propose new shared initiative".to_string()),
+                    .map(|project| match_explanation(project, reason))
+                    .unwrap_or_else(|| reason.to_string()),
                 key_result_keys,
                 accountable_sponsor_id: sponsor,
                 sponsor_missing: sponsor.is_none(),
-                expected_impact_low: contribution
-                    .and_then(|component| component.amount.clone())
-                    .map(|amount| format!("pipeline leading indicator for {amount} {currency}")),
-                expected_impact_high: None,
+                expected_impact_low: impact_low,
+                expected_impact_high: impact_high,
                 assumptions: vec![
                     "Pipeline is a leading indicator and never recognized as revenue".to_string(),
                     "One project is shared by Marketing and Sales with clear contributors".to_string(),
+                    "Dates use Monday-Friday working days; confirm holidays and capacity before approval".to_string(),
                 ],
                 scope: "Joint qualified-pipeline campaign, handoff and conversion review".to_string(),
                 deliverables,
@@ -318,7 +514,7 @@ pub fn propose_initiatives(context: &InitiativeContext) -> Result<Vec<Initiative
                 budget: Some("0.00".to_string()),
                 team_ids,
                 start_date: Some(start),
-                finish_date: Some(add_workdays(start, 20).min(end)),
+                finish_date: Some(planned_finish),
                 financial_attribution_key: contribution.map(|component| component.item_key.clone()),
                 attribution_once: true,
                 included: !excluded.contains(&shared_key),
@@ -328,18 +524,33 @@ pub fn propose_initiatives(context: &InitiativeContext) -> Result<Vec<Initiative
                 } else {
                     None
                 },
-                infeasible_reason: if end < start + Duration::days(20) {
+                infeasible_reason: if planned_finish > end {
                     Some("target_period_too_short_for_campaign".to_string())
+                } else if capacity_short {
+                    Some("cannot_deliver_with_available_resources".to_string())
                 } else {
                     None
                 },
                 wbs,
                 return_deep_link: goals_return_link(context.draft_id, context.revision),
-                project_deep_link: existing.map(|project| project_deep_link(project.id)),
-            });
+                project_deep_link: project_deep_link(
+                    existing.map(|project| project.id),
+                    context.draft_id,
+                    context.revision,
+                    false,
+                ),
+            };
+            proposal = preserve_policy(proposal, context, previous);
+            proposals.push(proposal);
         }
         for unit in &shared_units {
             handled_units.insert(unit.id);
+        }
+        if proposals.len() > MAX_PLAN_INITIATIVES {
+            return Err(GrowthPlanError::validation(
+                "initiative_bound_exceeded",
+                "initiatives",
+            ));
         }
     }
 
@@ -349,9 +560,13 @@ pub fn propose_initiatives(context: &InitiativeContext) -> Result<Vec<Initiative
         .filter(|unit| !handled_units.contains(&unit.id))
     {
         let key = format!("initiative:{}", unit.id);
+        let previous = context.previous.iter().find(|item| item.item_key == key);
         if context.rerun_unit_id.is_some_and(|department| department != unit.id) {
-            if let Some(previous) = context.previous.iter().find(|item| item.item_key == key) {
-                proposals.push(previous.clone());
+            if let Some(previous) = previous {
+                if let Some(project_id) = previous.existing_project_id {
+                    claimed_projects.insert(project_id);
+                }
+                proposals.push(preserve_policy(previous.clone(), context, Some(previous)));
                 continue;
             }
         }
@@ -373,12 +588,28 @@ pub fn propose_initiatives(context: &InitiativeContext) -> Result<Vec<Initiative
             "operations" => format!("{} delivery capacity plan", unit.name),
             _ => format!("{} growth initiative", unit.name),
         };
-        let existing = match_existing_project(&context.existing_projects, unit, &title);
+        let existing = if kind_hint == "finance" {
+            None
+        } else {
+            match_existing_project(
+                &context.existing_projects,
+                &[unit],
+                &title,
+                start,
+                end,
+                &claimed_projects,
+                &authorized_units,
+                &denied_units,
+            )
+        };
+        if let Some(project) = existing {
+            claimed_projects.insert(project.id);
+        }
         let kind = if kind_hint == "finance" {
             "simple_task"
         } else if let Some(project) = existing {
             if kind_hint == "expansion"
-                && project.status.eq_ignore_ascii_case("active")
+                && is_active_project(project)
                 && project
                     .end_date
                     .map(|project_end| project_end > start)
@@ -410,13 +641,12 @@ pub fn propose_initiatives(context: &InitiativeContext) -> Result<Vec<Initiative
                 (format!("{} growth plan", unit.name), "Approved department plan and milestones".to_string(), None, 24.0),
             ],
         };
-        let (deliverables, milestones, wbs) = build_rows(
-            context.draft_id,
-            &key,
-            &deliverables_spec,
-            start,
-            &currency,
-        );
+        let (deliverables, milestones, wbs) = build_rows(&key, &deliverables_spec, start);
+        let planned_finish = wbs
+            .iter()
+            .filter_map(|row| row.finish_date)
+            .max()
+            .unwrap_or(start);
         let sponsor = unit.lead_user_id.or_else(|| {
             context
                 .units
@@ -425,59 +655,62 @@ pub fn propose_initiatives(context: &InitiativeContext) -> Result<Vec<Initiative
                 .and_then(|company| company.lead_user_id)
         });
         let contribution = contribution_for_unit(&context.contributions, unit.id);
+        let (impact_low, impact_high) = impact_range(contribution, &currency);
         let effort: f64 = deliverables_spec.iter().map(|item| item.3).sum();
         let available = context.available_hours_by_unit.get(&unit.id).copied();
-        let infeasible = end < add_workdays(start, 15)
-            || available
-                .map(|hours| hours + 0.001 < effort)
-                .unwrap_or(false);
-        proposals.push(InitiativeProposal {
+        let capacity_short = available.is_some_and(|hours| hours + 0.001 < effort);
+        let infeasible = planned_finish > end || capacity_short;
+        let shared_exists = proposals
+            .iter()
+            .any(|proposal| proposal.item_key == "initiative:qualified-pipeline");
+        let reason = existing
+            .map(|project| {
+                if kind == "extend_existing" {
+                    "active renewal project covers part of the scope, propose extension"
+                } else {
+                    "scope already covered, propose reuse"
+                }
+            })
+            .unwrap_or_else(|| {
+                if kind_hint == "finance" {
+                    "lightweight Finance reconciliation needs no project; propose standalone task"
+                } else {
+                    "no active project matches scope and dates; propose new project"
+                }
+            });
+        let match_text = existing
+            .map(|project| match_explanation(project, reason))
+            .unwrap_or_else(|| reason.to_string());
+        let mut proposal = InitiativeProposal {
             item_key: key.clone(),
             initiative_id: stable_item_id(context.draft_id, &key),
             title: title.clone(),
             why_needed: format!("supports the {} key results and contribution to the approved growth delta", unit.name),
             kind: kind.to_string(),
             existing_project_id: existing.map(|project| project.id),
-            match_explanation: existing
-                .map(|project| {
-                    format!(
-                        "matched existing project {} by id/scope/dates; {}",
-                        project.id,
-                        if kind == "extend_existing" {
-                            "active renewal project covers part of the scope, propose extension"
-                        } else {
-                            "scope already covered, propose reuse"
-                        }
-                    )
-                })
-                .unwrap_or_else(|| "no active project matches scope and dates; propose new project".to_string()),
+            match_explanation: match_text,
             key_result_keys: key_result_keys_for_unit(&context.objectives, unit.id),
             accountable_sponsor_id: sponsor,
             sponsor_missing: sponsor.is_none(),
-            expected_impact_low: contribution
-                .and_then(|item| item.amount.clone())
-                .map(|amount| format!("{amount} {currency}")),
-            expected_impact_high: contribution
-                .and_then(|item| item.amount.clone())
-                .map(|amount| format!("up to {amount} {currency} if leading indicators convert")),
+            expected_impact_low: impact_low,
+            expected_impact_high: impact_high,
             assumptions: vec![
                 "Department contribution is attributed once even when several teams collaborate".to_string(),
                 "Delivery milestones are not realized revenue".to_string(),
+                "Dates use Monday-Friday working days; confirm holidays and capacity before approval".to_string(),
             ],
             scope: format!("{} scope for {}", title, unit.name),
             deliverables,
-            dependencies: if kind_hint == "pricing" {
+            dependencies: if kind_hint == "pricing" && shared_exists {
                 vec!["initiative:qualified-pipeline".to_string()]
             } else {
                 Vec::new()
             },
             milestones,
-            budget: contribution
-                .and_then(|item| item.amount.clone())
-                .map(|_| "0.00".to_string()),
+            budget: Some("0.00".to_string()),
             team_ids: vec![unit.id],
             start_date: Some(start),
-            finish_date: Some(add_workdays(start, 15).min(end)),
+            finish_date: Some(planned_finish),
             financial_attribution_key: contribution.map(|item| item.item_key.clone()),
             attribution_once: true,
             included: !excluded.contains(&key),
@@ -494,8 +727,15 @@ pub fn propose_initiatives(context: &InitiativeContext) -> Result<Vec<Initiative
             },
             wbs,
             return_deep_link: goals_return_link(context.draft_id, context.revision),
-            project_deep_link: existing.map(|project| project_deep_link(project.id)),
-        });
+            project_deep_link: project_deep_link(
+                existing.map(|project| project.id),
+                context.draft_id,
+                context.revision,
+                kind == "simple_task",
+            ),
+        };
+        proposal = preserve_policy(proposal, context, previous);
+        proposals.push(proposal);
         if proposals.len() > MAX_PLAN_INITIATIVES {
             return Err(GrowthPlanError::validation(
                 "initiative_bound_exceeded",
@@ -504,14 +744,6 @@ pub fn propose_initiatives(context: &InitiativeContext) -> Result<Vec<Initiative
         }
     }
     Ok(proposals)
-}
-
-fn empty_snapshot() -> OrgUnitSnapshot {
-    OrgUnitSnapshot {
-        id: Uuid::nil(),
-        name: String::new(),
-        ..OrgUnitSnapshot::default()
-    }
 }
 
 /// Decomposes selected initiatives into deliverables and actionable work items.
@@ -528,15 +760,37 @@ pub fn decompose_work_items(
         .iter()
         .filter(|initiative| initiative.included && initiative.excluded_reason.is_none())
     {
-        for deliverable in &initiative.deliverables {
+        for (deliverable_index, deliverable) in initiative.deliverables.iter().enumerate() {
             if items.len() >= MAX_WORK_ITEMS {
                 break;
             }
             let key = format!("{}:{}", initiative.item_key, deliverable.item_key);
             let task_id = stable_item_id(context.draft_id, &key);
-            let owner = initiative.accountable_sponsor_id;
-            let unit_id = initiative.team_ids.first().copied();
-            let key_result_key = initiative.key_result_keys.first().cloned();
+            let owner = deliverable.owner_id.or(initiative.accountable_sponsor_id);
+            let team_count = initiative.team_ids.len();
+            let team_index = if team_count == 0 {
+                0
+            } else {
+                deliverable_index % team_count
+            };
+            let unit_id = initiative.team_ids.get(team_index).copied();
+            let key_result_key = if team_count > 1 && !initiative.key_result_keys.is_empty() {
+                Some(initiative.key_result_keys[team_index % initiative.key_result_keys.len()].clone())
+            } else {
+                initiative.key_result_keys.first().cloned()
+            };
+            let linked_goal_id = key_result_key.as_ref().and_then(|key| {
+                context
+                    .objectives
+                    .iter()
+                    .find(|objective| {
+                        objective
+                            .key_results
+                            .iter()
+                            .any(|key_result| &key_result.item_key == key)
+                    })
+                    .map(|objective| objective.id)
+            });
             let due = deliverable
                 .due_date
                 .or_else(|| Some(add_workdays(start, 10)));
@@ -583,7 +837,7 @@ pub fn decompose_work_items(
                         &format!("project-task:{key}"),
                     ))
                 },
-                linked_goal_id: None,
+                linked_goal_id,
                 completion_credits_revenue: false,
                 owner_of_assignment: "Tasks".to_string(),
                 owner_of_due_date: "Tasks".to_string(),
@@ -595,16 +849,51 @@ pub fn decompose_work_items(
         }
     }
     // Wire predecessor ids by stable key so shared dependencies stay stable.
-    let ids: std::collections::HashMap<String, Uuid> = items
+    let ids: HashMap<String, Uuid> = items
         .iter()
         .map(|item| (item.item_key.clone(), item.stable_task_id))
         .collect();
+    let last_by_initiative: HashMap<String, String> = items
+        .iter()
+        .filter_map(|item| {
+            item.initiative_key
+                .clone()
+                .map(|key| (key, item.item_key.clone()))
+        })
+        .collect();
+    let initiative_dependencies: HashMap<String, Vec<String>> = initiatives
+        .iter()
+        .map(|initiative| (initiative.item_key.clone(), initiative.dependencies.clone()))
+        .collect();
     for index in 1..items.len() {
-        if items[index].initiative_key == items[index - 1].initiative_key {
+        if items[index].initiative_key.is_some()
+            && items[index].initiative_key == items[index - 1].initiative_key
+        {
             let predecessor_key = items[index - 1].item_key.clone();
-            let predecessor_id = ids.get(&predecessor_key).copied();
-            items[index].predecessor_keys = vec![predecessor_key];
-            items[index].predecessor_task_ids = predecessor_id.into_iter().collect();
+            if let Some(predecessor_id) = ids.get(&predecessor_key).copied() {
+                items[index].predecessor_keys.push(predecessor_key);
+                items[index].predecessor_task_ids.push(predecessor_id);
+            }
+        }
+    }
+    for item in items.iter_mut() {
+        let Some(initiative_key) = item.initiative_key.clone() else {
+            continue;
+        };
+        let Some(dependencies) = initiative_dependencies.get(&initiative_key) else {
+            continue;
+        };
+        for dependency in dependencies {
+            let Some(predecessor_key) = last_by_initiative.get(dependency).cloned() else {
+                continue;
+            };
+            if item.predecessor_keys.contains(&predecessor_key) {
+                continue;
+            }
+            item.predecessor_keys.push(predecessor_key.clone());
+            if let Some(predecessor_id) = ids.get(&predecessor_key).copied() {
+                item.predecessor_task_ids.push(predecessor_id);
+            }
         }
     }
     items
@@ -615,8 +904,7 @@ pub fn retain_selected_initiatives(
     initiatives: &mut [InitiativeProposal],
     subset_keys: &[String],
 ) -> Vec<String> {
-    let wanted: std::collections::HashSet<&str> =
-        subset_keys.iter().map(String::as_str).collect();
+    let wanted: HashSet<&str> = subset_keys.iter().map(String::as_str).collect();
     let mut excluded = Vec::new();
     for initiative in initiatives.iter_mut() {
         if wanted.contains(initiative.item_key.as_str()) || initiative.pinned {
