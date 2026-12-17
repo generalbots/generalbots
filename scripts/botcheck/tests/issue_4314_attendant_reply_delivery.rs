@@ -231,7 +231,7 @@ impl Client {
                 return id.clone();
             }
         }
-        let id = format!("reply-{}", self.attempt.map_or(1, |_| 2));
+        let id = format!("reply-{}", self.attempt.as_ref().map_or(1, |_| 2));
         self.attempt = Some((sent.0, id.clone()));
         id
     }
