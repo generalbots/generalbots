@@ -188,7 +188,7 @@ fn video_case_registries_expose_fifteen_unique_cases_in_order() {
     }
 
     // The XSS/sandbox/citation checks remain source contracts over shipped modules.
-    require_match(&joined, r"fetch\(\"/suite/drive/modules/08_modals\.js", "TC05 loads modals sanitizer");
+    require_match(&joined, r#"fetch\("/suite/drive/modules/08_modals\.js"#, "TC05 loads modals sanitizer");
     require_text(&joined, "/suite/chat/modules/60_computer_use.js", "TC06 loads computer-use module");
     require_text(&joined, "/suite/chat/modules/30_citations.js", "TC07 loads citations module");
     assert_eq!(combined.first().map(String::as_str), Some("TC01"));

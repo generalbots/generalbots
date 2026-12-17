@@ -184,7 +184,7 @@ pub fn issue_3544_paid_estimate_and_approval() -> Result<(), String> {
         "approval carries an audit note",
     )?;
     require_match(
-        r"scrollIntoView\(\{ block: \"center\", behavior: \"smooth\" \}\)",
+        r#"scrollIntoView\(\{ block: "center", behavior: "smooth" \}\)"#,
         &render,
         "navigation scrolls the aligned row into view",
     )?;

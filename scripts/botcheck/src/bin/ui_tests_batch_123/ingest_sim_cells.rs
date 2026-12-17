@@ -359,7 +359,7 @@ fn simulate_parse_builds_a_three_page_bank_fixture_with_structure_tags() {
     let sim = read(SIM);
     require_match(
         &sim,
-        r"return /invoice/i\.test\(String\(name \|\| \"\"\)\) \? invoiceParse\(name\) : statementParse\(name\);",
+        r#"return /invoice/i\.test\(String\(name \|\| ""\)\) \? invoiceParse\(name\) : statementParse\(name\);"#,
         "simulateParse selects invoice by name",
     );
 }

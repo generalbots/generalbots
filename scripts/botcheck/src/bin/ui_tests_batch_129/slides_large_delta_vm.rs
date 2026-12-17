@@ -243,7 +243,7 @@ fn state_exposes_fixed_slide_geometry_and_eight_handles() {
     let slide_h = capture(&src, r"var SLIDE_H = ([0-9]+);", "SLIDE_H");
     let scale_min = capture(&src, r"var SCALE_MIN = ([0-9.]+);", "SCALE_MIN");
     let scale_max = capture(&src, r"var SCALE_MAX = ([0-9.]+);", "SCALE_MAX");
-    let first_pos = capture(&src, r"var HANDLE_POSITIONS = \[\s*\{pos:\"([a-z]+)\"", "first handle");
+    let first_pos = capture(&src, r#"var HANDLE_POSITIONS = \[\s*\{pos:"([a-z]+)""#, "first handle");
     assert_eq!(slide_w, "960", "slide width constant");
     assert_eq!(slide_h, "540", "slide height constant");
     assert_eq!(scale_min, "0.25", "minimum zoom scale");

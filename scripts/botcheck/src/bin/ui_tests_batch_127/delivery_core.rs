@@ -297,7 +297,7 @@ fn static_captions_and_touch_helpers_stay_local_and_supported() {
     require_text(&console, "D.renderScene", "console previews use shared scene");
     require_text(&console, "D.waitForSlide", "console waits for slide");
     require_text(&console, "D.preloadScene", "console preloads adjacent scene");
-    forbid_match(&console, r"querySelectorAll\(\"\.sl-thumb\"\)", "console indexes mounted thumbs");
+    forbid_match(&console, r#"querySelectorAll\(\"\.sl-thumb\"\)"#, "console indexes mounted thumbs");
     require_all(&src, &["function cleanRoot(node) {", "sl-notes", "aspectRatio", "data-page-width", "data-page-height"], "shared scene contract");
     let touch = module("99_present_touch.js");
     forbid_match(&touch, r"setTimeout\(\s*render\s*,\s*260\s*\)", "touch present fixed 260ms wait");

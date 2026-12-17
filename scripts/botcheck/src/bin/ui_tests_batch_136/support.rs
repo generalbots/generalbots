@@ -246,15 +246,6 @@ fn collect_html(dir: &Path, prefix: &str, out: &mut Vec<String>) {
             } else {
                 format!("{prefix}/{name}")
             };
-                       format!("{prefix}/{name}")
-            };
-            collect_html(&path, &rel, out);
-        } else if name.to_ascii_lowercase().ends_with(".html") {
-            let rel = if prefix.is_empty() {
-                name
-            } else {
-                format!("{prefix}/{name}")
-            };
             out.push(rel);
         }
     }
