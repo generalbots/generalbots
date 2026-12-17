@@ -1,7 +1,7 @@
 use super::layout_geometry::*;
 use super::layout_pages::*;
 use super::layout_rules::*;
-use super::support::{focus_move, require_text, suite};
+use super::support::{focus_move, require_text, substitute, suite};
 use std::collections::BTreeMap;
 
 fn esc(value: &str) -> String {

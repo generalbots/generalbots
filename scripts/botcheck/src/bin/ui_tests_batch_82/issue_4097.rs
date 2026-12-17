@@ -51,7 +51,7 @@ fn edge_4097_save_keeps_newer_typing_unsaved() {
                 Some(value) => value,
                 None => return None,
             };
-            buffer.saved = sent;
+            buffer.saved = sent.clone();
             if buffer.value == sent {
                 self.drafts_cleared += 1;
                 self.saved_messages += 1;

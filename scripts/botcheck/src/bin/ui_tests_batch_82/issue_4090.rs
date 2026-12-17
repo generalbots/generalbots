@@ -52,7 +52,7 @@ fn edge_4090_sla_boundaries_keep_signed_duration_and_labels() {
     require_text(&page, "tickets-queue.js?v=2", "queue asset cache bust");
     require_text(&page, "tickets-triage.css?v=2", "triage stylesheet cache bust");
 
-    #[derive(Clone, Copy, PartialEq)]
+    #[derive(Clone, Copy, Debug, PartialEq)]
     enum SlaState {
         Breached,
         AtRisk,

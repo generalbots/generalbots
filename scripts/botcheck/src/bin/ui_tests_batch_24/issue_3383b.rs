@@ -5,7 +5,7 @@ const LOCALES: [&str; 10] = [
     "en", "it", "ru", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN",
 ];
 
-fn regex_matches(pattern: &str, text: &str) -> bool {
+pub(super) fn regex_matches(pattern: &str, text: &str) -> bool {
     compile_regex(pattern).is_match(text)
 }
 

@@ -95,7 +95,7 @@ pub fn locale_catalog(locale: &str, file: &str) -> String {
 pub fn substitute(text: &str, params: &[(&str, &str)]) -> String {
     let mut out = text.to_string();
     for (name, value) in params {
-        let pattern = format!(r"\{{\s*\$?{}\s*\}}", Regex::escape(name));
+        let pattern = format!(r"\{{\s*\$?{}\s*\}}", regex::escape(name));
         let rx = match Regex::new(&pattern) {
             Ok(rx) => rx,
             Err(error) => {

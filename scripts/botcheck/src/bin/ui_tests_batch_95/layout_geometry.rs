@@ -31,7 +31,7 @@ pub fn default_setup() -> Setup {
     }
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct GeometryOverrides {
     pub paper: Option<String>,
     pub orientation: Option<String>,

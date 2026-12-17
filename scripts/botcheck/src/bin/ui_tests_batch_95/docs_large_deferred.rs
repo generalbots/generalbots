@@ -116,7 +116,7 @@ fn deferred_every_literal_docs_large_key_exists_in_all_catalogs() {
             let catalog = locale_catalog(locale, "docs-large.ftl");
             require_match(
                 &catalog,
-                &format!("(?m)^{}\\s*=", Regex::escape(key)),
+                &format!("(?m)^{}\\s*=", regex::escape(key)),
                 &format!("{locale} missing {key}"),
             );
         }

@@ -1,4 +1,5 @@
 use super::common::{compile_regex, find_root, must_all, read_repo};
+use super::issue_3383b::regex_matches;
 
 #[test]
 fn every_plugin_call_records_bot_function_and_outcome() {
