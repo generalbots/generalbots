@@ -126,8 +126,8 @@ fn slides_insert_media_cases() {
     assert_eq!(media["media"]["media_type"], "video");
     assert_eq!(media["media"]["mime"], "video/mp4");
     assert_eq!(media["media"]["src"], "https://qa.invalid/clip.mp4");
-    assert_eq!(media["media"]["width"], 480);
-    assert_eq!(media["media"]["height"], 270);
+    assert_eq!(media["media"]["width"].as_f64(), Some(480.0));
+    assert_eq!(media["media"]["height"].as_f64(), Some(270.0));
     assert!(media.get("element_type").is_none(), "video submitted as slide element");
     assert!(hub.calls_to("/api/slides/element/add").is_empty());
     let mut image_options = option_map(Some("https://qa.invalid/P.png"));
@@ -199,8 +199,8 @@ fn slides_insert_media_cases() {
     assert!(hub.calls_to("/api/slides/element/add").is_empty());
     assert_eq!(media["media"]["media_type"], "video");
     assert_eq!(media["media"]["src"], "https://qa.invalid/clip.mp4");
-    assert_eq!(media["media"]["width"], 480);
-    assert_eq!(media["media"]["height"], 270);
+    assert_eq!(media["media"]["width"].as_f64(), Some(480.0));
+    assert_eq!(media["media"]["height"].as_f64(), Some(270.0));
     assert_eq!(media["media"]["controls"], true);
     assert!(media["media"]["poster"].is_null());
     assert!(!hub.dialog_open, "video Insert left hub open");
