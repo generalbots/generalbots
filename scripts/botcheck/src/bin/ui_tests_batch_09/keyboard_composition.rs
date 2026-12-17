@@ -12,7 +12,7 @@ fn source_contains_checked(checks: &mut Checks) -> Result<(), String> {
         "function classify(event)",
         "function commandAllowed(event, options)",
         "if (opts.dialog !== true) return false;",
-        "if (opts.editor !== true) return false;",
+        "if (isEditable(event.target) && opts.editor !== true) return false;",
         "version: \"3610\"",
         "registerOverlay: registerOverlay",
         "topDialog: topDialog",

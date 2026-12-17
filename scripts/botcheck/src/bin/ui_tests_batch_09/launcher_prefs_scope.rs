@@ -145,6 +145,7 @@ impl Prefs {
             None if !on => list.push(id.to_string()),
             None => return,
         }
+        self.ids = Some(list.clone());
         self.persist();
     }
 }

@@ -21,7 +21,7 @@ fn source_contains_checked(checks: &mut Checks) -> Result<(), String> {
     for needle in [
         "async function unenrollCourse(courseId)",
         "if (!course || !isEnrolled(course) || unenrolling) return null;",
-        "var data = await api.post(\"/api/learn/courses/\" + course.id + \"/enroll\", { method: \"DELETE\" });",
+        "data = await api.post(\"/api/learn/courses/\" + course.id + \"/enroll\", { method: \"DELETE\" });",
         "if (!data) {",
         "api.loadCourses();",
         "api.loadProgress();",

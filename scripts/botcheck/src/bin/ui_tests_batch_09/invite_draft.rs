@@ -57,7 +57,7 @@ fn check() -> Result<(), String> {
             format!("A's row is rendered after the response: {list}"),
         );
         checks.check_eq(
-            list.matches("a@example.com").count(),
+            list.matches(">a@example.com<").count(),
             1,
             "A appears exactly once",
         );
