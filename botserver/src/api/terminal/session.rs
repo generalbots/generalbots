@@ -1,6 +1,7 @@
 //! A PTY-backed shell and its output ring.
 
 use chrono::{DateTime, Utc};
+use serde::Serialize;
 use std::collections::VecDeque;
 use std::io::{Read, Write};
 use std::sync::{Arc, Mutex};
@@ -13,6 +14,23 @@ use super::TERMINAL_BUFFER_LINES;
 pub struct TerminalLine {
     pub data: String,
     pub at: DateTime<Utc>,
+}
+
+/// Structured process outcome broadcast to attached clients.
+#[derive(Clone, Debug, Serialize, PartialEq, Eq)]
+pub struct TerminalExit {
+    pub code: i32,
+    pub ok: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+}
+
+/// Output and lifecycle events share one ordered stream so a WS reader can
+/// flush pending output before reporting the process exit.
+#[derive(Clone, Debug)]
+pub enum TerminalEvent {
+    Output(String),
+    Exited(TerminalExit),
 }
 
 /// A shell running inside a real pseudo-terminal (PTY).
@@ -40,9 +58,9 @@ pub struct TerminalSession {
     pub child: Mutex<Option<Box<dyn portable_pty::Child + Send + Sync>>>,
     pub writer: Mutex<Option<Box<dyn Write + Send>>>,
     pub master: Mutex<Option<Box<dyn portable_pty::MasterPty + Send>>>,
-    pub exit_code: Mutex<Option<i32>>,
+    pub exit: Mutex<Option<TerminalExit>>,
     pub buffer: Arc<Mutex<VecDeque<TerminalLine>>>,
-    pub events: broadcast::Sender<String>,
+    pub events: broadcast::Sender<TerminalEvent>,
 }
 
 impl TerminalSession {
@@ -82,14 +100,38 @@ impl TerminalSession {
             child: Mutex::new(None),
             writer: Mutex::new(None),
             master: Mutex::new(None),
-            exit_code: Mutex::new(None),
+            exit: Mutex::new(None),
             buffer: Arc::new(Mutex::new(VecDeque::with_capacity(TERMINAL_BUFFER_LINES))),
             events: tx,
         }
     }
 
     pub fn is_running(&self) -> bool {
-        self.exit_code.lock().map(|c| c.is_none()).unwrap_or(false)
+        self.exit.lock().map(|exit| exit.is_none()).unwrap_or(false)
+    }
+
+    pub fn exit_outcome(&self) -> Option<TerminalExit> {
+        self.exit.lock().ok().and_then(|exit| exit.clone())
+    }
+
+    pub(crate) fn record_exit(&self, outcome: TerminalExit) -> bool {
+        let fresh = match self.exit.lock() {
+            Ok(mut guard) => {
+                if guard.is_none() {
+                    *guard = Some(outcome.clone());
+                    true
+                } else {
+                    false
+                }
+            }
+            Err(_) => false,
+        };
+        if fresh {
+            if let Err(e) = self.events.send(TerminalEvent::Exited(outcome)) {
+                log::debug!("terminal session {}: exit event had no listener: {e}", self.id);
+            }
+        }
+        fresh
     }
 
     pub fn history(&self) -> Vec<TerminalLine> {
@@ -109,7 +151,7 @@ impl TerminalSession {
                 at: Utc::now(),
             });
         }
-        if let Err(e) = self.events.send(data) {
+        if let Err(e) = self.events.send(TerminalEvent::Output(data)) {
             log::warn!("terminal session {}: broadcast failed: {e}", self.id);
         }
     }
@@ -258,7 +300,7 @@ impl TerminalSession {
             .lock()
             .map_err(|_| "master lock poisoned".to_string())? = Some(master);
         *self
-            .exit_code
+            .exit
             .lock()
             .map_err(|_| "exit lock poisoned".to_string())? = None;
 
@@ -278,13 +320,38 @@ impl TerminalSession {
                     }
                 }
             }
-            // Reader closed → the shell exited (or was killed). Mark it done
-            // so is_running()/reap() reflect reality.
-            if let Ok(mut exit) = st.exit_code.lock() {
-                if exit.is_none() {
-                    *exit = Some(0);
-                }
-            }
+            // Reader closed → the shell exited. Wait for the real child status
+            // instead of inventing a default success so the WS client can show
+            // an actionable structured outcome rather than green Connected.
+            let (code, ok) = match st.child.lock() {
+                Ok(mut guard) => match guard.as_mut() {
+                    Some(child) => match child.wait() {
+                        Ok(status) => {
+                            let ok = status.signal().is_none() && status.exit_code() == 0;
+                            let code = if status.signal().is_some() {
+                                -1
+                            } else {
+                                status.exit_code() as i32
+                            };
+                            (code, ok)
+                        }
+                        Err(e) => {
+                            log::warn!("terminal session {}: child wait failed: {e}", st.id);
+                            (-1, false)
+                        }
+                    },
+                    None => (0, true),
+                },
+                Err(_) => (-1, false),
+            };
+            let reason = if ok {
+                None
+            } else if st.container.is_some() {
+                Some("attach_failed".to_string())
+            } else {
+                Some("process_exited".to_string())
+            };
+            st.record_exit(TerminalExit { code, ok, reason });
         });
 
         Ok(())

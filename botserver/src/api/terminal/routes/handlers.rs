@@ -9,6 +9,7 @@ use futures_util::{SinkExt, StreamExt};
 use crate::security::auth_api::types::AuthenticatedUser;
 
 use super::super::sanitize_container_cwd;
+use super::super::{TerminalEvent, TerminalExit, TerminalSession};
 use super::authz;
 use super::{CreateTerminalRequest, KillTerminalRequest, TerminalRouterState};
 
@@ -242,20 +243,54 @@ pub(super) async fn terminal_ws(
     }
 }
 
-async fn terminal_ws_loop(mut socket: WebSocket, session: Arc<super::super::TerminalSession>) {
+async fn send_state_frame(socket: &mut WebSocket, payload: serde_json::Value) -> bool {
+    socket.send(Message::Text(payload.to_string())).await.is_ok()
+}
+
+fn exit_state_frame(exit: &TerminalExit) -> serde_json::Value {
+    serde_json::json!({
+        "type": "state",
+        "state": "exited",
+        "exit_code": exit.code,
+        "ok": exit.ok,
+        "reason": exit.reason,
+    })
+}
+
+async fn terminal_ws_loop(mut socket: WebSocket, session: Arc<TerminalSession>) {
     // A live terminal can be running a long command without keyboard input.
     // Hold activity for the authenticated socket, and release it on disconnect.
     #[cfg(feature = "vibe")]
     let _activity = match session.container.as_deref().map(botvibe::vm_lifecycle::hold_vm_activity).transpose() {
         Ok(activity) => activity,
         Err(error) => {
-            let payload = serde_json::json!({ "type": "output", "data": error });
-            let _ = socket.send(Message::Text(payload.to_string())).await;
+            let payload = serde_json::json!({
+                "type": "state",
+                "state": "unavailable",
+                "code": "vm_unavailable",
+                "message": error,
+            });
+            let _ = send_state_frame(&mut socket, payload).await;
             return;
         }
     };
-    authz::send_history(&session, &mut socket).await;
+    // Subscribe before checking the outcome/history so an exit that raced the
+    // handshake is either observed as the stored outcome or queued as an
+    // Exited event — never silently lost or reported as a healthy shell.
     let mut events_rx = session.events.subscribe();
+    if let Some(exit) = session.exit_outcome() {
+        let _ = send_state_frame(&mut socket, exit_state_frame(&exit)).await;
+        return;
+    }
+    let ready = serde_json::json!({
+        "type": "state",
+        "state": "ready",
+        "container": session.container,
+    });
+    if !send_state_frame(&mut socket, ready).await {
+        return;
+    }
+    authz::send_history(&session, &mut socket).await;
     loop {
         tokio::select! {
             incoming = socket.next() => {
@@ -292,16 +327,29 @@ async fn terminal_ws_loop(mut socket: WebSocket, session: Arc<super::super::Term
             }
             event = events_rx.recv() => {
                 match event {
-                    Ok(data) => {
+                    Ok(TerminalEvent::Output(data)) => {
                         let payload = serde_json::json!({ "type": "output", "data": data });
-                        if socket.send(Message::Text(payload.to_string())).await.is_err() {
+                        if !send_state_frame(&mut socket, payload).await {
                             break;
                         }
                     }
+                    Ok(TerminalEvent::Exited(exit)) => {
+                        let _ = send_state_frame(&mut socket, exit_state_frame(&exit)).await;
+                        break;
+                    }
                     Err(tokio::sync::broadcast::error::RecvError::Lagged(n)) => {
                         log::warn!("terminal ws lagged {n} events");
+                        if let Some(exit) = session.exit_outcome() {
+                            let _ = send_state_frame(&mut socket, exit_state_frame(&exit)).await;
+                            break;
+                        }
                     }
-                    Err(_) => break,
+                    Err(_) => {
+                        if let Some(exit) = session.exit_outcome() {
+                            let _ = send_state_frame(&mut socket, exit_state_frame(&exit)).await;
+                        }
+                        break;
+                    }
                 }
             }
         }

@@ -15,7 +15,7 @@ mod session;
 
 pub use manager::TerminalManager;
 pub use sanitize::{default_shell, sanitize_container_cwd, sanitize_cwd};
-pub use session::{TerminalLine, TerminalSession};
+pub use session::{TerminalEvent, TerminalExit, TerminalLine, TerminalSession};
 
 #[cfg(test)]
 mod tests {

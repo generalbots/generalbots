@@ -236,7 +236,16 @@ fn execute_create_task(
         format!("Failed to create task: {}", e)
     })?;
 
-    send_task_notification(state, &task_id, title, &actual_assignee, due_datetime)?;
+    match send_task_notification(state, &mut conn, task_uuid, title, assignee_id) {
+        Ok(true) => trace!("Task '{}' notification stored for assignee (ID: {})", title, task_id),
+        Ok(false) => trace!("Task '{}' created unassigned; no notification stored (ID: {})", title, task_id),
+        Err(error) => log::warn!(
+            "Task '{}' created (ID: {}) but notification was not stored: {}",
+            title,
+            task_id,
+            error
+        ),
+    }
 
     trace!(
         "Created task '{}' assigned to {} (ID: {})",

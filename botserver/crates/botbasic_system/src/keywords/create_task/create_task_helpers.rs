@@ -201,23 +201,72 @@ pub(super) fn determine_priority(due_date: Option<DateTime<Utc>>) -> String {
     }
 }
 
-pub(super) fn send_task_notification(
-    _state: &Arc<dyn BasicRuntime>,
-    task_id: &str,
-    title: &str,
-    assignee: &str,
-    due_date: Option<DateTime<Utc>>,
-) -> Result<(), String> {
-    trace!(
-        "Notification sent to {} for task '{}' (ID: {})",
-        assignee,
-        title,
-        task_id
-    );
-
-    if let Some(due) = due_date {
-        trace!("Task due: {}", due.format("%Y-%m-%d %H:%M"));
+fn locale_for_recipient(
+    conn: &mut diesel::PgConnection,
+    state: &Arc<dyn BasicRuntime>,
+    user_id: Uuid,
+) -> botlib::i18n::Locale {
+    #[derive(diesel::QueryableByName)]
+    struct PrefRow {
+        #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+        value: Option<String>,
     }
+    let preference = diesel::sql_query(
+        "SELECT preference_value::text AS value FROM user_preferences \
+         WHERE user_id = $1 AND preference_key = 'locale' LIMIT 1",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(user_id)
+    .get_result::<PrefRow>(conn)
+    .optional()
+    .ok()
+    .flatten()
+    .and_then(|row| row.value)
+    .and_then(|raw| serde_json::from_str::<String>(&raw).ok());
+    preference
+        .or_else(|| state.config_value("locale"))
+        .and_then(|code| botlib::i18n::Locale::new(code.trim()))
+        .unwrap_or_default()
+}
 
-    Ok(())
+/// Stores the in-app task assignment notification for the resolved assignee.
+/// Returns `Ok(false)` when the task is unassigned instead of claiming a
+/// delivery; database failures propagate so the caller can log them honestly.
+pub(super) fn send_task_notification(
+    state: &Arc<dyn BasicRuntime>,
+    conn: &mut diesel::PgConnection,
+    task_id: Uuid,
+    title: &str,
+    assignee_id: Option<Uuid>,
+) -> Result<bool, String> {
+    let Some(recipient_id) = assignee_id else {
+        return Ok(false);
+    };
+    let locale = locale_for_recipient(conn, state, recipient_id);
+    let notification_title =
+        botlib::i18n::translate(&locale, "notification-title-task-assigned", &[]);
+    let notification_body = botlib::i18n::translate(
+        &locale,
+        "notification-task-assigned-to-you",
+        &[("task", title)],
+    );
+    let params = serde_json::json!({
+        "id": task_id.to_string(),
+        "task_id": task_id.to_string()
+    })
+    .to_string();
+    diesel::sql_query(
+        "INSERT INTO user_notifications \
+         (user_id, org_id, kind, resource_type, resource_id, title, body, \
+          deep_app, deep_params, actor_id) \
+         VALUES ($1, NULL, 'task_assigned', 'task', $2, $3, $4, 'tasks', $5::jsonb, NULL) \
+         ON CONFLICT (user_id, kind, resource_type, resource_id) DO NOTHING",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(recipient_id)
+    .bind::<diesel::sql_types::Text, _>(&task_id.to_string())
+    .bind::<diesel::sql_types::Text, _>(&notification_title)
+    .bind::<diesel::sql_types::Text, _>(&notification_body)
+    .bind::<diesel::sql_types::Text, _>(&params)
+    .execute(conn)
+    .map_err(|error| format!("Task notification insert error: {error}"))?;
+    Ok(true)
 }

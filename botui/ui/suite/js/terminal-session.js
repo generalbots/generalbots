@@ -17,26 +17,18 @@
         if (window.gbLogError) window.gbLogError(err, where);
         else console.error(where, err);
     }
-    function canonicalEnv(value) {
-        var env = String(value == null ? "" : value).trim().toLowerCase();
-        return env === "dev" ? "development" : env === "prod" ? "production" : env;
-    }
+    function canonicalEnv(value) { var env = String(value == null ? "" : value).trim().toLowerCase(); return env === "dev" ? "development" : env === "prod" ? "production" : env; }
     function normalizeEnv(value) { return canonicalEnv(value) || "development"; }
     function parseQuery() {
         var out = {};
         var search = "";
-        try { search = window.location && window.location.search ? String(window.location.search) : ""; }
-        catch (e) { return out; }
+        try { search = window.location && window.location.search ? String(window.location.search) : ""; } catch (e) { return out; }
         if (!search) return out;
         search.replace(/^\?/, "").split("&").forEach(function (pair) {
             if (!pair) return;
             var index = pair.indexOf("=");
-            var key = index === -1 ? pair : pair.slice(0, index);
-            var value = index === -1 ? "" : pair.slice(index + 1);
-            try {
-                key = decodeURIComponent(key.replace(/\+/g, " "));
-                value = decodeURIComponent(value.replace(/\+/g, " "));
-            } catch (e) { return; }
+            var key = index === -1 ? pair : pair.slice(0, index), value = index === -1 ? "" : pair.slice(index + 1);
+            try { key = decodeURIComponent(key.replace(/\+/g, " ")); value = decodeURIComponent(value.replace(/\+/g, " ")); } catch (e) { return; }
             if (key) out[key] = value;
         });
         return out;
@@ -44,44 +36,31 @@
     function contextFromParams(params) {
         params = params || {};
         var query = parseQuery();
-        var rawProject = params.project != null ? params.project :
-            params.projectId != null ? params.projectId :
-            params.project_id != null ? params.project_id :
-            query.project != null ? query.project :
+        var rawProject = params.project != null ? params.project : params.projectId != null ? params.projectId :
+            params.project_id != null ? params.project_id : query.project != null ? query.project :
             query.projectId != null ? query.projectId : query.project_id;
         var project = rawProject == null ? "" : String(rawProject).trim();
         if (!project) return null;
-        var rawEnv = params.environment != null ? params.environment :
-            params.env != null ? params.env :
+        var rawEnv = params.environment != null ? params.environment : params.env != null ? params.env :
             query.environment != null ? query.environment : query.env;
         return { project: project, env: normalizeEnv(rawEnv) };
     }
-    function contextKey(context) {
-        return context && context.project ? String(context.project) + "\u0000" + normalizeEnv(context.env) : "";
-    }
+    function contextKey(context) { return context && context.project ? String(context.project) + "\u0000" + normalizeEnv(context.env) : ""; }
     function sameContext(a, b) { return contextKey(a) === contextKey(b); }
     function currentContext(app) {
         var live = contextFromParams(window.__gbAppParams__ || {});
-        if (app && Object.prototype.hasOwnProperty.call(app, "terminalContext")) {
-            var bound = app.terminalContext || null;
-            if (bound && live && !sameContext(live, bound)) return live;
-            return bound;
-        }
-        return live;
+        if (!app || !Object.prototype.hasOwnProperty.call(app, "terminalContext")) return live;
+        var bound = app.terminalContext || null;
+        return bound && live && !sameContext(live, bound) ? live : bound;
     }
     function resultFor(context, state, container, vm) {
-        return { context: context, state: state, container: container || null, vm: vm || null,
-            ok: state === "running" && !!container };
+        return { context: context, state: state, container: container || null, vm: vm || null, ok: state === "running" && !!container };
     }
     function matchesContext(vm, context) {
-        if (!vm) return false;
-        if (canonicalEnv(vm.env) !== context.env) return false;
+        if (!vm || canonicalEnv(vm.env) !== context.env) return false;
         return vm.project_id == null || String(vm.project_id) === String(context.project);
     }
-    function isRunningVm(vm) {
-        return String((vm && vm.status) || "").toLowerCase() === "running" &&
-            !!(vm.container_name && String(vm.container_name).trim());
-    }
+    function isRunningVm(vm) { return String((vm && vm.status) || "").toLowerCase() === "running" && !!(vm.container_name && String(vm.container_name).trim()); }
     function contextFailureMessage(result) {
         var context = (result && result.context) || {};
         var params = { env: context.env || "development",
@@ -97,8 +76,7 @@
     }
     function capabilityMessage() {
         var cfg = window.productConfig;
-        return cfg && cfg.terminal_available === false
-            ? t("terminal-unavailable-agent-vm", "Terminal requires the agent VM, which is not available in this build.") : "";
+        return cfg && cfg.terminal_available === false ? t("terminal-unavailable-agent-vm", "Terminal requires the agent VM, which is not available in this build.") : "";
     }
     function errorMessage(data, status, context) {
         var code = (data && (data.error || data.code)) || "";
@@ -149,19 +127,14 @@
     function authHeaders(json) {
         var headers = json ? { "Content-Type": "application/json" } : {};
         var security = window.GBSecurity;
-        return security && typeof security.buildAuthHeaders === "function"
-            ? security.buildAuthHeaders(headers) : headers;
+        return security && typeof security.buildAuthHeaders === "function" ? security.buildAuthHeaders(headers) : headers;
     }
-    function isLive(generation, tab, app) {
-        return generation === tab.generation && !tab.disposed && !app.disposed;
-    }
+    function isLive(generation, tab, app) { return generation === tab.generation && !tab.disposed && !app.disposed; }
     function releaseSessionId(id) {
         if (!id || typeof fetch !== "function") return;
         try {
-            fetch("/api/terminal/kill", {
-                method: "POST", headers: authHeaders(true), credentials: "same-origin",
-                keepalive: true, body: JSON.stringify({ id: id })
-            }).catch(function (e) { logError(e, "terminal.release"); });
+            fetch("/api/terminal/kill", { method: "POST", headers: authHeaders(true), credentials: "same-origin",
+                keepalive: true, body: JSON.stringify({ id: id }) }).catch(function (e) { logError(e, "terminal.release"); });
         } catch (e) { logError(e, "terminal.release"); }
     }
     function releaseTabSession(tab) {
@@ -171,14 +144,10 @@
         if (id) releaseSessionId(id);
     }
     function endTab(tab, app, state, color, line) {
-        tab.state = state;
-        tab.intentional = true;
-        tab.term.options.disableStdin = true;
-        tab.preReady = [];
+        tab.state = state; tab.intentional = true; tab.term.options.disableStdin = true; tab.preReady = [];
         releaseTabSession(tab);
         if (line) tab.term.write(color + line + "\x1b[0m\r\n");
-        app.renderTabs();
-        app.updateToolbar();
+        app.renderTabs(); app.updateToolbar();
     }
     function failTab(tab, app, state, line) {
         if (tab.failureShown) return;
@@ -233,10 +202,7 @@
         return resultFor(context, "not_running", null, matching[0]);
     }
     async function resolveUserVm() {
-        async function api(url) {
-            var response = await fetch(url, { headers: authHeaders(false) });
-            return response.ok ? response.json() : null;
-        }
+        async function api(url) { var response = await fetch(url, { headers: authHeaders(false) }); return response.ok ? response.json() : null; }
         var projects = await api("/api/vibe/projects");
         var list = (projects && projects.projects) || [];
         var vms = [];
@@ -247,8 +213,7 @@
         }
         var running = vms.filter(function (vm) { return String(vm.status || "").toLowerCase() === "running"; });
         if (!running.length) return null;
-        var preferred = running.find(function (vm) { return String(vm.env || "").indexOf("development") !== -1; }) || running[0];
-        return preferred.container_name;
+        return (running.find(function (vm) { return String(vm.env || "").indexOf("development") !== -1; }) || running[0]).container_name;
     }
     async function resolveAgentVm() {
         var response = await fetch("/api/agent/vm/status", { headers: authHeaders(false) });
@@ -300,18 +265,15 @@
             encodeURIComponent(data.id) + "&capability=" + encodeURIComponent(data.capability || "");
         var ws = new WebSocket(url);
         tab.ws = ws;
-        ws.onopen = function () {
-            /* Transport open is not shell-ready: wait for a structured ready frame. */
-            if (!isLive(generation, tab, app)) return;
-        };
+        ws.onopen = function () { if (!isLive(generation, tab, app)) return; };
         ws.onmessage = function (event) {
             if (!isLive(generation, tab, app)) return;
             var message;
-            try { message = JSON.parse(event.data); }
-            catch (e) { queueOutput(tab, app, event.data); return; }
+            try { message = JSON.parse(event.data); } catch (e) { queueOutput(tab, app, event.data); return; }
             if (!message || typeof message !== "object") { queueOutput(tab, app, event.data); return; }
-            if (message.type === "state") {
-                if (message.state === "ready") {
+            if (message.type === "state" || message.type === "exit") {
+                var stateName = message.type === "exit" ? "exited" : message.state;
+                if (stateName === "ready") {
                     if (tab.failureShown) return;
                     tab.state = "connected";
                     tab.term.options.disableStdin = false;
@@ -329,7 +291,7 @@
                     if (tab === app.activeTab()) tab.term.focus();
                     return;
                 }
-                if (message.state === "exited") {
+                if (stateName === "exited") {
                     if (message.ok === true || message.exit_code === 0) {
                         tab.failureShown = true;
                         endTab(tab, app, "disconnected", "\x1b[33m", t("terminal-disconnected", "Disconnected."));
@@ -341,9 +303,9 @@
                     }));
                     return;
                 }
-                if (message.state === "error" || message.state === "unavailable") {
+                if (stateName === "error" || stateName === "unavailable") {
                     var errCode = String(message.code || message.error || "error");
-                    var unavailable = message.state === "unavailable" || errCode === "vm_unavailable" ||
+                    var unavailable = stateName === "unavailable" || errCode === "vm_unavailable" ||
                         errCode === "vm_stopping" || errCode === "vm_not_found" ||
                         errCode === "vm_stopped" || errCode === "no_workspace_vm";
                     failTab(tab, app, unavailable ? "unavailable" : "error", failureMessage(message));
@@ -373,22 +335,18 @@
         };
         ws.onerror = function () {
             if (!isLive(generation, tab, app)) return;
-            if (tab.state === "connected") {
-                tab.term.write("\x1b[31m" + t("terminal-connection-error", "Connection error.") + "\x1b[0m\r\n");
-            }
+            if (tab.state === "connected") tab.term.write("\x1b[31m" + t("terminal-connection-error", "Connection error.") + "\x1b[0m\r\n");
         };
         ws.onclose = function () {
             if (!isLive(generation, tab, app)) return;
             if (tab.ws === ws) tab.ws = null;
-            if (tab.intentional || tab.failureShown || tab.state === "error" ||
-                tab.state === "unavailable" || tab.state === "disconnected") return;
+            if (tab.intentional || tab.failureShown || tab.state === "error" || tab.state === "unavailable" || tab.state === "disconnected") return;
             tab.term.options.disableStdin = true;
             if (tab.attempts < 5) {
                 tab.attempts += 1;
                 tab.state = "connecting";
                 tab.term.write("\x1b[33m" + t("terminal-reconnecting", "Connection closed. Reconnecting…") + "\x1b[0m\r\n");
-                app.renderTabs();
-                app.updateToolbar();
+                app.renderTabs(); app.updateToolbar();
                 tab.reconnectTimer = setTimeout(function () {
                     tab.reconnectTimer = null;
                     if (isLive(generation, tab, app) && !tab.intentional) connect(app, tab);
@@ -407,22 +365,13 @@
         if (tab.ws) {
             var previousSocket = tab.ws;
             tab.ws = null;
-            previousSocket.onopen = null;
-            previousSocket.onmessage = null;
-            previousSocket.onerror = null;
-            previousSocket.onclose = null;
+            previousSocket.onopen = previousSocket.onmessage = previousSocket.onerror = previousSocket.onclose = null;
             try { previousSocket.close(); } catch (e) { logError(e, "terminal.close-previous"); }
         }
         releaseTabSession(tab);
-        tab.intentional = false;
-        tab.failureShown = false;
-        tab.connectedShown = false;
-        tab.preReady = [];
-        tab.containerName = "";
-        tab.state = "connecting";
-        tab.term.options.disableStdin = true;
-        app.renderTabs();
-        app.updateToolbar();
+        tab.intentional = false; tab.failureShown = false; tab.connectedShown = false; tab.preReady = [];
+        tab.containerName = ""; tab.state = "connecting"; tab.term.options.disableStdin = true;
+        app.renderTabs(); app.updateToolbar();
         var unavailable = capabilityMessage();
         if (unavailable) { failTab(tab, app, "unavailable", unavailable); return; }
         tab.term.write("\x1b[36m" + t("terminal-resolving-vm", "Resolving your workspace VM…") + "\x1b[0m\r\n");

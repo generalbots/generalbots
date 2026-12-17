@@ -18,7 +18,7 @@ use crate::deadline::ReminderPolicy;
 use crate::deadline_store::{
     deadline_detail, describe_next_action, list_policies_for_task, load_policy_for_task,
     load_task, policy_draft, record_event, reconcile_task_reminders, save_policy,
-    suppress_pending_jobs, task_is_closed, validate_policy_fields,
+    suppress_pending_jobs, suppress_pending_stage_jobs, task_is_closed, validate_policy_fields,
 };
 use crate::state::TasksState;
 use crate::task_api::assignee;
@@ -801,6 +801,16 @@ pub async fn handle_approve_eta(
                 "eta_rejected",
                 json!({"response_id": eta.id, "proposed_eta": eta.proposed_eta, "original_due": task.due_date}),
             );
+            if let Err(error) = suppress_pending_stage_jobs(
+                &mut conn,
+                branch_id,
+                task.id,
+                "followup",
+                "eta_rejected",
+                Some(caller),
+            ) {
+                return internal_error_response(error);
+            }
         }
         _ => return bad_request_response("decision must be accept or reject".to_string()),
     }

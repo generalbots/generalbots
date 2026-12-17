@@ -58,6 +58,7 @@
       try { tab.themeDispose(); } catch (e) { logError(e, "terminal.theme.dispose"); }
       tab.themeDispose = null;
     }
+    if (window.GBTerminalSession && typeof window.GBTerminalSession.release === "function") window.GBTerminalSession.release(tab);
     if (tab.ws) {
       var ws = tab.ws;
       tab.ws = null;
@@ -190,7 +191,7 @@
     wireTab: function (tab) {
       tab.term.onData(function (data) {
         if (tab.disposed) return;
-        if (tab.ws && tab.ws.readyState === WebSocket.OPEN && tab.state === "connected") {
+        if (tab.state === "connected" && tab.ws && tab.ws.readyState === WebSocket.OPEN) {
           tab.ws.send(data);
         }
       });
@@ -394,6 +395,7 @@
       tab.state = "disconnected";
       if (tab.reconnectTimer) clearTimeout(tab.reconnectTimer);
       tab.reconnectTimer = null;
+      if (window.GBTerminalSession && typeof window.GBTerminalSession.release === "function") window.GBTerminalSession.release(tab);
       if (tab.ws) {
         try { tab.ws.close(); } catch (e) { logError(e, "terminal.disconnect"); }
       }
@@ -413,7 +415,7 @@
       tab.reconnectTimer = null;
       tab.intentional = false;
       tab.attempts = 0;
-      tab.term.options.disableStdin = false;
+      tab.term.options.disableStdin = true;
       tab.term.write("\x1b[36m" + t("terminal-reconnect-new-shell", "Starting a new shell — previous commands are not resent.") + "\x1b[0m\r\n");
       this.connect(tab);
     },

@@ -393,6 +393,45 @@ pub(crate) fn suppress_pending_jobs(
     Ok(changed)
 }
 
+/// Suppresses pending jobs for one reminder stage with an auditable reason.
+/// Used when a rejected ETA cancels its follow-up without touching the
+/// original deadline reminders.
+pub(crate) fn suppress_pending_stage_jobs(
+    conn: &mut PgConnection,
+    branch_id: Uuid,
+    task_id: Uuid,
+    stage: &str,
+    reason: &str,
+    actor_id: Option<Uuid>,
+) -> Result<usize, String> {
+    let now = Utc::now();
+    let changed = diesel::sql_query(
+        "UPDATE task_reminder_jobs \
+         SET status = 'suppressed', last_error = $3, updated_at = $4, \
+             lease_expires_at = NULL, claimed_by = NULL, claimed_at = NULL \
+         WHERE task_id = $1 AND branch_id = $2 AND stage = $5 \
+           AND status IN ('queued','claimed','provider_accepted')",
+    )
+    .bind::<SqlUuid, _>(task_id)
+    .bind::<SqlUuid, _>(branch_id)
+    .bind::<Text, _>(reason)
+    .bind::<Timestamptz, _>(now)
+    .bind::<Text, _>(stage)
+    .execute(conn)
+    .map_err(|error| format!("Reminder stage suppress error: {error}"))?;
+    if changed > 0 {
+        record_event(
+            conn,
+            branch_id,
+            task_id,
+            actor_id,
+            "reminders_suppressed",
+            json!({"reason": reason, "stage": stage, "jobs": changed}),
+        )?;
+    }
+    Ok(changed)
+}
+
 /// Reconciles durable pending jobs with the task's current deadline, owner,
 /// revision, state and active policy. Safe to replay: the unique delivery key
 /// makes a second reconciliation a no-op.
