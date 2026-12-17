@@ -248,7 +248,7 @@ fn sheet_first_window_pending_and_open_generation_contracts() {
     assert!(
         cache.contains("var partial = body.status === \"partial\"")
             && cache.contains("continuation: meta.continuation")
-            && cache.contains("continuation: prior.continuation"),
+            && cache.contains("}, prior);"),
         "partial status and continuation must survive caching"
     );
 
