@@ -251,7 +251,7 @@ impl Fixture {
 #[test]
 fn mail_reply_source_and_locale_catalogs_keep_review_only_contract() {
     let mail = suite(MAIL_READER);
-    require_absent(&mail, "contextBlock(", "insert path no longer builds context block");
+    require_absent(&mail, r"contextBlock\(", "insert path no longer builds context block");
     require_text(&mail, "publicProse(", "insert path filters through publicProse");
     require_text(&mail, "reviewed = \"\"", "reviewed snippet is only insertion source");
     require_text(&mail, "function internalLine", "internal metadata line filter");

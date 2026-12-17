@@ -30,7 +30,7 @@ async fn git_handlers_observe_cached_diff_limit_status_and_snapshot() {
     assert!(!clone_attempt.success);
     assert!(clone_attempt
         .error
-        .unwrap_or("")
+        .unwrap_or_default()
         .contains("project import"));
     assert!(
         !crate::harness::workspace_root().join("clone-project").exists(),

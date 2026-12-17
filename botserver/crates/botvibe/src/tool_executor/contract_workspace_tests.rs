@@ -126,7 +126,7 @@ async fn harness_handlers_observe_supported_arguments_in_isolated_workspace() {
     )
     .await;
     assert!(!ambiguous.success);
-    assert!(ambiguous.error.unwrap_or("").contains("ambiguous"));
+    assert!(ambiguous.error.unwrap_or_default().contains("ambiguous"));
 
     // file/set-title title affects the escaped HTML title.
     invoke(
@@ -279,7 +279,7 @@ async fn harness_handlers_observe_supported_arguments_in_isolated_workspace() {
     assert!(!args_only.success);
     assert!(args_only
         .error
-        .unwrap_or("")
+        .unwrap_or_default()
         .contains("explicit test command"));
 }
 
@@ -304,7 +304,7 @@ async fn deploy_app_rejects_inline_files_and_unknown_types_before_dispatch() {
     assert!(!inline.success);
     assert!(inline
         .error
-        .unwrap_or("")
+        .unwrap_or_default()
         .contains("does not accept inline files"));
     let unknown_type = handler(
         json!({"app_name":"fixture-app","org":"fixture-org","project_type":"plugin"}),
@@ -314,6 +314,6 @@ async fn deploy_app_rejects_inline_files_and_unknown_types_before_dispatch() {
     assert!(!unknown_type.success);
     assert!(unknown_type
         .error
-        .unwrap_or("")
+        .unwrap_or_default()
         .contains("Unknown project type"));
 }

@@ -282,7 +282,7 @@ pub(super) async fn run_fixture(
         project_name: Some(project.to_string()),
         project_id: None,
         max_tool_calls: 12,
-        timeout_seconds: 30,
+        timeout_seconds: 300,
         auto_approve: true,
         ..VibeRunConfig::default()
     };
