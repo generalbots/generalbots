@@ -215,7 +215,19 @@ pub fn answer_question_for(
                 .collect();
             answer = format!("Sobrecarregados: {}.", parts.join("; "));
         }
-        data = json!({ "overloaded": rows, "revision": draft.revision });
+        data = json!({
+            "overloaded": rows,
+            "revision": draft.revision,
+            "unfilled": draft.allocations.unfilled,
+            "vacancies": draft.allocations.vacancies,
+            "total_unfilled_hours": draft.allocations.total_unfilled_hours,
+            "resource_overload_hours": draft
+                .schedule
+                .as_ref()
+                .map(|schedule| schedule.resource_overload_hours)
+                .unwrap_or(0.0),
+            "missing_questions": draft.missing_questions,
+        });
     } else if norm.contains("por que nao") || norm.contains("why not") || norm.contains("antecipar mais") || norm.contains("earlier") {
         if let Some(sim) = &draft.simulation {
             let bottleneck = sim
