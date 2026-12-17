@@ -54,6 +54,10 @@ fn already_terminal_response(state: VibeRunState) -> ActionResponse {
         success: false,
         message: None,
         error: Some(format!("Run already {state}")),
+        tool: None,
+        result: None,
+        latency_ms: None,
+        failure_kind: None,
     }
 }
 
@@ -62,6 +66,10 @@ fn cancelled_response() -> ActionResponse {
         success: true,
         message: Some("Run cancelled".to_string()),
         error: None,
+        tool: None,
+        result: None,
+        latency_ms: None,
+        failure_kind: None,
     }
 }
 
@@ -166,6 +174,10 @@ async fn cancel_run_persisted(api: &VibeApiInner, run_id: Uuid) -> Json<ActionRe
             success: false,
             message: None,
             error: Some("Run not found".to_string()),
+            tool: None,
+            result: None,
+            latency_ms: None,
+            failure_kind: None,
         }),
     }
 }
@@ -348,11 +360,17 @@ pub(crate) async fn rollback_project_site(
         Err((status, msg)) => return (status, msg).into_response(),
     };
     let slug = crate::proxy_sites::site_slug(&project.name, project.branch_id);
+    let site_config = match crate::proxy_sites::site_config_from_payload(&project.payload) {
+        Ok(config) => config,
+        Err(e) => return site_error_response(e),
+    };
     // #1290 — `?env=development` targets the DEV site's release ring.
     let env = parse_site_env_param(&env_q.env, None);
     let result = match env {
-        Some(crate::site_env::SiteEnv::Test) => crate::proxy_sites::rollback_site_test(&slug).await,
-        _ => crate::proxy_sites::rollback_site(&slug).await,
+        Some(crate::site_env::SiteEnv::Test) => {
+            crate::proxy_sites::rollback_site_test_with_config(&slug, site_config).await
+        }
+        _ => crate::proxy_sites::rollback_site_with_config(&slug, site_config).await,
     };
     match result {
         Ok(url) => Json(serde_json::json!({

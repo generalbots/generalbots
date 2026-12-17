@@ -38,6 +38,8 @@ mod caddy_config;
 mod caddy_deploy;
 mod caddy_lifecycle;
 mod release;
+mod site_config;
+mod site_files;
 mod sites;
 #[cfg(test)]
 mod tests;
@@ -48,25 +50,35 @@ use std::path::Path;
 use std::sync::LazyLock;
 
 pub(crate) use caddy::{
-    check_python_runtime, check_serveability, dir_is_vibe_owned, must_run, proxy_exec,
-    python_port_for, rotate_release, stage_payload, tls_directive, tls_internal_from_env,
+    check_python_runtime, dir_is_vibe_owned, must_run, proxy_exec, python_port_for,
+    rotate_release, stage_payload, tls_directive, tls_internal_from_env,
     validate_project_site_name, PROXY_CADDY_CONFIG,
 };
 pub use caddy::{python_port, validate_slug};
 #[cfg(test)]
 pub(crate) use caddy::{site_block_with_mode, PROXY_SITES_ROOT};
-pub(crate) use caddy_config::{remove_site_config, site_block_for_target, upsert_site_config};
+pub(crate) use caddy_config::{
+    remove_site_config, site_block_for_target, site_block_for_target_with_config,
+    upsert_site_config,
+};
 pub use caddy_deploy::deploy_site_to_proxy_env;
 pub(crate) use caddy_deploy::{
     ensure_python_service_for, probe_python_service, verify_route_serving,
 };
 pub use caddy_lifecycle::{
     looks_like_python, promote_site_test_to_prod, rollback_site, rollback_site_test,
-    unpublish_site, unpublish_site_test,
+    rollback_site_test_with_config, rollback_site_with_config, unpublish_site,
+    unpublish_site_test,
 };
 pub(crate) use release::{lock_publish, MARKER_FILE, RELEASE_RETENTION};
+pub use site_config::{
+    parse_site_config, render_site_config_directives, site_config_from_payload,
+    validate_payload_site_config, validate_site_config_value, SiteCacheRule, SiteConfig,
+    SiteRedirect,
+};
+pub(crate) use site_files::preserve_well_known;
 pub use sites::site_slug;
 pub(crate) use sites::{
-    extract_section, payload_bytes, site_unit_name, MAX_FILES, MAX_SINGLE_FILE_BYTES,
-    SECTION_BEGIN, SECTION_END,
+    check_payload_limits, check_serveability, extract_section, payload_bytes, site_unit_name,
+    MAX_FILES, MAX_SINGLE_FILE_BYTES, SECTION_BEGIN, SECTION_END,
 };

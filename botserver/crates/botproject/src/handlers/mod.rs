@@ -20,6 +20,13 @@ pub struct ExportQuery {
     pub baseline: Option<u8>,
     #[serde(default)]
     pub acknowledge_loss: Option<bool>,
+    /// Native `.mpp` saves default to `copy`; `overwrite` is refused unless
+    /// fidelity has been established, and never touches the source on failure.
+    #[serde(default)]
+    pub save_mode: Option<String>,
+    /// Whether the project still has source bytes that must be preserved.
+    #[serde(default)]
+    pub source_present: Option<bool>,
 }
 
 #[cfg(test)]
@@ -44,6 +51,7 @@ mod tests {
             revision: 0,
             baselines: Vec::new(),
             reporting_publications: Vec::new(),
+            revision_rollbacks: Vec::new(),
         }
     }
 

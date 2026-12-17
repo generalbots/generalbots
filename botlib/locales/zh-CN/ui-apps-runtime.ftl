@@ -142,6 +142,9 @@ project-import-choose-xml = 选择 XML
 project-import-mpp-action = Microsoft Project (.mpp)
 project-import-mpp-help = Microsoft Project 2010 及更高版本可直接打开。更早版本请使用“文件”>“另存为”>“XML”。
 project-export-mpp-unavailable = 此版本不支持原生保存 Microsoft Project (.mpp)。请改为将项目导出为 XML (.xml)；未覆盖任何内容。
+project-export-mpp-action = 保存 Microsoft Project 副本 (.mpp)
+project-export-save-copy-anyway = 仍然保存副本
+project-export-overwrite-refused = 由于无法确认原生 Microsoft Project 保存的保真度，破坏性覆盖已被拒绝。原始文件保持不变；请保存副本或将项目导出为 XML。
 project-export-xml-action = 导出项目 XML
 project-export-unsupported-fields = 有 {count} 个字段无法以完全保真度保存：{fields}。请保存副本或将项目导出为 XML。
 # #4088 — 资源超负荷模拟
@@ -1290,6 +1293,8 @@ plugins-find-empty = 没有已安装的插件或命令与此搜索匹配。
 o365-empty-folder-title = 文件夹为空
 editor-save-verify-failed = 无法验证最新的文件版本，未写入任何更改。
 editor-save-ahead = 已保存，较新的编辑尚未保存。
+editor-save-project-changed = 保存期间活动项目已更改。草稿已保留。
+editor-save-buffer-invalid = 此文件已不再处于打开保存状态。草稿已保留。
 vibe-deploy-start-failed = 部署启动失败：
 vibe-deploy-error = 部署错误：
 vibe-db-no-table = 未选择表
@@ -1387,9 +1392,9 @@ editor-draft-restored = Draft restored
 editor-draft-server-changed = The server file changed
 editor-draft-unavailable = Draft unavailable
 
-project-load-conflict = { $resource } on { $date }: capacity { $capacity }, allocated { $allocated }, excess { $excess }. Contributing tasks: { $tasks }.
-project-load-incomplete = Resource load is incomplete. Decisions that require complete data are disabled.
-project-load-last-good = Last complete view: { $date }
+project-load-conflict = { $resource } 于 { $date }：容量 { $capacity }，已分配 { $allocated }，超出 { $excess }。相关任务：{ $tasks }。
+project-load-incomplete = 资源负荷不完整。需要完整数据的决策已禁用。
+project-load-last-good = 上次完整视图：{ $date }
 project-import-unsaved = The import was not durably saved. The current plan is unchanged.
 
 # #4278 / #4279 / #4281 — baselines, actuals, earned value and engineering views

@@ -142,6 +142,9 @@ project-import-choose-xml = XML を選択
 project-import-mpp-action = Microsoft Project (.mpp)
 project-import-mpp-help = Microsoft Project 2010 以降は直接開けます。以前のバージョンは [ファイル] > [名前を付けて保存] > XML を使用してください。
 project-export-mpp-unavailable = このビルドでは Microsoft Project (.mpp) のネイティブ保存は利用できません。代わりにプロジェクトを XML (.xml) としてエクスポートしてください。何も上書きされていません。
+project-export-mpp-action = Microsoft Project のコピー (.mpp) を保存
+project-export-save-copy-anyway = そのままコピーを保存
+project-export-overwrite-refused = ネイティブの Microsoft Project 保存の忠実度を確認できなかったため、破壊的な上書きは拒否されました。元のファイルは変更されていません。コピーを保存するか、プロジェクトを XML としてエクスポートしてください。
 project-export-xml-action = プロジェクトを XML としてエクスポート
 project-export-unsupported-fields = {count} 個のフィールドは完全な忠実度で保存できません: {fields}。コピーを保存するか、プロジェクトを XML としてエクスポートしてください。
 # #4088 — リソース過負荷シミュレーション
@@ -1290,6 +1293,8 @@ plugins-find-empty = この検索に一致するインストール済みのプ�
 o365-empty-folder-title = フォルダーは空です
 editor-save-verify-failed = 最新のファイル版を確認できませんでした。変更は書き込まれていません。
 editor-save-ahead = 保存しました。より新しい編集は未保存です。
+editor-save-project-changed = 保存中にアクティブなプロジェクトが変更されました。下書きは保持されています。
+editor-save-buffer-invalid = このファイルは保存用に開かれていません。下書きは保持されています。
 vibe-deploy-start-failed = デプロイを開始できませんでした:
 vibe-deploy-error = デプロイエラー:
 vibe-db-no-table = テーブルが選択されていません
@@ -1387,9 +1392,9 @@ editor-draft-restored = Draft restored
 editor-draft-server-changed = The server file changed
 editor-draft-unavailable = Draft unavailable
 
-project-load-conflict = { $resource } on { $date }: capacity { $capacity }, allocated { $allocated }, excess { $excess }. Contributing tasks: { $tasks }.
-project-load-incomplete = Resource load is incomplete. Decisions that require complete data are disabled.
-project-load-last-good = Last complete view: { $date }
+project-load-conflict = { $resource }（{ $date }）: 容量 { $capacity }、割り当て { $allocated }、超過 { $excess }。寄与するタスク: { $tasks }。
+project-load-incomplete = リソース負荷が不完全です。完全なデータを必要とする判断は無効になっています。
+project-load-last-good = 最後の完全な表示: { $date }
 project-import-unsaved = The import was not durably saved. The current plan is unchanged.
 
 # #4278 / #4279 / #4281 — baselines, actuals, earned value and engineering views

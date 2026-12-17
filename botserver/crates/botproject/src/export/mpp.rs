@@ -5,10 +5,13 @@
 //! Project desktop round trip it stays unavailable and cannot be advertised,
 //! faked with XML, or allowed to overwrite the source plan.
 
+use std::collections::BTreeSet;
+
 use serde::Serialize;
 use serde_json::{json, Value};
 use uuid::Uuid;
 
+use super::mpp_host::*;
 use crate::types::*;
 
 /// Flipped only by a writer build with a recorded desktop round trip.
@@ -17,6 +20,12 @@ pub const MPP_SUPPORTED_READ_VERSIONS: &[&str] =
     &["MPP14 (Microsoft Project 2010 and later)"];
 pub const MPP_SUPPORTED_WRITE_VERSIONS: &[&str] = &[];
 pub const MPP_NATIVE_WRITE_REASON: &str = "Native Microsoft Project (.mpp) writing is not available in this build. MPP14 import is supported, but a native save requires a verified Microsoft Project desktop round trip. Use Export Project XML (.xml); the original file is left untouched and no project was overwritten.";
+
+/// Runtime gate for the verified-writer branch so the handler can wire the
+/// complete save path without advertising an unverified build.
+pub fn native_write_verified() -> bool {
+    MPP_NATIVE_WRITE_VERIFIED
+}
 
 #[derive(Debug, Clone, Serialize)]
 pub struct MppSaveAction {
@@ -101,6 +110,7 @@ pub fn capabilities_json() -> Value {
         "build": build,
         "import": {
             "mpp": {
+                "format": "mpp",
                 "read": true,
                 "write": false,
                 "content_type": "application/vnd.ms-project",
@@ -109,6 +119,7 @@ pub fn capabilities_json() -> Value {
                 "tested_build": build
             },
             "xml": {
+                "format": "xml",
                 "read": true,
                 "write": true,
                 "content_type": "application/xml",
@@ -118,6 +129,7 @@ pub fn capabilities_json() -> Value {
         },
         "export": {
             "xml": {
+                "format": "xml",
                 "read": true,
                 "write": true,
                 "content_type": "application/xml; charset=utf-8",
@@ -125,16 +137,23 @@ pub fn capabilities_json() -> Value {
                 "tested_build": build
             },
             "mpp": {
+                "format": "mpp",
                 "read": true,
                 "write": MPP_NATIVE_WRITE_VERIFIED,
+                "write_verified": MPP_NATIVE_WRITE_VERIFIED,
                 "content_type": "application/vnd.ms-project",
                 "extension": "mpp",
                 "read_versions": MPP_SUPPORTED_READ_VERSIONS,
                 "write_versions": MPP_SUPPORTED_WRITE_VERSIONS,
+                "unverified_write_versions": MPP_UNVERIFIED_WRITE_VERSIONS,
+                "host_requirements": host_support_json(),
+                "verification_checks": MPP_DESKTOP_ROUND_TRIP_CHECKS,
+                "verified_round_trips": [],
                 "tested_build": build,
                 "note": MPP_NATIVE_WRITE_REASON
             },
             "csv": {
+                "format": "csv",
                 "read": true,
                 "write": true,
                 "content_type": "text/csv; charset=utf-8",
@@ -142,12 +161,20 @@ pub fn capabilities_json() -> Value {
                 "tested_build": build
             },
             "json": {
+                "format": "json",
                 "read": true,
                 "write": true,
                 "content_type": "application/json; charset=utf-8",
                 "extension": "json",
                 "tested_build": build
             }
+        },
+        "writer": {
+            "verified": MPP_NATIVE_WRITE_VERIFIED,
+            "candidates": writer_candidates_json(),
+            "host_requirements": host_support_json(),
+            "verification_checks": MPP_DESKTOP_ROUND_TRIP_CHECKS,
+            "verified_round_trips": []
         },
         "legacy_xml_consumers": {
             "requested_format": "mpp",
@@ -205,13 +232,41 @@ pub fn mpp_save_preflight(
         project.baselines.len(),
         Vec::new(),
     );
+    let mut exception_dates: BTreeSet<chrono::NaiveDate> =
+        project.settings.holidays.iter().copied().collect();
+    for exception in &project.settings.calendar_exceptions {
+        exception_dates.insert(exception.date);
+    }
+    for calendar in &project.settings.calendars {
+        for exception in &calendar.exceptions {
+            exception_dates.insert(exception.date);
+        }
+    }
     push_field(
         &mut fields,
         "calendar_exceptions",
         "project",
-        project.settings.holidays.len(),
+        exception_dates.len(),
         Vec::new(),
     );
+    if !project.settings.working_windows.is_empty() {
+        push_field(
+            &mut fields,
+            "working_windows",
+            "project",
+            project.settings.working_windows.len(),
+            Vec::new(),
+        );
+    }
+    if !project.settings.calendars.is_empty() {
+        push_field(
+            &mut fields,
+            "calendars",
+            "project",
+            project.settings.calendars.len(),
+            Vec::new(),
+        );
+    }
 
     let collect = |predicate: &dyn Fn(&ProjectTask) -> bool| -> Vec<Uuid> {
         tasks
@@ -312,7 +367,10 @@ pub fn mpp_save_preflight(
 
 /// Refuse a destructive overwrite whenever native fidelity is not proven.
 pub fn ensure_destructive_overwrite_allowed(preflight: &MppSavePreflight) -> Result<(), String> {
-    if preflight.destructive_overwrite_allowed && preflight.fidelity_established {
+    if preflight.destructive_overwrite_allowed
+        && preflight.fidelity_established
+        && preflight.source_bytes_preserved
+    {
         Ok(())
     } else {
         Err("Destructive overwrite refused: native Microsoft Project save fidelity could not be established. Save a copy or export Project XML instead; the original file was left untouched.".to_string())
@@ -338,154 +396,42 @@ pub fn is_native_mpp_payload(bytes: &[u8]) -> bool {
         && bytes.get(..8) == Some(&[0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1])
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use chrono::{NaiveDate, Utc};
-
-    fn date(y: i32, m: u32, d: u32) -> NaiveDate {
-        NaiveDate::from_ymd_opt(y, m, d).expect("fixture date")
+/// Validate a would-be native copy before it is offered to a client. A changed
+/// extension, XML/text payload or byte-for-byte return of the original after
+/// edits fails acceptance and leaves the source untouched.
+pub fn validate_mpp_copy_output(
+    project_id: Uuid,
+    original_bytes: Option<&[u8]>,
+    generated_bytes: &[u8],
+    source_modified: bool,
+) -> Result<(), MppWriteError> {
+    if !is_native_mpp_payload(generated_bytes) {
+        return Err(MppWriteError {
+            error: "not_native_mpp",
+            format: "mpp",
+            read_supported: true,
+            write_supported: MPP_NATIVE_WRITE_VERIFIED,
+            message: "The generated file is not a native Microsoft Project OLE/CFB container. A renamed XML or text file, or a changed extension alone, is not accepted as a native .mpp copy. The original file was left untouched; export Project XML instead.",
+            actions: save_actions(project_id),
+        });
     }
-
-    fn project() -> Project {
-        Project {
-            id: Uuid::from_u128(1),
-            organization_id: Uuid::nil(),
-            name: "Plant".to_string(),
-            description: None,
-            start_date: date(2026, 9, 4),
-            end_date: None,
-            status: ProjectStatus::Planning,
-            owner_id: Uuid::nil(),
-            created_at: Utc::now(),
-            updated_at: Utc::now(),
-            settings: ProjectSettings::default(),
-            status_date: None,
-            revision: 0,
-            baselines: Vec::new(),
-            reporting_publications: Vec::new(),
+    if source_modified {
+        if let Some(original) = original_bytes {
+            if original == generated_bytes {
+                return Err(MppWriteError {
+                    error: "unchanged_source_bytes",
+                    format: "mpp",
+                    read_supported: true,
+                    write_supported: MPP_NATIVE_WRITE_VERIFIED,
+                    message: "The generated .mpp copy is byte-for-byte identical to the original after edits, so no native save was produced. The original file was left untouched; export Project XML instead.",
+                    actions: save_actions(project_id),
+                });
+            }
         }
     }
-
-    fn task(id: Uuid) -> ProjectTask {
-        ProjectTask {
-            id,
-            project_id: Uuid::from_u128(1),
-            parent_id: None,
-            name: "A".to_string(),
-            description: None,
-            task_type: TaskType::Task,
-            start_date: date(2026, 9, 4),
-            end_date: date(2026, 9, 4),
-            duration_days: 1,
-            duration_working_minutes: None,
-            percent_complete: 0,
-            status: TaskStatus::NotStarted,
-            priority: TaskPriority::Normal,
-            assigned_to: Vec::new(),
-            dependencies: Vec::new(),
-            estimated_hours: None,
-            actual_hours: None,
-            cost: None,
-            notes: None,
-            wbs: "1".to_string(),
-            outline_level: 1,
-            is_milestone: false,
-            is_summary: false,
-            is_critical: false,
-            created_at: Utc::now(),
-            updated_at: Utc::now(),
-            actual_start: None,
-            actual_finish: None,
-            remaining_duration_days: None,
-            remaining_work_hours: None,
-            physical_percent_complete: None,
-            percent_work_complete: None,
-            actual_work: Vec::new(),
-            fixed_cost: None,
-            is_manual: None,
-            meta: Default::default(),
-        }
-    }
-
-    #[test]
-    fn capabilities_separate_read_write_and_project_xml() {
-        let caps = capabilities_json();
-        assert_eq!(caps["import"]["mpp"]["read"], json!(true));
-        assert_eq!(caps["import"]["mpp"]["write"], json!(false));
-        assert_eq!(caps["export"]["mpp"]["write"], json!(false));
-        assert_eq!(caps["export"]["xml"]["write"], json!(true));
-        assert_eq!(caps["legacy_xml_consumers"]["explicit_format"], json!("xml"));
-        assert!(caps["export"]["mpp"]["note"]
-            .as_str()
-            .map(|note| note.contains("desktop round trip"))
-            .unwrap_or(false));
-    }
-
-    #[test]
-    fn save_copy_preflight_discloses_unsupported_fields_with_task_links() {
-        let mut project = project();
-        project.status_date = Some(date(2026, 9, 5));
-        let first = Uuid::from_u128(10);
-        let second = Uuid::from_u128(11);
-        let mut a = task(first);
-        a.actual_start = Some(date(2026, 9, 4));
-        a.actual_finish = Some(date(2026, 9, 4));
-        let mut b = task(second);
-        b.fixed_cost = Some(100.0);
-        let preflight = mpp_save_preflight(&project, &[a, b], &[], true);
-        assert_eq!(preflight.save_mode, "save_copy");
-        assert!(!preflight.native_write_available);
-        assert!(!preflight.fidelity_established);
-        assert!(!preflight.destructive_overwrite_allowed);
-        assert!(preflight.source_bytes_preserved);
-        assert_eq!(preflight.affected_total, 3);
-        let actual = preflight
-            .unsupported_fields
-            .iter()
-            .find(|field| field.field == "actual_dates")
-            .expect("actual dates disclosed");
-        assert_eq!(actual.affected_count, 1);
-        assert_eq!(actual.task_ids, vec![first]);
-        assert_eq!(actual.task_links, vec![format!("#task-{first}")]);
-        let cost = preflight
-            .unsupported_fields
-            .iter()
-            .find(|field| field.field == "fixed_cost")
-            .expect("fixed cost disclosed");
-        assert_eq!(cost.task_ids, vec![second]);
-        assert!(preflight
-            .actions
-            .iter()
-            .any(|action| action.action == "export_xml" && action.format.as_deref() == Some("xml")));
-        assert!(preflight.actions.iter().any(|action| action.action == "cancel"));
-    }
-
-    #[test]
-    fn native_write_returns_explicit_unsupported_format_not_xml_or_original() {
-        let project = project();
-        let error = export_mpp_copy(project.id, &project, &[], &[], &[])
-            .expect_err("native writer is not verified");
-        assert_eq!(error.error, "unsupported_format");
-        assert!(error.read_supported);
-        assert!(!error.write_supported);
-        assert!(error.message.contains("XML"));
-        assert!(error
-            .actions
-            .iter()
-            .any(|action| action.format.as_deref() == Some("xml")));
-    }
-
-    #[test]
-    fn destructive_overwrite_is_refused_and_renamed_xml_is_not_native_mpp() {
-        let project = project();
-        let preflight = mpp_save_preflight(&project, &[], &[], false);
-        let refusal = ensure_destructive_overwrite_allowed(&preflight)
-            .expect_err("unproven fidelity refuses overwrite");
-        assert!(refusal.contains("left untouched"));
-        assert!(!is_native_mpp_payload(b"<?xml version=\"1.0\"?><Project/>"));
-        let mut header = vec![0u8; 512];
-        header[..8].copy_from_slice(&[0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1]);
-        assert!(is_native_mpp_payload(&header));
-    }
+    Ok(())
 }
+
+#[cfg(test)]
+#[path = "mpp_tests.rs"]
+mod tests;

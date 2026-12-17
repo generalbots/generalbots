@@ -297,7 +297,9 @@ pub(crate) fn deploy_site_to_target_sync(
     // to the workspace walk inside `materialize_files`.
     let files = crate::deploy_source::materialize_files(project, deploy_rev)?;
     check_serveability(&files, python)?;
-    stage_payload(project, &site_dir, deploy_rev)?;
+    // #4519 — reject unsafe/invalid site_config before touching the proxy.
+    let site_config = site_config_from_payload(&project.payload)?;
+    stage_payload(project, &site_dir, &files)?;
     let mut service_note = String::new();
     if python {
         let port = python_port_for(target, &slug);
@@ -317,7 +319,13 @@ pub(crate) fn deploy_site_to_target_sync(
     }
     upsert_site_config(
         &target.host,
-        &site_block_for_target(target, &slug, python, tls_internal_from_env()),
+        &site_block_for_target_with_config(
+            target,
+            &slug,
+            python,
+            tls_internal_from_env(),
+            &site_config,
+        ),
     )?;
     if verify {
         verify_route_serving(&target.host)?;

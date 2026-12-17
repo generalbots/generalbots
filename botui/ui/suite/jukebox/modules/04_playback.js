@@ -27,28 +27,7 @@
     var closeGenreMenu = deps.closeGenreMenu;
     var disposed = false;
     var inFlight = Object.create(null);
-    var controllers = [];
-    var controllerSeq = 0;
-
-    function makeController() {
-      if (typeof AbortController !== "function") return null;
-      var entry = { id: (controllerSeq += 1), controller: new AbortController() };
-      controllers.push(entry);
-      return entry;
-    }
-
-    function dropController(entry) {
-      if (!entry) return;
-      var index = controllers.indexOf(entry);
-      if (index !== -1) controllers.splice(index, 1);
-    }
-
-    function abortControllers() {
-      controllers.slice().forEach(function (entry) {
-        try { entry.controller.abort(); } catch (error) { /* already aborted */ }
-      });
-      controllers = [];
-    }
+    var requests = (deps.createRequestScope || window.GBJukeboxHelpers.createRequestScope)();
 
     function isCancelled(error, token) {
       return disposed || token !== state.token || !!(error && error.name === "AbortError");
@@ -56,6 +35,17 @@
 
     function isAlive(token) {
       return !disposed && token === state.token;
+    }
+
+    function cancelFlights() {
+      Object.keys(inFlight).forEach(function (key) {
+        var flight = inFlight[key];
+        delete inFlight[key];
+        if (flight && flight.request) {
+          requests.drop(flight.request);
+          flight.request.abort();
+        }
+      });
     }
 
     async function generateNext() {
@@ -76,12 +66,12 @@
       setBuffer(t("jukebox-buffering", "BUFFERING") + "…");
       renderQueue();
       setControls();
-      var request = makeController();
+      var request = requests.make();
       try {
         var created = await apiFetch("/api/jukebox/generate", {
           method: "POST",
           body: JSON.stringify(payload),
-          signal: request ? request.controller.signal : undefined
+          signal: request.signal
         });
         if (!isAlive(token) || !state.pending || state.pending.genre !== requestedGenre) return;
         state.pending.job_id = created.job_id;
@@ -97,7 +87,7 @@
         renderQueue();
         setControls();
       } finally {
-        dropController(request);
+        requests.drop(request);
       }
     }
 
@@ -108,13 +98,15 @@
       var jobKey = String(pending.job_id);
       if (inFlight[jobKey]) return;
       var token = state.token;
-      var request = makeController();
-      var flight = { pending: pending, token: token, jobId: jobKey };
+      var request = requests.make();
+      var flight = { pending: pending, token: token, jobId: jobKey, request: request };
       inFlight[jobKey] = flight;
       try {
-        var options = request ? { signal: request.controller.signal } : {};
-        var result = await apiFetch("/api/jukebox/jobs/" + encodeURIComponent(pending.job_id), options);
-        if (disposed || inFlight[jobKey] !== flight || state.pending !== pending || token !== state.token) return;
+        var result = await apiFetch("/api/jukebox/jobs/" + encodeURIComponent(pending.job_id), {
+          signal: request.signal
+        });
+        if (disposed || inFlight[jobKey] !== flight) return;
+        if (state.pending !== pending || token !== state.token) return;
         pending.status = result.status;
         if (result.status === "failed") throw new Error(result.error || "Music generation failed");
         if (result.status !== "succeeded") { renderQueue(); return; }
@@ -127,11 +119,14 @@
           state.queue.push(trackFromResult(track, pending, index));
         });
         renderQueue();
+        if (inFlight[jobKey] === flight) delete inFlight[jobKey];
+        requests.drop(request);
         if (state.stationActive && !state.current) await playNext();
         else if (state.stationActive) generateNext();
         if (!disposed) setControls();
       } catch (error) {
-        if (disposed || (error && error.name === "AbortError") || inFlight[jobKey] !== flight || token !== state.token || state.pending !== pending) return;
+        if (disposed || (error && error.name === "AbortError") || inFlight[jobKey] !== flight) return;
+        if (token !== state.token || state.pending !== pending) return;
         state.pending = null;
         state.retryGenre = pending.genre;
         showMessage(error.message || "ACE-Step could not finish this track.");
@@ -141,7 +136,7 @@
         setControls();
       } finally {
         if (inFlight[jobKey] === flight) delete inFlight[jobKey];
-        dropController(request);
+        requests.drop(request);
       }
     }
 
@@ -152,10 +147,11 @@
       setBuffer(t("jukebox-loading-track", "LOADING") + "…");
       renderQueue();
       setControls();
-      var request = makeController();
+      var request = requests.make();
       try {
-        var blob = await audioBlob(track.path, request ? { signal: request.controller.signal } : undefined);
-        if (!isAlive(token)) return false;
+        var blob = await audioBlob(track.path, { signal: request.signal, cancel: request });
+        if (disposed) return false;
+        if (token !== state.token) return false;
         if (state.objectUrl) URL.revokeObjectURL(state.objectUrl);
         state.objectUrl = URL.createObjectURL(blob);
         audio.src = state.objectUrl;
@@ -172,7 +168,7 @@
         if (isCancelled(error, token)) return false;
         throw error;
       } finally {
-        dropController(request);
+        requests.drop(request);
       }
     }
 
@@ -322,6 +318,7 @@
       if (disposed) return;
       state.token += 1;
       state.pending = null;
+      cancelFlights();
       state.stationActive = false;
       state.retryGenre = null;
       audio.pause();
@@ -339,7 +336,8 @@
     }
 
     async function retryStation() {
-      if (disposed || state.retrying) return;
+      if (disposed) return;
+      if (state.retrying) return;
       state.retrying = true;
       setControls();
       try {
@@ -351,6 +349,7 @@
         state.token += 1;
         state.queue = [];
         state.pending = null;
+        cancelFlights();
         state.primed = false;
         state.genre = genre;
         state.highlighted = genre;
@@ -394,6 +393,7 @@
       saveGenre();
       state.queue = [];
       state.pending = null;
+      cancelFlights();
       state.primed = false;
       clearCurrentAudio();
       showMessage("");
@@ -424,7 +424,7 @@
       state.pending = null;
       state.advancePromise = null;
       inFlight = Object.create(null);
-      abortControllers();
+      requests.abortAll();
       clearCurrentAudio();
     }
 

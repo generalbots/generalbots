@@ -28,6 +28,7 @@
     var disposed = false;
     var pollTimer = null;
     var engineController = null;
+    var offDispose = null;
 
     var state = {
         genre: savedGenre,
@@ -324,6 +325,10 @@
     function disposeJukebox() {
         if (disposed) return;
         disposed = true;
+        if (offDispose) {
+            try { offDispose(); } catch (error) { /* already disposed */ }
+            offDispose = null;
+        }
         if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
         if (engineController) {
             try { engineController.abort(); } catch (error) { /* already aborted */ }
@@ -337,7 +342,7 @@
         var key = typeof GBAppLifecycle.instanceId === "function" ? GBAppLifecycle.instanceId(root) : "";
         if (!key && typeof GBAppLifecycle.hostInstance === "function") key = GBAppLifecycle.hostInstance();
         if (key && typeof GBAppLifecycle.onDispose === "function") {
-            GBAppLifecycle.onDispose(key, disposeJukebox);
+            offDispose = GBAppLifecycle.onDispose(key, disposeJukebox);
         } else if (typeof GBAppLifecycle.onCleanup === "function") {
             GBAppLifecycle.onCleanup("jukebox", disposeJukebox);
         }
@@ -370,6 +375,7 @@
         t: t,
         apiFetch: apiFetch,
         audioBlob: audioBlob,
+        createRequestScope: HELPERS.createRequestScope,
         buildPayload: buildPayload,
         trackFromResult: trackFromResult,
         trackDetail: trackDetail,

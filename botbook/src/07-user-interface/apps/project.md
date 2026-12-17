@@ -38,6 +38,41 @@ times of day other than midnight, calendar exceptions (holidays and part-day
 weeks), additional or resource calendars, baselines and time-phased data — are
 listed in an import warning rather than applied silently.
 
+### Export and native `.mpp` save
+
+**Export Project XML** writes the standard Microsoft Project XML (`.xml`) file.
+The export endpoint also accepts `format=capabilities`, which reports read,
+write and Project XML capabilities separately per build and format, and
+`format=mpp-preflight`, which lists every field a native save would drop with
+affected counts and task links.
+
+Native Microsoft Project (`.mpp`) save is **not advertised in this build**.
+`format=mpp` returns an explicit `unsupported_format` result (HTTP 501) and
+never returns XML or the original bytes renamed to `.mpp`. Documented legacy
+consumers that still send the old XML fallback can use the versioned
+`format=mpp-legacy-xml` (or `mpp_xml_v1`) transition alias: it returns an XML
+file with `Content-Disposition` naming `.xml` and
+`x-gb-export-format: ms-project-xml-legacy-v1`. The native save contract
+defaults to **save a copy**, preserves the original bytes, and refuses a
+destructive overwrite unless native fidelity is established; cancellation or
+a write failure leaves the source untouched.
+
+Host requirements for the writer candidates:
+
+| Host | Requirement | Current behavior |
+|------|-------------|------------------|
+| Windows | Licensed Microsoft Project 2010 or later desktop with COM automation on the same host | Candidate only; native write stays unavailable until a recorded create/reopen/compare/recalculate desktop round trip passes for this build |
+| Linux | No supported Microsoft Project desktop integration or verified licensed local writer | Native `.mpp` write unavailable; use Project XML export. A read-only MPP parser cannot establish write support |
+| macOS | No supported Microsoft Project desktop integration or verified licensed local writer | Native `.mpp` write unavailable; use Project XML export. A read-only MPP parser cannot establish write support |
+
+A writer is advertised only after a recorded round trip proves that Microsoft
+Project opens the generated file without repair or manual conversion, compares
+tasks by unique ID (including renamed tasks, changed duration, signed lag,
+hierarchy, shifts, resource assignments, actuals, baselines and custom field
+values), recalculates with matching options to the same driving path and
+finish, reopens in General Bots, and an independent reader confirms a native
+OLE/CFB container rather than XML or a byte-for-byte copy of the source.
+
 ---
 
 ## Features

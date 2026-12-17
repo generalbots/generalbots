@@ -141,6 +141,9 @@ project-import-choose-xml = XML 선택
 project-import-mpp-action = Microsoft Project (.mpp)
 project-import-mpp-help = Microsoft Project 2010 이상은 직접 열 수 있습니다. 이전 버전은 파일 > 다른 이름으로 저장 > XML을 사용하세요.
 project-export-mpp-unavailable = 이 빌드에서는 Microsoft Project(.mpp) 네이티브 저장을 사용할 수 없습니다. 대신 프로젝트를 XML(.xml)로 내보내세요. 아무것도 덮어쓰지 않았습니다.
+project-export-mpp-action = Microsoft Project 사본(.mpp) 저장
+project-export-save-copy-anyway = 그래도 사본 저장
+project-export-overwrite-refused = 네이티브 Microsoft Project 저장 충실도를 확인할 수 없어 덮어쓰기 요청이 거부되었습니다. 원본 파일은 변경되지 않았습니다. 사본을 저장하거나 프로젝트를 XML로 내보내세요.
 project-export-xml-action = 프로젝트 XML로 내보내기
 project-export-unsupported-fields = {count}개 필드를 완전한 충실도로 저장할 수 없습니다: {fields}. 사본을 저장하거나 프로젝트를 XML로 내보내세요.
 project-import-mpp-version-unsupported = 이 파일은 {version}입니다. Microsoft Project 2010 이상만 직접 읽을 수 있습니다. Microsoft Project에서 파일 > 다른 이름으로 저장 > XML을 선택하세요. 프로젝트가 생성되지 않았습니다.
@@ -1463,6 +1466,8 @@ plugins-find-empty = 이 검색과 일치하는 설치된 플러그인 또는 �
 o365-empty-folder-title = 폴더가 비어 있습니다
 editor-save-verify-failed = 최신 파일 버전을 확인할 수 없습니다. 변경 사항이 기록되지 않았습니다.
 editor-save-ahead = 저장했습니다. 최신 편집 내용은 아직 저장되지 않았습니다.
+editor-save-project-changed = 저장 중 활성 프로젝트가 변경되었습니다. 초안이 보관되었습니다.
+editor-save-buffer-invalid = 이 파일은 더 이상 저장용으로 열려 있지 않습니다. 초안이 보관되었습니다.
 vibe-deploy-start-failed = 배포 시작 실패:
 vibe-deploy-error = 배포 오류:
 vibe-db-no-table = 선택된 테이블 없음
@@ -1560,9 +1565,9 @@ editor-draft-restored = Draft restored
 editor-draft-server-changed = The server file changed
 editor-draft-unavailable = Draft unavailable
 
-project-load-conflict = { $resource } on { $date }: capacity { $capacity }, allocated { $allocated }, excess { $excess }. Contributing tasks: { $tasks }.
-project-load-incomplete = Resource load is incomplete. Decisions that require complete data are disabled.
-project-load-last-good = Last complete view: { $date }
+project-load-conflict = { $resource } · { $date }: 용량 { $capacity }, 할당 { $allocated }, 초과 { $excess }. 기여 작업: { $tasks }.
+project-load-incomplete = 리소스 부하가 불완전합니다. 완전한 데이터가 필요한 결정은 비활성화되었습니다.
+project-load-last-good = 마지막 완전한 보기: { $date }
 project-import-unsaved = The import was not durably saved. The current plan is unchanged.
 
 # #4278 / #4279 / #4281 — baselines, actuals, earned value and engineering views

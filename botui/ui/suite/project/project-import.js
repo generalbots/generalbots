@@ -12,16 +12,28 @@ function projectAlert(message, title) {
 async function removeDependency(taskId, predecessorId) {
     if (typeof projectIsLoaded === 'function' && !projectIsLoaded()) return;
     try {
+        const body = typeof projectMutationBody === 'function'
+            ? projectMutationBody({ predecessor_id: predecessorId })
+            : { predecessor_id: predecessorId };
         const resp = await fetch(`/api/tasks/${taskId}/dependencies/remove`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ predecessor_id: predecessorId })
+            body: JSON.stringify(body)
         });
         if (resp.ok) {
             await loadProjectData(currentProjectId);
             showTaskDetail(taskId);
         } else {
-            projectAlert(projectT('project-dependency-remove-failed', 'Failed to remove dependency'));
+            let data = null;
+            if (typeof resp.text === 'function') {
+                try { const text = await resp.text(); data = text ? JSON.parse(text) : null; } catch (e) { data = null; }
+            }
+            const conflict = typeof projectIsConflict === 'function'
+                ? projectIsConflict(resp.status, data)
+                : resp.status === 409;
+            projectAlert(conflict && typeof projectConflictMessage === 'function'
+                ? projectConflictMessage(data)
+                : projectT('project-dependency-remove-failed', 'Failed to remove dependency'));
         }
     } catch (e) {
         projectAlert(projectT('project-error', 'Error: ' + e.message, { error: e.message }));
@@ -110,15 +122,30 @@ async function updateTaskProgress(taskId, pct) {
         null
     );
     try {
+        const body = typeof projectMutationBody === 'function'
+            ? projectMutationBody({ percent_complete: requested })
+            : { percent_complete: requested };
         const resp = await fetch(`/api/tasks/${taskId}/progress`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ percent_complete: requested })
+            body: JSON.stringify(body)
         });
         // A newer edit for this task owns the UI now; a late failure from an
         // older write must not undo the newer acknowledgement.
         if (taskProgressEditSeq[String(taskId)] !== seq) return;
-        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        if (!resp.ok) {
+            let data = null;
+            if (typeof resp.text === 'function') {
+                try { const text = await resp.text(); data = text ? JSON.parse(text) : null; } catch (e) { data = null; }
+            }
+            const conflict = typeof projectIsConflict === 'function'
+                ? projectIsConflict(resp.status, data)
+                : resp.status === 409;
+            if (conflict && typeof projectConflictMessage === 'function') {
+                throw new Error(projectConflictMessage(data));
+            }
+            throw new Error('HTTP ' + resp.status);
+        }
         commitTaskProgress(taskId, requested);
         setTaskProgressSlider(taskId, requested);
         setTaskProgressFeedback(
@@ -340,96 +367,68 @@ async function handleImportFile(input) {
         return;
     }
 
-    const form = new FormData();
-    form.append('file', file);
     const idempotencyKey = projectImportIdempotencyKey(file);
-
-    try {
-        const resp = await fetch('/api/projects/import', {
-            method: 'POST',
-            headers: { 'Idempotency-Key': idempotencyKey },
-            body: form
-        });
-        if (resp.ok) {
-            const result = await resp.json();
-            // Only acknowledge after the server reports the durable commit.
-            if (result && result.durable === false) {
-                throw new Error(projectT('project-import-unsaved', 'The import was not durably saved. The current plan is unchanged.'));
-            }
-            input.value = '';
-            hideProjectImportNotice();
-            if (result.warnings && result.warnings.length) {
-                projectAlert(projectImportWarningText(result), projectT('project-import-warnings-title', 'Import warnings'));
-            }
-            loadProjectList();
-            if (result.project && result.project.id) {
-                selectProject(result.project.id);
-            }
-        } else {
-            const err = await resp.json().catch(() => ({}));
-            if (projectImportLooksUnsupportedMpp(err.error)) {
-                input.value = '';
-                showUnsupportedMppImportNotice(err.error);
-            } else {
-                const retry = function () {
-                    hideProjectImportNotice();
-                    const form2 = new FormData();
-                    form2.append('file', file);
-                    fetch('/api/projects/import', {
-                        method: 'POST',
-                        headers: { 'Idempotency-Key': idempotencyKey },
-                        body: form2
-                    }).then(function (retryResp) {
-                        if (!retryResp.ok) throw new Error('HTTP ' + retryResp.status);
-                        return retryResp.json();
-                    }).then(function (retryResult) {
-                        if (retryResult && retryResult.durable === false) {
-                            throw new Error(projectT('project-import-unsaved', 'The import was not durably saved. The current plan is unchanged.'));
-                        }
-                        hideProjectImportNotice();
-                        if (retryResult.project && retryResult.project.id) selectProject(retryResult.project.id);
-                    }).catch(function (retryError) {
-                        showProjectImportNotice(
-                            projectT('project-import-unsaved', 'The import was not durably saved. The current plan is unchanged.') +
-                            ' ' + (retryError && retryError.message ? retryError.message : ''),
-                            [{
-                                label: projectT('action-retry', 'Retry'),
-                                action: 'retry',
-                                onClick: retry
-                            }, {
-                                label: projectT('action-cancel', 'Cancel'),
-                                action: 'cancel',
-                                onClick: hideProjectImportNotice
-                            }]
-                        );
-                    });
-                };
-                showProjectImportNotice(
-                    projectT('project-import-failed', 'Import failed: {error}', { error: err.error || resp.status }) +
-                        ' ' + projectT('project-import-unsaved', 'The import was not durably saved. The current plan is unchanged.'),
-                    [{
-                        label: projectT('action-retry', 'Retry'),
-                        action: 'retry',
-                        onClick: retry
-                    }, {
-                        label: projectT('action-cancel', 'Cancel'),
-                        action: 'cancel',
-                        onClick: hideProjectImportNotice
-                    }]
-                );
-            }
-        }
-    } catch (e) {
+    const unsavedText = projectT('project-import-unsaved',
+        'The import was not durably saved. The current plan is unchanged.');
+    const retryNotice = function (message) {
+        const retry = function () { submit(); };
         showProjectImportNotice(
-            projectT('project-error', 'Error: {error}', { error: e.message }) +
-                ' ' + projectT('project-import-unsaved', 'The import was not durably saved. The current plan is unchanged.'),
+            message + ' ' + unsavedText,
             [{
+                label: projectT('action-retry', 'Retry'),
+                action: 'retry',
+                onClick: retry
+            }, {
                 label: projectT('action-cancel', 'Cancel'),
                 action: 'cancel',
                 onClick: hideProjectImportNotice
             }]
         );
-    }
+    };
+    const submit = function () {
+        hideProjectImportNotice();
+        const form = new FormData();
+        form.append('file', file);
+        return fetch('/api/projects/import', {
+            method: 'POST',
+            headers: { 'Idempotency-Key': idempotencyKey },
+            body: form
+        }).then(function (resp) {
+            if (resp.ok) {
+                return resp.json().then(function (result) {
+                    // Only acknowledge after the server reports the durable commit.
+                    if (result && result.durable === false) {
+                        throw new Error(unsavedText);
+                    }
+                    input.value = '';
+                    hideProjectImportNotice();
+                    if (result.warnings && result.warnings.length) {
+                        projectAlert(projectImportWarningText(result), projectT('project-import-warnings-title', 'Import warnings'));
+                    }
+                    loadProjectList();
+                    if (result.project && result.project.id) {
+                        selectProject(result.project.id);
+                    }
+                });
+            }
+            return resp.json().catch(function () { return {}; }).then(function (err) {
+                if (projectImportLooksUnsupportedMpp(err.error)) {
+                    input.value = '';
+                    showUnsupportedMppImportNotice(err.error);
+                } else {
+                    retryNotice(projectT(
+                        'project-import-failed',
+                        'Import failed: {error}',
+                        { error: err.error || resp.status }
+                    ));
+                }
+            });
+        }).catch(function (e) {
+            const reason = e && e.message ? e.message : String(e);
+            retryNotice(projectT('project-error', 'Error: ' + reason, { error: reason }));
+        });
+    };
+    await submit();
 }
 
 function projectExportNotice() {
@@ -518,6 +517,28 @@ function projectExportCancelAction() {
     };
 }
 
+function projectExportSaveCopyAnywayAction() {
+    return {
+        label: projectT('project-export-save-copy-anyway', 'Save a copy anyway'),
+        action: 'save-copy',
+        onClick: function () {
+            hideProjectExportNotice();
+            downloadProjectExport('mpp', true);
+        }
+    };
+}
+
+function projectExportTaskLabel(taskId, field) {
+    const tasks = (typeof currentTasks !== 'undefined' && currentTasks) || [];
+    for (let i = 0; i < tasks.length; i += 1) {
+        if (String(tasks[i].id) === String(taskId)) {
+            const name = tasks[i].name || tasks[i].wbs || String(taskId);
+            return String(field || 'field') + ' · ' + String(name);
+        }
+    }
+    return String(field || 'field') + ' · ' + String(taskId);
+}
+
 function projectExportFieldLinks(preflight) {
     const out = [];
     const fields = (preflight && Array.isArray(preflight.unsupported_fields)) ? preflight.unsupported_fields : [];
@@ -527,7 +548,7 @@ function projectExportFieldLinks(preflight) {
         ids.forEach(function (id, index) {
             out.push({
                 href: links[index] || ('#task-' + id),
-                label: String(field.field || 'field') + ' · ' + String(id),
+                label: projectExportTaskLabel(id, field.field),
                 task_id: id
             });
         });
@@ -559,9 +580,32 @@ async function projectExportPreflight() {
     return resp.json();
 }
 
+/* The native .mpp save entry only appears when the server advertises a verified
+ * writer for this build. An unavailable writer is never advertised as a button. */
+async function refreshProjectExportMppAction() {
+    const button = document.getElementById('project-export-mpp-menu-btn');
+    if (!button) return;
+    if (!currentProjectId) {
+        button.hidden = true;
+        button.disabled = true;
+        return;
+    }
+    try {
+        const caps = await projectExportCapabilities();
+        const mpp = caps && caps.export && caps.export.mpp;
+        const verified = !!(mpp && mpp.write === true && mpp.write_verified === true);
+        button.hidden = !verified;
+        button.disabled = !verified;
+    } catch (e) {
+        button.hidden = true;
+        button.disabled = true;
+    }
+}
+
 async function downloadProjectExport(fmt, acknowledgeLoss) {
     const suffix = acknowledgeLoss ? '&acknowledge_loss=true' : '';
-    const resp = await fetch(`/api/projects/${currentProjectId}/export?format=${encodeURIComponent(fmt)}${suffix}`);
+    const saveMode = fmt === 'mpp' ? '&save_mode=copy' : '';
+    const resp = await fetch(`/api/projects/${currentProjectId}/export?format=${encodeURIComponent(fmt)}${saveMode}${suffix}`);
     if (!resp.ok) {
         let detail = null;
         try { detail = await resp.json(); } catch (e) { detail = null; }
@@ -590,14 +634,25 @@ async function downloadProjectExport(fmt, acknowledgeLoss) {
             );
             return;
         }
-        if (detail && detail.error === 'unsupported_format') {
+        if (detail && detail.error === 'destructive_overwrite_refused') {
+            showProjectExportNotice(
+                projectT(
+                    'project-export-overwrite-refused',
+                    'Destructive overwrite was refused because native Microsoft Project save fidelity could not be established. The original file was left untouched; save a copy or export Project XML instead.'
+                ),
+                [projectExportXmlAction(), projectExportCancelAction()],
+                'error',
+                projectExportFieldLinks(detail.preflight)
+            );
+        } else if (detail && detail.error === 'unsupported_format') {
             showProjectExportNotice(
                 detail.message || projectT(
                     'project-export-mpp-unavailable',
                     'Native Microsoft Project (.mpp) save is not available in this build. Export Project XML (.xml) instead; nothing was overwritten.'
                 ),
                 [projectExportXmlAction(), projectExportCancelAction()],
-                'error'
+                'error',
+                projectExportFieldLinks(detail.preflight)
             );
         } else {
             const reason = (detail && (detail.message || detail.error)) || resp.status;
@@ -628,7 +683,7 @@ async function exportProject(format) {
         if (fmt === 'mpp') {
             const caps = await projectExportCapabilities();
             const mppCap = caps && caps.export && caps.export.mpp;
-            if (!mppCap || mppCap.write !== true) {
+            if (!mppCap || mppCap.write !== true || mppCap.write_verified !== true) {
                 let preflight = null;
                 try { preflight = await projectExportPreflight(); } catch (e) { preflight = null; }
                 let message = projectT(
@@ -649,12 +704,23 @@ async function exportProject(format) {
                 return;
             }
             const preflight = await projectExportPreflight();
-            if (!preflight || preflight.destructive_overwrite_allowed !== true || preflight.affected_total > 0) {
+            if (preflight && preflight.affected_total > 0) {
                 showProjectExportNotice(
                     projectExportUnsupportedFieldText(preflight),
-                    [projectExportXmlAction(), projectExportCancelAction()],
+                    [projectExportSaveCopyAnywayAction(), projectExportXmlAction(), projectExportCancelAction()],
                     'warning',
                     projectExportFieldLinks(preflight)
+                );
+                return;
+            }
+            if (!preflight || preflight.native_write_available !== true) {
+                showProjectExportNotice(
+                    projectT(
+                        'project-export-overwrite-refused',
+                        'Destructive overwrite was refused because native Microsoft Project save fidelity could not be established. The original file was left untouched; save a copy or export Project XML instead.'
+                    ),
+                    [projectExportXmlAction(), projectExportCancelAction()],
+                    'error'
                 );
                 return;
             }
@@ -831,13 +897,23 @@ async function createTask() {
         const resp = await fetch(`/api/projects/${currentProjectId}/tasks`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
+            body: JSON.stringify(typeof projectMutationBody === 'function'
+                ? projectMutationBody(payload) : payload)
         });
         if (resp.ok) {
             closeNewTaskForm();
             loadProjectData(currentProjectId);
         } else {
-            projectAlert(projectT('project-create-task-failed', 'Failed to create task'));
+            let data = null;
+            if (typeof resp.text === 'function') {
+                try { const text = await resp.text(); data = text ? JSON.parse(text) : null; } catch (e) { data = null; }
+            }
+            const conflict = typeof projectIsConflict === 'function'
+                ? projectIsConflict(resp.status, data)
+                : resp.status === 409;
+            projectAlert(conflict && typeof projectConflictMessage === 'function'
+                ? projectConflictMessage(data)
+                : projectT('project-create-task-failed', 'Failed to create task'));
         }
     } catch (e) {
         projectAlert(projectT('project-error', 'Error: ' + e.message, { error: e.message }));

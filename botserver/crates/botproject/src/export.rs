@@ -6,10 +6,13 @@ use std::collections::HashMap;
 use chrono::NaiveDate;
 use uuid::Uuid;
 
+use crate::resource_units::*;
 use crate::types::*;
 
 pub mod mpp;
+pub mod mpp_host;
 pub use mpp::*;
+pub use mpp_host::*;
 
 /// Map a task dependency type to the MS Project `PredecessorLink` `Type`
 /// integer. See the reverse mapping in [`crate::import`]: 0=FF, 1=FS, 2=SF,
@@ -282,7 +285,19 @@ pub fn export_ms_project_xml(
                         "<ResourceName>{}</ResourceName>\n",
                         escape_xml(&assignment.resource_name)
                     ));
-                    out.push_str(&format!("<Units>{}</Units>\n", assignment.units));
+                    let baseline_resource_type = resources
+                        .iter()
+                        .find(|resource| resource.id == assignment.resource_id)
+                        .map(|resource| resource.resource_type)
+                        .unwrap_or(ResourceType::Work);
+                    out.push_str(&format!(
+                        "<Units>{}</Units>\n",
+                        format_xml_ratio(baseline_assignment_xml_units(
+                            assignment.units,
+                            baseline_resource_type,
+                            &project.settings,
+                        ))
+                    ));
                     out.push_str(&format!(
                         "<Work>{}</Work>\n",
                         ms_hours(assignment.work_hours)
@@ -554,7 +569,10 @@ pub fn export_ms_project_xml(
         if let Some(email) = &resource.email {
             out.push_str(&format!("<EmailAddress>{}</EmailAddress>\n", escape_xml(email)));
         }
-        out.push_str(&format!("<MaxUnits>{}</MaxUnits>\n", resource.max_units));
+        out.push_str(&format!(
+            "<MaxUnits>{}</MaxUnits>\n",
+            format_xml_ratio(resource_xml_max_units(resource, &project.settings))
+        ));
         if let Some(rate) = resource.standard_rate {
             out.push_str(&format!("<StandardRate>{}</StandardRate>\n", rate));
         }
@@ -577,8 +595,27 @@ pub fn export_ms_project_xml(
             "<ResourceUID>{}</ResourceUID>\n",
             resource_uid.get(&assignment.resource_id).copied().unwrap_or(0)
         ));
-        out.push_str(&format!("<Units>{}</Units>\n", assignment.units));
-        out.push_str(&format!("<Work>{}</Work>\n", ms_hours(assignment.work_hours)));
+        let assignment_resource_type = resources
+            .iter()
+            .find(|resource| resource.id == assignment.resource_id)
+            .map(|resource| resource.resource_type)
+            .unwrap_or(ResourceType::Work);
+        if assignment.meta.units_present != Some(false) {
+            out.push_str(&format!(
+                "<Units>{}</Units>\n",
+                format_xml_ratio(assignment_xml_units(
+                    assignment,
+                    assignment_resource_type,
+                    &project.settings,
+                ))
+            ));
+        }
+        if assignment.meta.work_present != Some(false) || assignment.work_hours > 0.0 {
+            out.push_str(&format!(
+                "<Work>{}</Work>\n",
+                ms_hours(assignment.work_hours)
+            ));
+        }
         out.push_str(&format!(
             "<Start>{}</Start>\n",
             ms_datetime(timestamp_or_midnight(

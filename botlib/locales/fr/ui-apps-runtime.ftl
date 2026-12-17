@@ -142,6 +142,9 @@ project-import-choose-xml = Choisir XML
 project-import-mpp-action = Microsoft Project (.mpp)
 project-import-mpp-help = Microsoft Project 2010 et versions ultérieures s'ouvrent directement. Versions antérieures : Fichier > Enregistrer sous > XML.
 project-export-mpp-unavailable = L'enregistrement natif Microsoft Project (.mpp) n'est pas disponible dans cette version. Exportez plutôt le projet en XML (.xml) ; rien n'a été écrasé.
+project-export-mpp-action = Enregistrer une copie Microsoft Project (.mpp)
+project-export-save-copy-anyway = Enregistrer une copie quand même
+project-export-overwrite-refused = L'écrasement destructif a été refusé car la fidélité de l'enregistrement natif Microsoft Project n'a pas pu être établie. Le fichier d'origine est resté intact ; enregistrez une copie ou exportez le projet en XML.
 project-export-xml-action = Exporter le projet XML
 project-export-unsupported-fields = {count} champ(s) ne peuvent pas être enregistrés avec une fidélité complète : {fields}. Enregistrez une copie ou exportez le projet en XML.
 # #4088 — simulation de surcharge des ressources
@@ -1290,6 +1293,8 @@ plugins-find-empty = Aucun plugin ou commande installé ne correspond à cette r
 o365-empty-folder-title = Le dossier est vide
 editor-save-verify-failed = Impossible de vérifier la dernière version du fichier. Aucune modification n'a été écrite.
 editor-save-ahead = Enregistré. Des modifications plus récentes restent non enregistrées.
+editor-save-project-changed = Le projet actif a changé pendant l’enregistrement. Votre brouillon est conservé.
+editor-save-buffer-invalid = Ce fichier n’est plus ouvert pour l’enregistrement. Votre brouillon est conservé.
 vibe-deploy-start-failed = Le démarrage du déploiement a échoué pour
 vibe-deploy-error = Erreur de déploiement pour
 vibe-db-no-table = aucune table sélectionnée
@@ -1387,9 +1392,9 @@ editor-draft-restored = Draft restored
 editor-draft-server-changed = The server file changed
 editor-draft-unavailable = Draft unavailable
 
-project-load-conflict = { $resource } on { $date }: capacity { $capacity }, allocated { $allocated }, excess { $excess }. Contributing tasks: { $tasks }.
-project-load-incomplete = Resource load is incomplete. Decisions that require complete data are disabled.
-project-load-last-good = Last complete view: { $date }
+project-load-conflict = { $resource } le { $date } : capacité { $capacity }, alloué { $allocated }, dépassement { $excess }. Tâches contributrices : { $tasks }.
+project-load-incomplete = La charge des ressources est incomplète. Les décisions nécessitant des données complètes sont désactivées.
+project-load-last-good = Dernière vue complète : { $date }
 project-import-unsaved = The import was not durably saved. The current plan is unchanged.
 
 # #4278 / #4279 / #4281 — baselines, actuals, earned value and engineering views

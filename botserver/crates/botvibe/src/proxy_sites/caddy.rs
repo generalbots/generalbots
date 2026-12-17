@@ -15,8 +15,9 @@ pub(crate) const PROXY_SITES_ROOT: &str = "/opt/gbo/data/websites";
 pub(crate) const PROXY_CADDY_CONFIG: &str = "/opt/gbo/conf/Caddyfile";
 
 /// Enterprise limits — a publish must never be able to fill the proxy disk
-/// or wedge the command guard with thousands of tiny files.
-pub(crate) const MAX_TOTAL_BYTES: usize = 50 * 1024 * 1024; // 50 MiB per site
+/// or wedge the command guard with thousands of tiny files. The static-site
+/// budget is shared with materialization and staging (#4517).
+pub(crate) const MAX_TOTAL_BYTES: usize = crate::publish::STATIC_SITE_MAX_BYTES as usize;
 
 /// Names a project can never take: proxy/infra hostnames and Caddyfile
 /// artifact names. These either collide with infra or with the managed
@@ -148,59 +149,6 @@ pub(crate) fn check_python_runtime() -> Result<(), String> {
     Ok(())
 }
 
-/// Enterprise payload caps: enforce size/file limits BEFORE transferring so
-/// a runaway agent can never fill the proxy disk.
-pub(crate) fn check_payload_limits(files: &[serde_json::Value]) -> Result<(), String> {
-    if files.len() > MAX_FILES {
-        return Err(format!(
-            "payload has {} files; the limit is {MAX_FILES} — trim the workspace or publish to a VM",
-            files.len()
-        ));
-    }
-    let mut total: usize = 0;
-    for f in files {
-        let content = payload_bytes(f)?;
-        if content.len() > MAX_SINGLE_FILE_BYTES {
-            return Err(format!(
-                "file '{}' is {} bytes; the per-file limit is {MAX_SINGLE_FILE_BYTES}",
-                f["path"].as_str().unwrap_or(""),
-                content.len()
-            ));
-        }
-        total = total.saturating_add(content.len());
-    }
-    if total > MAX_TOTAL_BYTES {
-        return Err(format!(
-            "payload is {total} bytes; the per-site limit is {MAX_TOTAL_BYTES} — publish to a VM instead"
-        ));
-    }
-    Ok(())
-}
-
-/// Serveability precheck: a static site without index.html can only 404 at
-/// `/`; a python site without app.py has no entrypoint. Refuse early with
-/// actionable errors.
-pub(crate) fn check_serveability(files: &[serde_json::Value], python: bool) -> Result<(), String> {
-    let names: HashSet<String> = files
-        .iter()
-        .filter_map(|f| f["path"].as_str().map(String::from))
-        .collect();
-    if python {
-        if !names.contains("app.py") {
-            return Err(
-                "python publish requires an app.py at the workspace root (the proxy runs it directly)"
-                    .to_string(),
-            );
-        }
-    } else if !names.contains("index.html") {
-        return Err(
-            "static publish requires an index.html at the workspace root (the proxy serves it at /)"
-                .to_string(),
-        );
-    }
-    Ok(())
-}
-
 /// Sentinel base for lexical validation of tar member paths. Nothing is read
 /// from this path — it only gives `PathGuard` a stable root to normalise
 /// against.
@@ -240,13 +188,12 @@ pub(crate) fn payload_relative_path(rel: &str) -> Option<PathBuf> {
 pub(crate) fn stage_payload(
     project: &crate::projects::Project,
     site_dir: &str,
-    deploy_rev: Option<&str>,
+    files: &[crate::publish::PayloadFile],
 ) -> Result<(), String> {
-    let files = crate::deploy_source::materialize_files(project, deploy_rev)?;
     if files.is_empty() {
         return Err("workspace is empty — nothing to publish".to_string());
     }
-    check_payload_limits(&files)?;
+    check_payload_limits(files)?;
 
     let tmp = std::env::temp_dir().join(format!(
         "vibe-site-{}-{}.tar",
@@ -257,18 +204,17 @@ pub(crate) fn stage_payload(
         use tar::Builder;
         let fh = std::fs::File::create(&tmp).map_err(|e| format!("create staging tar: {e}"))?;
         let mut builder = Builder::new(fh);
-        for f in &files {
-            let rel = f["path"].as_str().unwrap_or("");
-            let Some(rel_path) = payload_relative_path(rel) else {
+        for f in files {
+            let Some(rel_path) = payload_relative_path(&f.path) else {
                 continue;
             };
-            let content = payload_bytes(f)?;
+            let content = f.content.as_slice();
             let mut header = tar::Header::new_gnu();
             header.set_size(content.len() as u64);
             header.set_mode(0o644);
             header.set_cksum();
             builder
-                .append_data(&mut header, rel_path.as_path(), content.as_slice())
+                .append_data(&mut header, rel_path.as_path(), content)
                 .map_err(|e| format!("tar append {}: {e}", rel_path.display()))?;
         }
         builder.finish().map_err(|e| format!("tar finish: {e}"))?;
@@ -332,6 +278,9 @@ pub(crate) fn stage_payload(
         ],
         60,
     )?;
+    // #4519 — ACME/security metadata in `.well-known/` belongs to the host,
+    // not the release payload: carry the live copy into every new release.
+    preserve_well_known(site_dir, &new_dir)?;
     if let Err(e) = proxy_exec(&["rm".to_string(), "-f".to_string(), proxy_tmp.clone()], 20) {
         log::warn!("Vibe caddy deploy: remove staged archive failed: {e}");
     }

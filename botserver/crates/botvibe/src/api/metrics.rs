@@ -81,7 +81,10 @@ pub(crate) async fn create_run(
                 // then publishes it into internal Git, so the same wiring runs
                 // on a run that auto-creates it.
                 "github" | "import" => {
-                    if let Err(e) = crate::git_mode::ensure_github_clone(&p).await {
+                    if let Err(e) =
+                        crate::projects_api::checkout::run_source_checkout(&api.project_registry, &p)
+                            .await
+                    {
                         error!(
                             "Vibe: {}-mode wiring for project {pid} failed: {e}",
                             p.source_control
@@ -399,6 +402,8 @@ pub(crate) async fn create_run(
                         source_control: None,
                         status: Some(status.to_string()),
                         payload: None,
+                        publish_root: None,
+                        site_config: None,
                         limits: None,
                     };
                     if let Err(e) = api_clone.project_registry.update(pid, &update) {

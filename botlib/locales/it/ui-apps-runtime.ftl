@@ -350,6 +350,9 @@ project-import-choose-xml = Scegli XML
 project-import-mpp-action = Microsoft Project (.mpp)
 project-import-mpp-help = Microsoft Project 2010 e versioni successive possono essere aperti direttamente. Versioni precedenti: File > Salva con nome > XML.
 project-export-mpp-unavailable = Il salvataggio nativo in Microsoft Project (.mpp) non è disponibile in questa build. Esporta il progetto come XML (.xml); nulla è stato sovrascritto.
+project-export-mpp-action = Salva copia Microsoft Project (.mpp)
+project-export-save-copy-anyway = Salva comunque una copia
+project-export-overwrite-refused = La sovrascrittura distruttiva è stata rifiutata perché non è stato possibile stabilire la fedeltà del salvataggio nativo di Microsoft Project. Il file originale è rimasto intatto; salva una copia o esporta il progetto come XML.
 project-export-xml-action = Esporta progetto XML
 project-export-unsupported-fields = {count} campo/i non possono essere salvati con piena fedeltà: {fields}. Salva una copia o esporta il progetto come XML.
 project-import-mpp-version-unsupported = Questo file è {version}. Solo Microsoft Project 2010 e versioni successive possono essere letti direttamente. In Microsoft Project scegli File > Salva con nome > XML. Nessun progetto è stato creato.
@@ -1486,6 +1489,8 @@ plugins-find-empty = Nessun plugin o comando installato corrisponde alla ricerca
 o365-empty-folder-title = La cartella è vuota
 editor-save-verify-failed = Impossibile verificare l'ultima versione del file. Nessuna modifica è stata scritta.
 editor-save-ahead = Salvato. Le modifiche più recenti restano non salvate.
+editor-save-project-changed = Il progetto attivo è cambiato durante il salvataggio. La bozza è conservata.
+editor-save-buffer-invalid = Questo file non è più aperto per il salvataggio. La bozza è conservata.
 vibe-deploy-start-failed = Avvio del deployment non riuscito per
 vibe-deploy-error = Errore di deployment per
 vibe-db-no-table = nessuna tabella selezionata
@@ -1583,9 +1588,9 @@ editor-draft-restored = Draft restored
 editor-draft-server-changed = The server file changed
 editor-draft-unavailable = Draft unavailable
 
-project-load-conflict = { $resource } on { $date }: capacity { $capacity }, allocated { $allocated }, excess { $excess }. Contributing tasks: { $tasks }.
-project-load-incomplete = Resource load is incomplete. Decisions that require complete data are disabled.
-project-load-last-good = Last complete view: { $date }
+project-load-conflict = { $resource } il { $date }: capacità { $capacity }, allocato { $allocated }, eccesso { $excess }. Attività contribuenti: { $tasks }.
+project-load-incomplete = Il carico delle risorse è incompleto. Le decisioni che richiedono dati completi sono disabilitate.
+project-load-last-good = Ultima vista completa: { $date }
 project-import-unsaved = The import was not durably saved. The current plan is unchanged.
 
 # #4278 / #4279 / #4281 — baselines, actuals, earned value and engineering views

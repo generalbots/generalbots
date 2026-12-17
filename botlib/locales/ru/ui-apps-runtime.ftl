@@ -350,6 +350,9 @@ project-import-choose-xml = Выбрать XML
 project-import-mpp-action = Microsoft Project (.mpp)
 project-import-mpp-help = Microsoft Project 2010 и новее открываются напрямую. Более старые версии: Файл > Сохранить как > XML.
 project-export-mpp-unavailable = Нативное сохранение Microsoft Project (.mpp) недоступно в этой сборке. Экспортируйте проект как XML (.xml); ничего не было перезаписано.
+project-export-mpp-action = Сохранить копию Microsoft Project (.mpp)
+project-export-save-copy-anyway = Всё равно сохранить копию
+project-export-overwrite-refused = Деструктивная перезапись отклонена: не удалось подтвердить точность нативного сохранения Microsoft Project. Исходный файл не изменён; сохраните копию или экспортируйте проект как XML.
 project-export-xml-action = Экспортировать проект XML
 project-export-unsupported-fields = {count} поле(й) невозможно сохранить с полной точностью: {fields}. Сохраните копию или экспортируйте проект как XML.
 project-import-mpp-version-unsupported = Этот файл — {version}. Напрямую читаются только Microsoft Project 2010 и новее. В Microsoft Project выберите Файл > Сохранить как > XML. Проект не создан.
@@ -1486,6 +1489,8 @@ plugins-find-empty = Ни один установленный плагин ил�
 o365-empty-folder-title = Папка пуста
 editor-save-verify-failed = Не удалось проверить последнюю версию файла. Изменения не записаны.
 editor-save-ahead = Сохранено. Более новые правки не сохранены.
+editor-save-project-changed = Активный проект изменился во время сохранения. Ваш черновик сохранён.
+editor-save-buffer-invalid = Этот файл больше не открыт для сохранения. Ваш черновик сохранён.
 vibe-deploy-start-failed = Не удалось начать развёртывание:
 vibe-deploy-error = Ошибка развёртывания:
 vibe-db-no-table = таблица не выбрана
@@ -1583,9 +1588,9 @@ editor-draft-restored = Draft restored
 editor-draft-server-changed = The server file changed
 editor-draft-unavailable = Draft unavailable
 
-project-load-conflict = { $resource } on { $date }: capacity { $capacity }, allocated { $allocated }, excess { $excess }. Contributing tasks: { $tasks }.
-project-load-incomplete = Resource load is incomplete. Decisions that require complete data are disabled.
-project-load-last-good = Last complete view: { $date }
+project-load-conflict = { $resource } { $date }: ёмкость { $capacity }, назначено { $allocated }, превышение { $excess }. Влияющие задачи: { $tasks }.
+project-load-incomplete = Нагрузка ресурсов неполна. Решения, требующие полных данных, отключены.
+project-load-last-good = Последнее полное представление: { $date }
 project-import-unsaved = The import was not durably saved. The current plan is unchanged.
 
 # #4278 / #4279 / #4281 — baselines, actuals, earned value and engineering views
