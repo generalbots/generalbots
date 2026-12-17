@@ -13,7 +13,7 @@ pub struct ComposeFields {
 struct View {
     id: String,
     subject: String,
-    body: String,
+    pub(super) body: String,
     sender_name: String,
     from: String,
     in_reply_to: String,
