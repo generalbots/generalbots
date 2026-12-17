@@ -41,6 +41,11 @@ pub(crate) const ROUTES: &[ApiEndpoint] = &[
     },
     ApiEndpoint {
         method: "GET",
+        path: "/api/project-tasks/:task_id",
+        summary: "registered in crates/botproject/src/lib.rs",
+    },
+    ApiEndpoint {
+        method: "GET",
         path: "/api/projects/:project_id/timeline",
         summary: "registered in crates/botproject/src/lib.rs",
     },

@@ -9,7 +9,7 @@
   // #4049 — one monotonic sequence owns the whole read, so a response that is
   // no longer the newest selection cannot touch state, surfaces or messages.
   let objectiveLoads = 0;
-
+  let hydrateSeq = 0;
   async function loadObjectives() {
     const sequence = ++objectiveLoads;
     try {
@@ -39,10 +39,10 @@
       console.error("Failed to load objectives:", e);
     }
   }
-
   // The newest payload alone writes state and resets a stale selection.
   function commitObjectives(rows) {
     state.objectives = rows;
+    state.objectivesLoaded = true;
     const selected = state.selectedObjective;
     const kept = selected && rows.filter(function (objective) {
       return objective && objective.id === selected.id;
@@ -56,21 +56,23 @@
     renderListTable();
     renderDashboardCards();
   }
-
   function resetSelection() {
+    hydrateSeq += 1;
     state.selectedObjective = null;
     const details = document.getElementById("objective-details");
     if (details) {
       details.innerHTML = `<p class="empty-message">${escapeHtml(t("goals-select-objective", "Select an objective first."))}</p>`;
     }
     if (typeof app.closeGoalsPanel === "function") app.closeGoalsPanel();
+    document.dispatchEvent(new CustomEvent("goals:selection-changed", { detail: { id: "", source: "reset" } }));
   }
-
   // A failed read says so in all three surfaces, with one retry.
   function renderObjectivesLoadFailed() {
     const text = t("goals-objectives-load-failed", "Objectives could not be loaded.");
     // A current failure owns every surface: no old row or detail stays behind.
     state.objectives = [];
+    state.objectivesLoaded = true;
+    document.dispatchEvent(new CustomEvent("goals:objectives-settled"));
     if (state.selectedObjective) resetSelection();
     const retry = '<button class="btn-secondary btn-sm" type="button" data-goals-load-retry>' +
       escapeHtml(t("action-retry", "Retry")) + "</button>";
@@ -83,7 +85,6 @@
     if (body) body.innerHTML = markup;
     if (typeof app.announce === "function") app.announce(text);
   }
-
   function progressPercent(objective) {
     const value = Number(objective && objective.progress);
     if (!Number.isFinite(value)) return 0;
@@ -91,7 +92,6 @@
     const percent = value <= 1 ? value * 100 : value;
     return Math.max(0, Math.min(100, Math.round(percent)));
   }
-
   function visibleObjectives() {
     const query = String(state.search || "").trim();
     if (!query) return state.objectives;
@@ -99,11 +99,9 @@
       return typeof app.matches === "function" ? app.matches(objective, query) : true;
     });
   }
-
   function renderObjectives() {
     const container = document.getElementById("objectives-list");
     if (!container) return;
-
     const objectives = visibleObjectives();
 
     if (objectives.length === 0) {
@@ -145,7 +143,6 @@
       })
       .join("");
   }
-
   // One card markup shared by the sidebar list and the dashboard grid, so a
   // status rendered in one is rendered in the other (#3227).
   function objectiveCardHtml(objective, index) {
@@ -184,7 +181,6 @@
       </div>
     `;
   }
-
   // #3227 — the dashboard grid used to receive the raw objectives JSON from an
   // `hx-get`; it now renders the same cards as the sidebar, from the same data.
   function renderDashboardCards() {
@@ -203,13 +199,11 @@
     }
     grid.innerHTML = objectives.map(objectiveCardHtml).join("");
   }
-
   // #3254 — the list view used to receive raw JSON from the API. It renders
   // here as a real table (role=table/row/cell) from the same objectives.
   function renderListTable() {
     const body = document.getElementById("objectives-table-body");
     if (!body) return;
-
     const objectives = visibleObjectives();
     if (objectives.length === 0) {
       // A table with no rows would be announced as an empty table.
@@ -247,32 +241,35 @@
       })
       .join("");
   }
-
-  function selectObjective(objectiveId) {
+  function selectObjective(objectiveId, options) {
     const objective = state.objectives.find((o) => o.id === objectiveId);
-    if (!objective) return;
-
+    if (!objective) return null;
     state.selectedObjective = objective;
     renderObjectives();
     renderObjectiveDetails(objective);
     openGoalsPanel();
+    document.dispatchEvent(new CustomEvent("goals:selection-changed", {
+      detail: { id: String(objectiveId), source: options && options.source ? options.source : "user" },
+    }));
     // The list payload carries no key results; load them for the panel and for
     // the `P` shortcut.
-    hydrateKeyResults(objective);
+    const hydration = hydrateKeyResults(objective);
     // #3219 — the shared Related panel mounts on the selected objective.
     document.dispatchEvent(new CustomEvent("goal:opened", {
       detail: { id: objectiveId },
     }));
+    return hydration;
   }
-
   async function hydrateKeyResults(objective) {
     if (!objective || !objective.id) return;
+    const sequence = ++hydrateSeq;
     try {
       const response = await fetch(
         `/api/goals/objectives/${encodeURIComponent(objective.id)}/key-results`,
       );
-      if (!response.ok) return;
+      if (sequence !== hydrateSeq || !response.ok) return;
       const rows = await response.json();
+      if (sequence !== hydrateSeq) return;
       objective.key_results = Array.isArray(rows) ? rows : (rows.key_results || []);
       if (!state.selectedObjective || state.selectedObjective.id !== objective.id) return;
       // #3227 — fetch the objective's runs first, then pair them with the key
@@ -281,16 +278,19 @@
         await app.loadRunsFor(objective.id);
       }
       // #4049 — another card may have been opened while the runs were read.
-      if (state.selectedObjective !== objective) return;
+      if (sequence !== hydrateSeq || state.selectedObjective !== objective) return;
       if (typeof app.bindForObjective === "function") app.bindForObjective(objective);
       const list = document.getElementById("key-results-list");
       if (list) list.innerHTML = renderKeyResults(objective.key_results);
       if (typeof app.paintAutopilot === "function") app.paintAutopilot();
+      document.dispatchEvent(new CustomEvent("goals:key-results-loaded", {
+        detail: { objectiveId: String(objective.id), keyResults: objective.key_results },
+      }));
     } catch (e) {
+      if (sequence !== hydrateSeq) return;
       console.error("Failed to load key results:", e);
     }
   }
-
   function renderObjectiveDetails(objective) {
     const container = document.getElementById("objective-details");
     if (!container) return;
@@ -363,7 +363,6 @@
       </div>
     `;
   }
-
   function renderKeyResults(keyResults) {
     if (!keyResults || keyResults.length === 0) {
       return `<p class="empty-message">${escapeHtml(t("goals-no-key-results", "No key results defined"))}</p>`;
@@ -371,7 +370,6 @@
     // #3227 — `hydrateKeyResults` binds the runs before this render and
     // `ingestRuns` rebinds on every poll; rendering never rebinds, so a paint
     // cannot wipe a state that is already known.
-
     return keyResults
       .map(
         (kr) => `
@@ -390,6 +388,9 @@
           <div class="progress-fill" style="width: ${((kr.current_value || 0) / (kr.target_value || 100)) * 100}%"></div>
         </div>
         <div class="kr-actions">
+          <button class="kr-commitment" type="button" data-commitment-open="${escapeHtml(kr.id)}" aria-label="${escapeHtml(t("goals-commitment-open", "Commitment"))}">
+            ${escapeHtml(t("goals-commitment-open", "Commitment"))}
+          </button>
           <button class="kr-check-in" type="button" onclick="checkIn('${escapeHtml(kr.id)}')" aria-label="${escapeHtml(t("goals-check-in-label", "Check in"))}">
             ${escapeHtml(t("goals-check-in-label", "Check in"))}
           </button>
@@ -407,7 +408,6 @@
       )
       .join("");
   }
-
   Object.assign(app, {
     loadObjectives,
     renderObjectives,
@@ -422,24 +422,20 @@
     renderObjectiveDetails,
     renderKeyResults,
   });
-
   // #3254 — the list view's row action opens the same panel as a card click.
   document.addEventListener("click", function (event) {
     const trigger = event.target.closest && event.target.closest("[data-goal-open]");
     if (trigger) selectObjective(trigger.getAttribute("data-goal-open"));
   });
-
   // #4049 — Retry re-reads with the filters on screen now, so period, level,
   // status and owner stay together as the same query the failed read used.
   document.addEventListener("click", function (event) {
     const retry = event.target.closest && event.target.closest("[data-goals-load-retry]");
     if (retry) { retry.disabled = true; loadObjectives(); }
   });
-
   function refreshSelected() {
     if (state.selectedObjective) hydrateKeyResults(state.selectedObjective);
   }
-
   // The fragments dispatch these on `document.body` (non-bubbling), so listen
   // on the body itself.
   if (document.body) {

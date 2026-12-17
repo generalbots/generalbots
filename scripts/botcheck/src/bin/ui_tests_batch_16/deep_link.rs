@@ -259,7 +259,15 @@ mod tests {
         );
         assert!(source.contains("app.selectObjective(objectiveId)"));
         assert!(source.contains("app.switchGoalsView(String(params.tab), { keepFilter: true })"));
-        assert!(source.contains("openKeyResult(String(params.kr_id), 20)"));
-        assert!(source.contains("if (params.kr_id) openKeyResult"));
+        assert!(!source.contains("setTimeout"), "no timer-driven reselection");
+        assert!(source.contains("lookupKeyResult(krId)"), "single kr_id resolves via authorized read");
+        assert!(
+            source.contains("if (tab === \"runs\")"),
+            "only an explicit Runs link opens Runs"
+        );
+        assert!(source.contains("goals-link-filtered"), "filtered target is explained");
+        assert!(source.contains("goals-link-archived"), "archived target is explained");
+        assert!(source.contains("goals-link-removed"), "removed target is explained");
+        assert!(source.contains("goals-link-inaccessible"), "inaccessible target is explained");
     }
 }

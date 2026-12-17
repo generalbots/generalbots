@@ -1696,6 +1696,7 @@ project-evc-select-measure = Select at least one performance measure.
 project-evc-published-title = Published measures
 project-evc-no-publications = No measures have been published to Goals yet.
 project-evc-missing-inputs = Missing inputs
+project-evc-work-intervals = Work intervals
 project-evc-published-measure = Measure
 project-evc-published-value = Value
 project-evc-published-unit = Unit

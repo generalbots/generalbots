@@ -693,6 +693,34 @@ function showNewTaskForm() {
                     <label>End Date</label>
                     <input type="date" id="new-task-end" class="form-input" />
                 </div>
+                <div class="form-group">
+                    <label>${projectT('project-col-mode', 'Task mode')}</label>
+                    <select id="new-task-mode" class="form-input">
+                        <option value="auto">${projectT('project-task-mode-auto', 'Auto scheduled')}</option>
+                        <option value="manual">${projectT('project-task-mode-manual', 'Manual')}</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>${projectT('project-task-constraint', 'Constraint')}</label>
+                    <select id="new-task-constraint" class="form-input">
+                        <option value="as_soon_as_possible">${projectT('project-constraint-asap', 'As soon as possible')}</option>
+                        <option value="as_late_as_possible">${projectT('project-constraint-alap', 'As late as possible')}</option>
+                        <option value="start_no_earlier_than">${projectT('project-constraint-snet', 'Start no earlier than')}</option>
+                        <option value="start_no_later_than">${projectT('project-constraint-snlt', 'Start no later than')}</option>
+                        <option value="finish_no_earlier_than">${projectT('project-constraint-fnet', 'Finish no earlier than')}</option>
+                        <option value="finish_no_later_than">${projectT('project-constraint-fnlt', 'Finish no later than')}</option>
+                        <option value="must_start_on">${projectT('project-constraint-mso', 'Must start on')}</option>
+                        <option value="must_finish_on">${projectT('project-constraint-mfo', 'Must finish on')}</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>${projectT('project-task-constraint-date', 'Constraint date')}</label>
+                    <input type="date" id="new-task-constraint-date" class="form-input" />
+                </div>
+                <div class="form-group">
+                    <label>${projectT('project-task-deadline', 'Deadline')}</label>
+                    <input type="date" id="new-task-deadline" class="form-input" />
+                </div>
                 <div class="form-actions" style="display:flex;gap:0.5rem;margin-top:1rem">
                     <button class="btn-cancel" onclick="closeNewTaskForm()">Cancel</button>
                     <button class="btn-primary" onclick="createTask()">Create Task</button>
@@ -767,6 +795,10 @@ async function createTask() {
     const endEl = document.getElementById('new-task-end');
     const start = (startEl && startEl.value) || projectToday();
     const end = endEl ? endEl.value : '';
+    const modeEl = document.getElementById('new-task-mode');
+    const constraintEl = document.getElementById('new-task-constraint');
+    const constraintDateEl = document.getElementById('new-task-constraint-date');
+    const deadlineEl = document.getElementById('new-task-deadline');
     // #4277 — task dates are inclusive working days: Friday 4 Sep through
     // Monday 7 Sep is two working days on a Mon–Fri calendar, not four civil
     // days. Use the project calendar (weekends, holidays and working week).
@@ -787,14 +819,19 @@ async function createTask() {
     }
 
     try {
+        const payload = {
+            name: name,
+            start_date: start,
+            duration_days: duration_days
+        };
+        if (modeEl && modeEl.value) payload.task_mode = modeEl.value;
+        if (constraintEl && constraintEl.value) payload.constraint_type = constraintEl.value;
+        if (constraintDateEl && constraintDateEl.value) payload.constraint_date = constraintDateEl.value;
+        if (deadlineEl && deadlineEl.value) payload.deadline = deadlineEl.value;
         const resp = await fetch(`/api/projects/${currentProjectId}/tasks`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                name: name,
-                start_date: start,
-                duration_days: duration_days
-            })
+            body: JSON.stringify(payload)
         });
         if (resp.ok) {
             closeNewTaskForm();
@@ -985,14 +1022,7 @@ async function loadProjectList(query) {
 (function(){ var __cb = function() {
     renderGantt(currentTasks, currentZoom);
     loadProjectList();
-    const params = window.__gbAppParams__ || {};
-    if (params.project_id) {
-        const target = params.project_id;
-        let tries = 0;
-        const tryOpen = () => {
-            if (typeof selectProject === "function") { selectProject(target); }
-            if (tries++ < 15) { setTimeout(tryOpen, 500); }
-        };
-        setTimeout(tryOpen, 400);
+    if (window.ProjectNavigation && typeof window.ProjectNavigation.boot === "function") {
+        window.ProjectNavigation.boot();
     }
 }; if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", __cb); } else { __cb(); } })();

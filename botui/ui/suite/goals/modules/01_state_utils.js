@@ -19,6 +19,7 @@
       // the objectives request (`objectivesQuery`).
       level: "all",
     },
+    objectivesLoaded: false,
     // #3251 — the last `GET /api/goals/alignment/by-level` answer, its id index
     // and the failure flag the by-level view renders.
     hierarchy: null,

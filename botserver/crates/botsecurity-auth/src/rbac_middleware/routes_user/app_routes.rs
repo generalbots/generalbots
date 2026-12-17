@@ -259,6 +259,10 @@ pub(super) fn routes() -> Vec<RoutePermission> {
         RoutePermission::new("/apps/**", "DELETE", ""),
         RoutePermission::new("/render/**", "GET", "").with_anonymous(true),
         RoutePermission::new("/forms/**", "POST", "").with_anonymous(true),
+        // #4442 — public vacancy pages, sitemap and application intake. The
+        // handler resolves the tenant from the published vacancy row.
+        RoutePermission::new("/careers/**", "GET", "").with_anonymous(true),
+        RoutePermission::new("/careers/**", "POST", "").with_anonymous(true),
         // Browser-action ledger (#1702): the read endpoint behind the
         // Settings → Ledger → Browser tab.
         RoutePermission::new("/api/browser/**", "GET", ""),
@@ -337,6 +341,7 @@ pub(super) fn routes() -> Vec<RoutePermission> {
         RoutePermission::new("/api/projects/**", "POST", ""),
         RoutePermission::new("/api/projects/**", "PUT", ""),
         RoutePermission::new("/api/projects/**", "DELETE", ""),
+        RoutePermission::new("/api/project-tasks/**", "GET", ""),
         // Office event stream (#2503). The JSON surface (DLQ summary, replay
         // and metadata-only publish) is mounted behind require_auth in
         // feature_merge_platform/commerce.rs. Without catalogue rows the

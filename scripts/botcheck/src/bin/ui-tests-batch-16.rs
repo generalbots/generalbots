@@ -50,6 +50,9 @@ mod autopilot_legend_tests;
 #[path = "ui_tests_batch_16/deep_link.rs"]
 mod deep_link;
 #[cfg(test)]
+#[path = "ui_tests_batch_16/issue_4269.rs"]
+mod issue_4269;
+#[cfg(test)]
 #[path = "ui_tests_batch_16/automation_states.rs"]
 mod automation_states;
 #[cfg(test)]

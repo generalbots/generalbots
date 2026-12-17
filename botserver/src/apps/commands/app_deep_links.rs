@@ -429,11 +429,24 @@ pub static APP_DEEP_LINKS_CORE: &[(&str, &[DeepLinkParam])] = &[
     ),
     (
         "project",
-        &[DeepLinkParam {
-            key: "project_id",
-            description: "project id",
-            example: "123e4567-e89b-12d3-a456-426614174000",
-        }],
+        &[
+            DeepLinkParam {
+                key: "project_id",
+                description: "project id",
+                example: "123e4567-e89b-12d3-a456-426614174000",
+            },
+            // #4269 — carry the exact task/milestone with its project.
+            DeepLinkParam {
+                key: "task_id",
+                description: "task or milestone id",
+                example: "123e4567-e89b-12d3-a456-426614174000",
+            },
+            DeepLinkParam {
+                key: "milestone_id",
+                description: "milestone task id",
+                example: "123e4567-e89b-12d3-a456-426614174000",
+            },
+        ],
     ),
     (
         "analytics",
