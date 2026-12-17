@@ -133,7 +133,7 @@ fn optional_reason(
     }
 }
 
-fn validate_run(
+pub(crate) fn validate_run(
     value: Option<&Value>,
     where_: &str,
     errors: &mut Vec<String>,

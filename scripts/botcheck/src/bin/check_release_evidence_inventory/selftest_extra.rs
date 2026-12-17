@@ -1,10 +1,10 @@
 //! Additional change-accounting and candidate scaffold self-test cases (#4172).
 
-use super::date::Date;
-use super::derive::Derived;
-use super::emit::emit_candidate_inventory;
-use super::entries::validate_inventory;
-use super::selftest_fixture::mutate_entry;
+use crate::date::Date;
+use crate::derive::Derived;
+use crate::emit::emit_candidate_inventory;
+use crate::entries::validate_inventory;
+use crate::selftest_fixture::mutate_entry;
 use serde_json::{json, Value};
 
 pub type Case = (String, Vec<String>, Option<&'static str>);

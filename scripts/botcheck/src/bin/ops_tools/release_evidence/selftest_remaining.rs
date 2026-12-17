@@ -225,5 +225,5 @@ pub(crate) fn check_remaining(root: &Path, packaging: &Packaging, failures: &mut
         }
         Err(error) => failures.push(format!("{FIXTURE_OUTPUT_PATH}: {error}")),
     }
-    failures
+    let _ = failures;
 }

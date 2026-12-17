@@ -14,7 +14,7 @@ const LOCALES: [&str; 10] = [
     "en", "it", "ru", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN",
 ];
 
-const PLAID_KEYS: [&str; 18] = [
+const PLAID_KEYS: [&str; 35] = [
     "integrations-banking-institution-eligibility",
     "integrations-banking-eligible",
     "integrations-banking-ineligible",

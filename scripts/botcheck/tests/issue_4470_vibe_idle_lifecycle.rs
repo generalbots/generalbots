@@ -273,7 +273,8 @@ fn fake_clock_reap_stops_only_confirmed_idle_development_instance_once() {
     let idle = Duration::from_secs(300);
 
     // Startup sweep establishes the idle baseline without stopping anything.
-    let first = run_idle_sweep(&mut backend, backend.listed(), idle);
+    let listed = backend.listed();
+    let first = run_idle_sweep(&mut backend, listed, idle);
     assert!(first.reaped.is_empty(), "{first:?}");
 
     // At t=600: foreground input arrived at t=599; a late restart changed the
@@ -287,7 +288,8 @@ fn fake_clock_reap_stops_only_confirmed_idle_development_instance_once() {
         second.reaped,
         vec!["truly-idle-dev (idle, stopped)".to_string()]
     );
-    let third = run_idle_sweep(&mut backend, backend.listed(), idle);
+    let listed = backend.listed();
+    let third = run_idle_sweep(&mut backend, listed, idle);
     assert!(third.reaped.is_empty(), "{third:?}");
 
     assert_eq!(backend.stops, vec!["truly-idle-dev"]);
