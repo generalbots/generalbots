@@ -314,7 +314,8 @@ mod tests {
         let budget = Duration::from_secs(300);
 
         // Startup sweep at t=0 establishes the idle baseline.
-        let first = run_idle_sweep(&mut backend, backend.listed(), budget);
+        let listed = backend.listed();
+        let first = run_idle_sweep(&mut backend, listed, budget);
         assert!(first.reaped.is_empty(), "{first:?}");
 
         // Sweep at t=600: activity arrived at t=599, and a late restart
@@ -328,7 +329,8 @@ mod tests {
             second.reaped,
             vec!["truly-idle-dev (idle, stopped)".to_string()]
         );
-        let third = run_idle_sweep(&mut backend, backend.listed(), budget);
+        let listed = backend.listed();
+        let third = run_idle_sweep(&mut backend, listed, budget);
         assert!(third.reaped.is_empty(), "{third:?}");
         assert_eq!(backend.stops, vec!["truly-idle-dev"]);
         assert_eq!(backend.reconciles, vec!["missing-runtime"]);

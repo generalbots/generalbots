@@ -117,8 +117,7 @@ async fn http_cancellation_returns_accepted_without_false_success() {
     let response = tokio::time::timeout(Duration::from_secs(3), call)
         .await
         .expect("cancelled call returns")
-        .expect("join call task")
-        .expect("cancelled response");
+        .expect("join call task");
     assert_eq!(response.status(), StatusCode::ACCEPTED);
     assert!(response.text().await.expect("cancelled body").is_empty());
     drop(server);
