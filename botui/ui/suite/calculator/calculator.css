@@ -7,17 +7,31 @@
 }
 
 .gb-calc {
-  display: flex;
+  position: relative;
+  display: block;
   height: 100%;
-  min-height: 380px;
+  min-height: 0;
+  container-type: inline-size;
+  container-name: gb-calc;
   background: var(--id-surface-solid);
   color: var(--text, var(--id-ink));
   font-family: var(--id-font-sans);
 }
 
+.gb-calc-shell {
+  position: relative;
+  display: flex;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
 .gb-calc-main {
   flex: 1;
   min-width: 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -36,7 +50,9 @@
 .gb-calc-tabs,
 .gb-calc-tools {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
+  min-width: 0;
 }
 
 .gb-calc-tab {
@@ -48,6 +64,8 @@
   padding: 6px 12px;
   border-radius: var(--id-radius-sm);
   cursor: pointer;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   transition: background 120ms, color 120ms;
 }
 
@@ -72,6 +90,8 @@
   padding: 4px 8px;
   border-radius: var(--id-radius-sm);
   cursor: pointer;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .gb-calc-tool:hover {
@@ -94,7 +114,10 @@
 }
 
 .gb-calc-expr {
+  box-sizing: border-box;
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
   border: none;
   outline: none;
   background: transparent;
@@ -110,12 +133,16 @@
   margin-top: 2px;
   font-size: var(--id-text-sm);
   color: var(--id-muted);
+  overflow-wrap: anywhere;
 }
 
 /* Keypads */
 .gb-calc-pad {
   flex: 1;
   min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   display: grid;
   gap: 6px;
 }
@@ -127,9 +154,13 @@
 
 /* Scientific keeps the entry keypad above the optional function bank. */
 .gb-calc.is-scientific {
-  flex-direction: column;
   min-height: 0;
-  overflow: auto;
+}
+
+.gb-calc.is-scientific .gb-calc-shell {
+  flex-direction: column;
+  overflow-y: auto;
+  overflow-x: hidden;
 }
 
 .is-scientific .gb-calc-main {
@@ -205,16 +236,8 @@
   .gb-calc :is(.gb-calc-tab, .gb-calc-tool, .gb-calc-key, .gb-calc-expr):focus-visible { outline: 2px solid Highlight; outline-offset: 2px; box-shadow: none; }
 }
 
-.gb-calc.is-scientific .gb-calc-history:not([hidden]) {
-  display: flex;
-  width: auto;
-  max-height: 220px;
-  border-left: 0;
-  border-top: 1px solid var(--id-line);
-}
-
 @media (any-pointer: coarse) {
-  .is-scientific :is(.gb-calc-tab, .gb-calc-tool) {
+  .gb-calc :is(.gb-calc-tab, .gb-calc-tool) {
     min-width: 44px;
     min-height: 44px;
   }
@@ -276,9 +299,16 @@
   gap: 8px;
 }
 
+.gb-calc-conv-row > * {
+  min-width: 0;
+}
+
 .gb-calc-input,
 .gb-calc-select {
+  box-sizing: border-box;
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
   padding: 10px 12px;
   border-radius: var(--id-radius-sm);
   border: 1px solid var(--id-line);
@@ -304,6 +334,7 @@
 .gb-calc-conv-error {
   color: var(--id-danger-text);
   font-size: var(--id-text-sm);
+  overflow-wrap: anywhere;
 }
 
 .gb-calc-conv-error:empty {
@@ -316,90 +347,6 @@
   width: 60px;
 }
 
-/* History panel */
-.gb-calc-history {
-  width: 220px;
-  flex-shrink: 0;
-  border-left: 1px solid var(--id-line);
-  display: flex;
-  flex-direction: column;
-}
-
-.gb-calc-history-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 12px;
-  font-size: var(--text-2xs);
-  font-weight: 600;
-  color: var(--id-muted);
-}
-
-.gb-calc-history-list {
-  flex: 1;
-  overflow-y: auto;
-  list-style: none;
-  margin: 0;
-  padding: 0 8px 8px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.gb-calc-history-item {
-  padding: 7px 9px;
-  border-radius: var(--id-radius-sm);
-  cursor: pointer;
-  text-align: right;
-  transition: background 120ms;
-}
-
-.gb-calc-history-item:hover,
-.gb-calc-history-item.is-selected {
-  background: var(--id-hover-bg);
-}
-
-.gb-calc-history-item.is-selected {
-  box-shadow: inset 3px 0 0 var(--id-accent);
-}
-
-.gb-calc-history-actions {
-  display: inline-flex;
-  gap: var(--id-space-1);
-}
-
-.gb-calc-history-item .h-meta {
-  display: block;
-  font-size: var(--text-2xs);
-  color: var(--id-muted);
-}
-
-.gb-calc-history-item .h-expr {
-  display: block;
-  font-size: var(--text-2xs);
-  color: var(--id-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.gb-calc-history-item .h-result {
-  display: block;
-  font-size: var(--id-text-md);
-  font-weight: 600;
-  color: var(--id-ink);
-}
-
-.gb-calc-history-empty {
-  padding: 18px 12px;
-  font-size: var(--text-2xs);
-  color: var(--id-muted);
-  text-align: center;
-}
-
-@media (max-width: 720px) {
-  .gb-calc-history { display: none; }
-}
 @media (prefers-reduced-motion: reduce) {
   .gb-calc *, .gb-calc *::before, .gb-calc *::after {
     animation-duration: 0.01ms !important;
@@ -432,16 +379,3 @@
 .gb-calc-status.is-error {
   color: var(--id-danger-icon);
 }
-
-.gb-calc-history-item .h-expr,
-.gb-calc-history-item .h-result {
-  width: 100%;
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  text-align: right;
-  cursor: pointer;
-}
-
-.gb-calc-history-item .h-expr:focus-visible, .gb-calc-history-item .h-result:focus-visible { box-shadow: var(--id-focus); outline: none; }

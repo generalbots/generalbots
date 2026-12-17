@@ -224,6 +224,14 @@
     app.renderMemory();
   }
 
+  function closeHistory() {
+    app.state.historyOpen = false;
+    app.renderHistory();
+    var box = root();
+    var toggle = box ? box.querySelector("#gb-calc-history-btn") : null;
+    if (toggle && typeof toggle.focus === "function") toggle.focus();
+  }
+
   function bindPadClicks(box) {
     box.addEventListener("click", function (e) {
       var keyBtn = e.target.closest("[data-key]");
@@ -251,6 +259,15 @@
       }
     });
     box.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && app.state.historyOpen) {
+        var boxEl = root();
+        var panel = boxEl ? boxEl.querySelector("#gb-calc-history") : null;
+        if (panel && e.target && typeof panel.contains === "function" && panel.contains(e.target)) {
+          e.preventDefault();
+          closeHistory();
+          return;
+        }
+      }
       var item = e.target.closest ? e.target.closest(".gb-calc-history-item") : null;
       if (!item) return;
       var index = parseInt(item.getAttribute("data-index"), 10);
@@ -344,7 +361,10 @@
         app.state.historyOpen = !app.state.historyOpen;
         app.renderHistory();
         if (app.state.historyOpen && app.state.tab === "scientific") {
-          box.querySelector("#gb-calc-history").scrollIntoView({ block: "nearest" });
+          var panel = box.querySelector("#gb-calc-history");
+          if (panel && typeof panel.scrollIntoView === "function") {
+            panel.scrollIntoView({ block: "nearest" });
+          }
         }
       });
     }
