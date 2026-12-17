@@ -3,8 +3,9 @@
 //! budget while keeping every parsed value editable in the draft.
 
 use chrono::{Datelike, NaiveDate};
+use uuid::Uuid;
 
-use super::types::{PlannerQuestion, PlanningInputs};
+use super::types::{LevelRequest, PlannerQuestion, PlanningInputs};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BriefOperation {
@@ -143,23 +144,157 @@ fn extract_headcount(norm: &str) -> Option<u32> {
     .or_else(|| number_after(norm, &["equipe de ", "team of ", "headcount de ", "teto de "]))
 }
 
-fn extract_date(norm: &str) -> Option<NaiveDate> {
+fn date_at(text: &str, index: usize) -> Option<NaiveDate> {
+    let candidate = text.get(index..index.saturating_add(10))?;
+    if let Ok(date) = NaiveDate::parse_from_str(candidate, "%Y-%m-%d") {
+        return Some(date);
+    }
+    if candidate.as_bytes().get(2) == Some(&b'/')
+        && candidate.as_bytes().get(5) == Some(&b'/')
+    {
+        if let Ok(date) = NaiveDate::parse_from_str(candidate, "%d/%m/%Y") {
+            return Some(date);
+        }
+    }
+    None
+}
+
+fn context_before(text: &str, index: usize) -> String {
+    let prefix = text.get(..index).unwrap_or("");
+    let chars: Vec<char> = prefix.chars().collect();
+    let start = chars.len().saturating_sub(48);
+    chars[start..].iter().collect::<String>().to_lowercase()
+}
+
+fn extract_start_and_finish(norm: &str) -> (Option<NaiveDate>, Option<NaiveDate>) {
+    let mut start = None;
+    let mut finish = None;
+    for (index, _) in norm.char_indices() {
+        let Some(date) = date_at(norm, index) else {
+            continue;
+        };
+        let before = context_before(norm, index);
+        let finish_marker = [
+            "termina", "terminam", "fim", "finish", "entrega", "deadline", "prazo",
+            "target", "until", "ate ", "conclusao", "delivery",
+        ]
+        .iter()
+        .any(|marker| before.contains(marker));
+        let start_marker = ["inicio", "inicia", "comeca", "start", "a partir"]
+            .iter()
+            .any(|marker| before.contains(marker));
+        if finish_marker && !start_marker {
+            if finish.is_none() {
+                finish = Some(date);
+            }
+        } else if start.is_none() {
+            start = Some(date);
+        }
+    }
+    (start, finish)
+}
+
+fn extract_dates(norm: &str) -> Vec<NaiveDate> {
     let bytes = norm.as_bytes();
+    let mut dates = Vec::new();
     for i in 0..bytes.len() {
+        if !norm.is_char_boundary(i) {
+            continue;
+        }
         let rest = &norm[i..];
         if rest.len() >= 10 {
             let candidate = &rest[..10];
-            if let Ok(date) = NaiveDate::parse_from_str(candidate, "%Y-%m-%d") {
-                return Some(date);
-            }
-            if candidate.as_bytes()[2] == b'/' && candidate.as_bytes()[5] == b'/' {
-                if let Ok(date) = NaiveDate::parse_from_str(candidate, "%d/%m/%Y") {
-                    return Some(date);
+            let parsed = NaiveDate::parse_from_str(candidate, "%Y-%m-%d")
+                .or_else(|_| NaiveDate::parse_from_str(candidate, "%d/%m/%Y"));
+            if let Ok(date) = parsed {
+                if dates.last() != Some(&date) {
+                    dates.push(date);
                 }
             }
         }
     }
-    None
+    dates
+}
+
+pub fn level_request_from_text(text: &str) -> LevelRequest {
+    let norm = normalize(text);
+    let dates = extract_dates(&norm);
+    let mut request = LevelRequest {
+        scope: Some("project".to_string()),
+        ..LevelRequest::default()
+    };
+    if let Some(start) = dates.first().copied() {
+        request.interval_start = Some(start);
+        request.scope = Some("interval".to_string());
+    }
+    if let Some(end) = dates.get(1).copied() {
+        request.interval_end = Some(end);
+    }
+    if norm.contains("pacote") || norm.contains("package") {
+        for token in norm.split(|c: char| c.is_whitespace() || c == ',' || c == ';') {
+            let candidate = token.trim_matches(|c: char| !(c.is_ascii_hexdigit() || c == '-'));
+            if candidate.len() == 36 {
+                if let Ok(id) = Uuid::parse_str(candidate) {
+                    request.package_id = Some(id);
+                    request.scope = Some("package".to_string());
+                    break;
+                }
+            }
+        }
+    }
+    if norm.contains("sem hora extra")
+        || norm.contains("sem horas extras")
+        || norm.contains("no overtime")
+        || norm.contains("without overtime")
+    {
+        request.allow_overtime = Some(false);
+    } else if norm.contains("permitir hora extra")
+        || norm.contains("com hora extra")
+        || norm.contains("allow overtime")
+    {
+        request.allow_overtime = Some(true);
+    }
+    if norm.contains("sem remanejar")
+        || norm.contains("sem realocar")
+        || norm.contains("sem trocar")
+        || norm.contains("no reassign")
+        || norm.contains("no reassignment")
+    {
+        request.allow_reassignment = Some(false);
+    } else if norm.contains("remanejar")
+        || norm.contains("realocar")
+        || norm.contains("reassign")
+    {
+        request.allow_reassignment = Some(true);
+    }
+    if norm.contains("sem dividir")
+        || norm.contains("sem fragmentar")
+        || norm.contains("sem partir")
+        || norm.contains("no split")
+        || norm.contains("no splitting")
+    {
+        request.allow_splitting = Some(false);
+    } else if norm.contains("dividir tarefa")
+        || norm.contains("fragmentar")
+        || norm.contains("split task")
+        || norm.contains("allow split")
+        || norm.contains("allow splitting")
+    {
+        request.allow_splitting = Some(true);
+    }
+    if norm.contains("sem atrasar")
+        || norm.contains("preservar prazo")
+        || norm.contains("preserve deadline")
+        || norm.contains("sem alterar prazo")
+    {
+        request.preserve_deadlines = Some(true);
+    } else if norm.contains("pode atrasar")
+        || norm.contains("may delay")
+        || norm.contains("relax deadline")
+    {
+        request.preserve_deadlines = Some(false);
+    }
+    request
 }
 
 fn parse_amount(norm: &str) -> Option<f64> {
@@ -241,7 +376,7 @@ pub fn parse_brief(text: &str) -> BriefAnalysis {
     let (domain, default_name) = detect_domain(&normalized);
     let horizon_months = extract_months(&normalized);
     let headcount = extract_headcount(&normalized);
-    let start_date = extract_date(&normalized);
+    let (start_date, target_finish) = extract_start_and_finish(&normalized);
     let budget = parse_amount(&normalized);
     let currency = if normalized.contains("r$") || normalized.contains("brl") {
         "BRL"
@@ -259,11 +394,30 @@ pub fn parse_brief(text: &str) -> BriefAnalysis {
         || normalized.contains("why can't")
         || normalized.contains("why not")
         || normalized.contains("qual o caminho critico")
-        || normalized.contains("what is the critical path");
+        || normalized.contains("what is the critical path")
+        || normalized.contains("explique o atraso")
+        || normalized.contains("explique porque")
+        || normalized.contains("explicar o atraso")
+        || normalized.contains("explain the delay")
+        || normalized.contains("explain why")
+        || normalized.contains("explain delay")
+        || normalized.contains("por que atras")
+        || normalized.contains("why is the project delayed")
+        || normalized.contains("why was the project delayed")
+        || normalized.contains("what is blocking")
+        || normalized.contains("compare the revised deadline")
+        || normalized.contains("compare revised deadline")
+        || normalized.contains("comparar o prazo revisado")
+        || normalized.contains("compare o prazo revisado")
+        || normalized.contains("comparar prazo")
+        || normalized.contains("deadline comparison");
     let level_words = normalized.contains("resolva as sobrecargas")
+        || normalized.contains("resolva sobrecargas")
         || normalized.contains("resolve the overloads")
+        || normalized.contains("resolve overloads")
         || normalized.contains("nivelar")
         || normalized.contains("level resources")
+        || normalized.contains("level the schedule")
         || normalized.contains("nivelamento");
     let earlier_words = normalized.contains("antecipe")
         || normalized.contains("antecipar")
@@ -277,12 +431,16 @@ pub fn parse_brief(text: &str) -> BriefAnalysis {
         || normalized.contains("expand the");
     let allocate_words = normalized.contains("distribua")
         || normalized.contains("distribuir")
+        || normalized.contains("aloque")
+        || normalized.contains("alocar")
+        || normalized.contains("alocacao")
         || normalized.contains("allocate")
-        || normalized.contains("atribua");
+        || normalized.contains("atribua")
+        || normalized.contains("team allocation");
 
     let operation = if level_words {
         BriefOperation::LevelResources
-    } else if earlier_words && horizon_months.is_some() && normalized.contains("mes") || normalized.contains("month") && earlier_words {
+    } else if earlier_words {
         let months = extract_months(&normalized).map(|m| m as i32).unwrap_or(3);
         BriefOperation::SimulateEarlier { months }
     } else if scope_words {
@@ -295,7 +453,13 @@ pub fn parse_brief(text: &str) -> BriefAnalysis {
         BriefOperation::CreateOrUpdateDraft
     };
 
-    let language = if normalized.contains("meses") || normalized.contains("engenheiros") || normalized.contains("cronograma") || normalized.contains("antecipe") {
+    let language = if normalized.contains("meses")
+        || normalized.contains("engenheiros")
+        || normalized.contains("cronograma")
+        || normalized.contains("antecipe")
+        || normalized.contains("atraso")
+        || normalized.contains("equipe")
+    {
         "pt-BR".to_string()
     } else {
         "en".to_string()
@@ -318,11 +482,7 @@ pub fn parse_brief(text: &str) -> BriefAnalysis {
         domain,
         language,
         start_date,
-        target_finish: if normalized.contains("entrega") || normalized.contains("deadline") || normalized.contains("target") || normalized.contains("ate ") {
-            None
-        } else {
-            None
-        },
+        target_finish,
         horizon_months,
         headcount_ceiling: headcount,
         headcount_floor: 1,
@@ -366,14 +526,41 @@ pub fn missing_questions(inputs: &PlanningInputs) -> Vec<PlannerQuestion> {
             changes_outcome: true,
         });
     }
-    if !inputs.roster_supplied {
-        out.push(PlannerQuestion {
-            field: "roster".to_string(),
-            question: "Nenhuma equipe foi informada: o plano usa demanda por papel e atribuicoes nominais ficam indisponiveis.".to_string(),
-            changes_outcome: false,
-        });
-    }
     out
+}
+
+pub fn operation_name(operation: &BriefOperation) -> &'static str {
+    match operation {
+        BriefOperation::CreateOrUpdateDraft => "create_or_update_draft",
+        BriefOperation::ReadOnlyQuestion => "read_only_question",
+        BriefOperation::AllocateRoster => "allocate_roster",
+        BriefOperation::LevelResources => "level_resources",
+        BriefOperation::SimulateEarlier { .. } => "simulate_earlier",
+        BriefOperation::RefineScope { .. } => "refine_scope",
+    }
+}
+
+pub fn parse_operation_name(value: &str) -> Result<BriefOperation, String> {
+    let normalized = normalize(value.trim()).replace('-', "_").replace(' ', "_");
+    match normalized.trim_matches('_') {
+        "" => Err("operation is empty".to_string()),
+        "create" | "create_draft" | "create_or_update" | "create_or_update_draft" | "draft"
+        | "update" | "update_draft" => Ok(BriefOperation::CreateOrUpdateDraft),
+        "question" | "ask" | "ask_question" | "read_only" | "read_only_question" => {
+            Ok(BriefOperation::ReadOnlyQuestion)
+        }
+        "allocate" | "allocate_roster" | "allocate_team" | "roster" => {
+            Ok(BriefOperation::AllocateRoster)
+        }
+        "level" | "level_resources" | "leveling" => Ok(BriefOperation::LevelResources),
+        "simulate" | "simulate_earlier" | "compare_deadline" => Ok(BriefOperation::SimulateEarlier {
+            months: 3,
+        }),
+        "refine_scope" | "scope" => Ok(BriefOperation::RefineScope {
+            scope: "all".to_string(),
+        }),
+        other => Err(format!("unknown planning operation '{other}'")),
+    }
 }
 
 pub fn default_relative_start() -> NaiveDate {
