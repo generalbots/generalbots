@@ -153,7 +153,14 @@
         }
         input.addEventListener("keydown", function (event) {
             if (event.key !== "Enter" || event.isComposing) return;
+            var before = String(input.value == null ? "" : input.value);
             complete(input);
+            // Completing the address must not submit the surrounding contact
+            // form and close the dialog before the user can review the value.
+            if (typeof event.preventDefault === "function" &&
+                String(input.value == null ? "" : input.value) !== before) {
+                event.preventDefault();
+            }
         });
         input.addEventListener("blur", function () {
             complete(input);

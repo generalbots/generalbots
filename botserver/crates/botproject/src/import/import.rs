@@ -83,19 +83,20 @@ impl ProjectImportService {
         })
     }
 
+    /// #4265 / #4275 — outline rows arrive in preorder. Keep a stack of the
+    /// open parent rows so a later sibling cannot steal an earlier branch's
+    /// children (the old last-seen-id-per-level map attached every earlier
+    /// depth-2 row to the last depth-2 row in the whole plan).
     pub(super) fn resolve_task_hierarchy(&self, tasks: &mut [ProjectTask]) {
-        let mut parent_map: HashMap<u32, Uuid> = HashMap::new();
-
-        for task in tasks.iter() {
-            parent_map.insert(task.outline_level, task.id);
-        }
+        let mut stack: Vec<(u32, Uuid)> = Vec::new();
 
         for task in tasks.iter_mut() {
-            if task.outline_level > 1 {
-                if let Some(parent_id) = parent_map.get(&(task.outline_level - 1)) {
-                    task.parent_id = Some(*parent_id);
-                }
+            let level = task.outline_level.max(1);
+            while matches!(stack.last(), Some((stack_level, _)) if *stack_level >= level) {
+                stack.pop();
             }
+            task.parent_id = stack.last().map(|(_, id)| *id);
+            stack.push((level, task.id));
         }
     }
 }

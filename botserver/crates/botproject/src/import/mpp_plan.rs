@@ -224,15 +224,11 @@ pub(super) fn plan_to_import_result(
             .duration_minutes
             .map(|minutes| minutes.clamp(0, u32::MAX as i64) as u32);
 
-        let end_date = source
-            .finish
-            .map(|value| value.date())
-            .unwrap_or_else(|| start_date + chrono::Duration::days(i64::from(duration_days)));
-        let end_date = if end_date < start_date {
-            start_date
-        } else {
-            end_date
+        let end_date = match source.finish {
+            Some(value) => value.date(),
+            None => start_date + chrono::Duration::days(i64::from(duration_days.saturating_sub(1))),
         };
+        let end_date = end_date.max(start_date);
 
         let percent_complete = source.percent_complete.unwrap_or(0).min(100);
         let status = match percent_complete {

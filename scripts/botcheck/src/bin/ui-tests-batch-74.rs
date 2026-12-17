@@ -60,6 +60,10 @@ mod people_merge;
 mod issue_4083;
 
 #[cfg(test)]
+#[path = "ui_tests_batch_74/issue_4309.rs"]
+mod issue_4309;
+
+#[cfg(test)]
 #[path = "ui_tests_batch_74/handoff.rs"]
 mod handoff;
 

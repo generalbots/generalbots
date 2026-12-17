@@ -185,3 +185,19 @@ fn zero_duration_milestones_are_handled_in_rust_and_browser_schedulers() {
     let gantt = read("botui/ui/suite/project/project-gantt.js");
     assert!(gantt.contains("gantt-milestone"));
 }
+
+#[test]
+fn native_import_builds_wbs_parents_in_preorder_and_uses_inclusive_fallback_finish() {
+    let import = read("botserver/crates/botproject/src/import/import.rs");
+    let plan = read("botserver/crates/botproject/src/import/mpp_plan.rs");
+
+    assert!(import.contains("let mut stack: Vec<(u32, Uuid)> = Vec::new();"));
+    assert!(import.contains(
+        "while matches!(stack.last(), Some((stack_level, _)) if *stack_level >= level)"
+    ));
+    assert!(import.contains("task.parent_id = stack.last().map(|(_, id)| *id);"));
+    assert!(!import.contains("parent_map.insert(task.outline_level, task.id)"));
+
+    assert!(plan.contains("duration_days.saturating_sub(1)"));
+    assert!(!plan.contains("chrono::Duration::days(i64::from(duration_days))"));
+}
