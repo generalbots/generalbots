@@ -248,7 +248,7 @@ fn settings_partials_proxy_to_botserver_serving_from_botui_path() {
 #[test]
 fn linux_and_windows_release_packaging_copy_whole_suite_and_ci_sets_botui_path() {
     let pkg = read(LINUX_PKG);
-    let linux_line = line_containing(pkg, "\"$ROOT/botui/ui/suite\"", "Linux suite copy line");
+    let linux_line = line_containing(&pkg, "\"$ROOT/botui/ui/suite\"", "Linux suite copy line");
     assert!(
         linux_line.contains("cp -a") && linux_line.contains("\"$DEST/ui/suite\""),
         "Linux packaging must recursively copy entire suite tree: <{}>",
