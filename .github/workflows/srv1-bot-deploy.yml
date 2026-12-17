@@ -111,7 +111,7 @@ jobs:
           cache-scope: srv1-botserver-dev
 
       - name: Run Vibe repeated-read fixtures (#4456)
-        run: cargo test --locked -p botvibe --lib agent_loop::read_progress_tests:: -- --nocapture
+        run: "cargo test --locked -p botvibe --lib 'agent_loop::read_progress_tests::' -- --nocapture"
 
       - name: Build botserver
         run: cargo build --locked -p botserver
