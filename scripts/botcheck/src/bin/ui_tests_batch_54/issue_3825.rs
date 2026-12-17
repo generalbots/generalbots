@@ -137,7 +137,7 @@ impl SheetMenu {
 
 fn menu_position(width: f64, menu_width: f64) -> (f64, f64) {
     let right = width - 16.0;
-    let bottom = 52.0;
+    let bottom: f64 = 52.0;
     let left = (right - menu_width)
         .max(8.0)
         .min((width - menu_width - 8.0).max(8.0));
