@@ -78,6 +78,15 @@
   var signatureRequestSerial = 0;
   var lastSignatureSelection = null;
   function composeTr(key, fallback) { return typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback; }
+  function resetSignatureInsertionState() {
+    signatureRequestSerial += 1;
+    lastSignatureSelection = null;
+    var status = document.getElementById("compose-status");
+    if (!status) return;
+    clearStatusNode(status);
+    if (typeof status.removeAttribute === "function") status.removeAttribute("data-signature-status");
+  }
+  window.resetSignatureInsertionState = resetSignatureInsertionState;
   function composeSelection() {
     if (typeof window.getSelection === "function") return window.getSelection();
     if (document && typeof document.getSelection === "function") return document.getSelection();
@@ -129,11 +138,18 @@
     if (status < 200 || status >= 300 || response.ok === false) return Promise.resolve({ kind: "error" });
     if (typeof response.json !== "function") return Promise.resolve({ kind: "error" });
     return Promise.resolve().then(function () { return response.json(); }).then(function (data) {
-      if (!data || data.signature === null) return { kind: "none" };
-      if (!data.content_html || !String(data.content_html).trim()) {
-        return data.error || data.error_code ? { kind: "error" } : { kind: "none" };
+      if (!data || typeof data !== "object" || Array.isArray(data)) return { kind: "error" };
+      if (data.signature === null) return { kind: "none" };
+      if (data.signature !== undefined && (typeof data.signature !== "object" || Array.isArray(data.signature))) {
+        return { kind: "error" };
       }
-      return { kind: "valid", signature: data };
+      var signature = data.signature && typeof data.signature === "object" ? data.signature : data;
+      if (!signature.content_html || !String(signature.content_html).trim()) {
+        return signature.error || signature.error_code || data.error || data.error_code
+          ? { kind: "error" }
+          : { kind: "none" };
+      }
+      return { kind: "valid", signature: signature };
     }, function () { return { kind: "error" }; });
   }
   function clearStatusNode(node) {
@@ -151,7 +167,7 @@
     var label = composeTr("action-retry", "Retry");
     button.setAttribute("aria-label", label);
     button.setAttribute("title", label);
-    button.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>';
+    button.textContent = label;
     var retry = function (event) {
       if (event && typeof event.preventDefault === "function") event.preventDefault();
       if (lastSignatureSelection) restoreComposeSelection(composeSelection(), lastSignatureSelection);
@@ -165,6 +181,10 @@
     var status = document.getElementById("compose-status");
     if (status) {
       clearStatusNode(status);
+      if (typeof status.setAttribute === "function") {
+        status.setAttribute("role", "status");
+        status.setAttribute("aria-live", "polite");
+      }
       status.textContent = message || "";
       if (message) {
         status.setAttribute("data-signature-status", kind || "error");
@@ -382,6 +402,7 @@
     });
     modal.addEventListener("close", function () {
       window.__mailComposeSession = (window.__mailComposeSession || 0) + 1;
+      resetSignatureInsertionState();
       var opener = window.__mailComposeOpener;
       window.__mailComposeOpener = null;
       if (opener && typeof opener.focus === "function" && document.contains(opener)) opener.focus();

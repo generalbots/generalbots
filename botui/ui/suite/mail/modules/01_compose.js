@@ -21,6 +21,7 @@ function openCompose() {
 }
 function resetComposeModel() {
   bumpComposeSession();
+  if (typeof window.resetSignatureInsertionState === "function") window.resetSignatureInsertionState();
   ["compose-to", "compose-cc", "compose-bcc", "compose-subject", "compose-in-reply-to", "compose-body-hidden"].forEach(function (id) {
     var field = document.getElementById(id);
     if (field) field.value = "";
