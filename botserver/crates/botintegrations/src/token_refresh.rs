@@ -62,8 +62,14 @@ fn refresh_still_authorized(
         .unwrap_or(false);
     if crate::banking_core::is_banking_provider(&row.provider_slug) || feed_flag {
         let now = chrono::Utc::now().timestamp();
+        let binding = crate::banking_core::WorkspaceBinding {
+            org_id: row.org_id.to_string(),
+            branch_id: row.branch_id.to_string(),
+            bot_id: row.bot_id.to_string(),
+            owner_user_id: row.owner_user_id.to_string(),
+        };
         match crate::banking::active_consent_for_connection(&mut conn, row.id, now) {
-            Ok(Some(_)) => {}
+            Ok(Some(consent)) if consent.authorize_use(&binding, now).is_ok() => {}
             _ => return false,
         }
     }

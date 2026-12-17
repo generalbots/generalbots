@@ -70,6 +70,14 @@
             }
         } else if (action === "revoke-connection" && button && button.dataset.connectionId) {
             namespace.revokeConnection(root, button.dataset.connectionId);
+        } else if (action === "start-banking-consent" && button && button.dataset.connectionId) {
+            if (typeof namespace.startBankingConsent === "function") {
+                namespace.startBankingConsent(root, button.dataset.connectionId, button.dataset.bankingMode || "authorize", button);
+            }
+        } else if (action === "revoke-banking-consent" && button && button.dataset.connectionId) {
+            if (typeof namespace.revokeBankingConsent === "function") {
+                namespace.revokeBankingConsent(root, button.dataset.connectionId);
+            }
         } else if (action === "cancel-connect" && button) {
             var form = button.closest("[data-connect-form]");
             if (typeof namespace.cancelConnectForm === "function") {
@@ -355,13 +363,15 @@
             ? (resumed
                 ? t("integrations-oauth-resumed", "Authorization succeeded and the existing connection was updated; no duplicate was created.")
                 : t("integrations-oauth-connected", "Authorization succeeded. Test the connection before the first import."))
-            : outcome === "denied"
-                ? t("integrations-oauth-cancelled", "Authorization was cancelled. No connection was added.")
-                : t("integrations-oauth-failed", "Authorization did not complete. The catalog was left unchanged.");
+            : outcome === "partial"
+                ? t("integrations-oauth-partial", "Authorization returned a partial grant. No access was expanded.")
+                : outcome === "denied"
+                    ? t("integrations-oauth-cancelled", "Authorization was cancelled. No connection was added.")
+                    : t("integrations-oauth-failed", "Authorization did not complete. The catalog was left unchanged.");
         if (notice) {
             notice.hidden = false;
             notice.textContent = message;
-            notice.classList.toggle("is-error", outcome === "denied" || outcome === "failed");
+            notice.classList.toggle("is-error", outcome === "denied" || outcome === "failed" || outcome === "partial");
         }
         namespace.announce(root, message);
         if (outcome === "connected" && provider) {

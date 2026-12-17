@@ -379,16 +379,23 @@
         var expState = expiryState(row.expires_at);
         var expires = row.expires_at ? ((expState === "expired" ? "Expired " : "Expires ") + (relativeDate(row.expires_at) || formatDate(row.expires_at))) : "No expiry";
         var testLabel = row.last_test_status ? "Retest" : "Test";
-        var actions = '<div class="integrations-row-actions">' +
+        var bankingActions = typeof namespace.bankingConnectionActions === "function"
+            ? namespace.bankingConnectionActions(row) : "";
+        var actions = bankingActions || ('<div class="integrations-row-actions">' +
             '<button class="integrations-button integrations-button-subtle" type="button" data-action="test-connection" data-connection-id="' + namespace.escapeHtml(row.id) + '" data-provider-slug="' + namespace.escapeHtml(row.provider_slug) + '">' + testLabel + '</button>' +
             '<button class="integrations-button integrations-button-subtle" type="button" data-action="rotate-connection" data-connection-id="' + namespace.escapeHtml(row.id) + '" data-provider-slug="' + namespace.escapeHtml(row.provider_slug) + '">Rotate</button>' +
             '<button class="integrations-button integrations-button-subtle" type="button" data-action="revoke-connection" data-connection-id="' + namespace.escapeHtml(row.id) + '">Revoke</button>' +
-            '</div>';
+            '</div>');
+        var rowStatus = String(row.status || "").toLowerCase();
+        if (typeof namespace.isBankingProvider === "function" && namespace.isBankingProvider(row.provider_slug) &&
+            typeof namespace.bankingEffectiveStatus === "function") {
+            rowStatus = namespace.bankingEffectiveStatus(row);
+        }
         var expClass = expState === "expired" ? ' class="is-expired"' : (expState === "soon" ? ' class="is-expiring-soon"' : '');
         return '<tr><td data-label="Service"><span class="integrations-connected-name">' + namespace.escapeHtml(name) + '</span>' +
             '<span class="integrations-connected-type">' + namespace.escapeHtml(namespace.titleCase(row.provider_slug, "Provider")) + ' / ' + namespace.escapeHtml(namespace.titleCase(row.auth_kind, "Auth")) + '</span>' +
             (typeof namespace.bankingConnectionMeta === "function" ? namespace.bankingConnectionMeta(row) : "") + '</td>' +
-            '<td data-label="Status">' + statusBadge(row.status) + '</td>' +
+            '<td data-label="Status">' + statusBadge(rowStatus) + '</td>' +
             '<td data-label="Shared">' + sharedCell(row) + '</td>' +
             '<td data-label="Last test">' + testCell(row) + '</td>' +
             '<td data-label="Credential">' + credentialAuditCell(row) + '</td>' +

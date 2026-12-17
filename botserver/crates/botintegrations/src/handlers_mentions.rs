@@ -73,6 +73,19 @@ pub async fn mentions(
     .bind::<diesel::sql_types::Text, _>(pattern)
     .load::<MentionConnectionRow>(&mut conn)?;
 
+    let now = chrono::Utc::now().timestamp();
+    let rows: Vec<MentionConnectionRow> = rows
+        .into_iter()
+        .filter(|row| {
+            if !crate::banking_core::is_banking_provider(&row.provider_slug) {
+                return true;
+            }
+            crate::banking::active_consent_for_connection(&mut conn, row.id, now)
+                .ok()
+                .flatten()
+                .is_some()
+        })
+        .collect();
     let items: Vec<Value> = rows
         .into_iter()
         .map(|row| {
