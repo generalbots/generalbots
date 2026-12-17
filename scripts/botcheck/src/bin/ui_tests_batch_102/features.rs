@@ -38,6 +38,7 @@ pub fn part_patterns(kind: &str) -> &'static [&'static str] {
             "word/charts/chart",
         ],
         "pptx" => &[
+            "ppt/presentation.xml",
             "ppt/slides/slide",
             "ppt/slideMasters/",
             "ppt/notesSlides/",
@@ -62,7 +63,12 @@ pub fn matching_parts(names: &[String], kind: &str) -> Vec<String> {
         .filter(|name| patterns.iter().any(|pattern| name.starts_with(pattern)))
         .cloned()
         .collect();
-    matched.sort();
+    // Keep master text after slide content regardless of ZIP entry order.
+    matched.sort_by(|a, b| {
+        a.starts_with("ppt/slideMasters/")
+            .cmp(&b.starts_with("ppt/slideMasters/"))
+            .then_with(|| a.cmp(b))
+    });
     matched
 }
 

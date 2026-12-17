@@ -284,10 +284,14 @@ fn remote_sheet_ops_win_register_and_failed_writes_queue() {
         "key bindings moved out of 04_undo",
     );
     let tabs = read(SHEET_TABS);
-    require_text(
+    require_match(
         &tabs,
-        "shiftAnchors(\"deleteSpace\", i)",
-        "worksheet delete shifts anchor registry",
+        concat!(
+            r"(?s)await api\(\)\.deleteWorksheet\(target\.index, target\.instance\);\s*",
+            r"if \(!result \|\| result\.ok !== true\) \{[^}]*return;\s*\}\s*",
+            r#"shiftAnchors\("deleteSpace", target\.index\);"#,
+        ),
+        "only a successful worksheet deletion shifts anchors at the deleted index",
     );
     require_text(
         &tabs,

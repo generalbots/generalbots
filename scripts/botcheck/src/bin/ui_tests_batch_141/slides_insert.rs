@@ -19,6 +19,7 @@ fn slides_insert_source_contracts() {
     require_text(&catalog, "function siStarterItems()", "starter items helper");
     require_text(&catalog, "[\"layout-content\", \"layout-title\", \"layout-blank\", \"text-body\"]", "four onboarding starters");
     require_text(&catalog, "function siSearchAll(query)", "cross-category search");
+    require_text(&catalog, r#"(" " + aliases + " ").indexOf(" " + needle + " ")"#, "word boundaries on hidden aliases");
     for needle in [
         "layout-title", "layout-content", "layout-two-column", "layout-section",
         "layout-image", "layout-blank", "shape-star", "icon-star", "text-body", "textbox",
@@ -31,7 +32,7 @@ fn slides_insert_source_contracts() {
     require_text(&fields, "sl-insert-mini-blank", "blank miniature marker");
     require_text(&fields, "data-si-name", "editable fields identified");
     require_text(&fields, "sl-insert-mini-layout", "layout miniature root");
-    require_text(&fields, "sl-insert-preview-layout", "larger layout preview");
+    require_text(&dialog, r#"this.layoutMiniature(item, "sl-insert-preview-layout""#, "larger layout preview");
     require_text(&fields, "sl-insert-apply-layout", "separate Apply layout action");
     require_text(&fields, "data-action", "action identity attribute");
     require_text(&fields, "new-slide", "new slide action");
@@ -96,7 +97,7 @@ fn fold(text: &str) -> String {
             'ñ' => 'n',
             other => other,
         };
-        for lower in mapped.to_lowercase().chars() {
+        for lower in mapped.to_lowercase() {
             out.push(lower);
         }
     }
@@ -129,13 +130,14 @@ fn search_catalog(items: &[CatalogItem], query: &str, localized: Option<(&str, &
                 Some((id, text)) if item.id == id => text,
                 _ => item.label,
             };
-            fold(&format!("{} {} {}", label, item.keywords, item.id)).contains(&needle)
+            fold(&format!("{} {} {}", label, item.category, item.id)).contains(&needle)
+                || format!(" {} ", fold(item.keywords)).contains(&format!(" {needle} "))
         })
         .map(|item| item.id.to_string())
         .collect()
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 struct Role {
     name: &'static str,
     x: i64,
@@ -199,7 +201,7 @@ fn layout_plan(layout: &str, elements: &[Element]) -> (Vec<LayoutUpdate>, usize)
         .iter()
         .filter(|node| matches!(node.element_type.as_str(), "text" | "shape"))
         .collect();
-    let mut media_nodes: Vec<&Element> = elements
+    let media_nodes: Vec<&Element> = elements
         .iter()
         .filter(|node| matches!(node.element_type.as_str(), "image" | "video" | "chart" | "table"))
         .collect();
@@ -267,6 +269,10 @@ fn slides_insert_catalog_layout_and_action_model() {
     let star = search_catalog(&items, "star", None);
     assert!(star.contains(&"shape-star".to_string()) && star.contains(&"icon-star".to_string()));
     assert!(!star.contains(&"layout-title".to_string()));
+    assert_eq!(star, ["shape-star", "icon-star"]);
+    assert!(search_catalog(&items, "starter", None).contains(&"layout-title".to_string()));
+    assert!(search_catalog(&items, "side by side", None).contains(&"layout-two-column".to_string()));
+    assert!(search_catalog(&items, "titl", None).contains(&"layout-title".to_string()));
     let accented = search_catalog(&items, "titulo", Some(("layout-title", "Título")));
     assert!(accented.contains(&"layout-title".to_string()), "accent-folded label search");
     let synonym = search_catalog(&items, "textbox", None);
@@ -285,10 +291,25 @@ fn slides_insert_catalog_layout_and_action_model() {
         .map(|(_, roles)| roles.iter().map(|role| role.name.to_string()).collect())
         .unwrap_or_default();
     assert!(image_roles.iter().any(|name| name == "picture"));
-    let title_roles = defs.iter().find(|(name, _)| *name == "title").map(|(_, roles)| roles.len());
-    let content_roles = defs.iter().find(|(name, _)| *name == "content").map(|(_, roles)| roles.len());
-    let section_roles = defs.iter().find(|(name, _)| *name == "section").map(|(_, roles)| roles.len());
-    assert!(title_roles != content_roles && content_roles != section_roles);
+    // Compare the role and its bounds, as the original miniature test did.
+    // Title, content and section each have two boxes in different positions.
+    let catalog = suite("slides/modules/10_insert_catalog.js");
+    for (index, (name, roles)) in defs.iter().enumerate() {
+        for (_, previous) in &defs[..index] {
+            assert_ne!(previous, roles, "indistinguishable layout miniature for {name}");
+        }
+        let marker = format!("layout: \"{name}\", page:");
+        let block = catalog.split_once(&marker).expect("layout definition").1
+            .split_once(']').expect("layout roles").0;
+        assert_eq!(block.matches("{ role:").count(), roles.len(), "{name} role count");
+        for role in roles {
+            let geometry = format!(
+                "role: \"{}\", x: {}, y: {}, w: {}, h: {}",
+                role.name, role.x, role.y, role.w, role.h,
+            );
+            require_text(block, &geometry, name);
+        }
+    }
 
     let existing = vec![Element { id: "el-1".to_string(), element_type: "text".to_string(), text: "Existing content".to_string() }];
     let (updates, adds) = layout_plan("two_column", &existing);

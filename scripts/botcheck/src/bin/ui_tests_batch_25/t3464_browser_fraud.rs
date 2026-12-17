@@ -257,22 +257,21 @@ fn issue_3464_fraud_review_queue_and_journal() {
         && detail.contains("review"), "opening signal shows rule, version, score and action");
 
     let mut journal: HashMap<String, Value> = HashMap::new();
-    let mut conflict = String::new();
     let mut reason = String::new();
     let mut decide = |id: &str, reason: &str| {
         if reason.trim().is_empty() {
-            conflict = "Record a reason before confirming a disposition.".into();
-            return;
+            return Err("Record a reason before confirming a disposition.");
         }
         journal.insert(id.to_string(), json!({
             "decision": "approve", "reason": reason, "revision": 1
         }));
+        Ok(())
     };
-    decide("ev-1", &reason);
-    check(conflict == "Record a reason before confirming a disposition.",
+    let conflict = decide("ev-1", &reason);
+    check(conflict == Err("Record a reason before confirming a disposition."),
         "a decision without a reason is refused");
     reason = "Verified with the customer".into();
-    decide("ev-1", &reason);
+    decide("ev-1", &reason).expect("valid reason");
     let entry = journal.get("ev-1").cloned().unwrap_or(Value::Null);
     check(entry["decision"] == "approve" && entry["reason"] == "Verified with the customer"
         && entry["revision"] == 1, "reasoned approval is journaled with a revision");
@@ -302,7 +301,8 @@ fn issue_3464_fraud_review_queue_and_journal() {
     check(failure_queue.len() == 2 && transactions.len() == 2,
         "recovered retry repopulates queue without duplicating rows or cases");
 
-    let recovery = queued_events(&fraud_events());
+    let recovered_events = fraud_events();
+    let recovery = queued_events(&recovered_events);
     check(recovery.len() == 2 && events_calls == 2, "reloading after recovery repopulates queue");
     check(Regex::new(r"^\d+$").map(|re| re.is_match("2")).unwrap_or(false),
         "summary counters are numeric strings in shipped markup");

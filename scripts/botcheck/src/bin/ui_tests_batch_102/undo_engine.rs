@@ -113,7 +113,7 @@ impl HarnessEnv {
         self.cells.insert(key.to_string(), value.to_string());
     }
 
-    fn persist(&mut self, key: &str, value: &str) -> bool {
+    pub(super) fn persist(&mut self, key: &str, value: &str) -> bool {
         self.attempts += 1;
         if self.throw_persist {
             return false;
@@ -193,12 +193,12 @@ impl Engine {
         self.superseded = 0;
     }
 
-    fn tick(&mut self) -> u64 {
+    pub(super) fn tick(&mut self) -> u64 {
         self.clock += 1;
         self.clock
     }
 
-    fn observe_clock(&mut self, value: u64) -> u64 {
+    pub(super) fn observe_clock(&mut self, value: u64) -> u64 {
         if value > self.clock {
             self.clock = value;
         }

@@ -403,9 +403,12 @@ function siMatches(item, query) {
   var categoryLabel = category ? siT(category.key, category.fallback) : item.category;
   var haystack = [
     siLabel(item), categoryLabel, category ? category.fallback : "", item.category,
-    item.keywords || "", item.id || "", item.synonyms || "",
+    item.id || "",
   ].join(" ");
-  return siNorm(haystack).indexOf(needle) >= 0;
+  if (siNorm(haystack).indexOf(needle) >= 0) return true;
+  // Match hidden aliases as words or phrases so "star" does not match "starter".
+  var aliases = siNorm([item.keywords || "", item.synonyms || ""].join(" "));
+  return (" " + aliases + " ").indexOf(" " + needle + " ") >= 0;
 }
 
 // #4196 — a real query searches every content category, not just the rail

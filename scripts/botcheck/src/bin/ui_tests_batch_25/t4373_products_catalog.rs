@@ -100,28 +100,46 @@ fn qa_4373_new_product_serializes_typed_json_and_validates_required_fields() {
 fn qa_4373_catalog_filters_combine_and_clear_all_restrictions() {
     let html = suite_file("products/products.html");
     for needle in [
-        "if (category.value && category.value !== 'all') params.set('category', category.value);",
-        "if (status.value && status.value !== 'all') params.set('status', status.value);",
-        "htmx.ajax('GET', '/api/ui/products/items' + (qs ? '?' + qs : '')",
-        "select.addEventListener('change', loadProductFilter);",
+        r#"src="/suite/products/products-app.js"#,
+        r#"name="category""#,
+        r#"name="status""#,
     ] {
-        check(html.contains(needle), &format!("catalog filter lost {needle:?}"));
+        check(html.contains(needle), &format!("catalog markup lost {needle:?}"));
     }
+    let app = suite_file("products/products-app.js");
+    let filter = block(&app, "function loadProductFilter()", "entry.showToast", "catalog filter");
+    for needle in [
+        "var params = new URLSearchParams();",
+        r#"if (category.value && category.value !== "all") params.set("category", category.value);"#,
+        r#"if (status.value && status.value !== "all") params.set("status", status.value);"#,
+        "var qs = params.toString();",
+        r#"window.htmx.ajax("GET", "/api/ui/products/items" + (qs ? "?" + qs : "")"#,
+        r##"target: grid || "#products-grid""##,
+    ] {
+        check(filter.contains(needle), &format!("catalog filter lost {needle:?}"));
+    }
+    let change = block(&app, r#"listen(root, "change","#, "});", "catalog change listener");
+    check(
+        change.contains("if (!eventOwned(event)) return;")
+            && change.contains(r#"if (!select.matches('.list-filters select[name="category"], .list-filters select[name="status"]')) return;"#)
+            && change.contains("loadProductFilter();"),
+        "both owned filter controls reload the catalog",
+    );
     let server = root_file("botserver/crates/botproducts/src/handle_products_items.rs");
     for needle in [
         "if !category.is_empty() && category != \"all\" {",
         "db_query = db_query.filter(products::category.eq(category));",
         "if let Some(is_active) = parse_active_status(status) {",
         "db_query = db_query.filter(products::is_active.eq(is_active));",
-        "data-id=\"{id}\" data-name=\"{name_attr}\" data-sku=\"{sku_attr}\" data-price=\"{price_raw}\"",
-        "data-category=\"{cat_attr}\"",
-        "data-compare-product=\"{id}\"",
+        r#"data-id=\"{id}\" data-name=\"{name_attr}\" data-sku=\"{sku_attr}\" data-price=\"{price_raw}\""#,
+        r#"data-category=\"{cat_attr}\""#,
+        r#"data-compare-product=\"{id}\""#,
     ] {
         check(server.contains(needle), &format!("catalog server lost {needle:?}"));
     }
     let compare = suite_file("products/products-compare.js");
     for needle in [
-        "return document.querySelector('.product-card[data-id=\"' + id + '\"]');",
+        "return scopeQuery('.product-card[data-id=\"' + id + '\"]');",
         "sku: card.dataset.sku || \"\",",
         "category: card.dataset.category || \"\",",
         "price: card.dataset.price || \"0\",",
@@ -219,8 +237,10 @@ fn qa_4373_price_list_failure_keeps_base_price_and_retry_is_non_writing() {
         "price list retry",
     );
     check(
-        retry.contains("if (!state.product || state.listsLoaded || state.listsRequest) return;")
+        retry.contains("if (!isLive() || !state.product || state.listsLoaded || state.listsRequest) return;")
             && retry.contains("const pending = loadLists();")
+            && retry.contains("await pending;")
+            && retry.contains("if (!isLive() || !state.product) return;")
             && retry.contains("render();")
             && !retry.contains("fetch(")
             && !retry.contains("PUT")

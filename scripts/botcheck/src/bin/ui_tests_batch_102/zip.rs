@@ -307,7 +307,7 @@ pub fn read_xml(files: &BTreeMap<String, Vec<u8>>, name: &str) -> Option<String>
 
 pub fn count_tag(xml: &str, local: &str) -> usize {
     let pattern = format!(
-        r"<(?:[A-Za-z_][\w.-]*:)?{}(?=[\s/>])",
+        r"<(?:[A-Za-z_][\w.-]*:)?{}[\s/>]",
         regex::escape(local)
     );
     match Regex::new(&pattern) {

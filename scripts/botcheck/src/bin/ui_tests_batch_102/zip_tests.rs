@@ -14,6 +14,7 @@ fn zip_crc_and_text_helpers() {
     let xml = "<w:p><w:r><w:t> one </w:t></w:r></w:p><w:p><w:r><w:t>two</w:t></w:r></w:p>";
     assert_eq!(count_tag(xml, "p"), 2);
     assert_eq!(count_tag(xml, "t"), 2);
+    assert_eq!(count_tag("<w:pPr/><p/><w:p id='1'></w:p>", "p"), 2);
     assert_eq!(count_attr("<a:rPr b=\"1\"/><a:rPr b='1'/>", "b", "1"), 2);
     assert_eq!(
         text_of(&[xml.to_string()]),

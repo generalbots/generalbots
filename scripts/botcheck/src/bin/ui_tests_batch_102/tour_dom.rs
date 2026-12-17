@@ -3,17 +3,17 @@
 use std::collections::BTreeMap;
 
 #[derive(Clone, Debug)]
-struct Node {
-    id: String,
+pub(super) struct Node {
+    pub(super) id: String,
     attrs: BTreeMap<String, String>,
-    classes: String,
+    pub(super) classes: String,
     parent: Option<usize>,
     children: Vec<usize>,
 }
 
 #[derive(Clone, Debug)]
 pub struct Dom {
-    nodes: Vec<Node>,
+    pub(super) nodes: Vec<Node>,
 }
 
 impl Dom {
