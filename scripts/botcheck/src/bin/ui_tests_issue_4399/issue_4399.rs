@@ -314,7 +314,7 @@ fn issue_4399_compare_uses_same_currency_inclusive_dates_and_explains_unavailabl
             < position(apply, "method: \"PUT\"", "base-price write"),
         "base-price writes still require the explicit confirmation step",
     );
-    let change_handler = "";
+    let mut change_handler = "";
     for start in [
         "document.addEventListener(\"change\", function (event) {",
         "listen(root, \"change\", function (event) {",
