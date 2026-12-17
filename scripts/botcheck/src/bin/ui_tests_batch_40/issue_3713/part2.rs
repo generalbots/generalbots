@@ -258,7 +258,7 @@ fn masters_review_finds_all_kinds_and_applies_suggestion() {
     let content_overflow = one(&findings, "content-overflow");
     let details = content_overflow.details.clone().unwrap_or(Value::Null);
     assert_eq!(details["shrinksFont"], json!(false));
-    assert_eq!(details["fontSize"], json!(18));
+    assert_eq!(details["fontSize"].as_f64(), Some(18.0));
     assert!(content_overflow.fix.is_none());
     let media = one(&findings, "media");
     assert_eq!(
