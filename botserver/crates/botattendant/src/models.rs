@@ -144,6 +144,8 @@ pub struct SessionTransfer {
     pub to_queue_id: Option<Uuid>,
     pub reason: Option<String>,
     pub notes: Option<String>,
+    /// True for an audit-only note that never changed the session owner.
+    pub audit_only: bool,
     pub created_at: DateTime<Utc>,
 }
 

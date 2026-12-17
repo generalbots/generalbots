@@ -12,6 +12,7 @@ pub mod promotion;
 pub mod pos;
 pub mod db;
 pub mod mutations;
+pub mod edits;
 
 use axum::Router;
 

@@ -8,8 +8,11 @@
     function kindOf(ctx, row) {
         if (typeof ctx.classify === "function") return ctx.classify(row);
         if (global.GBRetailMetrics && global.GBRetailMetrics.classify) return global.GBRetailMetrics.classify(row);
+        var availability = String(row && row.availability || "").toLowerCase();
+        if (availability === "unavailable") return "unknown";
         var available = ctx.finite(row && row.available);
         var minimum = ctx.finite(row && row.min);
+        if (availability === "unlimited" || (available !== null && available < 0)) return "ok";
         if (available === null || minimum === null) return "unknown";
         return available <= minimum ? "low" : "ok";
     }
@@ -21,9 +24,14 @@
         var subject = (row.product || row.sku || sku);
         if (row.sku) subject += " (" + row.sku + ")";
         if (branchName) subject += " · " + branchName;
+        var available = ctx.finite(row && row.available);
+        var unlimited = String(row && row.availability || "").toLowerCase() === "unlimited" ||
+            (available !== null && available < 0);
         var value = kind === "unknown"
             ? ctx.label("retail-stock-reading-missing", "Reading missing")
-            : String(row.available) + " " + ctx.label("retail-left-suffix", "left");
+            : unlimited
+                ? ctx.label("retail-stock-unlimited", "Unlimited")
+                : String(row.available) + " " + ctx.label("retail-left-suffix", "left");
         return '<button type="button" class="retail-list-row retail-alert-link" data-retail-stock-link="' +
             ctx.esc(sku) + '" data-retail-stock-branch="' + ctx.esc(branchKey) +
             '" data-retail-stock-product="' + ctx.esc(String(row.product || "")) + '">' +

@@ -10,6 +10,7 @@ use std::str::FromStr;
 
 use crate::branch_scope::resolve_branch;
 use crate::db;
+use crate::order_snapshot::order_snapshot_matches;
 use crate::storage::ensure_schema_sync;
 
 const ORDER_COLUMNS: &str = "id, items, tax, total, status, payment_method, created_at, client_reference, currency, contact_id, account_id, settlement_status, handoff_status, handoff_pending_step, xrm_order_id, invoice_id, payment_id, payment_reference";
@@ -272,45 +273,6 @@ fn find_order_by_reference(
     Ok(row.map(order_from_row))
 }
 
-pub(crate) fn normalized_items(
-    items: &[OrderItem],
-) -> Result<Vec<(Uuid, i64, Decimal)>, (StatusCode, String)> {
-    let mut aggregated: std::collections::BTreeMap<Uuid, (i64, Decimal)> =
-        std::collections::BTreeMap::new();
-    for item in items {
-        let price = parse_decimal(&item.unit_price)?;
-        match aggregated.get_mut(&item.product_id) {
-            Some((quantity, existing_price)) => {
-                if *existing_price != price {
-                    return Err((
-                        StatusCode::CONFLICT,
-                        "Conflicting prices for the same item".to_string(),
-                    ));
-                }
-                *quantity = quantity.checked_add(item.quantity).ok_or_else(|| {
-                    (StatusCode::BAD_REQUEST, "Quantity overflow".to_string())
-                })?;
-            }
-            None => {
-                aggregated.insert(item.product_id, (item.quantity, price));
-            }
-        }
-    }
-    Ok(aggregated
-        .into_iter()
-        .map(|(product_id, (quantity, price))| (product_id, quantity, price))
-        .collect())
-}
-
-fn stored_decimal(value: &str, label: &str) -> Result<Decimal, (StatusCode, String)> {
-    Decimal::from_str(value).map_err(|error| {
-        (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            format!("Stored order {label} is invalid: {error}"),
-        )
-    })
-}
-
 /// Accepts an idempotent retry only when every part of the purchase snapshot
 /// matches the recorded sale. A reused key with different lines, quantities,
 /// prices, payment method, tax or total is refused instead of replaying the
@@ -328,15 +290,7 @@ pub(crate) fn existing_order_with_snapshot(
         Some(order) => order,
         None => return Ok(None),
     };
-    let stored_total = stored_decimal(&existing.total, "total")?;
-    let stored_tax = stored_decimal(&existing.tax, "tax")?;
-    let requested_items = normalized_items(items)?;
-    let stored_items = normalized_items(&existing.items)?;
-    let same = stored_total == total
-        && stored_tax == tax
-        && existing.payment_method == payment_method
-        && stored_items == requested_items;
-    if !same {
+    if !order_snapshot_matches(&existing, items, tax, total, payment_method)? {
         return Err((
             StatusCode::CONFLICT,
             "client_reference already used for a different order".to_string(),

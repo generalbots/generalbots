@@ -220,7 +220,19 @@
         var available = finite(pick(row, ["available"]));
         var onHand = finite(pick(row, ["on_hand", "onHand", "quantity", "quantity_on_hand"]));
         var reserved = finite(pick(row, ["reserved", "quantity_reserved"]));
-        if (available === null && onHand !== null) available = onHand - (reserved === null ? 0 : reserved);
+        var availability = String(pick(row, ["availability"]) || "").trim().toLowerCase();
+        var unavailable = availability === "unavailable";
+        var unlimited = availability === "unlimited" ||
+            (available !== null && available < 0) ||
+            (onHand !== null && onHand < 0);
+        if (unavailable || unlimited) {
+            available = null;
+            onHand = null;
+        } else if (available === null && onHand !== null) {
+            available = onHand - (reserved === null ? 0 : reserved);
+        }
+        var supplyState = unlimited ? "unlimited" : unavailable ? "unavailable"
+            : available === null ? "missing" : "finite";
         var sku = String(pick(row, ["sku", "product_id", "id"]) || "");
         var branch = String(pick(row, ["branch_id", "branch_code", "branch", "branch_name"]) || "");
         var horizonEnd = nowDay + Math.round(leadDays) + Math.round(reviewDays);
@@ -230,7 +242,7 @@
         var usable = available === null ? null : available + dueInbound;
         var demand = basis.demandPerDay;
         var target = demand === null ? null : demand * (leadDays + reviewDays) + safety;
-        var deficit = target === null || usable === null ? null : Math.max(0, target - usable);
+        var deficit = unlimited ? 0 : (target === null || usable === null ? null : Math.max(0, target - usable));
         var suggested = deficit === null ? null : (deficit > 0 && caseSize > 0 ? Math.ceil(deficit / caseSize) * caseSize : 0);
         var stockoutDate = projectStockout(nowDay, available, demand, arrivals.counted);
         var stockoutDay = dayValue(stockoutDate);
@@ -243,6 +255,8 @@
             branch: branch,
             branchName: String(pick(row, ["branch_name", "branch"]) || branch),
             onHand: onHand, reserved: reserved, available: available,
+            availability: unlimited ? "unlimited" : unavailable ? "unavailable" : null,
+            supplyState: supplyState, unlimited: unlimited,
             leadDays: leadDays, reviewDays: reviewDays, safety: safety, caseSize: caseSize,
             minHistoryDays: minHistoryDays,
             target: target, dueInbound: dueInbound, usableSupply: usable,

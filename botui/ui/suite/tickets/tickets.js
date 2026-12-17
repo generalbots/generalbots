@@ -12,6 +12,18 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("tickets");
     const __dl = window.__gbAppParams__ || {};
     let selectedTicketId = null;
     let latestDetailPath = "";
+    const noteAttempts = {};
+
+    function noteRequestId(ticketId, text) {
+        const previous = noteAttempts[ticketId];
+        if (previous && previous.text === text) return previous.requestId;
+        const suffix = window.crypto && typeof window.crypto.randomUUID === "function"
+            ? window.crypto.randomUUID()
+            : Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
+        const requestId = "note-" + suffix;
+        noteAttempts[ticketId] = { text: text, requestId: requestId };
+        return requestId;
+    }
 
     function pathOnly(url) {
         let text = String(url || "");
@@ -163,16 +175,22 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("tickets");
         var note = document.getElementById("note-input-" + ticketId);
         if (!note || !note.value.trim()) return;
         var submitted = note.value;
+        var trimmed = submitted.trim();
+        var requestId = noteRequestId(ticketId, trimmed);
         fetch("/api/tickets/" + ticketId + "/activities", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
                 activity_type: "internal_note",
-                description: submitted.trim(),
-                actor_name: (window.gbCurrentUser && window.gbCurrentUser.email) || "User"
+                description: trimmed,
+                actor_name: (window.gbCurrentUser && window.gbCurrentUser.email) || "User",
+                client_request_id: requestId
             })
         }).then(function(response) {
             if (!response.ok) throw new Error("HTTP " + response.status);
+            if (noteAttempts[ticketId] && noteAttempts[ticketId].requestId === requestId) {
+                delete noteAttempts[ticketId];
+            }
             if (note.value === submitted) note.value = "";
             if (note.isConnected && !note.value.trim()) {
                 htmx.ajax("GET", "/api/ui/tickets/" + ticketId, "#ticket-detail");

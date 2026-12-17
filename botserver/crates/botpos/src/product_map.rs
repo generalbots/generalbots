@@ -16,7 +16,7 @@ use rust_decimal::Decimal;
 use uuid::Uuid;
 
 #[derive(Debug, Clone, diesel::QueryableByName)]
-pub(crate) struct PosRow {
+pub struct PosRow {
     #[diesel(sql_type = SqlUuid)]
     pub id: Uuid,
     #[diesel(sql_type = Text)]
@@ -38,7 +38,7 @@ pub(crate) struct PosRow {
 }
 
 #[derive(Debug, Clone, diesel::QueryableByName)]
-pub(crate) struct ProductRow {
+pub struct ProductRow {
     #[diesel(sql_type = SqlUuid)]
     pub id: Uuid,
     #[diesel(sql_type = Nullable<SqlUuid>)]
@@ -75,7 +75,7 @@ struct ExistsRow {
     present: bool,
 }
 
-pub(crate) fn relation_exists(
+pub fn relation_exists(
     conn: &mut PgConnection,
     name: &str,
 ) -> QueryResult<bool> {
@@ -83,6 +83,17 @@ pub(crate) fn relation_exists(
         .bind::<Text, _>(name)
         .get_result::<ExistsRow>(conn)
         .map(|row| row.present)
+}
+
+pub fn load_pos_products(
+    conn: &mut PgConnection,
+    branch: Uuid,
+) -> QueryResult<Vec<PosRow>> {
+    diesel::sql_query(format!(
+        "SELECT {POS_COLUMNS} FROM pos_products WHERE branch_id = $1 ORDER BY name ASC LIMIT 500"
+    ))
+    .bind::<SqlUuid, _>(branch)
+    .load::<PosRow>(conn)
 }
 
 pub(crate) fn lock_pos_product(
@@ -158,7 +169,7 @@ pub(crate) fn find_products_by_sku(
     .load::<ProductRow>(conn)
 }
 
-pub(crate) fn load_products_for_branch(
+pub fn load_products_for_branch(
     conn: &mut PgConnection,
     branch: Uuid,
 ) -> QueryResult<Vec<ProductRow>> {
@@ -196,7 +207,7 @@ pub(crate) fn tax_rate_fraction(rate: Decimal) -> Decimal {
     }
 }
 
-pub(crate) fn effective_products(
+pub fn effective_products(
     rows: Vec<PosRow>,
     products: Option<Vec<ProductRow>>,
 ) -> (Vec<(PosRow, ProductView)>, Vec<ProductRow>) {
@@ -266,7 +277,7 @@ pub(crate) fn effective_products(
 }
 
 #[derive(Debug, Clone)]
-pub(crate) struct ProductView {
+pub struct ProductView {
     pub product_id: Option<Uuid>,
     pub name: String,
     pub price: Decimal,

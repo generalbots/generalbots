@@ -204,6 +204,12 @@ pub async fn transfer_session(
     let branch_id = get_bot_context(&config);
     let target = crate::lifecycle::transfer_target(req.to_agent_id, req.to_queue_id);
     let audit_only = req.audit_only.unwrap_or(false);
+    if audit_only && !matches!(target, crate::lifecycle::TransferTarget::Unrouted) {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "audit_only notes cannot include a transfer destination".to_string(),
+        ));
+    }
     if matches!(target, crate::lifecycle::TransferTarget::Unrouted) && !audit_only {
         return Err((
             StatusCode::BAD_REQUEST,
@@ -226,19 +232,15 @@ pub async fn transfer_session(
                 ));
             };
 
+            let current_owner = crate::lifecycle::owner_label(session.agent_id, session.queue_id);
             // Idempotent repeat: when the destination already owns the
             // session, return it without appending history or counting again.
-            let already_destined = match target {
-                crate::lifecycle::TransferTarget::Agent(agent_id) => {
-                    session.agent_id == Some(agent_id)
-                }
-                crate::lifecycle::TransferTarget::Queue(queue_id) => {
-                    session.queue_id == Some(queue_id)
-                        && session.agent_id.is_none()
-                        && session.status == crate::lifecycle::SessionStatus::Waiting.as_str()
-                }
-                crate::lifecycle::TransferTarget::Unrouted => false,
-            };
+            let already_destined = crate::lifecycle::transfer_is_noop(
+                target,
+                session.agent_id,
+                session.queue_id,
+                session.status.as_str(),
+            );
             if already_destined && !audit_only {
                 return Ok(session);
             }
@@ -246,7 +248,7 @@ pub async fn transfer_session(
             if !audit_only && !crate::lifecycle::accepts_work(&session.status) {
                 return Err(transfer_http(
                     StatusCode::CONFLICT,
-                    format!("Session {id} has ended and cannot be transferred"),
+                    format!("Session {id} has ended and cannot be transferred; current owner is {current_owner}"),
                 ));
             }
             if !audit_only {
@@ -254,7 +256,7 @@ pub async fn transfer_session(
                     if session.agent_id != Some(expected_from) {
                         return Err(transfer_http(
                             StatusCode::CONFLICT,
-                            format!("Session {id} owner changed before the transfer"),
+                            format!("Session {id} owner changed before the transfer; current owner is {current_owner}"),
                         ));
                     }
                 }
@@ -262,7 +264,7 @@ pub async fn transfer_session(
                     if session.transfer_count != expected_count {
                         return Err(transfer_http(
                             StatusCode::CONFLICT,
-                            format!("Session {id} transfer count changed before the transfer"),
+                            format!("Session {id} transfer count changed before the transfer; current owner is {current_owner}"),
                         ));
                     }
                 }
@@ -276,6 +278,7 @@ pub async fn transfer_session(
                 to_queue_id: req.to_queue_id,
                 reason: req.reason.clone(),
                 notes: req.notes.clone(),
+                audit_only,
                 created_at: now,
             };
 
@@ -286,7 +289,11 @@ pub async fn transfer_session(
                         diesel::update(
                             attendant_sessions::table
                                 .filter(attendant_sessions::id.eq(id))
-                                .filter(attendant_sessions::branch_id.eq(Some(branch_id))),
+                                .filter(attendant_sessions::branch_id.eq(Some(branch_id)))
+                                .filter(attendant_sessions::status.eq(session.status.as_str()))
+                                .filter(
+                                    attendant_sessions::transfer_count.eq(session.transfer_count),
+                                ),
                         )
                         .set((
                             attendant_sessions::agent_id.eq(Some(to_agent_id)),
@@ -300,7 +307,11 @@ pub async fn transfer_session(
                         diesel::update(
                             attendant_sessions::table
                                 .filter(attendant_sessions::id.eq(id))
-                                .filter(attendant_sessions::branch_id.eq(Some(branch_id))),
+                                .filter(attendant_sessions::branch_id.eq(Some(branch_id)))
+                                .filter(attendant_sessions::status.eq(session.status.as_str()))
+                                .filter(
+                                    attendant_sessions::transfer_count.eq(session.transfer_count),
+                                ),
                         )
                         .set((
                             attendant_sessions::agent_id.eq(None::<Uuid>),
@@ -316,7 +327,7 @@ pub async fn transfer_session(
                 if updated_rows != 1 {
                     return Err(transfer_http(
                         StatusCode::CONFLICT,
-                        format!("Session {id} changed while it was being transferred"),
+                        format!("Session {id} changed while it was being transferred; current owner is {current_owner}"),
                     ));
                 }
             }

@@ -142,6 +142,34 @@ pub fn transfer_target(to_agent: Option<Uuid>, to_queue: Option<Uuid>) -> Transf
     }
 }
 
+/// True when the session already has the requested destination, so a repeated
+/// request is a no-op instead of appending history or incrementing the count.
+pub fn transfer_is_noop(
+    target: TransferTarget,
+    agent_id: Option<Uuid>,
+    queue_id: Option<Uuid>,
+    status: &str,
+) -> bool {
+    match target {
+        TransferTarget::Agent(to_agent_id) => agent_id == Some(to_agent_id),
+        TransferTarget::Queue(to_queue_id) => {
+            queue_id == Some(to_queue_id)
+                && agent_id.is_none()
+                && status == SessionStatus::Waiting.as_str()
+        }
+        TransferTarget::Unrouted => false,
+    }
+}
+
+/// Human-readable current owner included in transfer conflict responses.
+pub fn owner_label(agent_id: Option<Uuid>, queue_id: Option<Uuid>) -> String {
+    match (agent_id, queue_id) {
+        (Some(agent_id), _) => format!("agent {agent_id}"),
+        (None, Some(queue_id)) => format!("queue {queue_id}"),
+        (None, None) => "unassigned".to_string(),
+    }
+}
+
 /// CSS class for a session status badge.
 pub fn session_status_class(status: &str) -> &'static str {
     match status {

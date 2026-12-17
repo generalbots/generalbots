@@ -67,8 +67,13 @@ fn conversion_route_uses_one_scoped_locked_transaction() {
         "self row is not a linked opportunity",
     );
     contains(convert, "ConvertLeadError::Conflict", "typed conflict");
+    let convert_error = lifecycle
+        .split("impl ConvertLeadError {")
+        .nth(1)
+        .and_then(|rest| rest.split("\n/// `POST /api/xrm/leads/:id/convert`").next())
+        .unwrap_or("");
     contains(
-        &lifecycle,
+        convert_error,
         "Self::Conflict(message) => (StatusCode::CONFLICT, message)",
         "conflict status mapping",
     );

@@ -528,6 +528,7 @@ tickets-save-note = Save note
 tickets-saving = Saving…
 tickets-reply-failed = Could not save the reply
 tickets-reply-refresh-failed = Reply saved. Refresh the ticket to see it.
+tickets-reply-uncertain = Could not confirm the reply. Your text is kept; send again to check.
 social-inline-title = Write in this community
 social-destination = Destination
 social-audience = Audience

@@ -345,6 +345,7 @@ retail-stock-unverified = Lecturas de stock a verificar: {count}
 retail-stock-none-assessed = No se pudo evaluar ninguna lectura de stock
 retail-stock-mixed = {low} bajos · {unknown} sin verificar
 retail-stock-reading-missing = Lectura ausente
+retail-stock-unlimited = Ilimitado
 retail-no-top-products = No top products for this branch and period.
 retail-no-promotions = No active promotions
 retail-no-suppliers = No suppliers

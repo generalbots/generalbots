@@ -527,6 +527,7 @@ tickets-save-note = Сохранить заметку
 tickets-saving = Сохранение…
 tickets-reply-failed = Не удалось сохранить ответ
 tickets-reply-refresh-failed = Ответ сохранён. Обновите заявку, чтобы его увидеть.
+tickets-reply-uncertain = Не удалось подтвердить ответ. Текст сохранён; отправьте его ещё раз для проверки.
 social-inline-title = Написать в этом сообществе
 social-destination = Назначение
 social-audience = Аудитория

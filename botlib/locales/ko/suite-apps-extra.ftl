@@ -528,6 +528,7 @@ tickets-save-note = 메모 저장
 tickets-saving = 저장 중…
 tickets-reply-failed = 답변을 저장하지 못했습니다
 tickets-reply-refresh-failed = 답변을 저장했습니다. 티켓을 새로 고쳐 확인하세요.
+tickets-reply-uncertain = 답변을 확인하지 못했습니다. 입력한 내용은 유지됩니다. 다시 보내 확인하세요.
 social-inline-title = 이 커뮤니티에 작성
 social-destination = 대상
 social-audience = 공개 범위

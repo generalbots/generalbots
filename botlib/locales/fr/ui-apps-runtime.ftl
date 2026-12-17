@@ -448,6 +448,7 @@ campaigns-edit-title = Modifier la campagne
 campaigns-create-title = Créer une campagne
 campaigns-published-totals = Publié : { $sent } envoyés, { $failed } échecs, { $skipped } ignorés sur { $channels }.
 campaigns-published-errors = Aucun fournisseur pour : { $channels }. Rien n'a été envoyé sur ces canaux.
+campaigns-published-unavailable = Canal indisponible : { $channels }. Rien n'a été envoyé sur ces canaux. Configurez le transport de livraison et réessayez.
 
 # semantic i18n key (#2542)
 campaigns-ai-image-generator = 🖼 Générateur d'images IA

@@ -351,6 +351,7 @@ campaigns-edit-title = 캠페인 편집
 campaigns-create-title = 캠페인 만들기
 campaigns-published-totals = 게시됨: { $channels }에서 전송 { $sent }, 실패 { $failed }, 건너뜀 { $skipped }.
 campaigns-published-errors = 제공자가 없습니다: { $channels }. 해당 채널에서는 아무것도 전송되지 않았습니다.
+campaigns-published-unavailable = 채널을 사용할 수 없습니다: { $channels }. 해당 채널에서는 아무것도 전송되지 않았습니다. 전송 트랜스포트를 설정하고 다시 시도하세요.
 
 # semantic i18n key (#2542)
 campaigns-ai-image-generator = 🖼 AI 이미지 생성기

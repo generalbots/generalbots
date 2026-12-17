@@ -378,7 +378,17 @@ window.CampStudio.actions = {
         }),
       });
       var data = await resp.json();
-      if (!resp.ok) throw new Error(data.error || ("Publish failed: " + resp.status));
+      if (!resp.ok) {
+        var unavailable = Object.keys(data.channel_errors || {});
+        if (unavailable.length) {
+          throw new Error(campaignsT(
+            "campaigns-published-unavailable",
+            "Channel unavailable: {channels}. Nothing was sent on those channels. Configure the delivery transport and try again.",
+            { channels: unavailable.join(", ") }
+          ));
+        }
+        throw new Error(data.error || ("Publish failed: " + resp.status));
+      }
       if (st.publishIdempotencyKey === idempotencyKey) {
         st.publishIdempotencyKey = null;
         st.publishIntentFingerprint = null;
@@ -400,8 +410,8 @@ window.CampStudio.actions = {
       var failedChannels = Object.keys(data.channel_errors || {});
       if (failedChannels.length) {
         summary += "\n" + campaignsT(
-          "campaigns-published-errors",
-          "No provider for: {channels}. Nothing was sent on those channels.",
+          "campaigns-published-unavailable",
+          "Channel unavailable: {channels}. Nothing was sent on those channels. Configure the delivery transport and try again.",
           { channels: failedChannels.join(", ") }
         );
       }

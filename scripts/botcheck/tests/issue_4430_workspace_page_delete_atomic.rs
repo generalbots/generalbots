@@ -2,10 +2,19 @@
 //!
 //! Workspace page deletion resolves the page and delete permission inside the
 //! authenticated workspace, then removes the supported dependency set in one
-//! Diesel transaction. Source-only checks: no server, browser, Node or Python.
+//! Diesel transaction. Source checks plus a deterministic in-memory fixture of
+//! the same transaction contract: no server, browser, Node or Python.
 
 use std::fs;
 use std::path::PathBuf;
+
+#[path = "support/issue_4430_page_delete_fixture.rs"]
+mod fixture;
+
+use fixture::{
+    sample_store, DeleteFailure, Fault, PageRow, ANONYMOUS, FOREIGN_OWNER, OWNER, VIEWER,
+    WRONG_BRANCH,
+};
 
 fn root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -53,10 +62,12 @@ fn page_delete_runs_one_transaction_and_checks_the_parent_delete() {
     contains(delete, "return Err(WorkspacesError::PageNotFound);", "stale target rolls back");
     contains(delete, "Ok(workspace.id)", "commit returns the affected workspace");
     let transaction = delete.find(".transaction::<Uuid").unwrap_or_default();
+    let lock = delete.find(".for_update()").unwrap_or_default();
     let delete_comment = delete.find("aiworkspace_comments::table").unwrap_or_default();
     let delete_parent = delete.find("aiworkspace_pages::id.eq(page_id)").unwrap_or_default();
     assert!(transaction < delete_comment, "transaction opens before dependent cleanup");
     assert!(transaction < delete_parent, "transaction opens before parent delete");
+    assert!(lock > transaction && lock < delete_comment, "target row is locked before dependent cleanup");
 }
 
 #[test]
@@ -107,4 +118,177 @@ fn page_delete_acknowledges_completion_only_after_commit() {
     contains(&create, "Extension(user): Extension<AuthenticatedUser>", "workspace creation uses the authenticated user");
     contains(&create, "created_by: user_id", "workspace owner is the authenticated user");
     contains(&create, "user_id,\n        role: WorkspaceRole::Owner.as_str().to_string()", "owner membership belongs to the authenticated user");
+}
+
+#[test]
+fn fixture_rolls_back_dependent_cleanup_on_failure() {
+    for (fault, expected) in [
+        (Fault::FailAfterDependents, DeleteFailure::DbError),
+        (Fault::StaleParent, DeleteFailure::PageNotFound),
+    ] {
+        let mut store = sample_store();
+        let before = store.clone();
+        assert_eq!(store.delete_page("target-parent", OWNER, fault), Err(expected));
+        assert_eq!(
+            store, before,
+            "failed delete must leave parent, child, comments and versions unchanged after reload"
+        );
+        for page_id in ["target-parent", "target-child"] {
+            assert!(
+                store.pages.iter().any(|page| page.id == page_id),
+                "{page_id} must survive rollback"
+            );
+        }
+        for comment_id in ["c-parent", "c-child"] {
+            assert!(
+                store.comments.iter().any(|comment| comment.id == comment_id),
+                "{comment_id} must survive rollback"
+            );
+        }
+        for version_id in ["v-parent", "v-child"] {
+            assert!(
+                store.versions.iter().any(|version| version.id == version_id),
+                "{version_id} must survive rollback"
+            );
+        }
+    }
+}
+
+#[test]
+fn fixture_delete_removes_supported_set_once_and_preserves_siblings_and_other_workspace() {
+    let mut store = sample_store();
+    assert_eq!(
+        store.delete_page("target-parent", OWNER, Fault::None),
+        Ok("ws-1")
+    );
+    assert_eq!(
+        store.pages.iter().map(|page| page.id).collect::<Vec<_>>(),
+        vec!["sibling", "other-parent", "other-child"],
+        "only the parent and its direct child are removed"
+    );
+    assert_eq!(
+        store.comments.iter().map(|comment| comment.id).collect::<Vec<_>>(),
+        vec!["c-sibling", "c-other"],
+        "sibling and other-workspace comments survive"
+    );
+    assert_eq!(
+        store.versions.iter().map(|version| version.id).collect::<Vec<_>>(),
+        vec!["v-sibling", "v-other"],
+        "sibling and other-workspace history survive"
+    );
+
+    let after_first = store.clone();
+    assert_eq!(
+        store.delete_page("target-parent", OWNER, Fault::None),
+        Err(DeleteFailure::PageNotFound),
+        "a retry after successful deletion is a missing page"
+    );
+    assert_eq!(store, after_first, "retry removes nothing else");
+}
+
+#[test]
+fn fixture_missing_unauthorized_and_concurrent_removal_leave_no_partial_cleanup() {
+    let before = sample_store();
+
+    let mut missing = before.clone();
+    assert_eq!(
+        missing.delete_page("does-not-exist", OWNER, Fault::None),
+        Err(DeleteFailure::PageNotFound)
+    );
+    assert_eq!(missing, before);
+
+    let mut anonymous = before.clone();
+    assert_eq!(
+        anonymous.delete_page("target-parent", ANONYMOUS, Fault::None),
+        Err(DeleteFailure::PermissionDenied)
+    );
+    assert_eq!(anonymous, before);
+
+    let mut viewer = before.clone();
+    assert_eq!(
+        viewer.delete_page("target-parent", VIEWER, Fault::None),
+        Err(DeleteFailure::PermissionDenied)
+    );
+    assert_eq!(viewer, before);
+
+    let mut foreign = before.clone();
+    assert_eq!(
+        foreign.delete_page("target-parent", FOREIGN_OWNER, Fault::None),
+        Err(DeleteFailure::PermissionDenied)
+    );
+    assert_eq!(foreign, before);
+
+    let mut wrong_branch = before.clone();
+    assert_eq!(
+        wrong_branch.delete_page("target-parent", WRONG_BRANCH, Fault::None),
+        Err(DeleteFailure::PermissionDenied)
+    );
+    assert_eq!(wrong_branch, before);
+
+    let mut orphaned = before.clone();
+    orphaned.workspaces.retain(|workspace| workspace.id != "ws-1");
+    let orphaned_before = orphaned.clone();
+    assert_eq!(
+        orphaned.delete_page("target-parent", OWNER, Fault::None),
+        Err(DeleteFailure::WorkspaceNotFound)
+    );
+    assert_eq!(orphaned, orphaned_before);
+
+    let mut concurrent = before.clone();
+    assert_eq!(
+        concurrent.delete_page("target-parent", OWNER, Fault::StaleParent),
+        Err(DeleteFailure::PageNotFound),
+        "losing concurrent delete must not report success"
+    );
+    assert_eq!(concurrent, before, "losing concurrent delete rolls back dependents");
+
+    assert_eq!(
+        concurrent.delete_page("target-parent", OWNER, Fault::None),
+        Ok("ws-1"),
+        "winning concurrent delete commits once"
+    );
+    let committed = concurrent.clone();
+    assert_eq!(
+        concurrent.delete_page("target-parent", OWNER, Fault::None),
+        Err(DeleteFailure::PageNotFound)
+    );
+    assert_eq!(concurrent, committed, "safe retry cannot remove an unrelated page");
+    for page_id in ["sibling", "other-parent", "other-child"] {
+        assert!(concurrent.pages.iter().any(|page| page.id == page_id));
+    }
+    assert!(concurrent.comments.iter().any(|comment| comment.id == "c-sibling"));
+    assert!(concurrent.versions.iter().any(|version| version.id == "v-sibling"));
+}
+
+#[test]
+fn fixture_refuses_nested_and_cross_workspace_children_without_broadening_delete() {
+    let mut nested = sample_store();
+    nested.pages.push(PageRow {
+        id: "target-grandchild",
+        workspace_id: "ws-1",
+        parent_id: Some("target-child"),
+    });
+    let before_nested = nested.clone();
+    assert_eq!(
+        nested.delete_page("target-parent", OWNER, Fault::None),
+        Err(DeleteFailure::InvalidOperation(
+            "Cannot delete a page with nested subpages"
+        ))
+    );
+    assert_eq!(nested, before_nested);
+
+    let mut crossing = sample_store();
+    crossing.pages.push(PageRow {
+        id: "foreign-child",
+        workspace_id: "ws-2",
+        parent_id: Some("target-parent"),
+    });
+    let before_crossing = crossing.clone();
+    assert_eq!(
+        crossing.delete_page("target-parent", OWNER, Fault::None),
+        Err(DeleteFailure::InvalidOperation(
+            "Page deletion crosses workspace boundary"
+        ))
+    );
+    assert_eq!(crossing, before_crossing);
 }

@@ -684,6 +684,7 @@ campaigns-edit-title = Edit Campaign
 campaigns-create-title = Create Campaign
 campaigns-published-totals = Published: { $sent } sent, { $failed } failed, { $skipped } skipped across { $channels }.
 campaigns-published-errors = No provider for: { $channels }. Nothing was sent on those channels.
+campaigns-published-unavailable = Channel unavailable: { $channels }. Nothing was sent on those channels. Configure the delivery transport and try again.
 
 # semantic i18n key (#2542)
 campaigns-ai-image-generator = 🖼 AI Image Generator

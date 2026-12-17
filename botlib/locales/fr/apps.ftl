@@ -2220,3 +2220,7 @@ plan-server-unavailable = Impossible de joindre le serveur. Votre plan reste enr
 plan-server-retry = Réessayer la connexion
 
 learn-app-status-unavailable = Indisponible
+
+retail-replenish-unlimited = Stock illimité : aucun achat n'est proposé.
+retail-replenish-supply-unavailable = L'approvisionnement en stock est indisponible, donc aucun achat n'est proposé.
+retail-replenish-stock-unavailable = Les données de stock sont indisponibles pour le moment, le réapprovisionnement ne peut donc pas être planifié.

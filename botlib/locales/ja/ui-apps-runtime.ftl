@@ -448,6 +448,7 @@ campaigns-edit-title = キャンペーンを編集
 campaigns-create-title = キャンペーンを作成
 campaigns-published-totals = 公開しました: { $channels } で送信 { $sent }、失敗 { $failed }、スキップ { $skipped }。
 campaigns-published-errors = プロバイダーがありません: { $channels }。これらのチャネルでは何も送信されていません。
+campaigns-published-unavailable = チャネルが利用できません: { $channels }。これらのチャネルでは何も送信されていません。配信トランスポートを設定して再試行してください。
 
 # semantic i18n key (#2542)
 campaigns-ai-image-generator = 🖼 AI 画像ジェネレーター

@@ -30,8 +30,8 @@ fn stub_llm(_system: &str, _user: &str, _params: &str) -> Result<String, String>
     Err("LLM provider not wired for automation engine".to_string())
 }
 
-fn noop_delivery(channel: &str, to: &str, _subject: &str, _body: &str) -> Result<(), String> {
-    tracing::warn!("automation delivery transport unavailable for {to} via {channel}");
+fn noop_delivery(channel: &str, _to: &str, _subject: &str, _body: &str) -> Result<(), String> {
+    tracing::warn!("automation delivery transport unavailable for channel '{channel}'");
     Err(format!("delivery transport unavailable for channel '{channel}'"))
 }
 

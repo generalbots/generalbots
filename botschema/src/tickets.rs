@@ -51,6 +51,7 @@ diesel::table! {
         is_internal -> Bool,
         attachments -> Jsonb,
         created_at -> Timestamptz,
+        client_request_id -> Nullable<Text>,
     }
 }
 

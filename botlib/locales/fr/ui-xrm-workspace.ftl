@@ -98,6 +98,7 @@ xrm-cp-failed = Échecs
 xrm-cp-copy = Copie
 xrm-cp-error = Échec de l’action sur la campagne. Actualisez la page et réessayez.
 xrm-cp-conflict = La campagne ou l’audience a changé. Actualisez la page et recommencez la vérification.
+xrm-cp-transport-unavailable = Le transport de livraison n'est pas configuré. Le brouillon et l'audience ont été conservés ; configurez le canal et réessayez.
 xrm-cp-empty = Aucune campagne pour le moment. Créez un brouillon pour commencer.
 xrm-cp-none = Aucune campagne ne correspond à ces filtres.
 xrm-cp-legacy = Utilisez Campaign Studio pour les campagnes sans audience e-mail XRM.

@@ -62,6 +62,7 @@
   // because the REST route's `CreateCommentRequest` expects `Option<bool>`;
   // htmx's json-enc would stringify it, which only the UI route tolerates.
   function commentRequest(ticketId, content, internal, author) {
+    var requestId = arguments.length > 4 ? arguments[4] : "";
     return {
       url: "/api/tickets/" + ticketId + "/comments",
       options: {
@@ -74,7 +75,8 @@
         body: JSON.stringify({
           content: content,
           is_internal: internal === true,
-          author_name: author || "User"
+          author_name: author || "User",
+          client_request_id: requestId
         })
       }
     };
@@ -157,6 +159,12 @@
       return Promise.resolve(false);
     }
     var internal = checkbox.checked === true;
+    var replyState = window.GBTicketsReplyState;
+    var sent = { content: content, internal: internal };
+    if (replyState) replyState.saveDraft(ticketId, textarea.value, internal);
+    var attempt = replyState ? replyState.beginAttempt(ticketId, sent)
+      : { requestId: "", uncertain: false };
+    var requestId = attempt.requestId;
     var submit = form.querySelector('button[type="submit"]');
     var bannerStatus = form.querySelector(".ticket-audience-text");
     var originalStatus = bannerStatus ? bannerStatus.textContent : "";
@@ -166,19 +174,46 @@
     if (submit) submit.disabled = true;
     if (bannerStatus) bannerStatus.textContent = t("tickets-saving", "Saving…");
     var request = commentRequest(ticketId, content, internal,
-      (window.gbCurrentUser && window.gbCurrentUser.email) || "User");
+      (window.gbCurrentUser && window.gbCurrentUser.email) || "User", requestId);
     function reportRejected(fetchError) {
       var banner = form.querySelector(".ticket-audience");
       if (banner && banner.dataset) banner.dataset.mode = internal ? "internal" : "reply";
       if (bannerStatus) bannerStatus.textContent = t("tickets-reply-failed", "Could not save the reply");
+      var statusMatch = /^HTTP (\d+)$/.exec(fetchError && fetchError.message ? fetchError.message : "");
+      var status = statusMatch ? Number(statusMatch[1]) : 0;
+      if (!status || status >= 500 || status === 408 || status === 429) {
+        if (replyState) replyState.markUncertain(ticketId, requestId);
+        if (bannerStatus) {
+          bannerStatus.textContent = t("tickets-reply-uncertain",
+            "Could not confirm the reply. Your text is kept; send again to check.");
+        }
+      } else if (replyState) {
+        replyState.clearAttempt(ticketId, requestId);
+      }
       if (window.gbLogError) window.gbLogError(fetchError, "submitTicketReply");
       else console.error("submitTicketReply", fetchError);
       return false;
     }
-    return fetch(request.url, request.options).then(function (response) {
-      if (!response.ok) throw new Error("HTTP " + response.status);
-    }).then(function () {
-      textarea.value = "";
+    function reconcile() {
+      if (!attempt.uncertain || !replyState) return Promise.resolve(false);
+      var fetchImpl = window.fetch ? window.fetch.bind(window) : fetch;
+      return replyState.findRecordedComment(fetchImpl, ticketId, requestId).then(function (found) {
+        return !!found;
+      });
+    }
+    function sendRequest() {
+      return fetch(request.url, request.options).then(function (response) {
+        if (!response.ok) throw new Error("HTTP " + response.status);
+      });
+    }
+    function saved() {
+      if (replyState) {
+        replyState.clearDraftIf(ticketId, sent);
+        replyState.clearAttempt(ticketId, requestId);
+      }
+      if (form.isConnected && currentTicketId() === ticketId && textarea.value.trim() === content) {
+        textarea.value = "";
+      }
       if (bannerStatus) bannerStatus.textContent = originalStatus;
       if (form.isConnected && currentTicketId() === ticketId) {
         pendingFocus = "#ticket-detail .comment-form textarea";
@@ -195,6 +230,12 @@
         else console.error("refreshTicketAfterReply", refreshError);
         return true;
       });
+    }
+    return reconcile().then(function (recorded) {
+      if (recorded) return true;
+      return sendRequest().then(function () { return true; });
+    }).then(function () {
+      return saved();
     }, reportRejected).finally(function () {
       submittingForms.delete(form);
       textarea.readOnly = false;
@@ -298,6 +339,13 @@
     var textarea = form.querySelector("textarea");
     var checkbox = form.querySelector('input[name="is_internal"]');
     if (!textarea || !checkbox) return;
+    var ticketId = form.dataset ? form.dataset.ticketId || "" : "";
+    var replyState = window.GBTicketsReplyState;
+    var draft = replyState && ticketId ? replyState.readDraft(ticketId) : null;
+    if (draft && !textarea.value) {
+      textarea.value = draft.content;
+      checkbox.checked = draft.internal === true;
+    }
     var banner = document.createElement("div");
     banner.className = "ticket-audience";
     banner.dataset.mode = checkbox.checked ? "internal" : "reply";
@@ -336,7 +384,15 @@
         textarea.focus();
       });
     });
-    checkbox.addEventListener("change", paint);
+    textarea.addEventListener("input", function () {
+      if (replyState && ticketId) replyState.saveDraft(ticketId, textarea.value, checkbox.checked);
+    });
+    checkbox.addEventListener("change", function () {
+      paint();
+      if (replyState && ticketId && textarea.value) {
+        replyState.saveDraft(ticketId, textarea.value, checkbox.checked);
+      }
+    });
     paint();
   }
 

@@ -89,6 +89,7 @@ xrm-cp-failed = 失敗
 xrm-cp-copy = コピー
 xrm-cp-error = キャンペーンの操作に失敗しました。更新して再試行してください。
 xrm-cp-conflict = キャンペーンまたは配信対象が変更されました。更新して再度確認してください。
+xrm-cp-transport-unavailable = 配信トランスポートが設定されていません。下書きと対象者は保持されています。チャネルを設定して再試行してください。
 xrm-cp-empty = キャンペーンはまだありません。下書きを作成してください。
 xrm-cp-none = 条件に一致するキャンペーンはありません。
 xrm-cp-legacy = XRM のメール配信対象がないキャンペーンには Campaign Studio をご利用ください。

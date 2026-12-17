@@ -1,7 +1,7 @@
 //! HTTP handlers for creating/updating retail branches, promotions and
 //! suppliers, plus the stock/top-products reads the Retail app makes on open.
 
-use axum::extract::{Json, Path, Query};
+use axum::extract::Query;
 use axum::http::{HeaderMap, StatusCode};
 use diesel::prelude::*;
 use serde::Deserialize;
@@ -10,290 +10,17 @@ use uuid::Uuid;
 
 use crate::db;
 
-fn resolve_branch(headers: &HeaderMap) -> Uuid {
+pub(crate) fn resolve_branch(headers: &HeaderMap) -> Uuid {
     botcore::shared::tenant::branch_from_claims(headers).unwrap_or_else(Uuid::nil)
 }
 
-// ---------------------------------------------------------------------------
-// Branches
-// ---------------------------------------------------------------------------
+// Branch/promotion/supplier mutations live in `edits.rs`; re-export the
+// handlers so the mounted router keeps its `mutations::*` paths.
+pub use crate::edits::{
+    create_branch, create_promotion, create_supplier, list_branches, list_promotions,
+    list_suppliers, update_branch,
+};
 
-/// Request body for creating or updating a retail branch.
-#[derive(Debug, Deserialize)]
-pub struct BranchPayload {
-    #[serde(default)]
-    code: String,
-    #[serde(default)]
-    name: String,
-    #[serde(default)]
-    address: String,
-    #[serde(default)]
-    manager: String,
-    #[serde(default)]
-    status: String,
-    #[serde(default)]
-    stock_value: Option<String>,
-}
-
-/// Creates a new retail branch for the caller's branch/tenant.
-pub async fn create_branch(
-    headers: HeaderMap,
-    Json(req): Json<BranchPayload>,
-) -> Result<axum::Json<Value>, (StatusCode, String)> {
-    db::ensure_schema_sync()?;
-    if req.name.trim().is_empty() {
-        return Err((StatusCode::BAD_REQUEST, "branch name is required".to_string()));
-    }
-    let branch = resolve_branch(&headers);
-    let pool = db::pool()?;
-    let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
-    let id = Uuid::new_v4();
-    let stock_value = req.stock_value.and_then(|v| v.parse::<f64>().ok()).unwrap_or(0.0);
-    diesel::sql_query(
-        "INSERT INTO retail_branches (id, branch_id, code, name, address, manager, stock_value, status, pricing_rules)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, '[]'::jsonb)",
-    )
-    .bind::<diesel::sql_types::Uuid, _>(id)
-    .bind::<diesel::sql_types::Uuid, _>(branch)
-    .bind::<diesel::sql_types::Text, _>(&req.code)
-    .bind::<diesel::sql_types::Text, _>(&req.name)
-    .bind::<diesel::sql_types::Text, _>(&req.address)
-    .bind::<diesel::sql_types::Text, _>(&req.manager)
-    .bind::<diesel::sql_types::Double, _>(stock_value)
-    .bind::<diesel::sql_types::Text, _>(if req.status.is_empty() { "active" } else { &req.status })
-    .execute(&mut conn)
-    .map_err(db::map_diesel_err)?;
-    Ok(axum::Json(serde_json::json!({ "id": id, "name": req.name, "status": req.status })))
-}
-
-/// Updates an existing retail branch identified by its id.
-pub async fn update_branch(
-    headers: HeaderMap,
-    Path(id): Path<Uuid>,
-    Json(req): Json<BranchPayload>,
-) -> Result<axum::Json<Value>, (StatusCode, String)> {
-    db::ensure_schema_sync()?;
-    let branch = resolve_branch(&headers);
-    let pool = db::pool()?;
-    let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
-    let n = diesel::sql_query(
-        "UPDATE retail_branches SET code=$1, name=$2, address=$3, manager=$4, status=$5 WHERE id=$6 AND branch_id=$7",
-    )
-    .bind::<diesel::sql_types::Text, _>(&req.code)
-    .bind::<diesel::sql_types::Text, _>(&req.name)
-    .bind::<diesel::sql_types::Text, _>(&req.address)
-    .bind::<diesel::sql_types::Text, _>(&req.manager)
-    .bind::<diesel::sql_types::Text, _>(if req.status.is_empty() { "active" } else { &req.status })
-    .bind::<diesel::sql_types::Uuid, _>(id)
-    .bind::<diesel::sql_types::Uuid, _>(branch)
-    .execute(&mut conn)
-    .map_err(db::map_diesel_err)?;
-    if n == 0 { return Err((StatusCode::NOT_FOUND, format!("Branch {id} not found"))); }
-    Ok(axum::Json(serde_json::json!({ "id": id, "updated": true })))
-}
-
-// ---------------------------------------------------------------------------
-// Promotions
-// ---------------------------------------------------------------------------
-
-/// Request body for creating a retail promotion.
-#[derive(Debug, Deserialize)]
-pub struct PromotionPayload {
-    #[serde(default)]
-    name: String,
-    #[serde(default)]
-    r#type: String,
-    #[serde(default)]
-    discount: String,
-    #[serde(default)]
-    valid_from: Option<chrono::NaiveDate>,
-    #[serde(default)]
-    valid_to: Option<chrono::NaiveDate>,
-    #[serde(default)]
-    status: String,
-}
-
-/// Creates a new retail promotion for the caller's branch/tenant.
-pub async fn create_promotion(
-    headers: HeaderMap,
-    Json(req): Json<PromotionPayload>,
-) -> Result<axum::Json<Value>, (StatusCode, String)> {
-    db::ensure_schema_sync()?;
-    if req.name.trim().is_empty() {
-        return Err((StatusCode::BAD_REQUEST, "promotion name is required".to_string()));
-    }
-    let branch = resolve_branch(&headers);
-    let pool = db::pool()?;
-    let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
-    let id = Uuid::new_v4();
-    diesel::sql_query(
-        "INSERT INTO retail_promotions (id, branch_id, name, type, discount, valid_from, valid_to, status, created_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())",
-    )
-    .bind::<diesel::sql_types::Uuid, _>(id)
-    .bind::<diesel::sql_types::Uuid, _>(branch)
-    .bind::<diesel::sql_types::Text, _>(&req.name)
-    .bind::<diesel::sql_types::Text, _>(&req.r#type)
-    .bind::<diesel::sql_types::Text, _>(&req.discount)
-    .bind::<diesel::sql_types::Nullable<diesel::sql_types::Date>, _>(req.valid_from)
-    .bind::<diesel::sql_types::Nullable<diesel::sql_types::Date>, _>(req.valid_to)
-    .bind::<diesel::sql_types::Text, _>(if req.status.is_empty() { "active" } else { &req.status })
-    .execute(&mut conn)
-    .map_err(db::map_diesel_err)?;
-    Ok(axum::Json(serde_json::json!({ "id": id, "name": req.name })))
-}
-
-// ---------------------------------------------------------------------------
-// Suppliers
-// ---------------------------------------------------------------------------
-
-/// Request body for creating a retail supplier.
-#[derive(Debug, Deserialize)]
-pub struct SupplierPayload {
-    #[serde(default)]
-    cnpj: String,
-    #[serde(default)]
-    name: String,
-    #[serde(default)]
-    contact: String,
-    #[serde(default)]
-    email: String,
-    #[serde(default)]
-    lead_time_days: Option<i32>,
-    #[serde(default)]
-    rating: Option<f64>,
-}
-
-/// Creates a new retail supplier for the caller's branch/tenant.
-pub async fn create_supplier(
-    headers: HeaderMap,
-    Json(req): Json<SupplierPayload>,
-) -> Result<axum::Json<Value>, (StatusCode, String)> {
-    db::ensure_schema_sync()?;
-    if req.name.trim().is_empty() {
-        return Err((StatusCode::BAD_REQUEST, "supplier name is required".to_string()));
-    }
-    let branch = resolve_branch(&headers);
-    let pool = db::pool()?;
-    let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
-    let id = Uuid::new_v4();
-    diesel::sql_query(
-        "INSERT INTO retail_suppliers (id, branch_id, cnpj, name, contact, email, lead_time_days, rating, created_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())",
-    )
-    .bind::<diesel::sql_types::Uuid, _>(id)
-    .bind::<diesel::sql_types::Uuid, _>(branch)
-    .bind::<diesel::sql_types::Text, _>(&req.cnpj)
-    .bind::<diesel::sql_types::Text, _>(&req.name)
-    .bind::<diesel::sql_types::Text, _>(&req.contact)
-    .bind::<diesel::sql_types::Text, _>(&req.email)
-    .bind::<diesel::sql_types::Integer, _>(req.lead_time_days.unwrap_or(0))
-    .bind::<diesel::sql_types::Double, _>(req.rating.unwrap_or(0.0))
-    .execute(&mut conn)
-    .map_err(db::map_diesel_err)?;
-    Ok(axum::Json(serde_json::json!({ "id": id, "name": req.name })))
-}
-
-// ---------------------------------------------------------------------------
-// List handlers (replacement for the central stub GETs in src/retail/mod.rs)
-// ---------------------------------------------------------------------------
-
-/// Lists branches for the caller's branch/tenant.
-pub async fn list_branches(
-    headers: HeaderMap,
-) -> Result<axum::Json<serde_json::Value>, (StatusCode, String)> {
-    db::ensure_schema_sync()?;
-    let branch = resolve_branch(&headers);
-    let pool = db::pool()?;
-    let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
-    #[derive(diesel::QueryableByName)]
-    struct Row {
-        #[diesel(sql_type = diesel::sql_types::Uuid)] id: Uuid,
-        #[diesel(sql_type = diesel::sql_types::Text)] code: String,
-        #[diesel(sql_type = diesel::sql_types::Text)] name: String,
-        #[diesel(sql_type = diesel::sql_types::Text)] address: String,
-        #[diesel(sql_type = diesel::sql_types::Text)] manager: String,
-        #[diesel(sql_type = diesel::sql_types::Numeric)] stock_value: rust_decimal::Decimal,
-        #[diesel(sql_type = diesel::sql_types::Text)] status: String,
-        #[diesel(sql_type = diesel::sql_types::Json)] pricing_rules: serde_json::Value,
-    }
-    let rows: Vec<Row> = diesel::sql_query(
-        "SELECT id, code, name, address, manager, stock_value, status, pricing_rules
-         FROM retail_branches WHERE branch_id = $1 ORDER BY name ASC LIMIT 500",
-    )
-    .bind::<diesel::sql_types::Uuid, _>(branch)
-    .load(&mut conn)
-    .map_err(db::map_diesel_err)?;
-    let items: Vec<serde_json::Value> = rows.into_iter().map(|r| serde_json::json!({
-        "id": r.id, "code": r.code, "name": r.name, "address": r.address, "manager": r.manager,
-        "stock_value": r.stock_value.to_string(), "status": r.status, "pricing_rules": r.pricing_rules,
-    })).collect();
-    Ok(axum::Json(serde_json::json!({ "items": items })))
-}
-
-/// Lists promotions for the caller's branch/tenant.
-pub async fn list_promotions(
-    headers: HeaderMap,
-) -> Result<axum::Json<serde_json::Value>, (StatusCode, String)> {
-    db::ensure_schema_sync()?;
-    let branch = resolve_branch(&headers);
-    let pool = db::pool()?;
-    let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
-    #[derive(diesel::QueryableByName)]
-    struct Row {
-        #[diesel(sql_type = diesel::sql_types::Uuid)] id: Uuid,
-        #[diesel(sql_type = diesel::sql_types::Text)] name: String,
-        #[diesel(sql_type = diesel::sql_types::Text)] r#type: String,
-        #[diesel(sql_type = diesel::sql_types::Text)] discount: String,
-        #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Date>)] valid_from: Option<chrono::NaiveDate>,
-        #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Date>)] valid_to: Option<chrono::NaiveDate>,
-        #[diesel(sql_type = diesel::sql_types::Text)] status: String,
-    }
-    let rows: Vec<Row> = diesel::sql_query(
-        "SELECT id, name, type, discount, valid_from, valid_to, status
-         FROM retail_promotions WHERE branch_id = $1 ORDER BY created_at DESC LIMIT 500",
-    )
-    .bind::<diesel::sql_types::Uuid, _>(branch)
-    .load(&mut conn)
-    .map_err(db::map_diesel_err)?;
-    let items: Vec<serde_json::Value> = rows.into_iter().map(|r| serde_json::json!({
-        "id": r.id, "name": r.name, "type": r.r#type, "discount": r.discount,
-        "valid_from": r.valid_from, "valid_to": r.valid_to, "status": r.status,
-    })).collect();
-    Ok(axum::Json(serde_json::json!({ "items": items })))
-}
-
-/// Lists suppliers for the caller's branch/tenant.
-pub async fn list_suppliers(
-    headers: HeaderMap,
-) -> Result<axum::Json<serde_json::Value>, (StatusCode, String)> {
-    db::ensure_schema_sync()?;
-    let branch = resolve_branch(&headers);
-    let pool = db::pool()?;
-    let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
-    #[derive(diesel::QueryableByName)]
-    struct Row {
-        #[diesel(sql_type = diesel::sql_types::Uuid)] id: Uuid,
-        #[diesel(sql_type = diesel::sql_types::Text)] cnpj: String,
-        #[diesel(sql_type = diesel::sql_types::Text)] name: String,
-        #[diesel(sql_type = diesel::sql_types::Text)] contact: String,
-        #[diesel(sql_type = diesel::sql_types::Text)] email: String,
-        #[diesel(sql_type = diesel::sql_types::Integer)] lead_time_days: i32,
-        #[diesel(sql_type = diesel::sql_types::Numeric)] rating: rust_decimal::Decimal,
-    }
-    let rows: Vec<Row> = diesel::sql_query(
-        "SELECT id, cnpj, name, contact, email, lead_time_days, rating
-         FROM retail_suppliers WHERE branch_id = $1 ORDER BY name ASC LIMIT 500",
-    )
-    .bind::<diesel::sql_types::Uuid, _>(branch)
-    .load(&mut conn)
-    .map_err(db::map_diesel_err)?;
-    let items: Vec<serde_json::Value> = rows.into_iter().map(|r| serde_json::json!({
-        "id": r.id, "cnpj": r.cnpj, "name": r.name, "contact": r.contact, "email": r.email,
-        "lead_time_days": r.lead_time_days, "rating": r.rating.to_string(),
-    })).collect();
-    Ok(axum::Json(serde_json::json!({ "items": items })))
-}
 
 // ---------------------------------------------------------------------------
 // Stock & top products (#2955)
@@ -348,9 +75,52 @@ async fn relation_exists(conn: &mut diesel::PgConnection, name: &str) -> bool {
         .unwrap_or(false)
 }
 
+/// Resolves the display name of the requested branch from `retail_branches`.
+/// An absent record yields an empty label instead of borrowing an unrelated
+/// field such as the product SKU.
+async fn branch_display_name(conn: &mut diesel::PgConnection, branch: Uuid) -> String {
+    if !relation_exists(conn, "retail_branches").await {
+        return String::new();
+    }
+    #[derive(diesel::QueryableByName)]
+    struct BranchNameRow {
+        #[diesel(sql_type = diesel::sql_types::Text)]
+        name: String,
+    }
+    diesel::sql_query("SELECT name FROM retail_branches WHERE id = $1 LIMIT 1")
+        .bind::<diesel::sql_types::Uuid, _>(branch)
+        .get_result::<BranchNameRow>(conn)
+        .map(|row| row.name)
+        .unwrap_or_default()
+}
+
+/// Availability and quantities exposed to the Retail stock table. Unlimited
+/// items carry the `unlimited` availability and null quantities instead of
+/// the raw negative sentinel, unavailable items carry no finite quantities,
+/// and a known zero stays zero (#4419).
+fn stock_quantities(view: &botpos::product_map::ProductView) -> (Value, Value) {
+    match view.availability {
+        "unlimited" | "unavailable" => (Value::Null, Value::Null),
+        _ => (
+            Value::from(view.stock),
+            Value::from(view.available.unwrap_or(view.stock)),
+        ),
+    }
+}
+
+/// Confirmed sale statuses counted by the ranking read. Returned, refunded,
+/// cancelled, voided and still-created orders never count as sales (#4419).
+fn is_confirmed_order_status(status: &str) -> bool {
+    matches!(
+        status.trim().to_ascii_lowercase().as_str(),
+        "completed" | "confirmed" | "paid" | "approved"
+    )
+}
+
 /// Lists stock levels for the caller's branch from the authoritative POS
-/// inventory. Missing inventory is reported unavailable, never as an empty
-/// store; known zero quantities stay zero (#4419).
+/// inventory merged with the Products catalog. Missing inventory is reported
+/// unavailable, never as an empty store; known zero quantities stay zero
+/// (#4419).
 pub async fn list_stock(
     headers: HeaderMap,
     Query(query): Query<RetailReadQuery>,
@@ -364,52 +134,86 @@ pub async fn list_stock(
             "Inventory source unavailable: POS product inventory has not been initialized".to_string(),
         ));
     }
-    #[derive(diesel::QueryableByName)]
-    struct Row {
-        #[diesel(sql_type = diesel::sql_types::Uuid)]
-        id: Uuid,
-        #[diesel(sql_type = diesel::sql_types::Text)]
-        sku: String,
-        #[diesel(sql_type = diesel::sql_types::Text)]
-        name: String,
-        #[diesel(sql_type = diesel::sql_types::Numeric)]
-        price: rust_decimal::Decimal,
-        #[diesel(sql_type = diesel::sql_types::BigInt)]
-        stock: i64,
-        #[diesel(sql_type = diesel::sql_types::Text)]
-        category: String,
-        #[diesel(sql_type = diesel::sql_types::Bool)]
-        active: bool,
-        #[diesel(sql_type = diesel::sql_types::Uuid)]
-        branch_id: Uuid,
-    }
-    let rows: Vec<Row> = diesel::sql_query(
-        "SELECT id, sku, name, price, stock, category, active, branch_id
-         FROM pos_products WHERE branch_id = $1 ORDER BY name ASC LIMIT 500",
-    )
-    .bind::<diesel::sql_types::Uuid, _>(branch)
-    .load(&mut conn)
-    .map_err(db::map_diesel_err)?;
-    let items: Vec<Value> = rows
+    let rows = botpos::product_map::load_pos_products(&mut conn, branch)
+        .map_err(db::map_diesel_err)?;
+    let has_products = botpos::product_map::relation_exists(&mut conn, "products")
+        .map_err(db::map_diesel_err)?;
+    let products = if has_products {
+        Some(
+            botpos::product_map::load_products_for_branch(&mut conn, branch)
+                .map_err(db::map_diesel_err)?,
+        )
+    } else {
+        None
+    };
+    let (effective, unmatched_products) = botpos::product_map::effective_products(rows, products);
+    let branch_name = branch_display_name(&mut conn, branch).await;
+    let mut items: Vec<Value> = effective
         .into_iter()
-        .map(|r| {
+        .map(|(r, view)| {
+            let (on_hand, available) = stock_quantities(&view);
             serde_json::json!({
                 "id": r.id,
                 "sku": r.sku,
-                "product": r.name,
-                "product_id": r.id,
-                "branch_id": r.branch_id,
-                "branch_name": r.sku,
-                "on_hand": r.stock,
+                "product": view.name,
+                "product_id": view.product_id.unwrap_or(r.id),
+                "branch_id": branch,
+                "branch_name": branch_name.clone(),
+                "availability": view.availability,
+                "on_hand": on_hand,
                 "reserved": 0,
-                "available": r.stock,
+                "available": available,
                 "min": Value::Null,
-                "price": r.price.to_string(),
+                "price": view.price.to_string(),
                 "category": r.category,
-                "active": r.active,
+                "active": view.active,
             })
         })
         .collect();
+    for product in unmatched_products {
+        if product.product_type != "physical"
+            && product.product_type != "product"
+            && product.product_type != "service"
+        {
+            continue;
+        }
+        let stock = i64::from(product.stock_quantity);
+        let availability: &'static str = if !product.is_active {
+            "unavailable"
+        } else if stock < 0 {
+            "unlimited"
+        } else if stock == 0 {
+            "out_of_stock"
+        } else {
+            "available"
+        };
+        let view = botpos::product_map::ProductView {
+            product_id: Some(product.id),
+            name: product.name,
+            price: product.price,
+            stock,
+            active: product.is_active,
+            availability,
+            available: if product.is_active { Some(stock) } else { None },
+        };
+        let (on_hand, available) = stock_quantities(&view);
+        items.push(serde_json::json!({
+            "id": product.id,
+            "sku": product.sku.unwrap_or_default(),
+            "product": view.name,
+            "product_id": product.id,
+            "branch_id": branch,
+            "branch_name": branch_name.clone(),
+            "availability": view.availability,
+            "on_hand": on_hand,
+            "reserved": 0,
+            "available": available,
+            "min": Value::Null,
+            "price": view.price.to_string(),
+            "category": product.category.unwrap_or_else(|| "general".to_string()),
+            "active": view.active,
+        }));
+    }
     Ok(axum::Json(Value::Array(items)))
 }
 
@@ -424,9 +228,10 @@ fn period_start(period: Option<&str>) -> chrono::DateTime<chrono::Utc> {
     }
 }
 
-/// Lists top-selling products for the caller's branch/period from confirmed,
-/// non-cancelled POS orders. Cancelled/refunded orders are excluded and a
-/// missing sales source is returned unavailable rather than as zero demand.
+/// Lists top-selling products for the caller's branch/period from confirmed
+/// POS orders. Cancelled, returned, refunded and unconfirmed orders are
+/// excluded and a missing sales source is returned unavailable rather than as
+/// zero demand (#4419).
 pub async fn list_top_products(
     headers: HeaderMap,
     Query(query): Query<RetailReadQuery>,
@@ -446,12 +251,14 @@ pub async fn list_top_products(
     struct OrderRow {
         #[diesel(sql_type = diesel::sql_types::Jsonb)]
         items: Value,
+        #[diesel(sql_type = diesel::sql_types::Text)]
+        status: String,
     }
     let rows: Vec<OrderRow> = diesel::sql_query(
-        "SELECT items FROM pos_orders
+        "SELECT items, coalesce(status, '') AS status FROM pos_orders
          WHERE branch_id = $1
            AND created_at >= $2
-           AND lower(coalesce(status, '')) NOT IN ('cancelled', 'canceled', 'void', 'voided', 'refunded')
+           AND lower(coalesce(status, '')) IN ('completed', 'confirmed', 'paid', 'approved')
          ORDER BY created_at DESC LIMIT 5000",
     )
     .bind::<diesel::sql_types::Uuid, _>(branch)
@@ -461,6 +268,9 @@ pub async fn list_top_products(
 
     let mut totals: HashMap<Uuid, (i64, rust_decimal::Decimal)> = HashMap::new();
     for row in rows {
+        if !is_confirmed_order_status(&row.status) {
+            continue;
+        }
         let Some(items) = row.items.as_array() else { continue };
         for item in items {
             let Some(product_id) = item
@@ -490,24 +300,32 @@ pub async fn list_top_products(
 
     let mut names: HashMap<Uuid, (String, String)> = HashMap::new();
     if relation_exists(&mut conn, "pos_products").await {
-        #[derive(diesel::QueryableByName)]
-        struct ProductRow {
-            #[diesel(sql_type = diesel::sql_types::Uuid)]
-            id: Uuid,
-            #[diesel(sql_type = diesel::sql_types::Text)]
-            sku: String,
-            #[diesel(sql_type = diesel::sql_types::Text)]
-            name: String,
-        }
-        if let Ok(products) = diesel::sql_query(
-            "SELECT id, sku, name FROM pos_products WHERE branch_id = $1 LIMIT 1000",
-        )
-        .bind::<diesel::sql_types::Uuid, _>(branch)
-        .load::<ProductRow>(&mut conn)
-        {
-            for p in products {
-                names.insert(p.id, (p.sku, p.name));
+        let pos_rows = botpos::product_map::load_pos_products(&mut conn, branch)
+            .map_err(db::map_diesel_err)?;
+        let has_products = botpos::product_map::relation_exists(&mut conn, "products")
+            .map_err(db::map_diesel_err)?;
+        let products = if has_products {
+            Some(
+                botpos::product_map::load_products_for_branch(&mut conn, branch)
+                    .map_err(db::map_diesel_err)?,
+            )
+        } else {
+            None
+        };
+        let (effective, unmatched_products) =
+            botpos::product_map::effective_products(pos_rows, products);
+        for (row, view) in effective {
+            let label = (row.sku, view.name);
+            names.insert(row.id, label.clone());
+            if let Some(product_id) = view.product_id {
+                names.insert(product_id, label);
             }
+        }
+        for product in unmatched_products {
+            names.insert(
+                product.id,
+                (product.sku.unwrap_or_default(), product.name),
+            );
         }
     }
 
@@ -540,4 +358,55 @@ pub async fn list_top_products(
         })
         .collect();
     Ok(axum::Json(Value::Array(items)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use botpos::product_map::ProductView;
+    use rust_decimal_macros::dec;
+
+    fn view(stock: i64, availability: &'static str, available: Option<i64>) -> ProductView {
+        ProductView {
+            product_id: None,
+            name: "Item".to_string(),
+            price: dec!(10.00),
+            stock,
+            active: availability != "unavailable",
+            availability,
+            available,
+        }
+    }
+
+    #[test]
+    fn confirmed_sale_statuses_exclude_returns_unconfirmed_and_cancellations() {
+        for status in ["completed", "Confirmed", " paid ", "APPROVED"] {
+            assert!(is_confirmed_order_status(status), "{status} is confirmed");
+        }
+        for status in [
+            "returned", "refunded", "cancelled", "canceled", "void", "voided", "created", "",
+        ] {
+            assert!(!is_confirmed_order_status(status), "{status} is not a sale");
+        }
+    }
+
+    #[test]
+    fn stock_quantities_keep_zero_and_never_expose_unlimited_sentinel() {
+        assert_eq!(
+            stock_quantities(&view(0, "out_of_stock", Some(0))),
+            (Value::from(0_i64), Value::from(0_i64))
+        );
+        assert_eq!(
+            stock_quantities(&view(12, "available", Some(12))),
+            (Value::from(12_i64), Value::from(12_i64))
+        );
+        assert_eq!(
+            stock_quantities(&view(-1, "unlimited", Some(-1))),
+            (Value::Null, Value::Null)
+        );
+        assert_eq!(
+            stock_quantities(&view(5, "unavailable", None)),
+            (Value::Null, Value::Null)
+        );
+    }
 }

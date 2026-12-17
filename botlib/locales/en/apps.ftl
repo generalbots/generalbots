@@ -2223,3 +2223,7 @@ plan-server-unavailable = Can't reach the server. Your plan is kept on this devi
 plan-server-retry = Retry connection
 
 learn-app-status-unavailable = Unavailable
+
+retail-replenish-unlimited = Unlimited stock: no purchase is proposed.
+retail-replenish-supply-unavailable = Stock supply is unavailable, so no purchase is proposed.
+retail-replenish-stock-unavailable = Stock data is unavailable right now, so replenishment cannot be planned.

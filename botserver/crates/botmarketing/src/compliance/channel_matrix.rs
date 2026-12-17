@@ -27,6 +27,8 @@ pub enum ChannelError {
     UnsupportedChannel { channel: String },
     /// A broadcast channel had no audience that passed the compliance gate.
     NoConsentedRecipients { channel: String },
+    /// The channel has no configured delivery transport (#4416).
+    TransportUnavailable { channel: String },
 }
 
 impl ChannelError {
@@ -35,14 +37,15 @@ impl ChannelError {
         match self {
             Self::UnsupportedChannel { .. } => "unsupported_channel",
             Self::NoConsentedRecipients { .. } => "no_consented_recipients",
+            Self::TransportUnavailable { .. } => "transport_unavailable",
         }
     }
 
     pub fn channel(&self) -> &str {
         match self {
-            Self::UnsupportedChannel { channel } | Self::NoConsentedRecipients { channel } => {
-                channel.as_str()
-            }
+            Self::UnsupportedChannel { channel }
+            | Self::NoConsentedRecipients { channel }
+            | Self::TransportUnavailable { channel } => channel.as_str(),
         }
     }
 
@@ -139,6 +142,17 @@ mod tests {
         };
         assert_eq!(no_audience.code(), "no_consented_recipients");
         assert_ne!(unsupported, no_audience);
+
+        let unavailable = ChannelError::TransportUnavailable {
+            channel: "email".to_string(),
+        };
+        assert_eq!(unavailable.code(), "transport_unavailable");
+        assert_eq!(unavailable.channel(), "email");
+        assert_eq!(
+            unavailable.to_value(),
+            json!({ "code": "transport_unavailable", "channel": "email" })
+        );
+        assert_ne!(no_audience, unavailable);
     }
 
     #[test]

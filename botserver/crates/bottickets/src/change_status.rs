@@ -1,4 +1,6 @@
 use super::*;
+use crate::reply_policy::{normalize_client_request_id, scoped_ticket_comment_request, ticket_timestamps_for_comment};
+use diesel::OptionalExtension;
 
 pub async fn change_status(
     State(state): State<Arc<TicketsState>>,
@@ -153,6 +155,7 @@ pub async fn add_comment(
     })?;
 
     let branch_id = tenant_branch(&state, &headers, &mut conn);
+    let client_request_id = normalize_client_request_id(req.client_request_id.as_deref())?;
 
     let id = Uuid::new_v4();
     let now = Utc::now();
@@ -167,6 +170,7 @@ pub async fn add_comment(
         is_internal: req.is_internal.unwrap_or(false),
         attachments: serde_json::json!([]),
         created_at: now,
+        client_request_id,
     };
 
     let public_reply = !comment.is_internal;
@@ -185,16 +189,30 @@ pub(crate) fn store_ticket_comment(
         let id = comment.ticket_id;
         // Serialize replies for this ticket before assigning their timestamps.
         let ticket: SupportTicket = scoped_ticket(id, branch_id).for_update().first(conn)?;
+        if let Some(client_request_id) = comment.client_request_id.as_deref() {
+            if let Some(existing) = scoped_ticket_comment_request(id, client_request_id)
+                .order(ticket_comments::created_at.asc())
+                .first::<TicketComment>(conn)
+                .optional()?
+            {
+                // Response lost after commit: the retry returns the committed
+                // record without writing a second comment or moving the clock.
+                return Ok(existing);
+            }
+        }
         comment.created_at = Utc::now();
         diesel::insert_into(ticket_comments::table).values(&comment).execute(conn)?;
 
-        let first_response = ticket.first_response_at.or_else(|| {
-            (counts_as_response && !comment.is_internal).then_some(comment.created_at)
-        });
+        let (first_response, updated_at) = ticket_timestamps_for_comment(
+            &ticket,
+            comment.created_at,
+            counts_as_response,
+            comment.is_internal,
+        );
         diesel::update(scoped_ticket(id, branch_id))
             .set((
                 support_tickets::first_response_at.eq(first_response),
-                support_tickets::updated_at.eq(ticket.updated_at.max(comment.created_at)),
+                support_tickets::updated_at.eq(updated_at),
             ))
             .execute(conn)?;
         Ok(comment)

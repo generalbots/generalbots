@@ -345,6 +345,7 @@ retail-stock-unverified = 待核实的库存读数: {count} 项
 retail-stock-none-assessed = 无法评估任何库存读数
 retail-stock-mixed = 低库存 {low} 项 · 未核实 {unknown} 项
 retail-stock-reading-missing = 缺少读数
+retail-stock-unlimited = 无限制
 retail-no-top-products = No top products for this branch and period.
 retail-no-promotions = No active promotions
 retail-no-suppliers = No suppliers

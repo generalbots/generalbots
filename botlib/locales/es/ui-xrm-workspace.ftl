@@ -92,6 +92,7 @@ xrm-cp-failed = Fallos
 xrm-cp-copy = Copia
 xrm-cp-error = La acción de la campaña ha fallado. Actualiza e inténtalo de nuevo.
 xrm-cp-conflict = La campaña o el público han cambiado. Actualiza y vuelve a revisar.
+xrm-cp-transport-unavailable = El transporte de entrega no está configurado. El borrador y el público se conservaron; configura el canal e inténtalo de nuevo.
 xrm-cp-empty = Aún no hay campañas. Crea un borrador para empezar.
 xrm-cp-none = Ninguna campaña coincide con estos filtros.
 xrm-cp-legacy = Usa Campaign Studio para las campañas sin destinatarios de correo de XRM.

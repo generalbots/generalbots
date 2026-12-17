@@ -411,6 +411,7 @@
             this.announce(t('pos-sale-not-found', 'No sale was found for this cart. You can retry the confirmation.'), 'status');
         } catch (error) {
             if (sequence !== statusSequence) return;
+            if (typeof this.persistCart === 'function') this.persistCart();
             this.announce(t('pos-check-failed', 'The sale status could not be checked. The cart is preserved.'), 'alert');
         }
     };

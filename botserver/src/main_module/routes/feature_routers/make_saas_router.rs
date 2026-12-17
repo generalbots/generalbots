@@ -227,7 +227,7 @@ pub(crate) fn make_marketing_router(app_state: &Arc<AppState>) -> Router<()> {
         }),
         send_email: Arc::new(
             |_: &str, _: &str, _: &str, _: uuid::Uuid, _: Option<&str>| -> Result<String, String> {
-                Err("marketing email delivery transport is not configured".to_string())
+                Err(botmarketing::state::EMAIL_TRANSPORT_UNAVAILABLE.to_string())
             },
         ),
         send_whatsapp: Arc::new(
@@ -237,7 +237,7 @@ pub(crate) fn make_marketing_router(app_state: &Arc<AppState>) -> Router<()> {
              _: Option<&str>,
              _: Option<&str>|
              -> Result<String, String> {
-                Err("marketing WhatsApp delivery transport is not configured".to_string())
+                Err(botmarketing::state::WHATSAPP_TRANSPORT_UNAVAILABLE.to_string())
             },
         ),
         get_config: {

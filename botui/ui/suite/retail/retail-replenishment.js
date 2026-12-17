@@ -54,6 +54,10 @@
 
     function formulaText(plan) {
         var demand = plan.demandPerDay;
+        if (plan.unlimited) return label("retail-replenish-unlimited", "Unlimited stock: no purchase is proposed.");
+        if (plan.supplyState === "unavailable" || plan.supplyState === "missing") {
+            return label("retail-replenish-supply-unavailable", "Stock supply is unavailable, so no purchase is proposed.");
+        }
         if (demand === null) return label("retail-replenish-formula-unmeasured", "No demand estimate, so no target or purchase is proposed.");
         return qty(demand) + " × (" + qty(plan.leadDays) + " + " + qty(plan.reviewDays) + ") + " +
             qty(plan.safety) + " = " + qty(plan.target) + " · " +
@@ -141,6 +145,15 @@
         var details = document.getElementById("retail-replenish-details");
         var note = document.getElementById("retail-replenish-note");
         if (!body) return [];
+        var appState = (global._retail && global._retail.state) || {};
+        if (appState.stockError || appState.stockDenied) {
+            body.innerHTML = '<tr><td colspan="8" class="retail-empty">' +
+                esc(label("retail-replenish-stock-unavailable", "Stock data is unavailable right now, so replenishment cannot be planned.")) + "</td></tr>";
+            if (details) details.innerHTML = "";
+            if (note) note.textContent = label("retail-replenish-readonly", "Planning only. No purchase, supplier contact or stock change.") +
+                " · " + label("retail-replenish-stock-unavailable", "Stock data is unavailable right now, so replenishment cannot be planned.");
+            return [];
+        }
         var options = collectOptions();
         var plans = model.planAll(options);
         body.innerHTML = plans.length ? plans.map(rowHtml).join("")

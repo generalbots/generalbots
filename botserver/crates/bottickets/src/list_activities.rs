@@ -1,4 +1,5 @@
 use super::*;
+use crate::reply_policy::{activity_comment_flags, normalize_client_request_id};
 
 pub async fn list_activities(
     State(state): State<Arc<TicketsState>>,
@@ -78,9 +79,11 @@ pub async fn add_activity(
     })?;
 
     let branch_id = tenant_branch(&state, &headers, &mut conn);
+    let client_request_id = normalize_client_request_id(req.client_request_id.as_deref())?;
 
     let now = Utc::now();
     let id = Uuid::new_v4();
+    let (is_internal, counts_as_response) = activity_comment_flags(req.activity_type.as_str());
     let comment = TicketComment {
         id,
         ticket_id,
@@ -88,12 +91,12 @@ pub async fn add_activity(
         author_name: Some(req.actor_name),
         author_email: None,
         content: req.description,
-        is_internal: matches!(req.activity_type.as_str(), "note" | "internal_note"),
+        is_internal,
         attachments: req.metadata.unwrap_or(serde_json::json!([])),
         created_at: now,
+        client_request_id,
     };
 
-    let counts_as_response = req.activity_type == "comment";
     let comment = crate::change_status::store_ticket_comment(
         &mut conn, branch_id, comment, counts_as_response,
     )?;

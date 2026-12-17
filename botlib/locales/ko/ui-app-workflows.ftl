@@ -345,6 +345,7 @@ retail-stock-unverified = 확인이 필요한 재고 값: {count}개
 retail-stock-none-assessed = 평가할 수 있는 재고 값이 없습니다
 retail-stock-mixed = 부족 {low}개 · 미확인 {unknown}개
 retail-stock-reading-missing = 값 없음
+retail-stock-unlimited = 무제한
 retail-no-top-products = No top products for this branch and period.
 retail-no-promotions = No active promotions
 retail-no-suppliers = No suppliers

@@ -5,7 +5,7 @@ use diesel::prelude::*;
 use diesel::OptionalExtension;
 use uuid::Uuid;
 
-use super::{build_progress, catalog, progress_percent, LearnError};
+use super::{build_progress, catalog, next_lesson, progress_percent, LearnError};
 use crate::content_store::CourseProgress;
 use crate::models::Enrollment;
 use crate::schema::{learn_certificates, learn_user_progress};
@@ -330,23 +330,8 @@ pub fn record_lesson(
             .filter(|row| row.status == "completed")
             .filter_map(|row| row.lesson_id)
             .collect();
-        let target_current = if completed {
-            lessons
-                .iter()
-                .find(|item| {
-                    item.lesson_order > lesson.lesson_order
-                        && !completed_set.contains(&item.id)
-                })
-                .map(|item| item.id)
-                .or_else(|| {
-                    lessons
-                        .iter()
-                        .find(|item| !completed_set.contains(&item.id))
-                        .map(|item| item.id)
-                })
-        } else {
-            Some(lesson_id)
-        };
+        let target_current =
+            next_lesson(&lessons, &completed_set, lesson, completed);
         if let Some(target) = target_current {
             if target != lesson_id || !completed {
                 upsert_target_lesson(
