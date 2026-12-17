@@ -1386,7 +1386,7 @@ fn self_test() -> Result<bool, Box<dyn std::error::Error>> {
     ja_catalog.insert("status-example-badge".to_string(), "例".to_string());
     ja_catalog.insert(
         "status-example-note".to_string(),
-        "EXEMPLO はスキーマの例を示します。".to_string(),
+        "EXEMPLO はスキーマを示します。".to_string(),
     );
     fallback_catalogs.remove("fr");
     fallback_catalogs.insert("ja".to_string(), ja_catalog);
