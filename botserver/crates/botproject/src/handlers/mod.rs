@@ -43,6 +43,7 @@ mod tests {
             status_date: None,
             revision: 0,
             baselines: Vec::new(),
+            reporting_publications: Vec::new(),
         }
     }
 
@@ -81,8 +82,10 @@ mod forbidden;
 mod get_timeline;
 mod export_project;
 mod tracking;
+mod acceleration;
 
 pub use forbidden::*;
 pub use get_timeline::*;
 pub use export_project::*;
 pub use tracking::*;
+pub use acceleration::*;

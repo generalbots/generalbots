@@ -96,7 +96,9 @@ function deleteProject(p, force) {
 document.addEventListener("gb:vibe-project-created", function () {
     loadVibeProjects();
 });
-document.addEventListener("gb:vibe-project", function () {
+document.addEventListener("gb:vibe-project", function (event) {
+    var detail = (event && event.detail) || {};
+    if (detail.source === "list") return;
     loadVibeProjects();
 });
 

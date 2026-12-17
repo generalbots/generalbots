@@ -4,8 +4,8 @@ use uuid::Uuid;
 use crate::types::*;
 use crate::service::ProjectService;
 
-mod schedule;
-use schedule::{build_critical_path_analysis, build_schedule};
+pub(crate) mod schedule;
+use schedule::{build_critical_path_analysis_for_project, build_schedule_with_finish};
 
 impl ProjectService {
     pub async fn get_gantt_chart_data(&self, project_id: Uuid) -> Option<GanttChartData> {
@@ -19,7 +19,12 @@ impl ProjectService {
 
         // #3745 — criticality and the project date range come from the same
         // calendar-aware CPM the client renders, not from the stale stored bit.
-        let schedule = build_schedule(&tasks, &project.settings, project.start_date);
+        let schedule = build_schedule_with_finish(
+            &tasks,
+            &project.settings,
+            project.start_date,
+            project.end_date,
+        );
         let critical_path = schedule.critical_path();
 
         let mut gantt_tasks = Vec::new();
@@ -149,11 +154,12 @@ impl ProjectService {
             return None;
         }
 
-        Some(build_critical_path_analysis(
+        Some(build_critical_path_analysis_for_project(
             project_id,
             &tasks,
             &project.settings,
             project.start_date,
+            project.end_date,
             Utc::now(),
         ))
     }

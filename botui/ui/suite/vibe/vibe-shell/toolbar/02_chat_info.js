@@ -124,6 +124,7 @@
             .catch(function (error) {
                 if (!stillSelected()) {
                     endBusy();
+                    showRunFailure(projectName, error, projectId);
                     return;
                 }
                 if (isBot) {

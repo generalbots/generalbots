@@ -2,7 +2,7 @@ use std::collections::HashSet;
 
 use super::*;
 
-type Maps = (
+pub(super) type Maps = (
     HashMap<Uuid, Project>,
     HashMap<Uuid, ProjectTask>,
     HashMap<Uuid, Resource>,
@@ -49,7 +49,7 @@ impl ProjectService {
         snap
     }
 
-    fn bump_project(maps: &mut Maps, project_id: Uuid) -> Option<Project> {
+    pub(super) fn bump_project(maps: &mut Maps, project_id: Uuid) -> Option<Project> {
         let project = maps.0.get_mut(&project_id)?;
         project.revision = project.revision.saturating_add(1);
         project.updated_at = Utc::now();
@@ -59,7 +59,7 @@ impl ProjectService {
     /// Stage a mutation on cloned maps, write only the affected organization's
     /// snapshot first, and publish the maps only after durable storage agrees.
     /// A failed write/worker/serialization leaves the published store intact.
-    async fn commit_staged<T, F>(
+    pub(super) async fn commit_staged<T, F>(
         &self,
         project_id: Uuid,
         expected_revision: Option<u64>,
@@ -169,6 +169,11 @@ impl ProjectService {
         .await
     }
 
+    /// Store a whole imported/published snapshot (project + tasks + resources +
+    /// assignments) in one staged, durable call. Re-publishing the same
+    /// idempotency key replays the stored rows; replacing an existing project
+    /// swaps all of its children atomically so a failed write leaves the last
+    /// saved project intact.
     pub async fn import_data_durable(
         &self,
         result: ImportResult,
@@ -187,14 +192,18 @@ impl ProjectService {
                     })
                     .cloned()
                 {
+                    let task_ids: HashSet<Uuid> = maps
+                        .1
+                        .values()
+                        .filter(|task| task.project_id == existing.id)
+                        .map(|task| task.id)
+                        .collect();
                     let tasks = maps
                         .1
                         .values()
                         .filter(|task| task.project_id == existing.id)
                         .cloned()
                         .collect();
-                    let task_ids: HashSet<Uuid> =
-                        maps.1.values().filter(|task| task.project_id == existing.id).map(|task| task.id).collect();
                     let resources = maps
                         .2
                         .values()
@@ -215,8 +224,27 @@ impl ProjectService {
                     return Ok(replay);
                 }
             }
+            let previous_revision = maps
+                .0
+                .get(&project_id)
+                .map(|project| project.revision)
+                .unwrap_or(0);
+            let old_task_ids: HashSet<Uuid> = maps
+                .1
+                .values()
+                .filter(|task| task.project_id == project_id)
+                .map(|task| task.id)
+                .collect();
+            maps.1.retain(|_, task| task.project_id != project_id);
+            maps.2.retain(|_, resource| resource.project_id != project_id);
+            maps.3
+                .retain(|_, assignment| !old_task_ids.contains(&assignment.task_id));
             let mut staged_result = result;
-            staged_result.project.revision = 1;
+            staged_result.project.revision = if previous_revision == 0 {
+                1
+            } else {
+                previous_revision.saturating_add(1)
+            };
             staged_result.project.updated_at = Utc::now();
             maps.0.insert(project_id, staged_result.project.clone());
             for task in &staged_result.tasks {

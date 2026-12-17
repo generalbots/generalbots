@@ -8,3 +8,4 @@ pub mod issue_3472;
 pub mod issue_3473;
 pub mod issue_3474;
 pub mod issue_3475;
+pub mod issue_4341;

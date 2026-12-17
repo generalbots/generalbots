@@ -1,14 +1,18 @@
+pub(crate) mod acceleration;
 pub mod export;
 pub mod import;
+pub mod reporting;
 pub mod tracking;
 mod types;
 mod service;
-mod analysis;
+pub(crate) mod analysis;
 mod handlers;
 mod work_time;
 
 pub use types::*;
+pub use reporting::*;
 pub use tracking::*;
+pub use acceleration::*;
 pub use service::{ProjectService, ProjectStoreError};
 pub use import::{ConflictResolution, ImportFormat, ImportOptions, ProjectImportService};
 
@@ -32,6 +36,7 @@ pub fn configure(service: Arc<ProjectService>) -> Router<Arc<ProjectService>> {
         .route("/projects/:project_id", delete(delete_project))
         .route("/projects/:project_id/tasks", post(create_task))
         .route("/projects/:project_id/tasks", get(get_tasks))
+        .route("/project-tasks/:task_id", get(get_project_task))
         .route("/projects/:project_id/gantt", get(get_gantt_chart))
         .route("/projects/:project_id/timeline", get(get_timeline))
         .route("/projects/:project_id/critical-path", get(get_critical_path))
@@ -65,7 +70,27 @@ pub fn configure(service: Arc<ProjectService>) -> Router<Arc<ProjectService>> {
         )
         .route("/projects/:project_id/variance", get(get_variance))
         .route("/projects/:project_id/earned-value", get(get_earned_value))
+        .route(
+            "/projects/:project_id/earned-value/snapshot",
+            get(get_earned_value_snapshot),
+        )
+        .route(
+            "/projects/:project_id/earned-value/publish",
+            post(publish_earned_value_measures),
+        )
+        .route(
+            "/projects/:project_id/earned-value/publications",
+            get(list_reporting_publications),
+        )
         .route("/projects/:project_id/handover-report", get(get_handover_report))
+        .route(
+            "/projects/:project_id/accelerate",
+            get(simulate_acceleration_handler).post(post_simulate_acceleration),
+        )
+        .route(
+            "/projects/:project_id/accelerate/approve",
+            post(approve_acceleration),
+        )
         .route("/projects/:project_id/resources", post(create_resource))
         .route("/projects/:project_id/resources", get(list_resources))
         .route("/resources/:resource_id", delete(delete_resource))
@@ -80,6 +105,7 @@ pub fn configure(service: Arc<ProjectService>) -> Router<Arc<ProjectService>> {
         .route("/api/projects/:project_id", delete(delete_project))
         .route("/api/projects/:project_id/tasks", post(create_task))
         .route("/api/projects/:project_id/tasks", get(get_tasks))
+        .route("/api/project-tasks/:task_id", get(get_project_task))
         .route("/api/projects/:project_id/gantt", get(get_gantt_chart))
         .route("/api/projects/:project_id/timeline", get(get_timeline))
         .route("/api/projects/:project_id/critical-path", get(get_critical_path))
@@ -111,7 +137,27 @@ pub fn configure(service: Arc<ProjectService>) -> Router<Arc<ProjectService>> {
         )
         .route("/api/projects/:project_id/variance", get(get_variance))
         .route("/api/projects/:project_id/earned-value", get(get_earned_value))
+        .route(
+            "/api/projects/:project_id/earned-value/snapshot",
+            get(get_earned_value_snapshot),
+        )
+        .route(
+            "/api/projects/:project_id/earned-value/publish",
+            post(publish_earned_value_measures),
+        )
+        .route(
+            "/api/projects/:project_id/earned-value/publications",
+            get(list_reporting_publications),
+        )
         .route("/api/projects/:project_id/handover-report", get(get_handover_report))
+        .route(
+            "/api/projects/:project_id/accelerate",
+            get(simulate_acceleration_handler).post(post_simulate_acceleration),
+        )
+        .route(
+            "/api/projects/:project_id/accelerate/approve",
+            post(approve_acceleration),
+        )
         // #3035 — these legacy project-task routes collided with the
         // canonical bottasks /api/tasks/{id} router (DELETE + PATCH) and
         // swallowed PATCH with a 405, so task assignees could never be set.

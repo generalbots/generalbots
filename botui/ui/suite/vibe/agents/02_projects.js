@@ -35,9 +35,13 @@ function vibeClearKnownProject() {
     window.currentProjectId = null;
     window.currentProject = "";
     window.currentProjectKind = "";
+    window.currentProjectKindProjectId = "";
+    window.currentProjectFramework = "";
     window.currentProjectBotId = "";
     window.currentProjectBotIdProject = "";
 }
+
+var vibeProjectsLoadSequence = 0;
 
 function vibeProjectNotice(kind, message, actions) {
     var list = document.getElementById("asProjectList");
@@ -63,26 +67,42 @@ function vibeProjectNotice(kind, message, actions) {
     list.appendChild(box);
 }
 
-function applyProjectSelection(p, persist) {
+function applyProjectSelection(p, persist, opts) {
     if (!p) return;
-    var id = p.project_id || p.id;
+    opts = opts || {};
+    var id = p.project_id != null ? p.project_id : p.id;
+    var idText = id == null ? "" : String(id);
     var name = p.name || vibeProjectsT("vibe-projects-unnamed", "Unnamed project");
     var previousId = (typeof currentProjectId !== "undefined" && currentProjectId) ||
         window.currentProjectId || "";
+    var previousIdText = previousId == null ? "" : String(previousId);
+    var declaredType = String(p.project_type || p.kind || "").trim();
+    var kind = declaredType
+        ? declaredType.toLowerCase()
+        : (previousIdText === idText ? String(window.currentProjectKind || "").toLowerCase() : "");
+    var env = p.environment || p.env || (p.payload && (p.payload.environment || p.payload.env)) || "";
     if (typeof currentProject !== "undefined") currentProject = name;
     if (typeof currentProjectId !== "undefined") currentProjectId = id;
-    window.currentProjectKind = String(p.project_type || "").toLowerCase();
+    window.currentProjectKind = kind;
+    window.currentProjectKindProjectId = idText;
+    if (Object.prototype.hasOwnProperty.call(p, "framework")) {
+        window.currentProjectFramework = p.framework == null ? "" : String(p.framework);
+    }
     var projectBotId = p.bot_id || (p.payload && (p.payload.bot_id || p.payload.botId)) || "";
     window.currentProject = name;
     window.currentProjectId = id;
     window.currentProjectBotId = projectBotId ? String(projectBotId) : "";
-    window.currentProjectBotIdProject = projectBotId ? String(id || "") : "";
+    window.currentProjectBotIdProject = projectBotId ? String(idText) : "";
+    if (env) {
+        window.vibeEnvironment = env;
+        window.currentEnvironment = env;
+    }
     if (persist !== false) {
         try {
-            localStorage.setItem("gb-vibe-project-id", String(id || ""));
+            localStorage.setItem("gb-vibe-project-id", idText);
             localStorage.setItem("gb-vibe-project-name", String(name));
-            localStorage.setItem("gb-vibe-project-kind", String(p.project_type || ""));
-            sessionStorage.setItem("gb-vibe-project-id", String(id || ""));
+            localStorage.setItem("gb-vibe-project-kind", declaredType || kind);
+            sessionStorage.setItem("gb-vibe-project-id", idText);
             sessionStorage.setItem("gb-vibe-project-name", String(name));
             if (projectBotId) sessionStorage.setItem("gb-vibe-project-bot-id", String(projectBotId));
             else sessionStorage.removeItem("gb-vibe-project-bot-id");
@@ -90,9 +110,22 @@ function applyProjectSelection(p, persist) {
     }
     var trail = document.querySelector(".vibe-trail");
     if (trail) trail.textContent = "// " + String(name).toUpperCase();
-    document.dispatchEvent(
-        new CustomEvent("gb:vibe-project", { detail: { id: id, project: name, botId: projectBotId || "", previousId: previousId } }),
-    );
+    if (opts.silent !== true) {
+        document.dispatchEvent(
+            new CustomEvent("gb:vibe-project", {
+                detail: {
+                    id: id,
+                    project: name,
+                    project_type: kind,
+                    environment: env,
+                    framework: window.currentProjectFramework || "",
+                    botId: projectBotId || "",
+                    previousId: previousId,
+                    source: opts.source || "",
+                },
+            }),
+        );
+    }
 }
 
 function vibeRenderProjectList(projects) {
@@ -152,8 +185,10 @@ function loadVibeProjects() {
     list.innerHTML =
         '<div class="vibe-rd-empty" style="padding: 8px 12px; font-size: var(--id-text-xs);" role="status" aria-live="polite">' +
         vibeProjectsT("vibe-projects-loading", "Loading projects…") + "</div>";
+    var sequence = ++vibeProjectsLoadSequence;
 
     return vibeApi("/api/vibe/projects").then(function (data) {
+        if (sequence !== vibeProjectsLoadSequence) return;
         var result = vibeProjectsResult(data);
 
         if (result.state === "auth") {
@@ -215,21 +250,27 @@ function loadVibeProjects() {
                     return String(p.status || "").toLowerCase() === "active";
                 });
             }
-            applyProjectSelection(preferred || projects[0], false);
+            applyProjectSelection(preferred || projects[0], false, { source: "list" });
         } else {
-            var stillExists = projects.some(function (p) {
-                var id = p.project_id || p.id;
-                return id != null && String(id) === String(vibeKnownProjectId());
+            var selectedId = String(vibeKnownProjectId());
+            var selected = projects.find(function (p) {
+                var id = p.project_id != null ? p.project_id : p.id;
+                return id != null && String(id) === selectedId;
             });
             // The list loaded successfully and no longer contains the stored
-            // project: only now is it safe to clear it.
-            if (!stillExists) {
+            // project: only now is it safe to clear it. When it still exists,
+            // reconcile through the same canonical selection path so restored
+            // or refreshed project type/name/environment/framework agree.
+            if (!selected) {
                 vibeClearKnownProject();
-                applyProjectSelection(projects[0], false);
+                applyProjectSelection(projects[0], false, { source: "list" });
+            } else {
+                applyProjectSelection(selected, false, { source: "list" });
             }
         }
         vibeRenderProjectList(projects);
     }).catch(function () {
+        if (sequence !== vibeProjectsLoadSequence) return;
         // Defensive: vibeApi resolves failures, but a thrown render error must
         // still show retry instead of falling through to an empty list.
         vibeProjectNotice("error",

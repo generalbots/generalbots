@@ -64,4 +64,5 @@ mod add_dependency;
 mod durable;
 mod project_service;
 mod tracking;
+mod acceleration;
 pub use tracking::TrackingServiceError;

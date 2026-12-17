@@ -14,12 +14,12 @@
                     id="project-ai-schedule-btn-sidebar"
                     type="button"
                     title="Build schedule with AI"
-                    data-i18n-title="project-planning-open"
+                    data-i18n-title="project-intake-open"
                     aria-label="Build schedule with AI"
-                    data-i18n-aria-label="project-planning-open"
+                    data-i18n-aria-label="project-intake-open"
                     onclick="openProjectPlanning()"
                 >
-                    <span data-i18n="project-planning-short">AI</span>
+                    <span data-i18n="project-intake-short">AI</span>
                 </button>
                 <button
                     class="btn-icon"
@@ -512,7 +512,7 @@
                     class="btn-primary"
                     id="project-ai-schedule-btn"
                     type="button"
-                    data-i18n="project-planning-open"
+                    data-i18n="project-intake-open"
                     onclick="openProjectPlanning()"
                 >
                     Build schedule with AI
@@ -537,7 +537,7 @@
     <!-- Modal Container -->
     <div id="project-modal" class="modal-container" aria-live="polite"></div>
     <!-- #4287 — plain-language schedule intake; nothing is committed here. -->
-    <div id="project-planning-root" hidden aria-hidden="true"></div>
+    <div id="project-intake-root" hidden aria-hidden="true"></div>
 
     <!-- Hidden file input for project import. MPP14 (Project 2010+) is read
          directly; an older or protected .mpp is explained inline with the XML
@@ -579,14 +579,19 @@
 <script src="/suite/project/project-simulation.js?v=1"></script>
 <script src="/suite/project/project-simulation-preview.js?v=1"></script>
 <script src="/suite/project/project-simulation-level.js?v=1"></script>
+<script src="/suite/project/project-simulation-level-render.js?v=1"></script>
 <script src="/suite/project/project-acceleration.js?v=1"></script>
 <script src="/suite/project/project-simulation-view.js?v=1"></script>
 <script src="/suite/project/project-state_b.js?v=2"></script>
+<script src="/suite/project/project-navigation-view.js?v=1"></script>
 <script src="/suite/project/project-navigation.js?v=1"></script>
 <script src="/suite/project/project-import.js?v=6"></script>
 <script src="/suite/js/entity-chat.js"></script>
 <script src="/suite/project/project-status-panel.js?v=2"></script>
 <script src="/suite/project/project-task-inspector.js?v=1"></script>
 <script src="/suite/project/project-planning-review-render.js?v=1"></script>
+<script src="/suite/project/project-planning-review-events.js?v=1"></script>
 <script src="/suite/project/project-planning-review.js?v=1"></script>
 <script src="/suite/project/project-mobile.js?v=1"></script>
+<script src="/suite/project/project-intake-render.js?v=1"></script>
+<script src="/suite/project/project-planning.js?v=1"></script>

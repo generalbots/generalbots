@@ -373,15 +373,17 @@
                 window.VibeShell.toolbar.reconcileCreatedProject(canonical);
             }
             if (typeof applyProjectSelection === "function") {
-                applyProjectSelection(canonical, true);
+                applyProjectSelection(canonical, true, { source: "create" });
             } else {
                 if (typeof currentProject !== "undefined") currentProject = canonicalName;
                 if (typeof currentProjectId !== "undefined") currentProjectId = canonicalId;
                 window.currentProject = canonicalName;
                 window.currentProjectId = canonicalId;
                 window.currentProjectKind = String(canonical.project_type || "").toLowerCase();
+                window.currentProjectKindProjectId = String(canonicalId);
+                window.currentProjectFramework = canonical.framework || "";
                 document.dispatchEvent(new CustomEvent("gb:vibe-project", {
-                    detail: { project: canonicalName, id: canonicalId, previousId: previousProjectId }
+                    detail: { project: canonicalName, id: canonicalId, previousId: previousProjectId, source: "create" }
                 }));
             }
             document.dispatchEvent(new CustomEvent("gb:vibe-project-created", {
