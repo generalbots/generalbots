@@ -1,9 +1,7 @@
-//! Revision-checked redistribution preview and execute endpoints (#4311).
-//!
-//! Reuses the shared deadline policy/candidate model so preview, explicit
-//! approval and delegated automatic handoff evaluate the same facts. Capacity,
-//! dependency state and the task revision are re-read inside one branch lock
-//! before a move commits.
+//! Revision-checked redistribution execute endpoint (#4311). Preview re-reads
+//! the same facts inside one branch advisory-lock transaction before changing
+//! only `tasks.assignee_id`, records the decision and notifies both parties
+//! once. Replaying the same request id returns the stored result.
 
 use axum::{
     extract::{Path, State},
@@ -13,39 +11,55 @@ use axum::{
 use chrono::{DateTime, Utc};
 use diesel::prelude::*;
 use diesel::sql_types::{Nullable, Text, Timestamptz, Uuid as SqlUuid};
+use serde_json::{json, Value};
 use std::sync::Arc;
 use uuid::Uuid;
 
-use crate::deadline_delivery::{load_candidates, task_skills};
 use crate::deadline_store::{
-    blocked_by_incomplete_dependency, deadline_detail, load_policy_for_task, load_task,
-    reconcile_task_reminders, record_event, suppress_pending_jobs,
+    list_policies_for_task, load_policy_for_task, load_task, reconcile_task_reminders,
+    record_event, suppress_pending_jobs,
 };
 use crate::state::TasksState;
 use crate::task_api::assignee;
-use crate::task_api::deadline_rules::is_paused_status;
-use crate::task_api::handlers::{
-    internal_error_response, not_found_response, resolve_branch,
+use crate::task_api::handlers::{internal_error_response, resolve_branch};
+use crate::task_api::redistribution::{
+    evaluate_redistribution, RedistributionCandidateInput, RedistributionPolicy,
 };
-use crate::task_api::redistribution::{preview_redistribution, TaskContext};
+use crate::task_api::redistribution_candidates::{
+    build_task, load_branch_tasks, load_last_owner_response, moved_in_window, recent_owners,
+};
+use crate::task_api::redistribution_support::{
+    automatic_check, conflict_with_preview, execute_error_response, load_candidates_for,
+    notify_party_once, ExecuteError,
+};
 use crate::task_api::viewer::viewer_user_id;
-use crate::types::Task;
 
-#[derive(Debug, serde::Deserialize)]
-pub struct RedistributionPreviewRequest {
-    #[serde(default)]
-    pub expected_updated_at: Option<DateTime<Utc>>,
-}
+pub use super::redistribution_preview::{
+    handle_redistribution_preview, RedistributionPreviewRequest,
+};
 
 #[derive(Debug, serde::Deserialize)]
 pub struct RedistributionExecuteRequest {
-    pub backup_id: Uuid,
     #[serde(default)]
-    pub approval: bool,
+    pub policy: RedistributionPolicy,
+    #[serde(default)]
+    pub candidates: Vec<RedistributionCandidateInput>,
     #[serde(default)]
     pub expected_updated_at: Option<DateTime<Utc>>,
     #[serde(default)]
+    pub backup_id: Option<Uuid>,
+    #[serde(default, alias = "approval")]
+    pub approved: bool,
+    #[serde(default)]
     pub request_id: Option<String>,
+    #[serde(default)]
+    pub decision: Option<String>,
+    #[serde(default)]
+    pub reason: Option<String>,
+    #[serde(default)]
+    pub previewed_at: Option<DateTime<Utc>>,
+    #[serde(default)]
+    pub expected_last_owner_response_at: Option<DateTime<Utc>>,
 }
 
 #[derive(QueryableByName)]
@@ -54,116 +68,10 @@ struct StoredResultRow {
     result: Option<String>,
 }
 
-enum ExecuteError {
-    BadRequest(String),
-    Unauthorized(String),
-    NotFound,
-    Conflict(serde_json::Value),
-    Database(String),
-}
-
-fn error_json(status: StatusCode, code: &str, message: &str) -> Response {
-    (
-        status,
-        Json(serde_json::json!({"error": code, "message": message})),
-    )
-        .into_response()
-}
-
-fn execute_error_response(error: ExecuteError) -> Response {
-    match error {
-        ExecuteError::BadRequest(message) => {
-            error_json(StatusCode::BAD_REQUEST, "bad_request", &message)
-        }
-        ExecuteError::Unauthorized(message) => {
-            error_json(StatusCode::UNAUTHORIZED, "auth_required", &message)
-        }
-        ExecuteError::NotFound => {
-            error_json(StatusCode::NOT_FOUND, "not_found", "Task not found")
-        }
-        ExecuteError::Conflict(value) => (StatusCode::CONFLICT, Json(value)).into_response(),
-        ExecuteError::Database(message) => internal_error_response(message),
-    }
-}
-
-fn task_context(conn: &mut PgConnection, task: &Task, blocked: bool) -> TaskContext {
-    let remaining = match (task.estimated_hours, task.actual_hours) {
-        (Some(estimate), actual) if estimate.is_finite() && estimate > 0.0 => {
-            let spent = actual
-                .filter(|value| value.is_finite())
-                .unwrap_or(0.0)
-                .clamp(0.0, estimate);
-            Some(((estimate - spent) * 10.0).round() / 10.0)
-        }
-        _ => None,
-    };
-    TaskContext {
-        task_id: task.id,
-        current_assignee: task.assignee_id,
-        required_skills: task_skills(task),
-        remaining_hours: remaining,
-        blocked_by_incomplete_dependency: blocked,
-        terminal: crate::deadline_store::task_is_closed(task) || is_paused_status(&task.status),
-    }
-}
-
-pub async fn handle_redistribution_preview(
-    State(state): State<Arc<TasksState>>,
-    headers: HeaderMap,
-    Path(task_id): Path<String>,
-    Json(payload): Json<RedistributionPreviewRequest>,
-) -> Response {
-    let task_id = match task_id.parse::<Uuid>() {
-        Ok(id) => id,
-        Err(_) => return error_json(StatusCode::BAD_REQUEST, "bad_request", "Invalid task ID"),
-    };
-    let branch_id = resolve_branch(&state, &headers);
-    let mut conn = match state.pool.get() {
-        Ok(conn) => conn,
-        Err(error) => return internal_error_response(format!("Pool error: {error}")),
-    };
-    let task = match load_task(&mut conn, task_id, branch_id) {
-        Ok(Some(task)) => task,
-        Ok(None) => return not_found_response("Task not found".to_string()),
-        Err(error) => return internal_error_response(error),
-    };
-    if let Some(expected) = payload.expected_updated_at {
-        if task.updated_at != Some(expected) {
-            return error_json(
-                StatusCode::CONFLICT,
-                "conflict",
-                "Task changed since the preview was requested",
-            );
-        }
-    }
-    let blocker = match blocked_by_incomplete_dependency(&mut conn, &task) {
-        Ok(blocker) => blocker,
-        Err(error) => return internal_error_response(error),
-    };
-    let policy = match load_policy_for_task(&mut conn, &task) {
-        Ok(policy) => policy,
-        Err(error) => return internal_error_response(error),
-    };
-    let requires_approval = policy
-        .as_ref()
-        .map(|policy| !policy.permits_transfer())
-        .unwrap_or(true);
-    let context = task_context(&mut conn, &task, blocker.is_some());
-    let candidates = match load_candidates(&mut conn, branch_id) {
-        Ok(candidates) => candidates,
-        Err(error) => return internal_error_response(error),
-    };
-    let preview = preview_redistribution(&context, &candidates, requires_approval);
-    Json(serde_json::json!({
-        "task_id": task.id,
-        "task_updated_at": task.updated_at,
-        "blocked_by_task_id": blocker,
-        "preview": preview,
-        "policy_mode": policy.as_ref().map(|row| row.mode.clone()),
-        "writes": 0,
-        "transfers": 0,
-    }))
-    .into_response()
+#[derive(QueryableByName)]
+struct UpdatedAtRow {
+    #[diesel(sql_type = Nullable<Timestamptz>)]
+    updated_at: Option<DateTime<Utc>>,
 }
 
 pub async fn handle_redistribution_execute(
@@ -174,7 +82,13 @@ pub async fn handle_redistribution_execute(
 ) -> Response {
     let task_id = match task_id.parse::<Uuid>() {
         Ok(id) => id,
-        Err(_) => return error_json(StatusCode::BAD_REQUEST, "bad_request", "Invalid task ID"),
+        Err(_) => {
+            return super::redistribution_support::error_response(
+                StatusCode::BAD_REQUEST,
+                "bad_request",
+                "Invalid task ID",
+            )
+        }
     };
     let branch_id = resolve_branch(&state, &headers);
     let mut conn = match state.pool.get() {
@@ -200,8 +114,19 @@ pub async fn handle_redistribution_execute(
         .map(str::trim)
         .filter(|value| !value.is_empty())
         .map(String::from);
+    let decision = payload
+        .decision
+        .as_deref()
+        .unwrap_or("accept")
+        .trim()
+        .to_ascii_lowercase();
+    if !matches!(decision.as_str(), "accept" | "move" | "approve" | "defer" | "reject") {
+        return execute_error_response(ExecuteError::BadRequest(
+            "decision must be accept, defer or reject".to_string(),
+        ));
+    }
 
-    let result = conn.transaction::<serde_json::Value, ExecuteError, _>(|conn| {
+    let result = conn.transaction::<Value, ExecuteError, _>(|conn| {
         diesel::sql_query("SELECT pg_advisory_xact_lock(hashtext($1))")
             .bind::<Text, _>(branch_id.to_string())
             .execute(conn)
@@ -219,169 +144,300 @@ pub async fn handle_redistribution_execute(
             .map_err(|error| ExecuteError::Database(format!("idempotency lookup: {error}")))?;
             if let Some(stored) = stored {
                 if let Some(text) = stored.result {
-                    if let Ok(mut value) = serde_json::from_str::<serde_json::Value>(&text) {
+                    if let Ok(mut value) = serde_json::from_str::<Value>(&text) {
                         if let Some(object) = value.as_object_mut() {
-                            object.insert("deduped".to_string(), serde_json::json!(true));
+                            object.insert("deduped".to_string(), json!(true));
                         }
                         return Ok(value);
                     }
                 }
-                return Err(ExecuteError::Conflict(serde_json::json!({
+                return Err(ExecuteError::Conflict(json!({
                     "error": "conflict",
-                    "message": "This transfer request was already processed"
+                    "message": "This redistribution request was already processed"
                 })));
             }
         }
 
-        let task = match load_task(conn, task_id, branch_id) {
+        let branch_tasks =
+            load_branch_tasks(conn, branch_id).map_err(ExecuteError::Database)?;
+        let snapshot = branch_tasks
+            .iter()
+            .find(|row| row.id == task_id)
+            .cloned()
+            .ok_or(ExecuteError::NotFound)?;
+        if snapshot.updated_at != Some(expected) {
+            return Err(ExecuteError::Conflict(json!({
+                "error": "conflict",
+                "message": "Task changed since preview; refresh before moving it",
+                "current_updated_at": snapshot.updated_at
+            })));
+        }
+        let current_task = match load_task(conn, task_id, branch_id) {
             Ok(Some(task)) => task,
             Ok(None) => return Err(ExecuteError::NotFound),
             Err(error) => return Err(ExecuteError::Database(error)),
         };
-        if task.updated_at != Some(expected) {
-            return Err(ExecuteError::Conflict(serde_json::json!({
-                "error": "conflict",
-                "message": "Task changed since the transfer preview",
-                "current_updated_at": task.updated_at
-            })));
-        }
-        if crate::deadline_store::task_is_closed(&task) || is_paused_status(&task.status) {
-            return Err(ExecuteError::Conflict(serde_json::json!({
-                "error": "task_closed",
-                "message": "Closed or paused work cannot be transferred"
-            })));
-        }
-        if let Some(blocker) = blocked_by_incomplete_dependency(conn, &task)
+        let last_response =
+            load_last_owner_response(conn, task_id).map_err(ExecuteError::Database)?;
+        let owners = recent_owners(conn, task_id).map_err(ExecuteError::Database)?;
+        let task = build_task(&snapshot, &branch_tasks, last_response);
+        let now = Utc::now();
+        let mut policy = payload.policy.clone();
+        policy.moves_in_window = moved_in_window(conn, task_id, now, policy.cooldown_days)
+            .map_err(ExecuteError::Database)?;
+        let stored_policy = match list_policies_for_task(conn, task_id, branch_id)
             .map_err(ExecuteError::Database)?
+            .into_iter()
+            .next()
         {
-            return Err(ExecuteError::Conflict(serde_json::json!({
-                "error": "blocked_dependency",
-                "message": format!("Task still waits for {blocker}"),
-                "blocked_by_task_id": blocker
-            })));
-        }
-        if task.assignee_id == Some(payload.backup_id) {
-            return Err(ExecuteError::BadRequest(
-                "That person already owns this task".to_string(),
-            ));
-        }
-        if let Err(rejection) = assignee::resolve_assignee(conn, branch_id, payload.backup_id) {
-            return Err(ExecuteError::BadRequest(rejection.message().to_string()));
+            Some(policy) => Some(policy),
+            None => load_policy_for_task(conn, &current_task).map_err(ExecuteError::Database)?,
+        };
+        automatic_check(&policy, stored_policy.as_ref(), caller, now)?;
+        let candidates = load_candidates_for(
+            conn,
+            branch_id,
+            &snapshot,
+            &task,
+            &branch_tasks,
+            &payload.candidates,
+            now,
+        )
+        .map_err(ExecuteError::Database)?;
+        let evaluation = evaluate_redistribution(&task, &candidates, &policy, &owners, now);
+        let event_id = Uuid::new_v4();
+        let request_key = request_id
+            .clone()
+            .unwrap_or_else(|| format!("auto-{event_id}"));
+
+        if decision == "defer" || decision == "reject" {
+            let outcome = if decision == "defer" { "deferred" } else { "rejected" };
+            let reason = payload.reason.clone().unwrap_or_else(|| evaluation.reason.clone());
+            let response = json!({
+                "success": true,
+                "deduped": false,
+                "event_id": event_id,
+                "request_id": &request_key,
+                "task_id": task_id,
+                "decision": outcome,
+                "reason": &reason,
+                "preview": &evaluation,
+            });
+            let policy_json = serde_json::to_string(&policy)
+                .map_err(|error| ExecuteError::Database(format!("policy serialize: {error}")))?;
+            let result_json = serde_json::to_string(&response)
+                .map_err(|error| ExecuteError::Database(format!("result serialize: {error}")))?;
+            record_event(
+                conn,
+                branch_id,
+                task_id,
+                Some(caller),
+                if decision == "defer" {
+                    "redistribution_deferred"
+                } else {
+                    "redistribution_rejected"
+                },
+                json!({"reason": &reason, "request_id": &request_key, "preview": &evaluation}),
+            )
+            .map_err(ExecuteError::Database)?;
+            diesel::sql_query(
+                "INSERT INTO task_redistribution_events \
+                  (id, branch_id, task_id, request_id, actor_id, from_assignee_id, \
+                   to_assignee_id, decision, reason, policy, result, created_at) \
+                 VALUES ($1, $2, $3, $4, $5, $6, NULL, $7, $8, $9::jsonb, $10::jsonb, NOW())",
+            )
+            .bind::<SqlUuid, _>(event_id)
+            .bind::<SqlUuid, _>(branch_id)
+            .bind::<SqlUuid, _>(task_id)
+            .bind::<Text, _>(&request_key)
+            .bind::<Nullable<SqlUuid>, _>(Some(caller))
+            .bind::<Nullable<SqlUuid>, _>(snapshot.assignee_id)
+            .bind::<Text, _>(outcome)
+            .bind::<Text, _>(&reason)
+            .bind::<Text, _>(&policy_json)
+            .bind::<Text, _>(&result_json)
+            .execute(conn)
+            .map_err(|error| ExecuteError::Database(format!("event insert: {error}")))?;
+            return Ok(response);
         }
 
-        let now = Utc::now();
-        let policy = load_policy_for_task(conn, &task).map_err(ExecuteError::Database)?;
-        let automatic = policy
-            .as_ref()
-            .is_some_and(|rule| rule.permits_transfer() && rule.is_active_at(now) && rule.approved_by.is_some());
-        if !automatic && !payload.approval {
-            return Err(ExecuteError::Conflict(serde_json::json!({
-                "error": "approval_required",
-                "message": "Approve this transfer explicitly before executing it"
-            })));
+        if let Some(previewed_at) = payload.previewed_at {
+            if task
+                .last_owner_response_at
+                .is_some_and(|answered| answered > previewed_at)
+            {
+                return Err(conflict_with_preview(
+                    "owner_replied",
+                    "The owner replied after this preview; refresh before moving the task",
+                    &evaluation,
+                ));
+            }
         }
-        let context = task_context(conn, &task, false);
-        let candidates = load_candidates(conn, branch_id).map_err(ExecuteError::Database)?;
-        let preview = preview_redistribution(&context, &candidates, !automatic);
-        if automatic && preview.proposed_assignee != Some(payload.backup_id) {
+        if let Some(expected_response) = payload.expected_last_owner_response_at {
+            if task.last_owner_response_at != Some(expected_response) {
+                return Err(conflict_with_preview(
+                    "owner_replied",
+                    "The owner reply state changed; refresh before moving the task",
+                    &evaluation,
+                ));
+            }
+        }
+        let automatic = evaluation.action == "automatic";
+        let allowed = automatic || (evaluation.action == "propose" && payload.approved);
+        if !allowed {
+            let message = if evaluation.action == "blocked" {
+                "Move is blocked by the current task state or capacity"
+            } else {
+                "Move requires approval or is blocked"
+            };
+            return Err(conflict_with_preview("stale_or_blocked", message, &evaluation));
+        }
+        let proposed = evaluation.proposed_assignee_id;
+        let requested_backup = payload.backup_id;
+        if automatic && requested_backup.is_some() && requested_backup != proposed {
             return Err(ExecuteError::BadRequest(
                 "Only the proposed backup can be selected for automatic handoff".to_string(),
             ));
         }
-        if !preview
+        let to_assignee = match requested_backup.or(proposed) {
+            Some(id) => id,
+            None => {
+                return Err(conflict_with_preview(
+                    "stale_or_blocked",
+                    "No feasible backup owner",
+                    &evaluation,
+                ))
+            }
+        };
+        if !evaluation
             .eligible
             .iter()
-            .any(|candidate| candidate.user_id == payload.backup_id)
+            .any(|candidate| candidate.user_id == to_assignee)
         {
-            let reason = preview
-                .excluded
+            let reason = evaluation
+                .candidates
                 .iter()
-                .find(|candidate| candidate.user_id == payload.backup_id)
-                .map(|candidate| format!("{:?}", candidate.reason))
-                .unwrap_or_else(|| "Overloaded".to_string());
-            return Err(ExecuteError::BadRequest(format!(
-                "Selected backup is not eligible: {reason}"
-            )));
+                .find(|candidate| candidate.user_id == to_assignee)
+                .and_then(|candidate| candidate.reason.clone())
+                .unwrap_or_else(|| "insufficient_capacity".to_string());
+            return Err(conflict_with_preview(
+                "backup_ineligible",
+                &format!("Selected backup is not eligible: {reason}"),
+                &evaluation,
+            ));
+        }
+        if let Err(rejection) = assignee::resolve_assignee(conn, branch_id, to_assignee) {
+            return Err(ExecuteError::BadRequest(rejection.message().to_string()));
         }
 
-        let old_owner = task.assignee_id;
+        let old_owner = snapshot.assignee_id;
         let changed = diesel::sql_query(
-            "UPDATE tasks SET assignee_id = $1, updated_at = $2 \
-              WHERE id = $3 AND branch_id = $4 AND updated_at = $5 \
-                AND assignee_id IS NOT DISTINCT FROM $6",
+            "UPDATE tasks SET assignee_id = $1, updated_at = NOW() \
+              WHERE id = $2 AND branch_id = $3 AND updated_at = $4",
         )
-        .bind::<SqlUuid, _>(payload.backup_id)
-        .bind::<Timestamptz, _>(now)
+        .bind::<SqlUuid, _>(to_assignee)
         .bind::<SqlUuid, _>(task_id)
         .bind::<SqlUuid, _>(branch_id)
         .bind::<Timestamptz, _>(expected)
-        .bind::<Nullable<SqlUuid>, _>(old_owner)
         .execute(conn)
         .map_err(|error| ExecuteError::Database(format!("update error: {error}")))?;
-        if changed == 0 {
-            return Err(ExecuteError::Conflict(serde_json::json!({
+        if changed != 1 {
+            return Err(ExecuteError::Conflict(json!({
                 "error": "conflict",
-                "message": "Task changed before the transfer executed"
+                "message": "Task changed while saving the transfer"
             })));
         }
-        let _ = suppress_pending_jobs(conn, branch_id, task_id, "owner_changed", Some(caller));
-        let _ = record_event(
+        let updated_at = diesel::sql_query(
+            "SELECT updated_at FROM tasks WHERE id = $1 AND branch_id = $2",
+        )
+        .bind::<SqlUuid, _>(task_id)
+        .bind::<SqlUuid, _>(branch_id)
+        .get_result::<UpdatedAtRow>(conn)
+        .map_err(|error| ExecuteError::Database(format!("read back error: {error}")))?
+        .updated_at;
+        suppress_pending_jobs(conn, branch_id, task_id, "owner_changed", Some(caller))
+            .map_err(ExecuteError::Database)?;
+        if let Some(updated) =
+            load_task(conn, task_id, branch_id).map_err(ExecuteError::Database)?
+        {
+            reconcile_task_reminders(conn, &updated).map_err(ExecuteError::Database)?;
+        }
+        if let Some(previous_owner) = old_owner {
+            notify_party_once(
+                conn,
+                previous_owner,
+                task_id,
+                &current_task.title,
+                event_id,
+                true,
+            )
+            .map_err(ExecuteError::Database)?;
+        }
+        notify_party_once(
+            conn,
+            to_assignee,
+            task_id,
+            &current_task.title,
+            event_id,
+            false,
+        )
+        .map_err(ExecuteError::Database)?;
+        record_event(
             conn,
             branch_id,
             task_id,
             Some(caller),
             "transfer_executed",
-            serde_json::json!({
+            json!({
                 "from": old_owner,
-                "to": payload.backup_id,
+                "to": to_assignee,
                 "approved_by": caller,
                 "automatic": automatic,
-                "preview": preview,
+                "reason": &evaluation.reason,
+                "preview": &evaluation,
             }),
-        );
-        let updated = match load_task(conn, task_id, branch_id) {
-            Ok(Some(task)) => task,
-            Ok(None) => return Err(ExecuteError::NotFound),
-            Err(error) => return Err(ExecuteError::Database(error)),
-        };
-        if let Err(error) = reconcile_task_reminders(conn, &updated) {
-            return Err(ExecuteError::Database(error));
-        }
-        let detail = deadline_detail(conn, &updated).unwrap_or(serde_json::Value::Null);
-        let event_id = Uuid::new_v4();
-        let request_key = request_id.unwrap_or_else(|| format!("auto-{event_id}"));
-        let response = serde_json::json!({
+        )
+        .map_err(ExecuteError::Database)?;
+        let response = json!({
             "success": true,
             "deduped": false,
             "event_id": event_id,
-            "request_id": request_key,
+            "request_id": &request_key,
             "task_id": task_id,
+            "from_assignee_id": old_owner,
+            "to_assignee_id": to_assignee,
             "from": old_owner,
-            "to": payload.backup_id,
+            "to": to_assignee,
+            "decision": "moved",
+            "reason": &evaluation.reason,
             "approved_by": caller,
             "automatic": automatic,
-            "updated_at": updated.updated_at,
-            "preview": preview,
-            "task": updated,
-            "deadline": detail,
+            "updated_at": updated_at,
+            "remaining_hours": evaluation.remaining_hours,
+            "capacity_before": evaluation.capacity_before,
+            "capacity_after": evaluation.capacity_after,
+            "preview": &evaluation,
         });
+        let policy_json = serde_json::to_string(&policy)
+            .map_err(|error| ExecuteError::Database(format!("policy serialize: {error}")))?;
         let result_json = serde_json::to_string(&response)
             .map_err(|error| ExecuteError::Database(format!("result serialize: {error}")))?;
         diesel::sql_query(
             "INSERT INTO task_redistribution_events \
               (id, branch_id, task_id, request_id, actor_id, from_assignee_id, \
                to_assignee_id, decision, reason, policy, result, created_at) \
-             VALUES ($1, $2, $3, $4, $5, $6, $7, 'moved', $8, '{}'::jsonb, $9::jsonb, NOW())",
+             VALUES ($1, $2, $3, $4, $5, $6, $7, 'moved', $8, $9::jsonb, $10::jsonb, NOW())",
         )
         .bind::<SqlUuid, _>(event_id)
         .bind::<SqlUuid, _>(branch_id)
         .bind::<SqlUuid, _>(task_id)
-        .bind::<Text, _>(request_key)
+        .bind::<Text, _>(&request_key)
         .bind::<Nullable<SqlUuid>, _>(Some(caller))
         .bind::<Nullable<SqlUuid>, _>(old_owner)
-        .bind::<Nullable<SqlUuid>, _>(Some(payload.backup_id))
-        .bind::<Text, _>(if automatic { "automatic_delegation" } else { "approved_transfer" })
-        .bind::<Text, _>(result_json)
+        .bind::<Nullable<SqlUuid>, _>(Some(to_assignee))
+        .bind::<Text, _>(&evaluation.reason)
+        .bind::<Text, _>(&policy_json)
+        .bind::<Text, _>(&result_json)
         .execute(conn)
         .map_err(|error| ExecuteError::Database(format!("event insert: {error}")))?;
         Ok(response)

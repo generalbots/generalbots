@@ -142,6 +142,9 @@ pub mod pipelines;
 pub mod programmes;
 pub mod models;
 pub mod requests;
+/// #4405 — currency-aware XRM statistics aggregation and presentation.
+pub(crate) mod stats_money;
+pub(crate) mod stats_money_render;
 /// #4407 — shared calendar-month reporting boundary for Won This Month.
 pub mod reporting_period;
 /// #2548 — typed revenue attribution / contact-segment bridge.

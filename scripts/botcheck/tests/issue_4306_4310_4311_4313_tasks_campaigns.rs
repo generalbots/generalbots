@@ -95,25 +95,60 @@ fn redistribution_preview_and_delegated_handoff_are_revision_safe() {
     let model = repo_file("botserver/crates/bottasks/src/task_api/redistribution.rs");
     assert_contains(&model, "pub fn evaluate_redistribution", "pure redistribution evaluation");
     assert_contains(&model, "pub fn remaining_hours", "remaining effort from estimate minus actual");
-    assert_contains(&model, "on_leave", "leave excluded");
-    assert_contains(&model, "missing_skill", "skills enforced");
-    assert_contains(&model, "current_owner", "current owner excluded");
-    assert_contains(&model, "recent_owner", "cooldown prior owners");
-    assert_contains(&model, "insufficient_capacity", "capacity enforced");
-    assert_contains(&model, "blocked_by_dependency", "incomplete predecessor routes exception");
-    assert_contains(&model, "circular_handoff", "circular handoff risk");
-    assert_contains(&model, "unknown_availability", "unknown work not counted as free");
-    assert_contains(&model, "automatic_delegation", "explicit active delegation required");
+    assert_contains(&model, "candidate.on_leave", "leave excluded");
+    assert_contains(&model, "recent.contains(&candidate.user_id)", "cooldown prior owners");
+    assert_contains(&model, "candidate.circular_handoff", "circular handoff risk");
+    assert_contains(&model, "before_deadline", "prefer candidate before recovery deadline");
+    assert_contains(&model, "free_after", "new free capacity shown");
+    assert_contains(&model, "requires_review", "unknown facts require review");
+    assert_contains(&model, "policy.moves_in_window >= policy.max_moves", "maximum moves enforced");
+    let types = repo_file("botserver/crates/bottasks/src/task_api/redistribution_types.rs");
+    assert_contains(&types, "missing_skill", "skills enforced");
+    assert_contains(&types, "unknown_skills", "unknown skills require review");
+    assert_contains(&types, "unknown_availability", "unknown work is not free");
+    assert_contains(&types, "current_owner", "current owner excluded");
+    assert_contains(&types, "recent_owner", "cooldown prior owners");
+    assert_contains(&types, "insufficient_capacity", "capacity enforced");
+    assert_contains(&types, "blocked_by_dependency", "incomplete predecessor routes exception");
+    assert_contains(&types, "circular_handoff", "circular handoff risk");
+    assert_contains(&types, "max_moves_reached", "maximum moves enforced");
+    assert_contains(&types, "pub fn is_automatic_authorized", "active delegation required");
+    assert_contains(&types, "pub fn has_automatic_facts", "all required facts present");
+    assert_contains(&types, "permitted_team_ids", "permitted team configured");
+    assert_contains(&types, "permitted_project_ids", "permitted project configured");
+    assert_contains(&types, "backup_pool", "backup pool configured");
+    assert_contains(&types, "max_moves", "maximum moves configured");
+    assert_contains(&types, "cooldown_days", "cooldown configured");
+    assert_contains(&types, "authorized_by", "policy authorizer configured");
+
+    let candidates = repo_file("botserver/crates/bottasks/src/task_api/redistribution_candidates.rs");
+    assert_contains(&candidates, "load_branch_tasks", "authoritative branch tasks");
+    assert_contains(&candidates, "remaining_hours(row.estimated_hours, row.actual_hours)", "recomputed workload");
+    assert_contains(&candidates, "recent_owners", "cooldown history");
+    assert_contains(&candidates, "moved_in_window", "move cap history");
+    let people = repo_file("botserver/crates/bottasks/src/task_api/redistribution_people.rs");
+    assert_contains(&people, "people_person_skills", "authoritative skills");
+    assert_contains(&people, "people_time_off", "authoritative leave");
+    assert_contains(&people, "project_members", "authoritative project membership");
 
     let handlers = repo_file("botserver/crates/bottasks/src/task_api/redistribution_handlers.rs");
+    let support = repo_file("botserver/crates/bottasks/src/task_api/redistribution_support.rs");
+    assert_contains(&support, "Only the authorized lead can run this policy", "automatic policy authorization");
+    assert_contains(&support, "policy_inactive", "paused policy blocks stale automatic move");
+    assert_contains(&support, "notify_party_once", "both parties notified once");
     assert_contains(&handlers, "pg_advisory_xact_lock", "consistent concurrent transfer reservation");
     assert_contains(&handlers, "if snapshot.updated_at != Some(expected)", "stale move blocked");
     assert_contains(&handlers, "expected_updated_at is required", "revision required for execute");
     assert_contains(&handlers, "UPDATE tasks SET assignee_id = $1, updated_at = NOW()", "only owner changes once");
     assert_contains(&handlers, "WHERE id = $2 AND branch_id = $3 AND updated_at = $4", "atomic expected revision update");
     assert_contains(&handlers, "task_redistribution_events", "decision audit trail");
-    assert_contains(&handlers, "\"deduped\": true", "replay same request id harmless");
-    assert_contains(&handlers, "Only the authorized lead can run this policy", "automatic policy authorization");
+    assert_contains(&handlers, "insert(\"deduped\".to_string(), json!(true))", "replay same request id harmless");
+    assert_contains(&handlers, "owner_replied", "reply after preview blocks stale move");
+    assert_contains(&handlers, "suppress_pending_jobs", "old owner reminders cancelled");
+    assert_contains(&handlers, "reconcile_task_reminders", "new owner receives future reminders");
+    assert_contains(&handlers, "notify_party_once", "both parties notified once");
+    assert_contains(&handlers, "decision == \"defer\" || decision == \"reject\"", "lead can defer or reject");
+    assert_contains(&handlers, "expected_last_owner_response_at", "reply revision revalidated");
 
     let lib = repo_file("botserver/crates/bottasks/src/lib.rs");
     assert_contains(&lib, "TASKS_REDISTRIBUTION_PREVIEW", "preview route");
@@ -127,9 +162,40 @@ fn redistribution_preview_and_delegated_handoff_are_revision_safe() {
     assert_contains(&ui, "expected_updated_at: state.task.updated_at", "UI sends revision");
     assert_contains(&ui, "if (state.busy ||", "double accept guard");
     assert_contains(&ui, "request_id: state.requestId", "retry reuses request id");
+    assert_contains(&ui, "backup_id: state.selectedBackupId", "lead can change proposed owner");
+    assert_contains(&ui, "previewed_at: state.previewedAt", "preview revision sent");
+    assert_contains(&ui, "deferTaskRedistribution", "lead can defer");
+    assert_contains(&ui, "rejectTaskRedistribution", "lead can reject");
+    assert_contains(&ui, "task-redistribute-backup", "candidate selection explained");
     let html = repo_file("botui/ui/suite/tasks/tasks.html");
     assert_contains(&html, "task-redistribute-modal", "redistribution modal included");
     assert_contains(&html, "tasks-redistribution.js", "redistribution module loaded");
+    for field in [
+        "task-redistribute-trigger",
+        "task-redistribute-grace",
+        "task-redistribute-skills",
+        "task-redistribute-teams",
+        "task-redistribute-projects",
+        "task-redistribute-pool",
+        "task-redistribute-max-moves",
+        "task-redistribute-cooldown",
+    ] {
+        assert_contains(&html, field, "policy field rendered");
+    }
+    for locale in ["en", "it", "ru", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN"] {
+        let catalog = repo_file(&format!("botlib/locales/{locale}/ui-productivity.ftl"));
+        for key in [
+            "tasks-redistribute-reason = ",
+            "tasks-redistribute-backup = ",
+            "tasks-redistribute-trigger = ",
+            "tasks-redistribute-grace = ",
+            "tasks-redistribute-cooldown = ",
+            "tasks-redistribute-notify-old-title = ",
+            "tasks-redistribute-notify-new-body = ",
+        ] {
+            assert_contains(&catalog, key, "redistribution catalog key in all locales");
+        }
+    }
 }
 
 #[test]

@@ -4,16 +4,21 @@
 (function (window, document) {
   "use strict";
 
+  var DATA = window.GBTasksRedistributionData || {};
   var state = {
     taskId: null,
     task: null,
     preview: null,
     previewSeq: 0,
+    previewedAt: null,
     requestId: null,
     actorId: null,
+    selectedBackupId: null,
     users: [],
     people: [],
     timeOff: [],
+    teams: [],
+    projects: [],
     busy: false,
   };
 
@@ -57,103 +62,10 @@
     });
   }
 
-  function toDate(value) {
-    if (!value) return null;
-    var parsed = new Date(value);
-    return isNaN(parsed.getTime()) ? null : parsed;
-  }
-
-  function personForUser(user) {
-    if (!user) return null;
-    return state.people.filter(function (person) {
-      if (!person) return false;
-      if (person.user_id && String(person.user_id) === String(user.id)) return true;
-      return user.email && person.email &&
-        String(person.email).toLowerCase() === String(user.email).toLowerCase();
-    })[0] || null;
-  }
-
-  function skillsFor(person) {
-    var fields = person && person.custom_fields;
-    var raw = fields && fields.skills;
-    if (Array.isArray(raw)) return raw.map(String).filter(Boolean);
-    if (typeof raw === "string") {
-      return raw.split(",").map(function (part) { return part.trim(); }).filter(Boolean);
-    }
-    return null;
-  }
-
-  function onLeave(person, now) {
-    var personId = person && person.id;
-    if (!personId) return false;
-    return state.timeOff.some(function (entry) {
-      if (!entry) return false;
-      if (entry.person_id && String(entry.person_id) !== String(personId)) return false;
-      var status = String(entry.status || "approved").toLowerCase();
-      if (status !== "approved") return false;
-      var start = toDate(entry.start_date || entry.date);
-      var end = toDate(entry.end_date || entry.start_date || entry.date);
-      return !!start && !!end && start <= now && now <= end;
-    });
-  }
-
   function userLabel(id) {
     var user = state.users.filter(function (row) { return String(row.id) === String(id); })[0];
     if (!user) return id || T("tasks-assignee-unassigned", "Unassigned");
     return user.label || user.username || user.email || String(id);
-  }
-
-  function buildCandidates() {
-    var now = new Date();
-    var model = window.GBTasksCapacity;
-    return state.users.map(function (user) {
-      var person = personForUser(user);
-      var weekly = model ? model.weeklyHoursFor(person) : 40;
-      var available = weekly;
-      if (model) {
-        available = model.compute({
-          weekStart: now,
-          workingHours: weekly,
-          personId: person && person.id,
-          timeOff: state.timeOff,
-        }).totals.capacity;
-      }
-      return {
-        user_id: user.id,
-        active: true,
-        on_leave: onLeave(person, now),
-        skills: skillsFor(person),
-        team_id: person && (person.team_id || person.department_id) || null,
-        project_ids: [],
-        available_hours: available,
-        committed_hours: 0,
-        hours_before_deadline: available,
-        active_work_unknown: false,
-      };
-    });
-  }
-
-  function policyFromForm() {
-    var mode = byId("task-redistribute-mode");
-    var active = byId("task-redistribute-active");
-    var automatic = mode && mode.value === "automatic" && !!(active && active.checked);
-    var now = new Date();
-    return {
-      trigger: "overdue",
-      grace_business_days: 1,
-      required_skills: [],
-      backup_pool: [],
-      max_moves: 1,
-      cooldown_days: 7,
-      mode: mode ? mode.value : "propose",
-      active: automatic,
-      authorized_by: automatic ? state.actorId : null,
-      authorized_at: automatic && state.actorId ? now.toISOString() : null,
-      expires_at: automatic && state.actorId
-        ? new Date(now.getTime() + 7 * 86400000).toISOString()
-        : null,
-      moves_in_window: 0,
-    };
   }
 
   function setStatus(message, isError) {
@@ -184,24 +96,70 @@
   function renderPreview(preview) {
     var panel = byId("task-redistribute-preview");
     if (!panel) return;
+    var view = preview && preview.evaluation ? preview.evaluation : preview;
     panel.textContent = "";
-    var proposed = preview.proposed_assignee_id ? userLabel(preview.proposed_assignee_id) : T("tasks-redistribute-none", "No change proposed");
-    panel.appendChild(line(T("tasks-redistribute-reason-code", "Reason: {code}", { code: preview.reason }), preview.intervention_due ? T("tasks-redistribute-yes", "Yes") : T("tasks-redistribute-no", "No")));
-    panel.appendChild(line(T("tasks-redistribute-due", "Why intervention is due"), preview.intervention_due ? T("tasks-redistribute-yes", "Yes") : T("tasks-redistribute-no", "No")));
-    panel.appendChild(line(T("tasks-redistribute-response", "Last response"), preview.last_owner_response_at || T("tasks-redistribute-none-label", "—")));
-    panel.appendChild(line(T("tasks-redistribute-deadline", "Deadline"), preview.original_due_at || T("tasks-redistribute-none-label", "—")));
-    panel.appendChild(line(T("tasks-redistribute-predecessors", "Unfinished predecessors"), (preview.blocked_by || []).join(", ") || T("tasks-redistribute-none-label", "—")));
+    var eligible = view.eligible || [];
+    var candidates = view.candidates || [];
+    if (!state.selectedBackupId ||
+      !eligible.some(function (row) { return String(row.user_id) === String(state.selectedBackupId); })) {
+      state.selectedBackupId = view.proposed_assignee_id || null;
+    }
+    var proposed = state.selectedBackupId ? userLabel(state.selectedBackupId) :
+      T("tasks-redistribute-none", "No change proposed");
+    panel.appendChild(line(T("tasks-redistribute-reason", "Reason"), view.reason || "—"));
+    panel.appendChild(line(T("tasks-redistribute-due", "Why intervention is due"),
+      (view.trigger_reason || "") + (view.trigger_reason ? " · " : "") +
+      (view.intervention_due ? T("tasks-redistribute-yes", "Yes") : T("tasks-redistribute-no", "No"))));
+    panel.appendChild(line(T("tasks-redistribute-response", "Last response"),
+      view.last_owner_response_at || T("tasks-redistribute-none-label", "—")));
+    panel.appendChild(line(T("tasks-redistribute-deadline", "Deadline"),
+      view.original_due_at || T("tasks-redistribute-none-label", "—")));
+    panel.appendChild(line(T("tasks-redistribute-predecessors", "Unfinished predecessors"),
+      (view.blocked_by || []).join(", ") || T("tasks-redistribute-none-label", "—")));
     panel.appendChild(line(T("tasks-redistribute-proposed", "Proposed new owner"), proposed));
-    panel.appendChild(line(T("tasks-redistribute-remaining", "Estimated remaining hours"), formatHours(preview.remaining_hours)));
-    panel.appendChild(line(T("tasks-redistribute-capacity", "Capacity before → after"), formatHours(preview.capacity_before) + " → " + formatHours(preview.capacity_after)));
-    var excluded = (preview.candidates || []).filter(function (row) { return !row.eligible; });
+    panel.appendChild(line(T("tasks-redistribute-remaining", "Estimated remaining hours"),
+      formatHours(view.remaining_hours)));
+    panel.appendChild(line(T("tasks-redistribute-capacity", "Capacity before → after"),
+      formatHours(view.capacity_before) + " → " + formatHours(view.capacity_after)));
+    if (eligible.length) {
+      var choose = document.createElement("div");
+      choose.className = "task-redistribute-row";
+      var chooseLabel = document.createElement("label");
+      chooseLabel.setAttribute("for", "task-redistribute-backup");
+      chooseLabel.textContent = T("tasks-redistribute-backup", "Choose backup owner") + ": ";
+      var select = document.createElement("select");
+      select.id = "task-redistribute-backup";
+      eligible.forEach(function (row) {
+        var option = document.createElement("option");
+        option.value = row.user_id;
+        option.textContent = userLabel(row.user_id) + " (" +
+          formatHours(row.free_before) + " → " + formatHours(row.free_after) + ")";
+        if (String(row.user_id) === String(state.selectedBackupId)) option.selected = true;
+        select.appendChild(option);
+      });
+      select.addEventListener("change", function () {
+        state.selectedBackupId = select.value;
+      });
+      choose.appendChild(chooseLabel);
+      choose.appendChild(select);
+      panel.appendChild(choose);
+    }
+    var excluded = candidates.length ? candidates.filter(function (row) { return !row.eligible; }) :
+      (view.excluded || []).map(function (row) {
+        return { user_id: row.user_id, reason: row.reason };
+      });
     if (excluded.length) {
       panel.appendChild(line(T("tasks-redistribute-excluded", "Excluded candidates"), excluded.map(function (row) {
         return userLabel(row.user_id) + " (" + (row.reason || "excluded") + ")";
       }).join("; ")));
     }
     var accept = byId("task-redistribute-accept-btn");
-    if (accept) accept.disabled = !preview.proposed_assignee_id || preview.action === "exception" || preview.action === "none";
+    if (accept) accept.disabled = !state.selectedBackupId || view.action === "blocked" || view.action === "exception";
+  }
+
+  function normalizePreview(payload) {
+    if (payload && payload.preview && !payload.proposed_assignee_id) return payload.preview;
+    return payload;
   }
 
   function loadReferenceData() {
@@ -210,6 +168,8 @@
       fetchJson("/api/people?limit=200").catch(function () { return []; }),
       fetchJson("/api/people/time-off?limit=200").catch(function () { return []; }),
       fetchJson("/api/auth/me").catch(function () { return null; }),
+      fetchJson("/api/people/teams").catch(function () { return []; }),
+      fetchJson("/api/projects").catch(function () { return []; }),
     ]).then(function (results) {
       var usersPayload = results[0];
       var rows = usersPayload && Array.isArray(usersPayload.users) ? usersPayload.users : [];
@@ -220,6 +180,7 @@
           id: row.id,
           username: row.username || "",
           email: row.email || "",
+          is_active: row.is_active !== false,
           label: row.username && row.email ? row.username + " · " + row.email : (row.username || row.email || ""),
         };
       });
@@ -227,6 +188,17 @@
       state.timeOff = Array.isArray(results[2]) ? results[2] : (results[2] && results[2].time_off) || [];
       var me = results[3];
       state.actorId = me && (me.id || me.user_id || me.sub) || null;
+      state.teams = Array.isArray(results[4]) ? results[4] : [];
+      state.projects = Array.isArray(results[5]) ? results[5] : [];
+      DATA.fillOptions("task-redistribute-teams", state.teams, function (team) {
+        return team.name || team.id;
+      });
+      DATA.fillOptions("task-redistribute-projects", state.projects, function (project) {
+        return project.name || project.title || project.id;
+      });
+      DATA.fillOptions("task-redistribute-pool", state.users, function (user) {
+        return user.label || user.username || user.email || user.id;
+      });
     });
   }
 
@@ -234,16 +206,22 @@
     if (!state.taskId || state.busy) return Promise.resolve();
     var seq = ++state.previewSeq;
     state.requestId = null;
+    state.previewedAt = null;
     setStatus(T("tasks-redistribute-loading", "Checking eligible backups…"));
     return loadReferenceData().then(function () {
+      var body = { policy: DATA.policyFromForm(state), candidates: DATA.buildCandidates(state) };
+      if (state.task && state.task.updated_at) body.expected_updated_at = state.task.updated_at;
       return fetchJson("/api/tasks/" + encodeURIComponent(state.taskId) + "/redistribution-preview", {
         method: "POST",
         headers: authHeaders({ "Content-Type": "application/json" }),
-        body: JSON.stringify({ policy: policyFromForm(), candidates: buildCandidates() }),
+        body: JSON.stringify(body),
       });
-    }).then(function (preview) {
+    }).then(function (response) {
       if (seq !== state.previewSeq) return;
+      var preview = normalizePreview(response);
       state.preview = preview;
+      state.previewedAt = response && response.previewed_at || null;
+      state.selectedBackupId = preview.proposed_assignee_id || null;
       setStatus("");
       renderPreview(preview);
     }).catch(function (error) {
@@ -266,6 +244,8 @@
     state.task = null;
     state.preview = null;
     state.requestId = null;
+    state.previewedAt = null;
+    state.selectedBackupId = null;
     state.busy = false;
     modal.style.display = "flex";
     setStatus(T("tasks-redistribute-loading", "Checking eligible backups…"));
@@ -283,7 +263,7 @@
   }
 
   function acceptTaskRedistribution() {
-    if (state.busy || !state.task || !state.preview || !state.preview.proposed_assignee_id) {
+    if (state.busy || !state.task || !state.preview || !state.selectedBackupId) {
       return Promise.resolve(false);
     }
     state.busy = true;
@@ -293,16 +273,20 @@
       state.requestId = "redist-" + state.taskId + "-" + (state.task.updated_at || "") + "-" + Date.now();
     }
     setStatus(T("tasks-redistribute-saving", "Moving the task…"));
+    var payload = {
+      policy: DATA.policyFromForm(state),
+      candidates: DATA.buildCandidates(state),
+      expected_updated_at: state.task.updated_at,
+      approved: true,
+      backup_id: state.selectedBackupId,
+      request_id: state.requestId,
+      previewed_at: state.previewedAt,
+      expected_last_owner_response_at: state.preview.last_owner_response_at || null,
+    };
     return fetchJson("/api/tasks/" + encodeURIComponent(state.taskId) + "/redistribution-execute", {
       method: "POST",
       headers: authHeaders({ "Content-Type": "application/json" }),
-      body: JSON.stringify({
-        policy: policyFromForm(),
-        candidates: buildCandidates(),
-        expected_updated_at: state.task.updated_at,
-        approved: true,
-        request_id: state.requestId,
-      }),
+      body: JSON.stringify(payload),
     }).then(function (result) {
       state.busy = false;
       if (accept) accept.setAttribute("aria-busy", "false");
@@ -322,19 +306,48 @@
     }).catch(function (error) {
       state.busy = false;
       if (accept) { accept.disabled = false; accept.setAttribute("aria-busy", "false"); }
+      if (error && error.body && error.body.preview) renderPreview(error.body.preview);
+      setStatus(T("tasks-redistribute-failed", "Redistribution failed: {error}", { error: error.message }), true);
+      return false;
+    });
+  }
+
+  function recordDecision(decision) {
+    if (state.busy || !state.task) {
+      setStatus(T(decision === "defer" ? "tasks-redistribute-deferred" : "tasks-redistribute-rejected",
+        decision === "defer" ? "Move deferred." : "Move rejected."));
+      closeTaskRedistribution();
+      return Promise.resolve(false);
+    }
+    state.busy = true;
+    var requestId = "redist-" + decision + "-" + state.taskId + "-" + Date.now();
+    return fetchJson("/api/tasks/" + encodeURIComponent(state.taskId) + "/redistribution-execute", {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({
+        decision: decision,
+        expected_updated_at: state.task.updated_at,
+        request_id: requestId,
+      }),
+    }).then(function () {
+      state.busy = false;
+      setStatus(T(decision === "defer" ? "tasks-redistribute-deferred" : "tasks-redistribute-rejected",
+        decision === "defer" ? "Move deferred." : "Move rejected."));
+      closeTaskRedistribution();
+      return true;
+    }).catch(function (error) {
+      state.busy = false;
       setStatus(T("tasks-redistribute-failed", "Redistribution failed: {error}", { error: error.message }), true);
       return false;
     });
   }
 
   function deferTaskRedistribution() {
-    setStatus(T("tasks-redistribute-deferred", "Move deferred."));
-    closeTaskRedistribution();
+    return recordDecision("defer");
   }
 
   function rejectTaskRedistribution() {
-    setStatus(T("tasks-redistribute-rejected", "Move rejected."));
-    closeTaskRedistribution();
+    return recordDecision("reject");
   }
 
   window.openTaskRedistribution = openTaskRedistribution;

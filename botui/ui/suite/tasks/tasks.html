@@ -50,7 +50,8 @@
 <script src="/suite/tasks/tasks-scoped-filters.js?v=7"></script>
 <script src="/suite/tasks/tasks-assignees-capacity.js?v=1"></script><script src="/suite/tasks/tasks-assignees-capacity-view.js?v=1"></script>
 <script src="/suite/tasks/tasks-assignees.js?v=2"></script><script src="/suite/tasks/tasks-recurrence-boot.js?v=2"></script>
-<script src="/suite/tasks/tasks-redistribution.js?v=1"></script>
+<script src="/suite/tasks/tasks-redistribution-data.js?v=1"></script>
+<script src="/suite/tasks/tasks-redistribution.js?v=2"></script>
 <script src="/suite/tasks/tasks-pending-fill.js?v=1"></script>
 <script src="/suite/tasks/tasks-autotask-api.js?v=1"></script>
 <div class="gb-app tasks-app" data-gb-app="tasks">
@@ -445,6 +446,41 @@ Cancel
 </select>
 </div>
 <label class="task-all-day-toggle"><input type="checkbox" id="task-redistribute-active" /> <span data-i18n="tasks-redistribute-active">Delegation active</span></label>
+<div class="form-group">
+<label for="task-redistribute-trigger" data-i18n="tasks-redistribute-trigger">Trigger</label>
+<select id="task-redistribute-trigger">
+<option value="overdue" data-i18n="tasks-redistribute-trigger-overdue">Overdue beyond grace</option>
+<option value="unanswered" data-i18n="tasks-redistribute-trigger-unanswered">Owner unanswered</option>
+</select>
+</div>
+<div class="form-group">
+<label for="task-redistribute-grace" data-i18n="tasks-redistribute-grace">Grace period (business days)</label>
+<input id="task-redistribute-grace" type="number" min="0" max="30" value="1" />
+</div>
+<div class="form-group">
+<label for="task-redistribute-skills" data-i18n="tasks-redistribute-skills">Required skills</label>
+<input id="task-redistribute-skills" type="text" data-i18n-placeholder="tasks-redistribute-skills-placeholder" placeholder="comma-separated" />
+</div>
+<div class="form-group">
+<label for="task-redistribute-teams" data-i18n="tasks-redistribute-teams">Permitted teams</label>
+<select id="task-redistribute-teams" multiple></select>
+</div>
+<div class="form-group">
+<label for="task-redistribute-projects" data-i18n="tasks-redistribute-projects">Permitted projects</label>
+<select id="task-redistribute-projects" multiple></select>
+</div>
+<div class="form-group">
+<label for="task-redistribute-pool" data-i18n="tasks-redistribute-pool">Backup pool</label>
+<select id="task-redistribute-pool" multiple></select>
+</div>
+<div class="form-group">
+<label for="task-redistribute-max-moves" data-i18n="tasks-redistribute-max-moves">Maximum moves</label>
+<input id="task-redistribute-max-moves" type="number" min="1" max="10" value="1" />
+</div>
+<div class="form-group">
+<label for="task-redistribute-cooldown" data-i18n="tasks-redistribute-cooldown">Cooldown (days)</label>
+<input id="task-redistribute-cooldown" type="number" min="0" max="90" value="7" />
+</div>
 <div id="task-redistribute-status" class="status-text" role="status" aria-live="polite"></div>
 <div id="task-redistribute-preview" class="task-capacity-panel" role="status" aria-live="polite"></div>
 </div>

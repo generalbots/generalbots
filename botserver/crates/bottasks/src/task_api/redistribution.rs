@@ -1,214 +1,21 @@
-//! #4301/#4311 — redistribution groundwork for overdue human work.
+//! #4301/#4311 — redistribution evaluation for overdue human work.
 //!
-//! Selection is pure: a backup must be active in the same tenant, have the
-//! required skills when the policy asks for them, not be blocked, and have
-//! enough free capacity for the remaining effort. Dependencies that still
-//! block the task veto any transfer so a blocked owner is not penalized.
+//! Selection is pure: a backup must be active in the same tenant, inside the
+//! permitted team/project and backup pool, qualified, not on leave, not the
+//! current or a recent owner inside cooldown, and have enough free capacity
+//! for the remaining effort before the recovery deadline. Blocked work and
+//! unknown facts preserve ownership and route the decision to the lead.
 
-use serde::{Deserialize, Serialize};
+use chrono::{DateTime, Duration, Utc};
+use std::collections::HashSet;
 use uuid::Uuid;
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-pub struct BackupCandidate {
-    pub user_id: Uuid,
-    pub active: bool,
-    pub same_branch: bool,
-    pub skills: Vec<String>,
-    pub free_hours: f64,
-    pub blocked: bool,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-pub struct TaskContext {
-    pub task_id: Uuid,
-    pub current_assignee: Option<Uuid>,
-    pub required_skills: Vec<String>,
-    pub remaining_hours: Option<f64>,
-    pub blocked_by_incomplete_dependency: bool,
-    pub terminal: bool,
-}
-
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "snake_case")]
-pub enum ExclusionReason {
-    TerminalTask,
-    BlockedDependency,
-    SameOwner,
-    Inactive,
-    OtherTenant,
-    Overloaded,
-    MissingSkill,
-    UnknownEffort,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-pub struct ExcludedCandidate {
-    pub user_id: Uuid,
-    pub reason: ExclusionReason,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-pub struct EligibleCandidate {
-    pub user_id: Uuid,
-    pub free_before: f64,
-    pub free_after: f64,
-    pub skills: Vec<String>,
-    pub impact_days: i64,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-pub struct RedistributionPreview {
-    pub task_id: Uuid,
-    pub proposed_assignee: Option<Uuid>,
-    pub eligible: Vec<EligibleCandidate>,
-    pub excluded: Vec<ExcludedCandidate>,
-    pub requires_approval: bool,
-    pub reason: Option<ExclusionReason>,
-}
-
-fn has_required_skills(required: &[String], candidate: &[String]) -> bool {
-    if required.is_empty() {
-        return true;
-    }
-    let normalized: Vec<String> = candidate
-        .iter()
-        .map(|skill| skill.trim().to_ascii_lowercase())
-        .collect();
-    required.iter().all(|skill| {
-        let wanted = skill.trim().to_ascii_lowercase();
-        wanted.is_empty() || normalized.contains(&wanted)
-    })
-}
-
-fn rounded_hours(value: f64) -> f64 {
-    (value * 10.0).round() / 10.0
-}
-
-/// Chooses eligible backups ranked by the most free capacity after taking the
-/// task. `requires_approval` is true unless the caller explicitly passes an
-/// already authorized delegated-transfer rule.
-pub fn preview_redistribution(
-    task: &TaskContext,
-    candidates: &[BackupCandidate],
-    requires_approval: bool,
-) -> RedistributionPreview {
-    if task.terminal {
-        return RedistributionPreview {
-            task_id: task.task_id,
-            proposed_assignee: None,
-            eligible: Vec::new(),
-            excluded: Vec::new(),
-            requires_approval,
-            reason: Some(ExclusionReason::TerminalTask),
-        };
-    }
-    if task.blocked_by_incomplete_dependency {
-        return RedistributionPreview {
-            task_id: task.task_id,
-            proposed_assignee: None,
-            eligible: Vec::new(),
-            excluded: Vec::new(),
-            requires_approval,
-            reason: Some(ExclusionReason::BlockedDependency),
-        };
-    }
-    let remaining = match task.remaining_hours {
-        Some(hours) if hours.is_finite() && hours >= 0.0 => hours,
-        _ => {
-            return RedistributionPreview {
-                task_id: task.task_id,
-                proposed_assignee: None,
-                eligible: Vec::new(),
-                excluded: Vec::new(),
-                requires_approval,
-                reason: Some(ExclusionReason::UnknownEffort),
-            };
-        }
-    };
-
-    let mut eligible = Vec::new();
-    let mut excluded = Vec::new();
-    for candidate in candidates {
-        if Some(candidate.user_id) == task.current_assignee {
-            excluded.push(ExcludedCandidate {
-                user_id: candidate.user_id,
-                reason: ExclusionReason::SameOwner,
-            });
-            continue;
-        }
-        if !candidate.active {
-            excluded.push(ExcludedCandidate {
-                user_id: candidate.user_id,
-                reason: ExclusionReason::Inactive,
-            });
-            continue;
-        }
-        if !candidate.same_branch {
-            excluded.push(ExcludedCandidate {
-                user_id: candidate.user_id,
-                reason: ExclusionReason::OtherTenant,
-            });
-            continue;
-        }
-        if candidate.blocked {
-            excluded.push(ExcludedCandidate {
-                user_id: candidate.user_id,
-                reason: ExclusionReason::BlockedDependency,
-            });
-            continue;
-        }
-        if !has_required_skills(&task.required_skills, &candidate.skills) {
-            excluded.push(ExcludedCandidate {
-                user_id: candidate.user_id,
-                reason: ExclusionReason::MissingSkill,
-            });
-            continue;
-        }
-        if candidate.free_hours + 0.001 < remaining {
-            excluded.push(ExcludedCandidate {
-                user_id: candidate.user_id,
-                reason: ExclusionReason::Overloaded,
-            });
-            continue;
-        }
-        let free_before = rounded_hours(candidate.free_hours.max(0.0));
-        let free_after = rounded_hours((candidate.free_hours - remaining).max(0.0));
-        let overflow = candidate.free_hours.max(0.0) - remaining;
-        let impact_days = if overflow >= 0.0 {
-            0
-        } else {
-            (-overflow / 8.0).ceil() as i64
-        };
-        eligible.push(EligibleCandidate {
-            user_id: candidate.user_id,
-            free_before,
-            free_after,
-            skills: candidate.skills.clone(),
-            impact_days,
-        });
-    }
-    eligible.sort_by(|left, right| {
-        right
-            .free_after
-            .partial_cmp(&left.free_after)
-            .unwrap_or(std::cmp::Ordering::Equal)
-            .then_with(|| left.user_id.cmp(&right.user_id))
-    });
-    let proposed_assignee = eligible.first().map(|candidate| candidate.user_id);
-    let reason = if proposed_assignee.is_none() {
-        Some(ExclusionReason::Overloaded)
-    } else {
-        None
-    };
-    RedistributionPreview {
-        task_id: task.task_id,
-        proposed_assignee,
-        eligible,
-        excluded,
-        requires_approval,
-        reason,
-    }
-}
+pub use super::redistribution_helpers::{preview_redistribution, stale_plan_refusal};
+use super::redistribution_helpers::{
+    blocked_evaluation, candidate_free_before, has_required_skills, required_skills_for,
+    rounded_hours, trigger_reason,
+};
+pub use super::redistribution_types::*;
 
 /// Remaining human effort for a task, `None` when no estimate exists.
 pub fn remaining_hours(estimated: Option<f64>, actual: Option<f64>) -> Option<f64> {
@@ -225,305 +32,319 @@ pub fn remaining_hours(estimated: Option<f64>, actual: Option<f64>) -> Option<f6
     Some((remaining * 10.0).round() / 10.0)
 }
 
-fn default_active() -> bool {
-    true
-}
-
-fn default_weekly_hours() -> Option<f64> {
-    Some(40.0)
-}
-
-/// Policy submitted to the redistribution preview/execute endpoints (#4311).
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct RedistributionPolicy {
-    #[serde(default = "default_policy_mode")]
-    pub mode: String,
-    #[serde(default)]
-    pub authorized_by: Option<Uuid>,
-    #[serde(default)]
-    pub require_skills: bool,
-    #[serde(default = "default_min_remaining")]
-    pub min_remaining_hours: f64,
-    #[serde(default)]
-    pub max_capacity_ratio: Option<f64>,
-}
-
-fn default_policy_mode() -> String {
-    "approval_required".to_string()
-}
-
-fn default_min_remaining() -> f64 {
-    0.0
-}
-
-impl Default for RedistributionPolicy {
-    fn default() -> Self {
-        Self {
-            mode: default_policy_mode(),
-            authorized_by: None,
-            require_skills: false,
-            min_remaining_hours: default_min_remaining(),
-            max_capacity_ratio: None,
-        }
-    }
-}
-
-/// Caller-supplied candidate attributes; capacity is recomputed from the
-/// branch's live open tasks by the handler before evaluation.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct RedistributionCandidateInput {
-    pub user_id: Uuid,
-    #[serde(default = "default_active")]
-    pub active: bool,
-    #[serde(default)]
-    pub on_leave: bool,
-    #[serde(default)]
-    pub skills: Vec<String>,
-    #[serde(default = "default_weekly_hours")]
-    pub weekly_hours: Option<f64>,
-    #[serde(default)]
-    pub committed_hours: Option<f64>,
-    #[serde(default)]
-    pub active_work_unknown: bool,
-    #[serde(default)]
-    pub same_branch: Option<bool>,
-    #[serde(default)]
-    pub blocked: bool,
-}
-
-/// Authoritative task snapshot used by redistribution evaluation.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct RedistributionTask {
-    pub id: Uuid,
-    pub status: String,
-    pub assignee_id: Option<Uuid>,
-    pub project_id: Option<Uuid>,
-    pub due_date: Option<chrono::DateTime<chrono::Utc>>,
-    pub estimated_hours: Option<f64>,
-    pub actual_hours: Option<f64>,
-    pub required_skills: Vec<String>,
-    pub dependency_ids: Vec<Uuid>,
-    pub dependency_statuses: Vec<(Uuid, String)>,
-    pub dependency_assignee_ids: Vec<Uuid>,
-    pub last_owner_response_at: Option<chrono::DateTime<chrono::Utc>>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct RedistributionEvaluation {
-    pub task_id: Uuid,
-    pub action: String,
-    pub proposed_assignee_id: Option<Uuid>,
-    pub reason: String,
-    pub remaining_hours: Option<f64>,
-    pub capacity_before: Option<f64>,
-    pub capacity_after: Option<f64>,
-    pub eligible: Vec<EligibleCandidate>,
-    pub excluded: Vec<ExcludedCandidate>,
-}
-
-fn task_is_ready(status: &str) -> bool {
-    !matches!(
-        status.trim().to_ascii_lowercase().as_str(),
-        "done" | "complete" | "completed" | "resolved" | "canceled" | "cancelled" | "paused"
-            | "on_hold"
-    )
-}
-
-/// Evaluates transfer eligibility for the reviewed plan. Blocked dependencies,
-/// terminal/paused work, missing skills, leave/overload and unknown capacity
-/// all exclude candidates with explicit reasons; ownership stays intact when
-/// no feasible backup exists.
+/// Evaluates transfer eligibility for the reviewed plan. Every fact is
+/// inspected before ownership changes; excluded candidates carry an explicit
+/// reason, unknown facts require review, and no feasible backup preserves the
+/// current owner.
 pub fn evaluate_redistribution(
     task: &RedistributionTask,
     candidates: &[RedistributionCandidateInput],
     policy: &RedistributionPolicy,
-    recent_owners: &[(Uuid, chrono::DateTime<chrono::Utc>)],
-    now: chrono::DateTime<chrono::Utc>,
+    recent_owners: &[(Uuid, DateTime<Utc>)],
+    now: DateTime<Utc>,
 ) -> RedistributionEvaluation {
     let remaining = remaining_hours(task.estimated_hours, task.actual_hours);
-    if !task_is_ready(&task.status) {
-        return RedistributionEvaluation {
-            task_id: task.id,
-            action: "blocked".to_string(),
-            proposed_assignee_id: None,
-            reason: "task_not_risk_eligible".to_string(),
-            remaining_hours: remaining,
-            capacity_before: None,
-            capacity_after: None,
-            eligible: Vec::new(),
-            excluded: Vec::new(),
-        };
+    let (intervention_due, trigger_reason) = trigger_reason(task, policy, now);
+    let status = task.status.trim().to_ascii_lowercase();
+    if matches!(
+        status.as_str(),
+        "done" | "complete" | "completed" | "resolved" | "canceled" | "cancelled" | "paused" | "on_hold"
+    ) {
+        return blocked_evaluation(
+            task,
+            policy,
+            remaining,
+            intervention_due,
+            trigger_reason,
+            Vec::new(),
+            ExclusionReason::TaskNotRiskEligible.code(),
+            false,
+        );
     }
-    let blocked_dependency = task.dependency_statuses.iter().any(|(dependency_id, status)| {
-        task.dependency_ids.contains(dependency_id) && !task_is_ready(status)
-    });
-    if blocked_dependency {
-        return RedistributionEvaluation {
-            task_id: task.id,
-            action: "blocked".to_string(),
-            proposed_assignee_id: None,
-            reason: "blocked_dependency".to_string(),
-            remaining_hours: remaining,
-            capacity_before: None,
-            capacity_after: None,
-            eligible: Vec::new(),
-            excluded: Vec::new(),
-        };
+    if matches!(
+        status.as_str(),
+        "blocked" | "awaiting" | "waiting" | "pending_approval"
+    ) {
+        return blocked_evaluation(
+            task,
+            policy,
+            remaining,
+            intervention_due,
+            trigger_reason,
+            Vec::new(),
+            ExclusionReason::TaskBlocked.code(),
+            false,
+        );
+    }
+    let mut blocked_by = Vec::new();
+    for dependency_id in &task.dependency_ids {
+        let status = task
+            .dependency_statuses
+            .iter()
+            .find(|(id, _)| id == dependency_id)
+            .map(|(_, status)| status.as_str());
+        if status.map_or(true, |value| !task_is_ready_status(value)) {
+            blocked_by.push(*dependency_id);
+        }
+    }
+    if !blocked_by.is_empty() {
+        return blocked_evaluation(
+            task,
+            policy,
+            remaining,
+            intervention_due,
+            trigger_reason,
+            blocked_by,
+            ExclusionReason::BlockedByDependency.code(),
+            false,
+        );
     }
     let Some(required_hours) = remaining else {
-        return RedistributionEvaluation {
-            task_id: task.id,
-            action: "blocked".to_string(),
-            proposed_assignee_id: None,
-            reason: "unknown_effort".to_string(),
-            remaining_hours: remaining,
-            capacity_before: None,
-            capacity_after: None,
-            eligible: Vec::new(),
-            excluded: Vec::new(),
-        };
+        return blocked_evaluation(
+            task,
+            policy,
+            remaining,
+            intervention_due,
+            trigger_reason,
+            Vec::new(),
+            "unknown_effort",
+            true,
+        );
     };
     if required_hours < policy.min_remaining_hours.max(0.0) {
-        return RedistributionEvaluation {
-            task_id: task.id,
-            action: "blocked".to_string(),
-            proposed_assignee_id: None,
-            reason: "below_minimum_remaining".to_string(),
-            remaining_hours: remaining,
-            capacity_before: None,
-            capacity_after: None,
-            eligible: Vec::new(),
-            excluded: Vec::new(),
-        };
+        return blocked_evaluation(
+            task,
+            policy,
+            remaining,
+            intervention_due,
+            trigger_reason,
+            Vec::new(),
+            "below_minimum_remaining",
+            false,
+        );
     }
-    let cooldown_cutoff = now - chrono::Duration::hours(24);
-    let recent: Vec<Uuid> = recent_owners
+    if policy.max_moves >= 1 && policy.moves_in_window >= policy.max_moves {
+        return blocked_evaluation(
+            task,
+            policy,
+            remaining,
+            intervention_due,
+            trigger_reason,
+            Vec::new(),
+            ExclusionReason::MaxMovesReached.code(),
+            false,
+        );
+    }
+    let cooldown_cutoff = now - Duration::days(policy.cooldown_days.max(0));
+    let recent: HashSet<Uuid> = recent_owners
         .iter()
         .filter(|(_, at)| *at >= cooldown_cutoff)
         .map(|(id, _)| *id)
         .collect();
-    let current_free = task.assignee_id.and_then(|owner| {
+    let required_skills = required_skills_for(task, policy);
+    let owner_capacity_before = task.assignee_id.and_then(|owner| {
         candidates
             .iter()
             .find(|candidate| candidate.user_id == owner)
-            .and_then(|candidate| {
-                candidate.weekly_hours.map(|weekly| {
-                    (weekly - candidate.committed_hours.unwrap_or(0.0)).max(0.0)
-                })
-            })
+            .and_then(candidate_free_before)
+            .map(rounded_hours)
     });
     let mut eligible = Vec::new();
     let mut excluded = Vec::new();
+    let mut previews = Vec::new();
+    let mut review_needed = false;
     for candidate in candidates {
-        if Some(candidate.user_id) == task.assignee_id {
+        let free_before = candidate_free_before(candidate);
+        let free_after = free_before.map(|free| (free - required_hours).max(0.0));
+        let before_deadline = match (
+            task.due_date,
+            candidate.hours_before_deadline,
+            free_before,
+        ) {
+            (Some(_), Some(hours), Some(_)) => hours.is_finite() && hours + 0.001 >= required_hours,
+            (Some(_), None, _) => false,
+            (None, _, _) => true,
+            (Some(_), Some(_), None) => false,
+        };
+        let skills_unknown = !required_skills.is_empty() && !candidate.skills_known;
+        let skills_missing = !required_skills.is_empty()
+            && candidate.skills_known
+            && !has_required_skills(&required_skills, &candidate.skills);
+        let outside_team = !policy.permitted_team_ids.is_empty()
+            && !candidate
+                .team_id
+                .is_some_and(|team| policy.permitted_team_ids.contains(&team));
+        let outside_project = !policy.permitted_project_ids.is_empty()
+            && !candidate
+                .project_ids
+                .iter()
+                .any(|project| policy.permitted_project_ids.contains(project));
+        let outside_pool = !policy.backup_pool.is_empty()
+            && !policy.backup_pool.contains(&candidate.user_id);
+        let reason = if Some(candidate.user_id) == task.assignee_id {
+            Some(ExclusionReason::CurrentOwner)
+        } else if !candidate.active {
+            Some(ExclusionReason::Inactive)
+        } else if candidate.same_branch == Some(false) {
+            Some(ExclusionReason::OtherTenant)
+        } else if outside_team || outside_project {
+            Some(ExclusionReason::OutsideWorkspace)
+        } else if outside_pool {
+            Some(ExclusionReason::OutsideBackupPool)
+        } else if candidate.on_leave {
+            Some(ExclusionReason::OnLeave)
+        } else if candidate.blocked {
+            Some(ExclusionReason::BlockedByDependency)
+        } else if candidate.circular_handoff {
+            Some(ExclusionReason::CircularHandoff)
+        } else if recent.contains(&candidate.user_id) {
+            Some(ExclusionReason::RecentOwner)
+        } else if skills_unknown {
+            Some(ExclusionReason::UnknownSkills)
+        } else if skills_missing {
+            Some(ExclusionReason::MissingSkill)
+        } else if free_before.is_none() {
+            Some(ExclusionReason::UnknownAvailability)
+        } else {
+            let weekly = candidate.weekly_hours.unwrap_or(0.0).max(0.0);
+            let committed = candidate.committed_hours.unwrap_or(0.0).max(0.0);
+            let exceeds_ratio = policy.max_capacity_ratio.is_some_and(|ratio| {
+                committed + required_hours > weekly * ratio.clamp(0.0, 1.0) + 0.001
+            });
+            let free = free_before.unwrap_or(0.0);
+            if free + 0.001 < required_hours || exceeds_ratio {
+                Some(ExclusionReason::InsufficientCapacity)
+            } else {
+                None
+            }
+        };
+        if let Some(reason) = reason {
+            if matches!(
+                reason,
+                ExclusionReason::UnknownSkills | ExclusionReason::UnknownAvailability
+            ) {
+                review_needed = true;
+            }
             excluded.push(ExcludedCandidate {
                 user_id: candidate.user_id,
-                reason: ExclusionReason::SameOwner,
+                reason,
+            });
+            previews.push(CandidatePreview {
+                user_id: candidate.user_id,
+                eligible: false,
+                reason: Some(reason.code().to_string()),
+                free_before: free_before.map(rounded_hours),
+                free_after: free_after.map(rounded_hours),
+                skills: candidate.skills.clone(),
+                before_deadline,
+                needs_review: matches!(
+                    reason,
+                    ExclusionReason::UnknownSkills | ExclusionReason::UnknownAvailability
+                ),
             });
             continue;
         }
-        if !candidate.active {
-            excluded.push(ExcludedCandidate {
-                user_id: candidate.user_id,
-                reason: ExclusionReason::Inactive,
-            });
-            continue;
-        }
-        if candidate.same_branch == Some(false) {
-            excluded.push(ExcludedCandidate {
-                user_id: candidate.user_id,
-                reason: ExclusionReason::OtherTenant,
-            });
-            continue;
-        }
-        if candidate.on_leave || candidate.blocked || recent.contains(&candidate.user_id) {
-            excluded.push(ExcludedCandidate {
-                user_id: candidate.user_id,
-                reason: if candidate.blocked {
-                    ExclusionReason::BlockedDependency
-                } else {
-                    ExclusionReason::Inactive
-                },
-            });
-            continue;
-        }
-        if policy.require_skills && !has_required_skills(&task.required_skills, &candidate.skills) {
-            excluded.push(ExcludedCandidate {
-                user_id: candidate.user_id,
-                reason: ExclusionReason::MissingSkill,
-            });
-            continue;
-        }
-        if candidate.active_work_unknown {
-            excluded.push(ExcludedCandidate {
-                user_id: candidate.user_id,
-                reason: ExclusionReason::UnknownEffort,
-            });
-            continue;
-        }
-        let weekly = candidate.weekly_hours.unwrap_or(40.0).max(0.0);
-        let committed = candidate.committed_hours.unwrap_or(0.0).max(0.0);
-        let free_before = (weekly - committed).max(0.0);
-        let limit = policy
-            .max_capacity_ratio
-            .map(|ratio| weekly * ratio.clamp(0.0, 1.0))
-            .unwrap_or(weekly);
-        if free_before + 0.001 < required_hours
-            || (committed + required_hours) > limit + 0.001
-        {
-            excluded.push(ExcludedCandidate {
-                user_id: candidate.user_id,
-                reason: ExclusionReason::Overloaded,
-            });
-            continue;
-        }
-        let free_after = (free_before - required_hours).max(0.0);
+        let before = rounded_hours(free_before.unwrap_or(0.0));
+        let after = rounded_hours(free_after.unwrap_or(0.0));
         eligible.push(EligibleCandidate {
             user_id: candidate.user_id,
-            free_before: rounded_hours(free_before),
-            free_after: rounded_hours(free_after),
+            free_before: before,
+            free_after: after,
             skills: candidate.skills.clone(),
             impact_days: 0,
+            before_deadline,
+            needs_review: false,
+        });
+        previews.push(CandidatePreview {
+            user_id: candidate.user_id,
+            eligible: true,
+            reason: None,
+            free_before: Some(before),
+            free_after: Some(after),
+            skills: candidate.skills.clone(),
+            before_deadline,
+            needs_review: false,
         });
     }
     eligible.sort_by(|left, right| {
         right
-            .free_after
-            .partial_cmp(&left.free_after)
-            .unwrap_or(std::cmp::Ordering::Equal)
+            .before_deadline
+            .cmp(&left.before_deadline)
+            .then_with(|| {
+                right
+                    .free_after
+                    .partial_cmp(&left.free_after)
+                    .unwrap_or(std::cmp::Ordering::Equal)
+            })
+            .then_with(|| left.impact_days.cmp(&right.impact_days))
             .then_with(|| left.user_id.cmp(&right.user_id))
     });
-    let proposed = eligible.first().map(|candidate| candidate.user_id);
-    let capacity_after = eligible.first().map(|candidate| candidate.free_after);
+    let proposed = eligible.first();
+    let automatic = policy.is_automatic_authorized(now) && !review_needed;
     let action = if proposed.is_none() {
         "blocked"
-    } else if policy.mode.eq_ignore_ascii_case("automatic") {
+    } else if automatic {
         "automatic"
     } else {
         "propose"
     };
     let reason = if proposed.is_none() {
         "no_eligible_backup".to_string()
+    } else if automatic {
+        "eligible_backup".to_string()
+    } else if policy.automatic_requested() {
+        if review_needed {
+            "review_required".to_string()
+        } else {
+            "delegation_inactive".to_string()
+        }
+    } else if review_needed {
+        "review_required".to_string()
     } else {
         "eligible_backup".to_string()
     };
     RedistributionEvaluation {
         task_id: task.id,
         action: action.to_string(),
-        proposed_assignee_id: proposed,
+        proposed_assignee_id: proposed.map(|candidate| candidate.user_id),
         reason,
+        requires_approval: action != "automatic",
+        requires_review: review_needed || !intervention_due && policy.automatic_requested(),
+        intervention_due,
+        trigger_reason,
+        last_owner_response_at: task.last_owner_response_at,
+        original_due_at: task.due_date,
+        blocked_by: Vec::new(),
+        blocked_by_task_id: None,
         remaining_hours: remaining,
-        capacity_before: current_free.map(rounded_hours),
-        capacity_after,
+        capacity_before: proposed.map(|candidate| candidate.free_before),
+        capacity_after: proposed.map(|candidate| candidate.free_after),
+        owner_capacity_before,
         eligible,
         excluded,
+        candidates: previews,
+        policy_mode: policy.normalized_mode().to_string(),
+        policy_active: policy.is_automatic_authorized(now) || !policy.automatic_requested(),
+        moves_in_window: policy.moves_in_window,
+        max_moves: policy.max_moves,
+        cooldown_days: policy.cooldown_days,
     }
 }
 
-/// Localized-free reason code for a rejected manual transfer.
-pub fn stale_plan_refusal(current_updated_at: Option<chrono::DateTime<chrono::Utc>>, expected: Option<chrono::DateTime<chrono::Utc>>) -> bool {
-    match (current_updated_at, expected) {
-        (Some(current), Some(expected)) => current != expected,
-        _ => false,
-    }
+fn task_is_ready_status(status: &str) -> bool {
+    !matches!(
+        status.trim().to_ascii_lowercase().as_str(),
+        "done"
+            | "complete"
+            | "completed"
+            | "resolved"
+            | "canceled"
+            | "cancelled"
+            | "paused"
+            | "on_hold"
+            | "blocked"
+            | "awaiting"
+            | "waiting"
+            | "pending_approval"
+    )
 }
