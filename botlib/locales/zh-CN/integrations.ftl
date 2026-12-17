@@ -651,6 +651,10 @@ integrations-banking-wise-sync-failed = 对账单请求失败。
 integrations-banking-wise-no-profiles = 此令牌未报告任何 Wise 资料。
 integrations-banking-wise-no-balances = 此 Wise 资料未报告任何余额。
 integrations-banking-wise-safety-note = 仅针对所选余额请求有界的只读对账单期间。余额、费用和兑换记录分开保留；绝不允许转账。
+integrations-banking-wise-capability-disabled = Wise 对账单功能已禁用。配置文件、余额和现有对账单历史记录保持不变。
+integrations-banking-wise-capability-enabled = Wise 对账单功能已启用。
+integrations-banking-wise-capability-disable = 禁用对账单
+integrations-banking-wise-capability-enable = 启用对账单
 
 # Read-only banking consent lifecycle (#4386)
 integrations-banking-consent-panel-title = 银行授权同意
@@ -750,3 +754,28 @@ integrations-banking-pluggy-limitation-transactions-not-verified = 尚未验证�
 integrations-banking-pluggy-limitation-connector-not-reported = 未报告提供商连接器标识符。
 integrations-banking-pluggy-limitation-authorization-failed = 提供商授权失败或被拒绝。
 integrations-banking-pluggy-limitation-generic = 提供商报告了限制。
+
+integrations-banking-truelayer-eligibility-title = TrueLayer 账户资格
+integrations-banking-truelayer-check-eligibility = 检查资格
+integrations-banking-truelayer-eligible = 符合只读导入资格：{ $count } 个账户
+integrations-banking-truelayer-not-eligible = 不符合导入资格：{ $reason }
+integrations-banking-truelayer-needs-selection = 检查资格前请选择受支持的机构和商业银行账户。
+
+# Plaid read-only feed controls (#4391)
+integrations-banking-plaid-panel-title = Plaid 只读数据源
+integrations-banking-plaid-country = 国家（US 或 CA）
+integrations-banking-plaid-institution-id = 机构 ID
+integrations-banking-plaid-institution-name = 机构名称
+integrations-banking-plaid-granted-accounts = 已选账户 ID（逗号分隔）
+integrations-banking-plaid-accounts = 账户元数据（JSON 或每行：id|子类型|货币|国家|掩码）
+integrations-banking-plaid-business = 企业账户
+integrations-banking-plaid-transactions-product = Transactions 产品可用
+integrations-banking-plaid-public-token = Link 公共令牌
+integrations-banking-plaid-check-eligibility = 检查资格
+integrations-banking-plaid-link = 继续前往 Plaid Link
+integrations-banking-plaid-exchange = 交换并连接
+integrations-banking-plaid-sync = 刷新 Plaid 交易
+integrations-banking-plaid-disconnect = 断开 Plaid
+integrations-banking-plaid-ready = 符合导入条件
+integrations-banking-plaid-not-ready = 不符合导入条件
+integrations-banking-plaid-sync-result = 导入已验证：新增 { $added } · 更新 { $updated } · 跳过 { $skipped } · 失败 { $failed }

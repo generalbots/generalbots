@@ -362,6 +362,52 @@ pub fn run_3301() {
     assert_missing(&text, "paragraph_count_drift", "raw code leaked");
     assert_contains(&text, "The file has 11", "drift named with counts");
 
+    for (code, needle) in [
+        ("table_style_change", "changed its style or formatting"),
+        ("table_structure_change", "changed its rows, columns, spans or cells"),
+    ] {
+        let mut overrides = Map::new();
+        overrides.insert(
+            "docx_patch".to_string(),
+            json!({
+                "preserved": 0,
+                "re_emitted": 0,
+                "warnings": [{"code": code, "table": 0}]
+            }),
+        );
+        notice.show(&refusal(Some(overrides)), &docs);
+        let text = notice.visible_text();
+        assert_contains(&text, "Table 0", &format!("table number missing for {code}"));
+        assert_contains(&text, needle, &format!("table detail missing for {code}"));
+        assert_missing(&text, code, &format!("raw table warning {code} leaked"));
+    }
+
+    let root = repo_root();
+    let outcome_src = read(&root, "botui/ui/suite/js/office-save-outcome.js");
+    check(
+        outcome_src.contains("table_style_change")
+            && outcome_src.contains("table_structure_change")
+            && outcome_src.contains("office-save-patch-table-style-change")
+            && outcome_src.contains("office-save-patch-table-structure-change"),
+        "table refusals map to localized UI copy",
+    );
+    for locale in [
+        "en", "it", "ru", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN",
+    ] {
+        let catalog = read(&root, &format!("botlib/locales/{locale}/office-save.ftl"));
+        for key in [
+            "office-save-patch-table-style-change = ",
+            "office-save-patch-table-structure-change = ",
+            "office-save-rebuild-copy-action = ",
+            "office-save-rebuild-copy-detail = ",
+        ] {
+            check(
+                catalog.contains(key),
+                &format!("{locale} catalog has {key}"),
+            );
+        }
+    }
+
     let state = normalize(&refusal(None), &docs);
     check(
         state

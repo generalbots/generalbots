@@ -160,7 +160,7 @@ fn apply_is_atomic_decision_gated_idempotent_and_keeps_rollback_history() {
 
     for needle in [
         "validate_decisions",
-        "A decision is required for",
+        "Decision is required for",
         "LineageMismatch",
         "actuals_conflict",
         "REMOVED_APPROVED_WORK",
@@ -281,6 +281,60 @@ fn ui_offers_new_or_compare_cancel_is_noop_and_strings_exist_in_every_locale() {
     }
     let pt = read("botlib/locales/pt-BR/ui-apps-runtime.ftl");
     assert!(pt.contains("project-import-compare = Comparar com o projeto atual"));
+}
+
+#[test]
+fn committed_fixture_and_runtime_regression_cover_issue_scenario() {
+    let fixture_a = read("botui/ui/suite/tests/fixtures/project/issue_4275_revision_a.xml");
+    let fixture_b = read("botui/ui/suite/tests/fixtures/project/issue_4275_revision_b.xml");
+    let other = read("botui/ui/suite/tests/fixtures/project/issue_4275_other_plan.xml");
+    assert!(fixture_a.contains("<SourcePlanId>plan-4275-alpha</SourcePlanId>"));
+    assert!(fixture_b.contains("<SourcePlanId>plan-4275-alpha</SourcePlanId>"));
+    assert!(other.contains("<SourcePlanId>plan-4275-beta</SourcePlanId>"));
+    assert_eq!(fixture_a.matches("<ParentUID>100</ParentUID>").count(), 12);
+    for uid in ["<UID>17</UID>", "<UID>402</UID>", "<UID>9001</UID>"] {
+        assert!(fixture_a.contains(uid), "fixture A missing {uid}");
+        assert!(fixture_b.contains(uid), "fixture B missing {uid}");
+    }
+    assert!(fixture_a.contains("<WBS>1.2</WBS>"));
+    assert!(fixture_a.contains("<WBS>1.10</WBS>"));
+    assert!(fixture_a.matches("<Name>Inspection</Name>").count() >= 2);
+    assert!(fixture_b.contains("<Name>Inspection revised</Name>"));
+    assert!(fixture_b.contains("<WBS>1.10</WBS>"));
+    assert!(fixture_b.contains("<ParentUID>403</ParentUID>"));
+    assert!(fixture_b.contains("<ActualWork>PT2H</ActualWork>"));
+    assert!(!fixture_b.contains("<UID>411</UID>"));
+
+    let fixture_tests = read(
+        "botserver/crates/botproject/src/revision/revision_4275_fixture_tests.rs",
+    );
+    let roundtrip_tests = read(
+        "botserver/crates/botproject/src/revision/revision_4275_roundtrip_tests.rs",
+    );
+    let apply_tests =
+        read("botserver/crates/botproject/src/revision/revision_4275_apply_tests.rs");
+    assert!(fixture_tests.contains("issue_4275_revision_a.xml"));
+    assert!(fixture_tests.contains("issue_4275_revision_b.xml"));
+    assert!(fixture_tests.contains("issue_4275_other_plan.xml"));
+    assert!(fixture_tests.contains("SUMMARY_TASK_UID_ZERO"));
+    assert!(roundtrip_tests.contains("simulate_restart"));
+    assert!(roundtrip_tests.contains("export_ms_project_xml"));
+    assert!(roundtrip_tests.contains("export_json"));
+    assert!(roundtrip_tests.contains("export_csv"));
+    assert!(roundtrip_tests.contains("export_mpp_copy"));
+    assert!(roundtrip_tests.contains("numeric WBS fallback"));
+    assert!(apply_tests.contains("preview_import"));
+    assert!(apply_tests.contains("apply_import"));
+    assert!(apply_tests.contains("CONFLICTING_LOCAL_ACTUALS"));
+    assert!(apply_tests.contains("REMOVED_APPROVED_WORK"));
+    assert!(apply_tests.contains("LineageStatus::Mismatch"));
+    assert!(apply_tests.contains("DUPLICATE_TASK_UID"));
+    let revision_mod = read("botserver/crates/botproject/src/revision/mod.rs");
+    assert!(revision_mod.contains("revision_4275_fixture_tests"));
+    assert!(revision_mod.contains("revision_4275_roundtrip_tests"));
+    assert!(revision_mod.contains("revision_4275_apply_tests"));
+    let mpp_tests = read("botserver/crates/botproject/src/import/mpp_plan_tests.rs");
+    assert!(mpp_tests.contains("fixture_uids_uid_zero_and_duplicate_names_survive_mpp_normalization"));
 }
 
 #[test]

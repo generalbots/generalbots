@@ -22,6 +22,41 @@ pub(crate) struct TableOpenSpec<'a> {
     pub(crate) unsupported: &'a [String],
 }
 
+fn direct_table_properties(table: &DocxTable) -> Vec<&'static str> {
+    let mut direct = Vec::new();
+    if table.style_id.is_some() {
+        direct.push("style");
+    }
+    if table.width.is_some() {
+        direct.push("width");
+    }
+    if table.justification.is_some() {
+        direct.push("justification");
+    }
+    if table.indent.is_some() {
+        direct.push("indent");
+    }
+    if table.cell_spacing.is_some() {
+        direct.push("cellSpacing");
+    }
+    if table.layout.is_some() {
+        direct.push("layout");
+    }
+    if table.shading.is_some() {
+        direct.push("shading");
+    }
+    if !table.borders.is_empty() {
+        direct.push("borders");
+    }
+    if !table.cell_margins.is_empty() {
+        direct.push("cellMargins");
+    }
+    if table.bidi_visual {
+        direct.push("bidi");
+    }
+    direct
+}
+
 pub(crate) fn table_open_tag(spec: TableOpenSpec<'_>) -> String {
     let mut classes = String::from("docs-table");
     if !spec.any_visible_border {
@@ -155,6 +190,12 @@ pub(crate) fn table_open_tag(spec: TableOpenSpec<'_>) -> String {
             r#" data-docx-compat="{}""#,
             escape_html(&spec.unsupported.join(","))
         ));
+    }
+    let direct = direct_table_properties(spec.table);
+    if direct.is_empty() {
+        open.push_str(r#" data-docx-inherited="1""#);
+    } else {
+        open.push_str(&format!(r#" data-docx-direct="{}""#, direct.join(" ")));
     }
     if let Some(justification) = spec.justification {
         open.push_str(&format!(

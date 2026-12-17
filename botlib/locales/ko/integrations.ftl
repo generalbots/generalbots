@@ -651,6 +651,10 @@ integrations-banking-wise-sync-failed = 명세 요청이 실패했습니다.
 integrations-banking-wise-no-profiles = 이 토큰에 대해 보고된 Wise 프로필이 없습니다.
 integrations-banking-wise-no-balances = 이 Wise 프로필에 대해 보고된 잔액이 없습니다.
 integrations-banking-wise-safety-note = 선택한 잔액에 대해 범위가 제한된 읽기 전용 명세 기간만 요청합니다. 잔액, 수수료 및 환전 행은 분리하여 유지되며 송금은 허용되지 않습니다.
+integrations-banking-wise-capability-disabled = Wise 명세 기능이 비활성화되었습니다. 프로필, 잔액 및 기존 명세 기록은 변경되지 않습니다.
+integrations-banking-wise-capability-enabled = Wise 명세 기능이 활성화되었습니다.
+integrations-banking-wise-capability-disable = 명세 비활성화
+integrations-banking-wise-capability-enable = 명세 활성화
 
 # Read-only banking consent lifecycle (#4386)
 integrations-banking-consent-panel-title = 은행 동의
@@ -750,3 +754,28 @@ integrations-banking-pluggy-limitation-transactions-not-verified = 이 기관의
 integrations-banking-pluggy-limitation-connector-not-reported = 제공자 커넥터 식별자가 보고되지 않았습니다.
 integrations-banking-pluggy-limitation-authorization-failed = 제공자 인증에 실패했거나 거부되었습니다.
 integrations-banking-pluggy-limitation-generic = 제공자가 제한 사항을 보고했습니다.
+
+integrations-banking-truelayer-eligibility-title = TrueLayer 계정 자격
+integrations-banking-truelayer-check-eligibility = 자격 확인
+integrations-banking-truelayer-eligible = 읽기 전용 가져오기 가능: 계정 { $count }개
+integrations-banking-truelayer-not-eligible = 가져오기 불가: { $reason }
+integrations-banking-truelayer-needs-selection = 자격을 확인하기 전에 지원되는 기관과 법인 계정을 선택하세요.
+
+# Plaid read-only feed controls (#4391)
+integrations-banking-plaid-panel-title = Plaid 읽기 전용 피드
+integrations-banking-plaid-country = 국가 (US 또는 CA)
+integrations-banking-plaid-institution-id = 기관 ID
+integrations-banking-plaid-institution-name = 기관 이름
+integrations-banking-plaid-granted-accounts = 선택한 계좌 ID(쉼표 구분)
+integrations-banking-plaid-accounts = 계좌 메타데이터(JSON 또는 행: id|하위 유형|통화|국가|마스크)
+integrations-banking-plaid-business = 비즈니스 계좌
+integrations-banking-plaid-transactions-product = Transactions 제품 사용 가능
+integrations-banking-plaid-public-token = Link 공개 토큰
+integrations-banking-plaid-check-eligibility = 자격 확인
+integrations-banking-plaid-link = Plaid Link로 계속
+integrations-banking-plaid-exchange = 교환 및 연결
+integrations-banking-plaid-sync = Plaid 거래 새로고침
+integrations-banking-plaid-disconnect = Plaid 연결 해제
+integrations-banking-plaid-ready = 가져오기 가능
+integrations-banking-plaid-not-ready = 가져올 수 없음
+integrations-banking-plaid-sync-result = 가져오기 확인됨: 추가 { $added } · 업데이트 { $updated } · 건너뜀 { $skipped } · 실패 { $failed }

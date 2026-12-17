@@ -282,6 +282,14 @@ fn patch_entry(code: &str) -> Option<(&'static str, &'static str)> {
             "office-save-patch-package-unreadable",
             "The stored package could not be read ({detail}).",
         )),
+        "table_style_change" => Some((
+            "office-save-patch-table-style-change",
+            "Table {table} changed its style or formatting, which cannot be written back safely.",
+        )),
+        "table_structure_change" => Some((
+            "office-save-patch-table-structure-change",
+            "Table {table} changed its rows, columns, spans or cells (including empty rows), which cannot be written back safely.",
+        )),
         _ => None,
     }
 }

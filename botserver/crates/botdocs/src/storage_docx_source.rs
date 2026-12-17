@@ -446,5 +446,8 @@ mod table_tests;
 #[path = "storage_docx_source_table_atomicity_tests.rs"]
 mod table_atomicity_tests;
 #[cfg(test)]
+#[path = "storage_docx_source_table_verification_tests.rs"]
+mod table_verification_tests;
+#[cfg(test)]
 #[path = "storage_docx_refusal_tests.rs"]
 mod refusal_tests;

@@ -461,3 +461,6 @@ mod import_parsers_tests;
 #[cfg(test)]
 #[path = "import_xml_fidelity_tests.rs"]
 mod import_xml_fidelity_tests;
+#[cfg(test)]
+#[path = "milestone_reference_tests.rs"]
+mod milestone_reference_tests;

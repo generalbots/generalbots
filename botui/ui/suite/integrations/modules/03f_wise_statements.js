@@ -27,6 +27,22 @@
             ? row.banking_consent : {};
     }
 
+    function statementCapabilityEnabled(row) {
+        if (row && row.statement_capability_enabled === false) return false;
+        if (row && row.statement_capability === "disabled") return false;
+        var config = row && row.configuration;
+        if (!config || typeof config !== "object") return true;
+        var flag = config.statement_capability;
+        if (flag === false || flag === 0) return false;
+        if (typeof flag === "string") {
+            var normalized = flag.trim().toLowerCase();
+            if (normalized && ["on", "true", "1", "yes", "enabled", "enable", "active"].indexOf(normalized) === -1) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     function formatPeriod(consent) {
         var period = namespace.text(consent && consent.last_verified_statement_period, "");
         if (period) return period;
@@ -44,6 +60,7 @@
             statement_access_unsupported: ["integrations-banking-wise-access-unsupported", "This Wise profile or balance does not support balance statements."],
             statement_response_partial: ["integrations-banking-wise-partial-response", "Wise returned an incomplete statement. Nothing was committed and the last verified period was kept."],
             statement_response_invalid: ["integrations-banking-wise-sync-failed", "The statement response could not be verified."],
+            statement_capability_disabled: ["integrations-banking-wise-capability-disabled", "Wise statement capability is disabled. Profiles, balances and existing statement history are unchanged."],
             banking_consent_required: ["integrations-banking-wise-consent-required", "Authorize read-only banking access, including statement read scope, before importing statements."],
             consent_inactive: ["integrations-banking-wise-consent-required", "Authorize read-only banking access, including statement read scope, before importing statements."],
             consent_revoked: ["integrations-banking-wise-consent-required", "Authorize read-only banking access, including statement read scope, before importing statements."],
@@ -76,14 +93,29 @@
         );
         var period = formatPeriod(consent) || t("integrations-banking-wise-never-verified", "Not verified yet");
         var range = defaultRange();
+        var capabilityEnabled = statementCapabilityEnabled(row);
+        var capabilityStatus = capabilityEnabled ? "enabled" : "disabled";
+        var capabilityWarning = capabilityEnabled ? "" :
+            '<p class="integrations-inline-warning" data-wise-outcome="statement_capability_disabled" role="status" aria-live="polite">' +
+                namespace.escapeHtml(t("integrations-banking-wise-capability-disabled", "Wise statement capability is disabled. Profiles, balances and existing statement history are unchanged.")) +
+            '</p>';
         var outcome = outcomeKey(consent.last_statement_error || consent.last_statement_outcome || "");
-        var outcomeVisible = !!(consent.last_statement_error) ||
-            (consent.last_statement_outcome && String(consent.last_statement_outcome).toLowerCase() !== "verified");
-        var warning = outcomeVisible
+        var outcomeVisible = capabilityEnabled && (
+            !!(consent.last_statement_error) ||
+            (consent.last_statement_outcome && String(consent.last_statement_outcome).toLowerCase() !== "verified"));
+        var warning = capabilityWarning || (outcomeVisible
             ? '<p class="integrations-inline-warning" data-wise-outcome role="status" aria-live="polite">' +
                 namespace.escapeHtml(outcome.label) + '</p>'
-            : "";
+            : "");
+        var initialStatus = capabilityEnabled
+            ? t("integrations-banking-wise-safety-note", "Only bounded read-only statement windows are requested for selected balances. Balances, fees and conversion rows are kept separate; transfers are never allowed.")
+            : t("integrations-banking-wise-capability-disabled", "Wise statement capability is disabled. Profiles, balances and existing statement history are unchanged.");
+        var syncDisabled = capabilityEnabled ? "" : " disabled";
+        var toggleLabel = capabilityEnabled
+            ? t("integrations-banking-wise-capability-disable", "Disable statements")
+            : t("integrations-banking-wise-capability-enable", "Enable statements");
         return '<section class="integrations-detail-section integrations-wise-statements" data-wise-statements ' +
+            'data-wise-capability="' + capabilityStatus + '" ' +
             'data-connection-id="' + namespace.escapeHtml(row.id) + '">' +
             '<div class="integrations-detail-section-head"><h4>' +
             namespace.escapeHtml(t("integrations-banking-wise-title", "Wise balance statements")) +
@@ -122,11 +154,14 @@
             '</div>' +
             warning +
             '<p class="integrations-readonly-note" data-wise-status role="status" aria-live="polite">' +
-            namespace.escapeHtml(t("integrations-banking-wise-safety-note", "Only bounded read-only statement windows are requested for selected balances. Balances, fees and conversion rows are kept separate; transfers are never allowed.")) +
+            namespace.escapeHtml(initialStatus) +
             '</p>' +
             '<div class="integrations-banking-import-actions">' +
-            '<button class="integrations-button" type="button" data-action="wise-sync-statements">' +
+            '<button class="integrations-button" type="button" data-action="wise-sync-statements"' + syncDisabled + '>' +
             namespace.escapeHtml(t("integrations-banking-wise-sync", "Import statements")) + '</button>' +
+            '<button class="integrations-button integrations-button-subtle" type="button" data-action="wise-toggle-capability" data-wise-enabled="' +
+            (capabilityEnabled ? "true" : "false") + '">' +
+            namespace.escapeHtml(toggleLabel) + '</button>' +
             '</div></section>';
     }
 
@@ -238,6 +273,10 @@
 
     async function syncStatements(root, button) {
         var section = button.closest("[data-wise-statements]");
+        if (section && section.getAttribute("data-wise-capability") === "disabled") {
+            setStatus(root, t("integrations-banking-wise-capability-disabled", "Wise statement capability is disabled. Profiles, balances and existing statement history are unchanged."));
+            return;
+        }
         var connectionId = section && section.getAttribute("data-connection-id");
         var url = namespace.connectionActionUrl(connectionId, "/banking/wise/statements");
         var profile = root.querySelector("[data-wise-profile]");
@@ -294,9 +333,45 @@
         }
     }
 
+    async function toggleCapability(root, button) {
+        var section = button.closest("[data-wise-statements]");
+        var connectionId = section && section.getAttribute("data-connection-id");
+        var url = namespace.connectionActionUrl(connectionId, "/banking/wise/capability");
+        if (!url) { setStatus(root, t("integrations-banking-wise-sync-failed", "The statement request failed.")); return; }
+        var enable = button.getAttribute("data-wise-enabled") !== "true";
+        button.disabled = true;
+        button.setAttribute("aria-busy", "true");
+        try {
+            var result = await namespace.fetchJson(url, { method: "POST", body: { enabled: enable } });
+            var enabled = !(result && result.statement_capability_enabled === false);
+            var message = enabled
+                ? t("integrations-banking-wise-capability-enabled", "Wise statement capability is enabled.")
+                : t("integrations-banking-wise-capability-disabled", "Wise statement capability is disabled. Profiles, balances and existing statement history are unchanged.");
+            if (typeof namespace.loadConnected === "function") await namespace.loadConnected(root);
+            if (typeof namespace.renderDetails === "function") namespace.renderDetails(root);
+            var nextRoot = button.closest("[data-integrations-app]") || root;
+            var nextStatus = nextRoot.querySelector("[data-wise-status]");
+            if (nextStatus) nextStatus.textContent = message;
+            namespace.announce(root, message);
+        } catch (error) {
+            var body = error && error.body && typeof error.body === "object" ? error.body : {};
+            var detail = body.outcome || body.error_code || body.detail || body.error || "";
+            setStatus(root, outcomeKey(detail).label);
+        } finally {
+            var liveButton = root.querySelector('[data-action="wise-toggle-capability"]');
+            if (liveButton) {
+                liveButton.disabled = false;
+                liveButton.removeAttribute("aria-busy");
+            } else {
+                button.disabled = false;
+                button.removeAttribute("aria-busy");
+            }
+        }
+    }
+
     document.addEventListener("click", function (event) {
         var button = event.target && event.target.closest
-            ? event.target.closest('[data-action="wise-load-profiles"], [data-action="wise-load-balances"], [data-action="wise-sync-statements"]')
+            ? event.target.closest('[data-action="wise-load-profiles"], [data-action="wise-load-balances"], [data-action="wise-sync-statements"], [data-action="wise-toggle-capability"]')
             : null;
         if (!button || button.disabled) return;
         var root = button.closest("[data-integrations-app]") || document.querySelector("[data-integrations-app]");
@@ -306,6 +381,7 @@
         var action = button.getAttribute("data-action");
         if (action === "wise-load-profiles") loadProfiles(root, button);
         else if (action === "wise-load-balances") loadBalances(root, button);
+        else if (action === "wise-toggle-capability") toggleCapability(root, button);
         else syncStatements(root, button);
     });
 

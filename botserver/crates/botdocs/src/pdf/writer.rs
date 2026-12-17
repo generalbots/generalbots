@@ -14,7 +14,7 @@
 
 use super::content::{build as build_content, PageContent};
 use super::image::jpeg_info;
-use super::model::{Page, PdfMetadata, MARGIN, PAGE_HEIGHT, PAGE_WIDTH};
+use super::model::{Page, PdfMetadata, MARGIN};
 use super::structure::{
     build as build_structure, plan as structure_plan, CATALOG_ID, FIRST_FREE_ID, INFO_ID,
     OUTLINES_ID, PAGES_ID, PARENT_TREE_ID, STRUCT_ROOT_ID,
@@ -125,8 +125,10 @@ pub fn write_document(pages: &[Page], metadata: &PdfMetadata) -> Vec<u8> {
             .collect();
 
         let mut page_dict = format!(
-            "<< /Type /Page /Parent {PAGES_ID} 0 R /MediaBox [0 0 {PAGE_WIDTH:.1} {PAGE_HEIGHT:.1}] \
+            "<< /Type /Page /Parent {PAGES_ID} 0 R /MediaBox [0 0 {:.1} {:.1}] \
              /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R >>",
+            page.width.max(1.0),
+            page.height.max(1.0)
         );
         if !xobjects.is_empty() {
             page_dict.push_str(&format!(" /XObject << {} >>", xobjects.join(" ")));
@@ -235,7 +237,7 @@ fn link_annotations(page: &Page, destinations: &[(String, usize, f32)]) -> Vec<S
             continue;
         }
         let left = line.x;
-        let right = (line.x + line.width.max(4.0)).min(PAGE_WIDTH - MARGIN * 0.5);
+        let right = (line.x + line.width.max(4.0)).min(page.width - page.margin * 0.5);
         let bottom = line.y - 2.0;
         let top = line.y + line.size;
         annotations.push(format!(

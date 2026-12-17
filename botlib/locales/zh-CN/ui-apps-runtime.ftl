@@ -179,6 +179,7 @@ project-load-status-cycle = 被依赖循环阻止
 project-load-status-invalid = 无法预览
 project-load-preview-title = 临时移动
 project-load-milestone = 里程碑
+project-load-contractual-milestone = 合同里程碑
 project-load-load-line = 受影响日期的超负荷
 project-load-violation = { $task } 无法在 { $requested } 开始：{ $predecessor } 在 { $required } 结束。
 project-load-snapped = 目标日期不是工作日；已使用最近的工作日。

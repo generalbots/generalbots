@@ -509,6 +509,44 @@ pub fn filter_provider_outcome(outcome: &mut Value, consent: &BankingConsent) {
     mask_account_fields(outcome);
 }
 
+/// Reads the per-connection statement capability flag from the stored JSON
+/// configuration. Boolean, numeric and string values are accepted; a missing
+/// or blank value leaves the capability enabled for existing connections.
+fn connection_statement_flag(configuration: &Value) -> Option<String> {
+    let value = configuration.get(
+        crate::banking_capability::WISE_STATEMENT_CAPABILITY_CONFIG_KEY,
+    )?;
+    match value {
+        Value::Bool(flag) => Some(if *flag { "true" } else { "false" }.to_string()),
+        Value::String(text) => Some(text.clone()),
+        Value::Number(number) => Some(number.to_string()),
+        _ => None,
+    }
+}
+
+/// Effective statement capability for a connection configuration, combining
+/// the operator kill-switch with the per-connection flag.
+pub fn statement_capability_for_configuration(
+    provider_slug: &str,
+    configuration: &Value,
+) -> crate::banking_capability::StatementCapability {
+    let provider_flag = std::env::var(
+        crate::banking_capability::WISE_STATEMENT_CAPABILITY_ENV,
+    )
+    .ok();
+    let connection_flag = connection_statement_flag(configuration);
+    crate::banking_capability::effective_statement_capability(
+        provider_slug,
+        provider_flag.as_deref(),
+        connection_flag.as_deref(),
+    )
+}
+
+/// Whether statement reads/imports are currently enabled for this connection.
+pub fn statement_capability_enabled_for_row(row: &ConnectionRow) -> bool {
+    statement_capability_for_configuration(&row.provider_slug, &row.configuration).is_enabled()
+}
+
 /// Server-side guard invoked before provider dispatch. Banking feed actions
 /// are read-only and require an active, non-expired, non-revoked consent for
 /// this exact workspace and owner. Account parameters must be in the
@@ -546,6 +584,11 @@ pub fn authorize_provider_action(
     action_allowed_for_feed(&row.provider_slug, action, true).map_err(|_| {
         crate::providers::ERR_ACTION_NOT_READ_ONLY.to_string()
     })?;
+    let statement_capability =
+        statement_capability_for_configuration(&row.provider_slug, &row.configuration);
+    if !crate::banking_capability::capability_allows_action(statement_capability, action) {
+        return Err(crate::banking_capability::ERR_STATEMENT_CAPABILITY_DISABLED.to_string());
+    }
     let binding = binding_from_scope(scope);
     let now = chrono::Utc::now().timestamp();
     let consent = consent.ok_or_else(|| ERR_CONSENT_INACTIVE.to_string())?;

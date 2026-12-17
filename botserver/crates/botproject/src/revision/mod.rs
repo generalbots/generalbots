@@ -20,3 +20,11 @@ pub use types::{
     ImportPreview, LineageStatus, PendingDecision, RevisionApplyOutput, RevisionApplyResult,
     RevisionChangeSummary, RevisionDecision, RevisionError, RevisionIssue, RevisionRow,
 };
+
+#[cfg(test)]
+#[path = "revision_4275_fixture_tests.rs"]
+mod revision_4275_fixture_tests;
+#[cfg(test)]
+mod revision_4275_roundtrip_tests;
+#[cfg(test)]
+mod revision_4275_apply_tests;

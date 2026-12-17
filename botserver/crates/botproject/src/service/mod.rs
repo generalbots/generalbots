@@ -84,6 +84,8 @@ pub struct ProjectService {
     pool: Option<DbPool>,
     pub(crate) commit_gate: Arc<tokio::sync::Mutex<()>>,
     pub(crate) org_revisions: Arc<RwLock<HashMap<Uuid, u64>>>,
+    #[cfg(test)]
+    pub(crate) test_store: Option<Arc<test_store::TestSnapshotStore>>,
 }
 
 impl ProjectService {
@@ -97,6 +99,16 @@ impl ProjectService {
 }
 
 mod with_pool;
+#[cfg(test)]
+mod test_store;
+#[cfg(test)]
+mod durability_test_support;
+#[cfg(test)]
+mod durability_failure_tests;
+#[cfg(test)]
+mod durability_concurrency_tests;
+#[cfg(test)]
+mod durability_large_plan_tests;
 mod add_dependency;
 mod durable;
 mod project_service;

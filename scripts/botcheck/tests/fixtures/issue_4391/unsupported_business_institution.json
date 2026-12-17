@@ -1,0 +1,13 @@
+{
+  "institution": {
+    "institution_id": "ins_no_business",
+    "name": "Consumer Only Bank",
+    "country_codes": [
+      "US"
+    ],
+    "products": [
+      "transactions"
+    ],
+    "supports_business_accounts": false
+  }
+}

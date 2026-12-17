@@ -1,0 +1,150 @@
+//! #4273 — large-plan edit byte accounting and unrelated-organization check.
+
+use super::durability_test_support::*;
+use super::test_store::TestSnapshotStore;
+use super::*;
+
+#[tokio::test]
+async fn large_plan_edit_rewrites_only_affected_org_and_records_bytes() {
+    let store = Arc::new(TestSnapshotStore::new());
+    let service = ProjectService::with_test_store(store.clone());
+    let large_project = project(701, 71, "large-plan");
+    let unrelated = project(702, 72, "unrelated-plan");
+    let task_count = 320usize;
+    let resource_count = 24usize;
+    let mut tasks = Vec::with_capacity(task_count);
+    for index in 0..task_count {
+        let mut entry = task(
+            large_project.id,
+            10_000 + index as u128,
+            &format!("1.{}", index + 1),
+        );
+        if index > 0 {
+            entry.dependencies.push(TaskDependency {
+                predecessor_id: Uuid::from_u128(10_000 + (index - 1) as u128),
+                dependency_type: DependencyType::FinishToStart,
+                lag_days: 0,
+                lag_working_ticks: Some(0),
+            });
+        }
+        tasks.push(entry);
+    }
+    let resources: Vec<Resource> = (0..resource_count)
+        .map(|index| {
+            resource(
+                large_project.id,
+                20_000 + index as u128,
+                &format!("Resource {index}"),
+            )
+        })
+        .collect();
+    let assignments: Vec<ResourceAssignment> = tasks
+        .iter()
+        .enumerate()
+        .map(|(index, item)| {
+            assignment(
+                30_000 + index as u128,
+                item,
+                &resources[index % resource_count],
+            )
+        })
+        .collect();
+    let imported = ok(
+        service
+            .import_data_durable_checked(
+                import_result(
+                    large_project.clone(),
+                    tasks.clone(),
+                    resources.clone(),
+                    assignments.clone(),
+                ),
+                None,
+            )
+            .await,
+    );
+    let unrelated_task = task(unrelated.id, 40_001, "1");
+    let unrelated_resource = resource(unrelated.id, 40_002, "Other crew");
+    let unrelated_assignment = assignment(40_003, &unrelated_task, &unrelated_resource);
+    let unrelated_import = ok(
+        service
+            .import_data_durable_checked(
+                import_result(
+                    unrelated.clone(),
+                    vec![unrelated_task.clone()],
+                    vec![unrelated_resource.clone()],
+                    vec![unrelated_assignment.clone()],
+                ),
+                None,
+            )
+            .await,
+    );
+    let unrelated_write_count = store
+        .writes()
+        .iter()
+        .filter(|record| record.org_ids.contains(&unrelated.organization_id))
+        .count();
+    let unrelated_revision = store.snapshot_revision(unrelated.organization_id);
+    let writes_before_edit = store.writes().len();
+
+    let mut edited = tasks[160].clone();
+    edited.name = "Edited large-plan finish".to_string();
+    edited.start_date = date(10);
+    edited.end_date = date(12);
+    edited.wbs = "1.161-edited".to_string();
+    let acknowledged = ok(
+        service
+            .update_task_durable(edited.clone(), Some(imported.project.revision))
+            .await,
+    )
+    .unwrap_or_else(|| panic!("large-plan task missing"));
+    let bytes_written = store.last_written_bytes();
+    assert!(
+        bytes_written > 50_000,
+        "large-plan edit should record affected snapshot bytes, wrote {bytes_written}"
+    );
+    let writes = store.writes();
+    assert_eq!(writes.len(), writes_before_edit + 1);
+    let edit_write = writes
+        .last()
+        .cloned()
+        .unwrap_or_else(|| panic!("large-plan edit write record missing"));
+    assert_eq!(edit_write.org_ids, vec![large_project.organization_id]);
+    assert_eq!(edit_write.bytes, bytes_written);
+    assert_eq!(edit_write.revision, 2);
+    assert_eq!(store.snapshot_revision(large_project.organization_id), Some(2));
+    assert_eq!(store.snapshot_revision(unrelated.organization_id), unrelated_revision);
+    assert_eq!(
+        store
+            .writes()
+            .iter()
+            .filter(|record| record.org_ids.contains(&unrelated.organization_id))
+            .count(),
+        unrelated_write_count,
+        "unrelated organization snapshot must not be rewritten"
+    );
+
+    tasks[160] = acknowledged;
+    let mut expected_project = imported.project.clone();
+    expected_project.revision = 2;
+    let restarted = ProjectService::with_test_store(store.clone());
+    restarted.load_from_db().await;
+    assert_snapshot(
+        &restarted,
+        large_project.id,
+        &expected_project,
+        &tasks,
+        &resources,
+        &assignments,
+    )
+    .await;
+    assert_snapshot(
+        &restarted,
+        unrelated.id,
+        &unrelated_import.project,
+        &[unrelated_task],
+        &[unrelated_resource],
+        &[unrelated_assignment],
+    )
+    .await;
+}
+

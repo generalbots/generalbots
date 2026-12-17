@@ -46,7 +46,7 @@ fn validate_decisions(preview: &ImportPreview, decisions: &[RevisionDecision]) -
             });
         let Some(decision) = decision else {
             return Err(RevisionError::MissingDecision(format!(
-                "A decision is required for {}: {}",
+                "Decision is required for {}: {}",
                 pending.code, pending.message
             )));
         };

@@ -48,6 +48,7 @@ pub enum TruelayerError {
     ScopeNotReadOnly(String),
     MissingPermission { permission: String },
     AccountNotGranted,
+    ImportFailed(String),
 }
 
 impl TruelayerError {
@@ -64,6 +65,7 @@ impl TruelayerError {
             Self::ScopeNotReadOnly(_) => "scope_not_read_only",
             Self::MissingPermission { .. } => "missing_read_permission",
             Self::AccountNotGranted => "account_not_granted",
+            Self::ImportFailed(_) => "import_failed",
         }
     }
 }
@@ -90,6 +92,7 @@ impl std::fmt::Display for TruelayerError {
                 write!(formatter, "grant is missing required read permission: {permission}")
             }
             Self::AccountNotGranted => formatter.write_str("account is not in the selected grant"),
+            Self::ImportFailed(reason) => write!(formatter, "import failed: {reason}"),
         }
     }
 }
@@ -432,5 +435,8 @@ pub fn retrieval_window(
     })
 }
 
-pub use crate::truelayer_import::{normalize_transaction, normalize_transactions};
+pub use crate::truelayer_import::{
+    import_truelayer_transactions, normalize_transaction, normalize_transactions,
+    TruelayerImportOutcome,
+};
 pub use crate::truelayer_eligibility::*;

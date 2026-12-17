@@ -352,3 +352,61 @@ fn production_open_path_keeps_a_cell_line_break() -> Result<(), String> {
     );
     Ok(())
 }
+
+/// #4210 — a downloaded Word file built from an authored table opens through
+/// the native editor, round-trips a cell edit, and undoes that edit without a
+/// Word repair prompt (the package is valid OOXML and reopens cleanly).
+#[test]
+fn downloaded_word_output_opens_in_native_editor_without_repair_prompt_and_undoes_edits() -> Result<(), String> {
+    let html = concat!(
+        "<p>Before</p>",
+        "<table class=\"docs-table docs-tbl-style-grid\">",
+        "<colgroup><col data-twips=\"3000\" style=\"width:200px\">",
+        "<col data-twips=\"3000\" style=\"width:200px\"></colgroup>",
+        "<tbody>",
+        "<tr><td><p>Header</p><p>Second line</p></td><td><p>kept</p></td></tr>",
+        "<tr><td colspan=\"2\"><p>Wide footer</p></td></tr>",
+        "</tbody></table>",
+        "<p>After</p>"
+    );
+    let downloaded = convert_html_to_docx("Report", html)
+        .map_err(|error| format!("downloaded export: {error}"))?;
+    docx_rs::read_docx(&downloaded)
+        .map_err(|error| format!("Word parser would repair the download: {error}"))?;
+    let xml = crate::ooxml::main_document_xml(&downloaded)
+        .map_err(|error| format!("downloaded document.xml: {error}"))?;
+    assert!(xml.contains("<w:tbl>"), "native Word table in download: {xml}");
+    assert!(xml.contains("<w:tblGrid>"), "table grid in download: {xml}");
+    assert!(xml.contains("<w:gridSpan"), "colspan in download: {xml}");
+    assert!(xml.contains("Header") && xml.contains("Second line") && xml.contains("kept"), "{xml}");
+    assert!(
+        !xml.to_ascii_lowercase().contains("<w:repair"),
+        "no repair marker is emitted: {xml}"
+    );
+
+    let opened = crate::ooxml::load_docx_preserving(&downloaded)
+        .map_err(|error| format!("native editor open: {error}"))?;
+    assert!(opened.html.contains("<table") && opened.html.contains("Second line"), "{}", opened.html);
+    let editor_html = convert_docx_to_html(&downloaded)
+        .map_err(|error| format!("reopen editor html: {error}"))?;
+    let edited = editor_html.replace("kept", "kept edited");
+    let edited_model = crate::storage_core::html_to_paragraphs(&edited);
+    let patched = crate::docx_patch::patch_docx_with_content(&downloaded, &edited_model, &edited)
+        .map_err(|error| error.code().to_string())?;
+    let patched_bytes = patched.bytes.ok_or_else(|| format!("edit refused: {}", patched.report.warning_codes()))?;
+    let patched_xml = crate::ooxml::main_document_xml(&patched_bytes)
+        .map_err(|error| format!("patched download xml: {error}"))?;
+    assert!(patched_xml.contains("kept edited") && patched_xml.contains("<w:tbl>"), "{patched_xml}");
+
+    let original_model = crate::storage_core::html_to_paragraphs(&editor_html);
+    let undone = crate::docx_patch::patch_docx_with_content(&patched_bytes, &original_model, &editor_html)
+        .map_err(|error| error.code().to_string())?;
+    let undone_bytes = undone.bytes.ok_or_else(|| format!("undo refused: {}", undone.report.warning_codes()))?;
+    let undone_xml = crate::ooxml::main_document_xml(&undone_bytes)
+        .map_err(|error| format!("undone download xml: {error}"))?;
+    assert!(undone_xml.contains("kept") && !undone_xml.contains("kept edited"), "{undone_xml}");
+    assert!(undone_xml.contains("<w:tbl>") && undone_xml.contains("<w:gridSpan"), "{undone_xml}");
+    docx_rs::read_docx(&undone_bytes)
+        .map_err(|error| format!("undone download needs repair: {error}"))?;
+    Ok(())
+}

@@ -331,10 +331,9 @@ async fn table_style_and_empty_row_survive_an_edited_save() -> Result<(), String
     Ok(())
 }
 
-/// #4210 — changing a table style or adding/removing an empty row is refused
-/// with a typed warning and leaves the stored package byte-for-byte untouched.
+/// #4210/#4207 — table style patches in place; row structure edits refuse.
 #[tokio::test]
-async fn edited_table_style_and_empty_row_are_refused_without_loss() -> Result<(), String> {
+async fn edited_table_style_patches_and_empty_rows_refuse() -> Result<(), String> {
     let original = styled_table_docx();
     let html = crate::storage_docx::convert_docx_to_html(&original)
         .map_err(|error| format!("import: {error}"))?;
@@ -358,18 +357,33 @@ async fn edited_table_style_and_empty_row_are_refused_without_loss() -> Result<(
         r#"<table class="docs-table docs-tbl-style-grid" "#,
     );
     assert_ne!(style_edit, html);
+    let saved = bytes_with_fidelity_from(
+        &store,
+        "carol",
+        &doc_id,
+        "Table",
+        &style_edit,
+        DocxRegenerate::Refuse,
+    )
+    .await
+    .map_err(|error| format!("style edit: {error}"))?;
+    assert_eq!(saved.fidelity, DocxFidelity::Preserved);
+    assert!(
+        saved.patch.warnings.is_empty(),
+        "style edit must patch: {}",
+        saved.patch.warning_codes()
+    );
+    let saved_xml = document_xml(&saved.bytes);
+    assert!(saved_xml.contains("<w:tblBorders>"), "borders written: {saved_xml}");
+    assert!(saved_xml.contains("TableGrid"), "existing style kept");
+
     let removed_row = html
         .replace(&empty_row, "")
         .replace("After", "After edited");
     assert_ne!(removed_row, html);
     let added_row = html.replace("</table>", &format!("{empty_row}</table>"));
     assert_ne!(added_row, html);
-
-    for (content, expected_code) in [
-        (style_edit.as_str(), "table_style_change"),
-        (removed_row.as_str(), "table_structure_change"),
-        (added_row.as_str(), "table_structure_change"),
-    ] {
+    for content in [removed_row.as_str(), added_row.as_str()] {
         match bytes_with_fidelity_from(
             &store,
             "carol",
@@ -381,17 +395,13 @@ async fn edited_table_style_and_empty_row_are_refused_without_loss() -> Result<(
         .await
         {
             Err(DocxSourceError::Refused(report)) => {
-                assert_eq!(report.warning_codes(), expected_code);
+                assert_eq!(report.warning_codes(), "table_structure_change");
                 assert!(report.is_refused());
             }
-            Err(other) => return Err(format!("unexpected refusal for {expected_code}: {other}")),
-            Ok(_) => return Err(format!("{expected_code} must be refused, not silently saved")),
+            Err(other) => return Err(format!("unexpected refusal: {other}")),
+            Ok(_) => return Err("row structure edit must be refused".to_string()),
         }
-        assert_eq!(
-            store.bytes(&docx_path("carol", &doc_id)),
-            Some(original.clone()),
-            "the stored package must stay byte-identical after {expected_code}"
-        );
+        assert_eq!(store.bytes(&docx_path("carol", &doc_id)), Some(original.clone()));
     }
     Ok(())
 }

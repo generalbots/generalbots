@@ -89,12 +89,28 @@ pub fn configure_connection_routes() -> Router<Arc<IntegrationState>> {
             post(plaid_handlers::webhook),
         )
         .route(
+            "/api/bots/:bot_id/integration-connections/:connection_id/banking/plaid/sync",
+            post(crate::plaid_feed_handlers::sync),
+        )
+        .route(
+            "/api/bots/:bot_id/integration-connections/:connection_id/banking/plaid/disconnect",
+            post(crate::plaid_disconnect::disconnect),
+        )
+        .route(
             "/api/bots/:bot_id/integration-connections/:connection_id/banking/wise/statements",
             post(crate::banking_wise::sync_statements),
         )
         .route(
             "/api/bots/:bot_id/integration-connections/:connection_id/banking/wise/statements/sync",
             post(crate::banking_wise::sync_statements),
+        )
+        .route(
+            "/api/bots/:bot_id/integration-connections/:connection_id/banking/wise/capability",
+            post(crate::banking_wise_capability::set_capability),
+        )
+        .route(
+            "/api/bots/:bot_id/integration-connections/:connection_id/banking/truelayer/eligibility",
+            post(crate::banking_truelayer::eligibility),
         )
         .route(
             "/api/bots/:bot_id/integration-connections/:connection_id/banking/callback",

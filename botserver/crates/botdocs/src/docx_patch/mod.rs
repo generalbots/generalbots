@@ -29,7 +29,9 @@ mod package;
 mod runs;
 mod scan;
 mod table_attrs;
+mod table_edit;
 mod table_scan;
+mod table_xml;
 mod tables;
 
 pub(crate) use scan::{own_content, scan_paragraphs, ParagraphSpan};
@@ -261,9 +263,11 @@ fn patch_document_xml_with_baseline(
     content_html: Option<&str>,
     baseline_html: Option<&str>,
 ) -> (Option<String>, DocxPatchReport) {
+    let mut table_splices: Vec<runs::Splice> = Vec::new();
     if let Some(html) = content_html {
-        if let Some(warning) = tables::check_table_edits(xml, html, baseline_html) {
-            return (None, DocxPatchReport::refused(warning));
+        match tables::plan_table_edits(xml, html, baseline_html) {
+            Ok(found) => table_splices = found,
+            Err(warning) => return (None, DocxPatchReport::refused(warning)),
         }
     }
     let spans = scan_paragraphs(xml);
@@ -298,7 +302,7 @@ fn patch_document_xml_with_baseline(
     let rich_paragraphs = rich_paragraphs
         .as_ref()
         .filter(|rich| rich.len() == model_paragraphs.len());
-    let mut splices: Vec<runs::Splice> = Vec::new();
+    let mut splices: Vec<runs::Splice> = table_splices;
     for (slot, index) in targets.iter().enumerate() {
         let span = &spans[*index];
         let new_text: &str = if let Some(rich) = rich_paragraphs

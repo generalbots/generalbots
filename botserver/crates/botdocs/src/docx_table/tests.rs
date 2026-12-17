@@ -7,6 +7,7 @@ use docx_rs::{Docx, Paragraph, Run};
 use super::{build_layout, parse_docx_table_import, DocxTableImport, VerticalMerge};
 
 mod audit;
+mod issue_4207;
 
 const THEME_XML: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="Test">
@@ -268,6 +269,12 @@ fn table_style_inheritance_and_conditional_formatting_resolve() {
     assert!(group.contains("font-weight:bold"));
     assert!(group.contains("#445566"));
     assert!(group.contains("padding-left:13.33px"));
+    assert!(
+        group.contains(r#"data-docx-direct="width""#),
+        "inherited header shading/bold/padding are not frozen as direct cell edits: {group}"
+    );
+    assert!(!group.contains("shading"), "derived formatting is not marked authored");
+    assert!(layout.table_open.contains("data-docx-direct="));
 
     let body = &layout.rows[1];
     let first = &body.cells[0].open;
@@ -279,6 +286,10 @@ fn table_style_inheritance_and_conditional_formatting_resolve() {
     assert!(override_cell.contains("vertical-align:middle"));
     assert!(override_cell.contains("padding-top:2.67px"));
     assert!(override_cell.contains("text-align:right"));
+    assert!(
+        override_cell.contains("data-docx-direct=\"width shading borders margins verticalAlign textAlign\""),
+        "authored cell overrides carry their direct property list: {override_cell}"
+    );
 
     let merged = &layout.rows[2].cells[0].open;
     assert!(merged.contains("rowspan=\"2\""));

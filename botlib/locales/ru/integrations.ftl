@@ -651,6 +651,10 @@ integrations-banking-wise-sync-failed = Запрос выписки не вып�
 integrations-banking-wise-no-profiles = Для этого токена не указаны профили Wise.
 integrations-banking-wise-no-balances = Для этого профиля Wise не указаны балансы.
 integrations-banking-wise-safety-note = Для выбранных балансов запрашиваются только ограниченные периоды выписок в режиме чтения. Балансы, комиссии и строки конвертации хранятся отдельно; переводы никогда не разрешаются.
+integrations-banking-wise-capability-disabled = Функция выписок Wise отключена. Профили, балансы и существующая история выписок не изменяются.
+integrations-banking-wise-capability-enabled = Функция выписок Wise включена.
+integrations-banking-wise-capability-disable = Отключить выписки
+integrations-banking-wise-capability-enable = Включить выписки
 
 # Read-only banking consent lifecycle (#4386)
 integrations-banking-consent-panel-title = Банковское согласие
@@ -750,3 +754,28 @@ integrations-banking-pluggy-limitation-transactions-not-verified = Возмож�
 integrations-banking-pluggy-limitation-connector-not-reported = Идентификатор коннектора провайдера не указан.
 integrations-banking-pluggy-limitation-authorization-failed = Авторизация провайдера не выполнена или отклонена.
 integrations-banking-pluggy-limitation-generic = Провайдер сообщил об ограничении.
+
+integrations-banking-truelayer-eligibility-title = Право доступа к счету TrueLayer
+integrations-banking-truelayer-check-eligibility = Проверить право доступа
+integrations-banking-truelayer-eligible = Доступно для импорта только для чтения: счетов — { $count }
+integrations-banking-truelayer-not-eligible = Недоступно для импорта: { $reason }
+integrations-banking-truelayer-needs-selection = Выберите поддерживаемое учреждение и бизнес-счета перед проверкой права доступа.
+
+# Plaid read-only feed controls (#4391)
+integrations-banking-plaid-panel-title = Поток Plaid только для чтения
+integrations-banking-plaid-country = Страна (US или CA)
+integrations-banking-plaid-institution-id = ID учреждения
+integrations-banking-plaid-institution-name = Название учреждения
+integrations-banking-plaid-granted-accounts = Идентификаторы выбранных счетов (через запятую)
+integrations-banking-plaid-accounts = Метаданные счетов (JSON или строки: id|подтип|валюта|страна|маска)
+integrations-banking-plaid-business = Бизнес-счет
+integrations-banking-plaid-transactions-product = Продукт Transactions доступен
+integrations-banking-plaid-public-token = Публичный токен Link
+integrations-banking-plaid-check-eligibility = Проверить доступность
+integrations-banking-plaid-link = Перейти к Plaid Link
+integrations-banking-plaid-exchange = Обменять и подключить
+integrations-banking-plaid-sync = Обновить транзакции Plaid
+integrations-banking-plaid-disconnect = Отключить Plaid
+integrations-banking-plaid-ready = Доступно для импорта
+integrations-banking-plaid-not-ready = Недоступно для импорта
+integrations-banking-plaid-sync-result = Импорт подтверждён: добавлено { $added } · обновлено { $updated } · пропущено { $skipped } · ошибок { $failed }

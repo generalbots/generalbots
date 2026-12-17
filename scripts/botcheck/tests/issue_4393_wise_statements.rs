@@ -9,6 +9,15 @@
 use std::fs;
 use std::path::PathBuf;
 
+#[path = "../../../botserver/crates/botintegrations/src/banking_capability.rs"]
+mod banking_capability;
+
+use banking_capability::{
+    capability_allows_action, disable_statement_capability, effective_statement_capability,
+    parse_statement_capability_flag, statement_capability, StatementCapability,
+    StatementEvidenceSnapshot,
+};
+
 fn root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("..")
@@ -218,6 +227,11 @@ fn wise_ui_displays_currency_period_selectors_and_states_in_all_locales() {
     contains(&module, "integrations-banking-wise-currency", "localized currency label");
     contains(&module, "integrations-banking-wise-period", "localized period label");
     contains(&module, "data-wise-statement-summary", "connected row shows Wise statement summary");
+    contains(&module, "statement_capability_enabled", "disabled capability state is read from the connection");
+    contains(&module, "statement_capability_disabled", "disabled capability outcome is mapped");
+    contains(&module, "integrations-banking-wise-capability-disabled", "disabled capability text is localized");
+    contains(&module, "/banking/wise/capability", "UI toggles the statement capability endpoint");
+    contains(&module, "wise-toggle-capability", "UI exposes the statement capability toggle");
     absent(&module, "wise.transfers.create", "UI never invokes transfers");
     absent(&module, "transfers.create", "UI never invokes transfers");
 
@@ -256,6 +270,10 @@ fn wise_ui_displays_currency_period_selectors_and_states_in_all_locales() {
         "integrations-banking-wise-no-profiles =",
         "integrations-banking-wise-no-balances =",
         "integrations-banking-wise-safety-note =",
+        "integrations-banking-wise-capability-disabled =",
+        "integrations-banking-wise-capability-enabled =",
+        "integrations-banking-wise-capability-disable =",
+        "integrations-banking-wise-capability-enable =",
     ];
     for locale in ["en", "it", "ru", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN"] {
         let catalog = read(&format!("botlib/locales/{locale}/integrations.ftl"));
@@ -263,4 +281,90 @@ fn wise_ui_displays_currency_period_selectors_and_states_in_all_locales() {
             contains(&catalog, key, "Wise locale key");
         }
     }
+}
+
+#[test]
+fn wise_statement_capability_disables_feed_only_and_preserves_evidence() {
+    assert_eq!(statement_capability(None, None), StatementCapability::Enabled);
+    assert_eq!(parse_statement_capability_flag("  "), None);
+    assert_eq!(parse_statement_capability_flag("true"), Some(true));
+    assert_eq!(parse_statement_capability_flag("off"), Some(false));
+    assert_eq!(parse_statement_capability_flag("unexpected-token"), Some(false));
+    assert_eq!(effective_statement_capability("wise", Some("on"), None), StatementCapability::Enabled);
+    assert_eq!(effective_statement_capability("wise", Some("off"), None), StatementCapability::Disabled);
+    assert_eq!(effective_statement_capability("wise", None, Some("disabled")), StatementCapability::Disabled);
+    assert_eq!(effective_statement_capability("pluggy", Some("off"), None), StatementCapability::Enabled);
+    assert_eq!(effective_statement_capability("pluggy", None, Some("off")), StatementCapability::Disabled);
+    let disabled = effective_statement_capability("wise", Some("off"), None);
+    assert!(!capability_allows_action(disabled, "wise.statements.list"));
+    assert!(capability_allows_action(disabled, "wise.accounts.list"));
+    assert!(capability_allows_action(disabled, "wise.balances.get"));
+    assert!(capability_allows_action(disabled, "wise.transfers.create"));
+
+    let evidence = StatementEvidenceSnapshot {
+        statement_scope_count: 2,
+        last_verified_statement_start: Some("2026-01-01T00:00:00Z".to_string()),
+        last_verified_statement_end: Some("2026-02-01T00:00:00Z".to_string()),
+        last_verified_statement_currency: Some("USD, EUR".to_string()),
+        statement_transaction_count: 3,
+        allocation_count: 1,
+    };
+    let (capability, preserved) = disable_statement_capability(Some("off"), Some("false"), &evidence);
+    assert_eq!(capability, StatementCapability::Disabled);
+    assert_eq!(preserved, evidence);
+
+    let capability_module = read("botserver/crates/botintegrations/src/banking_capability.rs");
+    for needle in [
+        "WISE_STATEMENT_CAPABILITY_ENV", "WISE_STATEMENT_CAPABILITY_CONFIG_KEY",
+        "ERR_STATEMENT_CAPABILITY_DISABLED", "statement_capability_disabled",
+        "effective_statement_capability", "capability_allows_action", "StatementEvidenceSnapshot",
+    ] {
+        contains(&capability_module, needle, "Wise statement capability policy");
+    }
+    let handler = read("botserver/crates/botintegrations/src/banking_wise.rs");
+    contains(&handler, "statement_capability_enabled_for_row(&row)", "statement sync checks capability");
+    contains(&handler, "capability_disabled_view(existing_consent.as_ref(), now)", "disabled capability keeps evidence");
+    let disabled_gate = handler.find("capability_disabled_view(existing_consent.as_ref(), now)").unwrap_or(usize::MAX);
+    let statement_auth = handler.find("consent.authorize_statements(&binding, now)").unwrap_or(0);
+    assert!(disabled_gate < statement_auth, "disabled capability stops before consent mutation or provider dispatch");
+    absent(&handler, "billing_payment_allocations", "statement sync never deletes allocations");
+    absent(&handler, "DELETE FROM", "statement sync never deletes stored evidence");
+    let support = read("botserver/crates/botintegrations/src/banking_wise_support.rs");
+    contains(&support, "capability_disabled_view", "disabled capability view helper");
+    contains(&support, "ERR_STATEMENT_CAPABILITY_DISABLED", "disabled capability error code");
+    absent(&support, "billing_payment_allocations", "support never touches allocations");
+    absent(&support, "DELETE FROM", "support never deletes stored evidence");
+
+    let toggle = read("botserver/crates/botintegrations/src/banking_wise_capability.rs");
+    contains(&toggle, "pub async fn set_capability", "capability disable handler exists");
+    contains(&toggle, "repository::set_configuration_flag", "disable only updates capability flag");
+    contains(&toggle, "WISE_STATEMENT_CAPABILITY_CONFIG_KEY", "capability flag key reused");
+    contains(&toggle, "public_consent_view(value, now)", "statement evidence remains visible");
+    for forbidden in [
+        "billing_payment_allocations", "billing_receipt_traces", "banking_feed_transaction_history",
+        "banking_consents", "DELETE FROM", "vault.delete",
+    ] {
+        absent(&toggle, forbidden, "capability toggle preserves stored records and credentials");
+    }
+    let repo = read("botserver/crates/botintegrations/src/repository.rs");
+    contains(&repo, "pub fn set_configuration_flag", "configuration flag helper");
+    contains(&repo, "jsonb_build_object($5::text, $6::jsonb)", "capability flag keeps configuration");
+    let routes = read("botserver/crates/botintegrations/src/routes.rs");
+    contains(&routes, "/banking/wise/capability", "capability toggle route mounted");
+    contains(&routes, "banking_wise_capability::set_capability", "capability toggle handler wired");
+    let inventory = read("botserver/src/core/bot/endpoint_inventory.rs");
+    contains(&inventory, "/banking/wise/capability", "capability toggle inventoried");
+    let banking = read("botserver/crates/botintegrations/src/banking.rs");
+    contains(&banking, "statement_capability_for_configuration", "capability parsed from connection config");
+    contains(&banking, "capability_allows_action(statement_capability, action)", "dispatch blocks only statements");
+    contains(&banking, "ERR_STATEMENT_CAPABILITY_DISABLED", "disabled capability dispatch outcome");
+    let actions = read("botserver/crates/botintegrations/src/handlers_actions.rs");
+    contains(&actions, "ERR_STATEMENT_CAPABILITY_DISABLED", "disabled capability HTTP outcome");
+    let connected = read("botserver/crates/botintegrations/src/banking_handlers.rs");
+    contains(&connected, "\"statement_capability_enabled\"", "connection view exposes capability state");
+    let wise = read("botserver/crates/botintegrations/src/providers/wise.rs");
+    contains(&wise, "effective_statement_capability", "assistant-safe catalog honors disabled capability");
+    let lib = read("botserver/crates/botintegrations/src/lib.rs");
+    contains(&lib, "pub mod banking_capability;", "capability module declared");
+    contains(&lib, "pub mod banking_wise_capability;", "capability handler module declared");
 }

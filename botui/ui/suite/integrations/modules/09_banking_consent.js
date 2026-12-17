@@ -211,9 +211,43 @@
         }
         if (button) button.disabled = true;
         try {
+            var consentBody = { accounts: [], scopes: [] };
+            var state = typeof namespace.getState === "function" ? namespace.getState(root) : null;
+            var rows = state && Array.isArray(state.connectors) ? state.connectors : [];
+            var currentRow = rows.find(function (row) {
+                return String(row && row.id || "") === String(connectionId || "");
+            }) || null;
+            if (currentRow && String(currentRow.provider_slug || "").toLowerCase() === "truelayer" &&
+                typeof namespace.checkBankingTruelayerEligibility === "function") {
+                var selection = typeof namespace.bankingTruelayerSelectionPayload === "function"
+                    ? namespace.bankingTruelayerSelectionPayload(currentRow, state) : null;
+                if (selection) {
+                    var report = await namespace.checkBankingTruelayerEligibility(root, connectionId, selection);
+                    if (!report || report.ready !== true) {
+                        namespace.announce(root, typeof namespace.bankingTruelayerEligibilitySummary === "function"
+                            ? namespace.bankingTruelayerEligibilitySummary(report)
+                            : t("integrations-availability-unavailable", "Unavailable"));
+                        if (button) button.disabled = false;
+                        return;
+                    }
+                    consentBody.country = selection.country || "";
+                    consentBody.institution = selection.institution || null;
+                    consentBody.account_metadata = Array.isArray(selection.accounts) ? selection.accounts : [];
+                    consentBody.accounts = (Array.isArray(report.eligible_accounts) ? report.eligible_accounts : [])
+                        .map(function (account) { return account && account.account_id; })
+                        .filter(function (accountId) { return typeof accountId === "string" && accountId.trim(); });
+                    consentBody.scopes = Array.isArray(selection.scopes) ? selection.scopes : [];
+                    if (selection.institution && selection.institution.institution_id) {
+                        consentBody.institution_id = selection.institution.institution_id;
+                    }
+                    if (selection.institution && selection.institution.display_name) {
+                        consentBody.institution_name = selection.institution.display_name;
+                    }
+                }
+            }
             var payload = await namespace.fetchJson(url, {
                 method: "POST",
-                body: { accounts: [], scopes: [] }
+                body: consentBody
             });
             var target = namespace.safeUrl(payload && payload.authorization_url);
             if (!target) {

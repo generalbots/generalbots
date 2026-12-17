@@ -651,6 +651,10 @@ integrations-banking-wise-sync-failed = Die Auszugsanforderung ist fehlgeschlage
 integrations-banking-wise-no-profiles = Für dieses Token wurden keine Wise-Profile gemeldet.
 integrations-banking-wise-no-balances = Für dieses Wise-Profil wurden keine Guthaben gemeldet.
 integrations-banking-wise-safety-note = Für ausgewählte Guthaben werden nur begrenzte schreibgeschützte Auszugszeiträume angefordert. Guthaben, Gebühren und Konvertierungszeilen bleiben getrennt; Überweisungen sind niemals zulässig.
+integrations-banking-wise-capability-disabled = Die Wise-Auszugsfunktion ist deaktiviert. Profile, Guthaben und der bestehende Auszugsverlauf bleiben unverändert.
+integrations-banking-wise-capability-enabled = Die Wise-Auszugsfunktion ist aktiviert.
+integrations-banking-wise-capability-disable = Auszüge deaktivieren
+integrations-banking-wise-capability-enable = Auszüge aktivieren
 
 # Read-only banking consent lifecycle (#4386)
 integrations-banking-consent-panel-title = Bankzustimmung
@@ -750,3 +754,28 @@ integrations-banking-pluggy-limitation-transactions-not-verified = Transaktionsf
 integrations-banking-pluggy-limitation-connector-not-reported = Connector-Kennung des Anbieters wurde nicht gemeldet.
 integrations-banking-pluggy-limitation-authorization-failed = Anbieterautorisierung fehlgeschlagen oder abgelehnt.
 integrations-banking-pluggy-limitation-generic = Vom Anbieter gemeldete Einschränkung.
+
+integrations-banking-truelayer-eligibility-title = TrueLayer-Kontoberechtigung
+integrations-banking-truelayer-check-eligibility = Berechtigung prüfen
+integrations-banking-truelayer-eligible = Für schreibgeschützten Import geeignet: { $count } Konto/Konten
+integrations-banking-truelayer-not-eligible = Für den Import nicht geeignet: { $reason }
+integrations-banking-truelayer-needs-selection = Wählen Sie ein unterstütztes Institut und Geschäftskonten aus, bevor Sie die Berechtigung prüfen.
+
+# Plaid read-only feed controls (#4391)
+integrations-banking-plaid-panel-title = Plaid-Schreibschutzfeed
+integrations-banking-plaid-country = Land (US oder CA)
+integrations-banking-plaid-institution-id = Instituts-ID
+integrations-banking-plaid-institution-name = Institutsname
+integrations-banking-plaid-granted-accounts = Ausgewählte Konto-IDs (kommagetrennt)
+integrations-banking-plaid-accounts = Kontometadaten (JSON oder Zeilen: id|Untertyp|Währung|Land|Maske)
+integrations-banking-plaid-business = Geschäftskonto
+integrations-banking-plaid-transactions-product = Produkt Transactions verfügbar
+integrations-banking-plaid-public-token = Link-Public-Token
+integrations-banking-plaid-check-eligibility = Berechtigung prüfen
+integrations-banking-plaid-link = Weiter zu Plaid Link
+integrations-banking-plaid-exchange = Austauschen und verbinden
+integrations-banking-plaid-sync = Plaid-Transaktionen aktualisieren
+integrations-banking-plaid-disconnect = Plaid trennen
+integrations-banking-plaid-ready = Für den Import berechtigt
+integrations-banking-plaid-not-ready = Nicht für den Import berechtigt
+integrations-banking-plaid-sync-result = Import verifiziert: hinzugefügt { $added } · aktualisiert { $updated } · übersprungen { $skipped } · fehlgeschlagen { $failed }

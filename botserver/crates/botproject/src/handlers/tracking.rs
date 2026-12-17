@@ -4,6 +4,7 @@ use crate::reporting::{
     build_reporting_snapshot, parse_measure_selection, publish_performance_measures,
     PublishedPerformanceMeasure, ReportingSnapshot,
 };
+use crate::service::TrackingServiceError;
 use crate::tracking::{
     baseline_slots_summary, calculate_earned_value, calculate_variance, capture_baseline_revision,
     BaselineCapture,
@@ -217,9 +218,11 @@ pub async fn update_task_tracking(
             "notes": notes,
             "status_date": req.status_date.or(project.status_date),
         }))),
-        Err(crate::service::TrackingServiceError::NotFound) => Err(not_found("Task not found")),
-        Err(crate::service::TrackingServiceError::Issues(issues)) => Err(tracking_issues(issues)),
-        Err(crate::service::TrackingServiceError::Storage(error)) => Err(store_error(error)),
+        Err(error) => match error {
+            TrackingServiceError::NotFound => Err(not_found("Task not found")),
+            TrackingServiceError::Issues(issues) => Err(tracking_issues(issues)),
+            TrackingServiceError::Storage(error) => Err(store_error(error)),
+        },
     }
 }
 
@@ -251,9 +254,11 @@ pub async fn reschedule_remaining(
             "changed_task_ids": changed_task_ids,
             "status_date": status_date,
         }))),
-        Err(crate::service::TrackingServiceError::NotFound) => Err(not_found("Project not found")),
-        Err(crate::service::TrackingServiceError::Issues(issues)) => Err(tracking_issues(issues)),
-        Err(crate::service::TrackingServiceError::Storage(error)) => Err(store_error(error)),
+        Err(error) => match error {
+            TrackingServiceError::NotFound => Err(not_found("Project not found")),
+            TrackingServiceError::Issues(issues) => Err(tracking_issues(issues)),
+            TrackingServiceError::Storage(error) => Err(store_error(error)),
+        },
     }
 }
 

@@ -89,20 +89,59 @@ fn receipt_trace_migration_audit_and_surfaces_are_wired() {
     contains(&confirm, "transaction::<Value, DecisionError, _>", "trace is in the confirmation transaction");
     contains(&confirm, "credit-review:{idempotency_key}", "confirmation operation id is idempotent");
     contains(&confirm, "unposted_unmapped", "confirmation reports unmapped ERP state");
+    contains(&confirm, "queries::credit_trace_links", "confirmation uses source credit trace links");
+    contains(&confirm, "import_run_id: import_run_id.as_deref()", "confirmation records source import run");
+    absent(&confirm, "import_run_id: None", "confirmation never drops the import run");
     let decision = read("botserver/crates/botbilling/src/credit_review/decisions.rs");
     contains(&decision, "receipt.dismissed", "dismissal is audited");
     contains(&decision, "receipt.correction_resolved", "correction decision is audited");
+    contains(&decision, "queries::credit_trace_links", "review decisions use source credit trace links");
+    contains(&decision, "import_run_id: import_run_id.as_deref()", "review decisions record source import run");
+    absent(&decision, "import_run_id: None", "review decisions never drop the import run");
+    let model = read("botserver/crates/botbilling/src/credit_review/model.rs");
+    contains(&model, "pub connection_id: Option<Uuid>", "credit row loads source connection");
+    contains(&model, "pub import_run_id: Option<String>", "credit row loads source import run");
+    let queries = read("botserver/crates/botbilling/src/credit_review/queries.rs");
+    contains(&queries, "t.connection_id, t.import_run_id", "credit query selects source links");
+    contains(&queries, "resolve_credit_trace_links", "credit links prefer source over latest consent");
 
     let payment_writes = read("botserver/crates/botbilling/src/api/record_payment.rs");
     contains(&payment_writes, "receipt.recorded", "manual payment is traced");
     contains(&payment_writes, "get_payment_trace", "payment trace endpoint exists");
     contains(&payment_writes, "unposted_unmapped", "payment trace reports unposted ERP");
+    contains(&payment_writes, "\"import_run_id\": row.import_run_id", "payment trace exposes import run");
+    contains(&payment_writes, "\"consent_connection_id\": row.consent_connection_id", "payment trace exposes consented connection");
+    absent(&payment_writes, "import_run_id: None", "manual trace never hardcodes a missing import run");
+    let trace_view = read("botserver/crates/botbilling/src/receipt_trace_view.rs");
+    contains(&trace_view, "import_run_id: Option<String>", "trace view loads import run");
+    contains(&trace_view, "consent_connection_id: Option<Uuid>", "trace view loads consented connection");
+    contains(&trace_view, "account_masked: Option<String>", "trace view loads masked account");
     let routes = read("botserver/crates/botbilling/src/api/accept_quote.rs");
     contains(&routes, "/api/billing/payments/:id/trace", "payment trace route is mounted");
     contains(&routes, "reverse_payment_with_trace", "reversal route appends trace");
     let reversal = read("botserver/crates/botbilling/src/api/reverse_payment_trace.rs");
     contains(&reversal, "receipt.reversed", "reversal writes a trace event");
     contains(&reversal, "reversal_of_payment_id", "reversal links to its original payment");
+    contains(&reversal, "import_run_id, account_masked", "reversal inherits source trace links");
+    contains(&reversal, "prior.as_ref().and_then(|row| row.import_run_id.as_deref())", "reversal keeps the original import run");
+    absent(&reversal, "import_run_id: None", "reversal never drops the import run");
+
+    let journey = read("botserver/crates/botbilling/src/receipt_journey.rs");
+    for needle in [
+        "resolve_credit_trace_links",
+        "sanitize_trace_reference",
+        "sanitize_trace_reason",
+        "classify_journey_stage",
+        "journey_covers_reference_stages",
+        "\"import_failed\"",
+        "\"reconnect\"",
+        "\"retry\"",
+        "\"rollback\"",
+    ] {
+        contains(&journey, needle, "receipt journey module");
+    }
+    let lib = read("botserver/crates/botbilling/src/lib.rs");
+    contains(&lib, "pub mod receipt_journey;", "receipt journey module is wired");
 
     let reports = read("botserver/crates/botanalytics/src/reports/billing_payments.rs");
     contains(&reports, "billing_receipt_traces", "analytics includes receipt trace");

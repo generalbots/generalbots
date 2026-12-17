@@ -127,6 +127,12 @@ pub(crate) fn cell_open_tag(spec: CellTagSpec<'_>) -> String {
     if format.rtl {
         open.push_str(r#" dir="rtl""#);
     }
+    let direct = direct_cell_properties(cell);
+    if direct.is_empty() {
+        open.push_str(r#" data-docx-inherited="1""#);
+    } else {
+        open.push_str(&format!(r#" data-docx-direct="{}""#, direct.join(" ")));
+    }
 
     let mut style = String::new();
     if format.rtl {
@@ -284,6 +290,38 @@ pub(crate) fn grid_gap_cell(gap: &str, grid_col: usize) -> String {
         escape_html(gap),
         grid_col
     )
+}
+
+fn direct_cell_properties(cell: &DocxTableCell) -> Vec<&'static str> {
+    let mut direct = Vec::new();
+    if cell.width.is_some() {
+        direct.push("width");
+    }
+    if cell.shading.is_some() {
+        direct.push("shading");
+    }
+    if !cell.borders.is_empty() {
+        direct.push("borders");
+    }
+    if !cell.margins.is_empty() {
+        direct.push("margins");
+    }
+    if cell.vertical_align.is_some() {
+        direct.push("verticalAlign");
+    }
+    if cell.text_direction.is_some() {
+        direct.push("textDirection");
+    }
+    if cell.no_wrap || cell.no_wrap_specified {
+        direct.push("noWrap");
+    }
+    if cell.text_align.is_some() {
+        direct.push("textAlign");
+    }
+    if cell.rtl {
+        direct.push("rtl");
+    }
+    direct
 }
 
 fn push_text_style(style: &mut String, text: &super::style::TextStyle) {

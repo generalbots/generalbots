@@ -10,8 +10,8 @@ use super::flow::Layouter;
 use super::HeaderFooter;
 
 pub use super::model::{
-    Line, Page, PageFrame, PdfMetadata, PlacedImage, Segment, Tag, BODY_LEADING, BODY_SIZE,
-    LIST_INDENT, MARGIN, PAGE_HEIGHT, PAGE_WIDTH,
+    Line, Page, PageFrame, PageGeometry, PdfMetadata, PlacedImage, Rule, Segment, Tag,
+    BODY_LEADING, BODY_SIZE, LIST_INDENT, MARGIN, PAGE_HEIGHT, PAGE_WIDTH,
 };
 
 /// Paginates blocks into A4 pages honouring page-break blocks.
@@ -22,12 +22,23 @@ pub fn layout_pages(blocks: &[Block]) -> Vec<Page> {
 /// Paginates blocks and reserves space for repeating header/footer zones.
 /// Tokens `{{page}}`/`{{pages}}` are resolved per page.
 pub fn layout_pages_with_hf(blocks: &[Block], hf: &HeaderFooter) -> Vec<Page> {
+    layout_pages_with_geometry(blocks, hf, PageGeometry::default())
+}
+
+/// Paginates blocks on a portrait, landscape or Letter page geometry.
+pub fn layout_pages_with_geometry(
+    blocks: &[Block],
+    hf: &HeaderFooter,
+    geometry: PageGeometry,
+) -> Vec<Page> {
     let has_header = hf.header.as_deref().is_some_and(|s| !s.trim().is_empty());
     let has_footer = hf.footer.as_deref().is_some_and(|s| !s.trim().is_empty());
-    let top = PAGE_HEIGHT - MARGIN - if has_header { 18.0 } else { 0.0 };
-    let bottom = MARGIN + if has_footer { 18.0 } else { 0.0 };
+    let top = geometry.height
+        - geometry.margin
+        - if has_header { 18.0 } else { 0.0 };
+    let bottom = geometry.margin + if has_footer { 18.0 } else { 0.0 };
 
-    let mut layouter = Layouter::new_with_bounds(top, bottom);
+    let mut layouter = Layouter::new_with_geometry(geometry, top, bottom);
     for block in blocks {
         if matches!(block.kind, BlockKind::PageBreak) {
             layouter.page_break();
@@ -53,6 +64,14 @@ pub fn layout_pages_with_hf(blocks: &[Block], hf: &HeaderFooter) -> Vec<Page> {
 /// Lays the document out and returns the pages plus whether any block was
 /// refused (embedded objects). Used by the strict export mode.
 pub fn layout_or_refuse(blocks: &[Block], hf: &HeaderFooter) -> Result<Vec<Page>, RefusedBlock> {
+    layout_or_refuse_with_geometry(blocks, hf, PageGeometry::default())
+}
+
+pub(crate) fn layout_or_refuse_with_geometry(
+    blocks: &[Block],
+    hf: &HeaderFooter,
+    geometry: PageGeometry,
+) -> Result<Vec<Page>, RefusedBlock> {
     if let Some(block) = blocks
         .iter()
         .find(|block| matches!(block.kind, BlockKind::Unsupported { .. }))
@@ -61,7 +80,7 @@ pub fn layout_or_refuse(blocks: &[Block], hf: &HeaderFooter) -> Result<Vec<Page>
             return Err(RefusedBlock { tag: tag.clone() });
         }
     }
-    Ok(layout_pages_with_hf(blocks, hf))
+    Ok(layout_pages_with_geometry(blocks, hf, geometry))
 }
 
 /// An embedded object a strict export refuses to flatten silently.

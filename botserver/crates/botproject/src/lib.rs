@@ -1,6 +1,7 @@
 pub(crate) mod acceleration;
 pub mod export;
 pub mod import;
+pub mod milestone_report;
 pub mod reporting;
 pub mod revision;
 pub mod tracking;
@@ -13,6 +14,7 @@ mod work_time;
 
 pub use types::*;
 pub use resource_units::*;
+pub use milestone_report::*;
 pub use reporting::*;
 pub use tracking::*;
 pub use acceleration::*;

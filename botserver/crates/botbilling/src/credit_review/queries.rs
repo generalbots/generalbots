@@ -26,8 +26,9 @@ pub(crate) fn banking_tables_exist(conn: &mut PgConnection) -> Result<bool, (Sta
     Ok(row.name.is_some())
 }
 
-/// Best-effort link from the branch consent to the imported credit. Older
-/// databases without `banking_consents` return no link instead of failing.
+/// Legacy fallback link from the branch consent when an older imported credit
+/// row carries no source `connection_id`. Older databases without
+/// `banking_consents` return no link instead of failing.
 pub(crate) fn active_connection_for_credit(
     conn: &mut PgConnection,
     branch_id: Uuid,
@@ -57,8 +58,35 @@ pub(crate) fn active_connection_for_credit(
     Ok(row.and_then(|value| value.connection_id))
 }
 
+/// Resolves trace links for one imported credit. The source statement entry's
+/// consented connection and import run are authoritative; only legacy rows
+/// without a connection fall back to the branch's latest active consent.
+pub(crate) fn credit_trace_links(
+    conn: &mut PgConnection,
+    branch_id: Uuid,
+    bot_id: Uuid,
+    row: &CreditRow,
+) -> Result<(Option<Uuid>, Option<String>), (StatusCode, String)> {
+    let source_connection = row.connection_id.map(|value| value.to_string());
+    let fallback_connection = if source_connection.is_some() {
+        None
+    } else {
+        active_connection_for_credit(conn, branch_id, bot_id)?.map(|value| value.to_string())
+    };
+    let links = crate::receipt_journey::resolve_credit_trace_links(
+        source_connection.as_deref(),
+        row.import_run_id.as_deref(),
+        fallback_connection.as_deref(),
+    );
+    let connection_id = links
+        .consent_connection_id
+        .as_deref()
+        .and_then(|value| Uuid::parse_str(value.trim()).ok());
+    Ok((connection_id, links.import_run_id))
+}
+
 const CREDIT_SELECT: &str = "SELECT t.id, t.account_id, t.kind, t.amount, t.currency, t.status, \
-    t.external_reference, t.counterparty, t.booked_at, \
+    t.external_reference, t.counterparty, t.booked_at, t.connection_id, t.import_run_id, \
     a.bank AS account_bank, a.account_number AS account_number, \
     a.branch_id AS account_branch, a.status AS account_status \
     FROM banking_transactions t \

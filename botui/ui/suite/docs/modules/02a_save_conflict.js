@@ -39,12 +39,14 @@ function docsSendSave(docId, entry, localBody, url) {
   var guard = docsConflictGuard();
   var body = localBody;
   function send(attempt, expectedVersion) {
-    var payload = JSON.stringify({
+    var payloadBody = {
       id: docId,
       content: body,
       title: entry.title,
       expected_version: expectedVersion
-    });
+    };
+    if (entry && entry.allowRegenerate === true) payloadBody.allow_regenerate = true;
+    var payload = JSON.stringify(payloadBody);
     return docsWriteRequest(url, {
       method: "POST",
       keepalive: document.hidden && new Blob([payload]).size < 60000,

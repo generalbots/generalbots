@@ -651,6 +651,10 @@ integrations-banking-wise-sync-failed = La demande de relevé a échoué.
 integrations-banking-wise-no-profiles = Aucun profil Wise n’a été signalé pour ce jeton.
 integrations-banking-wise-no-balances = Aucun solde n’a été signalé pour ce profil Wise.
 integrations-banking-wise-safety-note = Seules des fenêtres de relevés en lecture seule et bornées sont demandées pour les soldes sélectionnés. Soldes, frais et lignes de conversion restent séparés ; les transferts ne sont jamais autorisés.
+integrations-banking-wise-capability-disabled = La fonctionnalité de relevés Wise est désactivée. Les profils, les soldes et l’historique des relevés existants ne sont pas modifiés.
+integrations-banking-wise-capability-enabled = La fonctionnalité de relevés Wise est activée.
+integrations-banking-wise-capability-disable = Désactiver les relevés
+integrations-banking-wise-capability-enable = Activer les relevés
 
 # Read-only banking consent lifecycle (#4386)
 integrations-banking-consent-panel-title = Consentement bancaire
@@ -750,3 +754,28 @@ integrations-banking-pluggy-limitation-transactions-not-verified = La capacité 
 integrations-banking-pluggy-limitation-connector-not-reported = L'identifiant de connecteur du fournisseur n'a pas été signalé.
 integrations-banking-pluggy-limitation-authorization-failed = L'autorisation du fournisseur a échoué ou a été rejetée.
 integrations-banking-pluggy-limitation-generic = Limitation signalée par le fournisseur.
+
+integrations-banking-truelayer-eligibility-title = Éligibilité des comptes TrueLayer
+integrations-banking-truelayer-check-eligibility = Vérifier l’éligibilité
+integrations-banking-truelayer-eligible = Éligible pour une importation en lecture seule : { $count } compte(s)
+integrations-banking-truelayer-not-eligible = Non éligible pour l’importation : { $reason }
+integrations-banking-truelayer-needs-selection = Sélectionnez un établissement pris en charge et des comptes professionnels avant de vérifier l’éligibilité.
+
+# Plaid read-only feed controls (#4391)
+integrations-banking-plaid-panel-title = Flux Plaid en lecture seule
+integrations-banking-plaid-country = Pays (US ou CA)
+integrations-banking-plaid-institution-id = Identifiant de l’établissement
+integrations-banking-plaid-institution-name = Nom de l’établissement
+integrations-banking-plaid-granted-accounts = Identifiants des comptes sélectionnés (séparés par des virgules)
+integrations-banking-plaid-accounts = Métadonnées du compte (JSON ou lignes : id|sous-type|devise|pays|masque)
+integrations-banking-plaid-business = Compte professionnel
+integrations-banking-plaid-transactions-product = Produit Transactions disponible
+integrations-banking-plaid-public-token = Jeton public Link
+integrations-banking-plaid-check-eligibility = Vérifier l’éligibilité
+integrations-banking-plaid-link = Continuer vers Plaid Link
+integrations-banking-plaid-exchange = Échanger et connecter
+integrations-banking-plaid-sync = Actualiser les transactions Plaid
+integrations-banking-plaid-disconnect = Déconnecter Plaid
+integrations-banking-plaid-ready = Éligible à l’importation
+integrations-banking-plaid-not-ready = Non éligible à l’importation
+integrations-banking-plaid-sync-result = Importation vérifiée : ajoutés { $added } · mis à jour { $updated } · ignorés { $skipped } · échecs { $failed }

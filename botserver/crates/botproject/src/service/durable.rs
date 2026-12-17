@@ -65,6 +65,16 @@ impl ProjectService {
             let revisions = self.org_revisions.read().await;
             revisions.get(&org_id).copied().unwrap_or(0).saturating_add(1)
         };
+        #[cfg(test)]
+        if let Some(store) = &self.test_store {
+            let snap = Self::snapshot_org(staged, org_id, next_revision);
+            let mut grouped = HashMap::new();
+            grouped.insert(org_id, (next_revision, snap));
+            store.write_org_rows(grouped)?;
+            let mut revisions = self.org_revisions.write().await;
+            revisions.insert(org_id, next_revision);
+            return Ok(());
+        }
         if let Some(pool) = self.pool.clone() {
             let snap = Self::snapshot_org(staged, org_id, next_revision);
             let mut grouped = HashMap::new();
@@ -180,8 +190,9 @@ impl ProjectService {
     pub async fn delete_project_durable(
         &self,
         project_id: Uuid,
+        expected_revision: Option<u64>,
     ) -> Result<bool, ProjectStoreError> {
-        self.commit_staged(project_id, None, move |maps| {
+        self.commit_staged(project_id, expected_revision, move |maps| {
             if !maps.0.contains_key(&project_id) {
                 return Ok((false, false));
             }
@@ -361,13 +372,14 @@ impl ProjectService {
     pub async fn delete_task_durable(
         &self,
         task_id: Uuid,
+        expected_revision: Option<u64>,
     ) -> Result<bool, ProjectStoreError> {
         let project_id = {
             let tasks = self.tasks.read().await;
             tasks.get(&task_id).map(|task| task.project_id)
         };
         let Some(project_id) = project_id else { return Ok(false); };
-        self.commit_staged(project_id, None, move |maps| {
+        self.commit_staged(project_id, expected_revision, move |maps| {
             if !maps.1.contains_key(&task_id) {
                 return Ok((false, false));
             }

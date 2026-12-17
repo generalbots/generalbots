@@ -217,7 +217,7 @@ pub async fn refresh(
         .unwrap_or_else(|| Uuid::new_v4().to_string());
     let now = chrono::Utc::now().timestamp();
 
-    let (provider_slug, environment, base_cursor) = {
+    let (provider_slug, environment, base_cursor, vault_path, allowed_accounts) = {
         let mut conn = state.pool.get()?;
         ensure_schema(&mut conn)?;
         let row = repository::get(&mut conn, &scope, connection_uuid)?
@@ -261,6 +261,10 @@ pub async fn refresh(
                 "banking consent is not active for this connection".to_string(),
             ));
         }
+        let allowed_accounts = consent
+            .as_ref()
+            .map(|value| value.allowed_accounts.clone())
+            .unwrap_or_default();
         let ledger = load_ledger(
             &mut conn,
             &scope,
@@ -272,6 +276,8 @@ pub async fn refresh(
             row.provider_slug,
             environment,
             ledger.checkpoint.cursor,
+            row.vault_path,
+            allowed_accounts,
         )
     };
 
@@ -290,6 +296,19 @@ pub async fn refresh(
         ));
     };
 
+    let credential_envelope = if provider_slug.eq_ignore_ascii_case("plaid")
+        || provider_slug.eq_ignore_ascii_case("truelayer")
+    {
+        match state.vault.load_strict(&vault_path).await {
+            Ok(secret) => serde_json::to_string(&secret).ok(),
+            Err(error) => {
+                log::warn!("banking refresh: credential load failed for {connection_uuid}: {error:?}");
+                None
+            }
+        }
+    } else {
+        None
+    };
     let context = ProviderContext {
         org_id: scope.org_id.to_string(),
         branch_id: scope.branch_id.to_string(),
@@ -298,6 +317,7 @@ pub async fn refresh(
         connection_id: connection_uuid.to_string(),
         provider_slug: provider_slug.clone(),
         environment: environment.clone(),
+        credential_envelope,
     };
     let accounts = match list_accounts_with_retry(adapter.as_ref(), &context).await {
         Ok(accounts) => accounts,
@@ -307,6 +327,30 @@ pub async fn refresh(
             return Err(IntegrationError::Validation(reason));
         }
     };
+    // Only accounts explicitly approved in the active consent may be read,
+    // refreshed or committed; renewal cannot expand into other accounts.
+    let accounts: Vec<_> = accounts
+        .into_iter()
+        .filter(|account| {
+            allowed_accounts
+                .iter()
+                .any(|allowed| allowed.trim() == account.external_account_id)
+        })
+        .collect();
+    if accounts.is_empty() {
+        record_failed(
+            &state,
+            &scope,
+            connection_uuid,
+            &provider_slug,
+            &environment,
+            &run_id,
+            "no_authorized_accounts",
+        );
+        return Err(IntegrationError::Validation(
+            "no authorized account is available in the active banking consent".to_string(),
+        ));
+    }
     let account_ids: Vec<String> = accounts
         .iter()
         .map(|account| account.external_account_id.clone())

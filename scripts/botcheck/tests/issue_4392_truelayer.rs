@@ -205,3 +205,161 @@ fn truelayer_banking_locale_keys_cover_all_ten_locales() {
         }
     }
 }
+
+#[test]
+fn truelayer_controlled_fixtures_and_wired_feed_paths_cover_acceptance() {
+    let gbp = read("scripts/botcheck/tests/fixtures/issue_4392/truelayer_gbp.json");
+    for needle in [
+        "\"deployment_country\": \"GB\"",
+        "\"institution_id\": \"uk-monzo-business\"",
+        "\"account_id\": \"acc-gb-business-1\"",
+        "\"currency\": \"GBP\"",
+        "\"account_type\": \"business_checking\"",
+        "\"account_id\": \"acc-gb-wrong-currency\"",
+        "\"account_type\": \"credit_card\"",
+        "\"transaction_id\": \"gb-tx-boundary-1\"",
+        "\"timestamp\": \"2026-03-29T23:30:00Z\"",
+        "\"transaction_id\": \"gb-tx-pending-1\"",
+        "\"is_pending\": true",
+        "\"transaction_id\": \"shared-id\"",
+    ] {
+        contains(&gbp, needle, "GBP controlled fixture field");
+    }
+    let eur = read("scripts/botcheck/tests/fixtures/issue_4392/truelayer_eur.json");
+    for needle in [
+        "\"deployment_country\": \"FR\"",
+        "\"institution_id\": \"fr-bnp-business\"",
+        "\"account_id\": \"acc-fr-business-1\"",
+        "\"currency\": \"EUR\"",
+        "\"account_id\": \"acc-fr-wrong-currency\"",
+        "\"transaction_id\": \"fr-tx-boundary-1\"",
+        "\"timestamp\": \"2026-03-29T22:30:00Z\"",
+        "\"transaction_id\": \"shared-id\"",
+    ] {
+        contains(&eur, needle, "EUR controlled fixture field");
+    }
+
+    let lib = read("botserver/crates/botbanking/src/lib.rs");
+    contains(&lib, "mod truelayer_tests;", "controlled fixture tests compiled with botbanking");
+    contains(&lib, "mod truelayer_window_tests;", "overlap window tests compiled with botbanking");
+    let tests = read("botserver/crates/botbanking/src/truelayer_tests.rs");
+    for needle in [
+        "controlled_gbp_and_eur_fixtures_verify_regional_eligibility_independently",
+        "gbp_and_eur_entries_with_equal_values_stay_independent",
+        "evaluate_truelayer_selection",
+        "validate_truelayer_read_scopes",
+        "import_truelayer_transactions",
+        "LIMIT_UNSUPPORTED_COUNTRY",
+        "LIMIT_ACCOUNT_NOT_GRANTED",
+        "shared-id",
+        "gb-tx-boundary-1",
+        "FeedLedger",
+    ] {
+        contains(&tests, needle, "executable TrueLayer fixture test coverage");
+    }
+    let window_tests = read("botserver/crates/botbanking/src/truelayer_window_tests.rs");
+    for needle in [
+        "overlapping_windows_spanning_local_midnight_commit_each_settled_row_once",
+        "retrieval_window",
+        "local_day_bounds",
+        "local_booking_date",
+        "gb-tx-boundary-1",
+        "gb-tx-boundary-2",
+        "ImportFailed",
+    ] {
+        contains(&window_tests, needle, "executable TrueLayer overlap-window test coverage");
+    }
+
+    let import = read("botserver/crates/botbanking/src/truelayer_import.rs");
+    contains(&import, "pub fn import_truelayer_transactions", "shared staged importer helper");
+    contains(&import, "StagedImport::begin", "runs use shared staged importer");
+    contains(&import, "staged.commit(ledger, consent_active)", "consent active required for commit");
+    contains(&import, "TruelayerImportOutcome", "import outcome exposes summary and rejected rows");
+
+    let adapter = read("botserver/crates/botintegrations/src/banking_truelayer_provider.rs");
+    for needle in [
+        "impl BankFeedProvider for TruelayerFeedProvider",
+        "credential_envelope",
+        "tl::normalize_transaction",
+        "retrieval_window",
+        "parse_exact_minor_units",
+        "ConsentRevoked",
+        "provider_unreachable",
+    ] {
+        contains(&adapter, needle, "registered TrueLayer BankFeedProvider");
+    }
+    excludes(&adapter, "/payments", "no TrueLayer payments path in feed adapter");
+    excludes(&adapter, "/mandates", "no TrueLayer mandate path in feed adapter");
+    excludes(&adapter, "/transfers", "no TrueLayer transfer path in feed adapter");
+
+    let providers = read("botserver/crates/botintegrations/src/banking_providers.rs");
+    contains(&providers, "TruelayerFeedProvider::new()", "TrueLayer adapter registered in shared registry");
+    let refresh = read("botserver/crates/botintegrations/src/banking_handlers_import.rs");
+    for needle in [
+        "credential_envelope",
+        "allowed_accounts",
+        "no_authorized_accounts",
+        "banking_providers::adapter_for",
+    ] {
+        contains(&refresh, needle, "generic refresh binds credentials and enforces approved accounts");
+    }
+
+    let handler = read("botserver/crates/botintegrations/src/banking_truelayer.rs");
+    for needle in [
+        "evaluate_truelayer_selection",
+        "TruelayerSelectionRequest",
+        "ensure_ready",
+        "enforce_consent_selection",
+        "validate_truelayer_read_scopes",
+        "selection_json",
+    ] {
+        contains(&handler, needle, "TrueLayer eligibility handler");
+    }
+    let consent_flow = read("botserver/crates/botintegrations/src/banking_consent_flow.rs");
+    contains(&consent_flow, "enforce_consent_selection", "consent start enforces eligibility when metadata is supplied");
+    contains(&consent_flow, "account_metadata", "consent request carries account eligibility metadata");
+    let routes = read("botserver/crates/botintegrations/src/routes.rs");
+    contains(&routes, "/banking/truelayer/eligibility", "TrueLayer eligibility route mounted");
+    let inventory = read("botserver/src/core/bot/endpoint_inventory.rs");
+    contains(&inventory, "/banking/truelayer/eligibility", "TrueLayer eligibility route inventoried");
+
+    let ui = read("botui/ui/suite/integrations/modules/03g_banking_truelayer.js");
+    for needle in [
+        "\"use strict\";",
+        "checkBankingTruelayerEligibility",
+        "\"/banking/truelayer/eligibility\"",
+        "bankingTruelayerEligibilitySummary",
+        "role=\"status\" aria-live=\"polite\"",
+        "integrations-banking-truelayer-eligibility-title",
+        "integrations-banking-truelayer-check-eligibility",
+        "integrations-banking-truelayer-eligible",
+        "integrations-banking-truelayer-not-eligible",
+    ] {
+        contains(&ui, needle, "TrueLayer eligibility UI module");
+    }
+    excludes(&ui, "wise.transfers.create", "UI never invokes transfers");
+    let html = read("botui/ui/suite/integrations/integrations.html");
+    contains(&html, "03g_banking_truelayer.js", "TrueLayer eligibility module loaded by integrations page");
+    let consent_ui = read("botui/ui/suite/integrations/modules/09_banking_consent.js");
+    for needle in [
+        "checkBankingTruelayerEligibility",
+        "account_metadata",
+        "bankingTruelayerSelectionPayload",
+    ] {
+        contains(&consent_ui, needle, "consent UI checks TrueLayer eligibility before starting flow");
+    }
+
+    let new_keys = [
+        "integrations-banking-truelayer-eligibility-title =",
+        "integrations-banking-truelayer-check-eligibility =",
+        "integrations-banking-truelayer-eligible =",
+        "integrations-banking-truelayer-not-eligible =",
+        "integrations-banking-truelayer-needs-selection =",
+    ];
+    for locale in LOCALES {
+        let catalog = read(&format!("botlib/locales/{locale}/integrations.ftl"));
+        for key in new_keys {
+            contains(&catalog, key, &format!("{locale} TrueLayer locale key"));
+        }
+    }
+}

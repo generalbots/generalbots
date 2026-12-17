@@ -192,6 +192,31 @@ pub fn attach_consent(
     if crate::banking::ensure_schema(conn).is_err() {
         return;
     }
+    let provider_slug = record
+        .get("provider_slug")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
+    if provider_slug.eq_ignore_ascii_case("wise") {
+        let configuration = record
+            .get("configuration")
+            .cloned()
+            .unwrap_or(Value::Null);
+        let capability = crate::banking::statement_capability_for_configuration(
+            &provider_slug,
+            &configuration,
+        );
+        if let Some(object) = record.as_object_mut() {
+            object.insert(
+                "statement_capability".to_string(),
+                Value::String(capability.as_str().to_string()),
+            );
+            object.insert(
+                "statement_capability_enabled".to_string(),
+                Value::Bool(capability.is_enabled()),
+            );
+        }
+    }
     let consent = crate::banking::load_consent(conn, scope, connection_id)
         .ok()
         .flatten();

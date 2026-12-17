@@ -1,0 +1,8 @@
+{
+  "webhook_type": "TRANSACTIONS",
+  "webhook_code": "SYNC_UPDATES_AVAILABLE",
+  "item_id": "item-us-1",
+  "environment": "sandbox",
+  "new_transactions": 1,
+  "webhook_id": "wh-us-1"
+}

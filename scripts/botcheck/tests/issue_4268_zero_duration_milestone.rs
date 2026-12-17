@@ -68,9 +68,70 @@ fn zero_duration_milestones_do_not_add_a_working_day() {
         "explicit_positive_duration_on_a_marked_milestone_is_preserved",
         "zero_milestone_link_types_and_signed_lag_share_working_time",
         "zero_milestone_backward_pass_keeps_late_dates_and_float_aligned",
+        "mid_shift_gate_keeps_exact_finish_instant_and_next_working_day_successor",
     ] {
         assert!(rust_tests.contains(needle), "missing Rust fixture {needle}");
     }
+}
+
+#[test]
+fn mid_shift_reference_plan_mpp_round_trip_and_executive_milestone_report_are_committed() {
+    let reference_xml = read(
+        "scripts/botcheck/tests/fixtures/issue_4268/ms_project_reference_plan.xml",
+    );
+    let reference_expected = read(
+        "scripts/botcheck/tests/fixtures/issue_4268/ms_project_reference_expected.json",
+    );
+    let reference_tests = read(
+        "botserver/crates/botproject/src/import/milestone_reference_tests.rs",
+    );
+    let mpp_tests =
+        read("botserver/crates/botproject/src/import/mpp_plan_tests.rs");
+    let report = read("botserver/crates/botproject/src/milestone_report.rs");
+    let handler = read("botserver/crates/botproject/src/handlers/export_project.rs");
+    let offline = read(
+        "botui/ui/suite/tests/issue_4268_zero_duration_milestone_offline.js",
+    );
+
+    // Microsoft Project reference plan fixture: Monday holiday, mid-shift
+    // Friday predecessor finish, zero-duration gate and Tuesday successor.
+    assert!(reference_xml.contains("<FromDate>2026-09-07T00:00:00</FromDate>"));
+    assert!(reference_xml.contains("<ToDate>2026-09-07T23:59:00</ToDate>"));
+    assert!(reference_xml.contains("<DayWorking>0</DayWorking>"));
+    assert!(reference_xml.contains("<Start>2026-09-04T09:00:00</Start>"));
+    assert!(reference_xml.contains("<Finish>2026-09-04T14:00:00</Finish>"));
+    assert!(reference_xml.contains("<Start>2026-09-04T14:00:00</Start>"));
+    assert!(reference_xml.contains("<Duration>PT0H0M0S</Duration>"));
+    assert!(reference_xml.contains("<Milestone>1</Milestone>"));
+    assert!(reference_xml.contains("<Start>2026-09-08T08:00:00</Start>"));
+    assert!(reference_xml.contains("<Finish>2026-09-08T12:00:00</Finish>"));
+    assert!(reference_expected.contains("\"2026-09-04T14:00:00\""));
+    assert!(reference_expected.contains("\"2026-09-08T12:00:00\""));
+    assert!(reference_expected.contains("\"successor_finish_datetime\""));
+    assert!(reference_tests.contains(
+        "ms_project_reference_plan_keeps_mid_shift_gate_instants_and_successor_finish"
+    ));
+    assert!(offline.contains("Approval Gate"));
+    assert!(offline.contains("14 * 60"));
+    assert!(offline.contains("8 * 60"));
+    assert!(offline.contains("ms_project_reference_expected.json"));
+
+    // Enabled MPP reader seam: gate instants/durations survive save, reopen and
+    // export through both XML and JSON, and feed the executive milestone report.
+    assert!(mpp_tests.contains(
+        "mpp_zero_duration_milestone_round_trip_keeps_gate_instants_durations_successor_and_report"
+    ));
+    assert!(mpp_tests.contains("export_ms_project_xml"));
+    assert!(mpp_tests.contains("export_json"));
+    assert!(mpp_tests.contains("build_executive_milestone_report"));
+    assert!(mpp_tests.contains("export_executive_milestone_report_markdown"));
+    assert!(report.contains("pub fn build_executive_milestone_report"));
+    assert!(report.contains("pub fn export_executive_milestone_report_markdown"));
+    assert!(report.contains("successor_finish_datetime"));
+    assert!(report.contains("duration_working_minutes"));
+    assert!(handler.contains("\"milestone-report\""));
+    assert!(handler.contains("build_executive_milestone_report"));
+    assert!(handler.contains("export_executive_milestone_report_markdown"));
 }
 
 #[test]

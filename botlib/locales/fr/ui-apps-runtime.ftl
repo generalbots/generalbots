@@ -179,6 +179,7 @@ project-load-status-cycle = Bloqué par un cycle de dépendances
 project-load-status-invalid = Aperçu impossible
 project-load-preview-title = Déplacement temporaire
 project-load-milestone = Jalon
+project-load-contractual-milestone = Jalon contractuel
 project-load-load-line = Surcharge sur les jours concernés
 project-load-violation = { $task } ne peut pas commencer le { $requested } : { $predecessor } se termine le { $required }.
 project-load-snapped = La cible n'est pas un jour travaillé ; le jour travaillé le plus proche a été utilisé.

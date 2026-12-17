@@ -651,6 +651,10 @@ integrations-banking-wise-sync-failed = The statement request failed.
 integrations-banking-wise-no-profiles = No Wise profiles were reported for this token.
 integrations-banking-wise-no-balances = No balances were reported for this Wise profile.
 integrations-banking-wise-safety-note = Only bounded read-only statement windows are requested for selected balances. Balances, fees and conversion rows are kept separate; transfers are never allowed.
+integrations-banking-wise-capability-disabled = Wise statement capability is disabled. Profiles, balances and existing statement history are unchanged.
+integrations-banking-wise-capability-enabled = Wise statement capability is enabled.
+integrations-banking-wise-capability-disable = Disable statements
+integrations-banking-wise-capability-enable = Enable statements
 
 # Read-only banking consent lifecycle (#4386)
 integrations-banking-consent-panel-title = Banking consent
@@ -750,3 +754,28 @@ integrations-banking-pluggy-limitation-transactions-not-verified = Transaction c
 integrations-banking-pluggy-limitation-connector-not-reported = Provider connector identifier was not reported.
 integrations-banking-pluggy-limitation-authorization-failed = Provider authorization failed or was rejected.
 integrations-banking-pluggy-limitation-generic = Provider limitation reported.
+
+integrations-banking-truelayer-eligibility-title = TrueLayer account eligibility
+integrations-banking-truelayer-check-eligibility = Check eligibility
+integrations-banking-truelayer-eligible = Eligible for read-only import: { $count } account(s)
+integrations-banking-truelayer-not-eligible = Not eligible for import: { $reason }
+integrations-banking-truelayer-needs-selection = Select a supported institution and business accounts before checking eligibility.
+
+# Plaid read-only feed controls (#4391)
+integrations-banking-plaid-panel-title = Plaid read-only feed
+integrations-banking-plaid-country = Country (US or CA)
+integrations-banking-plaid-institution-id = Institution ID
+integrations-banking-plaid-institution-name = Institution name
+integrations-banking-plaid-granted-accounts = Selected account IDs (comma separated)
+integrations-banking-plaid-accounts = Account metadata (JSON or lines: id|subtype|currency|country|mask)
+integrations-banking-plaid-business = Business account
+integrations-banking-plaid-transactions-product = Transactions product available
+integrations-banking-plaid-public-token = Link public token
+integrations-banking-plaid-check-eligibility = Check eligibility
+integrations-banking-plaid-link = Continue to Plaid Link
+integrations-banking-plaid-exchange = Exchange and connect
+integrations-banking-plaid-sync = Refresh Plaid transactions
+integrations-banking-plaid-disconnect = Disconnect Plaid
+integrations-banking-plaid-ready = Eligible for import
+integrations-banking-plaid-not-ready = Not eligible for import
+integrations-banking-plaid-sync-result = Import verified: added { $added } · updated { $updated } · skipped { $skipped } · failed { $failed }

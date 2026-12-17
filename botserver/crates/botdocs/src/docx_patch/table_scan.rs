@@ -28,6 +28,9 @@ pub(super) struct HtmlTable {
     pub(super) empty_rows: Vec<Vec<bool>>,
     pub(super) legacy_style_edit: bool,
     pub(super) legacy_structure_edit: bool,
+    pub(super) attrs: Vec<(String, String)>,
+    pub(super) col_attrs: Vec<Vec<(String, String)>>,
+    pub(super) cell_attrs: Vec<Vec<Vec<(String, String)>>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -45,10 +48,13 @@ pub(super) struct CellShape {
 
 pub(super) struct XmlTable {
     pub(super) rows: Vec<Vec<bool>>,
+    pub(super) open_end: usize,
+    pub(super) close_start: usize,
 }
 
 struct HtmlTableBuilder {
     style: String,
+    attrs: Vec<(String, String)>,
     legacy_style_edit: bool,
     open_end: usize,
     close_start: usize,
@@ -59,6 +65,7 @@ struct RowBuilder {
     section: String,
     cells: Vec<CellShape>,
     cell_styles: Vec<String>,
+    cell_attrs: Vec<Vec<(String, String)>>,
     empty: Vec<bool>,
 }
 
@@ -80,9 +87,11 @@ pub(super) fn parse_html_tables(html: &str) -> Vec<HtmlTable> {
         if tag.opening {
             let attrs = parse_attrs(tag.body);
             let index = builders.len();
+            let legacy_style_edit = table_attrs_unsupported(&attrs);
             builders.push(HtmlTableBuilder {
                 style: normalized_attrs(&attrs, &[]),
-                legacy_style_edit: table_attrs_unsupported(&attrs),
+                attrs,
+                legacy_style_edit,
                 open_end: tag.end,
                 close_start: html.len(),
             });
@@ -111,6 +120,9 @@ fn parse_html_table_body(html: &str, builder: HtmlTableBuilder) -> HtmlTable {
         empty_rows: Vec::new(),
         legacy_style_edit: builder.legacy_style_edit,
         legacy_structure_edit: false,
+        attrs: builder.attrs,
+        col_attrs: Vec::new(),
+        cell_attrs: Vec::new(),
     };
     let mut nested_tables = 0usize;
     let mut section = String::new();
@@ -139,6 +151,7 @@ fn parse_html_table_body(html: &str, builder: HtmlTableBuilder) -> HtmlTable {
                 if tag.opening || tag.self_closing {
                     let attrs = parse_attrs(tag.body);
                     table.col_styles.push(normalized_attrs(&attrs, &[]));
+                    table.col_attrs.push(attrs);
                 }
             }
             "thead" | "tbody" | "tfoot" => {
@@ -169,6 +182,7 @@ fn parse_html_table_body(html: &str, builder: HtmlTableBuilder) -> HtmlTable {
                         section: section.clone(),
                         cells: Vec::new(),
                         cell_styles: Vec::new(),
+                        cell_attrs: Vec::new(),
                         empty: Vec::new(),
                     });
                 } else if tag.closing {
@@ -223,6 +237,7 @@ fn parse_html_table_body(html: &str, builder: HtmlTableBuilder) -> HtmlTable {
 fn push_row(table: &mut HtmlTable, row: RowBuilder) {
     table.row_styles.push(row.style);
     table.cell_styles.push(row.cell_styles);
+    table.cell_attrs.push(row.cell_attrs);
     table.empty_rows.push(row.empty);
     table.structure.push(RowShape {
         section: row.section,
@@ -238,6 +253,7 @@ fn push_cell(row: &mut RowBuilder, attrs: &[(String, String)], tag: &str, empty:
     });
     row.cell_styles
         .push(normalized_attrs(attrs, CELL_STRUCTURE_ATTRS));
+    row.cell_attrs.push(attrs.to_vec());
     row.empty.push(empty);
 }
 
@@ -264,8 +280,10 @@ pub(super) fn parse_xml_tables(xml: &str) -> Vec<XmlTable> {
     }
     ranges
         .into_iter()
-        .map(|(start, end)| XmlTable {
-            rows: parse_xml_table_body(xml, start, end),
+        .map(|(open_end, close_start)| XmlTable {
+            rows: parse_xml_table_body(xml, open_end, close_start),
+            open_end,
+            close_start,
         })
         .collect()
 }

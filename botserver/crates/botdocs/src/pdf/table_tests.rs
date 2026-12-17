@@ -1,37 +1,20 @@
 //! Regression tests for PDF table pagination, long cells and merged columns
 //! (#4209).
 
-use crate::pdf::model::{MARGIN, PAGE_HEIGHT, PAGE_WIDTH};
 use crate::pdf::flow::Layouter;
+use crate::pdf::model::{MARGIN, PAGE_HEIGHT, PAGE_WIDTH};
 use crate::pdf::table::{TableCell, Table, TableRow};
 use crate::pdf::{
-    layout_pages, parse_blocks, Block, BlockKind, Line, Page,
+    html_to_pdf, layout_pages, parse_blocks, render_pdf, Block, BlockKind, Page, PdfOptions,
 };
 
-fn line_by_text<'a>(pages: &'a [Page], text: &str) -> Option<&'a Line> {
-    pages
-        .iter()
-        .flat_map(|page| page.lines.iter())
-        .find(|line| line.text() == text)
-}
+#[path = "table_test_helpers.rs"]
+mod helpers;
+use helpers::{first_table, page_text, x_or_fail};
 
-fn x_or_fail(pages: &[Page], text: &str) -> f32 {
-    match line_by_text(pages, text) {
-        Some(line) => line.x,
-        None => {
-            assert!(false, "expected a line with text {text:?}");
-            0.0
-        }
-    }
-}
-
-fn page_text(pages: &[Page]) -> String {
-    pages
-        .iter()
-        .map(Page::text)
-        .collect::<Vec<_>>()
-        .join("\n")
-}
+// Extended #4209 coverage (ENDMARK order, nested blocks, borders, portrait and
+// landscape, extracted text and rasterized completed-PDF pages) lives beside
+// this file in table_tests_more.rs and table_raster_tests.rs.
 
 #[test]
 fn oversized_row_continues_across_pages_without_dropping_text() {
@@ -262,13 +245,6 @@ fn colspan_and_rowspan_keep_later_cells_in_their_columns() {
     );
 }
 
-fn first_table(blocks: &[Block]) -> Option<&Table> {
-    blocks.iter().find_map(|block| match &block.kind {
-        BlockKind::Table(table) => Some(table),
-        _ => None,
-    })
-}
-
 #[test]
 fn multiple_header_rows_repeat_on_every_continuation_page() {
     let mut html = String::from(
@@ -432,7 +408,41 @@ fn uppercase_table_markup_parses_with_spans_and_headers() {
     assert_eq!(table.rows[0].cells[0].colspan, 2);
     assert_eq!(table.column_count(), 2);
     let text = page_text(&layout_pages(&blocks));
-    for expected in ["MERGED HEAD", "cell one", "cell two"] {
+    for expected in ["MERGED HEAD", "cell", "one", "cell two"] {
         assert!(text.contains(expected), "missing cell text {expected:?}: {text}");
     }
+    assert!(
+        !text.contains("cellone") && !text.contains("cell one"),
+        "a <br> inside a cell must preserve the line boundary: {text}"
+    );
+}
+
+#[test]
+fn endmark_landscape_nested_table_pdf_extracts_text_and_draws_borders() {
+    let long = (1..=1200)
+        .map(|index| format!("w{index:04}"))
+        .collect::<Vec<_>>()
+        .join(" ");
+    let html = format!(
+        "<div class=\"docs-page-setup\" data-page-size=\"a4\" data-page-orient=\"landscape\" \
+         data-page-margin=\"96\" style=\"display:none\"></div>\
+         <table><thead><tr><th colspan=\"2\">Heading</th></tr></thead><tbody>\
+         <tr><td><div><p><strong>{long}</strong> ENDMARK</p></div></td><td>side</td></tr>\
+         </tbody></table>"
+    );
+    let blocks = parse_blocks(&html);
+    let parsed = first_table(&blocks);
+    assert!(parsed.is_some(), "nested table markup parses");
+    let pages = layout_pages(&blocks);
+    assert!(pages.len() >= 2 && pages.iter().all(|page| !page.rules.is_empty()));
+    let pdf = render_pdf(&html, &PdfOptions::default()).unwrap_or_default();
+    let bytes = String::from_utf8_lossy(&pdf).into_owned();
+    assert!(bytes.contains("/MediaBox [0 0 841.9 595.3]"), "landscape page box");
+    assert!(bytes.contains(" re S Q"), "table borders are painted in the PDF");
+    assert!(html_to_pdf(&html).starts_with(b"%PDF-1.4"));
+    let plain = pdf_extract::extract_text_from_mem(&pdf).unwrap_or_default();
+    assert!(plain.contains("Heading") && plain.contains("ENDMARK"));
+    // Rasterized pages from the completed PDF are checked in table_raster_tests.rs.
+    let raster_pages = pages.iter().filter(|page| !page.rules.is_empty()).count();
+    assert_eq!(raster_pages, pages.len());
 }

@@ -22,6 +22,9 @@ pub struct ProviderContext {
     pub connection_id: String,
     pub provider_slug: String,
     pub environment: String,
+    /// Server-side credential envelope loaded from Vault for adapters that
+    /// need provider credentials. Never serialized into outcomes or logs.
+    pub credential_envelope: Option<String>,
 }
 
 impl ProviderContext {

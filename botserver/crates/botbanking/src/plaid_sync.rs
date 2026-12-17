@@ -138,17 +138,17 @@ fn row_key(transaction: &FeedTransaction) -> (String, String) {
     )
 }
 
-/// Stage all pages and commit them once. Nothing is written when a page is
-/// incomplete, consent is inactive, a mutation error is present, or a row
-/// cannot be normalized.
-pub fn apply_plaid_sync_pages(
-    ledger: &mut FeedLedger,
-    state: &mut PlaidSyncState,
+/// Stage every page into the shared importer without committing. The caller
+/// persists the returned staged import atomically through `feed_core` so a
+/// database-backed refresh and the pure harness share identical row mapping,
+/// grant enforcement, pending/posted supersession and cursor validation.
+pub fn stage_plaid_sync_pages(
+    ledger: &FeedLedger,
+    state: &PlaidSyncState,
     contexts: &[PlaidContextAccount],
     pages: &[Value],
     run_id: &str,
-    consent_active: bool,
-) -> Result<ImportSummary, PlaidError> {
+) -> Result<(StagedImport, PlaidSyncState), PlaidError> {
     if pages.is_empty() {
         return Err(PlaidError::IncompletePages);
     }
@@ -173,7 +173,11 @@ pub fn apply_plaid_sync_pages(
         }
     }
 
-    let mut staged = StagedImport::begin(run_id, &ledger.checkpoint.connection_id, ledger.checkpoint.cursor.clone());
+    let mut staged = StagedImport::begin(
+        run_id,
+        &ledger.checkpoint.connection_id,
+        ledger.checkpoint.cursor.clone(),
+    );
     let page_count = pages.len();
     for (index, page) in pages.iter().enumerate() {
         let mut rows: Vec<FeedTransaction> = Vec::new();
@@ -264,6 +268,22 @@ pub fn apply_plaid_sync_pages(
         }
     }
 
+    Ok((staged, working_state))
+}
+
+/// Stage all pages and commit them once. Nothing is written when a page is
+/// incomplete, consent is inactive, a mutation error is present, or a row
+/// cannot be normalized.
+pub fn apply_plaid_sync_pages(
+    ledger: &mut FeedLedger,
+    state: &mut PlaidSyncState,
+    contexts: &[PlaidContextAccount],
+    pages: &[Value],
+    run_id: &str,
+    consent_active: bool,
+) -> Result<ImportSummary, PlaidError> {
+    let (staged, working_state) =
+        stage_plaid_sync_pages(ledger, state, contexts, pages, run_id)?;
     let summary = staged.commit(ledger, consent_active).map_err(|error| match error {
         FeedError::ConsentRevoked => PlaidError::ConsentRevoked,
         FeedError::ConnectionMismatch | FeedError::InvalidPage(_) => PlaidError::InvalidItemScope,

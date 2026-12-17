@@ -44,6 +44,7 @@ mod storage_docx_tables;
 pub mod storage_docx_hf;
 pub mod docx_source_types;
 pub mod storage_docx_source;
+pub mod storage_docx_upgrade;
 pub mod storage_drive;
 pub mod storage_drive_listing;
 pub mod storage_drive_package;

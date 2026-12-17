@@ -651,6 +651,10 @@ integrations-banking-wise-sync-failed = La richiesta dell’estratto conto non �
 integrations-banking-wise-no-profiles = Nessun profilo Wise riportato per questo token.
 integrations-banking-wise-no-balances = Nessun saldo riportato per questo profilo Wise.
 integrations-banking-wise-safety-note = Per i saldi selezionati vengono richieste solo finestre limitate di estratti conto in sola lettura. Saldi, commissioni e righe di conversione restano separati; i trasferimenti non sono mai consentiti.
+integrations-banking-wise-capability-disabled = La funzionalità di estratti conto Wise è disattivata. Profili, saldi e storico degli estratti esistenti non vengono modificati.
+integrations-banking-wise-capability-enabled = La funzionalità di estratti conto Wise è attivata.
+integrations-banking-wise-capability-disable = Disattiva estratti conto
+integrations-banking-wise-capability-enable = Attiva estratti conto
 
 # Read-only banking consent lifecycle (#4386)
 integrations-banking-consent-panel-title = Consenso bancario
@@ -750,3 +754,28 @@ integrations-banking-pluggy-limitation-transactions-not-verified = Funzionalità
 integrations-banking-pluggy-limitation-connector-not-reported = Identificatore connettore del provider non segnalato.
 integrations-banking-pluggy-limitation-authorization-failed = Autorizzazione del provider non riuscita o rifiutata.
 integrations-banking-pluggy-limitation-generic = Limitazione segnalata dal provider.
+
+integrations-banking-truelayer-eligibility-title = Idoneità dei conti TrueLayer
+integrations-banking-truelayer-check-eligibility = Verifica idoneità
+integrations-banking-truelayer-eligible = Idoneo per l'importazione in sola lettura: { $count } conto/i
+integrations-banking-truelayer-not-eligible = Non idoneo per l'importazione: { $reason }
+integrations-banking-truelayer-needs-selection = Seleziona un istituto supportato e conti aziendali prima di verificare l'idoneità.
+
+# Plaid read-only feed controls (#4391)
+integrations-banking-plaid-panel-title = Feed Plaid in sola lettura
+integrations-banking-plaid-country = Paese (US o CA)
+integrations-banking-plaid-institution-id = ID istituto
+integrations-banking-plaid-institution-name = Nome istituto
+integrations-banking-plaid-granted-accounts = ID conti selezionati (separati da virgola)
+integrations-banking-plaid-accounts = Metadati conto (JSON o righe: id|sottotipo|valuta|paese|maschera)
+integrations-banking-plaid-business = Conto aziendale
+integrations-banking-plaid-transactions-product = Prodotto Transactions disponibile
+integrations-banking-plaid-public-token = Token pubblico Link
+integrations-banking-plaid-check-eligibility = Verifica idoneità
+integrations-banking-plaid-link = Continua su Plaid Link
+integrations-banking-plaid-exchange = Scambia e collega
+integrations-banking-plaid-sync = Aggiorna transazioni Plaid
+integrations-banking-plaid-disconnect = Scollega Plaid
+integrations-banking-plaid-ready = Idoneo all’importazione
+integrations-banking-plaid-not-ready = Non idoneo all’importazione
+integrations-banking-plaid-sync-result = Importazione verificata: aggiunti { $added } · aggiornati { $updated } · saltati { $skipped } · non riusciti { $failed }

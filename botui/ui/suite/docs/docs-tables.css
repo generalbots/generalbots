@@ -398,6 +398,17 @@
 .gb-dtbl-result button { padding: 4px 10px; }
 .gb-dtbl-status-line { min-height: 18px; font-size: var(--text-2xs); color: var(--gb-muted, var(--id-muted)); }
 
+@media screen and (max-width: 760px) {
+  .docs-doc-view { max-width: calc(100vw - 16px); }
+  .docs-doc-view table.docs-table { max-width: 100%; }
+  .docs-doc-view table.docs-table th,
+  .docs-doc-view table.docs-table td {
+    min-width: 0;
+    padding: 4px 6px;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+}
 @media print {
   #gb-docs-tbl-toolbar,
   #gb-docs-tbl-toolbar.gb-dtbl-open { display: none; }
@@ -405,4 +416,17 @@
   .docs-doc-view th.gb-dtbl-selected { box-shadow: none; }
   .docs-doc-view table.docs-tbl-style-plain td:focus,
   .docs-doc-view table.docs-tbl-style-plain th:focus { outline: none; }
+  .docs-doc-view table.docs-table {
+    width: 100% !important;
+    max-width: 100%;
+    table-layout: fixed;
+  }
+  .docs-doc-view table.docs-table th,
+  .docs-doc-view table.docs-table td {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+  .docs-doc-view table.docs-table thead { display: table-header-group; }
+  .docs-doc-view table.docs-table tr { break-inside: avoid; }
 }

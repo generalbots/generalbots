@@ -214,6 +214,80 @@ fn response_kind_key(kind: Option<&str>) -> &'static str {
     }
 }
 
+/// Pure localized escalation evidence, impact and review options shared by
+/// the durable worker and the offline reply/escalation timeline fixture.
+pub(crate) fn render_escalation_sections(
+    locale: &botlib::i18n::Locale,
+    response_kind: Option<&str>,
+    delivered_at: Option<DateTime<Utc>>,
+    now: DateTime<Utc>,
+    status: &str,
+    due: &str,
+    timezone: &str,
+    blocker_label: &str,
+) -> (String, String, String) {
+    let response_label = botlib::i18n::translate(
+        locale,
+        response_kind_key(response_kind),
+        &[],
+    );
+    let delivered_label = delivered_at.unwrap_or(now).format("%Y-%m-%d %H:%M UTC").to_string();
+    let evidence = botlib::i18n::translate(
+        locale,
+        "tasks-reminder-escalation-evidence",
+        &[
+            ("response", response_label.as_str()),
+            ("delivered", delivered_label.as_str()),
+        ],
+    );
+    let impact = botlib::i18n::translate(
+        locale,
+        "tasks-reminder-escalation-impact",
+        &[
+            ("status", status),
+            ("due", due),
+            ("timezone", timezone),
+            ("blocker", blocker_label),
+        ],
+    );
+    let options = botlib::i18n::translate(locale, "tasks-reminder-escalation-options", &[]);
+    (evidence, impact, options)
+}
+
+/// Pure localized reminder copy. Production resolves the recipient locale
+/// and escalation facts from storage, then routes the draft through
+/// `NotificationSink`; the offline timeline fixture calls the same renderer
+/// with a captured sink and never touches a production recipient.
+pub(crate) fn render_reminder_notification(
+    locale: &botlib::i18n::Locale,
+    task_title: &str,
+    due: &str,
+    timezone: &str,
+    stage: &str,
+    escalation: Option<(&str, &str, &str)>,
+) -> (String, String) {
+    let title = botlib::i18n::translate(locale, "tasks-reminder-title", &[]);
+    let body = botlib::i18n::translate(
+        locale,
+        body_key(stage),
+        &[
+            ("task", task_title),
+            ("due", due),
+            ("timezone", timezone),
+        ],
+    );
+    if stage != "escalation" {
+        return (title, body);
+    }
+    match escalation {
+        Some((evidence, impact, options)) => (
+            title,
+            format!("{body}\n{evidence}\n{impact}\n{options}"),
+        ),
+        None => (title, body),
+    }
+}
+
 fn escalation_evidence(
     conn: &mut PgConnection,
     task: &Task,
@@ -256,20 +330,6 @@ fn escalation_evidence(
     .ok()
     .flatten()
     .and_then(|row| row.delivered_at);
-    let response_label = botlib::i18n::translate(
-        locale,
-        response_kind_key(latest_kind.as_deref()),
-        &[],
-    );
-    let delivered_label = delivered_at.unwrap_or(now).format("%Y-%m-%d %H:%M UTC").to_string();
-    let evidence = botlib::i18n::translate(
-        locale,
-        "tasks-reminder-escalation-evidence",
-        &[
-            ("response", response_label.as_str()),
-            ("delivered", delivered_label.as_str()),
-        ],
-    );
     let blocker_id = blocked_by_incomplete_dependency(conn, task).ok().flatten();
     let blocker_label = match blocker_id {
         Some(blocker) => diesel::sql_query(
@@ -287,17 +347,16 @@ fn escalation_evidence(
     };
     let due = due_label(task);
     let timezone = task.due_timezone.as_deref().unwrap_or("UTC");
-    let impact = botlib::i18n::translate(
+    let (evidence, impact, options) = render_escalation_sections(
         locale,
-        "tasks-reminder-escalation-impact",
-        &[
-            ("status", task.status.as_str()),
-            ("due", due.as_str()),
-            ("timezone", timezone),
-            ("blocker", blocker_label.as_str()),
-        ],
+        latest_kind.as_deref(),
+        delivered_at,
+        now,
+        task.status.as_str(),
+        due.as_str(),
+        timezone,
+        blocker_label.as_str(),
     );
-    let options = botlib::i18n::translate(locale, "tasks-reminder-escalation-options", &[]);
     let title = botlib::i18n::translate(locale, "tasks-reminder-title", &[]);
     (title, evidence, impact, options)
 }
@@ -310,26 +369,26 @@ fn notification_content(
     now: DateTime<Utc>,
 ) -> (String, String) {
     let locale = locale_for_user(conn, recipient);
-    let title = botlib::i18n::translate(&locale, "tasks-reminder-title", &[]);
     let due = due_label(task);
     let timezone = task.due_timezone.as_deref().unwrap_or("UTC");
-    let body = botlib::i18n::translate(
-        &locale,
-        body_key(stage),
-        &[
-            ("task", task.title.as_str()),
-            ("due", due.as_str()),
-            ("timezone", timezone),
-        ],
-    );
     if stage != "escalation" {
-        return (title, body);
+        return render_reminder_notification(
+            &locale,
+            &task.title,
+            due.as_str(),
+            timezone,
+            stage,
+            None,
+        );
     }
-    let (_, evidence, impact, options) =
-        escalation_evidence(conn, task, &locale, now);
-    (
-        title,
-        format!("{body}\n{evidence}\n{impact}\n{options}"),
+    let (_, evidence, impact, options) = escalation_evidence(conn, task, &locale, now);
+    render_reminder_notification(
+        &locale,
+        &task.title,
+        due.as_str(),
+        timezone,
+        stage,
+        Some((evidence.as_str(), impact.as_str(), options.as_str())),
     )
 }
 
@@ -570,6 +629,71 @@ fn latest_response_after(
     Ok(row.found)
 }
 
+/// One localized notification ready to be routed to a recipient. Production
+/// inserts it into `user_notifications`; offline tests capture it in memory.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct NotificationDraft {
+    pub recipient: Uuid,
+    pub kind: &'static str,
+    pub resource_type: &'static str,
+    pub resource_id: String,
+    pub title: String,
+    pub body: String,
+    pub deep_app: &'static str,
+    pub deep_params: String,
+}
+
+/// Injectable notification boundary. `UserNotificationSink` is the only
+/// production implementation; tests substitute a captured in-memory sink.
+pub(crate) trait NotificationSink {
+    /// Returns `true` when this call created the visible notice and `false`
+    /// when the unique delivery key already existed.
+    fn deliver(&mut self, notice: &NotificationDraft) -> Result<bool, String>;
+}
+
+pub(crate) struct UserNotificationSink<'a> {
+    pub(crate) conn: &'a mut PgConnection,
+}
+
+impl NotificationSink for UserNotificationSink<'_> {
+    fn deliver(&mut self, notice: &NotificationDraft) -> Result<bool, String> {
+        let inserted = diesel::sql_query(
+            "INSERT INTO user_notifications \
+             (user_id, org_id, kind, resource_type, resource_id, title, body, \
+              deep_app, deep_params, actor_id) \
+             VALUES ($1, NULL, $2, $3, $4, $5, $6, $7, $8::jsonb, NULL) \
+             ON CONFLICT (user_id, kind, resource_type, resource_id) DO NOTHING",
+        )
+        .bind::<SqlUuid, _>(notice.recipient)
+        .bind::<Text, _>(notice.kind)
+        .bind::<Text, _>(notice.resource_type)
+        .bind::<Text, _>(&notice.resource_id)
+        .bind::<Text, _>(&notice.title)
+        .bind::<Text, _>(&notice.body)
+        .bind::<Text, _>(notice.deep_app)
+        .bind::<Text, _>(&notice.deep_params)
+        .execute(self.conn)
+        .map_err(|error| format!("Notification insert error: {error}"))?;
+        if inserted > 0 {
+            return Ok(true);
+        }
+        let exists: BoolRow = diesel::sql_query(
+            "SELECT EXISTS (SELECT 1 FROM user_notifications \
+             WHERE user_id = $1 AND kind = $2 AND resource_type = $3 AND resource_id = $4) AS found",
+        )
+        .bind::<SqlUuid, _>(notice.recipient)
+        .bind::<Text, _>(notice.kind)
+        .bind::<Text, _>(notice.resource_type)
+        .bind::<Text, _>(&notice.resource_id)
+        .get_result(self.conn)
+        .map_err(|error| format!("Notification verify error: {error}"))?;
+        if !exists.found {
+            return Err("notification_not_confirmed".to_string());
+        }
+        Ok(false)
+    }
+}
+
 fn send_notification(
     conn: &mut PgConnection,
     job: &ReminderJobRow,
@@ -586,6 +710,17 @@ fn send_notification(
     }
     let (title, body) = notification_content(conn, recipient, task, stage, now);
     let key = delivery_key(job);
+    let params = json!({"id": task.id.to_string(), "task_id": task.id.to_string()}).to_string();
+    let draft = NotificationDraft {
+        recipient,
+        kind: REMINDER_KIND,
+        resource_type: REMINDER_RESOURCE_TYPE,
+        resource_id: key,
+        title,
+        body,
+        deep_app: "tasks",
+        deep_params: params,
+    };
     // Mark provider acceptance first; a crash before the final update replays
     // with the same unique delivery key, so the visible notice is created once.
     diesel::sql_query(
@@ -596,40 +731,11 @@ fn send_notification(
     .bind::<Timestamptz, _>(now)
     .execute(conn)
     .map_err(|error| format!("Reminder acceptance error: {error}"))?;
-    let params = json!({"id": task.id.to_string(), "task_id": task.id.to_string()}).to_string();
-    let inserted = diesel::sql_query(
-        "INSERT INTO user_notifications \
-         (user_id, org_id, kind, resource_type, resource_id, title, body, \
-          deep_app, deep_params, actor_id) \
-         VALUES ($1, NULL, $2, $3, $4, $5, $6, 'tasks', $7::jsonb, NULL) \
-         ON CONFLICT (user_id, kind, resource_type, resource_id) DO NOTHING",
-    )
-    .bind::<SqlUuid, _>(recipient)
-    .bind::<Text, _>(REMINDER_KIND)
-    .bind::<Text, _>(REMINDER_RESOURCE_TYPE)
-    .bind::<Text, _>(&key)
-    .bind::<Text, _>(&title)
-    .bind::<Text, _>(&body)
-    .bind::<Text, _>(&params)
-    .execute(conn)
-    .map_err(|error| format!("Notification insert error: {error}"))?;
-    if inserted == 0 {
-        let exists: BoolRow = diesel::sql_query(
-            "SELECT EXISTS (SELECT 1 FROM user_notifications \
-             WHERE user_id = $1 AND kind = $2 AND resource_type = $3 AND resource_id = $4) AS found",
-        )
-        .bind::<SqlUuid, _>(recipient)
-        .bind::<Text, _>(REMINDER_KIND)
-        .bind::<Text, _>(REMINDER_RESOURCE_TYPE)
-        .bind::<Text, _>(&key)
-        .get_result(conn)
-        .map_err(|error| format!("Notification verify error: {error}"))?;
-        if !exists.found {
-            return Err("notification_not_confirmed".to_string());
-        }
-        return mark_delivered(conn, job, now, true);
-    }
-    mark_delivered(conn, job, now, false)
+    let inserted = {
+        let mut sink = UserNotificationSink { conn: &mut *conn };
+        sink.deliver(&draft)?
+    };
+    mark_delivered(conn, job, now, !inserted)
 }
 
 fn grace_delivery(

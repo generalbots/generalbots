@@ -273,3 +273,10 @@ pub fn normalize_snapshot_units(
         project.settings.resource_units_version = RESOURCE_UNITS_PERCENT_VERSION;
     }
 }
+
+#[cfg(test)]
+#[path = "resource_units_tests.rs"]
+mod resource_units_tests;
+#[cfg(test)]
+#[path = "resource_units_snapshot_tests.rs"]
+mod resource_units_snapshot_tests;

@@ -132,6 +132,11 @@ pub struct ProjectSettings {
     /// returns the current project without creating another revision.
     #[serde(default)]
     pub applied_revision_keys: Vec<String>,
+    /// #4272 — the milestone the contract commits to. Resource-load previews
+    /// name this milestone (instead of guessing the latest one) so a planner
+    /// sees the contractual impact of moving an overloaded assignment.
+    #[serde(default)]
+    pub contractual_milestone_id: Option<Uuid>,
 }
 
 /// #4274 — internal unit version for work resource capacity and assignment
@@ -174,6 +179,7 @@ impl Default for ProjectSettings {
             resource_units_version: RESOURCE_UNITS_PERCENT_VERSION,
             import_key: None,
             applied_revision_keys: Vec::new(),
+            contractual_milestone_id: None,
         }
     }
 }
@@ -735,6 +741,9 @@ pub struct UpdateProjectRequest {
     /// scheduling without replacing the rest of the settings.
     #[serde(default)]
     pub schedule_direction: Option<ScheduleDirection>,
+    /// #4272 — set or clear the milestone the contract commits to.
+    #[serde(default)]
+    pub contractual_milestone_id: Option<Option<Uuid>>,
     #[serde(default)]
     pub base_revision: Option<u64>,
 }
@@ -1001,6 +1010,14 @@ pub struct UpdateTaskTrackingRequest {
 pub struct SetStatusDateRequest {
     pub status_date: Option<NaiveDate>,
     /// #4273 — optional base revision; a stale status-date edit is rejected.
+    #[serde(default)]
+    pub base_revision: Option<u64>,
+}
+
+/// #4273 — DELETE routes carry the last acknowledged project revision in the
+/// query string so a stale deletion is rejected with a conflict comparison.
+#[derive(Debug, Deserialize, Default)]
+pub struct DeleteRevisionQuery {
     #[serde(default)]
     pub base_revision: Option<u64>,
 }

@@ -193,9 +193,19 @@ impl ProviderAdapter for WiseAdapter {
     fn safe_action_catalog(&self) -> Vec<LlmSafeAction> {
         let mut actions = self.legacy.safe_action_catalog();
         actions.retain(|action| action.name != "wise.transfers.create");
-        if !actions
-            .iter()
-            .any(|action| action.name == "wise.statements.list")
+        let provider_flag = std::env::var(
+            crate::banking_capability::WISE_STATEMENT_CAPABILITY_ENV,
+        )
+        .ok();
+        let capability = crate::banking_capability::effective_statement_capability(
+            "wise",
+            provider_flag.as_deref(),
+            None,
+        );
+        if capability.is_enabled()
+            && !actions
+                .iter()
+                .any(|action| action.name == "wise.statements.list")
         {
             actions.push(LlmSafeAction {
                 name: "wise.statements.list".to_string(),

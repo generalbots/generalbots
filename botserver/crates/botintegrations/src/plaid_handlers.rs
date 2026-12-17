@@ -18,13 +18,15 @@ use crate::banking_core::{
 };
 use crate::error::IntegrationError;
 use crate::handlers_connections::record_outcome;
-use crate::providers::plaid::{
-    create_link_token, evaluate_plaid_selection, exchange_public_token, PlaidCredentials,
-    PlaidSelectionRequest, PlaidSelectionReport, READ_ONLY_SCOPES,
+use crate::plaid_http::{
+    load_plaid_credentials, load_plaid_merge_credentials, load_plaid_row, selection_json,
 };
-use crate::repository;
+use crate::providers::plaid::{
+    create_link_token, evaluate_plaid_selection, exchange_public_token, PlaidSelectionRequest,
+    READ_ONLY_SCOPES,
+};
 use crate::request::{parse_bot_id, parse_connection_id};
-use crate::scope::{resolve_scope, ConnectionScope};
+use crate::scope::resolve_scope;
 use crate::state::IntegrationState;
 #[derive(Debug, Deserialize)]
 pub struct PlaidEligibilityRequest {
@@ -67,92 +69,6 @@ pub struct PlaidExchangeRequest {
     pub scopes: Vec<String>,
     #[serde(default)]
     pub environment: Option<String>,
-}
-fn merge_credentials(secret: Value, configuration: &Value) -> Value {
-    let mut object = match secret {
-        Value::Object(map) => map,
-        _ => serde_json::Map::new(),
-    };
-    for key in [
-        "client_id",
-        "environment",
-        "country",
-        "institution_country",
-        "institution_id",
-        "institution_name",
-    ] {
-        if object.get(key).and_then(Value::as_str).map(str::trim).filter(|value| !value.is_empty()).is_some() {
-            continue;
-        }
-        if let Some(value) = configuration.get(key) {
-            if value.as_str().map(str::trim).filter(|text| !text.is_empty()).is_some() {
-                object.insert(key.to_string(), value.clone());
-            }
-        }
-    }
-    Value::Object(object)
-}
-fn selection_json(report: &PlaidSelectionReport) -> Value {
-    json!({
-        "institution": {
-            "institution_id": report.institution.institution_id,
-            "institution_name": report.institution.institution_name,
-            "country": report.institution.country,
-            "currency": report.institution.currency,
-            "products": report.institution.products,
-            "transactions_product": report.institution.transactions_product,
-            "business_accounts_supported": report.institution.business_accounts_supported,
-            "eligible": report.institution.eligible,
-            "reason_code": report.institution.reason_code,
-            "limitation": report.institution.limitation,
-        },
-        "accounts": report.accounts.iter().map(|account| json!({
-            "account_id": account.account_id,
-            "institution_id": account.institution_id,
-            "institution_name": account.institution_name,
-            "country": account.country,
-            "currency": account.currency,
-            "masked_account": account.masked_account,
-            "account_type": account.account_type,
-            "eligible": account.eligible,
-            "reason_code": account.reason_code,
-            "limitation": account.limitation,
-        })).collect::<Vec<_>>(),
-        "eligible_accounts": report.eligible_accounts.iter().map(|account| json!({
-            "account_id": account.provider_account_id,
-            "masked_account": account.masked_account,
-            "currency": account.currency,
-            "country": account.country,
-            "account_type": account.account_type,
-        })).collect::<Vec<_>>(),
-        "missing_permission": report.missing_permission,
-        "ready": report.ready,
-        "actionable_reason": report.actionable_reason,
-        "read_only_scopes": READ_ONLY_SCOPES,
-    })
-}
-async fn load_plaid_row(
-    state: &IntegrationState,
-    scope: &ConnectionScope,
-    connection_id: uuid::Uuid,
-) -> Result<crate::rows::ConnectionRow, IntegrationError> {
-    let mut conn = state.pool.get()?;
-    ensure_schema(&mut conn)?;
-    let row = repository::get(&mut conn, scope, connection_id)?.ok_or(IntegrationError::NotFound)?;
-    if !row.provider_slug.eq_ignore_ascii_case("plaid") {
-        return Err(IntegrationError::Validation(
-            "this endpoint is only available for the Plaid provider".to_string(),
-        ));
-    }
-    Ok(row)
-}
-async fn load_plaid_credentials(
-    state: &IntegrationState,
-    row: &crate::rows::ConnectionRow,
-) -> Result<PlaidCredentials, IntegrationError> {
-    let secret = state.vault.load_strict(&row.vault_path).await?;
-    let merged = merge_credentials(secret, &row.configuration);
-    PlaidCredentials::parse(&merged).map_err(IntegrationError::Validation)
 }
 /// POST /api/bots/:bot_id/integration-connections/:connection_id/banking/plaid/eligibility
 pub async fn eligibility(
@@ -249,7 +165,7 @@ pub async fn exchange(
     let now = chrono::Utc::now().timestamp();
     let row = load_plaid_row(&state, &scope, connection_uuid).await?;
     let existing_secret = state.vault.load_strict(&row.vault_path).await?;
-    let mut merged = merge_credentials(existing_secret, &row.configuration);
+    let mut merged = load_plaid_merge_credentials(existing_secret, &row.configuration);
     if let Some(environment) = request
         .environment
         .as_deref()
@@ -412,30 +328,13 @@ pub async fn exchange(
 }
 /// POST /api/integrations/plaid/webhook
 ///
-/// Plaid deliveries are verified by `verify_plaid_verification` (JWT body
-/// digest, freshness and injected signature verifier) before a coalesced
-/// refresh is scheduled through the shared bank-feed event queue. The endpoint
-/// fails closed while signed ECDSA verification keys are not configured.
+/// Deliveries are verified by `verify_plaid_verification` (ES256 JWT body
+/// digest, freshness and pinned verification key) before a coalesced Item
+/// refresh is scheduled through the shared bank-feed event queue.
 pub async fn webhook(
+    State(state): State<Arc<IntegrationState>>,
     headers: axum::http::HeaderMap,
     body: axum::body::Bytes,
 ) -> Result<Json<Value>, IntegrationError> {
-    let header = headers
-        .get(crate::providers::plaid::PLAID_VERIFICATION_HEADER)
-        .and_then(|value| value.to_str().ok());
-    let now = chrono::Utc::now().timestamp();
-    let error = crate::providers::plaid::verify_plaid_verification(
-        header,
-        &body,
-        now,
-        300,
-        |_, _, _| false,
-    )
-    .err()
-    .unwrap_or(crate::providers::plaid::PlaidWebhookError::InvalidSignature);
-    log::warn!("rejected Plaid webhook: {}", error.code());
-    Err(IntegrationError::Validation(format!(
-        "Plaid webhook verification failed: {}",
-        error.code()
-    )))
+    crate::plaid_webhook_handler::handle_webhook(state, headers, body).await
 }

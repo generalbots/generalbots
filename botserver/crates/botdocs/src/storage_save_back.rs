@@ -52,5 +52,8 @@ mod refusal_tests;
 #[path = "storage_save_back_regenerate_tests.rs"]
 mod regenerate_tests;
 #[cfg(test)]
+#[path = "storage_save_back_table_tests.rs"]
+mod table_tests;
+#[cfg(test)]
 #[path = "storage_save_back_tests.rs"]
 mod tests;

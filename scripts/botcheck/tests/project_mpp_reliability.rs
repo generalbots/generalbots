@@ -187,6 +187,19 @@ fn zero_duration_milestones_are_handled_in_rust_and_browser_schedulers() {
 
     let gantt = read("botui/ui/suite/project/project-gantt.js");
     assert!(gantt.contains("gantt-milestone"));
+
+    let mpp_tests = read("botserver/crates/botproject/src/import/mpp_plan_tests.rs");
+    assert!(mpp_tests.contains(
+        "mpp_zero_duration_milestone_round_trip_keeps_gate_instants_durations_successor_and_report"
+    ));
+    let reference = read(
+        "scripts/botcheck/tests/fixtures/issue_4268/ms_project_reference_plan.xml",
+    );
+    assert!(reference.contains("<Start>2026-09-04T14:00:00</Start>"));
+    assert!(reference.contains("<Finish>2026-09-08T12:00:00</Finish>"));
+    let report = read("botserver/crates/botproject/src/milestone_report.rs");
+    assert!(report.contains("pub fn build_executive_milestone_report"));
+    assert!(report.contains("pub fn export_executive_milestone_report_markdown"));
 }
 
 #[test]

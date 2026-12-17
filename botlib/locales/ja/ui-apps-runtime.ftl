@@ -179,6 +179,7 @@ project-load-status-cycle = 依存関係の循環によりブロック
 project-load-status-invalid = プレビューできません
 project-load-preview-title = 一時的な移動
 project-load-milestone = マイルストーン
+project-load-contractual-milestone = 契約マイルストーン
 project-load-load-line = 影響日の過負荷
 project-load-violation = { $task } は { $requested } に開始できません: { $predecessor } は { $required } に終了します。
 project-load-snapped = 対象日は稼働日ではありません。最も近い稼働日を使用しました。

@@ -57,6 +57,12 @@ fn map_error(error: String) -> ResponseError {
             crate::wise_statements::ERR_STATEMENT_REAUTHORIZATION_REQUIRED,
         );
     }
+    if error == crate::banking_capability::ERR_STATEMENT_CAPABILITY_DISABLED {
+        return static_error(
+            StatusCode::FORBIDDEN,
+            crate::banking_capability::ERR_STATEMENT_CAPABILITY_DISABLED,
+        );
+    }
     if error == crate::wise_statements::ERR_STATEMENT_ACCESS_UNSUPPORTED {
         return static_error(
             StatusCode::UNPROCESSABLE_ENTITY,
