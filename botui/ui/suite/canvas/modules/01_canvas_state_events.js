@@ -24,6 +24,7 @@
     C.zoom = 1;
     C.panX = 0;
     C.panY = 0;
+    C._fitActive = false;
     C.strokeColor = "#000000";
     C.fillColor = "#ffffff";
     C.strokeWidth = 2;
@@ -150,6 +151,10 @@
         if (!container) return;
         C.canvas.width = container.clientWidth || 800;
         C.canvas.height = container.clientHeight || 600;
+        if (C._fitActive && typeof C.fitToScreen === "function") {
+            C.fitToScreen();
+            return;
+        }
         C.redraw();
     }
     C.selectTool = function selectTool(tool) {
@@ -205,6 +210,7 @@
         if (!C.isDrawing || !C.canvas) return;
         const p = C.canvasPoint(e);
         if (C.currentTool === "pan") {
+            C._fitActive = false;
             C.panX += e.movementX;
             C.panY += e.movementY;
             C.redraw();
@@ -276,17 +282,24 @@
                 height: 0,
             });
         } else if (C.currentTool === "text") {
-            const text = (window.GBModal||{prompt:prompt}).prompt("Text content:", "");
-            if (text === null || text === "") return;
-            element = Object.assign({}, base, {
-                type: "text",
-                text: text,
-                fontSize: C.fontSize,
+            const context = {
+                elements: C.elements,
+                layer: C.activeLayerId,
                 x: C.startX,
                 y: C.startY,
-                width: text.length * C.fontSize * 0.6,
-                height: C.fontSize * 1.4,
-            });
+                fontSize: C.fontSize,
+                base: base,
+            };
+            const label = window.gbT ? window.gbT("canvas-text-prompt", "Text content:") : "Text content:";
+            const modal = window.GBModal || { prompt: prompt };
+            const result = modal.prompt(label, "");
+            const finish = function (value) { C.applyTextPrompt(context, value); };
+            if (result && typeof result.then === "function") {
+                result.then(finish, function () { return null; });
+            } else {
+                finish(result);
+            }
+            return;
         } else if (C.currentTool === "image") {
             C.pickImage(function (img) {
                 if (!img) return;
@@ -338,6 +351,7 @@
     C.handleWheel = function handleWheel(e) {
         if (!C.canvas) return;
         e.preventDefault();
+        C._fitActive = false;
         C.zoom = Math.max(0.1, Math.min(5, C.zoom * (e.deltaY > 0 ? 0.9 : 1.1)));
         C.setZoomLabel();
         C.redraw();

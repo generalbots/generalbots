@@ -21,37 +21,59 @@
     }
 
     function rememberPosition(buffer) {
-        if (!buffer || !buffer.textarea) return;
-        buffer.caret = {
-            start: buffer.textarea.selectionStart || 0,
-            end: buffer.textarea.selectionEnd || 0
-        };
-        buffer.scroll = buffer.textarea.scrollTop || 0;
+        if (!buffer) return;
+        var selection = E.selectionOf ? E.selectionOf(buffer) : null;
+        if (!selection) {
+            if (!buffer.textarea) return;
+            selection = {
+                start: buffer.textarea.selectionStart || 0,
+                end: buffer.textarea.selectionEnd || 0
+            };
+        }
+        buffer.caret = { start: selection.start, end: selection.end };
+        buffer.scroll = E.scrollOf ? E.scrollOf(buffer)
+            : (buffer.textarea ? buffer.textarea.scrollTop || 0 : 0);
     }
 
     function restorePosition(buffer) {
-        if (!buffer || !buffer.textarea) return;
-        var textarea = buffer.textarea;
+        if (!buffer) return;
         var caret = N.normalizeCaret(buffer.value, buffer.caret);
-        textarea.focus();
-        if (typeof textarea.setSelectionRange === "function") {
-            textarea.setSelectionRange(caret.start, caret.end);
+        if (E.setSelection && E.setScroll) {
+            E.setSelection(buffer, caret.start, caret.end, true);
+            E.setScroll(buffer, parseInt(buffer.scroll, 10) || 0);
+        } else if (buffer.textarea) {
+            var textarea = buffer.textarea;
+            textarea.focus();
+            if (typeof textarea.setSelectionRange === "function") {
+                textarea.setSelectionRange(caret.start, caret.end);
+            }
+            var maximum = Math.max(0,
+                (textarea.scrollHeight || 0) - (textarea.clientHeight || 0));
+            textarea.scrollTop = Math.max(0, Math.min(parseInt(buffer.scroll, 10) || 0, maximum));
         }
-        var maximum = Math.max(0,
-            (textarea.scrollHeight || 0) - (textarea.clientHeight || 0));
-        textarea.scrollTop = Math.max(0, Math.min(parseInt(buffer.scroll, 10) || 0, maximum));
         buffer.caret = caret;
         updatePosition(buffer);
     }
 
     function gotoLine(buffer, line) {
-        if (!buffer || !buffer.textarea) return;
+        if (!buffer) return;
         var exact = N.clampLine(buffer.value, line);
+        if (buffer.enhanced && typeof buffer.enhanced.gotoLine === "function") {
+            buffer.enhanced.gotoLine(exact);
+            var offset = N.lineOffset(buffer.value, exact);
+            buffer.caret = { start: offset, end: offset };
+            updatePosition(buffer);
+            return;
+        }
         var range = N.selectionForLine(buffer.value, exact);
         var textarea = buffer.textarea;
-        textarea.focus();
-        if (typeof textarea.setSelectionRange === "function") {
-            textarea.setSelectionRange(range.start, range.start);
+        if (!textarea) return;
+        if (E.setSelection) E.setSelection(buffer, range.start, range.start, true);
+        else {
+            textarea.focus();
+            if (typeof textarea.setSelectionRange === "function") {
+                textarea.setSelectionRange(range.start, range.start);
+            }
         }
         var style = typeof window.getComputedStyle === "function"
             ? window.getComputedStyle(textarea) : null;
@@ -59,7 +81,8 @@
         buffer.caret = { start: range.start, end: range.start };
         buffer.scroll = N.scrollTopForLine(exact, lineHeight,
             textarea.clientHeight || 0, textarea.scrollHeight || 0);
-        textarea.scrollTop = buffer.scroll;
+        if (E.setScroll) E.setScroll(buffer, buffer.scroll);
+        else textarea.scrollTop = buffer.scroll;
         updatePosition(buffer);
     }
 
@@ -72,7 +95,10 @@
             return;
         }
         var info = window.GBEditorDiff.stats(buffer);
-        var current = N.lineAtOffset(buffer.value, buffer.textarea.selectionStart);
+        var selection = E.selectionOf ? E.selectionOf(buffer) : null;
+        var caretStart = selection ? selection.start
+            : (buffer.textarea ? buffer.textarea.selectionStart : 0);
+        var current = N.lineAtOffset(buffer.value, caretStart);
         var lineLabel = t("editor-change-line", "Line {line}", { line: current });
         if (!info.changed.length) {
             position.textContent = lineLabel + " · " + t("editor-no-changes", "No changes");
@@ -95,7 +121,10 @@
             updatePosition(buffer);
             return;
         }
-        var current = N.lineAtOffset(buffer.value, buffer.textarea.selectionStart);
+        var selection = E.selectionOf ? E.selectionOf(buffer) : null;
+        var caretStart = selection ? selection.start
+            : (buffer.textarea ? buffer.textarea.selectionStart : 0);
+        var current = N.lineAtOffset(buffer.value, caretStart);
         gotoLine(buffer, N.nextChangeLine(info.changed, current, delta));
         E.showState("", false);
     }
@@ -108,7 +137,33 @@
 
     document.addEventListener("keydown", function (event) {
         var buffer = activeBuffer();
-        if (!buffer || document.activeElement !== buffer.textarea) return;
+        if (!buffer) return;
+        var focused = E.isBufferFocused ? E.isBufferFocused(buffer)
+            : document.activeElement === buffer.textarea;
+        if (!focused) return;
+        if (buffer.enhanced) return;
+        if ((event.ctrlKey || event.metaKey) && !event.altKey) {
+            var shortcut = String(event.key).toLowerCase();
+            if (shortcut === "z") {
+                event.preventDefault();
+                if (event.shiftKey) {
+                    if (E.redoBuffer) E.redoBuffer(buffer);
+                } else if (E.undoBuffer) {
+                    E.undoBuffer(buffer);
+                }
+                return;
+            }
+            if (shortcut === "y") {
+                event.preventDefault();
+                if (E.redoBuffer) E.redoBuffer(buffer);
+                return;
+            }
+            if (shortcut === "s") {
+                event.preventDefault();
+                if (E.saveBuffer) E.saveBuffer(buffer, false);
+                return;
+            }
+        }
         if (event.altKey && event.shiftKey && String(event.key).toLowerCase() === "c") {
             event.preventDefault();
             E.toggleCompare();

@@ -101,7 +101,20 @@
         var target = op.id != null ? findElement(elements, op.id) : null;
         if (!target) return;
         var attrs = op.attrs || {};
-        ["x", "y", "width", "height", "rotation", "opacity"].forEach(function (key) {
+        ["x", "y", "width", "height"].forEach(function (key) {
+          if (attrs[key] == null) return;
+          var value = num(attrs[key], typeof target[key] === "number" ? target[key] : 0);
+          if ((key === "x" || key === "y") && C && typeof C.translateElementBy === "function") {
+            var dx = key === "x" ? value - num(target.x, 0) : 0;
+            var dy = key === "y" ? value - num(target.y, 0) : 0;
+            C.translateElementBy(target, dx, dy);
+          } else if ((key === "width" || key === "height") && C && typeof C.resizeElementDimension === "function") {
+            C.resizeElementDimension(target, key, value);
+          } else {
+            target[key] = value;
+          }
+        });
+        ["rotation", "opacity"].forEach(function (key) {
           if (attrs[key] != null) target[key] = num(attrs[key], target[key]);
         });
         if (attrs.fill != null) target.fill = attrs.fill;

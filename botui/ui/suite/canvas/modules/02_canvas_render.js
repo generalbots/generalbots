@@ -1,6 +1,62 @@
 (function () {
     "use strict";
     var C = window._canvasApp;
+    function finiteNumber(value, fallback) {
+        return typeof value === "number" && isFinite(value) ? value : fallback;
+    }
+
+    function hasLineEndpoints(el) {
+        return !!el && el.x1 !== undefined && el.y1 !== undefined &&
+            el.x2 !== undefined && el.y2 !== undefined &&
+            el.x1 !== null && el.y1 !== null && el.x2 !== null && el.y2 !== null;
+    }
+
+    function lineEndpoints(el) {
+        if (!el) return { x1: 0, y1: 0, x2: 0, y2: 0 };
+        if (hasLineEndpoints(el)) {
+            var x1 = finiteNumber(el.x1, 0);
+            var y1 = finiteNumber(el.y1, 0);
+            return { x1: x1, y1: y1, x2: finiteNumber(el.x2, x1), y2: finiteNumber(el.y2, y1) };
+        }
+        var x = finiteNumber(el.x, 0);
+        var y = finiteNumber(el.y, 0);
+        return {
+            x1: x,
+            y1: y,
+            x2: x + finiteNumber(el.width, 0),
+            y2: y + finiteNumber(el.height, 0),
+        };
+    }
+
+    function strokeDirectional(el, points) {
+        C.ctx.beginPath();
+        C.ctx.moveTo(points.x1, points.y1);
+        if (el.type === "connector") {
+            var midX = points.x1 + (points.x2 - points.x1) / 2;
+            C.ctx.bezierCurveTo(midX, points.y1, midX, points.y2, points.x2, points.y2);
+        } else {
+            C.ctx.lineTo(points.x2, points.y2);
+        }
+        C.ctx.stroke();
+        if (el.type === "arrow") {
+            var angle = Math.atan2(points.y2 - points.y1, points.x2 - points.x1);
+            var strokeWidth = finiteNumber(el.strokeWidth, finiteNumber(C.strokeWidth, 2));
+            var head = Math.max(8, strokeWidth * 3);
+            C.ctx.beginPath();
+            C.ctx.moveTo(points.x2, points.y2);
+            C.ctx.lineTo(
+                points.x2 - head * Math.cos(angle - Math.PI / 6),
+                points.y2 - head * Math.sin(angle - Math.PI / 6)
+            );
+            C.ctx.moveTo(points.x2, points.y2);
+            C.ctx.lineTo(
+                points.x2 - head * Math.cos(angle + Math.PI / 6),
+                points.y2 - head * Math.sin(angle + Math.PI / 6)
+            );
+            C.ctx.stroke();
+        }
+    }
+
     C.drawGrid = function drawGrid() {
         if (!C.ctx) return;
         var zoom = C.zoom > 0 ? C.zoom : 1;
@@ -55,7 +111,8 @@
             if (C.isElementVisible ? !C.isElementVisible(el) : false) return;
             C.drawElement(el);
         });
-        if (C.currentTool === "pencil" || C.currentTool === "brush" || C.currentTool === "eraser") {
+        if (C.currentTool === "pencil" || C.currentTool === "brush" || C.currentTool === "eraser" ||
+            C.currentTool === "line" || C.currentTool === "arrow" || C.currentTool === "connector") {
             C.drawInProgress();
         }
         if (C.selectedElements && C.selectedElements.size && C.drawSelectionSet) {
@@ -139,7 +196,28 @@
     }
 
     C.drawInProgress = function drawInProgress() {
-        if (!C.ctx || C.points.length < 2) return;
+        if (!C.ctx) return;
+        if (C.currentTool === "line" || C.currentTool === "arrow" || C.currentTool === "connector") {
+            var endX = C.previewX !== null && C.previewX !== undefined
+                ? C.previewX
+                : (C.points.length > 1 ? C.points[C.points.length - 1].x : C.startX);
+            var endY = C.previewY !== null && C.previewY !== undefined
+                ? C.previewY
+                : (C.points.length > 1 ? C.points[C.points.length - 1].y : C.startY);
+            if (endX === C.startX && endY === C.startY) return;
+            C.ctx.save();
+            C.ctx.strokeStyle = C.strokeColor;
+            C.ctx.lineWidth = C.strokeWidth;
+            C.ctx.lineCap = "round";
+            C.ctx.lineJoin = "round";
+            strokeDirectional(
+                { type: C.currentTool, strokeWidth: C.strokeWidth },
+                { x1: C.startX, y1: C.startY, x2: endX, y2: endY }
+            );
+            C.ctx.restore();
+            return;
+        }
+        if (C.points.length < 2) return;
         C.ctx.save();
         C.ctx.strokeStyle = C.strokeColor;
         C.ctx.lineWidth = C.currentTool === "eraser" ? C.strokeWidth * 4 : C.strokeWidth;
@@ -191,37 +269,7 @@
             case "line":
             case "arrow":
             case "connector":
-                C.ctx.beginPath();
-                C.ctx.moveTo(el.x, el.y);
-                if (el.type === "connector") {
-                    C.ctx.bezierCurveTo(
-                        el.x + el.width / 2,
-                        el.y,
-                        el.x + el.width / 2,
-                        el.y + el.height,
-                        el.x + el.width,
-                        el.y + el.height
-                    );
-                } else {
-                    C.ctx.lineTo(el.x + el.width, el.y + el.height);
-                }
-                C.ctx.stroke();
-                if (el.type === "arrow") {
-                    const angle = Math.atan2(el.height, el.width);
-                    const head = Math.max(8, el.strokeWidth * 3);
-                    C.ctx.beginPath();
-                    C.ctx.moveTo(el.x + el.width, el.y + el.height);
-                    C.ctx.lineTo(
-                        el.x + el.width - head * Math.cos(angle - Math.PI / 6),
-                        el.y + el.height - head * Math.sin(angle - Math.PI / 6)
-                    );
-                    C.ctx.moveTo(el.x + el.width, el.y + el.height);
-                    C.ctx.lineTo(
-                        el.x + el.width - head * Math.cos(angle + Math.PI / 6),
-                        el.y + el.height - head * Math.sin(angle + Math.PI / 6)
-                    );
-                    C.ctx.stroke();
-                }
+                strokeDirectional(el, lineEndpoints(el));
                 break;
             case "pencil":
             case "brush":

@@ -106,9 +106,10 @@
 .editor-wrapper {
     position: relative;
     display: flex;
-    flex: 1;
-    overflow: hidden;
+    flex: 1 1 0%;
+    min-width: 0;
     min-height: 0;
+    overflow: hidden;
 }
 
 .line-numbers {
@@ -126,7 +127,10 @@
 }
 
 .text-editor {
-    flex: 1;
+    flex: 1 1 0%;
+    width: 100%;
+    min-width: 0;
+    min-height: 0;
     background: var(--bg-primary);
     color: var(--text-primary);
     border: none;
@@ -139,6 +143,12 @@
     white-space: pre;
     overflow: auto;
     tab-size: 4;
+}
+
+#monaco-editor {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
 }
 
 .csv-editor {
@@ -190,6 +200,7 @@
 }
 
 .status-bar {
+    flex: 0 0 auto;
     display: flex;
     align-items: center;
     justify-content: space-between;

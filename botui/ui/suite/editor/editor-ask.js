@@ -11,15 +11,27 @@
         });
         return text;
     }
-    function activePane() {
-        return document.querySelector(".editor-file-pane:not([hidden]) .editor-file-textarea");
+    function activeSurface() {
+        var E = window.GBEditorChanges;
+        if (E && E.buffers && typeof E.activePath === "function" && typeof E.selectionOf === "function") {
+            var buffer = E.buffers[E.activePath()];
+            if (buffer) {
+                return { value: buffer.value || "", selection: E.selectionOf(buffer) };
+            }
+        }
+        var pane = document.querySelector(".editor-file-pane:not([hidden]) .editor-file-textarea");
+        if (!pane) return null;
+        return {
+            value: pane.value || "",
+            selection: { start: pane.selectionStart || 0, end: pane.selectionEnd || 0 }
+        };
     }
     function range() {
-        var pane = activePane();
-        if (!pane) return { start: 1, end: 1 };
-        var value = pane.value || "";
-        var start = value.slice(0, pane.selectionStart || 0).split("\n").length;
-        var end = value.slice(0, pane.selectionEnd || 0).split("\n").length;
+        var surface = activeSurface();
+        if (!surface) return { start: 1, end: 1 };
+        var value = surface.value || "";
+        var start = value.slice(0, surface.selection.start || 0).split("\n").length;
+        var end = value.slice(0, surface.selection.end || 0).split("\n").length;
         return { start: start, end: end };
     }
     function contextLabel() {

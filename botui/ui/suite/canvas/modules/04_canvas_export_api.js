@@ -106,7 +106,7 @@
                 svg += '<ellipse cx="' + (el.x + el.width / 2) + '" cy="' + (el.y + el.height / 2) +
                     '" rx="' + (el.width / 2) + '" ry="' + (el.height / 2) +
                     '" stroke="' + stroke + '" fill="' + fill + '" stroke-width="' + sw + '"/>';
-            } else if (el.type === "line" || el.type === "arrow") {
+            } else if (el.type === "line" || el.type === "arrow" || el.type === "connector") {
                 const lx1 = el.x1 !== undefined ? el.x1 : el.x;
                 const ly1 = el.y1 !== undefined ? el.y1 : el.y;
                 const lx2 = el.x2 !== undefined ? el.x2 : el.x + el.width;

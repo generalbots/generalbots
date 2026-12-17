@@ -183,6 +183,15 @@
 
         function vibeOpenFile(path) {
             if (!vibeProjectId || !path) return;
+            if (window.GBEditorChanges && typeof window.GBEditorChanges.openFile === 'function' &&
+                window.GBEditorChanges.usesFileBuffers && window.GBEditorChanges.usesFileBuffers()) {
+                window.GBEditorChanges.openFile(path);
+                return;
+            }
+            if (!window.__GB_EDITOR_CHANGES__) {
+                window.__EDITOR_VIBE_PENDING__ = path;
+                return;
+            }
             authFetch('/api/vibe/projects/' + encodeURIComponent(vibeProjectId) + '/files/content?path=' + encodeURIComponent(path))
                 .then(function (r) { return r.json(); })
                 .then(function (data) {
@@ -267,7 +276,32 @@
             vibeLoadTree();
         })(0);
 
+        function showLegacyMonacoFallback() {
+            clearTimeout(monacoFallbackTimer);
+            if (projectEditorUsesSurface()) {
+                if (window.GBEditorSurface && window.GBEditorSurface.showFallback) {
+                    window.GBEditorSurface.showFallback();
+                }
+                return;
+            }
+            var ta = document.getElementById('text-editor');
+            var mc = document.getElementById('monaco-editor');
+            if (ta && mc) { ta.style.display = 'block'; mc.style.display = 'none'; }
+        }
+
+        function projectEditorUsesSurface() {
+            return !!(window.GBEditorSurface &&
+                typeof window.GBEditorSurface.handlesProjectEditor === "function" &&
+                window.GBEditorSurface.handlesProjectEditor());
+        }
+
         var monacoFallbackTimer = setTimeout(function() {
+            if (projectEditorUsesSurface()) {
+                if (window.GBEditorSurface && window.GBEditorSurface.showFallback) {
+                    window.GBEditorSurface.showFallback();
+                }
+                return;
+            }
             var ta = document.getElementById('text-editor');
             var mc = document.getElementById('monaco-editor');
             if (ta && mc && !window.monacoEditorInstance) {
@@ -283,10 +317,7 @@
                 initMonaco();
                 return;
             }
-            clearTimeout(monacoFallbackTimer);
-            var ta = document.getElementById('text-editor');
-            var mc = document.getElementById('monaco-editor');
-            if (ta && mc) { ta.style.display = 'block'; mc.style.display = 'none'; }
+            showLegacyMonacoFallback();
         }
 
         if (!document.getElementById('monaco-script')) {
@@ -302,6 +333,12 @@
             };
             script.onerror = function() {
                 clearTimeout(monacoFallbackTimer);
+                if (projectEditorUsesSurface()) {
+                    if (window.GBEditorSurface && window.GBEditorSurface.markUnavailable) {
+                        window.GBEditorSurface.markUnavailable();
+                    }
+                    return;
+                }
                 var ta = document.getElementById('text-editor');
                 var mc = document.getElementById('monaco-editor');
                 if (ta && mc) { ta.style.display = 'block'; mc.style.display = 'none'; }

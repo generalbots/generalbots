@@ -1,5 +1,14 @@
 
         function initMonaco() {
+            if (window.GBEditorSurface &&
+                typeof window.GBEditorSurface.handlesProjectEditor === "function" &&
+                window.GBEditorSurface.handlesProjectEditor()) {
+                window.GBEditorSurface.enhance(window.monaco);
+                return;
+            }
+            if (!window.GBEditorSurface && (window.vibeProjectId || window.__EDITOR_VIBE_PROJECT__)) {
+                return;
+            }
             var fileName = '';
             var fnEl = document.getElementById('editor-filename');
             if (fnEl) fileName = fnEl.textContent || fnEl.innerText || '';
@@ -8,7 +17,10 @@
             if (!container) return;
             
             const textarea = document.getElementById('text-editor');
-            if (textarea) textarea.style.display = 'none';
+            if (textarea) {
+                textarea.style.display = 'none';
+                textarea.setAttribute('tabindex', '-1');
+            }
             container.style.display = 'block';
             
             const filenameElement = document.getElementById('editor-filename');
@@ -47,7 +59,9 @@
             });
 
             window.monacoEditorInstance.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => {
-                htmx.trigger(document.querySelector('[hx-post="/api/editor/save"]'), 'click');
+                var save = document.querySelector('[hx-post="/api/editor/save"]');
+                if (save) htmx.trigger(save, 'click');
+                else if (typeof window.saveEditorFile === 'function') window.saveEditorFile(textarea);
             });
             
             window.__MONACO_INIT_COMPLETE = true;

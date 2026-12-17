@@ -3,6 +3,7 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
+  flex: 0 0 auto;
   gap: var(--id-space-2);
   padding: 4px var(--id-space-2);
   border-bottom: 1px solid var(--id-line);
@@ -17,6 +18,7 @@
 .editor-tabstrip {
   display: flex;
   align-items: stretch;
+  flex: 0 0 auto;
   gap: 2px;
   overflow-x: auto;
   border-bottom: 1px solid var(--id-line);
@@ -54,18 +56,27 @@
 
 .editor-tab-panes {
   position: relative;
-  flex: 1 1 auto;
+  flex: 1 1 0%;
+  min-width: 0;
   min-height: 0;
   display: flex;
 }
 .editor-tab-panes[hidden] { display: none; }
 .editor-compare-summary { margin: 8px 0; color: var(--id-muted); font-size: var(--id-text-xs); }
-.editor-file-pane { flex: 1 1 auto; min-width: 0; min-height: 0; }
+.editor-file-pane {
+  flex: 1 1 0%;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
 .editor-file-pane[hidden] { display: none; }
 .editor-file-textarea {
+  flex: 1 1 0%;
   width: 100%;
-  height: 100%;
-  min-height: 320px;
+  height: auto;
+  min-width: 0;
+  min-height: 0;
   resize: none;
   border: 0;
   padding: var(--id-space-3);
@@ -76,7 +87,17 @@
   line-height: 1.55;
   tab-size: 4;
 }
+.editor-file-textarea[hidden] { display: none; }
 .editor-file-textarea:focus-visible { outline: none; box-shadow: inset var(--id-focus); }
+.editor-file-monaco {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  min-width: 0;
+  min-height: 0;
+  background: var(--id-paper);
+}
+.editor-file-monaco[hidden] { display: none; }
 
 .editor-compare,
 .editor-conflict {
@@ -161,7 +182,7 @@
 .editor-changed-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .editor-changed-stat .add { color: var(--id-success-text); }
 .editor-changed-stat .del { color: var(--id-danger-text); }
-.editor-recovery { margin: var(--id-space-2); padding: var(--id-space-2); border: 1px solid var(--id-line); border-radius: var(--id-radius-sm, 6px); }
+.editor-recovery { flex: 0 0 auto; margin: var(--id-space-2); padding: var(--id-space-2); border: 1px solid var(--id-line); border-radius: var(--id-radius-sm, 6px); }
 .editor-recovery[hidden] { display: none; }
 .editor-recovery-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--id-space-2); padding: var(--id-space-1) 0; }
 .editor-recovery-row > span { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }

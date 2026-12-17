@@ -3,8 +3,8 @@
      browser never fetches the file and the editor renders unstyled/unusable
      (same bug class as the canvas app fix). -->
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
-<link rel="stylesheet" href="/suite/editor.css?v=3" />
-<link rel="stylesheet" href="/suite/editor/editor-changes.css?v=1" />
+<link rel="stylesheet" href="/suite/editor.css?v=4" />
+<link rel="stylesheet" href="/suite/editor/editor-changes.css?v=2" />
 <link rel="stylesheet" href="/suite/css/entity-chat-app.css" />
 
 
@@ -37,15 +37,13 @@
                 <div class="toolbar-group">
                     <button
                         class="btn btn-small"
-                        hx-post="/api/editor/undo"
-                        hx-target="#editor-content"
-                        hx-swap="innerHTML" ><span data-icon="undo" aria-hidden="true"></span> <span data-i18n="editor-undo">Undo</span>
+                        type="button"
+                        id="editor-undo"><span data-icon="undo" aria-hidden="true"></span> <span data-i18n="editor-undo">Undo</span>
                     </button>
                     <button
                         class="btn btn-small"
-                        hx-post="/api/editor/redo"
-                        hx-target="#editor-content"
-                        hx-swap="innerHTML" ><span data-icon="redo" aria-hidden="true"></span> <span data-i18n="editor-redo">Redo</span>
+                        type="button"
+                        id="editor-redo"><span data-icon="redo" aria-hidden="true"></span> <span data-i18n="editor-redo">Redo</span>
                     </button>
                 </div>
 
@@ -153,14 +151,15 @@
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="editor-unavailable">Editor unavailable</span></div>
 <script src="/suite/editor/modules/01_editor_magic.js?v=3"></script>
 <script src="/suite/editor/modules/02_editor_save_csv.js?v=3"></script>
-<script src="/suite/editor-inline-monaco.js?v=2"></script>
-<script src="/suite/editor/modules/03_editor_boot_vibe.js?v=3"></script>
+<script src="/suite/editor-inline-monaco.js?v=3"></script>
+<script src="/suite/editor/modules/03_editor_boot_vibe.js?v=4"></script>
 <script src="/suite/js/entity-chat.js?v=1"></script>
 <script src="/suite/js/entity-chat-app.js?v=1"></script>
 <script src="/suite/editor/modules/03b_editor_diff.js?v=2"></script>
 <script src="/suite/editor/modules/03c_editor_nav.js?v=1"></script>
 <script src="/suite/js/offline-draft.js?v=2"></script>
-<script src="/suite/editor/modules/04_editor_changes.js?v=2"></script>
-<script src="/suite/editor/modules/04b_editor_navigation.js?v=1"></script>
+<script src="/suite/editor/modules/04_editor_changes.js?v=3"></script>
+<script src="/suite/editor/modules/04b_editor_navigation.js?v=2"></script>
+<script src="/suite/editor/modules/06_editor_surface.js?v=1"></script>
 <script src="/suite/editor/modules/05_editor_save.js?v=1"></script>
-<script src="/suite/editor/editor-ask.js?v=1"></script>
+<script src="/suite/editor/editor-ask.js?v=2"></script>

@@ -15,6 +15,9 @@
     var compareEl = null;
     var conflictEl = null;
     var recoveryEl = null;
+    var contentEl = null;
+    var booted = false;
+    var pendingOpen = null;
     var visibleConflict = null;
     var compareState = { operations: [], offset: 0, pageSize: 800 };
     var draftTimers = {};
@@ -55,19 +58,145 @@
 
     function draftStore() { return window.GBOfflineDraft || null; }
 
+    function selectionOf(buffer) {
+        if (!buffer) return { start: 0, end: 0 };
+        if (buffer.enhanced && typeof buffer.enhanced.getSelection === "function") {
+            return buffer.enhanced.getSelection();
+        }
+        var textarea = buffer.textarea;
+        return {
+            start: textarea && textarea.selectionStart || 0,
+            end: textarea && textarea.selectionEnd || 0
+        };
+    }
+
+    function scrollOf(buffer) {
+        if (!buffer) return 0;
+        if (buffer.enhanced && typeof buffer.enhanced.getScrollTop === "function") {
+            return buffer.enhanced.getScrollTop();
+        }
+        return buffer.textarea && buffer.textarea.scrollTop || 0;
+    }
+
+    function setSelectionOf(buffer, start, end, focus) {
+        if (!buffer) return;
+        if (buffer.enhanced && typeof buffer.enhanced.setSelection === "function") {
+            buffer.enhanced.setSelection(start, end, focus);
+            return;
+        }
+        var textarea = buffer.textarea;
+        if (!textarea) return;
+        if (focus) textarea.focus();
+        if (typeof textarea.setSelectionRange === "function") {
+            textarea.setSelectionRange(start, end);
+        }
+    }
+
+    function setScrollOf(buffer, top) {
+        if (!buffer) return;
+        if (buffer.enhanced && typeof buffer.enhanced.setScrollTop === "function") {
+            buffer.enhanced.setScrollTop(top);
+            return;
+        }
+        var textarea = buffer.textarea;
+        if (!textarea) return;
+        var maximum = Math.max(0,
+            (textarea.scrollHeight || 0) - (textarea.clientHeight || 0));
+        textarea.scrollTop = Math.max(0, Math.min(Number(top) || 0, maximum));
+    }
+
+    function focusOf(buffer) {
+        if (!buffer) return;
+        if (buffer.enhanced && typeof buffer.enhanced.focus === "function") {
+            buffer.enhanced.focus();
+            return;
+        }
+        if (buffer.textarea) buffer.textarea.focus();
+    }
+
+    function isFocusedOf(buffer) {
+        if (!buffer) return false;
+        if (buffer.enhanced && typeof buffer.enhanced.isFocused === "function" &&
+            buffer.enhanced.isFocused()) return true;
+        return !!buffer.textarea && document.activeElement === buffer.textarea;
+    }
+
+    function setBufferContent(buffer, value) {
+        if (!buffer) return;
+        var text = String(value == null ? "" : value);
+        buffer.value = text;
+        if (buffer.textarea && buffer.textarea.value !== text) buffer.textarea.value = text;
+        if (buffer.enhanced && typeof buffer.enhanced.setValue === "function") {
+            buffer.enhanced.setValue(text);
+        }
+    }
+
+    function applyBufferValue(buffer, value, options) {
+        if (!buffer) return false;
+        var text = String(value == null ? "" : value);
+        if (text === buffer.value) return false;
+        var source = options && options.source || "user";
+        if (source === "user" && !buffer.enhanced) {
+            var now = Date.now();
+            if (!buffer.lastEditAt || now - buffer.lastEditAt > 600) {
+                buffer.undoStack.push(buffer.value);
+                if (buffer.undoStack.length > 200) buffer.undoStack.shift();
+            }
+            buffer.lastEditAt = now;
+            buffer.redoStack.length = 0;
+        }
+        buffer.value = text;
+        buffer.editRevision += 1;
+        if (buffer.textarea && buffer.textarea.value !== text) buffer.textarea.value = text;
+        updateTab(buffer.path);
+        renderChangedList();
+        updateBar();
+        syncDirtyIndicator();
+        persistDraft(buffer);
+        if (buffer.path === activePath) window.vibeFilePath = buffer.path;
+        return true;
+    }
+
+    function undoBuffer(buffer) {
+        if (!buffer) return;
+        if (buffer.enhanced && typeof buffer.enhanced.undo === "function") {
+            buffer.enhanced.undo();
+            return;
+        }
+        if (!buffer.undoStack || !buffer.undoStack.length) return;
+        var previous = buffer.undoStack.pop();
+        buffer.redoStack.push(buffer.value);
+        buffer.lastEditAt = 0;
+        applyBufferValue(buffer, previous, { source: "history" });
+    }
+
+    function redoBuffer(buffer) {
+        if (!buffer) return;
+        if (buffer.enhanced && typeof buffer.enhanced.redo === "function") {
+            buffer.enhanced.redo();
+            return;
+        }
+        if (!buffer.redoStack || !buffer.redoStack.length) return;
+        var next = buffer.redoStack.pop();
+        buffer.undoStack.push(buffer.value);
+        buffer.lastEditAt = 0;
+        applyBufferValue(buffer, next, { source: "history" });
+    }
+
     function persistDraft(buffer, immediate) {
         var store = draftStore();
         if (!store || !buffer || !isDirty(buffer)) return false;
         if (draftTimers[buffer.path]) window.clearTimeout(draftTimers[buffer.path]);
         function write() {
             delete draftTimers[buffer.path];
+            var selected = selectionOf(buffer);
             var kept = store.save(draftKey(buffer.path, buffer.project), buffer.value, {
                 project: buffer.project, path: buffer.path,
                 baseRevision: buffer.serverRevision || "",
                 baseContent: buffer.saved,
-                selectionStart: buffer.textarea.selectionStart || 0,
-                selectionEnd: buffer.textarea.selectionEnd || 0,
-                scrollTop: buffer.textarea.scrollTop || 0
+                selectionStart: selected.start || 0,
+                selectionEnd: selected.end || 0,
+                scrollTop: scrollOf(buffer)
             });
             renderRecoveryList();
             return kept;
@@ -232,9 +361,10 @@
         syncDirtyIndicator();
         if (buffer.conflict) showConflict(buffer);
         else if (conflictEl) conflictEl.hidden = true;
+        if (window.GBEditorSurface) window.GBEditorSurface.activate(buffer);
         if (line && window.GBEditorChanges.gotoLine) window.GBEditorChanges.gotoLine(buffer, line);
         else if (window.GBEditorChanges.restorePosition) window.GBEditorChanges.restorePosition(buffer);
-        else buffer.textarea.focus();
+        else focusOf(buffer);
     }
 
     function toggleCompare() {
@@ -243,7 +373,7 @@
         if (!compareEl.hidden) {
             compareEl.hidden = true;
             if (window.GBEditorChanges.restorePosition) window.GBEditorChanges.restorePosition(buffer);
-            else buffer.textarea.focus();
+            else focusOf(buffer);
             return;
         }
         compareState.operations = lineDiff(buffer.saved, buffer.value).filter(function (op) {
@@ -292,16 +422,14 @@
         textarea.setAttribute("aria-label", path);
         pane.appendChild(textarea);
         panesEl.appendChild(pane);
-        var buffer = { path: path, project: projectId(), pane: pane, textarea: textarea, value: content, saved: content, server: content, editRevision: 0, savePromise: null, conflict: null };
+        var buffer = {
+            path: path, project: projectId(), pane: pane, textarea: textarea,
+            value: content, saved: content, server: content, editRevision: 0,
+            savePromise: null, conflict: null, enhanced: null, model: null,
+            undoStack: [], redoStack: [], lastEditAt: 0
+        };
         textarea.addEventListener("input", function () {
-            buffer.value = textarea.value;
-            buffer.editRevision += 1;
-            updateTab(path);
-            renderChangedList();
-            updateBar();
-            syncDirtyIndicator();
-            persistDraft(buffer);
-            if (buffer.path === activePath) window.vibeFilePath = path;
+            applyBufferValue(buffer, textarea.value, { source: "user" });
         });
         function rememberCaret() {
             if (window.GBEditorChanges.rememberPosition) {
@@ -322,6 +450,7 @@
             }
         });
         buffers[path] = buffer;
+        if (window.GBEditorSurface) window.GBEditorSurface.bufferCreated(buffer);
         if (window.GBEditorShared) buffer.shared = window.GBEditorShared.attach(window.GBEditorChanges, buffer);
         return buffer;
     }
@@ -340,14 +469,14 @@
             showState(t("editor-shared-leave-recovery", "Leave shared editing before restoring a local draft."), true);
             return;
         }
-        buffer.textarea.value = record.c;
-        buffer.value = record.c;
+        setBufferContent(buffer, record.c);
         buffer.editRevision += 1;
         if (typeof record.selectionStart === "number") {
-            buffer.textarea.selectionStart = Math.min(record.selectionStart, record.c.length);
-            buffer.textarea.selectionEnd = Math.min(record.selectionEnd || record.selectionStart, record.c.length);
+            var start = Math.min(record.selectionStart, record.c.length);
+            var end = Math.max(start, Math.min(record.selectionEnd || record.selectionStart, record.c.length));
+            setSelectionOf(buffer, start, end, false);
         }
-        if (typeof record.scrollTop === "number") buffer.textarea.scrollTop = record.scrollTop;
+        if (typeof record.scrollTop === "number") setScrollOf(buffer, record.scrollTop);
         updateTab(path); renderChangedList(); updateBar(); syncDirtyIndicator();
         activate(path);
         showState(t("editor-draft-restored", "Recovered as an unsaved draft. Review it before saving."), false);
@@ -454,6 +583,7 @@
             return;
         }
         if (buffer.shared && buffer.shared.engaged()) buffer.shared.leave();
+        if (window.GBEditorSurface) window.GBEditorSurface.closeBuffer(buffer);
         buffer.pane.remove();
         if (draftTimers[path]) window.clearTimeout(draftTimers[path]);
         delete draftTimers[path];
@@ -521,8 +651,7 @@
             return;
         }
         if (choice === "disk") {
-            buffer.textarea.value = record.disk;
-            buffer.value = record.disk;
+            setBufferContent(buffer, record.disk);
             buffer.saved = record.disk;
             buffer.server = record.disk;
             buffer.editRevision += 1;
@@ -654,6 +783,19 @@
         renderRecoveryList();
     }
 
+    function openFile(path, line) {
+        if (!projectId() || !path) return false;
+        if (!booted) {
+            pendingOpen = { path: path, line: line };
+            return true;
+        }
+        if (typeof window.vibeOpenFile === "function") {
+            window.vibeOpenFile(path, line);
+            return true;
+        }
+        return false;
+    }
+
     function boot() {
         var root = document.querySelector(".editor-container");
         if (!root) return;
@@ -668,10 +810,11 @@
         panesEl.className = "editor-tab-panes";
         panesEl.id = "editor-tab-panes";
         panesEl.hidden = true;
-        var content = document.getElementById("editor-content");
-        main.insertBefore(tabsEl, content);
-        main.insertBefore(panesEl, content);
+        contentEl = document.getElementById("editor-content");
+        main.insertBefore(tabsEl, contentEl);
+        main.insertBefore(panesEl, contentEl);
         buildUi();
+        if (projectId() && contentEl) contentEl.hidden = true;
         var originalOpen = window.vibeOpenFile;
         window.vibeOpenFile = function (path, line) {
             if (!projectId()) {
@@ -680,11 +823,18 @@
             }
             tabsEl.hidden = false;
             panesEl.hidden = false;
-            content.hidden = true;
+            if (contentEl) contentEl.hidden = true;
             Promise.resolve(openVibe(path, line)).catch(function (err) {
                 showState(t("editor-file-load-failed", "Could not open {path}.", { path: path }) + " " + (err.message || ""), true);
             });
         };
+        booted = true;
+        if (window.GBEditorSurface) window.GBEditorSurface.onBoot();
+        var queued = pendingOpen || (window.__EDITOR_VIBE_PENDING__
+            ? { path: window.__EDITOR_VIBE_PENDING__, line: 0 } : null);
+        if (window.__EDITOR_VIBE_PENDING__) delete window.__EDITOR_VIBE_PENDING__;
+        pendingOpen = null;
+        if (queued) openFile(queued.path, queued.line);
     }
 
     window.GBEditorChanges = {
@@ -709,6 +859,20 @@
         toggleCompare: toggleCompare,
         persistDraft: persistDraft,
         clearDraft: clearDraft,
+        usesFileBuffers: function () { return !!projectId(); },
+        openFile: openFile,
+        panesElement: function () { return panesEl; },
+        rootElement: function () { return document.querySelector(".editor-container"); },
+        selectionOf: selectionOf,
+        scrollOf: scrollOf,
+        setSelection: setSelectionOf,
+        setScroll: setScrollOf,
+        focusBuffer: focusOf,
+        isBufferFocused: isFocusedOf,
+        setBufferValue: setBufferContent,
+        applyBufferValue: applyBufferValue,
+        undoBuffer: undoBuffer,
+        redoBuffer: redoBuffer,
         saveBuffer: null
     };
 })(window, document);
