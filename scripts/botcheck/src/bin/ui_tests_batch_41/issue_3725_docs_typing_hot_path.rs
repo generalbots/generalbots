@@ -84,7 +84,11 @@ fn static_typing_hot_path_contract_matches_shipped_modules() {
     let fallback_tick = guides.find("timer = setTimeout(function () {");
     assert!(shared_tick.is_some(), "page guides reuse shared measurement tick");
     assert!(
-        fallback_tick.is_none() || shared_tick.unwrap() < fallback_tick.unwrap(),
+        fallback_tick.is_none()
+            || matches!(
+                (shared_tick, fallback_tick),
+                (Some(shared), Some(fallback)) if shared < fallback
+            ),
         "shared tick is primary path; local timer is only fallback"
     );
 }
@@ -154,7 +158,7 @@ impl HotPathModel {
 
     fn measure_initial(&mut self) {
         self.reads_scroll += 1;
-        self.update_page_count(2100);
+        self.update_page_count(Some(2100));
     }
 
     fn update_page_count(&mut self, measured_height: Option<usize>) {

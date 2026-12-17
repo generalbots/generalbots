@@ -101,8 +101,8 @@ fn launcher_registry_fallback_resolves_filtered_apps() {
     let chrome = suite("js/window-manager/03_window_chrome.js");
     let core = suite("js/window-manager/02_class_core.js");
 
-    require_match(&registry, r#"id: "retail", title: "Retail", category: "business", color: "#ec4899", hxGet: "/suite/retail/retail\.html""#, "retail registry entry");
-    require_match(&registry, r#"id: "kyc", title: "KYC", category: "business", color: "#64748b", hxGet: "/suite/kyc/kyc\.html""#, "kyc registry entry");
+    require_match(&registry, r##"id: "retail", title: "Retail", category: "business", color: "#ec4899", hxGet: "/suite/retail/retail\.html""##, "retail registry entry");
+    require_match(&registry, r##"id: "kyc", title: "KYC", category: "business", color: "#64748b", hxGet: "/suite/kyc/kyc\.html""##, "kyc registry entry");
     require_text(&registry, "WM.APPS_REGISTRY = APPS_REGISTRY;", "unfiltered registry exposed");
     require_text(&registry, "window.APPS_REGISTRY = merged;", "product filtered registry exposed");
     require_text(&start, "function resolveLaunchApp(id) {", "launch resolver");
