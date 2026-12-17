@@ -187,10 +187,14 @@ pub async fn cashflow_import_inner(
 
     let mut conn = pool.get().map_err(|e| format!("Pool error: {e}"))?;
 
-    // Idempotent per period: replace the previous import of the same marker.
+    // Idempotent per period: replace only rows this cash-flow importer owns
+    // for the period marker. Provider rows live in `banking_transactions` and
+    // never match the marker; the explicit provenance guard also protects any
+    // future provider/manual row from period replacement.
     let marker = format!("{IMPORT_BANK_MARKER}:{period}");
     diesel::sql_query(
-        "DELETE FROM bank_transactions WHERE bot_id = $1 AND branch_id = $2 AND bank = $3",
+        "DELETE FROM bank_transactions WHERE bot_id = $1 AND branch_id = $2 AND bank = $3 \
+         AND provenance = 'cashflow_sheet'",
     )
     .bind::<diesel::sql_types::Uuid, _>(scope.id)
     .bind::<diesel::sql_types::Uuid, _>(scope.branch_id)
@@ -208,8 +212,8 @@ pub async fn cashflow_import_inner(
         }
         diesel::sql_query(
             "INSERT INTO bank_transactions \
-             (id, bot_id, branch_id, bank, account, transaction_date, description, amount, category, reconciled, created_at) \
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, false, NOW())",
+             (id, bot_id, branch_id, bank, account, transaction_date, description, amount, category, reconciled, created_at, provenance) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, false, NOW(), 'cashflow_sheet')",
         )
         .bind::<diesel::sql_types::Uuid, _>(Uuid::new_v4())
         .bind::<diesel::sql_types::Uuid, _>(scope.id)

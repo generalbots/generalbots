@@ -203,6 +203,16 @@ diesel::table! {
 }
 
 diesel::table! {
+    banking_feed_migration_audit (id) {
+        id -> Uuid,
+        table_name -> Text,
+        rows_before -> BigInt,
+        rows_after -> BigInt,
+        checked_at -> Timestamptz,
+    }
+}
+
+diesel::table! {
     banking_platforms (id) {
         id -> Uuid,
         name -> Text,

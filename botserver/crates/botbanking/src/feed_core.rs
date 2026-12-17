@@ -9,190 +9,14 @@
 use std::collections::BTreeSet;
 use std::fmt;
 
-/// Lifecycle of a provider transaction.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum FeedStatus {
-    Pending,
-    Posted,
-    Removed,
-    Reversed,
-}
-
-impl FeedStatus {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Pending => "pending",
-            Self::Posted => "posted",
-            Self::Removed => "removed",
-            Self::Reversed => "reversed",
-        }
-    }
-
-    fn lifecycle_rank(self) -> u8 {
-        match self {
-            Self::Pending => 0,
-            Self::Posted => 1,
-            Self::Removed => 2,
-            Self::Reversed => 2,
-        }
-    }
-}
-
-/// One normalized provider transaction. Amounts are signed minor units of the
-/// original currency; positive means money received into the account.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct FeedTransaction {
-    pub branch_id: String,
-    pub provider_slug: String,
-    pub source_account_id: String,
-    pub external_id: Option<String>,
-    pub revision: u64,
-    pub status: FeedStatus,
-    pub amount_minor: i64,
-    pub currency: String,
-    pub booking_date: String,
-    pub value_date: Option<String>,
-    pub source_reference: Option<String>,
-    pub reversal_of: Option<String>,
-    pub description_masked: Option<String>,
-}
-
-/// Stable identity of a provider transaction. Deliberately excludes the
-/// connection id so reconnecting the same account keeps the same identity.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-pub struct SourceKey {
-    pub branch_id: String,
-    pub provider_slug: String,
-    pub source_account_id: String,
-    pub currency: String,
-    pub external_transaction_id: String,
-}
-
-impl SourceKey {
-    pub fn from_transaction(transaction: &FeedTransaction) -> Option<Self> {
-        let external = transaction
-            .external_id
-            .as_deref()
-            .map(str::trim)
-            .filter(|value| !value.is_empty())?;
-        Some(Self {
-            branch_id: transaction.branch_id.trim().to_string(),
-            provider_slug: transaction.provider_slug.trim().to_ascii_lowercase(),
-            source_account_id: transaction.source_account_id.trim().to_string(),
-            currency: transaction.currency.trim().to_ascii_uppercase(),
-            external_transaction_id: external.to_string(),
-        })
-    }
-}
-
-/// Previous evidence retained when a provider modifies a transaction.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RevisionEvidence {
-    pub import_run_id: String,
-    pub revision: u64,
-    pub status: FeedStatus,
-    pub amount_minor: i64,
-    pub booking_date: String,
-    pub source_reference: Option<String>,
-}
-
-/// Persisted transaction with provenance and correction state.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct StoredFeedTransaction {
-    pub key: SourceKey,
-    pub transaction: FeedTransaction,
-    pub first_import_run: String,
-    pub last_import_run: String,
-    pub allocation_linked: bool,
-    pub correction_review_required: bool,
-    pub history: Vec<RevisionEvidence>,
-}
-
-/// Row that cannot be safely identified by the provider. It is quarantined
-/// for review and never merged by amount/date.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct QuarantinedRow {
-    pub import_run_id: String,
-    pub reason: String,
-    pub branch_id: String,
-    pub source_account_id: String,
-    pub amount_minor: i64,
-    pub currency: String,
-    pub booking_date: String,
-}
-
-/// Last successfully committed cursor for one connection/account feed.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ImportCheckpoint {
-    pub connection_id: String,
-    pub cursor: Option<String>,
-    pub last_success_run: Option<String>,
-}
-
-/// Authoritative in-memory read model used for verification and tests.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct FeedLedger {
-    pub checkpoint: ImportCheckpoint,
-    pub transactions: Vec<StoredFeedTransaction>,
-    pub committed_runs: Vec<String>,
-    pub quarantine: Vec<QuarantinedRow>,
-}
-
-impl FeedLedger {
-    pub fn new(connection_id: &str) -> Self {
-        Self {
-            checkpoint: ImportCheckpoint {
-                connection_id: connection_id.to_string(),
-                cursor: None,
-                last_success_run: None,
-            },
-            transactions: Vec::new(),
-            committed_runs: Vec::new(),
-            quarantine: Vec::new(),
-        }
-    }
-
-    pub fn find(&self, key: &SourceKey) -> Option<&StoredFeedTransaction> {
-        self.transactions.iter().find(|stored| stored.key == *key)
-    }
-
-    /// Mark an existing transaction as linked to a confirmed billing receipt
-    /// so later provider corrections raise a reviewable discrepancy.
-    pub fn mark_allocation_linked(&mut self, key: &SourceKey) -> bool {
-        if let Some(stored) = self
-            .transactions
-            .iter_mut()
-            .find(|stored| stored.key == *key)
-        {
-            stored.allocation_linked = true;
-            true
-        } else {
-            false
-        }
-    }
-
-    /// Posted positive credits available for invoice review. Pending,
-    /// reversed, removed, non-positive and correction-flagged rows are never
-    /// offered as new receipts.
-    pub fn eligible_receipt_credits(&self, branch_id: &str, currency: &str) -> Vec<&StoredFeedTransaction> {
-        self.transactions
-            .iter()
-            .filter(|stored| {
-                stored.key.branch_id == branch_id
-                    && stored.key.currency.eq_ignore_ascii_case(currency)
-                    && stored.transaction.status == FeedStatus::Posted
-                    && stored.transaction.amount_minor > 0
-                    && !stored.correction_review_required
-            })
-            .collect()
-    }
-}
+pub use crate::feed_model::*;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FeedError {
     ConsentRevoked,
     ConnectionMismatch,
     NoPagesStaged,
+    Incomplete,
     InvalidPage(String),
 }
 
@@ -202,6 +26,7 @@ impl fmt::Display for FeedError {
             Self::ConsentRevoked => formatter.write_str("banking consent is no longer active"),
             Self::ConnectionMismatch => formatter.write_str("import belongs to another connection"),
             Self::NoPagesStaged => formatter.write_str("no transaction pages were staged"),
+            Self::Incomplete => formatter.write_str("provider pages are incomplete"),
             Self::InvalidPage(reason) => write!(formatter, "invalid provider page: {reason}"),
         }
     }
@@ -219,7 +44,15 @@ pub struct ImportSummary {
     pub failed: usize,
     pub committed_cursor: Option<String>,
     pub committed: bool,
+    pub verified: bool,
     pub correction_reviews: usize,
+}
+
+impl ImportSummary {
+    /// Only a complete run with zero failed/quarantined rows is verified.
+    pub fn is_verified(&self) -> bool {
+        self.committed && self.verified && self.failed == 0
+    }
 }
 
 /// Pages buffered for one provider refresh. Nothing touches the ledger or the
@@ -231,7 +64,9 @@ pub struct StagedImport {
     base_cursor: Option<String>,
     next_cursor: Option<String>,
     pages_staged: usize,
+    complete: bool,
     rows: Vec<FeedTransaction>,
+    balances: Vec<FeedBalance>,
 }
 
 impl StagedImport {
@@ -242,11 +77,28 @@ impl StagedImport {
             base_cursor,
             next_cursor: None,
             pages_staged: 0,
+            complete: false,
             rows: Vec::new(),
+            balances: Vec::new(),
         }
     }
 
+    /// Stage a provider page. A page with no next cursor closes the snapshot;
+    /// calling this for pages 1..N without the final page leaves the run
+    /// incomplete so [`Self::commit`] refuses to create partial success.
     pub fn stage_page(&mut self, next_cursor: Option<String>, rows: Vec<FeedTransaction>) {
+        self.complete = next_cursor.is_none();
+        self.stage_rows(next_cursor, rows);
+    }
+
+    /// Stage a page and explicitly mark the provider snapshot complete (used
+    /// for single-page imports or a final page that still reports a cursor).
+    pub fn stage_final_page(&mut self, next_cursor: Option<String>, rows: Vec<FeedTransaction>) {
+        self.complete = true;
+        self.stage_rows(next_cursor, rows);
+    }
+
+    fn stage_rows(&mut self, next_cursor: Option<String>, rows: Vec<FeedTransaction>) {
         self.rows.extend(rows);
         if next_cursor.is_some() {
             self.next_cursor = next_cursor;
@@ -254,12 +106,22 @@ impl StagedImport {
         self.pages_staged += 1;
     }
 
+    /// Stage a balance snapshot committed with the same verified import.
+    pub fn stage_balance(&mut self, balance: FeedBalance) {
+        self.balances.push(balance);
+    }
+
     pub fn staged_rows(&self) -> usize {
         self.rows.len()
     }
 
-    /// Commits all staged pages in one step. On consent loss, invalid input
-    /// or any error the original ledger and checkpoint stay untouched.
+    pub fn is_complete(&self) -> bool {
+        self.complete
+    }
+
+    /// Commits all staged pages in one step. On consent loss, invalid input,
+    /// an interrupted page sequence or any error the original ledger and
+    /// checkpoint stay untouched.
     pub fn commit(self, ledger: &mut FeedLedger, consent_active: bool) -> Result<ImportSummary, FeedError> {
         if !consent_active {
             return Err(FeedError::ConsentRevoked);
@@ -272,31 +134,44 @@ impl StagedImport {
         }
         if ledger.committed_runs.iter().any(|run| *run == self.run_id) {
             return Ok(ImportSummary {
-                run_id: self.run_id,
+                run_id: self.run_id.clone(),
                 added: 0,
                 updated: 0,
                 skipped: self.rows.len(),
                 failed: 0,
                 committed_cursor: ledger.checkpoint.cursor.clone(),
                 committed: true,
+                verified: ledger.checkpoint.last_success_run.as_deref() == Some(self.run_id.as_str()),
                 correction_reviews: 0,
             });
         }
+        if !self.complete {
+            return Err(FeedError::Incomplete);
+        }
 
+        let StagedImport {
+            run_id,
+            base_cursor,
+            next_cursor,
+            rows,
+            balances,
+            ..
+        } = self;
         let mut staged = ledger.clone();
         let mut summary = ImportSummary {
-            run_id: self.run_id.clone(),
+            run_id: run_id.clone(),
             added: 0,
             updated: 0,
             skipped: 0,
             failed: 0,
             committed_cursor: None,
             committed: false,
+            verified: false,
             correction_reviews: 0,
         };
         let mut seen_in_run: BTreeSet<SourceKey> = BTreeSet::new();
 
-        for transaction in self.rows {
+        for transaction in rows {
             if transaction.currency.trim().is_empty() || transaction.booking_date.trim().is_empty() {
                 return Err(FeedError::InvalidPage(
                     "currency and booking date are required".to_string(),
@@ -305,9 +180,11 @@ impl StagedImport {
             let normalized = normalize_transaction(transaction);
             let Some(key) = SourceKey::from_transaction(&normalized) else {
                 staged.quarantine.push(QuarantinedRow {
-                    import_run_id: self.run_id.clone(),
+                    import_run_id: run_id.clone(),
                     reason: "missing external transaction identifier".to_string(),
                     branch_id: normalized.branch_id.clone(),
+                    provider_slug: normalized.provider_slug.clone(),
+                    environment: normalized.environment.clone(),
                     source_account_id: normalized.source_account_id.clone(),
                     amount_minor: normalized.amount_minor,
                     currency: normalized.currency.clone(),
@@ -320,7 +197,7 @@ impl StagedImport {
                 summary.skipped += 1;
                 continue;
             }
-            match apply_one(&mut staged, &self.run_id, key, normalized) {
+            match apply_one(&mut staged, &run_id, key, normalized) {
                 ApplyResult::Added => summary.added += 1,
                 ApplyResult::Updated { correction } => {
                     summary.updated += 1;
@@ -332,14 +209,24 @@ impl StagedImport {
             }
         }
 
-        staged.checkpoint.cursor = self
-            .next_cursor
-            .or(self.base_cursor)
-            .or(staged.checkpoint.cursor);
-        staged.checkpoint.last_success_run = Some(self.run_id.clone());
-        staged.committed_runs.push(self.run_id);
-        summary.committed_cursor = staged.checkpoint.cursor.clone();
+        let next_window = next_cursor.clone();
+        let verified = summary.failed == 0;
+        if verified {
+            staged.checkpoint.cursor = next_cursor
+                .or(base_cursor)
+                .or(staged.checkpoint.cursor);
+            staged.checkpoint.last_success_run = Some(run_id.clone());
+            if !balances.is_empty() {
+                staged.balances = balances;
+            }
+            if let Some(window_end) = next_window {
+                staged.checkpoint.window_end = Some(window_end);
+            }
+        }
+        staged.committed_runs.push(run_id);
         summary.committed = true;
+        summary.verified = verified;
+        summary.committed_cursor = staged.checkpoint.cursor.clone();
         *ledger = staged;
         Ok(summary)
     }
@@ -354,13 +241,15 @@ pub fn import_page(
     consent_active: bool,
 ) -> Result<ImportSummary, FeedError> {
     let mut staged = StagedImport::begin(run_id, &ledger.checkpoint.connection_id, None);
-    staged.stage_page(cursor, rows);
+    staged.stage_final_page(cursor, rows);
     staged.commit(ledger, consent_active)
 }
 
 fn normalize_transaction(mut transaction: FeedTransaction) -> FeedTransaction {
     transaction.branch_id = transaction.branch_id.trim().to_string();
     transaction.provider_slug = transaction.provider_slug.trim().to_ascii_lowercase();
+    transaction.environment = normalized_environment(&transaction.environment);
+    transaction.connection_id = transaction.connection_id.trim().to_string();
     transaction.source_account_id = transaction.source_account_id.trim().to_string();
     transaction.currency = transaction.currency.trim().to_ascii_uppercase();
     transaction.booking_date = transaction.booking_date.trim().to_string();

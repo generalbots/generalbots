@@ -49,15 +49,8 @@ pub async fn revoke(
     State(state): State<Arc<IntegrationState>>,
     user: AuthenticatedUser,
     Path((bot_id, connection_id)): Path<(String, String)>,
-    Json(request): Json<BankingConsentRequest>,
 ) -> Result<Json<Value>, IntegrationError> {
-    banking_consent_flow::revoke(
-        State(state),
-        user,
-        Path((bot_id, connection_id)),
-        Some(Json(request)),
-    )
-    .await
+    banking_consent_flow::revoke(State(state), user, Path((bot_id, connection_id))).await
 }
 
 /// GET /api/bots/:bot_id/integration-connections/:connection_id/banking/callback
@@ -66,7 +59,7 @@ pub async fn callback(
     user: AuthenticatedUser,
     Path((bot_id, connection_id)): Path<(String, String)>,
     query: axum::extract::Query<banking_consent_flow::BankingCallbackQuery>,
-) -> Result<axum::response::Response, botsecurity_core::response_error::ResponseError> {
+) -> Result<axum::response::Response, IntegrationError> {
     banking_consent_flow::callback(
         State(state),
         user,
