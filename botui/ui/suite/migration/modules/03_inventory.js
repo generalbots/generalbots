@@ -7,52 +7,12 @@
 (function (namespace) {
   var M = namespace;
   var state = M.state;
-  var ROW_HEIGHT = 32;
 
   /* Windowed list: only the visible slice lives in the DOM, so a 10k-row
    * inventory or mapping never builds 10k nodes (#3134 "virtualizes long
-   * tables"). Returns a repaint function for callers that mutate rows. */
+   * tables"). Implementation lives in 03a_virtual_list.js. */
   function virtualList(container, options) {
-    if (!container) return null;
-    var rows = options.rows || [];
-    var renderRow = options.renderRow;
-    var rowHeight = options.rowHeight || ROW_HEIGHT;
-    var emptyKey = options.emptyKey;
-    var emptyText = options.emptyText;
-
-    if (container._migPaint) {
-      container.removeEventListener("scroll", container._migPaint);
-      container._migPaint = null;
-    }
-    container.innerHTML = "";
-    if (!rows.length) {
-      container.appendChild(M.el("div", "gb-mig-empty", M.t(emptyKey, emptyText)));
-      return null;
-    }
-
-    var spacer = M.el("div", "gb-mig-vspacer");
-    spacer.style.height = rows.length * rowHeight + "px";
-    var win = M.el("div", "gb-mig-vwin");
-    spacer.appendChild(win);
-    container.appendChild(spacer);
-
-    function paint() {
-      var viewport = container.clientHeight || 380;
-      var start = Math.max(0, Math.floor(container.scrollTop / rowHeight) - 4);
-      var end = Math.min(rows.length, Math.ceil((container.scrollTop + viewport) / rowHeight) + 4);
-      win.style.transform = "translateY(" + start * rowHeight + "px)";
-      var fragment = document.createDocumentFragment();
-      for (var index = start; index < end; index += 1) {
-        fragment.appendChild(renderRow(rows[index], index));
-      }
-      win.textContent = "";
-      win.appendChild(fragment);
-    }
-
-    container._migPaint = paint;
-    container.addEventListener("scroll", paint, { passive: true });
-    paint();
-    return paint;
+    return M.virtualList(container, options);
   }
 
   function flatten(nodes, expanded, depth, out) {

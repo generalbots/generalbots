@@ -572,6 +572,8 @@ tasks-new-task-create = Aufgabe erstellen
 tasks-new-task-title-required = Geben Sie der Aufgabe einen Titel.
 tasks-new-task-created = Aufgabe erstellt
 tasks-new-task-failed = Aufgabe konnte nicht erstellt werden
+tasks-due-date-invalid = Geben Sie ein gültiges Fälligkeitsdatum ein.
+tasks-assignee-invalid = Wählen Sie eine aktive Person aus diesem Arbeitsbereich.
 
 # semantic i18n key (#2542)
 tasks-parent-task-subtask-of = Übergeordnete Aufgabe (Unteraufgabe von…)

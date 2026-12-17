@@ -568,6 +568,8 @@ tasks-new-task-create = 작업 만들기
 tasks-new-task-title-required = 작업 제목을 입력하세요.
 tasks-new-task-created = 작업이 생성되었습니다
 tasks-new-task-failed = 작업을 만들 수 없습니다
+tasks-due-date-invalid = 유효한 마감일을 입력하세요.
+tasks-assignee-invalid = 이 작업 공간의 활성 사용자를 선택하세요.
 
 # semantic i18n key (#2542)
 tasks-parent-task-subtask-of = 상위 작업(…의 하위 작업)

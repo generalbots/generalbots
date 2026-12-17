@@ -138,7 +138,7 @@ pub async fn handle_create_task(
         None => None,
         Some(candidate) => match engine.resolve_assignee(branch_id, candidate) {
             Ok(id) => Some(id),
-            Err(reason) => return bad_request_response(reason),
+            Err(reason) => return field_error_response("assignee_id", reason),
         },
     };
     let deadline = match resolve_create_deadline(
@@ -292,7 +292,7 @@ pub async fn handle_update_task(
     // the same membership gate as create. `Some(None)` still means "unassign".
     if let Some(Some(candidate)) = payload.assignee_id {
         if let Err(reason) = engine.resolve_assignee(branch_id, candidate) {
-            return bad_request_response(reason);
+            return field_error_response("assignee_id", reason);
         }
     }
 

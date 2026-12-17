@@ -102,6 +102,10 @@
       question: ctx.question || "",
       crossApp: ctx.crossApp === true
     };
+    if (ctx.projectId) out.projectId = ctx.projectId;
+    if (ctx.projectName) out.projectName = ctx.projectName;
+    if (ctx.branch) out.branch = ctx.branch;
+    if (ctx.file) out.file = ctx.file;
     if (ctx.notes) {
       out.notes = ctx.notes;
       out.notesKey = ctx.notesKey || out.source;

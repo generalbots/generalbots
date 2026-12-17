@@ -124,6 +124,11 @@
     if (element) element.textContent = text || "";
   }
 
+  function dueHint(text) {
+    var element = byId("task-create-due-hint");
+    if (element) element.textContent = text || "";
+  }
+
   function directoryUnavailable() {
     return state.error !== null && (!state.users || state.users.length === 0);
   }
@@ -144,6 +149,18 @@
     var title = byId("task-create-title");
     if (title) title.value = "";
     hint("");
+    dueHint("");
+    if (window.GBTasksDeadline && typeof window.GBTasksDeadline.resetForm === "function") {
+      window.GBTasksDeadline.resetForm("task-create-due", "task-create-all-day");
+    } else {
+      var due = byId("task-create-due");
+      var allDay = byId("task-create-all-day");
+      if (due) {
+        due.type = "datetime-local";
+        due.value = "";
+      }
+      if (allDay) allDay.checked = false;
+    }
     var select = byId("task-create-assignee");
     render(select, state.users || [], "");
     if (window.GBTasksCapacityView) {
@@ -169,8 +186,14 @@
   function submitTaskCreate() {
     var titleInput = byId("task-create-title");
     var select = byId("task-create-assignee");
+    var dueInput = byId("task-create-due");
+    var allDayInput = byId("task-create-all-day");
     var button = byId("task-create-submit");
     var title = titleInput ? titleInput.value.trim() : "";
+    hint("");
+    dueHint("");
+    if (dueInput) dueInput.removeAttribute("aria-invalid");
+    if (select) select.removeAttribute("aria-invalid");
     if (!title) {
       hint(T("tasks-new-task-title-required", "Give the task a title."));
       if (titleInput) titleInput.focus();
@@ -179,6 +202,22 @@
     var assignee = select ? select.value : "";
     var payload = { title: title };
     if (assignee) payload.assignee_id = assignee;
+    var due = dueInput ? dueInput.value : "";
+    if (due) {
+      var allDay = !!(allDayInput && allDayInput.checked);
+      var deadlineFields = window.GBTasksDeadline && typeof window.GBTasksDeadline.payload === "function"
+        ? window.GBTasksDeadline.payload(due, allDay)
+        : { due_date: serializeDueInput(due, allDay ? "date" : "instant") };
+      if (!deadlineFields) {
+        if (dueInput) {
+          dueInput.setAttribute("aria-invalid", "true");
+          dueInput.focus();
+        }
+        dueHint(T("tasks-due-date-invalid", "Enter a valid due date."));
+        return;
+      }
+      Object.assign(payload, deadlineFields);
+    }
     if (window.GBTasksCapacityView) {
       var estimate = window.GBTasksCapacityView.estimateValue("task-create-assignee");
       if (estimate !== null) payload.estimated_hours = estimate;
@@ -197,8 +236,29 @@
       })
       .then(function (result) {
         if (!result.ok || (result.body && result.body.error)) {
-          var message = (result.body && result.body.error) || "";
-          hint(T("tasks-new-task-failed", "Could not create the task") + (message ? ": " + message : ""));
+          var helper = window.GBTasksDeadline;
+          var field = helper && typeof helper.fieldOf === "function" ? helper.fieldOf(result) : "";
+          if (field === "due_date") {
+            if (dueInput) {
+              dueInput.setAttribute("aria-invalid", "true");
+              dueInput.focus();
+            }
+            dueHint(helper.errorMessage(result, ""));
+            return;
+          }
+          if (field === "assignee_id") {
+            if (select) {
+              select.setAttribute("aria-invalid", "true");
+              select.focus();
+            }
+            hint(helper.errorMessage(result, ""));
+            return;
+          }
+          var fallback = T("tasks-new-task-failed", "Could not create the task");
+          var message = helper && typeof helper.errorMessage === "function"
+            ? helper.errorMessage(result, fallback)
+            : (fallback + ((result.body && result.body.error) ? ": " + result.body.error : ""));
+          hint(message);
           return;
         }
         closeTaskCreate();

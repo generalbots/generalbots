@@ -23,8 +23,8 @@ use crate::email::EmailCampaignPayload;
 use crate::email_bulk::render_personalized;
 use crate::publish_support::{
     abandon_publish, begin_publish, channel_failure, finish_publish, hydrate_gate,
-    log_state_result, merge_metrics, plain_text, publish_instagram, record_skip_event,
-    resolve_recipients, set_recipient_state,
+    log_state_result, lookup_publish_result, merge_metrics, plain_text, publish_instagram,
+    record_skip_event, resolve_recipients, set_recipient_state,
 };
 use crate::schema::{marketing_campaigns, marketing_recipients};
 use crate::state::AppState;
@@ -72,6 +72,12 @@ pub async fn publish_campaign(
         (StatusCode::BAD_REQUEST, "list_id is required — choose a marketing list".to_string())
     })?;
 
+    // #4310 — replay a completed publish before resolving recipients again.
+    let idempotency_key = req.idempotency_key.clone();
+    if let Some(prior) = lookup_publish_result(&mut conn, campaign_id, idempotency_key.as_deref())? {
+        return Ok(Json(prior));
+    }
+
     // #2537/#3074 — consent and XRM suppression are applied at send time so a
     // stale membership row can never resurrect an opted-out recipient.
     let contacts = resolve_recipients(&mut conn, &campaign, list_id)?;
@@ -88,8 +94,7 @@ pub async fn publish_campaign(
 
     // #3363 — claim the client key before any mutation: a retry with the same
     // key gets the stored result, while a different key is a new publish.
-    let idempotency_key = req.idempotency_key.as_deref();
-    if let Some(prior) = begin_publish(&mut conn, campaign_id, idempotency_key)? {
+    if let Some(prior) = begin_publish(&mut conn, campaign_id, idempotency_key.as_deref())? {
         return Ok(Json(prior));
     }
 
@@ -425,7 +430,7 @@ pub async fn publish_campaign(
     if total_sent == 0 && !channel_errors.is_empty() {
         // Nothing was sent, so the key is free to be retried (for example
         // after the provider is configured) instead of staying "in progress".
-        abandon_publish(&mut conn, campaign_id, idempotency_key);
+        abandon_publish(&mut conn, campaign_id, idempotency_key.as_deref());
         return Err((
             StatusCode::BAD_REQUEST,
             all_channels_failed_body(&channel_errors),
@@ -440,6 +445,6 @@ pub async fn publish_campaign(
         "channel_errors": channel_errors,
         "deduped": false,
     });
-    finish_publish(&mut conn, campaign_id, idempotency_key, &response);
+    finish_publish(&mut conn, campaign_id, idempotency_key.as_deref(), &response);
     Ok(Json(response))
 }

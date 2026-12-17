@@ -293,7 +293,7 @@ verified there (`stages.rs:130-136`).
 | `total_opportunities` | Open deals in an advanced stage, or with `lead_id` set |
 | `pipeline_value` | Sum of `value` over the same open set |
 | `avg_deal_value` | `pipeline_value / open_deals` |
-| `won_this_month`, `won_this_month_value` | Won deals closed in the last 31 days, count and money |
+| `won_this_month`, `won_this_month_value` | Won deals closed from the start of the current calendar month in the reporting timezone up to now, count and money |
 | `conversion_rate` | `won_deals / total_deals × 100` over all deals |
 | `currency` | Dominant currency of the branch |
 

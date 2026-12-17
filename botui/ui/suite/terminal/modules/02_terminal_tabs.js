@@ -85,7 +85,12 @@
         let connecting = false;
         let currentSessionId = null;
 
-        function connect() {
+        function connect(forceRefresh) {
+            if (forceRefresh && app._vm && typeof app._vm.refresh === 'function') {
+                setTermStatus(t('terminal-resolving-vm', 'Resolving VM…'), 'loading');
+                Promise.resolve(app._vm.refresh()).then(doConnect, doConnect);
+                return;
+            }
             if (!app._vm.isReady()) {
                 setTermStatus(t('terminal-resolving-vm', 'Resolving VM…'), 'loading');
                 const wait = setInterval(function () {
@@ -108,6 +113,14 @@
                 setTermStatus(t('terminal-unavailable', 'Unavailable'), 'error');
                 terminal.write('\r\n\x1b[31m[' + unavailable + ']\x1b[0m\r\n');
                 terminal.write('\x1b[33m[' + t('terminal-hint-chat-still-works', 'Chat and file output keep working; the terminal needs the desktop edition\'s agent VM.') + ']\x1b[0m\r\n');
+                return;
+            }
+            const blocked = app._vm && typeof app._vm.getContextMessage === 'function'
+                ? app._vm.getContextMessage() : '';
+            if (blocked) {
+                wsStatus.textContent = 'WS: —';
+                setTermStatus(t('terminal-unavailable', 'Unavailable'), 'error');
+                terminal.write('\r\n\x1b[31m[' + blocked + ']\x1b[0m\r\n');
                 return;
             }
             const container = app._vm.getSelectedContainer();
@@ -197,13 +210,13 @@
                     wsStatus.textContent = 'WS: ' + t('terminal-ws-connected', 'Connected');
                     setTermStatus(t('terminal-connecting', 'Connecting...'), 'connecting');
                     terminal.write('\r\n\x1b[90m[' + t('terminal-switching-vm', 'Switching VM — new shell') + ']\x1b[0m\r\n');
-                    connect();
+                    connect(true);
                     return;
                 }
                 wsStatus.textContent = 'WS: ' + t('terminal-ws-disconnected', 'Disconnected');
                 setTermStatus(t('terminal-disconnected', 'Disconnected'), 'offline');
                 terminal.write('\r\n\x1b[33m[' + t('terminal-reconnecting', 'Connection closed. Reconnecting in 3s…') + ']\x1b[0m\r\n');
-                reconnectTimer = setTimeout(connect, 3000);
+                reconnectTimer = setTimeout(function () { connect(true); }, 3000);
             };
             ws.onerror = function() {
                 wsStatus.textContent = 'WS: ' + t('terminal-ws-error', 'Error');
@@ -255,7 +268,7 @@
                 if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
                     try { ws.close(); } catch (ignore) { window.gbLogError ? gbLogError(ignore, "reconnect") : console.error("reconnect", ignore); }
                 } else {
-                    connect();
+                    connect(true);
                 }
             },
             cleanup: function() {

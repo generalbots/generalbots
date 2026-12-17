@@ -60,12 +60,19 @@ Object.assign(app, {
         return String(range || '');
     },
 
+    transactionDate(raw) {
+        const text = String(raw || '').trim();
+        const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+        if (dateOnly) return new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3]));
+        return new Date(text);
+    },
+
     transactionInRange(tx, range) {
         const bounds = this.ranges.bounds(range);
         if (!bounds) return true;
         const raw = tx.date || tx.created_at || '';
         if (!raw) return false;
-        const date = new Date(raw);
+        const date = this.transactionDate(raw);
         if (isNaN(date.getTime())) return false;
         if (bounds.from && date < bounds.from) return false;
         if (bounds.to && date >= bounds.to) return false;

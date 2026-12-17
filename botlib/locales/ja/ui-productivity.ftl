@@ -572,6 +572,8 @@ tasks-new-task-create = タスクを作成
 tasks-new-task-title-required = タスクにタイトルを付けてください。
 tasks-new-task-created = タスクを作成しました
 tasks-new-task-failed = タスクを作成できませんでした
+tasks-due-date-invalid = 有効な期限を入力してください。
+tasks-assignee-invalid = このワークスペースの有効な担当者を選択してください。
 
 # semantic i18n key (#2542)
 tasks-parent-task-subtask-of = 親タスク（…のサブタスク）

@@ -53,3 +53,22 @@ social-people-to-follow = 팔로우할 사람
 social-people-empty = 추천이 없습니다
 social-follow = 팔로우
 social-follow-unavailable = 사람 팔로우 기능은 아직 사용할 수 없습니다. 팔로우 요청이 전송되지 않았습니다.
+
+# #4428 — Analytics states, unavailable sources and measured zero
+social-analytics-title = 소셜 분석
+social-analytics-engagement = 참여
+social-analytics-followers = 팔로워
+social-analytics-history-title = 기간별 참여
+social-analytics-best-times-title = 최적 게시 시간
+social-analytics-loading = 분석을 불러오는 중…
+social-analytics-unavailable = 사용할 수 없음
+social-analytics-history-empty = 아직 기록된 참여가 없습니다.
+social-analytics-posting-times-unavailable = 이 설치에서는 게시 시간 추천을 사용할 수 없습니다.
+social-analytics-failed = 분석을 불러올 수 없습니다. 다시 시도하세요.
+social-analytics-workspace-changed = 작업 공간이 변경되었습니다. 이 작업 공간의 데이터를 보려면 분석을 새로 고치세요.
+social-analytics-chart-label = 최근 7일간 일일 참여
+
+# #4312 — per-destination publish receipts and targeted retry
+social-receipt-published = {community}에 게시했습니다
+social-receipt-failed = {community}에 게시하지 못했습니다
+social-retry-destination = {community} 다시 시도

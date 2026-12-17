@@ -48,29 +48,42 @@
 
     function eventKey(e, index) {
         if (e && e.event_id) return String(e.event_id);
-        return [e && e.event_type, e && e.tool_name, e && e.timestamp, e && e.step, index].join("|");
+        return [
+            e && e.run_id || "",
+            e && e.event_type,
+            e && e.tool_name,
+            e && e.timestamp,
+            e && e.step,
+            e && e.error
+        ].join("|");
     }
 
     function normalizeEvents(list) {
-        var seen = {};
+        var positions = {};
         var out = [];
         (Array.isArray(list) ? list : []).forEach(function (event, index) {
             if (!event || typeof event !== "object") return;
             var key = eventKey(event, index);
-            if (seen[key]) return;
-            seen[key] = true;
+            if (Object.prototype.hasOwnProperty.call(positions, key)) {
+                out[positions[key]] = event;
+                return;
+            }
+            positions[key] = out.length;
             out.push(event);
         });
-        out.sort(function (a, b) {
-            var ta = Date.parse(a.timestamp || "");
-            var tb = Date.parse(b.timestamp || "");
-            if (!isNaN(ta) && !isNaN(tb) && ta !== tb) return ta - tb;
-            var sa = a.metadata && Number(a.metadata.pipeline_stage_sequence);
-            var sb = b.metadata && Number(b.metadata.pipeline_stage_sequence);
-            if (!isNaN(sa) && !isNaN(sb) && sa !== sb) return sa - sb;
-            return 0;
+        var ordered = out.map(function (event, order) {
+            return { event: event, order: order };
         });
-        return out;
+        ordered.sort(function (a, b) {
+            var ta = Date.parse(a.event.timestamp || "");
+            var tb = Date.parse(b.event.timestamp || "");
+            if (!isNaN(ta) && !isNaN(tb) && ta !== tb) return ta - tb;
+            var sa = a.event.metadata && Number(a.event.metadata.pipeline_stage_sequence);
+            var sb = b.event.metadata && Number(b.event.metadata.pipeline_stage_sequence);
+            if (!isNaN(sa) && !isNaN(sb) && sa !== sb) return sa - sb;
+            return a.order - b.order;
+        });
+        return ordered.map(function (entry) { return entry.event; });
     }
 
     function normalizeStageStatus(status) {
@@ -158,10 +171,40 @@
         };
     }
 
+    function eventDisplaySignature(e, index) {
+        var stage = eventStageInfo(e);
+        return [
+            eventKey(e, index),
+            e && e.event_type || "",
+            e && e.tool_name || "",
+            e && e.success === false ? "0" : "1",
+            e && e.error || "",
+            e && e.timestamp || "",
+            stage && stage.stageId
+                ? [stage.stageId, stage.status || "", stage.name || "", stage.error || ""].join("~")
+                : ""
+        ].join("|");
+    }
+
+    function eventsDisplaySignature(list) {
+        return (Array.isArray(list) ? list : []).map(eventDisplaySignature).join("||");
+    }
+
+    function eventWasSkipped(e) {
+        var meta = (e && e.metadata) || {};
+        return meta.outcome === "skipped" || meta.skipped === "true" || meta.skipped === true;
+    }
+
     function applyEventsToState(list) {
-        var normalized = normalizeEvents(list);
+        var activeRun = state.runId ? String(state.runId) : "";
+        var normalized = normalizeEvents(list).filter(function (event) {
+            if (!event) return false;
+            if (activeRun && event.run_id && String(event.run_id) !== activeRun) return false;
+            return true;
+        });
         state.events = normalized;
         var toolEvents = [];
+        var completed = [];
         normalized.forEach(function (event) {
             if (!event) return;
             var info = eventStageInfo(event);
@@ -171,38 +214,120 @@
             }
             if (event.tool_name === "llm/chat") return;
             var type = String(event.event_type || "");
-            if (type === "tool_call_completed" || type === "tool_call_failed" || type === "tool_call_started") {
+            var skipped = eventWasSkipped(event);
+            if (type === "tool_call_completed" || type === "tool_call_failed") {
+                if (!skipped) completed.push(event);
+                if (!skipped) toolEvents.push(event);
+            } else if (type === "tool_call_started") {
                 toolEvents.push(event);
             }
         });
-        var completed = toolEvents.filter(function (event) {
-            return event.event_type === "tool_call_completed" || event.event_type === "tool_call_failed";
-        });
         if (state.run) {
-            if (completed.length > 0 || (state.run.tool_call_count === undefined && normalized.length)) {
-                state.run.tool_call_count = completed.length;
-                var last = toolEvents[toolEvents.length - 1];
+            if (completed.length > 0) {
+                var snapshotCount = typeof state.run.tool_call_count === "number" &&
+                    !isNaN(state.run.tool_call_count) && state.run.tool_call_count >= 0
+                    ? state.run.tool_call_count : null;
+                state.run.tool_call_count = snapshotCount === null
+                    ? completed.length : Math.max(snapshotCount, completed.length);
+                var last = completed[completed.length - 1];
                 if (last) {
                     state.run.last_tool_name = last.tool_name || state.run.last_tool_name;
+                    state.run.last_tool_success = last.event_type === "tool_call_completed" && last.success !== false;
+                    state.run.last_tool_error = last.error || null;
+                    state.run.last_result_summary = (last.metadata && last.metadata.result_summary) || null;
                 }
-            } else if (completed.length === 0 && typeof state.run.tool_call_count !== "number") {
-                state.run.tool_call_count = 0;
             }
             var lastEvent = toolEvents[toolEvents.length - 1];
-            if (lastEvent && lastEvent.event_type === "tool_call_started" && String(state.run.state) === "running") {
-                state.currentOperation = lastEvent.tool_name || "";
-                state.runWaitCondition = "";
-            } else if (lastEvent && String(state.run.state) === "running") {
+            if (state.run.state === "running") {
+                if (lastEvent && lastEvent.event_type === "tool_call_started") {
+                    state.currentOperation = lastEvent.tool_name || "";
+                    state.runWaitCondition = "";
+                } else if (lastEvent) {
+                    state.currentOperation = "";
+                    state.runWaitCondition = String(state.run.waiting_condition || "");
+                }
+                if (state.run.current_operation) {
+                    state.currentOperation = state.run.current_operation;
+                    state.runWaitCondition = "";
+                } else if (state.run.waiting_condition) {
+                    state.runWaitCondition = state.run.waiting_condition;
+                    state.currentOperation = "";
+                }
+            } else if (["completed", "failed", "cancelled"].indexOf(String(state.run.state)) !== -1) {
                 state.currentOperation = "";
+                state.runWaitCondition = "";
             }
         }
+    }
+
+    var eventsRequestSeq = 0;
+
+    function refreshRunEvents(requestedRunId, requestedRevision, refreshCard) {
+        var sequence = ++eventsRequestSeq;
+        var expectedProject = String((state.run && state.run.project_id) || activeProjectId() || "");
+        api("/api/vibe/events/" + requestedRunId).then(function (ev) {
+            if (sequence !== eventsRequestSeq) return;
+            if (state.runId !== requestedRunId || state.viewRevision !== requestedRevision) return;
+            var currentProject = String(activeProjectId() || "");
+            if (expectedProject && currentProject && currentProject !== expectedProject) return;
+            if (state.run && state.run.project_id && currentProject &&
+                String(state.run.project_id) !== currentProject) return;
+            var list = null;
+            if (ev && Array.isArray(ev.events)) list = ev.events;
+            else if (Array.isArray(ev)) list = ev;
+            if (!list) return;
+            var beforeSignature = eventsDisplaySignature(state.events);
+            var beforeCount = state.run ? state.run.tool_call_count : undefined;
+            applyEventsToState(list);
+            var afterSignature = eventsDisplaySignature(state.events);
+            if (beforeSignature !== afterSignature || refreshCard) {
+                if (beforeSignature !== afterSignature) renderSources(requestedRunId, requestedRevision);
+                renderEventLog();
+            }
+            if (state.run && String(beforeCount) !== String(state.run.tool_call_count)) {
+                renderRunCard();
+                loadRuns();
+            } else if (refreshCard) {
+                renderRunCard();
+            } else {
+                renderTodoBoard();
+                renderPipelineStrip();
+            }
+        }).catch(function () {
+            // Polling the next tick retries; keep the last known snapshot.
+        });
+    }
+
+    var pollRunSeq = 0;
+
+    function snapshotTimestamp(run) {
+        var value = Date.parse((run && run.updated_at) || "");
+        return isNaN(value) ? NaN : value;
+    }
+
+    function isOlderSnapshot(incoming, current) {
+        if (!incoming || !current) return false;
+        if (String(incoming.run_id || "") !== String(current.run_id || "")) return false;
+        var incomingTs = snapshotTimestamp(incoming);
+        var currentTs = snapshotTimestamp(current);
+        if (!isNaN(incomingTs) && !isNaN(currentTs) && incomingTs < currentTs) return true;
+        var incomingCount = Number(incoming.tool_call_count);
+        var currentCount = Number(current.tool_call_count);
+        if (isFinite(incomingCount) && isFinite(currentCount) &&
+            incomingCount < currentCount &&
+            String(incoming.state || "") === String(current.state || "")) {
+            return true;
+        }
+        return false;
     }
 
     function pollRun() {
         var requestedRunId = String(state.runId || "");
         var requestedRevision = state.viewRevision;
         if (!requestedRunId) return;
+        var sequence = ++pollRunSeq;
         api("/api/vibe/run/" + requestedRunId).then(function (data) {
+            if (sequence !== pollRunSeq) return;
             if (!data || !data.run_id) return;
             if (String(data.run_id) !== requestedRunId) return;
             if (state.runId !== requestedRunId || state.viewRevision !== requestedRevision) {
@@ -211,18 +336,33 @@
                 }
                 return;
             }
+            if (isOlderSnapshot(data, state.run)) return;
+            var responseProject = String(data.project_id || "");
+            var activeProject = String(activeProjectId() || "");
+            if (responseProject && activeProject && responseProject !== activeProject) return;
+            state.pollStale = false;
             var previousCount = state.run ? state.run.tool_call_count : undefined;
             var changed = !state.run || String(data.state) !== String(state.run.state) ||
                 String(data.tool_call_count) !== String(previousCount) ||
-                String(data.last_tool_name || "") !== String((state.run && state.run.last_tool_name) || "");
+                String(data.last_tool_name || "") !== String((state.run && state.run.last_tool_name) || "") ||
+                String(data.current_operation || "") !== String((state.run && state.run.current_operation) || "") ||
+                String(data.waiting_condition || "") !== String((state.run && state.run.waiting_condition) || "");
             state.run = data;
-            if (!data.project_id || !activeProjectId() || String(data.project_id) === String(activeProjectId())) {
-                renderRunCard();
-            } else {
-                // A response for another project must never overwrite the
-                // selected project's card or counts.
-                return;
+            if (typeof observeRunForCancellation === "function") observeRunForCancellation(data);
+            var runState = String(data.state || "").toLowerCase();
+            var terminal = ["completed", "failed", "cancelled"].indexOf(runState) !== -1;
+            if (terminal) {
+                state.currentOperation = "";
+                state.runWaitCondition = "";
+                stopPolling();
+            } else if (data.current_operation) {
+                state.currentOperation = data.current_operation;
+                state.runWaitCondition = "";
+            } else if (data.waiting_condition) {
+                state.currentOperation = "";
+                state.runWaitCondition = data.waiting_condition;
             }
+            renderRunCard();
             syncExecOverlay();
             syncRunPreviewStatus(data);
             if (changed) {
@@ -251,41 +391,25 @@
                 }
             }
             api("/api/vibe/metrics/" + requestedRunId).then(function (m) {
+                if (sequence !== pollRunSeq) return;
                 if (state.runId !== requestedRunId || state.viewRevision !== requestedRevision) return;
                 if (m && m.success && m.metrics) {
                     state.metrics = m.metrics;
                 }
             });
             loadPipeline(requestedRunId, requestedRevision);
-            api("/api/vibe/events/" + requestedRunId).then(function (ev) {
-                if (state.runId !== requestedRunId || state.viewRevision !== requestedRevision) return;
-                var list = null;
-                if (ev && Array.isArray(ev.events)) list = ev.events;
-                else if (Array.isArray(ev)) list = ev;
-                if (!list) return;
-                var beforeSignature = state.events.map(function (item) { return eventKey(item); }).join("|");
-                var beforeCount = state.run ? state.run.tool_call_count : undefined;
-                applyEventsToState(list);
-                var afterSignature = state.events.map(function (item) { return eventKey(item); }).join("|");
-                if (beforeSignature !== afterSignature) {
-                    renderSources(requestedRunId, requestedRevision);
-                    renderEventLog();
-                }
-                if (state.run && String(beforeCount) !== String(state.run.tool_call_count)) {
-                    renderRunCard();
-                    loadRuns();
-                } else {
-                    renderPipelineStrip();
-                }
-            }).catch(function () {
-                // Polling the next tick retries; keep the last known snapshot.
-            });
+            refreshRunEvents(requestedRunId, requestedRevision, terminal);
             if (state.runId && String(data.state) === "running") {
                 var seen = q("vibeLastMilestone");
                 if (seen && seen.textContent && isStaleMilestone(requestedRunId, seen.textContent)) {
                     seen.dataset.suppressed = "1";
                 }
             }
+        }).catch(function () {
+            if (sequence !== pollRunSeq) return;
+            if (state.runId !== requestedRunId || state.viewRevision !== requestedRevision) return;
+            state.pollStale = true;
+            renderRunCard();
         });
     }
 
@@ -293,11 +417,16 @@
         var box = q("vibeRunnerLogList");
         if (!box) return;
         var events = normalizeEvents(state.events).slice(-40);
-        if (!events.length) return;
-        var signature = events.map(function (e, i) { return eventKey(e, i); }).join("|");
+        var signature = eventsDisplaySignature(events);
         if (box.dataset.eventsSignature === signature) return;
         box.dataset.eventsSignature = signature;
+        if (!events.length) {
+            box.innerHTML = '<div class="vibe-rd-empty">' +
+                vibeRunEsc(vibeT("vibe-run-empty", "Run events appear here — use the Chat button to talk to the agent.")) + '</div>';
+            return;
+        }
         var atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 24;
+        var previousScroll = box.scrollTop;
         box.innerHTML = "";
         events.forEach(function (e) {
             var line = document.createElement("div");
@@ -318,20 +447,31 @@
                 icon = "🧠";
                 label = "model call";
             } else if (label === "tool_call_started") { icon = "⚙️"; label = "running " + (e.tool_name || "tool"); }
-            else if (label === "tool_call_completed") { icon = e.success === false ? "⚠️" : "✅"; label = (e.success === false ? "failed " : "done ") + (e.tool_name || "tool"); }
-            else if (label === "tool_call_failed") { icon = "⚠️"; label = "failed " + (e.tool_name || "tool"); }
+            else if (label === "tool_call_completed") {
+                icon = eventWasSkipped(e) ? "↷" : (e.success === false ? "⚠️" : "✅");
+                label = (eventWasSkipped(e) ? "skipped " : (e.success === false ? "failed " : "done ")) + (e.tool_name || "tool");
+            }
+            else if (label === "tool_call_failed") {
+                icon = eventWasSkipped(e) ? "↷" : "⚠️";
+                label = (eventWasSkipped(e) ? "skipped " : "failed ") + (e.tool_name || "tool");
+            }
+            else if (label === "tool_call_skipped") { icon = "↷"; label = "skipped " + (e.tool_name || "tool"); }
             else if (label === "run_started") { icon = "▶️"; label = "run started"; }
             else if (label === "run_completed") { icon = "🏁"; label = "run completed"; }
             else if (label === "run_failed") { icon = "❌"; label = "run failed"; }
             else if (label === "approval_requested") { icon = "⏸"; label = "approval requested"; }
             else if (label === "approval_granted") { icon = "🔓"; label = "approved"; }
             else if (label === "approval_denied") { icon = "🚫"; label = "denied"; }
+            if (e.metadata && Number(e.metadata.retries) > 0 && !(stageInfo && stageInfo.stageId)) {
+                label += " · " + vibeT("vibe-run-retried-calls", "retried") + " " + e.metadata.retries;
+            }
             if (e.error && !(stageInfo && stageInfo.stageId)) label += " — " + String(e.error).substring(0, 120);
             line.innerHTML = '<span class="vibe-runner-log-ts">' + vibeRunEsc(when) + '</span> ' +
                 '<span>' + icon + '</span> <span>' + vibeRunEsc(label) + '</span>';
             box.appendChild(line);
         });
         if (atBottom) box.scrollTop = box.scrollHeight;
+        else box.scrollTop = previousScroll;
     }
 
     function startTicker() {

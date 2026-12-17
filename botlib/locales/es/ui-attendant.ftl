@@ -394,6 +394,7 @@ attendant-select-attendant = Selecciona un agente primero.
 attendant-select-first = Selecciona una conversación primero.
 attendant-toast-joined = Estás en línea como agente.
 attendant-toast-message-sent = Mensaje enviado
+attendant-toast-message-accepted = Mensaje aceptado para su entrega
 attendant-toast-new-conversation = Nueva conversación en la cola
 attendant-toast-new-message = Nuevo mensaje de {name}
 attendant-toast-transfer-in = Se te ha transferido una conversación

@@ -24,8 +24,11 @@
     var values = ["low", "medium", "high", "urgent"];
     changes.priority = priority === "" ? null : values[parseInt(priority, 10)] || null;
     var due = value("task-edit-due");
-    if (due) {
-      var allDay = byId("task-edit-all-day");
+    var allDay = byId("task-edit-all-day");
+    if (root.GBTasksDeadline && typeof root.GBTasksDeadline.payload === "function") {
+      var deadline = root.GBTasksDeadline.payload(due, !!(allDay && allDay.checked));
+      if (deadline) Object.assign(changes, deadline);
+    } else if (due) {
       try {
         changes.due_date = typeof root.serializeDueInput === "function"
           ? root.serializeDueInput(due, allDay && allDay.checked ? "date" : "instant")

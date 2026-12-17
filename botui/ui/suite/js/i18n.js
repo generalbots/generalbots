@@ -170,13 +170,11 @@
 
     if (params && typeof params === "object") {
       Object.keys(params).forEach((param) => {
-        text = text.replace(
-          new RegExp(`\\{\\s*\\$?${param}\\s*\\}`, "g"),
-          params[param],
-        );
-        text = text.replace(
-          new RegExp(`\\{\\s*${param}\\s*\\}`, "g"),
-          params[param],
+        const escaped = String(param).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const value = params[param] == null ? "" : String(params[param]);
+        text = String(text).replace(
+          new RegExp(`\\{\\s*\\$?\\s*${escaped}\\s*\\}`, "g"),
+          () => value,
         );
       });
     }
@@ -192,7 +190,7 @@
     if (fallback === null || fallback === undefined) return fallback;
     if (!params || typeof params !== "object") return String(fallback);
     return String(fallback).replace(
-      /\{\s*\$?([^{}]+?)\s*\}/g,
+      /\{\s*\$?\s*([^{}]+?)\s*\}/g,
       (token, name) =>
         Object.prototype.hasOwnProperty.call(params, name)
           ? String(params[name])

@@ -17,6 +17,7 @@
         stageActive: null,
         currentOperation: "",
         runWaitCondition: "",
+        pollStale: false,
         pollTimer: null,
         tickTimer: null,
         teamTimer: null,
@@ -24,6 +25,7 @@
         useCase: "software_development",
         loadedPipeline: false,
         paused: false,
+        cancelRequests: {},
     };
 
     var announcedFinished = {};
@@ -88,6 +90,7 @@
         state.metrics = null;
         state.events = [];
         state.loadedPipeline = false;
+        state.pipeline = null;
         state.pipelineMode = "";
         state.pipelineKey = "";
         state.progress = 0;
@@ -97,16 +100,22 @@
         state.stageActive = null;
         state.currentOperation = "";
         state.runWaitCondition = "";
+        state.pollStale = false;
         state.paused = false;
         var card = q("vibeRunCard");
         if (card) card.classList.remove("visible");
-        var log = q("vibeRunnerLogList");
-        if (log) {
-            var runEmpty = window.gbT
-                ? window.gbT("vibe-run-empty", "Run events appear here — use the Chat button to talk to the agent.")
-                : "Run events appear here — use the Chat button to talk to the agent.";
-            log.innerHTML = '<div class="vibe-rd-empty">' + runEmpty + '</div>';
+        if (typeof renderEventLog === "function") {
+            renderEventLog();
+        } else {
+            var log = q("vibeRunnerLogList");
+            if (log) {
+                var runEmpty = window.gbT
+                    ? window.gbT("vibe-run-empty", "Run events appear here — use the Chat button to talk to the agent.")
+                    : "Run events appear here — use the Chat button to talk to the agent.";
+                log.innerHTML = '<div class="vibe-rd-empty">' + runEmpty + '</div>';
+            }
         }
+        if (typeof renderTodoBoard === "function") renderTodoBoard();
         var sources = q("vibeSourcesSection");
         if (sources) sources.style.display = "none";
         setText("vibeRunId", "—");
@@ -116,6 +125,7 @@
             dock.textContent = window.gbT ? window.gbT("vibe-run-state-idle", "IDLE") : "IDLE";
             dock.className = "vibe-chip state-pending";
         }
+        if (typeof syncRunStopControls === "function") syncRunStopControls();
     }
 
     function restoreOutput(projectId) {
@@ -186,13 +196,66 @@
         el.className = "vibe-ribbon-status" + (kind ? " " + kind : "");
         var runBtn = q("vibeRunBtn");
         var pauseBtn = q("vibePauseBtn");
-        var stopBtn = q("vibeStopBtn");
         if (runBtn) runBtn.classList.toggle("active", state.runId && state.run && ["running", "pending"].indexOf(String(state.run.state)) !== -1 && !state.paused);
         if (pauseBtn) pauseBtn.classList.toggle("active", state.paused || (state.run && String(state.run.state) === "awaiting_approval"));
-        if (stopBtn) stopBtn.classList.toggle("active", state.runId && state.run && ["running", "awaiting_approval", "pending"].indexOf(String(state.run.state)) !== -1);
+        syncRunStopControls();
+    }
+
+    function activeRunState(run) {
+        return String((run && run.state) || state.runId && state.run && state.run.state || "").toLowerCase();
+    }
+
+    function isActiveRunState(runState) {
+        return ["pending", "running", "awaiting_approval"].indexOf(String(runState || "").toLowerCase()) !== -1;
+    }
+
+    function isTerminalRunState(runState) {
+        return ["completed", "failed", "cancelled"].indexOf(String(runState || "").toLowerCase()) !== -1;
+    }
+
+    function cancelInfo(runId) {
+        if (!runId) return null;
+        return state.cancelRequests[String(runId)] || null;
+    }
+
+    function isCancelPending(runId) {
+        var info = cancelInfo(runId);
+        return !!(info && !info.closed && info.phase === "pending");
+    }
+
+    function setStopButtonState(btn, pending, active, visible) {
+        if (!btn) return;
+        btn.hidden = !visible;
+        btn.disabled = pending || !active;
+        btn.classList.toggle("is-pending", pending);
+        btn.classList.toggle("active", active);
+        btn.setAttribute("aria-busy", pending ? "true" : "false");
+        var label = btn.querySelector(".vibe-shell-tb-label") || btn.querySelector("[data-stop-label]");
+        var text = pending
+            ? vibeT("vibe-run-stopping", "Stopping…")
+            : vibeT("vibe-run-stop-agent", "Stop agent");
+        if (label) label.textContent = text;
+        else if (btn.id === "vibeBusyStopAgent") btn.textContent = text;
+        btn.title = text;
+    }
+
+    function syncRunStopControls() {
+        var runId = state.runId ? String(state.runId) : "";
+        var runState = state.run ? String(state.run.state || "").toLowerCase() : "";
+        var info = runId ? cancelInfo(runId) : null;
+        var pending = !!(info && !info.closed && info.phase === "pending");
+        var active = !!(runId && state.run && isActiveRunState(runState));
+        var visible = active || pending;
+        setStopButtonState(q("vibeStopBtn"), pending, active, visible);
+        setStopButtonState(q("vibeRunStopBtn"), pending, active, visible);
+        setStopButtonState(q("vibeBusyStopAgent"), pending, active, visible && !!q("vibeBusyOverlay"));
     }
 
     function q(id) {
+        if (typeof runDockRoot !== "undefined" && runDockRoot && runDockRoot.isConnected) {
+            var scoped = runDockRoot.querySelector("#" + id);
+            if (scoped) return scoped;
+        }
         return document.getElementById(id);
     }
 
@@ -314,9 +377,31 @@
 
     function api(path, opts) {
         return vibeAuthFetch(path, opts).then(function (r) {
+            var status = r && typeof r.status === "number" ? r.status : 0;
+            var ok = !r || typeof r.ok !== "boolean" ? (status === 0 || (status >= 200 && status < 300)) : r.ok;
+            function normalize(data) {
+                if (data && typeof data === "object") {
+                    if (status && data.http_status == null) data.http_status = status;
+                    if (!ok && data.success !== false) {
+                        data.success = false;
+                        if (!data.error) data.error = "HTTP " + status;
+                    }
+                }
+                return data;
+            }
+            if (!r || typeof r.json !== "function") {
+                return normalize({ success: false, error: "invalid response", http_status: status });
+            }
             return r.json().catch(function () {
-                return { success: false, error: "HTTP " + r.status };
-            });
+                return { success: false, error: "HTTP " + status, http_status: status };
+            }).then(normalize);
+        }).catch(function (error) {
+            return {
+                success: false,
+                error: (error && error.message) || "network error",
+                network_error: true,
+                http_status: 0
+            };
         });
     }
 

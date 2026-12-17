@@ -103,7 +103,7 @@ Real-time dashboard showing:
 | **Total Pipeline Value** | Sum of all active opportunity values |
 | **Conversion Rate** | Percentage of leads that convert to wins |
 | **Avg Deal Size** | Average value of won opportunities |
-| **Won This Month** | Total value closed this month |
+| **Won This Month** | Total value of won deals closed in the current calendar month (reporting timezone) |
 
 ---
 

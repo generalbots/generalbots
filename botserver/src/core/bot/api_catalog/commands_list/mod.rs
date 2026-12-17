@@ -151,10 +151,26 @@ pub fn api_command_instructions(role: &str) -> String {
          commands to the user. Discovery: api.find matches command NAMES and SUMMARIES by keyword, not \
          free-form intent, so search with domain words such as 'task', 'automation', 'drive', 'invoice' \
          rather than the user's own phrasing. When the command is listed above, call it directly by name \
-         instead of searching. To automate a request, call tasks.autotask.create with the intent; to \
-         bind a program to a key result, call goals.authorize_automation."
+         instead of searching. To automate a separate request (never a human-task reminder, follow-up \
+         or transfer), call tasks.autotask.create with the intent; to bind a program to a key result, \
+         call goals.authorize_automation."
     };
     lines.push(rules.to_string());
+    // #4302 — deadline questions are read-only; follow-ups and transfers are
+    // reviewed writes. Keep the distinction in the chat contract so the model
+    // never routes a human-task deadline request through AutoTask.
+    if !cfg!(feature = "gblite") {
+        lines.push(
+            "- Task deadlines: status questions are read-only (tasks.deadlines.overdue / \
+             tasks.deadlines.due_soon, explicit task_id/project_id/assignee_id/mine; never default \
+             missing scope to the branch). Preview follow-up (tasks.deadline.preview) before \
+             tasks.deadline.approve / tasks.deadline.pause, and preview transfers \
+             (tasks.redistribution.preview) before tasks.redistribution.execute with approval, \
+             expected_updated_at and request_id. Never use AutoTask for human reminders/transfers, \
+             and report sent/transferred only when the service confirms."
+                .to_string(),
+        );
+    }
     // #3083 — the model answered "I don't have a SEND MAIL tool" and instead
     // ran Mail UI automation that claimed a send. Sending is a command, never a
     // plan that presses Send, and a missing relay is reported field by field.

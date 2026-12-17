@@ -53,3 +53,22 @@ social-people-to-follow = Люди, на которых можно подпис�
 social-people-empty = Нет предложений
 social-follow = Подписаться
 social-follow-unavailable = Подписка на людей пока недоступна. Запрос на подписку не отправлен.
+
+# #4428 — Analytics states, unavailable sources and measured zero
+social-analytics-title = Социальная аналитика
+social-analytics-engagement = Вовлечённость
+social-analytics-followers = Подписчики
+social-analytics-history-title = Вовлечённость во времени
+social-analytics-best-times-title = Лучшее время для публикаций
+social-analytics-loading = Загрузка аналитики…
+social-analytics-unavailable = Недоступно
+social-analytics-history-empty = Вовлечённость пока не зафиксирована.
+social-analytics-posting-times-unavailable = Рекомендации по времени публикации недоступны в этой установке.
+social-analytics-failed = Не удалось загрузить аналитику. Попробуйте снова.
+social-analytics-workspace-changed = Рабочая область изменилась. Обновите аналитику, чтобы увидеть данные этой рабочей области.
+social-analytics-chart-label = Ежедневная вовлечённость за последние семь дней
+
+# #4312 — per-destination publish receipts and targeted retry
+social-receipt-published = Опубликовано в сообществе {community}
+social-receipt-failed = Не удалось опубликовать в сообществе {community}
+social-retry-destination = Повторить {community}

@@ -12,6 +12,9 @@
     var pending = null;
 
     function qtyRangeText(bounds) {
+        if (bounds.max == null) {
+            return app.t('pos-qty-unlimited', 'Qty {min} or more', { min: bounds.min });
+        }
         return app.t('pos-qty-range', 'Qty {min}–{max}', { min: bounds.min, max: bounds.max });
     }
 
@@ -20,6 +23,7 @@
         if (!item) return null;
         const product = app.state.products.find(p => p.id === id);
         const stock = product ? Number(product.stock) : NaN;
+        if (Number.isFinite(stock) && stock < 0) return { min: 1, max: null };
         const max = Number.isSafeInteger(stock) && stock > 0 ? stock : Math.max(1, item.qty);
         return { min: 1, max: max };
     };
@@ -29,10 +33,14 @@
         if (!bounds) return { ok: false, reason: 'missing', min: 1, max: 1 };
         const text = String(raw == null ? '' : raw).trim();
         if (text === '') return { ok: false, reason: 'blank', min: bounds.min, max: bounds.max };
+        // Validate the typed text, not only its Number() value, so inputs such
+        // as "-0" or "0.0" are refused instead of being treated as an explicit
+        // zero removal or a whole unit.
+        if (!/^[0-9]+$/.test(text)) return { ok: false, reason: 'integer', min: bounds.min, max: bounds.max };
         const value = Number(text);
         if (!Number.isSafeInteger(value)) return { ok: false, reason: 'integer', min: bounds.min, max: bounds.max };
         if (value === 0) return { ok: true, qty: 0, remove: true, min: bounds.min, max: bounds.max };
-        if (value < bounds.min || value > bounds.max) return { ok: false, reason: 'range', min: bounds.min, max: bounds.max };
+        if (value < bounds.min || (bounds.max !== null && value > bounds.max)) return { ok: false, reason: 'range', min: bounds.min, max: bounds.max };
         return { ok: true, qty: value, min: bounds.min, max: bounds.max };
     };
 
@@ -42,7 +50,13 @@
         const item = app.state.cart.find(i => i.id === id);
         const params = { name: item ? item.name : '', min: edit.min, max: edit.max, committed: item ? item.qty : 0 };
         if (edit.reason === 'blank') {
+            if (edit.max == null) {
+                return app.t('pos-qty-blank-unlimited', '{name}: enter a whole number of at least {min}. The line still has {committed}.', params);
+            }
             return app.t('pos-qty-blank', '{name}: enter a quantity from {min} to {max}. The line still has {committed}.', params);
+        }
+        if (edit.max == null) {
+            return app.t('pos-qty-invalid-unlimited', '{name}: enter a whole number of at least {min}. The line still has {committed}.', params);
         }
         return app.t('pos-qty-invalid', '{name}: enter a whole number from {min} to {max}. The line still has {committed}.', params);
     };
@@ -67,6 +81,7 @@
             nodes.error.hidden = false;
             nodes.error.textContent = message;
         }
+        if (typeof app.revealQtyLine === 'function') app.revealQtyLine(id);
         if (spoken) app.announce(message, 'alert');
         return message;
     };

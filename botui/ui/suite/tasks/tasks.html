@@ -44,12 +44,12 @@
 <script src="/suite/goals/modules/10_goal_picker_model.js?v=1"></script>
 <script src="/suite/goals/modules/11_goal_picker_dom.js?v=1"></script>
 <script src="/suite/goals/modules/12_goal_picker_surfaces.js?v=1"></script>
-<script src="/suite/tasks/tasks-scoped-decisions.js?v=1"></script><script src="/suite/tasks/tasks-edit-save.js?v=2"></script>
+<script src="/suite/tasks/tasks-deadline.js?v=1"></script><script src="/suite/tasks/tasks-scoped-decisions.js?v=2"></script><script src="/suite/tasks/tasks-edit-save.js?v=3"></script>
 <script src="/suite/tasks/tasks-scoped-actions.js?v=1"></script>
 <script src="/suite/tasks/tasks-filter-state.js?v=1"></script>
 <script src="/suite/tasks/tasks-scoped-filters.js?v=7"></script>
 <script src="/suite/tasks/tasks-assignees-capacity.js?v=1"></script><script src="/suite/tasks/tasks-assignees-capacity-view.js?v=1"></script>
-<script src="/suite/tasks/tasks-assignees.js?v=1"></script><script src="/suite/tasks/tasks-recurrence-boot.js?v=1"></script>
+<script src="/suite/tasks/tasks-assignees.js?v=2"></script><script src="/suite/tasks/tasks-recurrence-boot.js?v=2"></script>
 <script src="/suite/tasks/tasks-redistribution.js?v=1"></script>
 <script src="/suite/tasks/tasks-pending-fill.js?v=1"></script>
 <script src="/suite/tasks/tasks-autotask-api.js?v=1"></script>
@@ -470,6 +470,12 @@ Cancel
 <div class="form-group">
 <label for="task-create-title" data-i18n="label-title">Title</label>
 <input id="task-create-title" name="title" type="text" required data-i18n-placeholder="tasks-new-task-title-placeholder" />
+</div>
+<div class="form-group">
+<label for="task-create-due" data-i18n="tasks-due-date">Due date</label>
+<input id="task-create-due" name="due_date" type="datetime-local" />
+<label class="task-all-day-toggle"><input type="checkbox" id="task-create-all-day" /> <span data-i18n="calendar-all-day">All day</span></label>
+<div class="status-text" id="task-create-due-hint" role="status" aria-live="polite"></div>
 </div>
 <div class="form-group">
 <label for="task-create-assignee" data-i18n="tasks-assignee">Assignee</label>

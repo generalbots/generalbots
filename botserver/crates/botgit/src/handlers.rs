@@ -9,6 +9,7 @@ use std::sync::Arc;
 use botcore::shared::state::AppState;
 
 use crate::command::run_git;
+use crate::commit;
 use crate::diff;
 use crate::path_guard::{
     ensure_git_path_contained, resolve_repo, validate_git_path, validate_ref_name,
@@ -147,59 +148,20 @@ pub async fn git_commit(
     Json(payload): Json<CommitRequest>,
 ) -> Result<Json<serde_json::Value>, StatusCode> {
     let repo = resolve_repo(payload.repo.as_deref());
-    // #1506 — stage the selected files when a pathspec list is given, else
-    // persist everything (legacy single-panel behavior). #2862 — every staged
-    // pathspec is validated and containment-checked before reaching git.
-    let mut staged: Vec<&str> = Vec::with_capacity(payload.files.len());
-    for f in &payload.files {
-        let safe = validate_git_path(f, false).map_err(|error| {
-            log::warn!("rejected commit path {f:?}: {error}");
-            StatusCode::BAD_REQUEST
-        })?;
-        ensure_git_path_contained(&repo, safe).map_err(|_| StatusCode::BAD_REQUEST)?;
-        staged.push(safe);
-    }
-    let add = if staged.is_empty() {
-        run_git(&repo, &["add", "-A"])
-    } else {
-        let mut args: Vec<&str> = vec!["add", "--"];
-        args.extend(staged);
-        run_git(&repo, &args)
+    // #1506 — selected pathspecs stage only those files; empty selects the
+    // legacy whole-tree operation. #2862 validates each pathspec before git.
+    // #4503 — staging runs in an isolated index and any add failure aborts
+    // before commit so unchecked or unrelated staged files are never included.
+    let runner = |repo: &str, args: &[&str], env: Option<(&str, &str)>| {
+        commit::run_git_command(repo, args, env)
     };
-    let mut results = serde_json::Map::new();
-    results.insert("add".into(), serde_json::Value::String(add.unwrap_or_else(|e| e)));
-    let message = if payload.message.trim().is_empty() {
-        "wip".to_string()
-    } else {
-        payload.message.trim().to_string()
-    };
-    // Project workspaces are not configured with a git identity (the agent
-    // harness passes `-c user.*` for its own commits), so committing without
-    // one fails with "Please tell me who you are". Supply the same identity
-    // the Vibe agent uses so the Source Control dialog commit always works.
-    let commit = run_git(
-        &repo,
-        &[
-            "-c",
-            "user.name=Vibe Agent",
-            "-c",
-            "user.email=vibe@gbo.local",
-            "commit",
-            "-m",
-            &message,
-        ],
-    );
-    match commit {
-        Ok(out) => {
-            results.insert("status".into(), serde_json::Value::String("success".into()));
-            results.insert("output".into(), serde_json::Value::String(out.trim().to_string()));
-        }
-        Err(e) => {
-            results.insert("status".into(), serde_json::Value::String("failure".into()));
-            results.insert("error".into(), serde_json::Value::String(e));
+    match commit::commit_request(&repo, &payload.message, &payload.files, &runner) {
+        Ok(results) => Ok(Json(serde_json::Value::Object(results))),
+        Err(commit::CommitError::InvalidPath(error)) => {
+            log::warn!("rejected commit paths for {repo}: {error}");
+            Err(StatusCode::BAD_REQUEST)
         }
     }
-    Ok(Json(serde_json::Value::Object(results)))
 }
 
 pub async fn git_push(

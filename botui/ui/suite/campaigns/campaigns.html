@@ -39,6 +39,9 @@
 <script src="/suite/js/campaigns/11_experiment_ui.js"></script>
 <script src="/suite/js/campaigns/12_experiment_panel.js"></script>
 <script src="/suite/js/campaigns/13_frequency.js"></script>
+<!-- #4310 — install the recovery/publish guard before 99_init starts the
+     initial monitor.load() and before any click can reach doPublish(). -->
+<script src="/suite/campaigns/campaigns-recovery.js?v=3"></script>
 <script src="/suite/js/campaigns/99_init.js"></script>
 
 <div class="gb-app xrm-container" data-gb-app="campaigns">
@@ -450,4 +453,4 @@ if (document.readyState === 'loading') {
 } else {
     loadLists();
 }
-</script><script src="/suite/campaigns/campaigns-tabs.js?v=2"></script><script src="/suite/campaigns/campaigns-recovery.js?v=2"></script>
+</script><script src="/suite/campaigns/campaigns-tabs.js?v=2"></script>

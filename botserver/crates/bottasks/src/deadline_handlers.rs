@@ -50,6 +50,8 @@ pub struct PolicyRequest {
     pub preview: Option<bool>,
     pub approval: Option<bool>,
     pub expected_updated_at: Option<DateTime<Utc>>,
+    /// #4302 — stable retry key carried through the chat action to the event.
+    pub request_id: Option<String>,
 }
 
 fn policy_json(policy: &ReminderPolicy) -> serde_json::Value {
@@ -231,6 +233,12 @@ pub async fn handle_task_policy(
         }
     }
     let is_preview = action == "preview" || payload.preview == Some(true);
+    let request_id = payload
+        .request_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_string);
     let due = match task.due_date {
         Some(due) => due,
         None => return bad_request_response("Set a task deadline before scheduling reminders".to_string()),
@@ -240,6 +248,7 @@ pub async fn handle_task_policy(
         return Json(json!({
             "preview": true,
             "task_id": task.id,
+            "task_updated_at": task.updated_at,
             "owner_id": task.assignee_id,
             "policy": policy_json(&draft),
             "next_action": plan,
@@ -262,7 +271,7 @@ pub async fn handle_task_policy(
             if let Err(error) = suppress_pending_jobs(&mut conn, branch_id, task.id, "policy_paused", viewer) {
                 return internal_error_response(error);
             }
-            let _ = record_event(&mut conn, branch_id, task.id, viewer, "policy_paused", json!({"policy_id": draft.id}));
+            let _ = record_event(&mut conn, branch_id, task.id, viewer, "policy_paused", json!({"policy_id": draft.id, "request_id": request_id.clone(), "task_updated_at": task.updated_at}));
         }
         "resume" | "approve" => {
             draft.status = "active".to_string();
@@ -282,7 +291,7 @@ pub async fn handle_task_policy(
                 task.id,
                 viewer,
                 if action == "approve" { "policy_approved" } else { "policy_resumed" },
-                json!({"policy_id": draft.id, "mode": draft.mode, "preview": plan}),
+                json!({"policy_id": draft.id, "mode": draft.mode, "preview": plan, "request_id": request_id.clone(), "task_updated_at": task.updated_at}),
             );
             if let Err(error) = reconcile_task_reminders(&mut conn, &task) {
                 return internal_error_response(error);
@@ -291,7 +300,7 @@ pub async fn handle_task_policy(
         _ => return bad_request_response("Unknown policy action".to_string()),
     }
     match deadline_detail(&mut conn, &task) {
-        Ok(detail) => Json(json!({"task": task, "deadline": detail, "policy": policy_json(&draft)})).into_response(),
+        Ok(detail) => Json(json!({"task": task, "task_updated_at": task.updated_at, "deadline": detail, "policy": policy_json(&draft), "request_id": request_id})).into_response(),
         Err(error) => internal_error_response(error),
     }
 }

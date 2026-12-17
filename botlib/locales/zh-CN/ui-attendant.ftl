@@ -394,6 +394,7 @@ attendant-select-attendant = 请先选择客服。
 attendant-select-first = 请先选择一个会话。
 attendant-toast-joined = 您已作为客服上线。
 attendant-toast-message-sent = 消息已发送
+attendant-toast-message-accepted = 消息已接受，等待发送
 attendant-toast-new-conversation = 队列中有新会话
 attendant-toast-new-message = 来自 {name} 的新消息
 attendant-toast-transfer-in = 有会话已转接给您

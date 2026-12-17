@@ -53,3 +53,22 @@ social-people-to-follow = フォローする人
 social-people-empty = 候補はありません
 social-follow = フォロー
 social-follow-unavailable = 人をフォローする機能はまだ利用できません。フォローリクエストは送信されていません。
+
+# #4428 — Analytics states, unavailable sources and measured zero
+social-analytics-title = ソーシャル分析
+social-analytics-engagement = エンゲージメント
+social-analytics-followers = フォロワー
+social-analytics-history-title = 時系列のエンゲージメント
+social-analytics-best-times-title = 投稿に適した時間
+social-analytics-loading = 分析を読み込み中…
+social-analytics-unavailable = 利用不可
+social-analytics-history-empty = 記録されたエンゲージメントはまだありません。
+social-analytics-posting-times-unavailable = このインストールでは投稿時間の提案は利用できません。
+social-analytics-failed = 分析を読み込めませんでした。もう一度お試しください。
+social-analytics-workspace-changed = ワークスペースが変更されました。このワークスペースのデータを見るには分析を更新してください。
+social-analytics-chart-label = 過去 7 日間の日別エンゲージメント
+
+# #4312 — per-destination publish receipts and targeted retry
+social-receipt-published = {community} に投稿しました
+social-receipt-failed = {community} に投稿できませんでした
+social-retry-destination = {community} を再試行

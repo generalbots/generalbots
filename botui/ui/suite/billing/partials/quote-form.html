@@ -72,15 +72,28 @@
             </div>
             <div id="quote-line-items">
                 <div class="line-item" data-index="0">
-                    <input type="text" name="items[0][description]" class="form-input" placeholder="Product or service description" data-i18n-placeholder="billing-item-description-placeholder" required aria-label="Item description" data-i18n-aria-label="forms-a11y-item-description">
-                    <input type="number" name="items[0][quantity]" class="form-input" value="1" min="1" step="1" onchange="updateQuoteLineTotal(this)" aria-label="Item quantity" data-i18n-aria-label="forms-a11y-item-quantity">
-                    <input type="number" name="items[0][unit_price]" class="form-input" placeholder="0.00" data-i18n-placeholder="xrm-placeholder-amount" min="0" step="0.01" onchange="updateQuoteLineTotal(this)" aria-label="Item unit price" data-i18n-aria-label="forms-a11y-item-unit-price">
-                    <span class="line-item-total">$0.00</span>
+                    <div class="line-field line-field-description">
+                        <label class="line-field-label" for="quote-item-0-description" data-i18n="billing-line-description">Description</label>
+                        <input id="quote-item-0-description" type="text" name="items[0][description]" class="form-input" placeholder="Product or service description" data-i18n-placeholder="billing-item-description-placeholder" required aria-label="Item description" data-i18n-aria-label="forms-a11y-item-description">
+                    </div>
+                    <div class="line-field line-field-quantity">
+                        <label class="line-field-label" for="quote-item-0-quantity" data-i18n="billing-line-quantity">Quantity</label>
+                        <input id="quote-item-0-quantity" type="number" name="items[0][quantity]" class="form-input" value="1" min="1" step="1" inputmode="numeric" onchange="updateQuoteLineTotal(this)" aria-label="Item quantity" data-i18n-aria-label="forms-a11y-item-quantity">
+                    </div>
+                    <div class="line-field line-field-unit-price">
+                        <label class="line-field-label" for="quote-item-0-unit-price" data-i18n="billing-line-unit-price">Unit price</label>
+                        <input id="quote-item-0-unit-price" type="number" name="items[0][unit_price]" class="form-input" placeholder="0.00" data-i18n-placeholder="xrm-placeholder-amount" min="0" step="0.01" inputmode="decimal" onchange="updateQuoteLineTotal(this)" aria-label="Item unit price" data-i18n-aria-label="forms-a11y-item-unit-price">
+                    </div>
+                    <div class="line-field line-field-total">
+                        <label class="line-field-label" for="quote-item-0-total" data-i18n="billing-line-total">Line total</label>
+                        <output id="quote-item-0-total" class="line-item-total" aria-live="polite" aria-atomic="true" aria-label="Line total: $0.00">$0.00</output>
+                    </div>
                     <button type="button" class="line-item-remove" onclick="removeQuoteLineItem(this)" title="Remove" data-i18n-title="action-remove" aria-label="Remove line item" data-i18n-aria-label="billing-remove-line-item">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                             <line x1="18" y1="6" x2="6" y2="18"></line>
                             <line x1="6" y1="6" x2="18" y2="18"></line>
                         </svg>
+                        <span class="line-item-remove-label" data-i18n="action-remove">Remove</span>
                     </button>
                 </div>
             </div>
@@ -164,32 +177,83 @@
         return '$' + (cents / 100).toFixed(2);
     }
 
+    function t(key, fallback, params) {
+        let text = window.gbT ? window.gbT(key, fallback, params) : fallback;
+        if (!window.gbT && params && typeof text === 'string') {
+            Object.keys(params).forEach(function(name) {
+                text = text.replace(new RegExp('\\{\\s*\\$?' + name + '\\s*\\}', 'g'), params[name]);
+            });
+        }
+        return text;
+    }
+
+    function refreshLineTotalLabel(totalEl) {
+        if (!totalEl || typeof totalEl.setAttribute !== 'function') return;
+        const amount = totalEl.textContent || formatMoney(0);
+        totalEl.setAttribute('aria-label', t('billing-line-total-amount', 'Line total: {amount}', { amount: amount }));
+    }
+
+    function refreshAllLineTotalLabels() {
+        if (typeof document.querySelectorAll !== 'function') return;
+        document.querySelectorAll('#quote-line-items .line-item-total').forEach(refreshLineTotalLabel);
+    }
+
+    function focusLineItem(row) {
+        if (!row || typeof row.querySelector !== 'function') return;
+        const target = row.querySelector('input[name*="description"], input, button');
+        if (target && typeof target.focus === 'function') target.focus();
+    }
+
+    function createQuoteLineItem(index) {
+        const first = document.querySelector('#quote-line-items .line-item');
+        if (!first || typeof first.cloneNode !== 'function') return null;
+        const row = first.cloneNode(true);
+        const prefix = 'quote-item-' + index + '-';
+        row.dataset.index = String(index);
+        row.querySelectorAll('[id]').forEach(function(node) {
+            node.id = String(node.id || '').replace(/^quote-item-\d+-/, prefix);
+        });
+        row.querySelectorAll('label[for]').forEach(function(label) {
+            const target = label.getAttribute('for') || '';
+            label.setAttribute('for', target.replace(/^quote-item-\d+-/, prefix));
+        });
+        row.querySelectorAll('input').forEach(function(input) {
+            const name = input.getAttribute('name') || '';
+            input.setAttribute('name', name.replace(/^items\[\d+\]/, 'items[' + index + ']'));
+            if (name.indexOf('[description]') !== -1) input.value = '';
+            else if (name.indexOf('[quantity]') !== -1) input.value = '1';
+            else if (name.indexOf('[unit_price]') !== -1) input.value = '';
+            input.removeAttribute('aria-invalid');
+        });
+        const total = row.querySelector('.line-item-total');
+        if (total) {
+            total.textContent = formatMoney(0);
+            refreshLineTotalLabel(total);
+        }
+        return row;
+    }
+
     window.addQuoteLineItem = function() {
         const container = document.getElementById('quote-line-items');
-        const newItem = document.createElement('div');
-        newItem.className = 'line-item';
-        newItem.dataset.index = quoteLineItemIndex;
-        newItem.innerHTML = `
-            <input type="text" name="items[${quoteLineItemIndex}][description]" class="form-input" placeholder="Product or service description" data-i18n-placeholder="billing-item-description-placeholder" required aria-label="Item description" data-i18n-aria-label="forms-a11y-item-description">
-            <input type="number" name="items[${quoteLineItemIndex}][quantity]" class="form-input" value="1" min="1" step="1" onchange="updateQuoteLineTotal(this)" aria-label="Item quantity" data-i18n-aria-label="forms-a11y-item-quantity">
-            <input type="number" name="items[${quoteLineItemIndex}][unit_price]" class="form-input" placeholder="0.00" data-i18n-placeholder="xrm-placeholder-amount" min="0" step="0.01" onchange="updateQuoteLineTotal(this)" aria-label="Item unit price" data-i18n-aria-label="forms-a11y-item-unit-price">
-            <span class="line-item-total">$0.00</span>
-            <button type="button" class="line-item-remove" onclick="removeQuoteLineItem(this)" title="Remove" data-i18n-title="action-remove" aria-label="Remove line item" data-i18n-aria-label="billing-remove-line-item">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                    <line x1="18" y1="6" x2="6" y2="18"></line>
-                    <line x1="6" y1="6" x2="18" y2="18"></line>
-                </svg>
-            </button>
-        `;
-        container.appendChild(newItem);
+        if (!container) return;
+        const row = createQuoteLineItem(quoteLineItemIndex);
+        if (!row) return;
+        container.appendChild(row);
         quoteLineItemIndex++;
+        if (window.__gbI18nShared && typeof window.__gbI18nShared.translatePage === 'function') {
+            window.__gbI18nShared.translatePage(row);
+        }
+        focusLineItem(row);
     };
 
     window.removeQuoteLineItem = function(btn) {
         const items = document.querySelectorAll('#quote-line-items .line-item');
         if (items.length > 1) {
-            btn.closest('.line-item').remove();
+            const row = btn.closest('.line-item');
+            const next = row.nextElementSibling || row.previousElementSibling;
+            row.remove();
             updateQuoteTotals();
+            focusLineItem(next);
         }
     };
 
@@ -198,7 +262,9 @@
         const qty = lineItem.querySelector('input[name*="quantity"]').value;
         const price = lineItem.querySelector('input[name*="unit_price"]').value;
         const cents = lineCents(qty, price);
-        lineItem.querySelector('.line-item-total').textContent = formatMoney(cents);
+        const total = lineItem.querySelector('.line-item-total');
+        total.textContent = formatMoney(cents);
+        refreshLineTotalLabel(total);
         updateQuoteTotals();
     };
 
@@ -207,7 +273,13 @@
         document.querySelectorAll('#quote-line-items .line-item').forEach(item => {
             const qty = item.querySelector('input[name*="quantity"]').value;
             const price = item.querySelector('input[name*="unit_price"]').value;
-            subtotalCents += lineCents(qty, price);
+            const cents = lineCents(qty, price);
+            const total = item.querySelector('.line-item-total');
+            if (total) {
+                total.textContent = formatMoney(cents);
+                refreshLineTotalLabel(total);
+            }
+            subtotalCents += cents;
         });
 
         const discountType = document.querySelector('select[name="discount_type"]').value;
@@ -229,6 +301,12 @@
         document.getElementById('quote-discount').textContent = '-' + formatMoney(discountCents).replace('$', '$');
         document.getElementById('quote-total').textContent = formatMoney(totalCents);
     };
+
+    refreshAllLineTotalLabels();
+    if (typeof window.addEventListener === 'function') {
+        window.addEventListener('localeChanged', refreshAllLineTotalLabels);
+        window.addEventListener('i18n:localeChanged', refreshAllLineTotalLabels);
+    }
 
     // Default dates are civil days in the billing time zone (#3990). Slicing
     // the UTC instant would offer tomorrow late in the evening west of UTC.

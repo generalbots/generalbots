@@ -572,6 +572,8 @@ tasks-new-task-create = Создать задачу
 tasks-new-task-title-required = Дайте задаче название.
 tasks-new-task-created = Задача создана
 tasks-new-task-failed = Не удалось создать задачу
+tasks-due-date-invalid = Введите допустимую дату срока.
+tasks-assignee-invalid = Выберите активного пользователя этого рабочего пространства.
 
 # semantic i18n key (#2542)
 tasks-parent-task-subtask-of = Задача родителей (подзадача...)

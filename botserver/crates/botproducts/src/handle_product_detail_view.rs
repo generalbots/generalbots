@@ -136,70 +136,105 @@ pub(super) async fn handle_product_edit_form(
     let unit_sel = |u: &str| {
         if product.unit == u { "selected" } else { "" }
     };
+    let known_categories = [
+        "software",
+        "hardware",
+        "subscription",
+        "consulting",
+        "training",
+        "support",
+        "other",
+    ];
+    let extra_category = match product.category.as_deref().map(str::trim) {
+        Some(category)
+            if !category.is_empty() && !known_categories.contains(&category) =>
+        {
+            format!(
+                "<option value=\"{0}\" selected>{0}</option>",
+                html_escape(category)
+            )
+        }
+        _ => String::new(),
+    };
+    let known_units = ["unit", "license", "seat", "hour", "month", "year"];
+    let unit_value = product.unit.trim();
+    let extra_unit = if !unit_value.is_empty() && !known_units.contains(&unit_value) {
+        format!(
+            "<option value=\"{0}\" selected>{0}</option>",
+            html_escape(unit_value)
+        )
+    } else {
+        String::new()
+    };
 
     Html(format!(
-        "<form class=\"product-form\" hx-put=\"/api/products/items/{id}\" hx-ext=\"json-enc\" hx-swap=\"none\" hx-disabled-elt=\"find button[type='submit']\" hx-on::after-request=\"var xhr=event.detail.xhr; if(event.detail.successful){{ if(window.showProductsToast){{showProductsToast('Product updated','success');}} closeProductsModal(); htmx.ajax('GET','/api/ui/products/items',{{target:'#products-grid',swap:'innerHTML'}}); }} else {{ if(window.showProductsToast){{showProductsToast(window.productsErrorMessage?productsErrorMessage(xhr):'Could not update product');}} }}\">\
+        "<form class=\"product-form\" data-products-edit-form=\"true\" hx-put=\"/api/products/items/{id}\" hx-ext=\"json-enc\" hx-swap=\"none\" hx-disabled-elt=\"find button[type='submit']\">\
         <div class=\"product-form-header\">\
-        <h2 class=\"product-form-title\">Edit Product</h2>\
-        <button type=\"button\" class=\"form-close\" onclick=\"closeProductsModal()\">\
-        <svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\">\
+        <h2 class=\"product-form-title\" data-i18n=\"products-edit-product\">Edit Product</h2>\
+        <button type=\"button\" class=\"form-close\" onclick=\"closeProductsModal()\" data-i18n-title=\"action-close\" data-i18n-aria-label=\"action-close\">\
+        <svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" aria-hidden=\"true\">\
         <line x1=\"18\" y1=\"6\" x2=\"6\" y2=\"18\"></line>\
         <line x1=\"6\" y1=\"6\" x2=\"18\" y2=\"18\"></line>\
         </svg></button></div>\
+        <div class=\"form-error\" role=\"alert\" aria-live=\"assertive\" tabindex=\"-1\" hidden data-products-form-error></div>\
         <div class=\"form-row\">\
-        <div class=\"form-group\"><label class=\"form-label\">Product Name *</label>\
-        <input type=\"text\" name=\"name\" class=\"form-input\" value=\"{name}\" required></div>\
-        <div class=\"form-group\"><label class=\"form-label\">SKU</label>\
-        <input type=\"text\" name=\"sku\" class=\"form-input\" value=\"{sku}\"></div>\
+        <div class=\"form-group\"><label class=\"form-label\" for=\"product-edit-name\" data-i18n=\"products-name\">Product Name *</label>\
+        <input type=\"text\" id=\"product-edit-name\" name=\"name\" class=\"form-input\" value=\"{name}\" required></div>\
+        <div class=\"form-group\"><label class=\"form-label\" for=\"product-edit-sku\" data-i18n=\"products-sku\">SKU</label>\
+        <input type=\"text\" id=\"product-edit-sku\" name=\"sku\" class=\"form-input\" value=\"{sku}\"></div>\
         </div>\
-        <div class=\"form-group\"><label class=\"form-label\">Description</label>\
-        <textarea name=\"description\" class=\"form-textarea\" rows=\"3\">{desc}</textarea></div>\
+        <div class=\"form-group\"><label class=\"form-label\" for=\"product-edit-description\" data-i18n=\"products-description\">Description</label>\
+        <textarea id=\"product-edit-description\" name=\"description\" class=\"form-textarea\" rows=\"3\">{desc}</textarea></div>\
         <div class=\"form-row\">\
-        <div class=\"form-group\"><label class=\"form-label\">Price *</label>\
-        <input type=\"number\" name=\"price\" class=\"form-input\" value=\"{price}\" required min=\"0\" step=\"0.01\"></div>\
-        <div class=\"form-group\"><label class=\"form-label\">Cost</label>\
-        <input type=\"number\" name=\"cost\" class=\"form-input\" value=\"{cost}\" min=\"0\" step=\"0.01\"></div>\
+        <div class=\"form-group\"><label class=\"form-label\" for=\"product-edit-price\" data-i18n=\"products-price\">Price</label>\
+        <input type=\"number\" id=\"product-edit-price\" name=\"price\" class=\"form-input\" value=\"{price}\" required min=\"0\" step=\"0.01\"></div>\
+        <div class=\"form-group\"><label class=\"form-label\" for=\"product-edit-cost\" data-i18n=\"products-cost\">Cost</label>\
+        <input type=\"number\" id=\"product-edit-cost\" name=\"cost\" class=\"form-input\" value=\"{cost}\" min=\"0\" step=\"0.01\"></div>\
         </div>\
         <div class=\"form-row\">\
-        <div class=\"form-group\"><label class=\"form-label\">Category *</label>\
-        <select name=\"category\" class=\"form-select\" required>\
-        <option value=\"\">Select category...</option>\
-        <option value=\"software\" {cat_sel_sw}>Software</option>\
-        <option value=\"hardware\" {cat_sel_hw}>Hardware</option>\
-        <option value=\"subscription\" {cat_sel_sub}>Subscription</option>\
-        <option value=\"consulting\" {cat_sel_con}>Consulting</option>\
-        <option value=\"training\" {cat_sel_tr}>Training</option>\
-        <option value=\"support\" {cat_sel_sup}>Support</option>\
-        <option value=\"other\" {cat_sel_oth}>Other</option>\
+        <div class=\"form-group\"><label class=\"form-label\" for=\"product-edit-category\" data-i18n=\"products-category\">Category</label>\
+        <select id=\"product-edit-category\" name=\"category\" class=\"form-select\">\
+        <option value=\"\" data-i18n=\"products-select-category\">Select category...</option>\
+        <option value=\"software\" {cat_sel_sw} data-i18n=\"products-cat-software\">Software</option>\
+        <option value=\"hardware\" {cat_sel_hw} data-i18n=\"products-cat-hardware\">Hardware</option>\
+        <option value=\"subscription\" {cat_sel_sub} data-i18n=\"products-cat-subscription\">Subscription</option>\
+        <option value=\"consulting\" {cat_sel_con} data-i18n=\"products-cat-consulting\">Consulting</option>\
+        <option value=\"training\" {cat_sel_tr} data-i18n=\"products-cat-training\">Training</option>\
+        <option value=\"support\" {cat_sel_sup} data-i18n=\"products-cat-support\">Support</option>\
+        <option value=\"other\" {cat_sel_oth} data-i18n=\"products-cat-other\">Other</option>\
+        {extra_category}\
         </select></div>\
-        <div class=\"form-group\"><label class=\"form-label\">Unit</label>\
-        <select name=\"unit\" class=\"form-select\">\
-        <option value=\"unit\" {unit_u}>Unit</option>\
-        <option value=\"license\" {unit_l}>License</option>\
-        <option value=\"seat\" {unit_s}>Seat</option>\
-        <option value=\"hour\" {unit_h}>Hour</option>\
-        <option value=\"month\" {unit_m}>Month</option>\
-        <option value=\"year\" {unit_y}>Year</option>\
+        <div class=\"form-group\"><label class=\"form-label\" for=\"product-edit-unit\" data-i18n=\"products-unit\">Unit</label>\
+        <select id=\"product-edit-unit\" name=\"unit\" class=\"form-select\">\
+        <option value=\"unit\" {unit_u} data-i18n=\"products-unit-unit\">Unit</option>\
+        <option value=\"license\" {unit_l} data-i18n=\"products-unit-license\">License</option>\
+        <option value=\"seat\" {unit_s} data-i18n=\"products-unit-seat\">Seat</option>\
+        <option value=\"hour\" {unit_h} data-i18n=\"products-unit-hour\">Hour</option>\
+        <option value=\"month\" {unit_m} data-i18n=\"products-unit-month\">Month</option>\
+        <option value=\"year\" {unit_y} data-i18n=\"products-unit-year\">Year</option>\
+        {extra_unit}\
         </select></div>\
         </div>\
         <div class=\"form-row\">\
-        <div class=\"form-group\"><label class=\"form-label\">Status</label>\
-        <select name=\"status\" class=\"form-select\">\
-        <option value=\"active\" {status_a}>Active</option>\
-        <option value=\"inactive\" {status_i}>Inactive</option>\
+        <div class=\"form-group\"><label class=\"form-label\" for=\"product-edit-status\" data-i18n=\"products-status\">Status</label>\
+        <select id=\"product-edit-status\" name=\"status\" class=\"form-select\">\
+        <option value=\"active\" {status_a} data-i18n=\"products-status-active\">Active</option>\
+        <option value=\"inactive\" {status_i} data-i18n=\"products-status-inactive\">Inactive</option>\
         </select></div>\
-        <div class=\"form-group\"><label class=\"form-label\">Tax Rate (%)</label>\
-        <input type=\"number\" name=\"tax_rate\" class=\"form-input\" value=\"{tax_rate}\" min=\"0\" step=\"0.01\"></div>\
+        <div class=\"form-group\"><label class=\"form-label\" for=\"product-edit-tax\" data-i18n=\"products-tax-rate\">Tax Rate (%)</label>\
+        <input type=\"number\" id=\"product-edit-tax\" name=\"tax_rate\" class=\"form-input\" value=\"{tax_rate}\" required min=\"0\" step=\"0.01\"></div>\
         </div>\
         <div class=\"form-row\">\
-        <div class=\"form-group\"><label class=\"form-label\">Stock Quantity</label>\
-        <input type=\"number\" name=\"stock_quantity\" class=\"form-input\" value=\"{stock}\" min=\"-1\"></div>\
-        <div class=\"form-group\"><label class=\"form-label\">Barcode</label>\
-        <input type=\"text\" name=\"barcode\" class=\"form-input\" value=\"{barcode}\"></div>\
+        <div class=\"form-group\"><label class=\"form-label\" for=\"product-edit-stock\" data-i18n=\"products-stock-quantity\">Stock Quantity</label>\
+        <input type=\"number\" id=\"product-edit-stock\" name=\"stock_quantity\" class=\"form-input\" value=\"{stock}\" required min=\"-1\" step=\"1\"></div>\
+        <div class=\"form-group\"><label class=\"form-label\" for=\"product-edit-threshold\" data-i18n=\"products-low-stock-threshold\">Low Stock Threshold</label>\
+        <input type=\"number\" id=\"product-edit-threshold\" name=\"low_stock_threshold\" class=\"form-input\" value=\"{low_stock}\" required min=\"0\" step=\"1\"></div>\
         </div>\
+        <div class=\"form-group\"><label class=\"form-label\" for=\"product-edit-barcode\" data-i18n=\"products-barcode\">Barcode</label>\
+        <input type=\"text\" id=\"product-edit-barcode\" name=\"barcode\" class=\"form-input\" value=\"{barcode}\"></div>\
         <div class=\"form-actions\">\
-        <button type=\"button\" class=\"form-btn secondary\" onclick=\"closeProductsModal()\">Cancel</button>\
-        <button type=\"submit\" class=\"form-btn primary\">Update Product</button>\
+        <button type=\"button\" class=\"form-btn secondary\" onclick=\"closeProductsModal()\" data-i18n=\"common-cancel\">Cancel</button>\
+        <button type=\"submit\" class=\"form-btn primary\" data-i18n=\"products-update\">Update Product</button>\
         </div>\
         </form>",
         id = html_escape(&id.to_string()),
@@ -215,16 +250,19 @@ pub(super) async fn handle_product_edit_form(
         cat_sel_tr = cat_sel("training"),
         cat_sel_sup = cat_sel("support"),
         cat_sel_oth = cat_sel("other"),
+        extra_category = extra_category,
         unit_u = unit_sel("unit"),
         unit_l = unit_sel("license"),
         unit_s = unit_sel("seat"),
         unit_h = unit_sel("hour"),
         unit_m = unit_sel("month"),
         unit_y = unit_sel("year"),
+        extra_unit = extra_unit,
         status_a = active_sel(product.is_active, true),
         status_i = active_sel(product.is_active, false),
         tax_rate = tax_rate_str,
         stock = product.stock_quantity.to_string(),
+        low_stock = product.low_stock_threshold.to_string(),
         barcode = html_escape(
             product
                 .attributes

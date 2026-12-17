@@ -572,6 +572,8 @@ tasks-new-task-create = Crea attività
 tasks-new-task-title-required = Dai un titolo all'attività.
 tasks-new-task-created = Attività creata
 tasks-new-task-failed = Impossibile creare l'attività
+tasks-due-date-invalid = Inserisci una data di scadenza valida.
+tasks-assignee-invalid = Scegli una persona attiva di questo spazio di lavoro.
 
 # semantic i18n key (#2542)
 tasks-parent-task-subtask-of = Attività principale (sottoattività di...)

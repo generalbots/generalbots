@@ -14,6 +14,52 @@
         return node;
     }
 
+    function vibeShellT(key, fallback, params) {
+        var value = window.gbT ? window.gbT(key, fallback, params) : fallback;
+        if (value == null) value = fallback == null ? key : fallback;
+        if (!params) return String(value);
+        return Object.keys(params).reduce(function (out, name) {
+            var pattern = new RegExp("\\{\\s*\\$?\\s*" + name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*\\}", "g");
+            return out.replace(pattern, String(params[name] == null ? "" : params[name]));
+        }, String(value));
+    }
+
+    function runFailurePhaseLabel(phase) {
+        switch (String(phase || "")) {
+            case "provision": return vibeShellT("vibe-run-phase-provision", "VM provisioning");
+            case "start": return vibeShellT("vibe-run-phase-start", "VM start");
+            case "file_transfer": return vibeShellT("vibe-run-phase-file_transfer", "file transfer");
+            case "app_process": return vibeShellT("vibe-run-phase-app_process", "application process");
+            case "readiness": return vibeShellT("vibe-run-phase-readiness", "readiness check");
+            case "preview": return vibeShellT("vibe-run-phase-preview", "preview proxy");
+            case "workspace": return vibeShellT("vibe-run-phase-workspace", "workspace files");
+            default: return vibeShellT("vibe-run-phase-unknown", "development run");
+        }
+    }
+
+    function runFailureText(projectName, error) {
+        var reason = error && error.message
+            ? String(error.message)
+            : vibeShellT("vibe-run-failed-generic", "The development run failed");
+        var phase = runFailurePhaseLabel(error && error.phase);
+        return vibeShellT(
+            "vibe-run-failed-status",
+            "{project} failed during {phase} — {reason}. Press Run to retry.",
+            {
+                project: projectName || vibeShellT("vibe-projects-unnamed", "Unnamed project"),
+                phase: phase,
+                reason: reason
+            }
+        );
+    }
+
+    function showRunFailure(projectName, error) {
+        var text = runFailureText(projectName, error);
+        if (typeof setRunVisual === "function") setRunVisual(false);
+        if (typeof toolbarSetVibeStatus === "function") toolbarSetVibeStatus(text, "failed");
+        if (typeof flashHint === "function") flashHint(text);
+    }
+
     function openSharedApp(appId, params) {
         var mgr = wm();
         if (mgr && mgr.getApp && mgr.getApp(appId) && typeof mgr.openDeepLink === "function") {
@@ -38,7 +84,27 @@
 
     function openTerminal() {
         var pid = S.projectId();
-        openSharedApp("terminal", pid ? { project: pid } : {});
+        if (!pid) {
+            openSharedApp("terminal", {});
+            return;
+        }
+        var env = "";
+        try {
+            if (typeof knownProjects !== "undefined" && Array.isArray(knownProjects)) {
+                var project = knownProjects.find(function (p) {
+                    var id = p && (p.project_id != null ? p.project_id : p.id);
+                    return id != null && String(id) === String(pid);
+                });
+                if (project) env = project.environment || project.env || "";
+            }
+        } catch (e) { /* project list not loaded yet */ }
+        if (!env) {
+            var currentPid = (typeof window.currentProjectId !== "undefined" && window.currentProjectId) || S.projectId();
+            if (currentPid && String(currentPid) === String(pid)) {
+                env = window.vibeEnvironment || window.currentEnvironment || "";
+            }
+        }
+        openSharedApp("terminal", { project: pid, environment: env || "development" });
     }
 
     function workspaceServeUrl(projectId) {
@@ -74,7 +140,9 @@
                 if (typeof data === "string") return data;
                 var payload = data && data.data ? data.data : data;
                 var url = payload && payload.preview_url;
-                if (!url || !/^https?:/i.test(String(url))) throw new Error("No live preview — deploy the project first");
+                if (!url || !/^https?:/i.test(String(url))) {
+                    throw new Error(vibeShellT("vibe-run-preview-unavailable", "No live preview is available — press Run to start the project."));
+                }
                 return String(url);
             });
     }
@@ -98,29 +166,16 @@
 
     function openProjectApp(projectId) {
         if (!projectId) {
-            openBrowser(null);
+            flashHint(vibeShellT("vibe-run-select-project", "SELECT A PROJECT FIRST"));
             return Promise.resolve();
         }
         return startDevVm(projectId)
             .then(function (vm) {
                 openBrowser(vm.url);
                 setRunVisual(true);
-                flashHint("RUNNING ON THE DEV VM — OPENING BROWSER");
+                flashHint(vibeShellT("vibe-run-running-dev-vm", "RUNNING ON THE DEV VM — OPENING BROWSER"));
             })
-            .catch(function () {
-                return workspaceServeUrl(projectId)
-                    .then(function (url) {
-                        if (url) return url;
-                        return resolvePreviewUrl(projectId);
-                    })
-                    .then(function (url) {
-                        openBrowser(url);
-                        setRunVisual(true);
-                        flashHint("OPENED STATIC PREVIEW (NO VM)");
-                    })
-                    .catch(function () {
-                        openBrowser(null);
-                        flashHint("NO LIVE PREVIEW — DEPLOY TO SEE YOUR APP");
-                    });
+            .catch(function (error) {
+                showRunFailure(S.projectName(), error);
             });
     }

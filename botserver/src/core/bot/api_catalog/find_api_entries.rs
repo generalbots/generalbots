@@ -192,9 +192,12 @@ pub(super) fn find_hint(reason: &str) -> Value {
         "reason": reason,
         "guidance": "api.find matches command names and endpoint paths by keyword, not user intent. \
                      Retry with a domain word such as 'task', 'automation', 'drive', 'invoice', 'contact' \
-                     or 'report', or call a command listed in your instructions directly by name. To turn a \
-                     plain-language request into a new automation, call tasks.autotask.create with the request \
-                     as the intent parameter.",
+                     or 'report', or call a command listed in your instructions directly by name. For \
+                     human-task deadlines use tasks.deadlines.overdue / tasks.deadlines.due_soon or \
+                     tasks.deadline.inspect (read-only), preview follow-up with tasks.deadline.preview \
+                     and transfers with tasks.redistribution.preview. Only to turn a separate \
+                     plain-language request into a new automation, call tasks.autotask.create with the \
+                     request as the intent parameter.",
     })
 }
 pub(super) fn normalize_drive_path(path: &str) -> Result<String, String> {

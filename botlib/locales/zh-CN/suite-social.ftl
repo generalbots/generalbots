@@ -53,3 +53,22 @@ social-people-to-follow = 推荐关注的人
 social-people-empty = 暂无推荐
 social-follow = 关注
 social-follow-unavailable = 关注用户功能尚不可用。未发送任何关注请求。
+
+# #4428 — Analytics states, unavailable sources and measured zero
+social-analytics-title = 社交分析
+social-analytics-engagement = 互动
+social-analytics-followers = 关注者
+social-analytics-history-title = 互动趋势
+social-analytics-best-times-title = 最佳发帖时间
+social-analytics-loading = 正在加载分析…
+social-analytics-unavailable = 不可用
+social-analytics-history-empty = 尚未记录互动。
+social-analytics-posting-times-unavailable = 此安装不提供发帖时间建议。
+social-analytics-failed = 无法加载分析。请重试。
+social-analytics-workspace-changed = 工作区已更改。刷新分析以查看此工作区的数据。
+social-analytics-chart-label = 过去七天的每日互动
+
+# #4312 — per-destination publish receipts and targeted retry
+social-receipt-published = 已发布到 {community}
+social-receipt-failed = 无法发布到 {community}
+social-retry-destination = 重试 {community}

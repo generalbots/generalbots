@@ -40,12 +40,15 @@ pub(super) async fn handle_products_items(
             .into_boxed();
 
         if let Some(ref category) = query.category {
-            db_query = db_query.filter(products::category.eq(category));
+            if !category.is_empty() && category != "all" {
+                db_query = db_query.filter(products::category.eq(category));
+            }
         }
 
         if let Some(ref status) = query.status {
-            let is_active = status == "active";
-            db_query = db_query.filter(products::is_active.eq(is_active));
+            if let Some(is_active) = parse_active_status(status) {
+                db_query = db_query.filter(products::is_active.eq(is_active));
+            }
         }
 
         db_query = db_query.order(products::created_at.desc());
@@ -147,6 +150,7 @@ pub(super) async fn handle_products_services(
     Query(query): Query<ProductQuery>,
 ) -> impl IntoResponse {
     let pool = state.pool.clone();
+    let locale = locale_from_headers(&headers);
     let branch_id =
         crate::scope::branch_from_jwt_pool(&headers, &state.pool).unwrap_or_else(|| {
             let has_token = headers
@@ -189,7 +193,8 @@ pub(super) async fn handle_products_services(
             db_query = db_query.filter(services::is_active.eq(is_active));
         }
 
-        if let Some(ref service_type) = query.service_type {
+        if let Some(ref raw_type) = query.service_type {
+            let service_type = raw_type.trim().to_ascii_lowercase();
             if !service_type.is_empty() && service_type != "all" {
                 db_query = db_query.filter(services::service_type.eq(service_type));
             }

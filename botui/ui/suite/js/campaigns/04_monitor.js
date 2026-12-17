@@ -59,6 +59,9 @@ window.CampStudio.monitor = {
       console.error("Monitor: failed to list campaigns", e);
       throw e;
     }
+    // #4310 — clear the previous Instagram rows before reloading so a partial
+    // failure cannot leave stale campaigns beside the fresh list.
+    st.igCampaigns = [];
     var ig = await window.CampStudio.api.listInstagram();
     st.igCampaigns = Array.isArray(ig.campaigns) ? ig.campaigns : [];
     this.render();

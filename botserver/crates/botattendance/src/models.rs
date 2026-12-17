@@ -65,6 +65,8 @@ pub struct AttendantRespondRequest {
     pub session_id: String,
     pub message: String,
     pub attendant_id: String,
+    #[serde(default)]
+    pub client_message_id: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -73,4 +75,8 @@ pub struct AttendantRespondResponse {
     pub message: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub delivery: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub duplicate: Option<bool>,
 }

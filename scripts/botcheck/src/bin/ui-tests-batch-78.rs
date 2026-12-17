@@ -84,6 +84,10 @@ mod docs_conflict_model;
 #[path = "ui_tests_batch_78/issue_4127.rs"]
 mod issue_4127;
 
+#[cfg(test)]
+#[path = "ui_tests_batch_78/issue_4454.rs"]
+mod issue_4454;
+
 fn main() {
     println!("ui-tests-batch-78: run with `cargo test --bin ui-tests-batch-78`");
 }

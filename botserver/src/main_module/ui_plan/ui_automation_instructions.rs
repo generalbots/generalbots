@@ -50,6 +50,40 @@ fn translation_workspace_notes() -> Vec<String> {
     ]
 }
 
+/// #4302 — separates human-task deadline questions from follow-up and transfer
+/// requests. A status question is read-only; a follow-up policy or ownership
+/// move is a reviewed write backed by the same preview the Tasks app uses.
+/// AutoTask automation is a different feature and must never be selected for
+/// human reminders or reassignment.
+fn task_deadline_notes() -> Vec<String> {
+    vec![
+        "A deadline question (\"which tasks are overdue/due soon\", \"minhas tarefas atrasadas\") is \
+         read-only: answer from tasks.deadlines.overdue, tasks.deadlines.due_soon, \
+         tasks.deadlines.overview or tasks.deadline.inspect with an explicit task_id, project_id or \
+         assignee_id (mine=true for the caller). Assert zero sends, writes and AutoTask executions; \
+         ask for clarification when names or scopes are ambiguous and never default a missing scope \
+         to the whole branch."
+            .to_string(),
+        "A follow-up request previews first with tasks.deadline.preview (mode follow_up_only or \
+         approval_required_transfer) and shows affected people, excluded tasks and reasons, send \
+         times in local time, grace period, escalation path and stop date before \
+         tasks.deadline.approve or tasks.deadline.pause. A transfer previews first with \
+         tasks.redistribution.preview and shows the proposed backup, excluded candidates, capacity \
+         before/after and transfer mode before tasks.redistribution.execute. Default to review \
+         before sending or moving work; an already authorized bounded policy may act within its \
+         scope, while expired or edited previews require review again. Bind writes to the approved \
+         task scope with expected_updated_at and request_id, and only report sent or transferred \
+         when the service confirms it."
+            .to_string(),
+        "Never use tasks.autotask.create or any AutoTask verb for human-task reminders, follow-ups, \
+         replies or reassignment. In the Tasks UI use the filter chips (all/complete/completed/\
+         active/awaiting/paused/blocked/overdue/due-soon/assigned-to-me), owner/priority/stage filters, \
+         the task editor deadline/owner fields, and the Redistribute modal's Preview then Move task \
+         controls; link every returned task to app://tasks?task_id=<id>."
+            .to_string(),
+    ]
+}
+
 /// Builds the system-prompt fragment teaching the LLM the `__ui_plan__`
 /// contract. Includes the app catalog so the model only references apps
 /// that actually exist in this build.
@@ -93,6 +127,7 @@ pub fn ui_automation_instructions(client_caps: Option<&serde_json::Value>) -> St
     };
     let (apps, deep_links, seq_hints) = catalog_lines(available);
     let translation_notes = translation_workspace_notes();
+    let task_deadline_notes = task_deadline_notes();
     format!(
         r##"---
 ## Agentic UI Automation
@@ -199,6 +234,9 @@ When planning `__ui_plan__` steps, follow the natural flow of the target app:
 These hints describe how each app loads and where its actions live, so your
 plan should navigate the app realistically instead of guessing buttons.
 
+### Tasks deadlines, follow-ups and transfers (web and chat)
+{task_deadline_notes}
+
 ### Migration import (web only)
 {migration_notes}
 
@@ -208,6 +246,7 @@ plan should navigate the app realistically instead of guessing buttons.
         apps = apps.join("\n"),
         deep_links = deep_links.join("\n"),
         seq_hints = seq_hints.join("\n"),
+        task_deadline_notes = task_deadline_notes.join("\n"),
         migration_notes = crate::main_module::migration::automation_instructions().join("\n"),
         translation_notes = translation_notes.join("\n"),
     )

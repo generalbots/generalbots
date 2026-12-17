@@ -8,15 +8,23 @@ Object.assign(app, {
         accounts: [], accountsLoaded: false, accountsLoading: null, accountsError: null,
         pix: [], statements: [], settings: null,
         transactionQuery: '', transactionAccount: '', transactionRange: '',
+        statementAccount: '', statementPeriod: '', statementFormat: 'txt',
         selectedBank: null, selectedPlat: null, transferDirection: 'out'
     },
 
     init() {
-        document.querySelectorAll('.banking-tab').forEach(tab => {
+        const tabs = document.querySelectorAll('.banking-tab');
+        tabs.forEach(tab => {
             tab.addEventListener('click', () => {
-                document.querySelectorAll('.banking-tab').forEach(t => t.classList.remove('active'));
+                tabs.forEach(t => {
+                    t.classList.remove('active');
+                    t.setAttribute('aria-selected', 'false');
+                    t.tabIndex = -1;
+                });
                 document.querySelectorAll('.banking-view').forEach(v => v.classList.remove('active'));
                 tab.classList.add('active');
+                tab.setAttribute('aria-selected', 'true');
+                tab.tabIndex = 0;
                 const view = document.getElementById(tab.dataset.view + '-view');
                 if (view) view.classList.add('active');
                 this.onTabShown(tab.dataset.view);
@@ -27,16 +35,28 @@ Object.assign(app, {
         const range = document.getElementById('bankingDateRange');
         if (range) range.addEventListener('change', e => {
             this.state.transactionRange = e.target.value;
+            this.syncTransactionRangeInputs();
             this.renderSummary();
             this.renderTransactions();
+        });
+        ['bankingDateFrom', 'bankingDateTo'].forEach(id => {
+            const input = document.getElementById(id);
+            if (input) input.addEventListener('change', () => {
+                this.state.transactionRange = 'custom';
+                this.renderSummary();
+                this.renderTransactions();
+            });
         });
         const accountFilter = document.getElementById('bankingAccountFilter');
         if (accountFilter) accountFilter.addEventListener('change', e => {
             this.state.transactionAccount = e.target.value;
+            this._statementDownloadSeq = (this._statementDownloadSeq || 0) + 1;
             this.renderSummary();
             this.renderTransactions();
         });
+        this.syncTransactionRangeInputs();
         this.renderAccountFilter();
+        if (typeof this.bindStatementDialog === 'function') this.bindStatementDialog();
         if (accountFilter) this.loadAccounts().then(() => this.renderAccountFilter()).catch(() => {});
         this.refresh();
         const params = window.__gbAppParams__ || {};
@@ -52,6 +72,18 @@ Object.assign(app, {
             };
             setTimeout(tryOpen, 600);
         }
+    },
+
+    syncTransactionRangeInputs() {
+        const select = document.getElementById('bankingDateRange');
+        const range = String(this.state.transactionRange || (select ? select.value : '') || '');
+        const custom = range === 'custom';
+        ['bankingDateFrom', 'bankingDateTo'].forEach(id => {
+            const input = document.getElementById(id);
+            if (!input) return;
+            input.hidden = !custom;
+            input.disabled = !custom;
+        });
     },
 
     onTabShown(view) {

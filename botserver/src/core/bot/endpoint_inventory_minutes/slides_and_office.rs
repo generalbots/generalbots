@@ -275,8 +275,43 @@ pub(crate) const ROUTES: &[ApiEndpoint] = &[
         summary: "registered in crates/botapi/src/system.rs",
     },
     ApiEndpoint {
+        method: "GET",
+        path: "/api/tasks",
+        summary: "registered in crates/bottasks/src/lib.rs",
+    },
+    ApiEndpoint {
         method: "DELETE",
         path: "/api/tasks/:id",
+        summary: "registered in crates/bottasks/src/lib.rs",
+    },
+    ApiEndpoint {
+        method: "GET",
+        path: "/api/tasks/:id/deadline",
+        summary: "registered in crates/bottasks/src/lib.rs",
+    },
+    ApiEndpoint {
+        method: "POST",
+        path: "/api/tasks/:id/deadline/eta/approve",
+        summary: "registered in crates/bottasks/src/lib.rs",
+    },
+    ApiEndpoint {
+        method: "POST",
+        path: "/api/tasks/:id/deadline/policy",
+        summary: "registered in crates/bottasks/src/lib.rs",
+    },
+    ApiEndpoint {
+        method: "POST",
+        path: "/api/tasks/:id/deadline/respond",
+        summary: "registered in crates/bottasks/src/lib.rs",
+    },
+    ApiEndpoint {
+        method: "POST",
+        path: "/api/tasks/:id/redistribution-execute",
+        summary: "registered in crates/bottasks/src/lib.rs",
+    },
+    ApiEndpoint {
+        method: "POST",
+        path: "/api/tasks/:id/redistribution-preview",
         summary: "registered in crates/bottasks/src/lib.rs",
     },
     ApiEndpoint {
@@ -288,6 +323,21 @@ pub(crate) const ROUTES: &[ApiEndpoint] = &[
         method: "PUT",
         path: "/api/tasks/:task_id/progress",
         summary: "registered in crates/botproject/src/lib.rs",
+    },
+    ApiEndpoint {
+        method: "GET",
+        path: "/api/tasks/deadlines/due-soon",
+        summary: "registered in crates/bottasks/src/lib.rs",
+    },
+    ApiEndpoint {
+        method: "GET",
+        path: "/api/tasks/deadlines/overdue",
+        summary: "registered in crates/bottasks/src/lib.rs",
+    },
+    ApiEndpoint {
+        method: "GET",
+        path: "/api/tasks/deadlines/overview",
+        summary: "registered in crates/bottasks/src/lib.rs",
     },
     ApiEndpoint {
         method: "GET",

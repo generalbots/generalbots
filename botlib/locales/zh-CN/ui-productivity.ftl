@@ -572,6 +572,8 @@ tasks-new-task-create = 创建任务
 tasks-new-task-title-required = 请为任务填写标题。
 tasks-new-task-created = 任务已创建
 tasks-new-task-failed = 无法创建任务
+tasks-due-date-invalid = 请输入有效的截止日期。
+tasks-assignee-invalid = 请选择此工作区中的活跃人员。
 
 # semantic i18n key (#2542)
 tasks-parent-task-subtask-of = 父任务（…的子任务）

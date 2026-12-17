@@ -189,7 +189,9 @@ ${departmentOptions}
 </div>
 </form>
 </div>`;
-  const modal = createModal('hrVacancyModal', html);
+  const modal = createModal('hrVacancyModal', html, {
+    returnFocus: document.getElementById('postJobBtn')
+  });
   modal.overlay.setAttribute('aria-labelledby', 'hrVacancyModalTitle');
   const form = modal.overlay.querySelector('#hrVacancyForm');
   const titleInput = modal.overlay.querySelector('#hrVacancyTitle');
@@ -198,6 +200,17 @@ ${departmentOptions}
   const submit = modal.overlay.querySelector('#hrVacancySubmit');
   if (titleInput && typeof titleInput.focus === 'function') titleInput.focus();
   if (!form) return;
+  const setInvalid = function (field, invalid) {
+    if (!field) return;
+    if (invalid) field.setAttribute('aria-invalid', 'true');
+    else field.removeAttribute('aria-invalid');
+  };
+  [titleInput, deptSelect].forEach(function (field) {
+    if (!field) return;
+    const clear = function () { setInvalid(field, false); };
+    field.addEventListener('input', clear);
+    field.addEventListener('change', clear);
+  });
   const showError = function (message) {
     if (status) status.textContent = message;
     showFeedback(message, 'error');
@@ -208,15 +221,21 @@ ${departmentOptions}
     const position = titleInput ? String(titleInput.value || '').trim() : '';
     const department = deptSelect ? String(deptSelect.value || '') : '';
     if (!position) {
+      setInvalid(titleInput, true);
+      setInvalid(deptSelect, false);
       showError(t('hr-vacancy-title-required', 'Enter a vacancy title.'));
       if (titleInput) titleInput.focus();
       return;
     }
     if (!DEPARTMENTS.some(function (dept) { return dept.value === department; })) {
+      setInvalid(titleInput, false);
+      setInvalid(deptSelect, true);
       showError(t('hr-vacancy-department-required', 'Choose a department.'));
       if (deptSelect) deptSelect.focus();
       return;
     }
+    setInvalid(titleInput, false);
+    setInvalid(deptSelect, false);
     if (status) status.textContent = '';
     submit.disabled = true;
     try {
@@ -283,7 +302,10 @@ function viewJob(id) {
 <button type="button" class="btn-secondary" data-hr-modal-close>${esc(t('action-close', 'Close'))}</button>
 </div>
 </div>`;
-  const modal = createModal('hrJobDetailModal', html);
+  const origin = Array.prototype.find.call(document.querySelectorAll('#jobList .btn-view'), function (button) {
+    return button.getAttribute('data-id') === String(id);
+  }) || null;
+  const modal = createModal('hrJobDetailModal', html, { returnFocus: origin });
   modal.overlay.setAttribute('aria-labelledby', 'hrJobDetailTitle');
   const closeBtn = modal.overlay.querySelector('[data-hr-modal-close]');
   if (closeBtn && typeof closeBtn.focus === 'function') closeBtn.focus();

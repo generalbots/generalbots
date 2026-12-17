@@ -281,13 +281,17 @@ pub async fn get_xrm_stats(
             .filter(xrm_deals::closed_at.is_null())
             .into_boxed::<diesel::pg::Pg>()
     };
-    let won_deals = |since: Option<chrono::DateTime<Utc>>| {
+    let won_deals = |since: Option<chrono::DateTime<Utc>>,
+                     until: Option<chrono::DateTime<Utc>>| {
         let mut query = xrm_deals::table
             .filter(xrm_deals::branch_id.eq(branch_id))
             .filter(xrm_deals::won.eq(true))
             .into_boxed::<diesel::pg::Pg>();
         if let Some(cutoff) = since {
             query = query.filter(xrm_deals::closed_at.ge(cutoff));
+        }
+        if let Some(cutoff) = until {
+            query = query.filter(xrm_deals::closed_at.le(cutoff));
         }
         query
     };
@@ -314,12 +318,16 @@ pub async fn get_xrm_stats(
 
     // #3081 — the card compares against "Won This Month" as money, so the
     // aggregate now carries both the count and the value of the same rows.
-    let month_cutoff = Utc::now() - chrono::Duration::days(31);
-    let won_this_month: i64 = won_deals(Some(month_cutoff))
+    // #4407 — the window is the current calendar month in the reporting zone,
+    // not the last 31 days, and excludes future-dated closes.
+    let now = Utc::now();
+    let (month_start, month_upper) =
+        crate::reporting_period::month_to_date_bounds(&mut conn, branch_id, &headers, now);
+    let won_this_month: i64 = won_deals(Some(month_start), Some(month_upper))
         .count()
         .get_result(&mut conn)
         .unwrap_or(0);
-    let won_this_month_value: Option<f64> = won_deals(Some(month_cutoff))
+    let won_this_month_value: Option<f64> = won_deals(Some(month_start), Some(month_upper))
         .select(diesel::dsl::sum(xrm_deals::value))
         .get_result(&mut conn)
         .unwrap_or(None);
@@ -337,7 +345,7 @@ pub async fn get_xrm_stats(
         .count()
         .get_result(&mut conn)
         .unwrap_or(0);
-    let won_deals_total: i64 = won_deals(None).count().get_result(&mut conn).unwrap_or(0);
+    let won_deals_total: i64 = won_deals(None, None).count().get_result(&mut conn).unwrap_or(0);
 
     let total_campaigns: i64 = crate::schema::marketing_campaigns::table
         .filter(crate::schema::marketing_campaigns::branch_id.eq(branch_id))

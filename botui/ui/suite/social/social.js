@@ -283,44 +283,6 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
         window.schedulePost = schedulePost;
         window.populateSidebars = populateSidebars;
 
-        window.showAnalytics = function() {
-            var content = document.getElementById('social-content');
-            content.innerHTML = '<div class="analytics-dashboard">'
-                + '<h3 style="margin-bottom:16px">Social Analytics</h3>'
-                + '<div class="analytics-grid">'
-                + '<div class="analytics-card"><div class="analytics-value" id="analytics-posts">--</div><div class="analytics-label">Posts</div></div>'
-                + '<div class="analytics-card"><div class="analytics-value" id="analytics-engagement">--</div><div class="analytics-label">Engagement</div></div>'
-                + '<div class="analytics-card"><div class="analytics-value" id="analytics-reach">--</div><div class="analytics-label">Reach</div></div>'
-                + '<div class="analytics-card"><div class="analytics-value" id="analytics-followers">--</div><div class="analytics-label">Followers</div></div>'
-                + '</div>'
-                + '<div class="analytics-chart" style="margin-top:20px;padding:20px;background:var(--surface);border:1px solid var(--border);border-radius:8px">'
-                + '<h4 style="margin-bottom:12px">Engagement Over Time</h4>'
-                + '<div id="engagement-chart" style="height:200px;display:flex;align-items:end;gap:4px"></div>'
-                + '</div>'
-                + '<div class="analytics-chart" style="margin-top:16px;padding:20px;background:var(--surface);border:1px solid var(--border);border-radius:8px">'
-                + '<h4 style="margin-bottom:12px">Best Posting Times</h4>'
-                + '<div id="best-times" style="color:var(--text-secondary)">Analyzing your post data...</div>'
-                + '</div>'
-                + '</div>';
-            fetch('/api/social/analytics').then(function(r){return r.json()}).then(function(d){
-                document.getElementById('analytics-posts').textContent = d.total_posts || 0;
-                document.getElementById('analytics-engagement').textContent = d.engagement_rate || '0%';
-                document.getElementById('analytics-reach').textContent = d.reach || '0';
-                document.getElementById('analytics-followers').textContent = d.followers || 0;
-                var chart = document.getElementById('engagement-chart');
-                if (d.engagement_history && chart) {
-                    chart.innerHTML = d.engagement_history.map(function(v) {
-                        var pct = Number(v.value) || 10;
-                        return '<div style="flex:1;background:var(--id-accent);height:' + pct + '%;border-radius:2px 2px 0 0" title="' + escapeAttr(v.label) + ': ' + escapeAttr(v.value) + '"></div>';
-                    }).join('');
-                }
-                var bt = document.getElementById('best-times');
-                if (d.best_times && bt) bt.textContent = d.best_times;
-            }).catch(function(err){
-                console.debug("[gb-social] Analytics fetch failed:", err);
-            });
-        };
-
         window.likePost = function(postId) {
             fetch('/api/social/posts/' + postId + '/react', {
                 method: 'POST',

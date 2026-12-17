@@ -1,15 +1,13 @@
 <!-- Products - Product & Service Catalog -->
 <!-- Dynamics nomenclature: Product, Service, PriceList -->
-
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
-<link rel="stylesheet" href="/suite/products/products-catalog.css?v=2">
-<link rel="stylesheet" href="/suite/products/products-forms.css?v=1">
+<link rel="stylesheet" href="/suite/products/products-catalog.css?v=3">
+<link rel="stylesheet" href="/suite/products/products-forms.css?v=2">
 <link rel="stylesheet" href="/suite/products/products-responsive.css?v=2">
-<link rel="stylesheet" href="/suite/products/products-compare.css?v=2">
+<link rel="stylesheet" href="/suite/products/products-compare.css?v=3">
 <div class="gb-state gb-state-loading" role="status" aria-live="polite" aria-atomic="true"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
 <div class="gb-state gb-state-error" role="alert" aria-live="assertive" aria-atomic="true"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
 <script src="/suite/js/vendor/htmx.min.js"></script>
-
 <div class="products-container">
     <!-- Header -->
     <header class="products-header">
@@ -43,7 +41,6 @@
             </button>
         </div>
     </header>
-
     <!-- Search Results -->
     <div id="products-search-results" class="products-search-results" role="region" aria-live="polite" aria-atomic="false" aria-relevant="additions text" aria-label="Search results"></div>
 
@@ -381,6 +378,7 @@
     document.querySelectorAll('.list-filters select[name="category"], .list-filters select[name="status"]').forEach(function (select) {
         select.addEventListener('change', loadProductFilter);
     });
+    window.refreshProductsView = loadProductFilter;
 
     // New Product: record its trigger so Cancel/backdrop/Escape restore focus;
     // one click still issues exactly one request.
@@ -446,4 +444,6 @@
 
 <script>if (window.GBAppLifecycle) GBAppLifecycle.begin("products");</script>
 <script src="/suite/js/entity-chat.js?v=1"></script>
-<script src="/suite/products/products-compare.js?v=2"></script>
+<script src="/suite/products/products-compare-layout.js?v=1"></script>
+<script src="/suite/products/products-compare.js?v=3"></script>
+<script src="/suite/products/products-edit.js?v=1"></script>

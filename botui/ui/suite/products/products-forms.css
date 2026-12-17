@@ -363,6 +363,11 @@
     resize: vertical;
 }
 
+.product-form .form-error { margin-bottom: 16px; padding: 10px 12px; border: 1px solid var(--id-danger-line); border-radius: var(--id-radius-sm); background: var(--id-danger-soft); color: var(--id-danger-text); font-size: var(--id-text-xs); }
+.product-form .form-error:focus { outline: none; box-shadow: var(--id-focus); }
+.product-form .form-input[aria-invalid="true"], .product-form .form-select[aria-invalid="true"], .product-form .form-textarea[aria-invalid="true"] { border-color: var(--id-danger); }
+.product-form .form-input:focus-visible, .product-form .form-select:focus-visible, .product-form .form-textarea:focus-visible { outline: none; box-shadow: var(--id-focus); }
+
 /* Image Upload */
 .image-upload {
     display: flex;

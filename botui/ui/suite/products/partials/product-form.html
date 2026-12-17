@@ -1,5 +1,5 @@
 <!-- Product Form - Products Partial -->
-<form class="product-form" hx-post="/api/products/items" hx-ext="json-enc" hx-swap="none" hx-disabled-elt="find button[type='submit']" hx-on::after-request="var xhr=event.detail.xhr; if(event.detail.successful){ if(window.showProductsToast){showProductsToast('Product created','success');} closeProductsModal(); htmx.ajax('GET','/api/ui/products/items',{target:'#products-grid',swap:'innerHTML'}); htmx.ajax('GET','/api/ui/products/stats/total-products',{target:'[hx-get=&quot;/api/ui/products/stats/total-products&quot;]',swap:'innerHTML'}); htmx.ajax('GET','/api/ui/products/stats/active',{target:'[hx-get=&quot;/api/ui/products/stats/active&quot;]',swap:'innerHTML'}); } else { if(window.showProductsToast){showProductsToast(window.productsErrorMessage?productsErrorMessage(xhr):'Could not save product');} }">
+<form class="product-form" data-products-create-form="true" hx-post="/api/products/items" hx-ext="json-enc" hx-swap="none" hx-disabled-elt="find button[type='submit']" hx-on::config-request="window.productsPrepareCreateRequest&&productsPrepareCreateRequest(event)" hx-on::after-request="window.productsHandleCreateResponse&&productsHandleCreateResponse(event)">
     <div class="product-form-header">
         <h2 class="product-form-title" data-i18n="products-new-product">New Product</h2>
         <button type="button" class="form-close" onclick="closeProductsModal()" data-i18n-title="action-close" data-i18n-aria-label="action-close">
@@ -28,7 +28,7 @@
     <div class="form-row">
         <div class="form-group">
             <label class="form-label" for="product-name" data-i18n="products-name">Product Name *</label>
-            <input type="text" id="product-name" name="name" class="form-input" required data-i18n-placeholder="products-placeholder-product-name" autocomplete="off">
+            <input type="text" id="product-name" name="name" class="form-input" required pattern=".*\S.*" data-i18n-placeholder="products-placeholder-product-name" autocomplete="off">
         </div>
         <div class="form-group">
             <label class="form-label" for="product-sku" data-i18n="products-sku">SKU</label>
@@ -104,3 +104,97 @@
         <button type="submit" class="form-btn primary" data-i18n="products-create">Create Product</button>
     </div>
 </form>
+
+<script>
+(function () {
+    "use strict";
+
+    function t(key, fallback) {
+        return typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
+    }
+
+    function textOrNull(value) {
+        if (value === null || value === undefined) return null;
+        var text = String(value).trim();
+        return text === "" ? null : text;
+    }
+
+    function optionalNumber(value) {
+        if (value === null || value === undefined) return null;
+        var text = String(value).trim();
+        if (text === "") return null;
+        var number = Number(text);
+        return isFinite(number) ? number : value;
+    }
+
+    // htmx collects form values as strings; convert them to the typed JSON
+    // contract of POST /api/products/items before json-enc serializes them.
+    window.productsPrepareCreateRequest = function (event) {
+        var detail = event && event.detail;
+        if (!detail || !detail.parameters) return;
+        var params = detail.parameters;
+        params.name = String(params.name === null || params.name === undefined ? "" : params.name).trim();
+        params.sku = textOrNull(params.sku);
+        params.description = textOrNull(params.description);
+        params.category = textOrNull(params.category);
+        params.unit = textOrNull(params.unit);
+        var rawPrice = String(params.price === null || params.price === undefined ? "" : params.price).trim();
+        params.price = rawPrice === "" ? null : Number(rawPrice);
+        if (typeof params.cost !== "undefined") {
+            var cost = optionalNumber(params.cost);
+            if (cost === null || typeof cost === "number") params.cost = cost;
+        }
+        params.status = String(params.status || "active");
+        delete params.taxable;
+    };
+
+    function refreshCatalog() {
+        if (typeof window.refreshProductsView === "function") {
+            window.refreshProductsView();
+            return;
+        }
+        if (window.htmx && typeof window.htmx.ajax === "function") {
+            window.htmx.ajax("GET", "/api/ui/products/items", {
+                target: "#products-grid",
+                swap: "innerHTML"
+            });
+        }
+    }
+
+    function refreshStat(name) {
+        if (!window.htmx || typeof window.htmx.ajax !== "function") return;
+        var selector = '[hx-get="/api/ui/products/stats/' + name + '"]';
+        var target = document.querySelector(selector);
+        if (target) {
+            window.htmx.ajax("GET", "/api/ui/products/stats/" + name, {
+                target: target,
+                swap: "innerHTML"
+            });
+        }
+    }
+
+    window.productsHandleCreateResponse = function (event) {
+        var detail = event && event.detail;
+        var xhr = detail && detail.xhr;
+        var successful = !!(detail && detail.successful &&
+            (!xhr || (xhr.status >= 200 && xhr.status < 400)));
+        if (successful) {
+            if (typeof window.showProductsToast === "function") {
+                window.showProductsToast(t("products-created-success", "Product created"), "success");
+            }
+            if (typeof window.closeProductsModal === "function") window.closeProductsModal();
+            refreshCatalog();
+            refreshStat("total-products");
+            refreshStat("active");
+            return;
+        }
+        if (typeof window.showProductsToast === "function") {
+            var fallback = t("products-create-failed", "Could not save product");
+            var message = typeof window.productsErrorMessage === "function"
+                ? window.productsErrorMessage(xhr)
+                : fallback;
+            window.showProductsToast(message || fallback, "error");
+        }
+    };
+})();
+</script>

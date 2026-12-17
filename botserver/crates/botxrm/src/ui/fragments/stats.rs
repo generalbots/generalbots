@@ -145,7 +145,8 @@ pub async fn handle_xrm_stats_avg_deal(
     Html(money_card(Some(avg), &currency))
 }
 
-/// `/api/xrm/stats/won-month` — value of deals won in the last 31 days.
+/// `/api/xrm/stats/won-month` — value of deals won in the current calendar
+/// month in the branch's reporting timezone, up to the current instant.
 pub async fn handle_xrm_stats_won_month(
     State(state): State<Arc<CrateState>>,
     headers: HeaderMap,
@@ -154,10 +155,14 @@ pub async fn handle_xrm_stats_won_month(
         return Html(format_money(0.0, Some("USD")));
     };
     let branch_id = branch_ctx(&state, &headers, &mut conn);
+    let now = chrono::Utc::now();
+    let (month_start, upper) =
+        crate::reporting_period::month_to_date_bounds(&mut conn, branch_id, &headers, now);
     let total: Option<f64> = xrm_deals::table
         .filter(xrm_deals::branch_id.eq(branch_id))
         .filter(xrm_deals::won.eq(true))
-        .filter(xrm_deals::closed_at.ge(chrono::Utc::now() - chrono::Duration::days(31)))
+        .filter(xrm_deals::closed_at.ge(month_start))
+        .filter(xrm_deals::closed_at.le(upper))
         .select(sum(xrm_deals::value))
         .get_result(&mut conn)
         .unwrap_or(None);

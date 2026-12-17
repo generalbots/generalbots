@@ -81,10 +81,15 @@
         const context = contextLine(record.context);
         if (context) prompt += (prompt ? "\n" : "") + t("entity-chat-context", "Context: {context}", { context });
         const anchorId = String(record.docsImproveAnchor || "");
-        return {
+        const reference = {
             kind: type, id, name: label, marker, prompt, noMention: record.noMention === true,
             docsImproveAnchor: /^docs-improve-\d+$/.test(anchorId) ? anchorId : ""
         };
+        ["projectId", "projectName", "branch", "file"].forEach((key) => {
+            const value = record[key] == null ? "" : String(record[key]).trim();
+            if (value) reference[key] = value.slice(0, 120);
+        });
+        return reference;
     }
 
     // A scoped draft belongs to one selected record, not to the Chat window.
@@ -169,6 +174,10 @@
             type: opts.entity.type,
             id: opts.entity.id,
             name: opts.entity.name,
+            projectId: opts.entity.projectId,
+            projectName: opts.entity.projectName,
+            branch: opts.entity.branch,
+            file: opts.entity.file,
             question: payload.question,
             context: payload.context,
             noMention: opts.noMention,
@@ -276,12 +285,29 @@
        existing draft and nothing is sent until the person presses Send. */
     function handoff(source, context, question, options) {
         const opts = options || {};
-        const payload = {
+        const entity = opts.entity || {};
+        const meta = {};
+        ["projectId", "projectName", "branch", "file"].forEach((key) => {
+            const value = contextLine(entity[key]);
+            if (value) meta[key] = value;
+        });
+        const payload = Object.assign({
             source: contextLine(source).slice(0, 120),
             context: contextLine(context),
             question: questionLine(question),
             createdAt: Date.now()
-        };
+        }, meta);
+        if (meta.projectId || meta.branch || meta.file) {
+            payload.entity = {
+                type: String(entity.type || "app"),
+                id: String(entity.id || ""),
+                name: contextLine(entity.name) || "",
+                projectId: meta.projectId || "",
+                projectName: meta.projectName || "",
+                branch: meta.branch || "",
+                file: meta.file || ""
+            };
+        }
         const notes = notesLine(opts.notes);
         if (notes.text) {
             payload.notes = notes.text;

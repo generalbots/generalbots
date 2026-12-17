@@ -213,22 +213,9 @@ pub struct CreateProductRequest {
     pub is_active: Option<bool>,
 }
 
-#[derive(Debug, Deserialize)]
-pub struct UpdateProductRequest {
-    pub name: Option<String>,
-    pub description: Option<String>,
-    pub sku: Option<String>,
-    pub category: Option<String>,
-    pub price: Option<f64>,
-    pub cost: Option<f64>,
-    pub tax_rate: Option<f64>,
-    pub unit: Option<String>,
-    pub stock_quantity: Option<i32>,
-    pub low_stock_threshold: Option<i32>,
-    pub is_active: Option<bool>,
-    pub status: Option<String>,
-    pub barcode: Option<String>,
-}
+/// Partial product update. Omitted fields are preserved; nullable fields accept
+/// an explicit `null`/blank value to clear, while numeric zero is a real value.
+pub use update_product::UpdateProductRequest;
 
 #[derive(Debug, Deserialize)]
 pub struct CreateServiceRequest {
@@ -245,6 +232,11 @@ pub struct CreateServiceRequest {
     pub unit: Option<String>,
     pub status: Option<String>,
     pub is_active: Option<bool>,
+    pub billing_cycle: Option<String>,
+    pub trial_days: Option<i32>,
+    pub min_hours: Option<f64>,
+    pub max_hours: Option<f64>,
+    pub taxable: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -262,6 +254,11 @@ pub struct UpdateServiceRequest {
     pub unit: Option<String>,
     pub is_active: Option<bool>,
     pub status: Option<String>,
+    pub billing_cycle: Option<String>,
+    pub trial_days: Option<i32>,
+    pub min_hours: Option<f64>,
+    pub max_hours: Option<f64>,
+    pub taxable: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -390,7 +387,9 @@ fn low_stock() -> diesel::dsl::And<
 mod get_bot_context;
 mod bd;
 mod create_product;
+mod update_product;
 mod adjust_stock;
+mod service_rules;
 mod list_price_lists;
 mod handle_products_items;
 mod handle_products_pricelists;
@@ -401,6 +400,7 @@ mod write_scope;
 pub use get_bot_context::*;
 use bd::*;
 pub use create_product::*;
+pub use update_product::update_product;
 pub use adjust_stock::*;
 pub use list_price_lists::*;
 use handle_products_items::*;

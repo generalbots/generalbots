@@ -7,7 +7,6 @@
         deal: '/suite/xrm/partials/deal-form.html',
         opportunity: '/suite/xrm/partials/deal-form.html'
     };
-
     var ENDPOINTS = {
         lead: '/api/xrm/leads',
         deal: '/api/xrm/deals',
@@ -16,7 +15,6 @@
         account: '/api/xrm/accounts',
         campaign: '/api/xrm/campaigns'
     };
-
     var REFRESH = {
         lead: 'deals',
         deal: 'deals',
@@ -25,7 +23,6 @@
         account: 'accounts',
         campaign: 'campaigns'
     };
-
     function t(key, fallback, params) {
         var text = typeof window.gbT === 'function' ? (window.gbT(key, fallback, params) || fallback) : fallback;
         if (!params) return text;
@@ -33,21 +30,17 @@
             return out.replace(new RegExp('\\{\\s*' + name + '\\s*\\}', 'g'), String(params[name]));
         }, text);
     }
-
     var formRequest = 0;
     var detailRequest = 0;
     window.__xrmInvalidateForm = function() { formRequest++; };
-
     function headers(json) {
         return window.authHeaders(json ? { 'Content-Type': 'application/json' } : {});
     }
-
     function esc(value) {
         return String(value == null ? '' : value).replace(/[&<>"']/g, function(c) {
             return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
         });
     }
-
     function notice(text) {
         var box = document.getElementById('xrm-bulk-result');
         if (!box) box = document.getElementById('campaign-result');
@@ -60,7 +53,6 @@
         box.textContent = text;
         setTimeout(function() { box.textContent = ''; }, 8000);
     }
-
     var gridState = {};
 
     // #3604 — a new filter/search/sort produces a different result version.
@@ -273,11 +265,12 @@
             ? window.xrmCustomFields.collect(form)
             : { values: {}, invalid: [] };
         if (window.xrmCustomFields) window.xrmCustomFields.clearErrors(form);
+        if (window.xrmFormError) window.xrmFormError(form, '');
         if (custom.invalid.length) {
             custom.invalid.forEach(function(problem) {
                 window.xrmCustomFields.showError(form, problem.key, problem.code);
             });
-            notice(window.xrmCustomFields.errorText('invalid_value'));
+            window.xrmFormError(form, window.xrmCustomFields.errorText(custom.invalid[0].code));
             return;
         }
         payload.custom_fields = custom.values;
@@ -307,18 +300,20 @@
                     try { body = JSON.parse(text); } catch { body = null; }
                     if (body && body.field_errors && window.xrmCustomFields) {
                         window.xrmCustomFields.clearErrors(form);
-                        Object.keys(body.field_errors).forEach(function(key) {
+                        var keys = Object.keys(body.field_errors);
+                        keys.forEach(function(key) {
                             window.xrmCustomFields.showError(form, key, body.field_errors[key]);
                         });
-                        notice(window.xrmCustomFields.errorText('invalid_value'));
+                        var first = keys.length ? body.field_errors[keys[0]] : 'invalid_value';
+                        window.xrmFormError(form, window.xrmCustomFields.errorText(typeof first === 'string' ? first : 'invalid_value'));
                         return;
                     }
                     if (resp.status === 403 || resp.status === 401) {
-                        notice(t('xrm-save-denied',
+                        window.xrmFormError(form, t('xrm-save-denied',
                             'You do not have permission to change this record. Ask an administrator.'));
                         return;
                     }
-                    notice(t('xrm-save-failed', 'Save failed') + ' (' + resp.status + '): ' + text.substring(0, 120));
+                    window.xrmFormError(form, t('xrm-save-failed', 'Save failed') + ' (' + resp.status + '): ' + text.substring(0, 120));
                 });
             }
             window.closeXrmModal();
@@ -327,6 +322,7 @@
             refreshEntity(entity);
         })
           .catch(function (fetchError) {
+            window.xrmFormError(form, t('xrm-save-failed', 'Save failed'));
             window.gbLogError ? gbLogError(fetchError, "formPayload")
                                 : console.error("if", fetchError);
           });

@@ -17,6 +17,7 @@
     };
     /* A base-price PUT belongs to the product it was fired for. */
     const pendingSaves = new Set();
+    const layout = window.GBProductsCompareLayout || { capture: () => null, enter: (host, close) => close?.focus?.({ preventScroll: true }), restore: (host, trigger) => trigger?.focus?.({ preventScroll: true }), watch: () => {} };
 
     function t(key, fallback, params) {
         const text = window.gbT?.(key, fallback, params) || fallback;
@@ -27,7 +28,6 @@
     function round2(value) {
         return Math.round((Number(value) + Number.EPSILON) * 100) / 100;
     }
-
     function money(value, currency) {
         const amount = Number(value || 0);
         try {
@@ -48,18 +48,15 @@
         if (text !== undefined) node.textContent = text;
         return node;
     }
-
     function panel() {
         return document.getElementById("products-compare");
     }
-
     function setStatus(message, tone) {
         const node = document.getElementById("products-compare-status");
         if (!node) return;
         node.textContent = message || "";
         node.dataset.tone = tone || "";
     }
-
     function today() {
         return new Date().toISOString().slice(0, 10);
     }
@@ -287,22 +284,22 @@
         populate(document.getElementById("products-compare-list-b"), state.lists[1] ? String(state.lists[1].id) : (state.lists[0] ? String(state.lists[0].id) : ""));
         const override = document.getElementById("products-compare-override-value");
         if (override) override.value = "";
+        layout.capture(host, review.id);
         host.hidden = false;
         renderListError();
         render();
-        host.scrollIntoView({ block: "nearest" });
-        const close = document.getElementById("products-compare-close");
-        if (close) close.focus({ preventScroll: true });
+        layout.enter(host, document.getElementById("products-compare-close"));
     }
 
     function closeReview() {
         const host = panel();
+        const productId = state.product ? state.product.id : "";
         if (host) host.hidden = true;
         const trigger = state.trigger;
         state.trigger = null;
         state.product = null;
         resetConfirmation();
-        if (trigger && trigger.isConnected) trigger.focus({ preventScroll: true });
+        layout.restore(host, trigger, productId);
     }
 
     async function applyOverride() {
@@ -380,8 +377,8 @@
     }
 
     function refreshCatalog() {
-        if (!window.htmx || typeof window.htmx.ajax !== "function") return;
-        window.htmx.ajax("GET", "/api/ui/products/items", { target: "#products-grid", swap: "innerHTML" });
+        if (typeof window.refreshProductsView === "function") return window.refreshProductsView();
+        if (window.htmx && typeof window.htmx.ajax === "function") window.htmx.ajax("GET", "/api/ui/products/items", { target: "#products-grid", swap: "innerHTML" });
     }
 
     function openChat() {
@@ -441,6 +438,7 @@
         for (const [action, handler] of Object.entries(actions)) {
             document.getElementById("products-compare-" + action)?.addEventListener("click", handler);
         }
+        layout.watch(panel(), closeReview);
         const date = document.getElementById("products-compare-date");
         if (date) date.value = today();
     };

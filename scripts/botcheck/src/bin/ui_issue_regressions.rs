@@ -1,4 +1,4 @@
-//! Offline Rust regression checks for #4174, #4176 and #4185.
+//! Offline Rust regression checks for #4174, #4176, #4185 and #4503.
 //!
 //! These read the shipped sources only; no browser, node or Python process is
 //! started.
@@ -219,4 +219,76 @@ fn login_proxy_error_contract_and_cloud_url_resolution_stay_safe() {
             "{locale} defines signup outage copy"
         );
     }
+}
+
+#[test]
+fn vibe_commit_failure_never_pushes_and_selected_commit_is_isolated() {
+    let data = read("botui/ui/suite/vibe/dialog-git/04_data.js");
+    let commit_ui = read("botui/ui/suite/vibe/dialog-git/03_commit.js");
+    let handlers = read("botserver/crates/botgit/src/handlers.rs");
+    let commit = read("botserver/crates/botgit/src/commit.rs");
+
+    assert!(
+        commit_ui.contains("M.commit(false)"),
+        "Commit button commits selected files"
+    );
+    assert!(
+        commit_ui.contains("M.commit(true)"),
+        "Commit & Push button commits selected files before push"
+    );
+
+    let success_marker = "data.success === true || data.status === \"success\"";
+    let push_marker = "if (andPush) M.pushBranch();";
+    let failure_marker = "vibe-git-commit-failed";
+    let success_pos = match data.find(success_marker) {
+        Some(pos) => pos,
+        None => panic!("commit success branch missing"),
+    };
+    let push_pos = match data.find(push_marker) {
+        Some(pos) => pos,
+        None => panic!("push call missing"),
+    };
+    let failure_pos = match data.find(failure_marker) {
+        Some(pos) => pos,
+        None => panic!("commit failure branch missing"),
+    };
+    assert!(
+        success_pos < push_pos && push_pos < failure_pos,
+        "push only runs inside the successful commit branch"
+    );
+    let failure_tail = data.get(failure_pos..).unwrap_or("");
+    let failure_branch = failure_tail.split(".finally(").next().unwrap_or("");
+    assert!(
+        !failure_branch.contains("pushBranch"),
+        "failed commit (including stage failure) never invokes push"
+    );
+    assert!(
+        !failure_branch.contains("msg.value = \"\""),
+        "failed commit preserves the commit message"
+    );
+    assert!(
+        !failure_branch.contains("M.state.staged = {}"),
+        "failed commit preserves the file selection"
+    );
+
+    assert!(
+        handlers.contains("commit::commit_request"),
+        "git_commit delegates to the isolated commit operation"
+    );
+    assert!(
+        !handlers.contains("add.unwrap_or_else("),
+        "handler no longer folds stage errors into a successful commit"
+    );
+    assert!(
+        commit.contains("GIT_INDEX_FILE"),
+        "selected staging uses an isolated index"
+    );
+    assert!(
+        commit.contains("read-tree"),
+        "isolated index is seeded from HEAD"
+    );
+    assert!(
+        commit.contains("Err(error) => return failure_body(error.clone(), error)"),
+        "stage failure returns immediately with the actual error"
+    );
 }

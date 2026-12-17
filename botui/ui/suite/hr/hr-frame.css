@@ -12,6 +12,7 @@
     margin: 0;
     padding: 0;
     border-bottom: 0;
+    min-width: 0;
 }
 .hr-app.gb-frame > .tab-bar {
     grid-column: 1;
@@ -31,11 +32,20 @@
     flex-direction: column;
     gap: 16px;
     padding: 16px;
-    overflow: auto;
+    min-width: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
 }
 .hr-app.gb-frame .tab {
     flex: 0 0 auto;
     width: 100%;
     min-height: 40px;
     text-align: start;
+}
+
+/* #4449 — a compact frame keeps the header, rail and recruitment pane inside
+   the available width instead of letting the content floor a grid track. */
+.hr-app.gb-frame > .hr-frame-content > * {
+    min-width: 0;
+    max-width: 100%;
 }

@@ -3,11 +3,22 @@
 use botlib::security::SafeCommand;
 
 pub fn run_git(repo: &str, args: &[&str]) -> Result<String, String> {
+    run_git_with_env(repo, args, None)
+}
+
+pub fn run_git_with_env(
+    repo: &str,
+    args: &[&str],
+    env: Option<(&str, &str)>,
+) -> Result<String, String> {
     let mut cmd = SafeCommand::new("git").map_err(|e| e.to_string())?;
     cmd = cmd.arg("-C")?;
     cmd = cmd.trusted_arg(repo)?;
     for a in args {
         cmd = cmd.trusted_arg(a)?;
+    }
+    if let Some((key, value)) = env {
+        cmd = cmd.env(key, value).map_err(|e| e.to_string())?;
     }
     let out = cmd.execute().map_err(|e| e.to_string())?;
     let stdout = String::from_utf8_lossy(&out.stdout).to_string();

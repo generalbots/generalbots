@@ -8,25 +8,37 @@
   var reviewCurrent = -1;
   var reviewFile = "";
   var reviewProjectId = "";
+  var reviewProjectName = "";
   var reviewBranch = "";
   var reviewGeneration = 0;
   var reviewTimer = null;
   var lastCollapseFocus = null;
-
   function applyParams(text, params) {
     if (!params) return String(text == null ? "" : text);
     return Object.keys(params).reduce(function (out, name) {
       var pattern = new RegExp("\\{\\s*\\$?\\s*" + name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*\\}", "g");
-      return out.replace(pattern, String(params[name] == null ? "" : params[name]));
+      return out.replace(pattern, function () { return String(params[name] == null ? "" : params[name]); });
     }, String(text == null ? "" : text));
   }
-
   function t(key, fallback, params) {
     var value = window.gbT ? window.gbT(key, fallback, params) : fallback;
     if (value == null) value = fallback == null ? key : fallback;
     return applyParams(value, params);
   }
-
+  function askContext(project, projectId, branch, file, row, includeSnippet) {
+    var text = t("vibe-review-ask-context",
+      "Project: {project} ({projectId}) · Branch: {branch} · File: {file}", {
+        project: project, projectId: projectId, branch: branch, file: file
+      });
+    if (!includeSnippet) return text;
+    var code = [row && row.left, row && row.right].filter(Boolean).join("\n").slice(0, 600);
+    if (!code) return text;
+    var prefix = t("vibe-review-snippet-context", "selected change: {code}", { code: "" });
+    var room = 240 - text.length - 3 - prefix.length;
+    if (room <= 0) return text;
+    return text + " · " + t("vibe-review-snippet-context", "selected change: {code}",
+      { code: code.slice(0, room) });
+  }
   function context() {
     return window.VibeRunContext || {
       projectName: function () { return String(window.currentProject || ""); },
@@ -35,25 +47,21 @@
       activeFile: function () { return ""; }
     };
   }
-
   function api(path) {
     if (typeof window.vibeApi === "function") return window.vibeApi(path);
     return vibeAuthFetch(path).then(function (response) {
       return response.json().catch(function () { return { success: false, error: "HTTP " + response.status }; });
     });
   }
-
   function status(message, isError) {
     var node = document.getElementById("vibeReviewStatus");
     if (!node) return;
     node.textContent = message || "";
     node.dataset.state = isError ? "error" : "";
   }
-
   function lineCount(diff) {
     return String(diff || "").split(/\r?\n/).length;
   }
-
   function pairDiff(diff) {
     var rows = [];
     var removals = [];
@@ -88,7 +96,6 @@
     flush();
     return rows;
   }
-
   function paintReview() {
     var before = document.getElementById("vibeReviewBefore");
     var after = document.getElementById("vibeReviewAfter");
@@ -114,7 +121,6 @@
     reviewCurrent = -1;
     navigate(1, true);
   }
-
   function navigate(direction, silent) {
     if (!reviewChanges.length) {
       if (!silent) status(t("vibe-review-no-changes", "No changed lines to move through."), false);
@@ -136,12 +142,10 @@
       total: reviewChanges.length
     }), false);
   }
-
   function reviewFileLabel(file) {
     var node = document.getElementById("vibeReviewFile");
     if (node) node.textContent = file || t("vibe-review-no-file", "No file selected");
   }
-
   function retryButton(handler) {
     var bar = document.getElementById("vibeReviewStatus");
     if (!bar) return;
@@ -157,12 +161,12 @@
     bar.appendChild(retry);
     bar.dataset.state = "error";
   }
-
   function loadReview() {
     var current = context();
     var project = current.projectName();
     var generation = ++reviewGeneration;
     reviewProjectId = String(current.projectId() || "");
+    reviewProjectName = String(project || "");
     reviewBranch = current.branchName();
     reviewFile = "";
     reviewRows = [];
@@ -193,7 +197,7 @@
       }) || files[0];
       var file = match && (match.file || match) || "";
       reviewFile = String(file);
-      reviewFileLabel(file + " · " + current.branchName());
+      reviewFileLabel(file + " · " + (reviewBranch || current.branchName()));
       return api("/api/git/diff/" + encodeURIComponent(file) + "?repo=" + repo).then(function (diffData) {
         if (generation !== reviewGeneration || String(current.projectId() || "") !== reviewProjectId || current.branchName() !== reviewBranch) return;
         if (!diffData || diffData.http_status >= 400 || diffData.success === false) throw new Error((diffData && diffData.error) || "diff");
@@ -207,7 +211,6 @@
       retryButton(function () { loadReview(); });
     });
   }
-
   function toggleCollapse(button, bodyId) {
     var body = document.getElementById(bodyId);
     if (!body) return;
@@ -228,7 +231,6 @@
       lastCollapseFocus.focus({ preventScroll: true });
     }
   }
-
   function askAboutChange() {
     if (!reviewChanges.length) {
       status(t("vibe-review-no-change-selected", "Select a changed line first."), false);
@@ -240,26 +242,25 @@
     var includeSnippet = !!(snippet && snippet.checked);
     var current = context();
     var file = reviewFile || current.activeFile();
-    var text = t("vibe-review-ask-context", "{project} · {branch} · {file}", {
-      project: current.projectName() || t("vibe-projects-unnamed", "Unnamed project"),
-      branch: reviewBranch || current.branchName(),
-      file: file || t("vibe-review-no-file", "No file selected")
-    });
-    if (includeSnippet) {
-      var code = [row.left, row.right].filter(Boolean).join("\n").slice(0, 600);
-      if (code) text += " · " + t("vibe-review-snippet-context", "selected change: {code}", { code: code });
-    }
-    var question = t("vibe-review-ask-question", "Explain the selected change and suggest a test.");
     var askedProject = String(reviewProjectId || current.projectId() || "");
     var askedBranch = String(reviewBranch || current.branchName());
+    var projectName = reviewProjectName || current.projectName() ||
+      t("vibe-projects-unnamed", "Unnamed project");
+    var text = askContext(projectName, askedProject, askedBranch,
+      file || t("vibe-review-no-file", "No file selected"), row, includeSnippet);
+    var question = t("vibe-review-ask-question", "Explain the selected change and suggest a test.");
     var askedGeneration = reviewGeneration;
-    var identity = ("vibe-" + (askedProject || current.projectName() || "project") + "-" +
+    var identity = ("vibe-" + (askedProject || projectName || "project") + "-" +
       askedBranch + "-" + (file || "file"))
       .toLowerCase().replace(/[^a-z0-9_.:-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 118);
     var stillThere = function () {
+      var live = context();
+      var windowProjectId = String(window.currentProjectId || "");
+      var liveProjectId = String(live.projectId() || windowProjectId);
       return {
-        allowed: String(current.projectId() || window.currentProjectId || "") === askedProject &&
-          context().branchName() === askedBranch && askedGeneration === reviewGeneration && reviewFile === file,
+        allowed: liveProjectId === askedProject &&
+          (!windowProjectId || String(window.currentProjectId || "") === askedProject) &&
+          live.branchName() === askedBranch && askedGeneration === reviewGeneration && reviewFile === file,
         message: t("vibe-review-reference-gone", "That project or file is no longer selected. Pick it again.")
       };
     };
@@ -269,9 +270,10 @@
         entity: {
           type: "app",
           id: identity || "vibe-change",
-          name: file || current.projectName() || "vibe",
+          name: file || projectName || "vibe",
           branch: askedBranch,
           projectId: askedProject,
+          projectName: projectName,
           file: file || ""
         },
         context: text,
@@ -290,7 +292,6 @@
       });
     }
   }
-
   function bindReview() {
     var toggle = document.getElementById("vibeReviewToggle");
     if (toggle && toggle.dataset.bound !== "1") {
@@ -353,7 +354,6 @@
       });
     }
   }
-
   function updateOutput() {
     var pre = document.getElementById("vibeRunOutputText");
     if (!pre) return;
@@ -373,7 +373,6 @@
     }
     pre.textContent = lines.join("\n");
   }
-
   function monitorRecovery() {
     var stateEl = document.getElementById("vibeRunState");
     var recovery = document.getElementById("vibeRunRecovery");
@@ -390,13 +389,11 @@
     }
     recovery.hidden = false;
   }
-
   function tick() {
     bindReview();
     monitorRecovery();
     updateOutput();
   }
-
   function armTick() {
     if (reviewTimer) {
       clearInterval(reviewTimer);
@@ -405,7 +402,6 @@
     tick();
     reviewTimer = window.setInterval(tick, 1500);
   }
-
   function mount() {
     armTick();
     loadReview();
@@ -416,6 +412,7 @@
   document.addEventListener("gb:vibe-project", function () {
     reviewGeneration += 1;
     reviewProjectId = "";
+    reviewProjectName = "";
     reviewBranch = "";
     reviewFile = "";
     reviewRows = [];
@@ -435,7 +432,6 @@
       reviewTimer = null;
     }
   });
-
   function init() {
     if (!document.getElementById("vibeRunDock") && !document.getElementById("vibeReviewAsk")) return;
     armTick();

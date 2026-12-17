@@ -20,6 +20,14 @@ mod support;
 mod issue_4023;
 
 #[cfg(test)]
+#[path = "ui_tests_batch_71/pos_4325_model.rs"]
+mod pos_4325_model;
+
+#[cfg(test)]
+#[path = "ui_tests_batch_71/issue_4325.rs"]
+mod issue_4325;
+
+#[cfg(test)]
 #[path = "ui_tests_batch_71/issue_4024.rs"]
 mod issue_4024;
 

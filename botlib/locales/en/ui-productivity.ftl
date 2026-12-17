@@ -572,6 +572,8 @@ tasks-new-task-create = Create task
 tasks-new-task-title-required = Give the task a title.
 tasks-new-task-created = Task created
 tasks-new-task-failed = Could not create the task
+tasks-due-date-invalid = Enter a valid due date.
+tasks-assignee-invalid = Choose an active person from this workspace.
 
 # semantic i18n key (#2542)
 tasks-parent-task-subtask-of = Parent task (subtask of…)

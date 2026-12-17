@@ -17,6 +17,13 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("terminal");
     function errorMessage(data, status) {
         const code = (data && (data.error || data.code)) || '';
         const detail = data && (data.message || data.error);
+        const context = currentContext();
+        if (context && window.GBTerminalContext && (code === 'vm_not_found' || code === 'vm_stopped' || code === 'no_workspace_vm')) {
+            return window.GBTerminalContext.message({
+                context: context,
+                state: code === 'vm_stopped' ? 'stopped' : 'missing'
+            });
+        }
         if (code === 'agent_vm_unavailable') {
             return t('terminal-error-agent-vm-unavailable', 'Terminal requires the agent VM, which is not available in this build.');
         }
@@ -51,6 +58,8 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("terminal");
 
     const vmSelect = document.getElementById('termVmSelect');
     let vmOptionsLoaded = false;
+    let contextResult = null;
+    let loadSeq = 0;
 
     function apiGet(path) {
         const security = window.GBSecurity;
@@ -62,22 +71,25 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("terminal");
             .then(function (r) { return r.json().catch(function () { return { success: false }; }); });
     }
 
-    function projectFromContext() {
+    function currentContext() {
+        if (window.GBTerminalContext && typeof window.GBTerminalContext.fromParams === 'function') {
+            return window.GBTerminalContext.fromParams(window.__gbAppParams__ || {});
+        }
         const params = window.__gbAppParams__ || {};
-        const m = window.location.search.match(/[?&]project=([^&]+)/);
-        return (params.project || (m && decodeURIComponent(m[1])) || '').toString();
+        const query = window.location && window.location.search ? window.location.search : '';
+        const pm = query.match(/[?&]project(?:Id|_id)?=([^&]+)/);
+        const project = (params.project || params.projectId || params.project_id ||
+            (pm && decodeURIComponent(pm[1])) || '').toString().trim();
+        if (!project) return null;
+        const em = query.match(/[?&](?:environment|env)=([^&]+)/);
+        const rawEnv = params.environment || params.env || (em && decodeURIComponent(em[1])) || 'development';
+        let env = String(rawEnv).trim().toLowerCase();
+        if (env === 'dev') env = 'development';
+        if (env === 'prod') env = 'production';
+        return { project: project, env: env || 'development' };
     }
 
-    function preferredVm(vms) {
-        if (!Array.isArray(vms) || !vms.length) return null;
-        return vms.find(function (v) {
-            return String(v.env || '').indexOf('development') !== -1 && String(v.status || '').indexOf('run') !== -1;
-        }) || vms.find(function (v) {
-            return String(v.status || '').indexOf('run') !== -1;
-        }) || null;
-    }
-
-    function fillVmSelect(options, preferred) {
+    function fillVmSelect(options, preferred, notify) {
         if (!vmSelect) return;
         vmSelect.innerHTML = '';
         let preselected = false;
@@ -96,7 +108,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("terminal");
             vmSelect.selectedIndex = 0;
         }
         vmOptionsLoaded = true;
-        if (preferred && window.GBTerminal) {
+        if (notify && preferred && window.GBTerminal) {
             setTimeout(function () {
                 if (window.GBTerminal && window.GBTerminal.onVmChange) window.GBTerminal.onVmChange();
             }, 250);
@@ -113,57 +125,95 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("terminal");
         }).catch(function () { return []; });
     }
 
+    function loadStandaloneOptions(seq) {
+        return apiGet('/api/vibe/projects').then(function (data) {
+            const projects = (data && (data.projects || (data.success && data.data && data.data.projects))) || [];
+            const jobs = projects.slice(0, 10).map(function (p) {
+                const pid = p.project_id || p.id;
+                return apiGet('/api/vibe/projects/' + encodeURIComponent(pid) + '/vms').then(function (vd) {
+                    const vms = (vd && (vd.vms || (vd.success && vd.data && vd.data.vms))) || [];
+                    return vms.map(function (v) {
+                        return {
+                            container: v.container_name || '',
+                            label: (p.name || pid).substring(0, 24) + ' · ' + (v.env || 'vm') + (v.status ? ' (' + v.status + ')' : ''),
+                        };
+                    });
+                }).catch(function () { return []; });
+            });
+            return Promise.all([agentVmOptions()].concat(jobs));
+        }).then(function (results) {
+            if (seq !== loadSeq) return;
+            const agent = results[0] || [];
+            const groups = results.slice(1);
+            const flat = [];
+            agent.forEach(function (o) { if (o.container) flat.push(o); });
+            groups.forEach(function (g) { if (Array.isArray(g)) flat.push.apply(flat, g); });
+            const list = flat.filter(function (o) { return o.container; });
+            const running = list.find(function (o) { return /run/i.test(o.label || ''); });
+            const pref = agent[0] || running || list[0] || null;
+            fillVmSelect(list, pref ? pref.container : null, false);
+        }).catch(function () {
+            if (seq === loadSeq) fillVmSelect([], null, false);
+        });
+    }
+
     function loadVmOptions() {
-        const projectId = projectFromContext();
-        if (!projectId) {
-            apiGet('/api/vibe/projects').then(function (data) {
-                const projects = (data && (data.projects || (data.success && data.data && data.data.projects))) || [];
-                const jobs = projects.slice(0, 10).map(function (p) {
-                    const pid = p.project_id || p.id;
-                    return apiGet('/api/vibe/projects/' + encodeURIComponent(pid) + '/vms').then(function (vd) {
-                        const vms = (vd && (vd.vms || (vd.success && vd.data && vd.data.vms))) || [];
-                        return vms.map(function (v) {
-                            return {
-                                container: v.container_name || '',
-                                label: (p.name || pid).substring(0, 24) + ' · ' + (v.env || 'vm') + (v.status ? ' (' + v.status + ')' : ''),
-                            };
-                        });
-                    }).catch(function () { return []; });
-                });
-                return Promise.all([agentVmOptions()].concat(jobs));
-            }).then(function (results) {
-                const agent = results[0] || [];
-                const groups = results.slice(1);
-                const flat = [];
-                agent.forEach(function (o) { if (o.container) flat.push(o); });
-                groups.forEach(function (g) { if (Array.isArray(g)) flat.push.apply(flat, g); });
-                const list = flat.filter(function (o) { return o.container; });
-                const running = list.find(function (o) { return /run/i.test(o.label || ''); });
-                const pref = agent[0] || running || list[0] || null;
-                fillVmSelect(list, pref ? pref.container : null);
-            }).catch(function () { vmOptionsLoaded = true; });
-        } else {
-            apiGet('/api/vibe/projects/' + encodeURIComponent(projectId) + '/vms').then(function (vd) {
-                const vms = (vd && (vd.vms || (vd.success && vd.data && vd.data.vms))) || [];
-                const pref = preferredVm(vms);
-                fillVmSelect(vms.map(function (v) {
-                    return {
-                        container: v.container_name || '',
-                        label: (v.env || 'vm') + (v.status ? ' (' + v.status + ')' : ''),
-                    };
-                }).filter(function (o) { return o.container; }), pref && pref.container_name);
-            }).catch(function () { vmOptionsLoaded = true;   });
+        const seq = ++loadSeq;
+        vmOptionsLoaded = false;
+        contextResult = null;
+        const ctx = currentContext();
+        if (!ctx) return loadStandaloneOptions(seq);
+        if (!window.GBTerminalContext || typeof window.GBTerminalContext.resolve !== 'function') {
+            contextResult = { context: ctx, state: 'lookup_error', ok: false };
+            fillVmSelect([], null, false);
+            return Promise.resolve(contextResult);
         }
+        const snapshot = ctx;
+        return window.GBTerminalContext.resolve(snapshot, {
+            isCurrent: function () {
+                if (seq !== loadSeq) return false;
+                return window.GBTerminalContext.same(currentContext(), snapshot);
+            }
+        }).then(function (result) {
+            if (seq !== loadSeq) return result;
+            if (result && result.state === 'stale') return loadVmOptions();
+            contextResult = result || { context: snapshot, state: 'lookup_error', ok: false };
+            if (contextResult.ok) {
+                fillVmSelect([{
+                    container: contextResult.container,
+                    label: (snapshot.env || 'vm') + ' (' + ((contextResult.vm && contextResult.vm.status) || 'running') + ')',
+                }], contextResult.container, false);
+            } else {
+                fillVmSelect([], null, false);
+            }
+            return contextResult;
+        }).catch(function () {
+            if (seq !== loadSeq) return null;
+            contextResult = { context: snapshot, state: 'lookup_error', ok: false };
+            fillVmSelect([], null, false);
+            return contextResult;
+        });
     }
 
     function getSelectedContainer() {
         if (!vmOptionsLoaded || !vmSelect) return '';
+        if (contextResult && !contextResult.ok) return '';
         return (vmSelect.value || '').trim();
+    }
+
+    function getContextMessage() {
+        if (!contextResult || contextResult.ok) return '';
+        if (window.GBTerminalContext && typeof window.GBTerminalContext.message === 'function') {
+            return window.GBTerminalContext.message(contextResult);
+        }
+        return '';
     }
 
     app._vm = {
         getWsUrl: getWsUrl,
         getSelectedContainer: getSelectedContainer,
+        getContextMessage: getContextMessage,
+        refresh: loadVmOptions,
         isReady: function () { return vmOptionsLoaded; },
         errorMessage: errorMessage,
         capabilityMessage: capabilityMessage
@@ -172,5 +222,14 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("terminal");
     if (vmSelect) {
         vmSelect.addEventListener('change', function () { window.GBTerminal.onVmChange(); });
     }
+    document.addEventListener('gb:deep-link', function (event) {
+        const detail = event && event.detail;
+        if (!detail || detail.appId !== 'terminal') return;
+        loadVmOptions().then(function () {
+            if (window.GBTerminal && typeof window.GBTerminal.onVmChange === 'function') {
+                window.GBTerminal.onVmChange();
+            }
+        });
+    });
     loadVmOptions();
 })(window.GBTerminal = window.GBTerminal || {});

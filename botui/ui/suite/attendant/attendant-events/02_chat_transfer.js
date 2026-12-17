@@ -4,6 +4,73 @@
    resolved-conversation list. */
 
 let replyInFlight = false;
+let lastReplyAttempt = null;
+const REPLY_ATTEMPT_PREFIX = "gb-attendant-reply-attempt:";
+
+function newReplyId() {
+    if (window.crypto && typeof window.crypto.randomUUID === "function") {
+        return window.crypto.randomUUID();
+    }
+    return "reply-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
+}
+
+/* #4314 — one logical reply keeps its id across retries, so an uncertain
+   first attempt cannot be saved or handed off a second time. */
+function replyIdFor(sent) {
+    if (
+        lastReplyAttempt &&
+        lastReplyAttempt.id === sent.id &&
+        lastReplyAttempt.revision === sent.revision &&
+        lastReplyAttempt.text === sent.text
+    ) {
+        return lastReplyAttempt.clientMessageId;
+    }
+    let stored = null;
+    try {
+        const raw = window.sessionStorage && window.sessionStorage.getItem(REPLY_ATTEMPT_PREFIX + sent.id);
+        if (raw) stored = JSON.parse(raw);
+    } catch (error) {
+        stored = null;
+    }
+    const previous = stored && stored.revision === sent.revision && stored.text === sent.text
+        ? stored
+        : null;
+    const clientMessageId = previous && previous.clientMessageId ? previous.clientMessageId : newReplyId();
+    lastReplyAttempt = {
+        id: sent.id,
+        revision: sent.revision,
+        text: sent.text,
+        clientMessageId: clientMessageId,
+    };
+    try {
+        if (window.sessionStorage) {
+            window.sessionStorage.setItem(
+                REPLY_ATTEMPT_PREFIX + sent.id,
+                JSON.stringify(lastReplyAttempt),
+            );
+        }
+    } catch (error) {
+        /* private mode keeps the attempt for this page only */
+    }
+    return clientMessageId;
+}
+
+function clearReplyAttempt(sessionId, clientMessageId) {
+    if (
+        lastReplyAttempt &&
+        lastReplyAttempt.id === sessionId &&
+        lastReplyAttempt.clientMessageId === clientMessageId
+    ) {
+        lastReplyAttempt = null;
+        try {
+            if (window.sessionStorage) {
+                window.sessionStorage.removeItem(REPLY_ATTEMPT_PREFIX + sessionId);
+            }
+        } catch (error) {
+            /* private mode has no stored attempt to clear */
+        }
+    }
+}
 
 function draftSnapshot(sessionId, input) {
     const drafts = window.GBAttendantDrafts;
@@ -154,9 +221,10 @@ async function sendMessage() {
         showToast(at("attendant-join-first", "Join as an attendant before replying."), "warning");
         return;
     }
-    // #3978 — remember the exact draft version being submitted. The reply can
-    // take a while, and the agent may keep typing (or switch conversation).
+    // #3978/#4314 — remember the exact draft version being submitted. The reply
+    // can take a while, and the agent may keep typing (or switch conversation).
     const sent = draftSnapshot(sessionId, input);
+    const clientMessageId = replyIdFor(sent);
     replyInFlight = true;
     const sendButton = document.getElementById("sendBtn");
     if (sendButton) {
@@ -164,20 +232,31 @@ async function sendMessage() {
         sendButton.setAttribute("aria-busy", "true");
     }
     try {
-        await attendantApi("/api/attendance/respond", {
+        const result = await attendantApi("/api/attendance/respond", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
                 session_id: sessionId,
                 message: message,
                 attendant_id: currentAttendantId,
+                client_message_id: clientMessageId,
             }),
         });
+        if (!result || result.success !== true) {
+            const detail = result && typeof result === "object" ? result.message || result.error || "" : "";
+            throw new Error(detail || at("attendant-toast-error", "An error occurred"));
+        }
         // Clear only the version that was sent; text typed meanwhile stays.
         if (clearSentDraft(sent, input) && currentSessionId === sent.id) {
             input.style.height = "auto";
         }
-        showToast(at("attendant-toast-message-sent", "Message sent"), "success");
+        clearReplyAttempt(sent.id, clientMessageId);
+        const delivery = typeof result.delivery === "string" ? result.delivery : "";
+        if (delivery === "handed_off" || delivery === "handoff_pending" || delivery === "persisted") {
+            showToast(at("attendant-toast-message-accepted", "Message accepted for delivery"), "success");
+        } else {
+            showToast(at("attendant-toast-message-sent", "Message sent"), "success");
+        }
         if (currentSessionId === sent.id) {
             conversationHistory.push({
                 role: "attendant",
@@ -191,8 +270,8 @@ async function sendMessage() {
             loadSmartReplies(sent.id);
         }
     } catch (error) {
-        // The submitted text is still in the composer (or its draft store), so
-        // a failure never replaces newer input.
+        // Keep the submitted text and its retry id: the draft stays recoverable
+        // and a retry cannot duplicate an already accepted reply.
         showToast(attendantApiError(error), "error");
     } finally {
         replyInFlight = false;

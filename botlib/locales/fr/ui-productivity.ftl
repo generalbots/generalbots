@@ -572,6 +572,8 @@ tasks-new-task-create = Créer la tâche
 tasks-new-task-title-required = Donnez un titre à la tâche.
 tasks-new-task-created = Tâche créée
 tasks-new-task-failed = Impossible de créer la tâche
+tasks-due-date-invalid = Saisissez une date d'échéance valide.
+tasks-assignee-invalid = Choisissez une personne active de cet espace de travail.
 
 # semantic i18n key (#2542)
 tasks-parent-task-subtask-of = Tâche parente (sous-tâche de…)

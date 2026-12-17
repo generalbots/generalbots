@@ -13,8 +13,12 @@
 // code untouched and upgrades the two entry points it exposes.
 
 (function (window, document) {
-  function t(key, fallback) {
-    return typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
+  function t(key, fallback, params) {
+    var text = typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
+    Object.keys(params || {}).forEach(function (name) {
+      text = text.replace(new RegExp("\\{\\s*\\$?" + name + "\\s*\\}", "g"), String(params[name]));
+    });
+    return text;
   }
 
   function appRoot() {
@@ -109,7 +113,9 @@
           if (listFailure) {
             var denied = failure(listFailure);
             setState(denied.state);
-            messageRow(denied.text, true);
+            // Only a recoverable outage offers Retry; a permission denial needs
+            // an administrator, not another request.
+            messageRow(denied.text, denied.state !== "permission");
           } else {
             setState(null);
           }
@@ -129,7 +135,7 @@
           if (listFailure) {
             var denied = failure(listFailure);
             setState(denied.state);
-            messageRow(denied.text, true);
+            messageRow(denied.text, denied.state !== "permission");
           } else {
             setState(null);
             console.warn("Campaigns: Instagram feed unavailable", error);
@@ -173,8 +179,9 @@
             setPending(false);
             if (status) {
               status.style.display = "block";
-              status.textContent = t("campaigns-publish-failed", "Publish failed: {error}")
-                .replace("{error}", (error && error.message) || String(error));
+              status.textContent = t("campaigns-publish-failed", "Publish failed: {error}", {
+                error: (error && error.message) || String(error)
+              });
             }
             throw error;
           });

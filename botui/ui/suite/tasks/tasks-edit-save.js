@@ -24,25 +24,60 @@ function setTaskEditBusy(busy) {
 }
 
 function taskEditErrorText(result, fallback) {
+  if (window.GBTasksDeadline && typeof window.GBTasksDeadline.errorMessage === "function") {
+    return window.GBTasksDeadline.errorMessage(result, fallback);
+  }
   const body = result && result.body;
-  const detail = body && (body.error || body.message);
+  let detail = body && (body.error || body.message || body.detail);
+  if (detail && typeof detail === "object") detail = detail.message || detail.error || "";
   if (detail && typeof detail === "string") return detail;
   if (result && result.status) return fallback + " (" + result.status + ")";
   return fallback;
 }
 
-function readTaskResponse(response) {
-  return response.text().then((text) => {
-    let body = null;
-    if (text) {
-      try {
-        body = JSON.parse(text);
-      } catch (error) {
-        if (response.ok) throw new Error("Invalid task response");
-      }
+function taskResponseOk(response, status) {
+  if (response && typeof response.ok === "boolean") return response.ok;
+  return status >= 200 && status < 300;
+}
+
+function parseTaskResponseText(text, ok) {
+  let body = null;
+  if (text) {
+    try {
+      body = JSON.parse(text);
+    } catch (error) {
+      if (ok) throw new Error("Invalid task response");
     }
-    return { ok: !!response.ok, status: response.status || 0, body: body };
-  });
+  }
+  return body;
+}
+
+function readTaskResponse(response) {
+  const status = (response && response.status) || 0;
+  if (response && typeof response.text === "function") {
+    return Promise.resolve().then(() => response.text()).then(
+      (text) => {
+        const ok = taskResponseOk(response, status);
+        return { ok: ok, status: status, body: parseTaskResponseText(text, ok) };
+      },
+      (error) => {
+        const ok = taskResponseOk(response, status);
+        if (ok) throw error instanceof Error ? error : new Error("Invalid task response");
+        return { ok: false, status: status, body: null };
+      },
+    );
+  }
+  if (response && typeof response.json === "function") {
+    return Promise.resolve().then(() => response.json()).then(
+      (body) => ({ ok: taskResponseOk(response, status), status: status, body: body || null }),
+      (error) => {
+        const ok = taskResponseOk(response, status);
+        if (ok) throw error instanceof Error ? error : new Error("Invalid task response");
+        return { ok: false, status: status, body: null };
+      },
+    );
+  }
+  return Promise.reject(new Error("Invalid task response"));
 }
 
 function fetchTaskForEdit(taskId) {
@@ -52,7 +87,7 @@ function fetchTaskForEdit(taskId) {
   }).then(readTaskResponse).then((result) => {
     if (!result.ok) throw new Error(taskEditErrorText(result, "Could not confirm the latest task"));
     const task = result.body && (result.body.task || result.body);
-    if (!task || typeof task !== "object" || !task.id) {
+    if (!task || typeof task !== "object" || !task.id || String(task.id) !== String(taskId)) {
       throw new Error("Invalid task response");
     }
     return task;
@@ -80,12 +115,28 @@ function clearEditFeedback() {
   if (conflict) conflict.remove();
 }
 
+function taskEditOwnerLabel(id) {
+  const select = document.getElementById("task-edit-assignee");
+  const options = select && select.options;
+  if (!options || !options.length) return "";
+  for (let i = 0; i < options.length; i += 1) {
+    const option = options[i];
+    if (option && String(option.value) === id && option.textContent && option.textContent.trim()) {
+      return option.textContent.trim();
+    }
+  }
+  return "";
+}
+
 function latestOwnerAndDue(latest) {
-  const owner = latest && latest.assignee_id ? String(latest.assignee_id) : decisionsT(
-    "tasks-assignee-unassigned",
-    "Unassigned",
-  );
-  const due = latest && latest.due_date ? String(latest.due_date) : "—";
+  let owner = decisionsT("tasks-assignee-unassigned", "Unassigned");
+  if (latest && latest.assignee_id) {
+    const id = String(latest.assignee_id);
+    owner = (latest.assignee_name && String(latest.assignee_name)) || taskEditOwnerLabel(id) || id;
+  }
+  const due = window.GBTasksDeadline && typeof window.GBTasksDeadline.describeTaskDeadline === "function"
+    ? window.GBTasksDeadline.describeTaskDeadline(latest)
+    : (latest && latest.due_date ? String(latest.due_date) : "—");
   return { owner: owner, due: due };
 }
 
@@ -102,6 +153,19 @@ function showEditConflict(latest) {
     ),
     true,
   );
+}
+
+function setEditFieldInvalid(field, invalid) {
+  const id = field === "due_date" ? "task-edit-due" : (field === "assignee_id" ? "task-edit-assignee" : "");
+  const element = id ? document.getElementById(id) : null;
+  if (!element) return;
+  if (invalid) element.setAttribute("aria-invalid", "true");
+  else element.removeAttribute("aria-invalid");
+}
+
+function clearEditFieldErrors() {
+  setEditFieldInvalid("due_date", false);
+  setEditFieldInvalid("assignee_id", false);
 }
 
 function showEditError(message) {
@@ -141,15 +205,18 @@ function sendTaskEdit(taskId, instance, payload, expectedRevision) {
         conflict.conflict = true;
         throw conflict;
       }
-      throw new Error(taskEditErrorText(result, "Failed to save task"));
+      const failure = new Error(taskEditErrorText(result, "Failed to save task"));
+      failure.field = bodyValue.field || "";
+      throw failure;
     }
     const task = result.body && result.body.task;
-    if (!task || typeof task !== "object" || !task.id) {
+    if (!task || typeof task !== "object" || !task.id || String(task.id) !== String(taskId)) {
       throw new Error("Invalid task response");
     }
     if (!isSameTaskEdit(taskId, instance)) return false;
     TasksState.editingTaskRevision = task.updated_at || TasksState.editingTaskRevision;
-    showToast(window.gbT("tasks-save-saved", "Task saved"), "success");
+    clearEditFieldErrors();
+    showToast(decisionsT("tasks-save-saved", "Task saved"), "success");
     if (window.GBTasksCapacityView) window.GBTasksCapacityView.invalidate();
     closeTaskEditor();
     if (typeof htmx !== "undefined" && htmx.trigger) htmx.trigger(document.body, "taskCreated");
@@ -195,22 +262,33 @@ function saveTaskEdit() {
   const dueField = document.getElementById("task-edit-due");
   const allDayField = document.getElementById("task-edit-all-day");
   const due = dueField ? dueField.value : "";
-  const dueKind = allDayField && allDayField.checked ? "date" : "instant";
+  let deadlineFields = { due_date: null };
+  if (due) {
+    deadlineFields = window.GBTasksDeadline && typeof window.GBTasksDeadline.payload === "function"
+      ? window.GBTasksDeadline.payload(due, !!(allDayField && allDayField.checked))
+      : { due_date: serializeDueInput(due, allDayField && allDayField.checked ? "date" : "instant") };
+    if (!deadlineFields) {
+      setEditFieldInvalid("due_date", true);
+      showEditError(decisionsT("tasks-due-date-invalid", "Enter a valid due date."));
+      showToast(decisionsT("tasks-due-date-invalid", "Enter a valid due date."), "error");
+      if (dueField) dueField.focus();
+      return Promise.resolve(false);
+    }
+  }
   const assignee = document.getElementById("task-edit-assignee").value.trim();
   const parent = document.getElementById("task-edit-parent").value.trim();
   const estimate = window.GBTasksCapacityView
     ? window.GBTasksCapacityView.estimateValue("task-edit-assignee")
     : null;
 
-  const payload = {
+  const payload = Object.assign({
     title: title || undefined,
     description: description ? description : null,
     priority: priorityIdx === "" ? null : priorityValues[parseInt(priorityIdx, 10)] || null,
     assignee_id: assignee ? assignee : null,
-    due_date: due ? serializeDueInput(due, dueKind) : null,
     parent_id: parent ? parent : null,
     estimated_hours: estimate !== null ? estimate : undefined,
-  };
+  }, deadlineFields);
 
   const token = { taskId: taskId, instance: instance };
   TasksState.editingSaveToken = token;
@@ -224,45 +302,52 @@ function saveTaskEdit() {
     }
   };
 
-  const run = fetchTaskForEdit(taskId).then((latest) => {
-    if (!isSameTaskEdit(taskId, instance)) return false;
-    if (revision && latest.updated_at && String(latest.updated_at) !== String(revision)) {
-      return resolveEditConflict(latest, taskId, instance, payload);
-    }
-    const expected = latest.updated_at || revision;
-    if (!expected) throw new Error("Task revision unavailable");
-    TasksState.editingTaskRevision = expected;
-    return sendTaskEdit(taskId, instance, payload, expected);
-  }).catch((error) => {
-    if (!isSameTaskEdit(taskId, instance)) return false;
-    if (error && error.conflict) {
-      return fetchTaskForEdit(taskId).then((latest) => {
-        if (!isSameTaskEdit(taskId, instance)) return false;
-        showEditConflict(latest);
-        showToast(window.gbT("tasks-save-failed", "Failed to save task"), "error");
-        return false;
-      }).catch(() => {
-        if (isSameTaskEdit(taskId, instance)) {
-          showEditConflict(null);
-          showToast(window.gbT("tasks-save-failed", "Failed to save task"), "error");
-        }
-        return false;
-      });
-    }
-    if (error && error.conflict) return false;
-    showEditError((error && error.message) || "Failed to save task");
-    showToast(
-      window.gbT("tasks-save-failed-reason", "Failed to save task: {error}", {
-        error: (error && error.message) || "Failed to save task",
-      }),
-      "error",
-    );
-    console.error("[TASK] saveTaskEdit error:", error);
-    return false;
-  }).then((value) => {
-    finish();
-    return value;
-  });
+  const run = (() => {
+    let latestBeforeSend = null;
+    return fetchTaskForEdit(taskId).then((latest) => {
+      if (!isSameTaskEdit(taskId, instance)) return false;
+      latestBeforeSend = latest;
+      if (!latest.updated_at) throw new Error("Task revision unavailable");
+      if (revision && String(latest.updated_at) !== String(revision)) {
+        return resolveEditConflict(latest, taskId, instance, payload);
+      }
+      const expected = String(latest.updated_at);
+      TasksState.editingTaskRevision = expected;
+      return sendTaskEdit(taskId, instance, payload, expected);
+    }).catch((error) => {
+      if (!isSameTaskEdit(taskId, instance)) return false;
+      if (error && error.conflict) {
+        return fetchTaskForEdit(taskId).then((latest) => {
+          if (!isSameTaskEdit(taskId, instance)) return false;
+          showEditConflict(latest);
+          showToast(decisionsT("tasks-save-failed", "Failed to save task"), "error");
+          return false;
+        }, () => {
+          if (isSameTaskEdit(taskId, instance)) {
+            showEditConflict(latestBeforeSend);
+            showToast(decisionsT("tasks-save-failed", "Failed to save task"), "error");
+          }
+          return false;
+        });
+      }
+      if (error && error.field) setEditFieldInvalid(error.field, true);
+      showEditError((error && error.message) || "Failed to save task");
+      showToast(
+        decisionsT("tasks-save-failed-reason", "Failed to save task: {error}", {
+          error: (error && error.message) || "Failed to save task",
+        }),
+        "error",
+      );
+      console.error("[TASK] saveTaskEdit error:", error);
+      return false;
+    }).then((value) => {
+      finish();
+      return value;
+    }, (error) => {
+      finish();
+      throw error;
+    });
+  })();
   return run;
 }
 

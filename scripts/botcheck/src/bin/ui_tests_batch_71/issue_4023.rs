@@ -196,3 +196,7 @@ fn pos_template_and_catalogs_match_contract() {
         require_locale_key_line("botlib/locales/{locale}/ui-app-workflows.ftl", key);
     }
 }
+
+#[cfg(test)]
+#[path = "issue_4444.rs"]
+mod issue_4444;

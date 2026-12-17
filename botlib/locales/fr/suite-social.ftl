@@ -53,3 +53,22 @@ social-people-to-follow = Personnes à suivre
 social-people-empty = Aucune suggestion
 social-follow = Suivre
 social-follow-unavailable = Suivre des personnes n'est pas encore disponible. Aucune demande de suivi n'a été envoyée.
+
+# #4428 — Analytics states, unavailable sources and measured zero
+social-analytics-title = Analyses sociales
+social-analytics-engagement = Engagement
+social-analytics-followers = Abonnés
+social-analytics-history-title = Engagement au fil du temps
+social-analytics-best-times-title = Meilleurs moments pour publier
+social-analytics-loading = Chargement des analyses…
+social-analytics-unavailable = Indisponible
+social-analytics-history-empty = Aucun engagement enregistré pour le moment.
+social-analytics-posting-times-unavailable = Les suggestions d'heure de publication ne sont pas disponibles dans cette installation.
+social-analytics-failed = Impossible de charger les analyses. Réessayez.
+social-analytics-workspace-changed = L'espace de travail a changé. Actualisez les analyses pour voir les données de cet espace de travail.
+social-analytics-chart-label = Engagement quotidien au cours des sept derniers jours
+
+# #4312 — per-destination publish receipts and targeted retry
+social-receipt-published = Publié dans {community}
+social-receipt-failed = Impossible de publier dans {community}
+social-retry-destination = Réessayer {community}

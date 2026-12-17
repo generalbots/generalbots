@@ -394,6 +394,7 @@ attendant-select-attendant = Select an attendant first.
 attendant-select-first = Select a conversation first.
 attendant-toast-joined = You are online as an attendant.
 attendant-toast-message-sent = Message sent
+attendant-toast-message-accepted = Message accepted for delivery
 attendant-toast-new-conversation = New conversation in queue
 attendant-toast-new-message = New message from {name}
 attendant-toast-transfer-in = A conversation was transferred to you

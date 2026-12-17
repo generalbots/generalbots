@@ -21,12 +21,17 @@
         state.stageActive = null;
         state.currentOperation = "";
         state.runWaitCondition = "";
+        state.pollStale = false;
         var card = q("vibeRunCard");
         if (card) card.classList.remove("visible");
         var sources = q("vibeSourcesSection");
         if (sources) sources.style.display = "none";
         setText("vibeRunId", "RUN " + shortRunId(state.runId));
         renderRunCard();
+        renderEventLog();
+        renderTodoBoard();
+        if (typeof syncRunStopControls === "function") syncRunStopControls();
+        state.paused = false;
         startPolling();
         startTicker();
         loadRuns();

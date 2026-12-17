@@ -1,0 +1,360 @@
+/* #4449 — HR recruitment on narrow frames: vacancy cards wrap inside the
+   owning HR frame, the internal vacancy dialog stays inside the visual
+   viewport, and the private candidate review keeps its independent layout. */
+
+.hr-app {
+  container-type: inline-size;
+  container-name: hr;
+}
+
+#panel-recruitment {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+#panel-recruitment .section-header,
+#panel-recruitment .job-list,
+#panel-recruitment .hr-candidate-tools,
+#panel-recruitment .hr-candidate-layout,
+#panel-recruitment .hr-candidate-footer {
+  min-width: 0;
+  max-width: 100%;
+}
+
+#panel-recruitment .section-header {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+#panel-recruitment .section-header h2 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+#panel-recruitment .section-header > *,
+#panel-recruitment .section-header .btn-primary,
+#panel-recruitment #hrCandidateQueue {
+  max-width: 100%;
+  min-width: 0;
+}
+
+#panel-recruitment .section-header .btn-primary {
+  min-height: 44px;
+  white-space: normal;
+}
+
+.hr-app .app-header {
+  min-width: 0;
+}
+
+.hr-app .header-meta {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.job-list > .job-card {
+  min-width: 0;
+  max-width: 100%;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px 16px;
+}
+
+.job-list > .job-card > .job-info {
+  flex: 1 1 220px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.job-list > .job-card .job-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.job-list > .job-card .job-meta {
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.job-list > .job-card .job-meta > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.job-card .job-candidates,
+.job-card .job-actions {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.job-card .job-actions {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.job-card .job-actions .btn-outline,
+.job-card .job-actions .btn-secondary,
+.job-card .job-actions .btn-primary {
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+}
+
+/* Keep the shared job-list card rules from collapsing the private candidate
+   panel: it stays a column with its own wrapping head and review controls. */
+.job-list > .hr-candidate-card {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+}
+
+.hr-candidate-head {
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.hr-candidate-head .job-info {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.hr-candidate-head .btn-outline,
+.hr-candidate-head .btn-secondary {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+}
+
+.hr-candidate-card .hr-review-line,
+.hr-candidate-card .hr-review-detail {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.hr-candidate-layout,
+.hr-candidate-detail {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.hr-candidate-detail {
+  overflow-wrap: anywhere;
+}
+
+.hr-candidate-detail-head {
+  flex-wrap: wrap;
+}
+
+.hr-candidate-detail-head h3,
+.hr-candidate-detail-meta,
+.hr-candidate-detail-note,
+.hr-candidate-detail-why,
+.hr-candidate-history {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.hr-candidate-detail-head h3 {
+  flex: 1 1 160px;
+}
+
+.hr-candidate-detail-reason textarea,
+.hr-candidate-detail input,
+.hr-candidate-detail select {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.hr-candidate-detail-actions .hr-candidate-action {
+  min-width: 0;
+}
+
+.hr-candidate-tools .search-input {
+  flex: 1 1 180px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* The internal vacancy and details dialogs are mounted on <body>. Keep the
+   sheet inside the visual viewport as the software keyboard opens. */
+.modal-overlay.open {
+  align-items: flex-start;
+  justify-content: center;
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+    max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+}
+
+.modal-overlay .modal {
+  width: min(560px, 100%);
+  max-width: 100%;
+  max-height: 100%;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.modal-overlay .modal form {
+  min-width: 0;
+}
+
+.modal-overlay .modal .modal-header {
+  min-width: 0;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.modal-overlay .modal .modal-header h3 {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.modal-overlay .modal .form-group > div,
+.modal-overlay .modal .form-group p {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.modal-overlay .modal .form-group input,
+.modal-overlay .modal .form-group select,
+.modal-overlay .modal .form-group textarea {
+  min-width: 0;
+  min-height: 44px;
+  max-width: 100%;
+}
+
+.modal-overlay .modal .form-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 12px 0 max(12px, env(safe-area-inset-bottom));
+  background: var(--bg-card);
+}
+
+.modal-overlay .modal .form-actions .btn-primary,
+.modal-overlay .modal .form-actions .btn-secondary,
+.modal-overlay .modal .modal-close {
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+}
+
+.modal-overlay .modal .modal-close {
+  min-width: 44px;
+}
+
+.modal-overlay .modal :is(button, input, select, textarea):focus-visible,
+#panel-recruitment button:focus-visible,
+#panel-recruitment select:focus-visible,
+#panel-recruitment input:focus-visible {
+  outline: none;
+  box-shadow: var(--id-focus);
+}
+
+@container hr (max-width: 900px) {
+  .hr-app .app-header {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .hr-app .header-meta {
+    flex-wrap: wrap;
+    gap: 6px 12px;
+  }
+  .hr-candidate-layout {
+    grid-template-columns: 1fr;
+  }
+  .hr-candidate-detail {
+    position: static;
+  }
+}
+
+@container hr (max-width: 600px) {
+  .job-list > .job-card {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 14px;
+  }
+  .job-card .job-actions {
+    justify-content: flex-start;
+  }
+  .job-card .job-actions .btn-view {
+    flex: 1 1 auto;
+  }
+}
+
+@container hr (max-width: 480px) {
+  .hr-candidate-head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .hr-candidate-head .btn-outline,
+  .hr-candidate-head .btn-secondary,
+  .hr-candidate-detail-head .btn-secondary,
+  .hr-candidate-detail-actions .btn-primary,
+  .hr-candidate-detail-actions .btn-secondary,
+  .hr-review-actions .btn-primary,
+  .hr-review-actions .btn-secondary,
+  .hr-candidate-footer .btn-secondary {
+    min-height: 44px;
+  }
+  .hr-candidate-footer .btn-secondary {
+    flex: 1 1 auto;
+  }
+  #panel-recruitment .section-header .btn-primary {
+    width: 100%;
+  }
+}
+
+@media (max-width: 600px), (max-height: 480px) {
+  .modal-overlay.open {
+    padding: 8px;
+  }
+  .modal-overlay .modal {
+    width: 100%;
+    padding: 16px;
+  }
+  #panel-recruitment .section-header .btn-primary {
+    width: 100%;
+  }
+}
+
+@media (max-width: 480px), (pointer: coarse) {
+  .job-card .job-actions .btn-outline,
+  .job-card .job-actions .btn-secondary,
+  .hr-candidate-head .btn-outline,
+  .hr-candidate-head .btn-secondary,
+  .hr-candidate-detail-head .btn-secondary,
+  .hr-candidate-detail-actions .btn-primary,
+  .hr-candidate-detail-actions .btn-secondary,
+  .modal-overlay .modal button {
+    min-height: 44px;
+  }
+  .job-list > .job-card {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 14px;
+  }
+  .job-card .job-actions {
+    justify-content: flex-start;
+  }
+  .job-card .job-actions .btn-view {
+    flex: 1 1 auto;
+  }
+}

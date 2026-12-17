@@ -44,6 +44,10 @@ mod issue_3757_mail;
 mod issue_3758_xrm;
 
 #[cfg(test)]
+#[path = "ui_tests_batch_45/issue_4308_xrm.rs"]
+mod issue_4308_xrm;
+
+#[cfg(test)]
 #[path = "ui_tests_batch_45/issue_3759_drive_sidebar.rs"]
 mod issue_3759_drive_sidebar;
 

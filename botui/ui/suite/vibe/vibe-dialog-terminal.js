@@ -8,6 +8,23 @@
     var sessionId = null;
     var tornDown = false;
 
+    function t(key, fallback, params) {
+        var text = window.gbT ? window.gbT(key, fallback, params) : fallback;
+        text = text == null ? "" : String(text);
+        Object.keys(params || {}).forEach(function (name) {
+            text = text.split("{" + name + "}").join(String(params[name]));
+        });
+        return text;
+    }
+
+    function selectedProjectId() {
+        return (typeof window.currentProjectId !== "undefined" && window.currentProjectId) ||
+            (function () {
+                try { return sessionStorage.getItem("gb-vibe-project-id") || ""; } catch (e) { return ""; }
+            })() ||
+            "";
+    }
+
     function writeTerm(text) {
         if (term) {
             try { term.write(text); } catch (ignore) { window.gbLogError ? gbLogError(ignore, "writeTerm") : console.error("writeTerm", ignore); }
@@ -79,29 +96,35 @@
     }
 
     function resolveTarget() {
-        var pid =
-            (typeof window.currentProjectId !== "undefined" && window.currentProjectId) ||
-            (function () {
-                try { return sessionStorage.getItem("gb-vibe-project-id") || ""; } catch (e) { return ""; }
-            })() ||
-            null;
+        var pid = selectedProjectId() || null;
         if (!pid) return Promise.resolve({ container: null, error: "No project selected — open a project first." });
         return D.api("/api/vibe/projects/" + encodeURIComponent(pid) + "/vms")
             .then(function (data) {
+                if (selectedProjectId() !== String(pid)) return { container: null, stale: true };
                 if (data && data.success === false) throw new Error(data.error || "VM lookup failed");
                 var vms = (data && (data.vms || (data.success && data.data && data.data.vms))) || [];
-                if (Array.isArray(vms) && vms.length) {
-                    var preferred = vms.find(function (v) {
-                        return String(v.env || "").indexOf("development") !== -1 &&
-                            String(v.status || "").indexOf("run") !== -1;
-                    }) || vms.find(function (v) {
-                        return String(v.status || "").indexOf("run") !== -1;
-                    }) || null;
-                    if (preferred && preferred.container_name) {
-                        return { container: preferred.container_name };
-                    }
+                var dev = (Array.isArray(vms) ? vms : []).find(function (v) {
+                    return String(v.env || "").trim().toLowerCase() === "development" &&
+                        (v.project_id == null || String(v.project_id) === String(pid));
+                });
+                var params = { env: "development", status: (dev && dev.status) || "unknown" };
+                if (dev && String(dev.status || "").toLowerCase() === "running" && dev.container_name) {
+                    return { container: String(dev.container_name).trim() };
                 }
-                return { container: null, error: "The project VM is not running — start it (▶ Play) to open a terminal inside it." };
+                if (dev && String(dev.status || "").toLowerCase() === "failed") {
+                    return { container: null, error: t("terminal-context-vm-failed",
+                        "The {env} VM for this project failed to start. Use Run to retry it, then reopen the terminal.", params) };
+                }
+                if (dev && String(dev.status || "").toLowerCase() === "stopped") {
+                    return { container: null, error: t("terminal-context-vm-stopped",
+                        "The {env} VM for this project is stopped. Use Run to start it, then reopen the terminal.", params) };
+                }
+                if (dev) {
+                    return { container: null, error: t("terminal-context-vm-not-running",
+                        "The {env} VM for this project is not running ({status}). Use Run to start it, then reopen the terminal.", params) };
+                }
+                return { container: null, error: t("terminal-context-no-vm",
+                    "No {env} VM exists for this project. Use Run to start it, then reopen the terminal.", params) };
             })
             .catch(function (error) {
                 throw new Error("Could not resolve the project: " + (error && error.message ? error.message : error));
@@ -114,6 +137,10 @@
 
         resolveTarget().then(function (target) {
             if (tornDown) return;
+            if (target && target.stale) {
+                connect();
+                return null;
+            }
             var createBody = {};
             if (target && target.container) {
                 createBody.container = target.container;
