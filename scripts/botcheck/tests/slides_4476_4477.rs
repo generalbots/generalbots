@@ -22,6 +22,8 @@ fn lacks(text: &str, needle: &str, reason: &str) {
 fn delete_toolbar_targets_only_the_active_canvas_selection() {
     let state = source("botui/ui/suite/slides/modules/01_state.js");
     let canvas = source("botui/ui/suite/slides/modules/03_canvas.js");
+    let shell = source("botui/ui/suite/slides/slides.html");
+    has(&shell, "id=\"slDeleteBtn\" title=\"Delete element\" aria-label=\"Delete element\" data-command-priority=\"42\" disabled", "delete control starts disabled");
     has(&state, "var scope = this.activeScope ? this.activeScope() : document;", "toolbar scope resolution");
     has(&state, "scope.querySelector(\"#slDeleteBtn\")", "window-local delete control");
     has(&state, "if ((this.activeScope ? this.activeScope() : document) !== scope) return;", "stale window click guard");
