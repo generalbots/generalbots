@@ -14,6 +14,21 @@
     t.pendingAck = null;
   }
 
+  function queueTabPayload(t, payload) {
+    if (!t || !payload) return;
+    t.pending = t.pending || [];
+    if (t.pending.indexOf(payload) === -1) t.pending.push(payload);
+  }
+
+  function newMessageId() {
+    try {
+      if (typeof crypto !== "undefined" && crypto && typeof crypto.randomUUID === "function") {
+        return crypto.randomUUID();
+      }
+    } catch (e) {   }
+    return "m-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
+  }
+
   function armTabAck(t, payload) {
     if (!t) return;
     clearTabAck(t);
@@ -21,23 +36,20 @@
     t.pendingAck = ack;
     function expire() {
       if (t.pendingAck !== ack) return;
-      if (t.ws && t.ws.readyState === WebSocket.OPEN) {
+      if (ack.attempts >= 3) {
         t.pendingAck = null;
-        return;
-      }
-      if (ack.attempts >= 2) {
-        t.pendingAck = null;
-        if (typeof notify === "function") {
-          notify((typeof gbT === "function") ? gbT("chat-message-not-delivered", "Message not delivered — reconnecting") : "Message not delivered — reconnecting", "error");
-        }
+        t.pending = (t.pending || []).filter(function (queued) { return queued !== ack.payload; });
+        var message = (typeof gbT === "function") ? gbT("chat-message-not-delivered", "Message not delivered — reconnecting") : "Message not delivered — reconnecting";
+        if (typeof notify === "function") notify(message, "error", { reconnect: true });
+        if (typeof window.clearChatPending === "function") window.clearChatPending(t.id);
+        if (window.GBTurn && typeof GBTurn.fail === "function") GBTurn.fail(message, { tabId: t.id });
         return;
       }
       ack.attempts += 1;
       try {
         if (t.ws && t.ws.readyState < WebSocket.CLOSING) t.ws.close();
       } catch (e) {   }
-      t.pending = t.pending || [];
-      t.pending.push(ack.payload);
+      queueTabPayload(t, ack.payload);
       MC.connectTab(t);
       t.ackTimer = setTimeout(expire, 8000);
     }
@@ -55,7 +67,7 @@
     if (!text && !files.length) return;
     var display = text || ("📎 " + file.name);
     if (typeof window.armChatPending === "function") {
-      window.armChatPending(text || (file && file.name) || "");
+      window.armChatPending(text || (file && file.name) || "", tabId);
     }
     MC.appendToContainer(t.pane, "user", display);
     if (window.GBTurn) {
@@ -76,6 +88,8 @@
       channel: "web",
       content: text,
       message_type: 1,
+      message_id: newMessageId(),
+      client_id: (window.ChatState && ChatState.clientId) || undefined,
       active_switchers: Array.from(
         t.switchers instanceof Set ? t.switchers : []
       ),
@@ -84,20 +98,25 @@
         ? window.gbClientCapabilities()
         : undefined,
     };
+    var activeTurn = window.GBTurn && typeof GBTurn.active === "function"
+      ? GBTurn.active({ tabId: t.id })
+      : null;
+    if (activeTurn) activeTurn.payload = payload;
     function dispatch() {
-      t.pending = t.pending || [];
       if (t.ws && t.ws.readyState === WebSocket.OPEN) {
         try {
           t.ws.send(JSON.stringify(payload));
-          armTabAck(t, payload);
         } catch (e) {
-          t.pending.push(payload);
+          queueTabPayload(t, payload);
+          armTabAck(t, payload);
           MC.connectTab(t);
+          return;
         }
       } else {
-        t.pending.push(payload);
-        if (!t.ws || t.ws.readyState >= WebSocket.CLOSING) MC.connectTab(t);
+        queueTabPayload(t, payload);
+        MC.connectTab(t);
       }
+      armTabAck(t, payload);
     }
     if (files.length) {
       var readers = files.map(function (attachment) {
@@ -147,8 +166,40 @@
     if (!t.ws || t.ws.readyState !== WebSocket.OPEN) return;
     var qd = t.pending.splice(0, t.pending.length);
     qd.forEach(function (p) {
-      try { t.ws.send(JSON.stringify(p)); } catch (e) { t.pending.push(p); }
+      try { t.ws.send(JSON.stringify(p)); }
+      catch (e) { queueTabPayload(t, p); }
     });
+  };
+
+  MC.resendInTab = function (tabId, payload) {
+    var t = MC.tabs[tabId];
+    if (!t || !payload) return;
+    if (!payload.message_id) payload.message_id = newMessageId();
+    if (t.ws && t.ws.readyState === WebSocket.OPEN) {
+      try {
+        t.ws.send(JSON.stringify(payload));
+      } catch (e) {
+        queueTabPayload(t, payload);
+        MC.connectTab(t);
+      }
+    } else {
+      queueTabPayload(t, payload);
+      MC.connectTab(t);
+    }
+    if (typeof window.armChatPending === "function") {
+      window.armChatPending(payload.content || "", tabId);
+    }
+    armTabAck(t, payload);
+    if (window.GBTurn) {
+      GBTurn.start(payload.content || "", {
+        tabId: t.id,
+        pane: t.pane,
+        sessionId: t.sessionId,
+        payload: payload,
+      });
+    } else if (typeof showThinkingIndicator === "function") {
+      showThinkingIndicator();
+    }
   };
 
 

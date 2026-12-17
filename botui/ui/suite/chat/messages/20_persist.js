@@ -81,8 +81,16 @@ function listLocalSessions() {
 
 function setChatStatus(text) {
   var messages = document.getElementById("messages");
+  var stock = document.querySelector
+    ? document.querySelector("[data-mc-stock][data-chat-messages]")
+    : null;
+  if (stock && (!messages || messages.classList.contains("chat-pane-messages"))) {
+    messages = stock;
+  }
   if (!messages) return;
-  var box = document.getElementById("gbChatStatus");
+  var box = messages.querySelector
+    ? messages.querySelector("#gbChatStatus")
+    : document.getElementById("gbChatStatus");
   if (!text) {
     if (box) box.remove();
     return;

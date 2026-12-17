@@ -227,6 +227,9 @@
         if (input && !messageContent) {
           input.value = "";
           if (input.tagName === "TEXTAREA") input.style.height = "";
+          if (window.GBChatDrafts && typeof window.GBChatDrafts.clear === "function") {
+            window.GBChatDrafts.clear();
+          }
           input.focus();
         }
         if ((!text || !text.trim()) && !files.length) return;

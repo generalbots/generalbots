@@ -46,7 +46,10 @@
   function turnInfo() {
     try {
       if (window.GBTurn && typeof window.GBTurn.state === "function") {
-        var st = window.GBTurn.state();
+        var tabId = (window.GBMultiChat && window.GBMultiChat.activeId) ||
+          (window.GBTabs && window.GBTabs.state && window.GBTabs.state.activeTabId) ||
+          "tab-default";
+        var st = window.GBTurn.state({ tabId: tabId });
         if (st && st !== "idle") {
           if (st === "streaming") return t("chat-status-streaming", "Streaming");
           if (st === "thinking" || st === "queued") return t("chat-status-thinking", "Thinking");

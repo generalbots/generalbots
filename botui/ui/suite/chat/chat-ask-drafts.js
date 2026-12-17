@@ -73,6 +73,19 @@
     } catch (error) { /* a full store must not break typing */ }
   }
 
+  function clear() {
+    if (STATE.timer) {
+      window.clearTimeout(STATE.timer);
+      STATE.timer = 0;
+    }
+    var store = storage("localStorage");
+    var target = draftKey(sessionKey() || STATE.key);
+    try {
+      if (store) store.removeItem(target);
+    } catch (error) { /* a full store must not break typing */ }
+    STATE.shown = true;
+  }
+
   function restore(key, generation) {
     if (generation !== undefined && (generation !== STATE.gen || key !== STATE.key)) return;
     var input = composer();
@@ -278,7 +291,7 @@
     return true;
   }
 
-  window.GBChatDrafts = { boot: boot, save: save, restore: restore, sessionKey: sessionKey };
+  window.GBChatDrafts = { boot: boot, save: save, restore: restore, sessionKey: sessionKey, clear: clear };
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
   else boot();

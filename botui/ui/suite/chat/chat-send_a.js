@@ -1,7 +1,9 @@
 "use strict";
 
-function clearChatPending() {
+function clearChatPending(tabId) {
+  if (tabId && ChatState.pendingTabId && tabId !== ChatState.pendingTabId) return;
   ChatState.pendingResponseAt = null;
+  ChatState.pendingTabId = null;
   if (ChatState.responseWatchdog) { clearTimeout(ChatState.responseWatchdog); ChatState.responseWatchdog = null; }
   if (ChatState.pendingHardTimeout) { clearTimeout(ChatState.pendingHardTimeout); ChatState.pendingHardTimeout = null; }
   if (typeof setChatStatus === "function") setChatStatus("");
@@ -24,22 +26,69 @@ function gbRestoreBlockedComposer() { var i = document.getElementById("messageIn
 window.gbRestoreBlockedComposer = gbRestoreBlockedComposer;
 
 function armChatPending(text) {
+  var tabId = arguments.length > 1 ? arguments[1] : null;
   clearChatPending();
   ChatState.pendingResponseAt = Date.now();
   ChatState.pendingText = text || "";
+  ChatState.pendingTabId = tabId ||
+    (window.GBTabs && GBTabs.state && GBTabs.state.activeTabId) || "tab-default";
+  var pendingTab = ChatState.pendingTabId;
   var slowAfter = (window.GBTurn && GBTurn.SLOW_AFTER_MS) || 12000;
   ChatState.responseWatchdog = setTimeout(function () {
-    if (!ChatState.pendingResponseAt) return;
-    if (window.GBTurn && GBTurn.slow()) return;
-    if (ChatState.isStreaming) return;
+    if (!ChatState.pendingResponseAt || ChatState.pendingTabId !== pendingTab) return;
+    if (window.GBTurn && GBTurn.slow({ tabId: pendingTab })) return;
+    var activeTab = (window.GBTabs && GBTabs.state && GBTabs.state.activeTabId) || "tab-default";
+    if (pendingTab !== activeTab) return;
+    if (ChatState.isStreaming && pendingTab === "tab-default") return;
     if (typeof setChatStatus === "function") setChatStatus("Waiting for the model… the provider may be busy.");
   }, slowAfter);
   if (ChatState.pendingHardTimeout) clearTimeout(ChatState.pendingHardTimeout);
   ChatState.pendingHardTimeout = setTimeout(function () {
-    if (!ChatState.pendingResponseAt) return;
-    clearChatPending();
+    if (!ChatState.pendingResponseAt || ChatState.pendingTabId !== pendingTab) return;
+    clearChatPending(pendingTab);
   }, 180000);
 }
+
+function scheduleChatSendCheck(sentPayload) {
+  setTimeout(function () {
+    var pending = ChatState.pendingSend;
+    if (!pending || pending.payload !== sentPayload) return;
+    if (pending.acked) {
+      ChatState.pendingSend = null;
+      return;
+    }
+    if (pending.attempts >= 3) {
+      var ownerTab = pending.tabId || "tab-default";
+      ChatState.pendingSend = null;
+      if (Array.isArray(ChatState.offlineQueue)) {
+        ChatState.offlineQueue = ChatState.offlineQueue.filter(function (queued) {
+          return queued !== sentPayload;
+        });
+      }
+      var message = (typeof gbT === "function")
+        ? gbT("chat-message-not-delivered", "Message not delivered — reconnecting")
+        : "Message not delivered — reconnecting";
+      notify(message, "error", { reconnect: true });
+      if (typeof clearChatPending === "function") clearChatPending(ownerTab);
+      if (window.GBTurn && typeof GBTurn.fail === "function") GBTurn.fail(message, { tabId: ownerTab });
+      return;
+    }
+    ChatState.pendingSend = {
+      payload: sentPayload,
+      at: Date.now(),
+      attempts: pending.attempts + 1,
+      acked: false,
+      tabId: pending.tabId || "tab-default",
+    };
+    if (!Array.isArray(ChatState.offlineQueue)) ChatState.offlineQueue = [];
+    if (ChatState.offlineQueue.indexOf(sentPayload) === -1) {
+      ChatState.offlineQueue.push(sentPayload);
+    }
+    if (typeof connectWebSocket === "function") connectWebSocket();
+    scheduleChatSendCheck(sentPayload);
+  }, 6000);
+}
+window.scheduleChatSendCheck = scheduleChatSendCheck;
 
 function clientCapabilities() {
   var controls = (window.GBChatControls && typeof window.GBChatControls.getState === "function")
@@ -80,18 +129,27 @@ function sendMessage(messageContent, extra) {
   if (!input) return;
 
   var content = messageContent || input.value.trim();
+  var explicitProjectSend = !!(extra && extra.project_context &&
+    typeof extra.project_context === "object");
   var askDraft = null;
-  try {
-    askDraft = window.GBChatAskAbout && typeof window.GBChatAskAbout.review === "function"
-      ? window.GBChatAskAbout.review() : null;
-  } catch (e) { askDraft = null; }
+  if (!explicitProjectSend) {
+    try {
+      askDraft = window.GBChatAskAbout && typeof window.GBChatAskAbout.review === "function"
+        ? window.GBChatAskAbout.review() : null;
+    } catch (e) { askDraft = null; }
+  }
   var askContext = askDraft && askDraft.context ? gbChatAskContextLine(askDraft) : "";
-  if (askContext && content && content.indexOf(askDraft.context) === -1) content = askContext + "\n" + content;
+  if (askContext && content.indexOf(askDraft.context) === -1) {
+    content = content ? askContext + "\n" + content : askContext;
+  }
 
   var fileInput = document.getElementById("messageFile");
-  var files = fileInput && fileInput.files
-    ? Array.prototype.slice.call(fileInput.files)
-    : [];
+  var preparedAttachments = extra && extra.__preparedAttachments;
+  var files = preparedAttachments
+    ? preparedAttachments
+    : (fileInput && fileInput.files
+      ? Array.prototype.slice.call(fileInput.files)
+      : []);
   var fileNames = files.map(function (file) { return file.name; }).join(", ");
 
   if (!content && !files.length) return;
@@ -115,6 +173,42 @@ function sendMessage(messageContent, extra) {
     return;
   }
 
+  if (askDraft && typeof askDraft.recheck === "function") {
+    var verdict = null;
+    try { verdict = askDraft.recheck(); } catch (e) { verdict = false; }
+    if (verdict === false || (verdict && verdict.allowed === false)) {
+      var staleMessage = (verdict && verdict.message) || (typeof gbT === "function"
+        ? gbT("entity-chat-context-unavailable", "This selection is no longer available. Choose it again to ask about it.")
+        : "This selection is no longer available. Choose it again to ask about it.");
+      if (typeof notify === "function") notify(staleMessage, "error");
+      if (typeof setChatStatus === "function") setChatStatus(staleMessage);
+      if (typeof input.focus === "function") input.focus({ preventScroll: true });
+      return;
+    }
+  }
+
+  if (files.length && !preparedAttachments) {
+    var readChip = document.getElementById("fileChip");
+    if (readChip) {
+      readChip.textContent = ((typeof gbT === "function") ? gbT("chat-str-preparing", "⏳ Preparing ") : "⏳ Preparing ") + fileNames + "…";
+      readChip.style.display = "inline-flex";
+    }
+    return readAttachments(files).then(function (attachments) {
+      var follow = Object.assign({}, extra || {});
+      follow.__preparedAttachments = attachments;
+      return sendMessage(messageContent, follow);
+    }, function (error) {
+      if (readChip) {
+        readChip.textContent = ((typeof gbT === "function") ? gbT("chat-str-could-not-read", "⚠ Could not read ") : "⚠ Could not read ") + (error && error.message ? error.message : "");
+      }
+      if (typeof notify === "function") {
+        notify((typeof gbT === "function") ? gbT("chat-attachment-read-failed", "Could not read an attachment. Attach it again.") : "Could not read an attachment. Attach it again.", "error");
+      }
+      if (typeof input.focus === "function") input.focus({ preventScroll: true });
+      return undefined;
+    });
+  }
+
   if (ChatState.isStreaming && ChatState.streamingMessageId) {
     finalizeStreaming();
     ChatState.isStreaming = false;
@@ -124,6 +218,9 @@ function sendMessage(messageContent, extra) {
     hideMentionDropdown();
     input.value = "";
     if (input.tagName === "TEXTAREA") input.style.height = "";
+    if (window.GBChatDrafts && typeof window.GBChatDrafts.clear === "function") {
+      window.GBChatDrafts.clear();
+    }
     input.focus({ preventScroll: true });
   }
 
@@ -193,7 +290,7 @@ function sendMessage(messageContent, extra) {
 
   if (extra && typeof extra === "object") {
     Object.keys(extra).forEach(function (key) {
-      if (extra[key] !== undefined) payload[key] = extra[key];
+      if (key !== "__preparedAttachments" && extra[key] !== undefined) payload[key] = extra[key];
     });
   }
 
@@ -243,8 +340,11 @@ function sendMessage(messageContent, extra) {
   }
 
   addMessage("user", display);
-  if (window.GBTurn) GBTurn.start(content || fileNames);
-  else if (typeof showThinkingIndicator === "function") showThinkingIndicator();
+  if (window.GBTurn) {
+    GBTurn.start(content || fileNames);
+    var activeTurn = typeof GBTurn.active === "function" ? GBTurn.active() : null;
+    if (activeTurn) activeTurn.payload = payload;
+  } else if (typeof showThinkingIndicator === "function") showThinkingIndicator();
   if (wasAtBottom) {
     ChatState.isUserScrolling = false;
     ChatState.isUserAtBottom = true;
@@ -253,36 +353,29 @@ function sendMessage(messageContent, extra) {
 
   var finalSend = function () {
     var sentPayload = payload;
-    ChatState.ws.send(JSON.stringify(sentPayload));
+    var sentOk = false;
+    try {
+      ChatState.ws.send(JSON.stringify(sentPayload));
+      sentOk = true;
+    } catch (sendError) {
+      if (window.gbLogError) gbLogError(sendError, "sendMessage");
+      else console.error("sendMessage", sendError);
+      if (!Array.isArray(ChatState.offlineQueue)) ChatState.offlineQueue = [];
+      if (ChatState.offlineQueue.indexOf(sentPayload) === -1) {
+        ChatState.offlineQueue.push(sentPayload);
+      }
+      notify((typeof gbT === "function") ? gbT("chat-reconnecting-queued", "Reconnecting — your message will be sent when the connection is back.") : "Reconnecting — your message will be sent when the connection is back.", "info", { reconnect: true });
+      if (typeof connectWebSocket === "function") connectWebSocket();
+    }
     armChatPending(content || "");
     ChatState.pendingSend = {
       payload: sentPayload,
       at: Date.now(),
       attempts: 1,
       acked: false,
+      tabId: ChatState.pendingTabId || "tab-default",
     };
-    setTimeout(function () {
-      var pending = ChatState.pendingSend;
-      if (!pending || pending.payload !== sentPayload) return;
-      if (pending.acked) {
-        ChatState.pendingSend = null;
-        return;
-      }
-      if (pending.attempts >= 3) {
-        ChatState.pendingSend = null;
-        notify((typeof gbT === "function") ? gbT("chat-message-not-delivered", "Message not delivered — reconnecting") : "Message not delivered — reconnecting", "error", { reconnect: true });
-        return;
-      }
-      ChatState.pendingSend = {
-        payload: sentPayload,
-        at: Date.now(),
-        attempts: pending.attempts + 1,
-        acked: false,
-      };
-      if (!Array.isArray(ChatState.offlineQueue)) ChatState.offlineQueue = [];
-      ChatState.offlineQueue.push(sentPayload);
-      if (typeof connectWebSocket === "function") connectWebSocket();
-    }, 6000);
+    scheduleChatSendCheck(sentPayload);
     if (files.length) {
       var attachSent = (typeof gbT === "function")
         ? (files.length === 1 ? gbT("chat-attachment-sent", "Attachment sent: ") : gbT("chat-attachments-sent", "Attachments sent: "))
@@ -292,13 +385,15 @@ function sendMessage(messageContent, extra) {
     if (fileInput) { fileInput.value = ""; }
     var chip = document.getElementById("fileChip");
     if (chip) { chip.style.display = "none"; chip.textContent = ""; }
-    window.dispatchEvent(new CustomEvent("gb-chat-message-sent", {
-      detail: {
-        session_id: ChatState.currentSessionId,
-        content_length: (content || "").length,
-        model: selectedModel,
-      },
-    }));
+    if (sentOk) {
+      window.dispatchEvent(new CustomEvent("gb-chat-message-sent", {
+        detail: {
+          session_id: ChatState.currentSessionId,
+          content_length: (content || "").length,
+          model: selectedModel,
+        },
+      }));
+    }
   };
 
   function readAttachments(list) {
@@ -317,33 +412,34 @@ function sendMessage(messageContent, extra) {
     }));
   }
 
-  if (files.length && ChatState.ws && ChatState.ws.readyState === WebSocket.OPEN) {
-    var activeChip = document.getElementById("fileChip");
-    if (activeChip) {
-      activeChip.textContent = gbT("chat-str-preparing", "⏳ Preparing ") + fileNames + "…";
-      activeChip.style.display = "inline-flex";
-    }
-    readAttachments(files).then(function (attachments) {
-      payload.files = attachments;
-      payload.file = attachments[0];
+  function trackQueuedSend(queuedPayload, label) {
+    if (ChatState.botAccess === "auth_required" || ChatState.botAccess === "probe_error" || window.chatAccessTerminal) return;
+    armChatPending(label || "");
+    ChatState.pendingSend = {
+      payload: queuedPayload,
+      at: Date.now(),
+      attempts: 1,
+      acked: false,
+      tabId: ChatState.pendingTabId || "tab-default",
+    };
+    scheduleChatSendCheck(queuedPayload);
+  }
+
+  if (preparedAttachments) {
+    payload.files = preparedAttachments;
+    payload.file = preparedAttachments[0];
+    if (ChatState.ws && ChatState.ws.readyState === WebSocket.OPEN) {
       finalSend();
-    }).catch(function (error) {
-      if (activeChip) activeChip.textContent = gbT("chat-str-could-not-read", "⚠ Could not read ") + error.message;
-      notify((typeof gbT === "function") ? gbT("chat-attachment-read-failed", "Could not read an attachment. Attach it again.") : "Could not read an attachment. Attach it again.", "error");
-    });
+    } else {
+      notify((typeof gbT === "function") ? gbT("chat-attachment-queued", "Connection is back shortly — attachment queued") : "Connection is back shortly — attachment queued", "info");
+      queueOfflineMessage(payload);
+      trackQueuedSend(payload, content || "attachment");
+    }
   } else if (ChatState.ws && ChatState.ws.readyState === WebSocket.OPEN) {
     finalSend();
-  } else if (files.length) {
-    notify((typeof gbT === "function") ? gbT("chat-attachment-queued", "Connection is back shortly — attachment queued") : "Connection is back shortly — attachment queued", "info");
-    readAttachments(files).then(function (attachments) {
-      payload.files = attachments;
-      payload.file = attachments[0];
-      queueOfflineMessage(payload);
-    }).catch(function () {
-      notify((typeof gbT === "function") ? gbT("chat-attachment-read-failed", "Could not read an attachment. Attach it again.") : "Could not read an attachment. Attach it again.", "error");
-    });
   } else {
     queueOfflineMessage(payload);
+    trackQueuedSend(payload, content || "");
   }
 }
 

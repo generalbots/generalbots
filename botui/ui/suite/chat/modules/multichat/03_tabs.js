@@ -180,6 +180,31 @@
     MC.activeId = t.id;
   }
 
+  function defaultTabSession() {
+    if (!window.GBTabs || !GBTabs.state || !Array.isArray(GBTabs.state.tabs)) return "";
+    for (var i = 0; i < GBTabs.state.tabs.length; i++) {
+      if (GBTabs.state.tabs[i].id === "tab-default") {
+        return GBTabs.state.tabs[i].sessionId || "";
+      }
+    }
+    return "";
+  }
+
+  function syncActiveSession(t) {
+    if (!t || !window.ChatState) return;
+    if (t.usesStockDom || t.id === "tab-default") {
+      t.sessionId = t.sessionId || defaultTabSession() || ChatState.currentSessionId;
+    }
+    var prev = ChatState.currentSessionId || "";
+    var sid = t.sessionId || "";
+    ChatState.currentSessionId = sid;
+    if (String(prev) !== String(sid)) {
+      window.dispatchEvent(new CustomEvent("gb-chat-session-changed", {
+        detail: { session_id: sid, tab_id: t.id, source: "tab" },
+      }));
+    }
+  }
+
   function switchTo(id) {
     var t = MC.tabs[id];
     if (!t) return;
@@ -189,10 +214,7 @@
     } else if (!t.ws || t.ws.readyState >= WebSocket.CLOSING) {
       MC.connectTab(t);
     }
-    if (window.ChatState && (t.usesStockDom || t.id === "tab-default")) {
-      t.sessionId = t.sessionId || ChatState.currentSessionId;
-      ChatState.currentSessionId = t.sessionId;
-    }
+    syncActiveSession(t);
     GBTabs.state.tabs.forEach(function (st) { if (st.id === t.id) st.sessionId = t.sessionId; });
     GBTabs.focusTab(id);
     MC.installSendRouter();
@@ -202,4 +224,5 @@
   MC.ensureTab = ensureTab;
   MC.mountActive = mountActive;
   MC.switchTo = switchTo;
+  MC.syncActiveSession = syncActiveSession;
 })();
