@@ -24,6 +24,7 @@ pub fn desktop_surfaces_checks(root: &Path) -> Checks {
             "main/99_init.js",
         ],
     );
+    let theme_js = read_rel(root, "botui/ui/suite/js/base/02_theme.js");
     let catalog_types = read_rel(root, "botserver/src/apps/integration_catalog/types.rs");
     let llm_providers = read_rel(root, "botserver/src/apps/integration_catalog/providers/llm.rs");
     let cargo_toml = read_rel(root, "botserver/Cargo.toml");
@@ -324,7 +325,7 @@ pub fn desktop_surfaces_checks(root: &Path) -> Checks {
         "language switch is wired",
     );
     checks.check(
-        re_match(r"window\.setTheme = function", &settings_js),
+        re_match(r"window\.setTheme = function", &theme_js),
         "theme switch is wired",
     );
     checks.check(
