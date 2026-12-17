@@ -569,6 +569,14 @@ pub async fn create_growth_plan_draft(
                 });
                 updated.review = review;
             }
+            if let Some(approval) = updated.approval.as_mut() {
+                if approval.plan_hash != updated.review.plan_hash {
+                    approval.valid = false;
+                    approval.invalidated_reason =
+                        Some("plan_changed_after_approval".to_string());
+                }
+            }
+            updated.review.approval = updated.approval.clone();
             if finance_restricted {
                 redact_financial_detail(&mut updated);
             }
@@ -712,18 +720,18 @@ pub async fn update_growth_plan_draft(
             if let Some(detail) = edit.detail_unit.as_deref() {
                 apply_detail_filter(&mut view, detail);
             }
-            if finance_restricted_for_role(&role) {
-                redact_financial_detail(&mut view);
-            }
+            redact_draft_for_role(&mut view, &role);
             return Ok(view);
         }
         if !is_global_role(&role) {
             let roots = led_unit_ids(&draft, user_id);
-            if !roots.is_empty() && !scoped_edit_allowed(&draft, &roots, &edit) {
-                return Err(GrowthPlanError::forbidden("outside_department_scope"));
-            }
-            if edit.revenue.is_some() {
-                return Err(GrowthPlanError::forbidden("company_revenue_out_of_scope"));
+            if !roots.is_empty() {
+                if !scoped_edit_allowed(&draft, &roots, &edit) {
+                    return Err(GrowthPlanError::forbidden("outside_department_scope"));
+                }
+                if edit.revenue.is_some() {
+                    return Err(GrowthPlanError::forbidden("company_revenue_out_of_scope"));
+                }
             }
         }
         let previous_revision = draft.revision;
@@ -851,9 +859,7 @@ pub async fn update_growth_plan_draft(
         if let Some(detail) = edit.detail_unit.as_deref() {
             apply_detail_filter(&mut view, detail);
         }
-        if finance_restricted_for_role(&role) {
-            redact_financial_detail(&mut view);
-        }
+        redact_draft_for_role(&mut view, &role);
         Ok(view)
     })
     .await

@@ -24,24 +24,106 @@ pub fn diff_hash(rows: &[ReviewDiffRow]) -> String {
     plan_hash(&rows)
 }
 
+pub fn is_observer_role(role: &str) -> bool {
+    matches!(
+        role.trim().to_ascii_lowercase().as_str(),
+        "read_only_observer" | "observer" | "viewer" | "guest" | "restricted_viewer"
+    )
+}
+
 pub fn can_edit_plan(role: &str) -> bool {
     let role = role.trim().to_ascii_lowercase();
     matches!(
         role.as_str(),
-        "vp" | "admin" | "executive" | "department_head" | "manager" | "lead" | ""
+        "vp"
+            | "admin"
+            | "executive"
+            | "department_head"
+            | "manager"
+            | "lead"
+            | "restricted_manager"
+            | ""
     )
 }
 
 pub fn can_approve_plan(role: &str, unit_scope: Option<Uuid>, approver_unit: Option<Uuid>) -> bool {
     let role = role.trim().to_ascii_lowercase();
+    if is_observer_role(&role) {
+        return false;
+    }
     match role.as_str() {
-        "read_only_observer" | "observer" | "viewer" | "guest" => false,
         "vp" | "admin" | "executive" | "" => true,
-        "department_head" | "manager" | "lead" => match (unit_scope, approver_unit) {
-            (Some(scope), Some(own)) => scope == own,
-            (None, _) | (_, None) => false,
-        },
+        "department_head" | "manager" | "lead" | "restricted_manager" => {
+            match (unit_scope, approver_unit) {
+                (Some(scope), Some(own)) => scope == own,
+                (None, _) | (_, None) => false,
+            }
+        }
         _ => false,
+    }
+}
+
+/// Computes the stable hash of the mutable plan graph (the same payload that
+/// `build_review` hashes) so approval validation can detect any change even if
+/// a caller mutated a draft without rebuilding the cached review.
+pub fn draft_plan_hash(draft: &GrowthPlanDraft) -> String {
+    let payload = serde_json::json!({
+        "draft_id": draft.draft_id,
+        "revision": draft.revision,
+        "revenue": draft.revenue,
+        "contributions": draft.contributions,
+        "initiatives": draft.initiatives,
+        "work_items": draft.work_items,
+    });
+    plan_hash(&payload)
+}
+
+fn redact_money(value: &mut MoneyValue) {
+    value.amount = "restricted".to_string();
+    value.minor_units = 0;
+}
+
+fn redact_gap(gap: &mut ContributionGap) {
+    if gap.amount.is_some() {
+        gap.amount = Some("restricted".to_string());
+    }
+}
+
+fn redact_reconciliation(reconciliation: &mut ContributionReconciliation) {
+    for field in [
+        &mut reconciliation.target_delta,
+        &mut reconciliation.approved_delta,
+        &mut reconciliation.allocated_incremental,
+        &mut reconciliation.uncovered,
+        &mut reconciliation.over_allocated,
+        &mut reconciliation.supporting_total,
+    ] {
+        *field = "restricted".to_string();
+    }
+    for gap in reconciliation
+        .duplicate_coverage
+        .iter_mut()
+        .chain(reconciliation.gaps.iter_mut())
+        .chain(reconciliation.over_allocations.iter_mut())
+    {
+        redact_gap(gap);
+    }
+}
+
+fn redact_revenue(revenue: &mut RevenueResolution) {
+    revenue.calculation = "financial_detail_restricted".to_string();
+    revenue.baseline_provenance = None;
+    revenue.annual_forecast = None;
+    revenue.equivalent_prior_year_window = None;
+    for value in [
+        revenue.baseline.as_mut(),
+        revenue.absolute_target.as_mut(),
+        revenue.incremental_delta.as_mut(),
+    ]
+    .into_iter()
+    .flatten()
+    {
+        redact_money(value);
     }
 }
 
@@ -54,6 +136,7 @@ pub fn build_diff(
     let mut rows = Vec::new();
     for objective in objectives {
         let action = match objective.state.as_str() {
+            "reuse" if revenue_changed => "changed",
             "reuse" => "unchanged",
             _ => "created",
         };
@@ -127,9 +210,11 @@ pub fn build_diff(
             .initiative_key
             .as_ref()
             .map(|key| {
-                !initiatives
-                    .iter()
-                    .any(|initiative| &initiative.item_key == key && initiative.included)
+                !initiatives.iter().any(|initiative| {
+                    &initiative.item_key == key
+                        && initiative.included
+                        && initiative.excluded_reason.is_none()
+                })
             })
             .unwrap_or(false);
         let action = if excluded {
@@ -249,6 +334,44 @@ pub fn consent_record(
     }
 }
 
+pub fn bind_approval_scoped(
+    draft_id: Uuid,
+    revision: u32,
+    approver_id: Uuid,
+    approver_role: &str,
+    note: Option<&str>,
+    approved_revision: u32,
+    hash: &str,
+    diff: &[ReviewDiffRow],
+    unit_scope: Option<Uuid>,
+    approver_unit: Option<Uuid>,
+    financial_source_revision: Option<String>,
+) -> Result<PlanApproval, GrowthPlanError> {
+    if approved_revision != revision {
+        return Err(GrowthPlanError::conflict(
+            "approval_revision_mismatch",
+            draft_id,
+        ));
+    }
+    if !can_approve_plan(approver_role, unit_scope, approver_unit) {
+        return Err(GrowthPlanError::forbidden("approver_cannot_publish"));
+    }
+    Ok(PlanApproval {
+        bound_revision: revision,
+        approver_id,
+        approver_role: approver_role.trim().to_ascii_lowercase(),
+        approved_at: Utc::now(),
+        plan_hash: hash.to_string(),
+        diff_hash: diff_hash(diff),
+        financial_source_revision,
+        valid: true,
+        invalidated_reason: None,
+        visible_diff: diff.to_vec(),
+        responsible_approver_id: Some(approver_id),
+        note: note.map(str::to_string),
+    })
+}
+
 pub fn bind_approval(
     draft_id: Uuid,
     revision: u32,
@@ -259,28 +382,21 @@ pub fn bind_approval(
     hash: &str,
     diff: &[ReviewDiffRow],
 ) -> Result<PlanApproval, GrowthPlanError> {
-    if approved_revision != revision {
-        return Err(GrowthPlanError::conflict(
-            "approval_revision_mismatch",
-            draft_id,
-        ));
-    }
-    if !can_approve_plan(approver_role, None, None) {
-        return Err(GrowthPlanError::forbidden("approver_cannot_publish"));
-    }
-    Ok(PlanApproval {
-        bound_revision: revision,
+    // Unscoped callers cannot prove unit membership; scoped managers must use
+    // `bind_approval_scoped`.
+    bind_approval_scoped(
+        draft_id,
+        revision,
         approver_id,
-        approver_role: approver_role.trim().to_ascii_lowercase(),
-        approved_at: Utc::now(),
-        plan_hash: hash.to_string(),
-        diff_hash: diff_hash(diff),
-        valid: true,
-        invalidated_reason: None,
-        visible_diff: diff.to_vec(),
-        responsible_approver_id: Some(approver_id),
-        note: note.map(str::to_string),
-    })
+        approver_role,
+        note,
+        approved_revision,
+        hash,
+        diff,
+        None,
+        None,
+        None,
+    )
 }
 
 /// Revalidates roles, unit membership, financial source revision, project
@@ -310,14 +426,14 @@ pub fn revalidate_approval(
         approval.invalidated_reason = Some("plan_diff_changed".to_string());
         return false;
     }
-    if let (Some(current), Some(approved)) = (current_source_revision, approved_source_revision) {
-        if current != approved {
-            approval.valid = false;
-            approval.invalidated_reason = Some(format!(
-                "financial_source_revision_changed:{approved}->{current}"
-            ));
-            return false;
-        }
+    if current_source_revision != approved_source_revision {
+        approval.valid = false;
+        approval.invalidated_reason = Some(format!(
+            "financial_source_revision_changed:{}->{}",
+            approved_source_revision.unwrap_or("unset"),
+            current_source_revision.unwrap_or("unset")
+        ));
+        return false;
     }
     for (ok, reason) in [
         (roles_ok, "role_or_permission_changed"),
@@ -433,6 +549,30 @@ pub fn build_review(sources: ReviewSources<'_>) -> PlanReview {
         "work_items": sources.work_items,
     });
     let hash = plan_hash(&plan_payload);
+    let mut revenue = sources.revenue.clone();
+    let mut reconciliation = sources.reconciliation.clone();
+    let mut estimated_costs = estimated_costs;
+    let mut planned_projects = sources.initiatives.to_vec();
+    let mut financial_calculation = sources.revenue.calculation.clone();
+    if sources.restricted_finance {
+        redact_revenue(&mut revenue);
+        redact_reconciliation(&mut reconciliation);
+        financial_calculation = "financial_detail_restricted".to_string();
+        for cost in estimated_costs.iter_mut() {
+            cost.amount = "restricted".to_string();
+        }
+        for initiative in planned_projects.iter_mut() {
+            if initiative.budget.is_some() {
+                initiative.budget = Some("restricted".to_string());
+            }
+            if initiative.expected_impact_low.is_some() {
+                initiative.expected_impact_low = Some("restricted".to_string());
+            }
+            if initiative.expected_impact_high.is_some() {
+                initiative.expected_impact_high = Some("restricted".to_string());
+            }
+        }
+    }
     let approver_id = sources
         .approval
         .and_then(|approval| approval.responsible_approver_id);
@@ -441,12 +581,12 @@ pub fn build_review(sources: ReviewSources<'_>) -> PlanReview {
         draft_id: sources.draft_id,
         revision: sources.revision,
         plan_hash: hash,
-        financial_calculation: sources.revenue.calculation.clone(),
-        revenue: sources.revenue.clone(),
-        contribution_reconciliation: sources.reconciliation.clone(),
+        financial_calculation,
+        revenue,
+        contribution_reconciliation: reconciliation,
         department_tree: sources.org_units.to_vec(),
         owners,
-        planned_projects: sources.initiatives.to_vec(),
+        planned_projects,
         reused_work,
         tasks: sources.work_items.to_vec(),
         deadlines,
