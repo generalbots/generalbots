@@ -2210,5 +2210,8 @@ plan-empty-unreadable-body = 无法读取此设备上保存的计划。未覆盖
 plan-empty-retry = 重试
 plan-empty-reset = 开始新计划
 plan-empty-reset-confirm = 开始新计划？此设备上保存的计划将被替换。
+plan-empty-saved-body = 此保存的计划还没有任务。请添加任务或加载示例任务。
+plan-server-unavailable = 无法连接到服务器。您的计划保存在此设备上。
+plan-server-retry = 重试连接
 
 learn-app-unavailable = 不可用

@@ -2210,5 +2210,8 @@ plan-empty-unreadable-body = Der auf diesem Gerät gespeicherte Plan konnte nich
 plan-empty-retry = Erneut versuchen
 plan-empty-reset = Neuen Plan starten
 plan-empty-reset-confirm = Neuen Plan starten? Der auf diesem Gerät gespeicherte Plan wird ersetzt.
+plan-empty-saved-body = Dieser gespeicherte Plan enthält keine Aufgaben. Fügen Sie eine Aufgabe hinzu oder laden Sie Beispielaufgaben.
+plan-server-unavailable = Der Server ist nicht erreichbar. Ihr Plan bleibt auf diesem Gerät gespeichert.
+plan-server-retry = Verbindung erneut versuchen
 
 learn-app-unavailable = Nicht verfügbar

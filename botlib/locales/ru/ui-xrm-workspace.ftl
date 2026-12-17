@@ -178,3 +178,18 @@ xrm-record-created = { $entity } создан
 xrm-stage-move-failed = Изменение стадии не сохранено. Проверьте доступ и повторите попытку.
 xrm-stage-request-failed = Запрос не дошёл до сервера. Проверьте соединение и повторите попытку.
 xrm-delete-confirm = Удалить этот { $entity }? Действие будет записано в журнал аудита.
+
+# #4448 — compact record details and activity form
+xrm-record-details = Детали записи
+xrm-activity-type = Тип активности
+xrm-activity-timeline = Хронология активности
+xrm-activity-empty = Активности ещё не записаны
+xrm-activity-placeholder = Что произошло?
+xrm-activity-log = Записать
+xrm-activity-failed = Не удалось создать активность ({ $status })
+xrm-deals-and-contacts = Сделки и контакты
+xrm-no-deals-linked = Сделки ещё не связаны
+xrm-nothing-linked-account = С этим аккаунтом пока ничего не связано
+xrm-field-revenue = Выручка
+xrm-lost-reason-placeholder = Причина потери (используется, когда этап проигран)
+xrm-save-reason = Сохранить причину

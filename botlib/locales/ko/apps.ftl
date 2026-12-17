@@ -2213,5 +2213,8 @@ plan-empty-unreadable-body = 이 기기에 저장된 계획을 읽을 수 없습
 plan-empty-retry = 다시 시도
 plan-empty-reset = 새 계획 시작
 plan-empty-reset-confirm = 새 계획을 시작하시겠습니까? 이 기기에 저장된 계획이 대체됩니다.
+plan-empty-saved-body = 이 저장된 계획에는 작업이 없습니다. 작업을 추가하거나 샘플 작업을 불러오세요.
+plan-server-unavailable = 서버에 연결할 수 없습니다. 계획은 이 기기에 저장되어 있습니다.
+plan-server-retry = 연결 다시 시도
 
 learn-app-unavailable = 사용할 수 없음

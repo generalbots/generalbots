@@ -1,13 +1,87 @@
 
 if (window.GBAppLifecycle) GBAppLifecycle.begin("plan");
 
-
-(function (app) {
+(function () {
   "use strict";
   const APP = "plan";
   const DEFAULT_PLAN_ID = "default";
   const STORAGE_PREFIX = "gb-plan-data";
   const SERVER_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  // #4485 — desktop windows fetch plan.html and append its scripts after
+  // DOMContentLoaded. Each mounted root gets one instance with its own scoped
+  // selectors, subscriptions and teardown hooks so reopening or a second
+  // window never duplicates handlers or overwrites the first window's state.
+  const runtime = window.__gbPlanRuntime = window.__gbPlanRuntime || {
+    instances: [],
+    roots: typeof WeakMap === "function" ? new WeakMap() : null,
+  };
+  function findRoot() {
+    const script = document.currentScript;
+    if (script && typeof script.closest === "function") {
+      const host = script.closest(".window-element, .window-element-glass, .window");
+      if (host) {
+        if (host.matches && host.matches('[data-gb-app="plan"]')) return host;
+        const scoped = host.querySelector("#plan-app, [data-gb-app=\"plan\"]");
+        if (scoped) return scoped;
+      }
+    }
+    if (typeof document.querySelectorAll === "function") {
+      const roots = document.querySelectorAll(".plan-app[data-gb-app=\"plan\"], #plan-app[data-gb-app=\"plan\"], [data-gb-app=\"plan\"]");
+      if (roots && roots.length) return roots[roots.length - 1];
+    }
+    return null;
+  }
+  function instanceKey(node) {
+    if (!node) return "";
+    const host = node.closest && node.closest(".window-element, .window-element-glass, .window");
+    if (host && host.id) return String(host.id).replace(/^window-/, "");
+    if (window.GBAppLifecycle && typeof window.GBAppLifecycle.instanceId === "function") {
+      const id = window.GBAppLifecycle.instanceId(node);
+      if (id) return id;
+    }
+    return node.id || "";
+  }
+  const root = findRoot();
+  const existing = root && runtime.roots && typeof runtime.roots.get === "function" ? runtime.roots.get(root) : null;
+  if (existing && existing._modules && existing._modules.state) {
+    window.__gbPlan = existing;
+    return;
+  }
+  const key = instanceKey(root);
+  if (root && runtime.instances) {
+    runtime.instances.slice().forEach(function (inst) {
+      if (inst !== existing && (inst.root === root || (key && inst.key === key))) inst.dispose();
+    });
+  }
+  const app = {};
+  window.__gbPlan = app;
+  app.root = root;
+  app.key = key;
+  app._modules = app._modules || {};
+  app._cleanup = app._cleanup || [];
+  app._unsubscribers = app._unsubscribers || [];
+  if (root && runtime.roots && typeof runtime.roots.set === "function") runtime.roots.set(root, app);
+  if (runtime.instances.indexOf(app) === -1) runtime.instances.push(app);
+  app.dispose = function () {
+    if (app._disposed) return;
+    app._disposed = true;
+    app._unsubscribers.forEach(function (fn) { try { fn(); } catch (_) { /* teardown is best effort */ } });
+    app._unsubscribers = [];
+    app._cleanup.forEach(function (fn) { try { fn(); } catch (_) { /* teardown is best effort */ } });
+    app._cleanup = [];
+    const index = runtime.instances.indexOf(app);
+    if (index >= 0) runtime.instances.splice(index, 1);
+    if (root && runtime.roots && typeof runtime.roots.delete === "function") {
+      try { runtime.roots.delete(root); } catch (_) { /* already gone */ }
+    }
+    if (window.GBAppLifecycle && typeof window.GBAppLifecycle.offDispose === "function" && key) {
+      try { window.GBAppLifecycle.offDispose(key, app._disposeHook); } catch (_) { /* already gone */ }
+    }
+  };
+  if (window.GBAppLifecycle && typeof window.GBAppLifecycle.onDispose === "function" && key) {
+    app._disposeHook = function () { app.dispose(); };
+    window.GBAppLifecycle.onDispose(key, app._disposeHook);
+  }
   // #3362 — the browser cache used to be one global key, so a second user or
   // tenant on the same browser opened the previous plan. Scope it by the
   // signed-in user and the workspace/bot the page was served for.
@@ -61,8 +135,15 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("plan");
     { id: "urgent", label: "Urgente", color: "#ef4444" }
   ];
 
-  function $(s, r) { return (r || document).querySelector(s); }
-  function $$(s, r) { return Array.from((r || document).querySelectorAll(s)); }
+  const scope = root || document;
+  function $(s, r) {
+    const node = r || scope;
+    return node && typeof node.querySelector === "function" ? node.querySelector(s) : null;
+  }
+  function $$(s, r) {
+    const node = r || scope;
+    return node && typeof node.querySelectorAll === "function" ? Array.from(node.querySelectorAll(s)) : [];
+  }
   function el(tag, attrs, children) {
     const n = document.createElement(tag);
     if (attrs) for (const k in attrs) {
@@ -133,6 +214,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("plan");
   const Store = {
     data: blankPlan(),
     loadState: "loading",
+    serverState: "idle",
     firstUse: false,
     listeners: [],
     load: function () {
@@ -203,8 +285,15 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("plan");
       this.firstUse = true;
       this.notify();
     },
-    subscribe: function (fn) { this.listeners.push(fn); return function () { this.listeners = this.listeners.filter(function (l) { return l !== fn; }); }.bind(this); },
-    notify: function () { this.listeners.forEach(function (l) { l(this.data); }.bind(this)); this.save(); },
+    subscribe: function (fn) {
+      if (this.listeners.indexOf(fn) === -1) this.listeners.push(fn);
+      const self = this;
+      return function () { self.listeners = self.listeners.filter(function (l) { return l !== fn; }); };
+    },
+    notify: function () {
+      this.listeners.slice().forEach(function (l) { l(this.data); }.bind(this));
+      this.save();
+    },
     addTask: function (task) { this.data.tasks.push(task); this.notify(); },
     updateTask: function (id, patch) {
       const t = this.data.tasks.find(function (t) { return t.id === id; });
@@ -218,5 +307,6 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("plan");
 
   const View = { current: "kanban" };
 
+  app._modules.state = true;
   Object.assign(app, { APP, DEFAULT_PLAN_ID, isServerPlanId, authToken, authHeaders, STATUSES, PRIORITIES, $, $$, el, uid, today, addDays, fmtDate, daysBetween, timelineBounds, clamp, Store, View });
-})(window.__gbPlan = window.__gbPlan || {});
+})();

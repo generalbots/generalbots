@@ -3,9 +3,12 @@
 // is only a preview until the user applies it; affected dependencies are named
 // before anything is written and the timeline keeps its horizontal position.
 (function (app) {
+  "use strict";
+  if (app._modules && app._modules.selection) return;
+  var $ = app.$;
+  var $$ = app.$$;
   var state = { selectedId: null, preview: null, scrollLeft: 0 };
   var BAR_ID = "plan-move-preview-bar";
-
   function t(key, fallback, params) {
     return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
   }
@@ -90,14 +93,14 @@
 
   function paint() {
     var selected = state.selectedId;
-    document.querySelectorAll("#plan-content .plan-card").forEach(function (card) {
+    $$("#plan-content .plan-card").forEach(function (card) {
       card.classList.toggle("is-selected", card.dataset.id === selected);
       card.setAttribute("aria-selected", card.dataset.id === selected ? "true" : "false");
     });
-    document.querySelectorAll("#plan-content .plan-gantt-bar, #plan-content .plan-list-table tr[data-id]").forEach(function (node) {
+    $$("#plan-content .plan-gantt-bar, #plan-content .plan-list-table tr[data-id]").forEach(function (node) {
       node.classList.toggle("is-selected", node.dataset.id === selected);
     });
-    document.querySelectorAll("#plan-content [data-gb-task-id]").forEach(function (node) {
+    $$("#plan-content [data-gb-task-id]").forEach(function (node) {
       node.classList.toggle("is-selected", node.getAttribute("data-gb-task-id") === selected);
     });
   }
@@ -123,15 +126,15 @@
   }
 
   function hideBar() {
-    var bar = document.getElementById(BAR_ID);
+    var bar = $("#" + BAR_ID);
     if (bar && bar.parentNode) bar.parentNode.removeChild(bar);
     state.preview = null;
   }
 
   function ensureBar() {
-    var host = document.getElementById("plan-content");
+    var host = $("#plan-content");
     if (!host) return null;
-    var bar = document.getElementById(BAR_ID);
+    var bar = $("#" + BAR_ID);
     if (bar) return bar;
     bar = document.createElement("section");
     bar.id = BAR_ID;
@@ -214,7 +217,7 @@
       return;
     }
     state.applying = true;
-    var bar = document.getElementById(BAR_ID);
+    var bar = $("#" + BAR_ID);
     var status = bar && bar.querySelector(".plan-move-status");
     if (status) status.textContent = t("plan-saving", "Saving…");
     var applyButton = bar && bar.querySelector("[data-plan-apply]");
@@ -229,7 +232,7 @@
     app.syncTaskToBackend(Object.assign({ id: pending.id }, merged), "update", {
       onSuccess: function () {
         state.applying = false;
-        var modal = document.getElementById("plan-modal-container");
+        var modal = $("#plan-modal-container");
         if (modal) {
           modal.innerHTML = "";
           if (modal.removeAttribute) modal.removeAttribute("data-task-id");
@@ -243,7 +246,7 @@
         // the preview bar open so the user can retry or cancel.
         app.Store.updateTask(pending.id, pending.before);
         preview(pending.id, pending.patch);
-        var current = document.getElementById(BAR_ID);
+        var current = $("#" + BAR_ID);
         var region = current && current.querySelector(".plan-move-status");
         if (region) region.textContent = t("plan-move-rejected",
           "The server rejected the move. The previous placement was restored; retry or cancel.");
@@ -252,7 +255,7 @@
   }
 
   function focusSelected() {
-    var node = document.querySelector('#plan-content .plan-card.is-selected, #plan-content .plan-gantt-bar.is-selected, #plan-content tr.is-selected');
+    var node = $('#plan-content .plan-card.is-selected, #plan-content .plan-gantt-bar.is-selected, #plan-content tr.is-selected');
     if (node && typeof node.focus === "function") node.focus({ preventScroll: true });
   }
 
@@ -279,12 +282,12 @@
   }
 
   function scrollSnapshot() {
-    var scroll = document.querySelector("#plan-content .plan-gantt-scroll");
+    var scroll = $("#plan-content .plan-gantt-scroll");
     if (scroll) state.scrollLeft = scroll.scrollLeft || 0;
   }
 
   function restoreScroll() {
-    var scroll = document.querySelector("#plan-content .plan-gantt-scroll");
+    var scroll = $("#plan-content .plan-gantt-scroll");
     if (scroll && state.scrollLeft) scroll.scrollLeft = state.scrollLeft;
   }
 
@@ -316,7 +319,7 @@
   function interceptSave(event) {
     var button = event.target.closest && event.target.closest("#plan-save");
     if (!button) return;
-    var modal = document.getElementById("plan-modal-container");
+    var modal = $("#plan-modal-container");
     if (!modal) return;
     var task = editorTask(modal);
     if (!task) return;
@@ -395,8 +398,8 @@
   }
 
   function ensureToolbarButton() {
-    if (document.getElementById("planMoveChatBtn")) return;
-    var bar = document.querySelector(".plan-toolbar-center");
+    if ($("#planMoveChatBtn")) return;
+    var bar = $(".plan-toolbar-center");
     if (!bar) return;
     var button = document.createElement("button");
     button.type = "button";
@@ -412,29 +415,36 @@
   }
 
   var Observer = window.MutationObserver || window.WebKitMutationObserver;
+  var observer = null;
   if (Observer) {
-    new Observer(function () {
+    observer = new Observer(function () {
+      if (app._disposed) return;
       ensureToolbarButton();
       paint();
       restoreScroll();
-    }).observe(document.body || document.documentElement, { childList: true, subtree: true });
+    });
+    observer.observe(app.root || document.body || document.documentElement, { childList: true, subtree: true });
+    app._cleanup.push(function () { if (typeof observer.disconnect === "function") observer.disconnect(); });
   }
-  document.addEventListener("click", onContentClick, true);
-  document.addEventListener("click", interceptSave, true);
-  document.addEventListener("drop", onDrop, true);
-  document.addEventListener("keydown", onKey);
-  document.addEventListener("scroll", scrollSnapshot, true);
-  window.addEventListener("DOMContentLoaded", function () {
-    ensureToolbarButton();
-    paint();
+  // Scoped target replaces document.addEventListener("scroll", scrollSnapshot, true)
+  var eventTarget = app.root && typeof app.root.addEventListener === "function" ? app.root : document;
+  var listeners = [
+    ["click", onContentClick, true], ["click", interceptSave, true],
+    ["drop", onDrop, true], ["keydown", onKey, false], ["scroll", scrollSnapshot, true]
+  ];
+  listeners.forEach(function (entry) { eventTarget.addEventListener(entry[0], entry[1], entry[2]); });
+  function onDomReady() { ensureToolbarButton(); paint(); }
+  if (document.readyState === "loading" || !document.currentScript) {
+    window.addEventListener("DOMContentLoaded", onDomReady);
+    app._cleanup.push(function () { window.removeEventListener("DOMContentLoaded", onDomReady); });
+  }
+  app._cleanup.push(function () {
+    listeners.forEach(function (entry) { eventTarget.removeEventListener(entry[0], entry[1], entry[2]); });
   });
-
+  app._modules.selection = true;
   Object.assign(app, {
-    selectTask: select,
-    selectedTask: function () { return state.selectedId; },
-    renameTaskIdentity: renameTaskIdentity,
-    previewMove: preview,
-    openMoveChat: openMoveChat,
+    selectTask: select, selectedTask: function () { return state.selectedId; },
+    renameTaskIdentity: renameTaskIdentity, previewMove: preview, openMoveChat: openMoveChat, ensureMoveToolbar: ensureToolbarButton,
   });
   window.PlanMove = { select: select, preview: preview, apply: applyPreview };
 })(window.__gbPlan = window.__gbPlan || {});

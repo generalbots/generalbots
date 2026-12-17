@@ -2213,5 +2213,8 @@ plan-empty-unreadable-body = Impossibile leggere il piano salvato su questo disp
 plan-empty-retry = Riprova
 plan-empty-reset = Inizia un nuovo piano
 plan-empty-reset-confirm = Iniziare un nuovo piano? Il piano salvato su questo dispositivo verrà sostituito.
+plan-empty-saved-body = Questo piano salvato non contiene attività. Aggiungi un'attività o carica attività di esempio.
+plan-server-unavailable = Impossibile raggiungere il server. Il piano resta salvato su questo dispositivo.
+plan-server-retry = Riprova connessione
 
 learn-app-unavailable = Non disponibile

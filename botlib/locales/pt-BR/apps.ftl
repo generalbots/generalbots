@@ -2211,5 +2211,8 @@ plan-empty-unreadable-body = Não foi possível ler o plano salvo neste disposit
 plan-empty-retry = Tentar novamente
 plan-empty-reset = Começar um novo plano
 plan-empty-reset-confirm = Começar um novo plano? O plano salvo neste dispositivo será substituído.
+plan-empty-saved-body = Este plano salvo não tem tarefas. Adicione uma tarefa ou carregue tarefas de exemplo.
+plan-server-unavailable = Não foi possível conectar ao servidor. Seu plano fica salvo neste dispositivo.
+plan-server-retry = Tentar conexão novamente
 
 learn-app-unavailable = Indisponível

@@ -2210,5 +2210,8 @@ plan-empty-unreadable-body = このデバイスに保存されたプランを読
 plan-empty-retry = 再試行
 plan-empty-reset = 新しいプランを開始
 plan-empty-reset-confirm = 新しいプランを開始しますか？このデバイスに保存されたプランは置き換えられます。
+plan-empty-saved-body = この保存済みプランにはタスクがありません。タスクを追加するか、サンプルタスクを読み込んでください。
+plan-server-unavailable = サーバーに接続できません。プランはこのデバイスに保存されています。
+plan-server-retry = 接続を再試行
 
 learn-app-unavailable = 利用できません

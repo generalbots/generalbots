@@ -172,3 +172,18 @@ xrm-record-created = { $entity } 생성됨
 xrm-stage-move-failed = 단계 변경이 저장되지 않았습니다. 접근 권한을 확인하고 다시 시도하세요.
 xrm-stage-request-failed = 요청이 서버에 도달하지 못했습니다. 연결을 확인하고 다시 시도하세요.
 xrm-delete-confirm = 이 { $entity }을(를) 삭제할까요? 작업은 감사 로그에 기록됩니다.
+
+# #4448 — compact record details and activity form
+xrm-record-details = 레코드 세부 정보
+xrm-activity-type = 활동 유형
+xrm-activity-timeline = 활동 타임라인
+xrm-activity-empty = 아직 기록된 활동이 없습니다
+xrm-activity-placeholder = 무슨 일이 있었나요?
+xrm-activity-log = 기록
+xrm-activity-failed = 활동 실패 ({ $status })
+xrm-deals-and-contacts = 거래 및 연락처
+xrm-no-deals-linked = 아직 연결된 거래가 없습니다
+xrm-nothing-linked-account = 이 계정에 아직 연결된 항목이 없습니다
+xrm-field-revenue = 매출
+xrm-lost-reason-placeholder = 손실 사유(단계가 실패로 표시될 때 사용)
+xrm-save-reason = 사유 저장

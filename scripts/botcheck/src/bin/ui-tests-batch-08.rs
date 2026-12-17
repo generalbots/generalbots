@@ -15,7 +15,7 @@ mod ui_tests_batch_08;
 use std::process::ExitCode;
 use ui_tests_batch_08::{
     command_catalog, drive_page, linkifier, mobile_audit, pane_container, theme_state,
-    toolbar_registry, vibe_markdown,
+    toolbar_registry, vibe_markdown, xrm_mobile_4448,
 };
 
 fn checks() -> Vec<(&'static str, fn() -> Result<(), String>)> {
@@ -49,6 +49,10 @@ fn checks() -> Vec<(&'static str, fn() -> Result<(), String>)> {
             "issue_3753_mobile_command_audit",
             mobile_audit::check as fn() -> Result<(), String>,
         ),
+        (
+            "issue_4448_xrm_mobile",
+            xrm_mobile_4448::check as fn() -> Result<(), String>,
+        ),
     ]
 }
 
@@ -74,7 +78,7 @@ fn main() -> ExitCode {
 mod tests {
     use super::ui_tests_batch_08::{
         command_catalog, drive_page, linkifier, mobile_audit, pane_container, theme_state,
-        toolbar_registry, vibe_markdown,
+        toolbar_registry, vibe_markdown, xrm_mobile_4448,
     };
 
     #[test]
@@ -115,5 +119,10 @@ mod tests {
     #[test]
     fn issue_3753_mobile_command_audit() -> Result<(), String> {
         mobile_audit::check()
+    }
+
+    #[test]
+    fn issue_4448_xrm_mobile() -> Result<(), String> {
+        xrm_mobile_4448::check()
     }
 }

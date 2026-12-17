@@ -16,3 +16,4 @@ pub mod theme_core;
 pub mod theme_state;
 pub mod toolbar_registry;
 pub mod vibe_markdown;
+pub mod xrm_mobile_4448;

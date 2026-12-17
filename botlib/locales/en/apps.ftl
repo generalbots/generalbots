@@ -2213,5 +2213,8 @@ plan-empty-unreadable-body = The saved plan on this device couldn't be read. Not
 plan-empty-retry = Try again
 plan-empty-reset = Start a new plan
 plan-empty-reset-confirm = Start a new plan? The saved plan on this device will be replaced.
+plan-empty-saved-body = This saved plan has no tasks. Add a task or load sample work.
+plan-server-unavailable = Can't reach the server. Your plan is kept on this device.
+plan-server-retry = Retry connection
 
 learn-app-unavailable = Unavailable

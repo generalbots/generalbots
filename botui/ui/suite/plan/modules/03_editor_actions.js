@@ -137,78 +137,6 @@
     if (window.GBAuthGuard) GBAuthGuard.injectLoginButton($("#gb-auth-button"));
   }
 
-  let planCreation = null;
-  async function createServerPlan() {
-    try {
-      const res = await fetch("/api/plan", {
-        method: "POST",
-        headers: authHeaders(),
-        body: JSON.stringify({ title: Store.data.title || "Meu Plano" })
-      });
-      if (!res.ok) {
-        Store.serverState = "unavailable";
-        return null;
-      }
-      const data = await res.json();
-      if (!data || !data.ok || !data.plan || !data.plan.id) {
-        Store.serverState = "unavailable";
-        return null;
-      }
-      Store.data.id = data.plan.id;
-      Store.serverState = "ready";
-      Store.notify();
-      return data.plan.id;
-    } catch (e) {
-      Store.serverState = "unavailable";
-      console.error("plan create failed", e);
-      return null;
-    }
-  }
-
-  function ensureServerPlan() {
-    if (isServerPlanId(Store.data.id)) {
-      Store.serverState = "ready";
-      return Promise.resolve(Store.data.id);
-    }
-    if (!planCreation) {
-      Store.serverState = "checking";
-      if (typeof app.renderServerState === "function") app.renderServerState();
-      planCreation = createServerPlan().then(function (id) {
-        planCreation = null;
-        if (typeof app.renderServerState === "function") app.renderServerState();
-        return id;
-      });
-    }
-    return planCreation;
-  }
-
-  function retryServerConnection() {
-    if (Store.loadState !== "ready") return Promise.resolve(null);
-    Store.serverState = "checking";
-    if (typeof app.renderServerState === "function") app.renderServerState();
-    if (isServerPlanId(Store.data.id)) {
-      return fetch("/api/plan/" + encodeURIComponent(Store.data.id), { headers: authHeaders() })
-        .then(function (res) {
-          if (!res || !res.ok) throw new Error("plan-unavailable");
-          Store.serverState = "ready";
-          if (typeof app.renderServerState === "function") app.renderServerState();
-          if (typeof app.handleServerPlanReady === "function") app.handleServerPlanReady(Store.data.id);
-          return Store.data.id;
-        })
-        .catch(function () {
-          Store.serverState = "unavailable";
-          if (typeof app.renderServerState === "function") app.renderServerState();
-          return null;
-        });
-    }
-    return ensureServerPlan().then(function (id) {
-      Store.serverState = id ? "ready" : "unavailable";
-      if (id && typeof app.handleServerPlanReady === "function") app.handleServerPlanReady(id);
-      if (typeof app.renderServerState === "function") app.renderServerState();
-      return id;
-    });
-  }
-
   const PLAN_SYNC_TIMEOUT_MS = 15000;
 
   function markAllSaved() {
@@ -344,7 +272,10 @@
   function syncTaskToBackend(task, mode, options) {
     const opts = options || {};
     if (!isServerPlanId(Store.data.id)) {
-      return ensureServerPlan().then(function (id) {
+      const creation = typeof app.ensureServerPlan === "function"
+        ? app.ensureServerPlan()
+        : Promise.resolve(null);
+      return creation.then(function (id) {
         if (!id) {
           markSyncFailed(0);
           if (typeof opts.onError === "function") opts.onError(0);
@@ -486,8 +417,6 @@
     initViewTabs,
     initCollab,
     initAuth,
-    ensureServerPlan,
-    retryServerConnection,
     syncTaskToBackend,
     taskPayload,
     postPlanTask,

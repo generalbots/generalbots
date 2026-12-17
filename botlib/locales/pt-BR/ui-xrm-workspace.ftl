@@ -178,3 +178,18 @@ xrm-record-created = { $entity } criado
 xrm-stage-move-failed = A mudança de estágio não foi salva. Verifique seu acesso e tente novamente.
 xrm-stage-request-failed = A solicitação não chegou ao servidor. Verifique sua conexão e tente novamente.
 xrm-delete-confirm = Excluir este { $entity }? A ação é registrada na trilha de auditoria.
+
+# #4448 — compact record details and activity form
+xrm-record-details = Detalhes do registro
+xrm-activity-type = Tipo de atividade
+xrm-activity-timeline = Linha do tempo de atividades
+xrm-activity-empty = Nenhuma atividade registrada ainda
+xrm-activity-placeholder = O que aconteceu?
+xrm-activity-log = Registrar
+xrm-activity-failed = Falha na atividade ({ $status })
+xrm-deals-and-contacts = Negócios e contatos
+xrm-no-deals-linked = Nenhum negócio vinculado ainda
+xrm-nothing-linked-account = Nada vinculado a esta conta ainda
+xrm-field-revenue = Receita
+xrm-lost-reason-placeholder = Motivo da perda (usado quando a etapa é perdida)
+xrm-save-reason = Salvar motivo

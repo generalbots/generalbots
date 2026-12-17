@@ -172,3 +172,18 @@ xrm-record-created = 已创建 { $entity }
 xrm-stage-move-failed = 阶段更改未保存。请检查您的访问权限后重试。
 xrm-stage-request-failed = 请求未到达服务器。请检查您的连接后重试。
 xrm-delete-confirm = 删除此 { $entity }？该操作将记录在审计日志中。
+
+# #4448 — compact record details and activity form
+xrm-record-details = 记录详情
+xrm-activity-type = 活动类型
+xrm-activity-timeline = 活动时间线
+xrm-activity-empty = 尚无活动记录
+xrm-activity-placeholder = 发生了什么？
+xrm-activity-log = 记录
+xrm-activity-failed = 活动失败（{ $status }）
+xrm-deals-and-contacts = 交易与联系人
+xrm-no-deals-linked = 尚无关联交易
+xrm-nothing-linked-account = 尚无关联到此客户的内容
+xrm-field-revenue = 收入
+xrm-lost-reason-placeholder = 丢失原因（阶段标记为丢失时使用）
+xrm-save-reason = 保存原因

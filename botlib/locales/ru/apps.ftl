@@ -2213,5 +2213,8 @@ plan-empty-unreadable-body = Не удалось прочитать сохран
 plan-empty-retry = Повторить
 plan-empty-reset = Начать новый план
 plan-empty-reset-confirm = Начать новый план? Сохранённый на этом устройстве план будет заменён.
+plan-empty-saved-body = В сохранённом плане пока нет задач. Добавьте задачу или загрузите примеры задач.
+plan-server-unavailable = Не удалось подключиться к серверу. Ваш план сохранён на этом устройстве.
+plan-server-retry = Повторить подключение
 
 learn-app-unavailable = Недоступно

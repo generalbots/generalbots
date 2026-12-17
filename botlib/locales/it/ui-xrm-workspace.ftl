@@ -178,3 +178,18 @@ xrm-record-created = { $entity } creato
 xrm-stage-move-failed = La modifica di fase non è stata salvata. Controlla i permessi e riprova.
 xrm-stage-request-failed = La richiesta non ha raggiunto il server. Controlla la connessione e riprova.
 xrm-delete-confirm = Eliminare questo { $entity }? L’azione viene registrata nel registro di controllo.
+
+# #4448 — compact record details and activity form
+xrm-record-details = Dettagli del record
+xrm-activity-type = Tipo di attività
+xrm-activity-timeline = Cronologia attività
+xrm-activity-empty = Nessuna attività registrata
+xrm-activity-placeholder = Cosa è successo?
+xrm-activity-log = Registra
+xrm-activity-failed = Attività non riuscita ({ $status })
+xrm-deals-and-contacts = Affari e contatti
+xrm-no-deals-linked = Nessun affare collegato
+xrm-nothing-linked-account = Ancora nulla collegato a questo account
+xrm-field-revenue = Ricavi
+xrm-lost-reason-placeholder = Motivo della perdita (usato quando la fase è persa)
+xrm-save-reason = Salva motivo

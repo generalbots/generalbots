@@ -1,6 +1,7 @@
 
 (function (app) {
   "use strict";
+  if (app._modules && app._modules.render) return;
   const { STATUSES, PRIORITIES, $, el, today, addDays, fmtDate, daysBetween, timelineBounds, clamp, Store } = app;
 
   const promptNewTask = (...args) => app.promptNewTask(...args);
@@ -118,13 +119,13 @@
   }
 
   function clearGanttFailure() {
-    const status = document.getElementById("plan-gantt-status");
+    const status = $("#plan-gantt-status");
     if (status && status.parentNode) status.parentNode.removeChild(status);
   }
 
   function showGanttFailure(root) {
     if (!root.parentNode) return;
-    let status = document.getElementById("plan-gantt-status");
+    let status = $("#plan-gantt-status");
     if (!status) {
       status = el("section", {
         class: "plan-gantt-status",
@@ -313,5 +314,6 @@
     root.appendChild(table);
   }
 
+  app._modules.render = true;
   Object.assign(app, { renderKanban, renderKanbanCard, renderGantt, renderList });
 })(window.__gbPlan);

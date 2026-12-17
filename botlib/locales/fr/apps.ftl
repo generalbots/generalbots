@@ -2210,5 +2210,8 @@ plan-empty-unreadable-body = Le plan enregistré sur cet appareil n'a pas pu êt
 plan-empty-retry = Réessayer
 plan-empty-reset = Commencer un nouveau plan
 plan-empty-reset-confirm = Commencer un nouveau plan ? Le plan enregistré sur cet appareil sera remplacé.
+plan-empty-saved-body = Ce plan enregistré ne contient aucune tâche. Ajoutez une tâche ou chargez des tâches d'exemple.
+plan-server-unavailable = Impossible de joindre le serveur. Votre plan reste enregistré sur cet appareil.
+plan-server-retry = Réessayer la connexion
 
 learn-app-unavailable = Indisponible
