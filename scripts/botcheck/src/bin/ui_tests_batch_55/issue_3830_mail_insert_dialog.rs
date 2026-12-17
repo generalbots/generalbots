@@ -212,7 +212,7 @@ fn shipped_panel_handlers_delegate_and_pages_load_modules_in_order() {
     assert!(world.open("link"));
     assert_eq!(world.layer_count(), 1);
 
-    for file in ["mail.html", "partials/03_content.html"] {
+    for file in ["mail/mail.html", "mail/partials/03_content.html"] {
         let text = suite(file);
         let panels_at = text.find("modules/02_panels_compose.js");
         let form_at = text.find("modules/02f_insert_dialog_form.js");

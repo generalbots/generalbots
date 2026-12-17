@@ -154,7 +154,7 @@ fn table_static_design_presets_and_picker_contract() {
     ] {
         require_text(&dialogs, needle, "style picker contract");
     }
-    let html = suite("docs.html");
+    let html = suite("docs/docs.html");
     let ui = find_index(&html, "35_tables_ui.js", "tables ui script");
     let place = find_index(&html, "35c_tables_toolbar_placement.js", "placement script");
     let dialog = find_index(&html, "35b_tables_dialogs.js", "dialogs script");
