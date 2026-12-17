@@ -118,7 +118,7 @@
         }
         var detail = typeof namespace.bankingStatusDetail === "function"
             ? namespace.bankingStatusDetail(row) : "";
-        return '<span class="integrations-cell-subtext" data-banking-consent data-banking-state="' +
+        return '<span class="integrations-cell-subtext" data-banking-consent role="status" aria-live="polite" data-banking-state="' +
             namespace.escapeHtml(status) + '" data-banking-sync-outcome="' +
             namespace.escapeHtml(outcomeKey) + '">' +
             namespace.escapeHtml(parts.join(" · ") + outcomeLabel) +

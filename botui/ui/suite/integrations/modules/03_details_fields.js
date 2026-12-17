@@ -242,8 +242,28 @@
             '<div><dt>' + namespace.escapeHtml(t("integrations-banking-location", "Supported location")) + '</dt><dd>' + namespace.escapeHtml(regions || unspecified) + '</dd></div>' +
             '<div><dt>' + namespace.escapeHtml(t("integrations-banking-account-types", "Account types")) + '</dt><dd>' + namespace.escapeHtml(accountTypes || unspecified) + '</dd></div>' +
             '<div><dt>' + namespace.escapeHtml(t("integrations-banking-permissions", "Read permissions")) + '</dt><dd>' + namespace.escapeHtml(permissions) + '</dd></div>' +
-            '</dl><p class="integrations-readonly-note">' +
+            '</dl>' + renderBankingEligibility(provider, profile) +
+            '<p class="integrations-readonly-note">' +
             namespace.escapeHtml(t("integrations-banking-safety-note", "Opening details or changing filters never starts consent, import, payment or transfer.")) + '</p></section>';
+    }
+
+    function renderBankingEligibility(provider, profile) {
+        var providerId = namespace.text(provider && provider.id, "").toLowerCase();
+        var items = [];
+        if (providerId === "plaid") {
+            items.push(t("integrations-banking-plaid-coverage", "Plaid supports selected US and Canadian institutions; eligibility is verified per institution, account and Transactions product."));
+            items.push(t("integrations-banking-account-separate", "Institution, account identity and currency are kept separate for every selected account."));
+            items.push(t("integrations-banking-checklist-title", "Before import"));
+            items.push(t("integrations-banking-missing-transactions-product", "The Transactions product is not enabled for this institution."));
+            items.push(t("integrations-banking-missing-permission", "The grant is missing account, balance or transaction read permission. Reauthorize and allow those read scopes."));
+            items.push(t("integrations-banking-unsupported-account", "This account type is not supported for read-only transaction import."));
+            items.push(t("integrations-banking-selected-accounts", "Selected accounts: { $accounts }", { accounts: permissions }));
+        } else if (Array.isArray(profile && profile.regions) && profile.regions.indexOf("US") !== -1) {
+            items.push(t("integrations-banking-account-separate", "Institution, account identity and currency are kept separate for every selected account."));
+        }
+        if (!items.length) return "";
+        return '<div class="integrations-readonly-note" data-banking-eligibility role="status" aria-live="polite">' +
+            items.map(function (item) { return '<p>' + namespace.escapeHtml(item) + '</p>'; }).join("") + '</div>';
     }
 
     function providerMark(provider) {
