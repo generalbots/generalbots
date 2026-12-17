@@ -29,7 +29,7 @@ pub fn status_is_eligible(status: &str) -> bool {
         && !matches!(
             normalized.as_str(),
             "pending" | "void" | "voided" | "reversed" | "cancelled" | "canceled"
-                | "failed" | "scheduled" | "draft"
+                | "failed" | "scheduled" | "draft" | "reconciled" | "removed"
         )
 }
 
@@ -40,7 +40,14 @@ pub fn compatible_direction(left: Decimal, right: Decimal) -> bool {
 }
 
 fn local_midnight(date: NaiveDate, timezone: &str) -> Result<DateTime<Utc>, String> {
-    let tz = timezone.trim().parse::<chrono_tz::Tz>().unwrap_or(chrono_tz::UTC);
+    let trimmed = timezone.trim();
+    let tz = if trimmed.is_empty() {
+        chrono_tz::UTC
+    } else {
+        trimmed
+            .parse::<chrono_tz::Tz>()
+            .map_err(|_| "invalid_reporting_timezone".to_string())?
+    };
     let naive = date
         .and_hms_opt(0, 0, 0)
         .ok_or_else(|| "invalid_booking_boundary".to_string())?;
@@ -81,6 +88,11 @@ pub fn validate_match_pair(
     if bank.branch_id != platform.branch_id {
         return Err("wrong_scope");
     }
+    if !bank.side.eq_ignore_ascii_case("bank")
+        || !platform.side.eq_ignore_ascii_case("platform")
+    {
+        return Err("wrong_side");
+    }
     if bank.currency.trim().is_empty()
         || !bank.currency.eq_ignore_ascii_case(platform.currency.trim())
     {
@@ -92,12 +104,26 @@ pub fn validate_match_pair(
     if !compatible_direction(bank.amount, platform.amount) {
         return Err("incompatible_direction");
     }
+    if let (Some(left), Some(right)) = (&bank.external_reference, &platform.external_reference) {
+        let left = left.trim();
+        let right = right.trim();
+        if !left.is_empty() && !right.is_empty() && !left.eq_ignore_ascii_case(right) {
+            return Err("reference_mismatch");
+        }
+    }
+    if let (Some(left), Some(right)) = (&bank.counterparty, &platform.counterparty) {
+        let left = left.trim();
+        let right = right.trim();
+        if !left.is_empty() && !right.is_empty() && !left.eq_ignore_ascii_case(right) {
+            return Err("counterparty_mismatch");
+        }
+    }
     let delta = (bank.amount - platform.amount).abs();
     if tolerance < Decimal::ZERO || delta > tolerance {
         return Err("amount_mismatch");
     }
     let gap = (bank.booked_at - platform.booked_at).abs();
-    if gap > window {
+    if window < Duration::zero() || gap > window {
         return Err("outside_booking_window");
     }
     Ok(())
@@ -126,8 +152,12 @@ pub fn summarize_verified(
 ) -> VerifiedSummary {
     let by_id: HashMap<Uuid, &EligibleEntry> =
         eligible.iter().map(|row| (row.id, row)).collect();
+    let eligible_rows: Vec<&EligibleEntry> = eligible
+        .iter()
+        .filter(|row| status_is_eligible(&row.status))
+        .collect();
     let mut summary = VerifiedSummary {
-        eligible: eligible.len() as i64,
+        eligible: eligible_rows.len() as i64,
         ..VerifiedSummary::default()
     };
     let mut covered: HashSet<Uuid> = HashSet::new();
@@ -148,19 +178,26 @@ pub fn summarize_verified(
         summary.confirmed_amount += bank.amount.abs();
         summary.matched_ids.push((*bank_id, *platform_id));
     }
+    let mut suggested_rows: HashSet<Uuid> = HashSet::new();
     for (bank_id, platform_id) in suggested {
         let (bank, platform) = match (by_id.get(bank_id), by_id.get(platform_id)) {
             (Some(bank), Some(platform)) => (*bank, *platform),
             _ => continue,
         };
-        if covered.contains(bank_id) || covered.contains(platform_id) {
+        if covered.contains(bank_id)
+            || covered.contains(platform_id)
+            || suggested_rows.contains(bank_id)
+            || suggested_rows.contains(platform_id)
+        {
             continue;
         }
         if validate_match_pair(bank, platform, tolerance, window).is_ok() {
+            suggested_rows.insert(*bank_id);
+            suggested_rows.insert(*platform_id);
             summary.suggested_amount += bank.amount.abs();
         }
     }
-    for row in eligible {
+    for row in &eligible_rows {
         if covered.contains(&row.id) {
             continue;
         }
@@ -189,27 +226,49 @@ pub fn suggest_matches(
     let covered: HashSet<Uuid> = confirmed.iter().flat_map(|(a, b)| [*a, *b]).collect();
     let banks: Vec<&EligibleEntry> = eligible
         .iter()
-        .filter(|row| !covered.contains(&row.id) && row.side.eq_ignore_ascii_case("bank"))
+        .filter(|row| {
+            status_is_eligible(&row.status)
+                && !covered.contains(&row.id)
+                && row.side.eq_ignore_ascii_case("bank")
+        })
         .collect();
     let platforms: Vec<&EligibleEntry> = eligible
         .iter()
-        .filter(|row| !covered.contains(&row.id) && row.side.eq_ignore_ascii_case("platform"))
+        .filter(|row| {
+            status_is_eligible(&row.status)
+                && !covered.contains(&row.id)
+                && row.side.eq_ignore_ascii_case("platform")
+        })
         .collect();
-    let mut suggestions = Vec::new();
-    let mut used_platforms: HashSet<Uuid> = HashSet::new();
-    for bank in banks {
+    let mut candidate_lists: Vec<(&EligibleEntry, Vec<&EligibleEntry>)> = Vec::new();
+    let mut platform_candidate_counts: HashMap<Uuid, usize> = HashMap::new();
+    for bank in &banks {
         let candidates: Vec<&EligibleEntry> = platforms
             .iter()
             .copied()
-            .filter(|platform| {
-                !used_platforms.contains(&platform.id)
-                    && validate_match_pair(bank, platform, tolerance, window).is_ok()
-            })
+            .filter(|platform| validate_match_pair(bank, platform, tolerance, window).is_ok())
             .collect();
+        for candidate in &candidates {
+            *platform_candidate_counts.entry(candidate.id).or_insert(0) += 1;
+        }
+        candidate_lists.push((*bank, candidates));
+    }
+    let mut suggestions = Vec::new();
+    let mut used_platforms: HashSet<Uuid> = HashSet::new();
+    for (bank, candidates) in candidate_lists {
         if candidates.len() != 1 {
             continue;
         }
         let candidate = candidates[0];
+        if used_platforms.contains(&candidate.id)
+            || platform_candidate_counts
+                .get(&candidate.id)
+                .copied()
+                .unwrap_or(0)
+                != 1
+        {
+            continue;
+        }
         let bank_ref = bank.external_reference.as_deref().map(str::trim).unwrap_or("");
         let plat_ref = candidate.external_reference.as_deref().map(str::trim).unwrap_or("");
         let has_same_ref = !bank_ref.is_empty() && bank_ref.eq_ignore_ascii_case(plat_ref);

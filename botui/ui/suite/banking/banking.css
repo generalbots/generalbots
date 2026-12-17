@@ -137,6 +137,12 @@
 .banking-statement-form .banking-modal-body{flex:1 1 auto}
 .banking-form-status{margin:0;color:var(--id-muted);font-size:var(--id-text-xs);min-height:1.2em;overflow-wrap:anywhere}
 .banking-form-status[data-kind="error"]{color:var(--id-danger-text)}
+.banking-form-status[data-kind="warning"]{color:var(--id-warn-text)}
+.banking-form-status[data-kind="success"]{color:var(--id-success-text)}
+.banking-sync-detail{display:block;margin-top:2px;font-size:var(--text-2xs);font-weight:400;color:var(--id-muted);overflow-wrap:anywhere}
+.banking-sync-detail[data-kind="error"]{color:var(--id-danger-text)}
+#accounts-sync-status,#platforms-sync-status{padding:0 24px}
+#platforms-sync-status{padding-top:12px}
 .banking-form-row{display:flex;flex-direction:column;gap:5px;margin-bottom:12px;font-size:var(--text-2xs);color:var(--id-muted)}
 .banking-form-row input{background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius:var(--id-radius-sm);padding:9px 11px;color:var(--id-ink);font-size:var(--id-text-xs);outline:none}
 .banking-form-row input:focus{border-color:var(--id-accent);box-shadow:var(--id-focus)}
@@ -212,4 +218,7 @@
 .banking-orders-date{color:var(--id-muted)}
 .banking-chat-host{margin:0 24px 16px}
 .reconcile-item[data-matched="true"]{opacity:.7}
+.reconcile-item-ref,.reconcile-item-reason{font-size:var(--text-2xs);color:var(--id-muted);overflow-wrap:anywhere}
+.reconcile-item-reason{color:var(--id-warn-text)}
+.reconcile-compare-head button:focus-visible{outline:none;box-shadow:var(--id-focus)}
 @media (max-width:640px){.reconcile-compare{margin:12px}.reconcile-compare-head .btn-accent,.reconcile-compare-head .btn-secondary{flex:1 1 auto}.banking-chat-host{margin:0 12px 12px}.banking-platform-orders{margin:0 12px 12px}.banking-orders-item{grid-template-columns:1fr auto}}

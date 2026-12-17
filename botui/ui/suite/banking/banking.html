@@ -1,6 +1,6 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/css/entity-chat.css" />
-<link rel="stylesheet" href="/suite/banking/banking.css?v=5">
+<link rel="stylesheet" href="/suite/banking/banking.css?v=6">
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
 <div class="banking-container gb-app" data-gb-app="banking">
@@ -87,18 +87,20 @@
 
     <div id="accounts-view" class="banking-view">
         <div class="accounts-toolbar">
-            <button class="btn-primary" onclick="BankingApp.showAddAccount()">+ Add account</button>
-            <button class="btn-secondary" onclick="BankingApp.syncAllAccounts()">Sync all</button>
+            <button class="btn-primary" onclick="BankingApp.showAddAccount()" data-i18n="banking-add-account-action">+ Add account</button>
+            <button class="btn-secondary" onclick="BankingApp.syncAllAccounts()" data-i18n="banking-sync-all-action">Sync all</button>
         </div>
+        <p id="accounts-sync-status" class="banking-form-status" role="status" aria-live="polite"></p>
         <div class="banking-table-wrap" style="padding:24px">
             <table class="banking-table" data-gb-table data-i18n-aria-label="xrm-accounts">
-                <thead><tr><th>Bank</th><th>Agency</th><th>Account</th><th>Type</th><th data-unit="BRL">Balance</th><th>Last sync</th><th>Status</th><th>Actions</th></tr></thead>
+                <thead><tr><th data-i18n="banking-account-bank">Bank</th><th data-i18n="banking-account-agency">Agency</th><th data-i18n="banking-account-number">Account</th><th data-i18n="banking-account-type">Type</th><th data-unit="BRL" data-i18n="banking-account-balance">Balance</th><th data-i18n="banking-sync-column-last-verified">Last verified sync</th><th data-i18n="banking-sync-column-imported-rows">Imported rows</th><th data-i18n="banking-sync-column-state">Sync state</th><th data-i18n="banking-account-status">Status</th><th data-i18n="banking-statement-col-actions">Actions</th></tr></thead>
                 <tbody id="accounts-body"></tbody>
             </table>
         </div>
     </div>
 
     <div id="platforms-view" class="banking-view">
+        <p id="platforms-sync-status" class="banking-form-status" role="status" aria-live="polite"></p>
         <div class="platforms-grid" id="platforms-grid">
             <div class="loading-row"><div class="spinner"></div> Loading platforms...</div>
         </div>
@@ -258,14 +260,14 @@
             <label><span data-i18n="banking-account-number">Account number
                 </span><input type="text" id="accountNumber" data-i18n-placeholder="banking-account-number-placeholder">
             </label>
-            <label>Type
+            <label><span data-i18n="banking-account-type">Type</span>
                 <select id="accountType">
                     <option value="checking" data-i18n="banking-account-checking">Checking</option>
                     <option value="savings" data-i18n="banking-account-savings">Savings</option>
                     <option value="payment" data-i18n="billing-payment">Payment</option>
                 </select>
             </label>
-            <label>Balance (R$)
+            <label><span data-i18n="banking-account-balance">Balance (R$)</span>
                 <input type="number" id="accountBalance" step="0.01" min="0" value="0">
             </label>
             <label><span data-i18n="billing-currency">Currency
@@ -310,9 +312,9 @@
 
 <script src="/suite/js/data-table.js?v=1"></script>
 <script src="/suite/js/entity-chat.js"></script>
-<script src="/suite/banking/modules/01_core.js?v=4"></script>
-<script src="/suite/banking/modules/02_transactions_accounts.js?v=3"></script>
-<script src="/suite/banking/modules/03_platforms_reconcile.js?v=3"></script>
+<script src="/suite/banking/modules/01_core.js?v=5"></script>
+<script src="/suite/banking/modules/02_transactions_accounts.js?v=4"></script>
+<script src="/suite/banking/modules/03_platforms_reconcile.js?v=4"></script>
 <script src="/suite/banking/modules/04_pix_statements.js?v=4"></script>
-<script src="/suite/banking/modules/05_reports_settings_boot.js?v=4"></script>
-<script src="/suite/banking/modules/06_reconcile_compare.js?v=2"></script>
+<script src="/suite/banking/modules/05_reports_settings_boot.js?v=5"></script>
+<script src="/suite/banking/modules/06_reconcile_compare.js?v=3"></script>

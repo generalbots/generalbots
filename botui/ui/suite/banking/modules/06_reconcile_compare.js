@@ -31,27 +31,15 @@
     }
     function rowOf(id) { return (app.state.reconcilePairs || []).filter(function (row) { return String(row.id) === String(id); })[0] || null; }
     function platformOf(id) { return (app.state.platforms || []).filter(function (row) { return String(row.id) === String(id); })[0] || null; }
-    function pair() {
-        var bank = rowOf(app.state.selectedBank);
-        var plat = rowOf(app.state.selectedPlat);
-        return bank && plat ? { bank: bank, plat: plat } : null;
-    }
+    function pair() { var bank = rowOf(app.state.selectedBank); var plat = rowOf(app.state.selectedPlat); return bank && plat ? { bank: bank, plat: plat } : null; }
     function currencyOf(row) { return String((row && row.currency) || 'BRL').toUpperCase(); }
     function amountOf(row) {
         if (!row || row.amount === null || row.amount === undefined || row.amount === '') return null;
         var n = Number(row.amount);
         return Number.isFinite(n) ? n : null;
     }
-    function difference(bank, plat) {
-        var a = amountOf(bank);
-        var b = amountOf(plat);
-        if (a === null || b === null) return null;
-        return Math.round((a - b) * 100) / 100;
-    }
-    function displayAmount(row) {
-        var value = amountOf(row);
-        return value === null ? '—' : money(value);
-    }
+    function difference(bank, plat) { var a = amountOf(bank); var b = amountOf(plat); return a === null || b === null ? null : Math.round((a - b) * 100) / 100; }
+    function displayAmount(row) { var value = amountOf(row); return value === null ? '—' : money(value); }
     function canDecide() {
         var session = window.__GB_SESSION__ || (window.GBSession && window.GBSession.auth) || {};
         var role = String(session.role || '').toLowerCase();
@@ -70,21 +58,26 @@
         try { node.focus({ preventScroll: true }); } catch (error) { try { node.focus(); } catch (ignored) { void ignored; } }
     }
     function matchedLabel(row) {
-        return row && row.matched
-            ? t('banking-compare-matched', 'Matched')
-            : t('banking-compare-unmatched', 'Unmatched');
+        if (row && row.matched) return t('banking-compare-matched', 'Matched');
+        if (row && (row.suggested || row.review_required)) return t('banking-review-required', 'Review required');
+        return t('banking-compare-unmatched', 'Unmatched');
     }
+    function reasonLabel(code) {
+        var known = {
+            exact_reference: ['banking-reason-exact-reference', 'Exact reference match'],
+            review_equal_amount: ['banking-reason-review-equal-amount', 'Equal amount — review required'],
+            multiple_candidates: ['banking-reason-multiple-candidates', 'Multiple candidates — review required'],
+            manual_confirmation: ['banking-compare-confirmed-state', 'Confirmed']
+        };
+        return !code ? '—' : (known[code] ? t(known[code][0], known[code][1]) : String(code));
+    }
+    function referenceOf(row) { return row ? (row.external_reference || row.reference || '') : ''; }
+    function reasonOf(row) { return row ? (row.match_reason || row.reason || '') : ''; }
     function blockReason(current) {
         if (!current) return t('banking-compare-empty', 'Select one statement line and one matching record to compare them.');
-        if (currencyOf(current.bank) !== currencyOf(current.plat)) {
-            return t('banking-currency-mismatch', 'The currencies differ, so this match cannot be confirmed.');
-        }
-        if (String(current.bank.id) === String(current.plat.id)) {
-            return t('banking-compare-same', 'Choose two different records to compare.');
-        }
-        if (app.reconcileLoadedAt && Date.now() - app.reconcileLoadedAt > STALE_MS) {
-            return t('banking-stale', 'The comparison is stale. Reload the candidates before confirming.');
-        }
+        if (currencyOf(current.bank) !== currencyOf(current.plat)) return t('banking-currency-mismatch', 'The currencies differ, so this match cannot be confirmed.');
+        if (String(current.bank.id) === String(current.plat.id)) return t('banking-compare-same', 'Choose two different records to compare.');
+        if (app.reconcileLoadedAt && Date.now() - app.reconcileLoadedAt > STALE_MS) return t('banking-stale', 'The comparison is stale. Reload the candidates before confirming.');
         if (!canDecide()) return t('banking-no-permission', 'Your role cannot confirm reconciliation matches.');
         return '';
     }
@@ -125,6 +118,10 @@
                 esc(currencyOf(current.bank) + ' / ' + currencyOf(current.plat))) +
             definition('banking-compare-difference', t('banking-compare-difference', 'Difference'),
                 diff === null ? '—' : esc((diff > 0 ? '+' : '') + money(diff))) +
+            definition('banking-compare-reference', t('banking-compare-reference', 'Source reference'),
+                esc((referenceOf(current.bank) || '—') + ' / ' + (referenceOf(current.plat) || '—'))) +
+            definition('banking-compare-reason', t('banking-compare-reason', 'Review reason'),
+                esc(reasonLabel(reasonOf(current.bank) || reasonOf(current.plat)))) +
             definition('banking-compare-status', t('banking-compare-status', 'Reconciliation status'),
                 esc(matchedLabel(current.bank) + ' / ' + matchedLabel(current.plat)));
         var blocked = blockReason(current);
@@ -171,9 +168,13 @@
             if (!response.ok) {
                 var message = response.status === 401 || response.status === 403
                     ? t('banking-no-permission', 'Your role cannot confirm reconciliation matches.')
-                    : response.status === 400
-                        ? t('banking-compare-same', 'Choose two different records to compare.')
-                        : t('banking-compare-failed', 'The match could not be confirmed (HTTP {status}).', { status: response.status });
+                    : response.status === 409
+                        ? t('banking-compare-already-matched', 'This pair was already matched or one record is already in use.')
+                        : response.status === 404
+                            ? t('banking-compare-missing', 'One of the records no longer exists. Reload the candidates.')
+                            : response.status === 400
+                                ? t('banking-compare-same', 'Choose two different records to compare.')
+                                : t('banking-compare-failed', 'The match could not be confirmed (HTTP {status}).', { status: response.status });
                 setStatus(message, 'error');
                 return;
             }
