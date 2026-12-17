@@ -171,7 +171,7 @@ async fn llm_scaffold(
         "Create the starter application for a {project_type} project named \"{project_name}\"\
          {brief}. Framework: {fw}. Project kind notes: website projects are static sites (index.html \
          with inline CSS/JS, no CDN); apps projects run as an always-on service (node → index.js \
-         with a /health endpoint reading PORT env, python → app.py). Return the JSON file map now."
+         with a /health endpoint reading PORT env, python → app.py, rust → Cargo.toml + src/main.rs). Return the JSON file map now."
     );
     let result = tokio::time::timeout(
         Duration::from_secs(SCAFFOLD_TIMEOUT_SECS),

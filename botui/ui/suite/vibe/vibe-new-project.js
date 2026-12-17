@@ -4,7 +4,7 @@
     var KINDS = [
         { id: "bot", name: "Bot", sub: "Conversational bot (BASIC)", project_type: "bot" },
         { id: "website", name: "Website", sub: "Static site, Caddy-served", project_type: "website" },
-        { id: "apps", name: "Apps", sub: "Node or Python app in a development VM", subKey: "vibe-new-app-runtime", project_type: "apps" }
+        { id: "apps", name: "Apps", sub: "Node, Python or Rust app in a development VM", subKey: "vibe-new-app-runtime", project_type: "apps" }
     ];
     var TIERS = ["small", "medium", "large"];
     var SOURCE_CONTROLS = [
@@ -14,11 +14,12 @@
     ];
     var FRAMEWORKS = {
         website: ["htmx"],
-        apps: ["node", "python"]
+        apps: ["node", "python", "rust"]
     };
 
     var state = {
-        kind: 0, tier: 0, source: 0, name: "", desc: "", cloneUrl: "", publishRoot: "", shallowClone: false, creating: false,
+        kind: 0, tier: 0, source: 0, name: "", desc: "", cloneUrl: "", publishRoot: "", shallowClone: false,
+        packageDir: "", startCommand: "", creating: false,
         framework: "", frameworks: {}, frameworkNotice: ""
     };
 
@@ -170,6 +171,12 @@
                 '<label class="vibe-np-label" for="vnpFramework">Framework</label>' +
                 '<select id="vnpFramework" class="vibe-np-input">' + frameworkOptions + "</select>"
                 : "") +
+            (kind.id === "apps" ?
+                '<label class="vibe-np-label" for="vnpPackageDir">' + esc(npText("vibe-np-dir-label", "Crate/package directory (optional)")) + "</label>" +
+                '<input type="text" id="vnpPackageDir" class="vibe-np-input" placeholder="' + esc(npText("vibe-np-dir-placeholder", "e.g. apps/rust-starter")) + '" value="' + esc(state.packageDir || "") + '">' +
+                '<label class="vibe-np-label" for="vnpStartCommand">' + esc(npText("vibe-np-start-label", "Start command override (optional)")) + "</label>" +
+                '<input type="text" id="vnpStartCommand" class="vibe-np-input" placeholder="' + esc(npText("vibe-np-start-placeholder", "e.g. cargo run --release")) + '" value="' + esc(state.startCommand || "") + '">'
+                : "") +
             noticeText +
             '<div class="vibe-np-hint" id="vnpRuntimeSummary">' + esc(runtimeSummary) + "</div>" +
             '<div class="vibe-np-hint">Created in <b>development</b> — Run tests it here; the <b>Deploy</b> button publishes to production.</div>' +
@@ -242,6 +249,18 @@
         if (publishRootInput) {
             publishRootInput.addEventListener("input", function () {
                 state.publishRoot = this.value;
+            });
+        }
+        var packageDirInput = document.getElementById("vnpPackageDir");
+        if (packageDirInput) {
+            packageDirInput.addEventListener("input", function () {
+                state.packageDir = this.value;
+            });
+        }
+        var startCommandInput = document.getElementById("vnpStartCommand");
+        if (startCommandInput) {
+            startCommandInput.addEventListener("input", function () {
+                state.startCommand = this.value;
             });
         }
         var nameInput = document.getElementById("vnpName");
@@ -325,6 +344,16 @@
             ? publishRootEl.value.trim()
             : String(state.publishRoot || "").trim();
         state.publishRoot = publishRoot;
+        var packageDirEl = document.getElementById("vnpPackageDir");
+        var packageDir = packageDirEl
+            ? packageDirEl.value.trim()
+            : String(state.packageDir || "").trim();
+        state.packageDir = packageDir;
+        var startCommandEl = document.getElementById("vnpStartCommand");
+        var startCommand = startCommandEl
+            ? startCommandEl.value.trim()
+            : String(state.startCommand || "").trim();
+        state.startCommand = startCommand;
         state.creating = true;
         var createBtn = document.getElementById("vnpCreateBtn");
         if (createBtn) {
@@ -343,6 +372,8 @@
             payload: {
                 env_tier: tier,
                 publish_root: publishRoot || null,
+                package_dir: kind.id === "apps" ? (packageDir || null) : null,
+                start_command: kind.id === "apps" ? (startCommand || null) : null,
                 creator: "vibe-new"
             }
         };
@@ -396,6 +427,8 @@
             state.cloneUrl = "";
             state.shallowClone = false;
             state.publishRoot = "";
+            state.packageDir = "";
+            state.startCommand = "";
             state.frameworkNotice = "";
             close();
             npStatus("PROJECT " + canonicalName.toUpperCase() + " CREATED", "running");

@@ -77,6 +77,18 @@ pub async fn get_project_types() -> Result<Json<ProjectTypesResponse>, Deploymen
             ],
         },
         ProjectTypeInfo {
+            id: "app-rust".to_string(),
+            name: "App (Rust)".to_string(),
+            description: "Rust/Cargo application deployed to its own Incus container".to_string(),
+            deploy_target: "incus-container".to_string(),
+            features: vec![
+                "Own Incus container (isolated)".to_string(),
+                "Cargo release build".to_string(),
+                "Monorepo crate directory and start command overrides".to_string(),
+                "Start/stop control".to_string(),
+            ],
+        },
+        ProjectTypeInfo {
             id: "site".to_string(),
             name: "Site".to_string(),
             description: "Static HTML/CSS/JS site served by Caddy proxy".to_string(),
@@ -177,6 +189,9 @@ pub async fn deploy_project(
         custom_domain: request.custom_domain.clone(),
         ci_cd_enabled,
         database_url: request.database_url.clone(),
+        package_dir: request.package_dir.clone(),
+        entry: request.entry.clone(),
+        start_command: request.start_command.clone(),
     };
 
     let router = DeploymentRouter::new(forgejo_url, forgejo_token);

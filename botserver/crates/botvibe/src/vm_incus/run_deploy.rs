@@ -152,6 +152,11 @@ impl VmLifecycle {
                 .as_ref()
                 .map(|path| format!("\nEnvironment=PYTHONPATH={path}"))
                 .unwrap_or_else(String::new);
+            let rust_line = if resolved.is_rust {
+                "\nEnvironment=CARGO_TARGET_DIR=/opt/vibe/app/target"
+            } else {
+                ""
+            };
             let working_dir = resolved
                 .working_dir
                 .as_deref()
@@ -184,7 +189,7 @@ impl VmLifecycle {
                 .map_err(|error| RunFailure::new("workspace", error))?
             };
             let unit = format!(
-                "[Unit]\nDescription=Vibe application\nAfter=network.target\n\n[Service]\nType=simple\nWorkingDirectory={working_dir}\nEnvironment=PORT=3000{db_line}{python_line}\n{exec_start}\nRestart=always\nRestartSec=2\nStandardOutput=journal\nStandardError=journal\n\n[Install]\nWantedBy=multi-user.target\n"
+                "[Unit]\nDescription=Vibe application\nAfter=network.target\n\n[Service]\nType=simple\nWorkingDirectory={working_dir}\nEnvironment=PORT=3000{db_line}{python_line}{rust_line}\n{exec_start}\nRestart=always\nRestartSec=2\nStandardOutput=journal\nStandardError=journal\n\n[Install]\nWantedBy=multi-user.target\n"
             );
             self.push_run_unit(name, &temp, &unit)
                 .map_err(|error| RunFailure::new("file_transfer", error))?;

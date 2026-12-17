@@ -35,7 +35,7 @@ impl ToolRegistry {
                     "properties": {
                         "app_name": {"type": "string", "description": "Name of the project/app"},
                         "org": {"type": "string", "description": "ALM organization name"},
-                        "project_type": {"type": "string", "enum": ["bot", "app-htmx", "app-react", "app-vue", "site"], "description": "Project type: bot, app-*, or site"},
+                        "project_type": {"type": "string", "enum": ["bot", "app-htmx", "app-react", "app-vue", "app-node", "app-python", "app-rust", "site"], "description": "Project type: bot, app-*, or site"},
                         "environment": {"type": "string", "enum": ["development", "staging", "production"], "default": "development", "description": "Deployment environment"},
                         "framework": {"type": "string", "description": "Framework for apps (htmx, react, vue)"},
                         "custom_domain": {"type": "string", "description": "Optional custom domain"}
@@ -303,6 +303,9 @@ pub(crate) fn deploy_app_handler(
                 custom_domain,
                 ci_cd_enabled: true,
                 database_url: None,
+                package_dir: None,
+                entry: None,
+                start_command: None,
             };
 
             let router = botdeployment::DeploymentRouter::new(forgejo_url, forgejo_token);

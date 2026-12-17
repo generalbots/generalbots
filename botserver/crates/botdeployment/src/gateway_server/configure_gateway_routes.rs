@@ -143,6 +143,16 @@ pub async fn gateway_deploy(
 ) -> Result<Json<DeployGatewayResponse>, StatusCode> {
     validate_deploy_key(&headers, &state)?;
     validate_database_url(request.database_url.as_deref())?;
+    let runtime_overrides = crate::gateway_runtime::RuntimeOverrides {
+        package_dir: request.package_dir.clone(),
+        entry: request.entry.clone(),
+        start_command: request.start_command.clone(),
+    };
+    crate::gateway_runtime::validate_overrides(&runtime_overrides)
+        .map_err(|error| {
+            log::warn!("Rejected invalid deploy runtime override: {error}");
+            StatusCode::BAD_REQUEST
+        })?;
 
     log::info!(
         "Gateway deploy: {}/{} type={:?} env={}",
@@ -369,10 +379,16 @@ pub(super) async fn deploy_to_incus(
     // systemd service bound to port 80 (auto-restart + start on boot).
     // #1386 — the per-environment database URL rides on the deploy request
     // and lands in the unit as DATABASE_URL.
-    crate::gateway_runtime::bootstrap_app_runtime(
+    let runtime_overrides = crate::gateway_runtime::RuntimeOverrides {
+        package_dir: request.package_dir.clone(),
+        entry: request.entry.clone(),
+        start_command: request.start_command.clone(),
+    };
+    crate::gateway_runtime::bootstrap_app_runtime_with_overrides(
         state,
         container_name,
         request.database_url.as_deref(),
+        &runtime_overrides,
     )
     .await?;
 

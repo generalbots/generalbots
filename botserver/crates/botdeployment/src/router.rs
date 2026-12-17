@@ -107,6 +107,9 @@ impl DeploymentRouter {
                 artifact_url: String::new(),
                 environment: config.environment.clone(),
                 database_url: config.database_url.clone(),
+                package_dir: config.package_dir.clone(),
+                entry: config.entry.clone(),
+                start_command: config.start_command.clone(),
             };
             match gateway.deploy(gateway_request).await {
                 Ok(resp) if resp.success => DeploymentStatus::Deployed,

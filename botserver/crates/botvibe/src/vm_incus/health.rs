@@ -36,6 +36,35 @@ if (mode === 'port-free') {
 }
 "#;
 
+/// Readiness probe for Rust apps and containers without Node/Python: a bash
+/// script using `/dev/tcp` to check the port is free or wait for an HTTP
+/// response in the 200-499 range. Kept as a file so no shell metacharacter
+/// enters the command line.
+pub(crate) const HEALTH_PROBE_SH: &str = r#"mode="${1:-20}"
+if [ "$mode" = "port-free" ]; then
+  if (exec 3<>/dev/tcp/127.0.0.1/3000) 2>/dev/null; then
+    exec 3>&- 3<&-
+    exit 1
+  fi
+  exit 0
+fi
+remaining="${mode:-20}"
+while [ "$remaining" -gt 0 ]; do
+  if exec 3<>/dev/tcp/127.0.0.1/3000 2>/dev/null; then
+    printf 'GET / HTTP/1.0\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3
+    if read -r _proto code _rest <&3; then
+      case "$code" in
+        2??|3??|4??) exec 3>&- 3<&-; exit 0 ;;
+      esac
+    fi
+    exec 3>&- 3<&-
+  fi
+  remaining=$((remaining - 1))
+  sleep 1
+done
+exit 1
+"#;
+
 pub(crate) fn checked_run(
     program: &str,
     args: &[String],

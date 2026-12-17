@@ -181,6 +181,7 @@ pub(crate) async fn start_prod_app(
     files: &[Value],
     deploy_db_url: Option<&str>,
     repo_name: &str,
+    run_config: &crate::vm_incus::RunConfig,
 ) {
     // 0 = no host proxy device (see run_dev_app): prod apps are served
     // through the Caddy domain route -> container IP:3000, and the old
@@ -199,6 +200,7 @@ pub(crate) async fn start_prod_app(
         files,
         host_port,
         deploy_db_url,
+        run_config,
     ) {
         Ok(_) => log::info!(
             "Vibe publish {}: started app always-on in prod container {}",

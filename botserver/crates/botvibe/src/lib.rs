@@ -83,7 +83,7 @@ pub mod telemetry;
 pub mod templates;
 pub mod tool_executor;
 pub mod types;
-mod vm_incus;
+pub(crate) mod vm_incus;
 pub mod vm_lifecycle;
 pub mod vms_api;
 pub mod websearch;

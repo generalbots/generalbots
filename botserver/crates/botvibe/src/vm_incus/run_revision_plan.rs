@@ -132,6 +132,8 @@ pub(crate) fn stale_paths(
 fn is_reserved_runtime_path(rel: &str) -> bool {
     rel == "node_modules"
         || rel.starts_with("node_modules/")
+        || rel == "target"
+        || rel.starts_with("target/")
         || rel == ".vibe-deps-hash"
         || rel == ".vibe"
         || rel.starts_with(".vibe/")

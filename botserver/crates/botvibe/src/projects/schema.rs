@@ -91,10 +91,10 @@ impl ProjectKind {
             "bot" => Ok(Self::Bot),
             // Static-site aliases: HTMX/HTML pages, no VM.
             "website" | "web" | "site" | "static" | "html" | "htmx" => Ok(Self::Website),
-            // VM-backed custom-app aliases: node (and python) run in a VM.
-            "apps" | "app" | "custom" | "node" | "nodejs" => Ok(Self::Apps),
+            // VM-backed custom-app aliases: node (and python/rust) run in a VM.
+            "apps" | "app" | "custom" | "node" | "nodejs" | "rust" | "cargo" => Ok(Self::Apps),
             _ => Err(format!(
-                "unknown project_type '{s}': valid values are bot, website (aliases: web, site, static, html, htmx) and apps (aliases: app, custom, node, nodejs)"
+                "unknown project_type '{s}': valid values are bot, website (aliases: web, site, static, html, htmx) and apps (aliases: app, custom, node, nodejs, rust, cargo)"
             )),
         }
     }

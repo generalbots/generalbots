@@ -177,6 +177,18 @@ pub(crate) async fn do_publish(args: Value, pool: crate::types::DbPool) -> Resul
             project.name
         ));
     }
+    // #4521 — resolve the app target before deploy; unsupported projects fail
+    // explicitly instead of being shipped as the static fallback.
+    let run_config = crate::vm_incus::run_config_for_project(&project);
+    let run_entry = if matches!(project.project_type.as_str(), "apps" | "custom") {
+        let resolved = crate::vm_incus::resolve_web_entry_with_config(&files, &run_config);
+        if let Some(reason) = &resolved.unsupported_reason {
+            return Err(format!("cannot publish project '{}': {reason}", project.name));
+        }
+        Some(resolved)
+    } else {
+        None
+    };
     if let Err(e) = metering.add_for_project(
         project_id,
         &env,
@@ -191,12 +203,28 @@ pub(crate) async fn do_publish(args: Value, pool: crate::types::DbPool) -> Resul
     // (#1291 — legacy rows keep the `custom` kind and translate identically.)
     let deployment_type = match project.project_type.as_str() {
         "website" => "site".to_string(),
-        "apps" | "custom" => format!("app-{}", project.framework.as_deref().unwrap_or("node")),
+        "apps" | "custom" => {
+            let framework = if run_entry.as_ref().is_some_and(|entry| entry.is_rust) {
+                "rust".to_string()
+            } else if run_entry.as_ref().is_some_and(|entry| entry.is_python) {
+                "python".to_string()
+            } else {
+                project.framework.as_deref().unwrap_or("node").to_string()
+            };
+            format!("app-{framework}")
+        }
         other if other == "site" || other == "bot" || other.starts_with("app-") => {
             other.to_string()
         }
         _ => "app-node".to_string(),
     };
+    let deployment_package_dir = run_config.package_dir.clone()
+        .or_else(|| run_entry.as_ref().and_then(|e| e.package_dir.clone()));
+    let deployment_entry = run_entry.as_ref()
+        .filter(|e| !e.needs_static_fallback && !e.entry.is_empty())
+        .map(|e| e.entry.clone());
+    let deployment_start_command = run_entry.as_ref().and_then(|e| e.start_command.clone())
+        .or(run_config.start_command.clone());
     // #1386 — resolve the project's per-environment database ONCE here and
     // carry it through the deployment API → gateway → app.service, so every
     // redeploy of an environment keeps pointing at the same database (the
@@ -282,6 +310,9 @@ pub(crate) async fn do_publish(args: Value, pool: crate::types::DbPool) -> Resul
             "on_behalf_of_user": on_behalf_of_user,
             "files": files,
             "database_url": deploy_db_url,
+            "package_dir": deployment_package_dir,
+            "entry": deployment_entry,
+            "start_command": deployment_start_command,
         });
         let client = reqwest::Client::builder()
             .timeout(Duration::from_secs(180))
@@ -328,6 +359,7 @@ pub(crate) async fn do_publish(args: Value, pool: crate::types::DbPool) -> Resul
             &files,
             deploy_db_url.as_deref(),
             &repo_name,
+            &run_config,
         )
         .await;
     }
