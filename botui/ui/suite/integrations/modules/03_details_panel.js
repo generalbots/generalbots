@@ -282,6 +282,8 @@
             '<div><dt>Category</dt><dd>' + namespace.escapeHtml(typeof namespace.categoryLabel === "function" ? namespace.categoryLabel(provider.category, namespace.titleCase(provider.category)) : namespace.titleCase(provider.category)) + '</dd></div>' +
             '<div><dt>Priority</dt><dd>' + namespace.escapeHtml(namespace.titleCase(provider.priority)) + '</dd></div>' +
             '<div><dt>Module</dt><dd>' + namespace.escapeHtml(provider.module) + '</dd></div></dl>' + warning + expiryBanner(root, provider) +
+            (typeof helpers.renderBankingConnectionDetail === "function" ? helpers.renderBankingConnectionDetail(provider, state) : "") +
+            (typeof namespace.renderBankingConsentPanel === "function" ? namespace.renderBankingConsentPanel(root, provider, state) : "") +
             (typeof helpers.renderBankingSection === "function" ? helpers.renderBankingSection(provider) : "") + (typeof helpers.renderSetupGuide === 'function' ? helpers.renderSetupGuide(provider, state, root) : '') +
             (typeof renderProviderSourceSection === "function" ? renderProviderSourceSection(provider) : "") +
             credentialsBlock + adapterBlock +

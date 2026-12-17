@@ -74,6 +74,7 @@ pub fn registry() -> Vec<Arc<dyn ProviderAdapter>> {
         Arc::new(aws::AwsAdapter),
         Arc::new(github::GithubAdapter),
         Arc::new(stripe::StripeAdapter),
+        Arc::new(pluggy::PluggyAdapter),
         Arc::new(generic::GenericAdapter::new(&generic::commerce::PRINTFUL_SPEC)),
         Arc::new(generic::GenericAdapter::new(&generic::xrm_ops::SALESFORCE_SPEC)),
         Arc::new(generic::GenericAdapter::new(&generic::xrm_ops::HIGHLEVEL_SPEC)),
@@ -100,7 +101,9 @@ pub fn registry() -> Vec<Arc<dyn ProviderAdapter>> {
         Arc::new(generic::GenericAdapter::new(&generic::finance::MERCURY_SPEC)),
         Arc::new(generic::GenericAdapter::new(&generic::finance::MOONPAY_SPEC)),
         Arc::new(generic::GenericAdapter::new(&generic::finance::PADDLE_SPEC)),
-        Arc::new(generic::GenericAdapter::new(&generic::finance::WISE_SPEC)),
+        Arc::new(wise::WiseAdapter::new(&generic::finance::WISE_SPEC)),
+        Arc::new(plaid::PlaidAdapter),
+        Arc::new(truelayer::TruelayerAdapter),
         Arc::new(generic::GenericAdapter::new(&generic::finance::QUICKBOOKS_SPEC)),
         Arc::new(generic::GenericAdapter::new(&generic::lifestyle::LAST_FM_SPEC)),
         Arc::new(generic::GenericAdapter::new(&generic::lifestyle::LUMA_SPEC)),
@@ -261,7 +264,7 @@ pub async fn invoke_registered(
         ));
     }
 
-    let row = {
+    let (row, consent) = {
         let mut conn = state
             .pool
             .get()
@@ -272,8 +275,10 @@ pub async fn invoke_registered(
                 ERR_STORAGE_UNAVAILABLE.to_string()
             })?
             .ok_or_else(|| ERR_NO_ACTIVE_CONNECTION.to_string())?;
-        crate::banking::authorize_provider_action(&mut conn, scope, &row, action)?;
-        row
+        let consent = crate::banking::authorize_provider_action(
+            &mut conn, scope, &row, action, params,
+        )?;
+        (row, consent)
     };
 
     let credentials = state
@@ -291,10 +296,14 @@ pub async fn invoke_registered(
         .inspect_err(|error| {
             log::warn!("provider action {provider}.{action} rejected: {error}");
         })?;
+    let mut data = redact_credentials(&outcome.data);
+    if let Some(consent) = consent.as_ref() {
+        crate::banking::filter_provider_outcome(&mut data, consent);
+    }
 
     Ok(ActionOutcome {
         summary: outcome.summary,
-        data: redact_credentials(&outcome.data),
+        data,
         truncated: outcome.truncated,
     })
 }

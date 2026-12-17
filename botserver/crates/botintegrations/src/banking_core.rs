@@ -70,6 +70,8 @@ pub enum BankingError {
     CallbackExpired,
     EmptyAccountSelection,
     ActionNotReadOnly(String),
+    MissingRequiredScope(String),
+    StatementPermissionRequired,
 }
 
 impl fmt::Display for BankingError {
@@ -90,6 +92,12 @@ impl fmt::Display for BankingError {
             Self::EmptyAccountSelection => formatter.write_str("select at least one account"),
             Self::ActionNotReadOnly(action) => {
                 write!(formatter, "feed action is not read-only: {action}")
+            }
+            Self::StatementPermissionRequired => {
+                formatter.write_str("statement read scope is not authorized")
+            }
+            Self::MissingRequiredScope(scope) => {
+                write!(formatter, "missing required read scope: {scope}")
             }
         }
     }
@@ -128,11 +136,38 @@ pub fn is_read_only_scope(scope: &str) -> bool {
     }
     let reads = normalized.contains("read")
         || normalized.starts_with("read")
-        || normalized.ends_with(":ro");
+        || normalized.ends_with(":ro")
+        || matches!(
+            normalized.as_str(),
+            "accounts"
+                | "account"
+                | "balance"
+                | "balances"
+                | "transaction"
+                | "transactions"
+                | "offline_access"
+        );
     let resource = READ_SCOPE_RESOURCES
         .iter()
-        .any(|resource| normalized.contains(resource));
+        .any(|resource| normalized.contains(resource))
+        || normalized == "offline_access";
     reads && resource
+}
+
+/// Read-only scopes every banking provider must return before a grant may
+/// become active. A provider that omits or downgrades one is never treated as
+/// a complete grant.
+pub fn required_read_scopes(provider: &str) -> &'static [&'static str] {
+    if provider.trim().eq_ignore_ascii_case("wise") {
+        &["accounts.read", "statements.read"]
+    } else if provider.trim().eq_ignore_ascii_case("truelayer") {
+        // TrueLayer Data API v1 read-only consent tokens (#4392).
+        &["accounts", "balance", "transactions"]
+    } else if is_banking_provider(provider) {
+        &["accounts.read", "transactions.read"]
+    } else {
+        &["accounts.read"]
+    }
 }
 
 /// Rejects any grant that could move money or mutate provider data.
@@ -148,6 +183,37 @@ pub fn validate_read_only_scopes(scopes: &[String]) -> Result<(), BankingError> 
         }
     }
     Ok(())
+}
+
+/// Validates read-only scopes and requires every scope the provider needs for
+/// the selected read-only feed.
+pub fn validate_required_scopes(provider: &str, scopes: &[String]) -> Result<(), BankingError> {
+    validate_read_only_scopes(scopes)?;
+    for required in required_read_scopes(provider) {
+        if !scopes
+            .iter()
+            .any(|scope| scope.trim().eq_ignore_ascii_case(required))
+        {
+            return Err(BankingError::MissingRequiredScope((*required).to_string()));
+        }
+    }
+    Ok(())
+}
+
+/// Splits a provider `scope` string into normalized scope tokens.
+pub fn parse_scope_list(raw: &str) -> Vec<String> {
+    raw.split(|character: char| character.is_whitespace() || character == ',' || character == '+')
+        .map(str::trim)
+        .filter(|scope| !scope.is_empty())
+        .map(str::to_string)
+        .collect()
+}
+
+/// Whether every requested account is already part of the authorized set.
+pub fn accounts_within_grant(authorized: &[String], requested: &[String]) -> bool {
+    requested
+        .iter()
+        .all(|account| authorized.iter().any(|allowed| allowed == account))
 }
 
 /// Whether an action is a read operation safe for a banking feed. The match
@@ -234,6 +300,13 @@ pub struct ConsentGrant {
     pub accounts: Vec<String>,
     pub scopes: Vec<String>,
     pub expires_at: Option<i64>,
+    /// Provider item identifier (for example a Pluggy Item id). Kept distinct
+    /// from the connector, consent and selected account identifiers.
+    pub item_id: Option<String>,
+    /// Provider institution connector identifier.
+    pub connector_id: Option<String>,
+    /// Provider consent identifier.
+    pub consent_id: Option<String>,
 }
 
 /// Consent bound to one workspace/bot/owner and a selected account set.
@@ -251,6 +324,17 @@ pub struct BankingConsent {
     pub consent_revision: u64,
     pub status: ConsentStatus,
     pub revoked_at: Option<i64>,
+    pub last_verified_statement_start: Option<String>,
+    pub last_verified_statement_end: Option<String>,
+    pub last_verified_statement_currency: Option<String>,
+    pub last_verified_statement_at: Option<i64>,
+    pub last_statement_outcome: Option<String>,
+    pub last_statement_error: Option<String>,
+    pub provider_revocation_pending: bool,
+    pub provider_item_id: Option<String>,
+    pub provider_connector_id: Option<String>,
+    pub provider_consent_id: Option<String>,
+    pub pending_approval: bool,
 }
 
 impl BankingConsent {
@@ -273,7 +357,18 @@ impl BankingConsent {
             expires_at: None,
             consent_revision: 0,
             status: ConsentStatus::Pending,
-            revoked_at: Some(now),
+            revoked_at: None,
+            provider_revocation_pending: false,
+            last_verified_statement_start: None,
+            last_verified_statement_end: None,
+            last_verified_statement_currency: None,
+            last_verified_statement_at: None,
+            last_statement_outcome: None,
+            last_statement_error: None,
+            provider_item_id: None,
+            provider_connector_id: None,
+            provider_consent_id: None,
+            pending_approval: false,
         }
     }
 
@@ -284,9 +379,16 @@ impl BankingConsent {
         let selected = clean_accounts(grant.accounts)?;
         self.institution_id = grant.institution_id.map(|value| value.trim().to_string());
         self.institution_name = grant.institution_name.map(|value| value.trim().to_string());
+        apply_provider_refs(
+            &mut self.provider_item_id,
+            &mut self.provider_connector_id,
+            &mut self.provider_consent_id,
+            &grant,
+        );
         self.allowed_accounts = selected;
         self.granted_scopes = grant.scopes;
         self.expires_at = grant.expires_at;
+        self.pending_approval = false;
         self.consent_revision = self.consent_revision.saturating_add(1);
         self.status = ConsentStatus::Active;
         self.revoked_at = None;
@@ -324,9 +426,16 @@ impl BankingConsent {
         if let Some(institution_name) = grant.institution_name {
             self.institution_name = Some(institution_name);
         }
+        apply_provider_refs(
+            &mut self.provider_item_id,
+            &mut self.provider_connector_id,
+            &mut self.provider_consent_id,
+            &grant,
+        );
         self.allowed_accounts = requested;
         self.granted_scopes = grant.scopes;
         self.expires_at = grant.expires_at;
+        self.pending_approval = false;
         self.consent_revision = self.consent_revision.saturating_add(1);
         self.status = ConsentStatus::Active;
         self.revoked_at = None;
@@ -339,9 +448,11 @@ impl BankingConsent {
     }
 
     pub fn revoke(&mut self, now: i64) {
+        if self.status != ConsentStatus::Revoked {
+            self.consent_revision = self.consent_revision.saturating_add(1);
+        }
         self.status = ConsentStatus::Revoked;
-        self.revoked_at = Some(now);
-        self.consent_revision = self.consent_revision.saturating_add(1);
+        self.revoked_at = Some(self.revoked_at.unwrap_or(now));
     }
 
     pub fn effective_status(&self, now: i64) -> ConsentStatus {
@@ -385,6 +496,53 @@ impl BankingConsent {
         } else {
             Err(BankingError::AccountNotAuthorized)
         }
+    }
+
+    /// Statement reads require their own read-only statement scope. A legacy
+    /// balance-only grant stays valid for balance reads but cannot be used to
+    /// silently widen into statement history without explicit authorization.
+    pub fn authorize_statements(
+        &self,
+        binding: &WorkspaceBinding,
+        now: i64,
+    ) -> Result<(), BankingError> {
+        self.authorize_use(binding, now)?;
+        let has_statement_scope = self.granted_scopes.iter().any(|scope| {
+            is_read_only_scope(scope)
+                && scope.trim().to_ascii_lowercase().contains("statement")
+        });
+        if has_statement_scope {
+            Ok(())
+        } else {
+            Err(BankingError::StatementPermissionRequired)
+        }
+    }
+}
+
+fn apply_provider_refs(
+    item_id: &mut Option<String>,
+    connector_id: &mut Option<String>,
+    consent_id: &mut Option<String>,
+    grant: &ConsentGrant,
+) {
+    if let Some(value) = grant.item_id.as_deref().map(str::trim).filter(|text| !text.is_empty()) {
+        *item_id = Some(value.to_string());
+    }
+    if let Some(value) = grant
+        .connector_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|text| !text.is_empty())
+    {
+        *connector_id = Some(value.to_string());
+    }
+    if let Some(value) = grant
+        .consent_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|text| !text.is_empty())
+    {
+        *consent_id = Some(value.to_string());
     }
 }
 
@@ -497,7 +655,9 @@ pub const BANKING_PROVIDERS: [BankingProviderInfo; 4] = [
         slug: "truelayer",
         label: "TrueLayer",
         environments: &["sandbox", "production"],
-        regions: &["GB", "EU"],
+        regions: &[
+            "GB", "IE", "FR", "DE", "NL", "BE", "ES", "IT", "PT", "FI", "AT",
+        ],
         currencies: &["GBP", "EUR"],
         read_actions: &["accounts.list", "balances.get", "transactions.list"],
     },

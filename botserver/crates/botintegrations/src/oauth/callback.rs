@@ -282,6 +282,17 @@ async fn callback_inner(
         .and_then(Value::as_str)
         .ok_or_else(|| error_response(StatusCode::BAD_GATEWAY, IntegrationError::VaultUnavailable))?
         .to_string();
+    // Banking consent tokens must never carry write, transfer, payment or
+    // mandate scopes. Reject before anything is written to Vault (#4386/#4392).
+    let raw_scopes = body.get("scope").cloned().unwrap_or(Value::Null);
+    let banking_scopes = match banking_callback::validate_token_scopes(&provider, &raw_scopes, &config) {
+        banking_callback::BankingScopes::Rejected => {
+            return Ok(redirect_to_catalog(&base, &return_to, "failed", &provider, false));
+        }
+        banking_callback::BankingScopes::Accepted(scopes) => scopes,
+    };
+    let banking_environment = banking_callback::environment(&client);
+    let granted_scopes = banking_callback::stored_scopes(&raw_scopes, banking_scopes.as_deref());
     let mut expires_in = body.get("expires_in").and_then(Value::as_i64);
     let access_token = if is_meta_provider(&provider) {
         match exchange_long_lived_meta_token(
@@ -306,7 +317,6 @@ async fn callback_inner(
         .get("refresh_token")
         .and_then(Value::as_str)
         .map(str::to_string);
-    let granted_scopes = body.get("scope").cloned().unwrap_or(Value::Null);
 
     // Resume an interrupted setup: if this operator already has an active
     // connection for the provider, refresh that grant instead of creating a
@@ -374,7 +384,7 @@ async fn callback_inner(
                 vault_path: &stored_path,
                 granted_scopes: &granted_scopes,
                 visibility: "private",
-                configuration: &json!({"via": "authorization-code"}),
+                configuration: &banking_callback::connection_configuration(&provider, &banking_environment),
                 expires_at,
             },
         )
@@ -385,6 +395,12 @@ async fn callback_inner(
                 IntegrationError::VaultUnavailable,
             )
         })?;
+    }
+    if let Some(scopes) = &banking_scopes {
+        banking_callback::record_pending_consent(
+            &mut conn, &scope, connection_id, &provider, scopes,
+            &banking_environment, chrono::Utc::now().timestamp(),
+        );
     }
     let event = repository::NewConnectionEvent {
         connection_id: Some(connection_id),
@@ -425,12 +441,9 @@ fn redirect_to_catalog(
         urlencoding::encode(outcome),
         urlencoding::encode(provider)
     );
-    if resumed {
-        target.push_str("&resumed=1");
-    }
+    if resumed { target.push_str("&resumed=1"); }
     Redirect::to(&target).into_response()
 }
-
 #[cfg(test)]
 #[path = "callback_tests.rs"]
 mod tests;

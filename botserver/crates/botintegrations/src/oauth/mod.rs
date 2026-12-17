@@ -89,6 +89,7 @@ pub(crate) async fn load_client_or_managed(
     }
 }
 
+mod banking_callback;
 mod build_authorize_url;
 mod callback;
 mod provider_config;

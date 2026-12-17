@@ -11,7 +11,7 @@ use crate::banking_core::{
     BankingConsent, BankingError, ConsentStatus, WorkspaceBinding,
 };
 use crate::error::IntegrationError;
-use crate::providers::ERR_CONSENT_INACTIVE;
+use crate::providers::{ERR_ACCOUNT_NOT_AUTHORIZED, ERR_CONSENT_INACTIVE};
 use crate::rows::ConnectionRow;
 use crate::scope::ConnectionScope;
 
@@ -47,32 +47,33 @@ struct ConsentRow {
     status: String,
     #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>)]
     revoked_at: Option<chrono::DateTime<chrono::Utc>>,
+    #[diesel(sql_type = diesel::sql_types::Bool)]
+    provider_revocation_pending: bool,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+    provider_item_id: Option<String>,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+    provider_connector_id: Option<String>,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+    provider_consent_id: Option<String>,
+    #[diesel(sql_type = diesel::sql_types::Bool)]
+    pending_approval: bool,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+    last_verified_statement_start: Option<String>,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+    last_verified_statement_end: Option<String>,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+    last_verified_statement_currency: Option<String>,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>)]
+    last_verified_statement_at: Option<chrono::DateTime<chrono::Utc>>,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+    last_statement_outcome: Option<String>,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+    last_statement_error: Option<String>,
 }
 
-pub fn ensure_schema(conn: &mut PgConnection) -> Result<(), IntegrationError> {
-    diesel::sql_query(
-        "CREATE TABLE IF NOT EXISTS banking_consents (
-            id UUID PRIMARY KEY,
-            connection_id UUID NOT NULL UNIQUE,
-            org_id UUID NOT NULL,
-            branch_id UUID NOT NULL,
-            bot_id UUID NOT NULL,
-            owner_user_id UUID NOT NULL,
-            provider_slug TEXT NOT NULL,
-            environment TEXT NOT NULL DEFAULT 'sandbox',
-            institution_id TEXT,
-            institution_name TEXT,
-            allowed_accounts JSONB NOT NULL DEFAULT '[]'::jsonb,
-            granted_scopes JSONB NOT NULL DEFAULT '[]'::jsonb,
-            expires_at TIMESTAMPTZ,
-            consent_revision BIGINT NOT NULL DEFAULT 0,
-            status TEXT NOT NULL DEFAULT 'pending',
-            revoked_at TIMESTAMPTZ,
-            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-        )",
-    )
-    .execute(conn)?;
+/// Schema for `banking_consents` is owned by migration
+/// `6.10.7-banking-consent`; request handlers never create tables at runtime.
+pub fn ensure_schema(_conn: &mut PgConnection) -> Result<(), IntegrationError> {
     Ok(())
 }
 
@@ -125,13 +126,28 @@ fn row_to_consent(row: ConsentRow) -> BankingConsent {
         consent_revision: u64::try_from(row.consent_revision).unwrap_or(0),
         status: status_from_str(&row.status),
         revoked_at: row.revoked_at.map(|value| value.timestamp()),
+        provider_revocation_pending: row.provider_revocation_pending,
+        provider_item_id: row.provider_item_id,
+        provider_connector_id: row.provider_connector_id,
+        provider_consent_id: row.provider_consent_id,
+        pending_approval: row.pending_approval,
+        last_verified_statement_start: row.last_verified_statement_start,
+        last_verified_statement_end: row.last_verified_statement_end,
+        last_verified_statement_currency: row.last_verified_statement_currency,
+        last_verified_statement_at: row.last_verified_statement_at.map(|value| value.timestamp()),
+        last_statement_outcome: row.last_statement_outcome,
+        last_statement_error: row.last_statement_error,
     }
 }
 
 fn consent_select() -> &'static str {
     "SELECT connection_id, org_id, branch_id, bot_id, owner_user_id, provider_slug, \
             environment, institution_id, institution_name, allowed_accounts, granted_scopes, \
-            expires_at, consent_revision, status, revoked_at \
+            expires_at, consent_revision, status, revoked_at, provider_revocation_pending, \
+            provider_item_id, provider_connector_id, provider_consent_id, pending_approval, \
+            last_verified_statement_start, last_verified_statement_end, \
+            last_verified_statement_currency, last_verified_statement_at, \
+            last_statement_outcome, last_statement_error \
      FROM banking_consents"
 }
 
@@ -171,18 +187,38 @@ pub fn save_consent(
     let revoked_at = consent
         .revoked_at
         .and_then(|seconds| chrono::DateTime::from_timestamp(seconds, 0));
+    let statement_verified_at = consent
+        .last_verified_statement_at
+        .and_then(|seconds| chrono::DateTime::from_timestamp(seconds, 0));
     diesel::sql_query(
         "INSERT INTO banking_consents \
          (id, connection_id, org_id, branch_id, bot_id, owner_user_id, provider_slug, \
           environment, institution_id, institution_name, allowed_accounts, granted_scopes, \
-          expires_at, consent_revision, status, revoked_at) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16) \
+          expires_at, consent_revision, status, revoked_at, provider_revocation_pending, \
+          provider_item_id, provider_connector_id, provider_consent_id, pending_approval, \
+          last_verified_statement_start, last_verified_statement_end, \
+          last_verified_statement_currency, last_verified_statement_at, \
+          last_statement_outcome, last_statement_error) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, \
+                 $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27) \
          ON CONFLICT (connection_id) DO UPDATE SET \
+          provider_slug = EXCLUDED.provider_slug, \
           environment = EXCLUDED.environment, institution_id = EXCLUDED.institution_id, \
           institution_name = EXCLUDED.institution_name, allowed_accounts = EXCLUDED.allowed_accounts, \
           granted_scopes = EXCLUDED.granted_scopes, expires_at = EXCLUDED.expires_at, \
           consent_revision = EXCLUDED.consent_revision, status = EXCLUDED.status, \
-          revoked_at = EXCLUDED.revoked_at, updated_at = NOW() \
+          revoked_at = EXCLUDED.revoked_at, \
+          provider_revocation_pending = EXCLUDED.provider_revocation_pending, \
+          provider_item_id = EXCLUDED.provider_item_id, \
+          provider_connector_id = EXCLUDED.provider_connector_id, \
+          provider_consent_id = EXCLUDED.provider_consent_id, \
+          pending_approval = EXCLUDED.pending_approval, \
+          last_verified_statement_start = EXCLUDED.last_verified_statement_start, \
+          last_verified_statement_end = EXCLUDED.last_verified_statement_end, \
+          last_verified_statement_currency = EXCLUDED.last_verified_statement_currency, \
+          last_verified_statement_at = EXCLUDED.last_verified_statement_at, \
+          last_statement_outcome = EXCLUDED.last_statement_outcome, \
+          last_statement_error = EXCLUDED.last_statement_error, updated_at = NOW() \
          WHERE banking_consents.org_id = EXCLUDED.org_id \
            AND banking_consents.branch_id = EXCLUDED.branch_id \
            AND banking_consents.bot_id = EXCLUDED.bot_id \
@@ -204,6 +240,35 @@ pub fn save_consent(
     .bind::<diesel::sql_types::BigInt, _>(i64::try_from(consent.consent_revision).unwrap_or(i64::MAX))
     .bind::<diesel::sql_types::Text, _>(consent.status.as_str())
     .bind::<diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>, _>(revoked_at)
+    .bind::<diesel::sql_types::Bool, _>(consent.provider_revocation_pending)
+    .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(
+        consent.provider_item_id.as_deref(),
+    )
+    .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(
+        consent.provider_connector_id.as_deref(),
+    )
+    .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(
+        consent.provider_consent_id.as_deref(),
+    )
+    .bind::<diesel::sql_types::Bool, _>(consent.pending_approval)
+    .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(
+        consent.last_verified_statement_start.as_deref(),
+    )
+    .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(
+        consent.last_verified_statement_end.as_deref(),
+    )
+    .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(
+        consent.last_verified_statement_currency.as_deref(),
+    )
+    .bind::<diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>, _>(
+        statement_verified_at,
+    )
+    .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(
+        consent.last_statement_outcome.as_deref(),
+    )
+    .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(
+        consent.last_statement_error.as_deref(),
+    )
     .execute(conn)?;
     Ok(())
 }
@@ -214,20 +279,61 @@ pub fn public_consent_view(
     now: i64,
 ) -> Value {
     let status = consent.effective_status(now);
+    let masked_accounts: Vec<String> = consent
+        .allowed_accounts
+        .iter()
+        .map(|account| mask_account(account))
+        .collect();
+    let masked_account = masked_accounts.first().cloned();
+    let institution = consent
+        .institution_name
+        .clone()
+        .or_else(|| consent.institution_id.clone());
+    let next_action = match status {
+        ConsentStatus::Active if consent.allowed_accounts.is_empty() => "select_accounts",
+        ConsentStatus::Active => "sync",
+        ConsentStatus::Pending => "authorize",
+        ConsentStatus::Expired => "renew",
+        ConsentStatus::Revoked => "reconnect",
+    };
     json!({
         "connection_id": consent.connection_id,
         "provider": consent.provider_slug,
         "environment": consent.environment,
         "institution_id": consent.institution_id,
         "institution_name": consent.institution_name,
-        "masked_accounts": consent.allowed_accounts.iter().map(|account| mask_account(account)).collect::<Vec<_>>(),
+        "institution": institution,
+        "masked_accounts": masked_accounts,
+        "masked_account": masked_account,
         "account_count": consent.allowed_accounts.len(),
         "granted_scopes": consent.granted_scopes,
         "read_only": true,
         "expires_at": consent.expires_at,
         "consent_revision": consent.consent_revision,
         "status": status.as_str(),
+        "consent_condition": status.as_str(),
+        "next_action": next_action,
         "revoked_at": consent.revoked_at,
+        "provider_revocation_pending": consent.provider_revocation_pending,
+        "item_id": consent.provider_item_id,
+        "connector_id": consent.provider_connector_id,
+        "consent_id": consent.provider_consent_id,
+        "pending_approval": consent.pending_approval,
+        "last_verified_currency": consent.last_verified_statement_currency,
+        "last_verified_statement_period": match (
+            consent.last_verified_statement_start.as_deref(),
+            consent.last_verified_statement_end.as_deref(),
+        ) {
+            (Some(start), Some(end)) => Some(format!("{start} – {end}")),
+            (Some(start), None) => Some(start.to_string()),
+            (None, Some(end)) => Some(end.to_string()),
+            _ => None,
+        },
+        "last_verified_statement_start": consent.last_verified_statement_start,
+        "last_verified_statement_end": consent.last_verified_statement_end,
+        "last_verified_statement_at": consent.last_verified_statement_at,
+        "last_statement_outcome": consent.last_statement_outcome,
+        "last_statement_error": consent.last_statement_error,
     })
 }
 
@@ -248,43 +354,234 @@ pub fn event_metadata(consent: &BankingConsent, reason: &str) -> Value {
     Value::Object(map)
 }
 
+/// Returns the currently active consent for a connection when one exists and
+/// is neither expired nor revoked. Used by assistant handoffs and runtime
+/// credential readers that do not carry an HTTP scope.
+pub fn active_consent_for_connection(
+    conn: &mut PgConnection,
+    connection_id: Uuid,
+    now: i64,
+) -> Result<Option<BankingConsent>, IntegrationError> {
+    let sql = format!("{} WHERE connection_id = $1 LIMIT 1", consent_select());
+    let row: Option<ConsentRow> = diesel::sql_query(sql)
+        .bind::<diesel::sql_types::Uuid, _>(connection_id)
+        .get_result(conn)
+        .optional()?;
+    Ok(row
+        .map(row_to_consent)
+        .filter(|consent| consent.is_active(now)))
+}
+
+fn account_reference_from_params(params: &Value) -> Vec<String> {
+    let mut refs = Vec::new();
+    if let Some(object) = params.as_object() {
+        for key in [
+            "account_id",
+            "accountId",
+            "account_ref",
+            "accountRef",
+            "account",
+            "balance_id",
+            "balanceId",
+        ] {
+            if let Some(value) = object.get(key).and_then(Value::as_str) {
+                let trimmed = value.trim();
+                if !trimmed.is_empty() {
+                    refs.push(trimmed.to_string());
+                }
+            }
+        }
+        for key in ["account_ids", "accountIds", "accounts"] {
+            if let Some(items) = object.get(key).and_then(Value::as_array) {
+                for item in items {
+                    if let Some(value) = item.as_str() {
+                        let trimmed = value.trim();
+                        if !trimmed.is_empty() {
+                            refs.push(trimmed.to_string());
+                        }
+                    }
+                }
+            }
+        }
+    }
+    refs
+}
+
+fn account_ref_of_object(object: &serde_json::Map<String, Value>) -> Option<&str> {
+    for key in [
+        "account_id",
+        "accountId",
+        "account_ref",
+        "accountRef",
+        "account",
+        "source_account_id",
+    ] {
+        if let Some(value) = object.get(key).and_then(Value::as_str) {
+            let trimmed = value.trim();
+            if !trimmed.is_empty() {
+                return Some(trimmed);
+            }
+        }
+    }
+    None
+}
+
+fn value_authorized_for_consent(value: &Value, allowed: &[String]) -> bool {
+    match value {
+        Value::Object(object) => match account_ref_of_object(object) {
+            Some(reference) => allowed.iter().any(|account| account == reference),
+            None => object
+                .get("id")
+                .and_then(Value::as_str)
+                .map(|id| allowed.iter().any(|account| account == id))
+                .unwrap_or(true),
+        },
+        _ => true,
+    }
+}
+
+fn filter_account_items(value: &mut Value, allowed: &[String]) {
+    match value {
+        Value::Array(items) => {
+            items.retain(|item| value_authorized_for_consent(item, allowed));
+            for item in items.iter_mut() {
+                filter_account_items(item, allowed);
+            }
+        }
+        Value::Object(object) => {
+            for key in ["accounts", "transactions", "items", "results", "balances"] {
+                if let Some(Value::Array(items)) = object.get_mut(key) {
+                    items.retain(|item| value_authorized_for_consent(item, allowed));
+                    for item in items.iter_mut() {
+                        filter_account_items(item, allowed);
+                    }
+                }
+            }
+            for (key, item) in object.iter_mut() {
+                if matches!(
+                    key.as_str(),
+                    "accounts" | "transactions" | "items" | "results" | "balances"
+                ) {
+                    continue;
+                }
+                filter_account_items(item, allowed);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn mask_account_fields(value: &mut Value) {
+    match value {
+        Value::Array(items) => {
+            for item in items {
+                mask_account_fields(item);
+            }
+        }
+        Value::Object(object) => {
+            for (key, item) in object.iter_mut() {
+                let lower = key.to_ascii_lowercase();
+                if matches!(
+                    lower.as_str(),
+                    "account_number"
+                        | "accountnumber"
+                        | "iban"
+                        | "routing_number"
+                        | "routingnumber"
+                        | "full_account_number"
+                ) {
+                    if let Some(raw) = item.as_str() {
+                        *item = Value::String(mask_account(raw));
+                    }
+                } else {
+                    mask_account_fields(item);
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Filters a provider outcome down to accounts in the active consent and
+/// masks raw account-number fields before the result reaches chat or the UI.
+pub fn filter_provider_outcome(outcome: &mut Value, consent: &BankingConsent) {
+    filter_account_items(outcome, &consent.allowed_accounts);
+    mask_account_fields(outcome);
+}
+
 /// Server-side guard invoked before provider dispatch. Banking feed actions
 /// are read-only and require an active, non-expired, non-revoked consent for
-/// this exact workspace and owner.
+/// this exact workspace and owner. Account parameters must be in the
+/// authorized account set.
 pub fn authorize_provider_action(
     conn: &mut PgConnection,
     scope: &ConnectionScope,
     row: &ConnectionRow,
     action: &str,
-) -> Result<(), String> {
-    if !is_banking_provider(&row.provider_slug) {
-        return Ok(());
+    params: &Value,
+) -> Result<Option<BankingConsent>, String> {
+    let banking = is_banking_provider(&row.provider_slug);
+    let feed_flag = row
+        .configuration
+        .get("banking_feed")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    let consent = if banking || feed_flag {
+        load_consent(conn, scope, row.id)
+            .map_err(|_| crate::providers::ERR_STORAGE_UNAVAILABLE.to_string())?
+    } else {
+        None
+    };
+    if !banking && !feed_flag {
+        return Ok(None);
     }
-    let consent = load_consent(conn, scope, row.id).map_err(|_| {
-        crate::providers::ERR_STORAGE_UNAVAILABLE.to_string()
+    if row.provider_slug.eq_ignore_ascii_case("wise")
+        && consent.is_none()
+        && !feed_flag
+    {
+        // Legacy Wise connections keep their existing transfer permission; the
+        // new statement feed is opt-in and one-way read-only.
+        return Ok(None);
+    }
+    action_allowed_for_feed(&row.provider_slug, action, true).map_err(|BankingError::ActionNotReadOnly(_)| {
+        crate::providers::ERR_ACTION_NOT_READ_ONLY.to_string()
     })?;
-    let feed_configured = consent.is_some()
-        || row
-            .configuration
-            .get("banking_feed")
-            .and_then(Value::as_bool)
-            .unwrap_or(false);
-    if !feed_configured && row.provider_slug == "wise" {
-        // Legacy Wise connections keep their existing transfer permission;
-        // the new statement feed is opt-in and one-way read-only.
-        return Ok(());
-    }
-    action_allowed_for_feed(&row.provider_slug, action, feed_configured)
-        .map_err(|BankingError::ActionNotReadOnly(_)| crate::providers::ERR_ACTION_NOT_READ_ONLY.to_string())?;
-    if row.provider_slug == "wise" && !feed_configured {
-        return Ok(());
-    }
     let binding = binding_from_scope(scope);
     let now = chrono::Utc::now().timestamp();
-    match consent {
-        Some(consent) => consent
-            .authorize_use(&binding, now)
-            .map_err(|_| ERR_CONSENT_INACTIVE.to_string()),
-        None => Err(ERR_CONSENT_INACTIVE.to_string()),
+    let consent = consent.ok_or_else(|| ERR_CONSENT_INACTIVE.to_string())?;
+    let is_statement_action = action.to_ascii_lowercase().contains("statement");
+    if let Err(error) = consent.authorize_use(&binding, now) {
+        if is_statement_action {
+            return Err(match error {
+                BankingError::ConsentExpired => {
+                    crate::wise_statements::ERR_STATEMENT_REAUTHORIZATION_REQUIRED.to_string()
+                }
+                _ => ERR_CONSENT_INACTIVE.to_string(),
+            });
+        }
+        return Err(ERR_CONSENT_INACTIVE.to_string());
     }
+    if is_statement_action {
+        consent
+            .authorize_statements(&binding, now)
+            .map_err(|error| match error {
+                BankingError::ConsentExpired => {
+                    crate::wise_statements::ERR_STATEMENT_REAUTHORIZATION_REQUIRED.to_string()
+                }
+                BankingError::StatementPermissionRequired
+                | BankingError::MissingRequiredScope(_) => {
+                    crate::wise_statements::ERR_STATEMENT_PERMISSION_MISSING.to_string()
+                }
+                _ => ERR_CONSENT_INACTIVE.to_string(),
+            })?;
+    }
+    for reference in account_reference_from_params(params) {
+        if consent
+            .authorize_account(&binding, &reference, now)
+            .is_err()
+        {
+            return Err(ERR_ACCOUNT_NOT_AUTHORIZED.to_string());
+        }
+    }
+    Ok(Some(consent))
 }
