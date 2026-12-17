@@ -54,3 +54,10 @@ mod tests_b;
 #[cfg(test)]
 #[path = "ui_tests_batch_15/tests_c.rs"]
 mod tests_c;
+
+fn main() {
+    println!(
+        "ui-tests-batch-15 is compiled as #[cfg(test)] tests; \
+         run cargo test --bin ui-tests-batch-15"
+    );
+}

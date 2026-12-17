@@ -380,5 +380,5 @@ fn collab_roles_change_and_comment_consumers() {
             );
         }
     }
-    require_text(suite("js/collab-audience.js"), "GBCollabAudience", "audience export");
+    require_text(&suite("js/collab-audience.js"), "GBCollabAudience", "audience export");
 }

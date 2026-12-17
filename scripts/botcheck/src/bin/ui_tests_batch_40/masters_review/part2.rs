@@ -260,7 +260,7 @@ pub fn review(state: &MastersState, options: &ReviewOptions) -> Vec<Finding> {
     for slide_key in slide_keys {
         let slide = state.slides.get(&slide_key);
         let values: BTreeMap<String, Value> = match options.content.get(&slide_key) {
-            Some(Value::Object(map)) => map.clone(),
+            Some(Value::Object(map)) => map.iter().map(|(key, value)| (key.clone(), value.clone())).collect(),
             _ => BTreeMap::new(),
         };
         let mut layout_opt = layout_for(state, slide);

@@ -56,8 +56,9 @@ fn docs_five_editors_merge_and_recover() {
             base_content: fixture.clone(),
         };
         let local = fixture.replacen("middle", "middle-sender", 1);
+        let state_id = server.state.id.clone();
         let result = docs_send_save(
-            &server.state.id,
+            &state_id,
             &mut entry,
             &local,
             &mut guard,

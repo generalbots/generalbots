@@ -4,7 +4,7 @@ use super::virtual_model::{
     anchor_for, build, global_offset, scroll_for_anchor, serialize, window_for, Model, Window,
     WindowOptions, PAGE_H,
 };
-use super::virtual_search::{replace, ReplaceResult, SearchOptions, SearchMatch};
+use super::virtual_search::{replace, search, ReplaceResult, SearchOptions, SearchMatch};
 use super::virtual_ops::{replace_block_html, should_virtualize};
 use std::collections::BTreeMap;
 

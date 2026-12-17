@@ -1,6 +1,9 @@
 //! Pure DOM/model helpers for the docs structure port.
 
-use super::structure_model::{esc, field_html, find_target, kind_label};
+use super::structure_model::{
+    compute_numbering, esc, field_html, find_target, heading_level, kind_label, label, Record,
+    StructureConfig, Target,
+};
 use std::collections::BTreeMap;
 
 #[derive(Clone, Debug)]
@@ -24,7 +27,7 @@ impl Dom {
             text: String::new(),
             children: Vec::new(),
         };
-        Self { nodes: vec![root], root }
+        Self { nodes: vec![root], root: 0 }
     }
 
     pub(super) fn create(&mut self, tag: &str, text: &str) -> usize {

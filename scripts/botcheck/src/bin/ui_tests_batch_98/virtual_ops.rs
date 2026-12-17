@@ -1,8 +1,10 @@
 //! Projections, print segments, page-number lines for docs virtualize port.
 
 use super::virtual_model::{
-    build, reindex, Block, Model, VIRTUAL_MIN_BLOCKS, VIRTUAL_MIN_BYTES, VIRTUAL_MIN_PAGES,
+    build, reindex, serialize, Block, Model, VIRTUAL_MIN_BLOCKS, VIRTUAL_MIN_BYTES,
+    VIRTUAL_MIN_PAGES,
 };
+use super::virtual_search::escape_html;
 
 pub(super) fn full_text(model: &Model) -> String {
     let mut parts = Vec::new();
