@@ -1,4 +1,5 @@
 use super::*;
+use super::part2::{skipped_coords, write_cell};
 
 impl Server {
     pub fn merge_replay(&mut self, user: &str, id: &str, cursor: i64, ops: &[Value]) -> Value {

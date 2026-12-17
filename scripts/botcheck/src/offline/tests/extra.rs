@@ -155,7 +155,7 @@ fn cyclic_parent_reference_is_reported_once_with_canonical_rotation() {
     }
     fixture.write(
         "scripts/botcheck/offline-inventory/00.tsv",
-        &[
+        &([
             "path\tclassification\towner\texecution\tparent\tdisposition".to_owned(),
             row(
                 &a,
@@ -183,7 +183,7 @@ fn cyclic_parent_reference_is_reported_once_with_canonical_rotation() {
             ),
         ]
         .join("\n")
-            + "\n",
+            + "\n"),
     );
     let error = validate(fixture.root(), &[a.clone(), b.clone(), c.clone()])
         .expect_err("cycle must fail");

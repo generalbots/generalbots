@@ -6,6 +6,7 @@ pub use super::anim_engine_primitives::{timeline, total_of};
 use super::anim_state_model::{AnimationApi, Effect, Transition};
 use std::collections::{BTreeMap, VecDeque};
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PlayOutcome {
     Immediate,
     Pending,

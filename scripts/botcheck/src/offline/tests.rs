@@ -81,7 +81,7 @@ fn base_fixture(tag: &str) -> (TempRoot, Vec<String>) {
     fixture.write("scripts/botcheck/pending.txt", &format!("{e}\n"));
     fixture.write(
         "scripts/botcheck/offline-inventory/00.tsv",
-        &[
+        &([
             "path\tclassification\towner\texecution\tparent\tdisposition".to_owned(),
             row(&a, "standalone-offline", "suite-docs", "npm,ci", "-", "scheduled"),
             row(&b, "standalone-offline", "suite-docs", "npm", "-", "scheduled"),
@@ -90,7 +90,7 @@ fn base_fixture(tag: &str) -> (TempRoot, Vec<String>) {
             row(&e, "pending-review", "suite-docs", "none", "-", "pending-review"),
         ]
         .join("\n")
-            + "\n",
+            + "\n"),
     );
     (fixture, vec![a, b, c, d, e])
 }
@@ -206,7 +206,7 @@ fn missing_parent_and_cyclic_parent_reference_are_reported() {
     paths.push(g.clone());
     fixture.write(
         "scripts/botcheck/offline-inventory/01.tsv",
-        &[
+        &([
             row(
                 &f,
                 "transitive-with-parent",
@@ -225,7 +225,7 @@ fn missing_parent_and_cyclic_parent_reference_are_reported() {
             ),
         ]
         .join("\n")
-            + "\n",
+            + "\n"),
     );
     let manifest =
         fs::read_to_string(fixture.root().join("scripts/botcheck/offline-inventory/00.tsv"))

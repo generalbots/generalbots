@@ -131,6 +131,7 @@ impl Fixture {
                 self.state.media_type.clone()
             },
             agent: self.state.agent,
+            app_automation_wanted: self.state.app_automation_wanted,
             app_automation: self.state.agent && self.state.app_automation_wanted,
         }
     }
@@ -175,7 +176,7 @@ impl Fixture {
         }
         self.doc.set_text(title, "Chat controls");
         self.doc.set_attr(panel, "role", "dialog");
-        self.doc.set_attr(panel, "aria-labelledby", self.doc.id(title).to_string());
+        self.doc.set_attr(panel, "aria-labelledby", self.doc.id(title));
         if self.doc.attr(panel, "aria-label").is_none() {
             self.doc.set_attr(panel, "aria-label", "Chat controls");
         }

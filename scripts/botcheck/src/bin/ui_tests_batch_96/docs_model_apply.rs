@@ -1,5 +1,6 @@
 //! Reducer and inverse computation for the docs model (#2423).
 
+use super::docs_model_ops::Command;
 use super::docs_model_types::*;
 use serde_json::{json, Value};
 

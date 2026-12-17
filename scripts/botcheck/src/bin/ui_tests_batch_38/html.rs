@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use self::part2::{find_tag_end, parse_attrs};
 
 #[derive(Clone, Debug)]
 pub struct Node {

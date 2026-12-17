@@ -62,13 +62,13 @@ fn fresh_has_stable_empty_deck_scoped_shape() {
     for key in ["viewers", "events", "questions", "polls"] {
         assert!(rows_of(&state, key).is_empty(), "{key} not empty");
     }
-    let follow = match state.get("follow") {
+    let follow = match state.get("follow").cloned() {
         Some(value) => value,
         None => json!({}),
     };
     assert_eq!(field_num(follow, "presenterSlide"), 0.0, "follow presenter slide");
     assert!(matches!(follow.get("devices"), Some(Value::Array(_))), "follow devices array");
-    let console = match state.get("console") {
+    let console = match state.get("console").cloned() {
         Some(value) => value,
         None => json!({}),
     };
@@ -175,11 +175,11 @@ fn per_slide_engagement_sums_seeded_stream() {
 #[test]
 fn completion_rate_and_privacy_buckets_are_stable() {
     let report = compute(&seeded());
-    let devices = match report.get("deviceBuckets") {
+    let devices = match report.get("deviceBuckets").cloned() {
         Some(value) => value,
         None => json!({}),
     };
-    let geo = match report.get("geoBuckets") {
+    let geo = match report.get("geoBuckets").cloned() {
         Some(value) => value,
         None => json!({}),
     };
