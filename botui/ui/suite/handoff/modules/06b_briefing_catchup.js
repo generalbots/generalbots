@@ -16,7 +16,7 @@
 
     function workspace() {
         const identity = window.__GB_SESSION__ || {};
-        return JSON.stringify([identity.user_id, identity.session_id, identity.organization_id, identity.bot_id]);
+        return JSON.stringify([identity.user_id || '', identity.session_id || '', identity.organization_id || identity.org_id || '', identity.organization || '', identity.workspace_id || identity.workspace || '', identity.branch_id || '', identity.bot_id || '', identity.bot_name || '']);
     }
 
     function numberOrNull(value) {
@@ -85,7 +85,7 @@
     // that moves after a deliberate review.
     function resolveBriefing(id, events) {
         const review = reviews.get(String(id));
-        if (review && review.scope === scope) {
+        if (review && review.scope === scope && review.scope === workspace()) {
             return Object.assign({}, review, { reviewed: true });
         }
         return briefingFromEvents(events);
@@ -259,6 +259,7 @@
     }
 
     function renderCatchUp(data) {
+        syncScope();
         const selection = app.state.conversationSelection || app.state.current;
         const node = panel();
         if (!node || !selection) return;
@@ -314,6 +315,7 @@
     }
 
     function jump() {
+        syncScope();
         const thread = document.getElementById('conversation-thread');
         const first = thread && thread.querySelector('[data-catchup-first]');
         if (!first) return false;
@@ -324,6 +326,7 @@
     }
 
     function acknowledge() {
+        syncScope();
         const selection = app.state.conversationSelection || app.state.current;
         const plan = app._catchUpPlan;
         if (!selection || !plan || !plan.briefing || !plan.entries.length) return false;
@@ -356,6 +359,7 @@
     }
 
     function requestHistory() {
+        syncScope();
         const selection = app.state.conversationSelection || app.state.current;
         if (!selection || typeof app._loadConversationThread !== 'function') return false;
         app._loadConversationThread(selection);
@@ -369,6 +373,15 @@
         reviews.clear();
         app._catchUpPlan = null;
         hidePanel();
+        if (app.state.current || app.state.conversationSelection) {
+            app.state.current = null;
+            app.state.conversationSelection = null;
+            app.state.currentEvents = [];
+            const panel = document.getElementById('handoffConversation');
+            if (panel) panel.classList.add('hidden');
+            const thread = document.getElementById('conversation-thread');
+            if (thread) thread.textContent = '';
+        }
     }
 
     const baseOpen = app.openConversation;
@@ -396,7 +409,7 @@
     }
 
     app.catchUpPlan = catchUpPlan;
-    app.briefingReview = function (id) { return reviews.get(String(id)) || null; };
+    app.briefingReview = function (id) { syncScope(); return reviews.get(String(id)) || null; };
     app.acknowledgeBriefing = acknowledge;
     window.addEventListener?.('gb:session:ready', syncScope);
     window.addEventListener?.('gb:session:cleared', syncScope);

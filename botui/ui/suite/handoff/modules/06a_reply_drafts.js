@@ -13,7 +13,7 @@
 
     function workspace() {
         const identity = window.__GB_SESSION__ || {};
-        return JSON.stringify([identity.user_id, identity.session_id, identity.organization_id, identity.bot_id]);
+        return JSON.stringify([identity.user_id || '', identity.session_id || '', identity.organization_id || identity.org_id || '', identity.organization || '', identity.workspace_id || identity.workspace || '', identity.branch_id || '', identity.bot_id || '', identity.bot_name || '']);
     }
 
     function syncScope() {
@@ -22,9 +22,10 @@
         scope = next;
         drafts.clear();
         pending.clear();
-        if (binding) {
-            binding.input.value = "";
-            delete binding.input.dataset.handoffConversation;
+        const input = document.getElementById("conversation-reply");
+        if (input) {
+            input.value = "";
+            delete input.dataset.handoffConversation;
         }
         binding = null;
         fallbackSelection = null;
