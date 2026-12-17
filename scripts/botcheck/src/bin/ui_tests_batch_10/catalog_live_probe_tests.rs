@@ -292,36 +292,39 @@ fn live_probe_success_reports_removed_events_preview_minutes_and_clock() {
     let (outcome, checks) = run_collect(&options);
     assert!(!outcome.skipped);
     assert_eq!(outcome.messages, Vec::<String>::new());
-    assert_eq!(checks.len(), 10);
-    assert_eq!(checks[0].label, "live catalog does not emit \"legacy-a\"");
+    assert_eq!(checks.len(), 11);
+    assert_eq!(checks[0].label, "live catalog has an apps array");
     assert!(checks[0].condition);
     assert_eq!(checks[0].detail, None);
-    assert_eq!(checks[1].label, "live catalog still advertises removed launcher id \"legacy-b\"");
+    assert_eq!(checks[1].label, "live catalog does not emit \"legacy-a\"");
     assert!(checks[1].condition);
-    assert!(checks[1].detail.as_deref().map(|value| value.contains("\"legacy-b\"")).unwrap_or(false));
-    assert_eq!(checks[2].label, "live catalog still advertises removed launcher id \"legacy-c\"");
-    assert!(!checks[2].condition);
-    assert!(checks[2].detail.as_deref().map(|value| value.contains("\"legacy-c\"")).unwrap_or(false));
-    assert_eq!(checks[3].label, "live catalog still advertises removed launcher id \"legacy-d\"");
+    assert_eq!(checks[1].detail, None);
+    assert_eq!(checks[2].label, "live catalog still advertises removed launcher id \"legacy-b\"");
+    assert!(checks[2].condition);
+    assert!(checks[2].detail.as_deref().map(|value| value.contains("\"legacy-b\"")).unwrap_or(false));
+    assert_eq!(checks[3].label, "live catalog still advertises removed launcher id \"legacy-c\"");
     assert!(!checks[3].condition);
-    assert_eq!(checks[4].label, "live Events title is \"Event stream (Admin)\"");
-    assert!(checks[4].condition);
-    assert!(checks[4].detail.as_deref().map(|value| value.contains("\"events\"")).unwrap_or(false));
-    assert_eq!(checks[5].label, "live Events is admin-only and not launcher-pinned (#3436)");
+    assert!(checks[3].detail.as_deref().map(|value| value.contains("\"legacy-c\"")).unwrap_or(false));
+    assert_eq!(checks[4].label, "live catalog still advertises removed launcher id \"legacy-d\"");
+    assert!(!checks[4].condition);
+    assert_eq!(checks[5].label, "live Events title is \"Event stream (Admin)\"");
     assert!(checks[5].condition);
-    assert_eq!(checks[6].label, "live preview is internal and not launcher-pinned (#3377/#3378)");
+    assert!(checks[5].detail.as_deref().map(|value| value.contains("\"events\"")).unwrap_or(false));
+    assert_eq!(checks[6].label, "live Events is admin-only and not launcher-pinned (#3436)");
     assert!(checks[6].condition);
-    assert_eq!(checks[7].label, "live minutes is internal and not launcher-pinned (#3377/#3378)");
+    assert_eq!(checks[7].label, "live preview is internal and not launcher-pinned (#3377/#3378)");
     assert!(checks[7].condition);
-    assert_eq!(checks[8].label, "live catalog emits Clock exactly once (#3424)");
+    assert_eq!(checks[8].label, "live minutes is internal and not launcher-pinned (#3377/#3378)");
     assert!(checks[8].condition);
-    assert_eq!(checks[8].detail.as_deref(), Some("1"));
-    assert_eq!(checks[9].label, "live Clock is the always-visible replacement (#3424)");
+    assert_eq!(checks[9].label, "live catalog emits Clock exactly once (#3424)");
     assert!(checks[9].condition);
+    assert_eq!(checks[9].detail.as_deref(), Some("1"));
+    assert_eq!(checks[10].label, "live Clock is the always-visible replacement (#3424)");
+    assert!(checks[10].condition);
     assert_eq!(outcome.errors.len(), 2);
     assert!(outcome.errors[0].starts_with("Offending entry: "));
-    assert!(outcome.errors[0].contains("\"compliance\""));
-    assert!(outcome.errors[1].contains("\"templates\""));
+    assert!(outcome.errors[0].contains("\"legacy-c\""));
+    assert!(outcome.errors[1].contains("\"legacy-d\""));
 }
 
 #[test]
@@ -342,22 +345,24 @@ fn live_probe_failures_and_first_id_wins() {
         admin_title: "Event stream (Admin)",
     };
     let (_outcome, checks) = run_collect(&options);
-    assert_eq!(checks.len(), 6);
-    assert_eq!(checks[0].label, "live Events title is \"Event stream (Admin)\"");
-    assert!(!checks[0].condition);
-    assert_eq!(checks[1].label, "live Events is admin-only and not launcher-pinned (#3436)");
+    assert_eq!(checks.len(), 7);
+    assert_eq!(checks[0].label, "live catalog has an apps array");
+    assert!(checks[0].condition);
+    assert_eq!(checks[1].label, "live Events title is \"Event stream (Admin)\"");
     assert!(!checks[1].condition);
-    assert_eq!(checks[2].label, "live preview is internal and not launcher-pinned (#3377/#3378)");
+    assert_eq!(checks[2].label, "live Events is admin-only and not launcher-pinned (#3436)");
     assert!(!checks[2].condition);
-    assert_eq!(checks[3].label, "live minutes is internal and not launcher-pinned (#3377/#3378)");
+    assert_eq!(checks[3].label, "live preview is internal and not launcher-pinned (#3377/#3378)");
     assert!(!checks[3].condition);
-    assert_eq!(checks[3].detail, None);
-    assert_eq!(checks[4].label, "live catalog emits Clock exactly once (#3424)");
+    assert_eq!(checks[4].label, "live minutes is internal and not launcher-pinned (#3377/#3378)");
     assert!(!checks[4].condition);
-    assert_eq!(checks[4].detail.as_deref(), Some("2"));
-    assert_eq!(checks[5].label, "live Clock is the always-visible replacement (#3424)");
+    assert_eq!(checks[4].detail, None);
+    assert_eq!(checks[5].label, "live catalog emits Clock exactly once (#3424)");
     assert!(!checks[5].condition);
-    assert_eq!(checks[5].detail.as_deref(), Some(""));
+    assert_eq!(checks[5].detail.as_deref(), Some("2"));
+    assert_eq!(checks[6].label, "live Clock is the always-visible replacement (#3424)");
+    assert!(!checks[6].condition);
+    assert_eq!(checks[6].detail.as_deref(), Some(""));
 
     let duplicate = json!({"apps": [
         {"id": "templates", "launcher_visibility": "app"},
@@ -377,9 +382,11 @@ fn live_probe_failures_and_first_id_wins() {
         admin_title: "Event stream (Admin)",
     };
     let (outcome_first, checks_first) = run_collect(&options_first);
-    assert_eq!(checks_first.len(), 7);
+    assert_eq!(checks_first.len(), 8);
+    assert_eq!(checks_first[0].label, "live catalog has an apps array");
     assert!(checks_first[0].condition);
-    assert!(checks_first[0]
+    assert!(checks_first[1].condition);
+    assert!(checks_first[1]
         .detail
         .as_deref()
         .map(|value| value.contains("\"app\""))
@@ -402,6 +409,6 @@ fn live_probe_failures_and_first_id_wins() {
         admin_title: "Custom title",
     };
     let (_outcome_custom, checks_custom) = run_collect(&options_custom);
-    assert_eq!(checks_custom[0].label, "live Events title is \"Custom title\"");
-    assert!(!checks_custom[0].condition);
+    assert_eq!(checks_custom[1].label, "live Events title is \"Custom title\"");
+    assert!(!checks_custom[1].condition);
 }
