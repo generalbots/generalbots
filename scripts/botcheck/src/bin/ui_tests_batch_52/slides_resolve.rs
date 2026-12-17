@@ -1,4 +1,4 @@
-use super::slides_catalog::{Cache, PendingDrive, PendingRead};
+use super::slides_catalog::{Cache, FetchCall, PendingDrive, PendingRead};
 use super::slides_model::SlidesHub;
 use serde_json::json;
 

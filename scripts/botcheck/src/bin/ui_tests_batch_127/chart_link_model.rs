@@ -210,8 +210,8 @@ pub fn refresh_on_open(state: &mut Value, now: f64) -> Vec<String> {
             None => continue,
         };
         let range = chart["link"]["range"].as_str().unwrap_or("").to_string();
-        let refresh = chart["link"]["refreshOnOpen"].as_bool().unwrap_or(false);
-        if !range.is_empty() && refresh {
+        let refresh_on_open = chart["link"]["refreshOnOpen"].as_bool().unwrap_or(false);
+        if !range.is_empty() && refresh_on_open {
             let _ = refresh(state, &id, None, now);
             changed.push(id);
         }

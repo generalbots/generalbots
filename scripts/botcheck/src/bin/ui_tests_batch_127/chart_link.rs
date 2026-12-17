@@ -3,10 +3,10 @@
 
 use super::chart_link_model::{
     apply_matrix, clear_link, col_index, columns_from_matrix, get_chart, linked_chart,
-    link_source, mark_source_changed, new_chart, parse_range, refresh, refresh_on_open,
+    link_source, mark_source_changed, new_chart, parse_range, put_chart, refresh, refresh_on_open,
     set_link, status, valid_range,
 };
-use super::chart_state_model::fresh;
+use super::chart_state_model::{fresh, normalize};
 use super::support::{find_index, forbid_match, require_all, require_text};
 use serde_json::{json, Value};
 

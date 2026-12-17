@@ -176,7 +176,7 @@ impl ScenarioDialog {
             self.pending = Some(if result.pending.is_empty() {
                 entries
             } else {
-                result.pending
+                result.pending.clone()
             });
             self.status = Env::failure_message(&result);
             self.status_error = true;

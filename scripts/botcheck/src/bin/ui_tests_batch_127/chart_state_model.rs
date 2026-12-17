@@ -65,7 +65,7 @@ fn js_string(value: Option<&Value>) -> String {
     }
 }
 
-fn field(value: Option<&Value>, key: &str) -> Option<&Value> {
+fn field<'a>(value: Option<&'a Value>, key: &str) -> Option<&'a Value> {
     value.and_then(|v| v.get(key))
 }
 

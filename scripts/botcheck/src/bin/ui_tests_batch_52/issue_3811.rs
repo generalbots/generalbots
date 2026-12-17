@@ -57,12 +57,12 @@ fn docs_table_cell_paragraphs_survive_render_virtualize_sanitize_and_edit() {
     );
 
     let dom = read(dom_rel);
-    require_match(dom, r"function childNodes[\s\S]*?article\.childNodes \|\| article\.children", "virtual DOM top-level children");
+    require_match(&dom, r"function childNodes[\s\S]*?article\.childNodes \|\| article\.children", "virtual DOM top-level children");
     assert!(
         !dom.contains("querySelectorAll(\"p\")") && !dom.contains("querySelectorAll('p')"),
         "virtual DOM never re-splits paragraphs inside a cell"
     );
-    require_match(dom, r"htmlForNode[\s\S]*?node\.outerHTML", "mounted block outerHTML");
+    require_match(&dom, r"htmlForNode[\s\S]*?node\.outerHTML", "mounted block outerHTML");
 
     let sanitize = read(sanitize_rel);
     assert!(

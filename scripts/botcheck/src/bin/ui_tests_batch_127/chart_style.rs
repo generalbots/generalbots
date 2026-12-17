@@ -272,8 +272,8 @@ fn tokens_returns_same_flat_palette_for_fixed_theme() {
 
 #[test]
 fn tokens_returns_empty_for_null_and_flatless_themes() {
-    assert_eq!(tokens(&json!(null)), json!({}), "null theme did not yield {}");
-    assert_eq!(tokens(&json!({})), json!({}), "flatless theme did not yield {}");
+    assert_eq!(tokens(&json!(null)), json!({}), "null theme did not yield {{}}");
+    assert_eq!(tokens(&json!({})), json!({}), "flatless theme did not yield {{}}");
 }
 
 #[test]
