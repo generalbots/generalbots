@@ -81,20 +81,30 @@ fn project_is_accessible(
 }
 
 fn match_existing_project<'a>(
-    projects: &'a [ExistingProjectRef],
+    context: &'a InitiativeContext,
     units: &[&OrgUnitSnapshot],
     proposed_title: &str,
     start: NaiveDate,
     end: NaiveDate,
     claimed_projects: &HashSet<Uuid>,
-    authorized_units: &HashSet<Uuid>,
-    denied_units: &HashSet<Uuid>,
 ) -> Option<&'a ExistingProjectRef> {
+    let authorized_units: HashSet<Uuid> = context
+        .units
+        .iter()
+        .filter(|unit| unit.included && !unit.restricted)
+        .map(|unit| unit.id)
+        .collect();
+    let denied_units: HashSet<Uuid> = context
+        .units
+        .iter()
+        .filter(|unit| unit.restricted || !unit.included)
+        .map(|unit| unit.id)
+        .collect();
     let title = proposed_title.to_lowercase();
-    projects.iter().find(|project| {
+    context.existing_projects.iter().find(|project| {
         if !is_active_project(project)
             || claimed_projects.contains(&project.id)
-            || !project_is_accessible(project, authorized_units, denied_units)
+            || !project_is_accessible(project, &authorized_units, &denied_units)
             || !project_overlaps_period(project, start, end)
         {
             return false;
@@ -359,18 +369,6 @@ pub fn propose_initiatives(context: &InitiativeContext) -> Result<Vec<Initiative
         .iter()
         .filter(|unit| unit.included && !unit.restricted && unit.kind == "department")
         .collect();
-    let authorized_units: HashSet<Uuid> = context
-        .units
-        .iter()
-        .filter(|unit| unit.included && !unit.restricted)
-        .map(|unit| unit.id)
-        .collect();
-    let denied_units: HashSet<Uuid> = context
-        .units
-        .iter()
-        .filter(|unit| unit.restricted || !unit.included)
-        .map(|unit| unit.id)
-        .collect();
     let mut proposals: Vec<InitiativeProposal> = Vec::new();
     let mut handled_units: HashSet<Uuid> = HashSet::new();
 
@@ -453,14 +451,12 @@ pub fn propose_initiatives(context: &InitiativeContext) -> Result<Vec<Initiative
                 .max()
                 .unwrap_or(start);
             let existing = match_existing_project(
-                &context.existing_projects,
+                context,
                 &shared_units,
                 "Qualified pipeline programme",
                 start,
                 end,
                 &claimed_projects,
-                &authorized_units,
-                &denied_units,
             );
             if let Some(project) = existing {
                 claimed_projects.insert(project.id);
@@ -484,9 +480,11 @@ pub fn propose_initiatives(context: &InitiativeContext) -> Result<Vec<Initiative
                 }
             }
             let capacity_short = any_available && available_total + 0.001 < total_effort;
-            let reason = existing
-                .map(|_| "existing active project covers the shared pipeline scope; propose reuse instead of duplicate projects")
-                .unwrap_or("no active project covers both units; propose new shared initiative");
+            let reason = if existing.is_some() {
+                "existing active project covers the shared pipeline scope; propose reuse instead of duplicate projects"
+            } else {
+                "no active project covers both units; propose new shared initiative"
+            };
             let mut proposal = InitiativeProposal {
                 item_key: shared_key.clone(),
                 initiative_id: stable_item_id(context.draft_id, &shared_key),
@@ -592,14 +590,12 @@ pub fn propose_initiatives(context: &InitiativeContext) -> Result<Vec<Initiative
             None
         } else {
             match_existing_project(
-                &context.existing_projects,
+                context,
                 &[unit],
                 &title,
                 start,
                 end,
                 &claimed_projects,
-                &authorized_units,
-                &denied_units,
             )
         };
         if let Some(project) = existing {
@@ -663,21 +659,17 @@ pub fn propose_initiatives(context: &InitiativeContext) -> Result<Vec<Initiative
         let shared_exists = proposals
             .iter()
             .any(|proposal| proposal.item_key == "initiative:qualified-pipeline");
-        let reason = existing
-            .map(|project| {
-                if kind == "extend_existing" {
-                    "active renewal project covers part of the scope, propose extension"
-                } else {
-                    "scope already covered, propose reuse"
-                }
-            })
-            .unwrap_or_else(|| {
-                if kind_hint == "finance" {
-                    "lightweight Finance reconciliation needs no project; propose standalone task"
-                } else {
-                    "no active project matches scope and dates; propose new project"
-                }
-            });
+        let reason = if existing.is_some() {
+            if kind == "extend_existing" {
+                "active renewal project covers part of the scope, propose extension"
+            } else {
+                "scope already covered, propose reuse"
+            }
+        } else if kind_hint == "finance" {
+            "lightweight Finance reconciliation needs no project; propose standalone task"
+        } else {
+            "no active project matches scope and dates; propose new project"
+        };
         let match_text = existing
             .map(|project| match_explanation(project, reason))
             .unwrap_or_else(|| reason.to_string());
