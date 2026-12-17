@@ -24,15 +24,31 @@ pub(super) fn run_failure_response(
     phase: &'static str,
     error: String,
 ) -> (StatusCode, Json<serde_json::Value>) {
+    run_failure_response_with_revisions(status, phase, error, None, None)
+}
+
+pub(super) fn run_failure_response_with_revisions(
+    status: StatusCode,
+    phase: &'static str,
+    error: String,
+    serving_revision: Option<&str>,
+    attempted_revision: Option<&str>,
+) -> (StatusCode, Json<serde_json::Value>) {
     let safe = botsecurity_core::error_sanitizer::ErrorSanitizer::production()
         .sanitize_message(&error);
-    log::warn!("Vibe Run failed at {phase}: {safe}");
+    log::warn!(
+        "Vibe Run failed at {phase} (attempted revision {}, serving revision {}): {safe}",
+        attempted_revision.unwrap_or("none"),
+        serving_revision.unwrap_or("none")
+    );
     (
         status,
         Json(serde_json::json!({
             "success": false,
             "phase": phase,
             "error": safe,
+            "serving_revision": serving_revision,
+            "attempted_revision": attempted_revision,
         })),
     )
 }
