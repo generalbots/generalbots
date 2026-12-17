@@ -4,6 +4,29 @@ use std::collections::HashSet;
 
 const MAX_REDUNDANT_TURNS: u8 = 3;
 
+#[cfg(test)]
+use std::cell::Cell;
+
+#[cfg(test)]
+thread_local! {
+    static PREFIX_UNBOUNDED: Cell<bool> = Cell::new(false);
+}
+
+/// Test-only switch used by the deterministic before/after comparison to run
+/// the same fixture with the pre-fix unbounded behavior. Only the current test
+/// thread is affected and the guard restores the previous value on drop.
+#[cfg(test)]
+pub(super) struct PrefixUnboundedGuard {
+    previous: bool,
+}
+
+#[cfg(test)]
+impl Drop for PrefixUnboundedGuard {
+    fn drop(&mut self) {
+        PREFIX_UNBOUNDED.with(|flag| flag.set(self.previous));
+    }
+}
+
 #[derive(Default)]
 pub(super) struct ReadProgress {
     seen: HashSet<[u8; 32]>,
@@ -11,9 +34,19 @@ pub(super) struct ReadProgress {
 }
 
 impl ReadProgress {
+    #[cfg(test)]
+    pub(super) fn simulate_prefix_unbounded() -> PrefixUnboundedGuard {
+        let previous = PREFIX_UNBOUNDED.with(|flag| flag.replace(true));
+        PrefixUnboundedGuard { previous }
+    }
+
     /// Detect repeated results without caching reads. The same path can be
     /// edited outside the run at any time, so each read still reaches storage.
     pub(super) fn stalled(&mut self, calls: &[VibeToolCall]) -> bool {
+        #[cfg(test)]
+        if PREFIX_UNBOUNDED.with(|flag| flag.get()) {
+            return false;
+        }
         if calls.is_empty() {
             self.redundant_turns = 0;
             return false;

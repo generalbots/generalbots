@@ -193,6 +193,16 @@ pub async fn publish_resource(
 
 /// Reads a resource by hash: revocation gate, then cache, then Drive.
 pub async fn read_resource(state: &AppState, bucket: &str, hash: &str) -> Option<StoredResource> {
+    read_resource_from_drive(state.drive.as_ref(), bucket, hash).await
+}
+
+/// Same read path as [`read_resource`] with an explicit Drive handle, so
+/// generated-app MCP tests can exercise the real list/read flow offline.
+pub async fn read_resource_from_drive(
+    drive: Option<&std::sync::Arc<dyn botlib::traits::DriveRepository>>,
+    bucket: &str,
+    hash: &str,
+) -> Option<StoredResource> {
     // #2798 — checked before the cache AND the Drive fallback: a revoked hash
     // must never be re-inserted by a request that still carries a valid token.
     if is_hash_revoked(hash) {
@@ -204,7 +214,7 @@ pub async fn read_resource(state: &AppState, bucket: &str, hash: &str) -> Option
             return Some(resource);
         }
     }
-    let drive = state.drive.as_ref()?;
+    let drive = drive?;
     let key = format!("_sandbox/ui/{hash}.html");
     let bytes = drive.get_object(bucket, &key).await.ok()?;
     let html = String::from_utf8(bytes).ok()?;

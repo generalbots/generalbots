@@ -2,7 +2,7 @@
 //! across direct REST, run execution, MCP, persisted history and telemetry.
 
 use super::test_support::*;
-use super::mcp::VibeMcpQuery;
+use super::mcp::{register_test_project, VibeMcpQuery};
 use crate::tool_executor::{
     ToolCategory, ToolDescriptor, ToolFuture, ToolHandler, ToolSchema,
 };
@@ -102,6 +102,7 @@ async fn existing_file_succeeds_and_missing_file_stops_dependent_work_across_sur
     workspace.seed_file(project, "control\n");
     let harness = test_harness();
     let user = test_user();
+    register_test_project(project);
     let side_effects = Arc::new(AtomicUsize::new(0));
     register_side_effect(&harness, side_effects.clone()).await;
 
@@ -193,6 +194,14 @@ async fn existing_file_succeeds_and_missing_file_stops_dependent_work_across_sur
     let persisted = latest_persisted(&harness, existing_run);
     assert_eq!(persisted.state, VibeRunState::Completed);
     assert_eq!(persisted.tool_calls.len(), 2);
+    let stored = harness
+        .api
+        .runs_store
+        .get_run(existing_run)
+        .expect("completed run persisted through VibeRunStore::save_run");
+    assert_eq!(stored.state, VibeRunState::Completed);
+    assert_eq!(stored.tool_calls.len(), 2);
+    assert!(stored.tool_calls.iter().all(|call| call.handler_succeeded()));
     let existing_events = harness
         .telemetry
         .get_events_for_run(existing_run, 100)
@@ -246,6 +255,18 @@ async fn existing_file_succeeds_and_missing_file_stops_dependent_work_across_sur
     assert_eq!(persisted.state, VibeRunState::Failed);
     assert!(persisted.tool_calls[1].skipped);
     assert_eq!(persisted.tool_calls[1].attempts, 0);
+    let stored = harness
+        .api
+        .runs_store
+        .get_run(missing_run)
+        .expect("failed run persisted through VibeRunStore::save_run");
+    assert_eq!(stored.state, VibeRunState::Failed);
+    assert!(stored.tool_calls[0]
+        .result
+        .as_ref()
+        .is_some_and(|result| !result.success));
+    assert!(stored.tool_calls[1].skipped);
+    assert_eq!(stored.tool_calls[1].attempts, 0);
     let missing_events = harness
         .telemetry
         .get_events_for_run(missing_run, 100)

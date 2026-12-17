@@ -64,6 +64,8 @@ pub fn ensure_vibe_schema(pool: &DbPool) -> Result<(), String> {
 #[derive(Clone)]
 pub struct VibeRunStore {
     pool: DbPool,
+    #[cfg(test)]
+    test_runs: crate::run_store_test_memory::RunStoreTestMemory,
 }
 
 /// Deletes every persisted run (and its telemetry rows) owned by a Vibe
@@ -93,11 +95,21 @@ pub fn delete_runs_for_project(pool: &DbPool, project_id: Uuid) -> Result<usize,
 
 impl VibeRunStore {
     pub fn new(pool: DbPool) -> Self {
-        Self { pool }
+        Self {
+            pool,
+            #[cfg(test)]
+            test_runs: Default::default(),
+        }
     }
 
     /// Inserts or updates a run row, keeping the JSONB columns in sync.
     pub fn save_run(&self, run: &VibeRun) -> Result<(), String> {
+        #[cfg(test)]
+        {
+            return self.test_runs.save(run);
+        }
+        #[cfg(not(test))]
+        {
         let mut conn = self
             .pool
             .get()
@@ -139,10 +151,17 @@ impl VibeRunStore {
         .execute(&mut conn)
         .map_err(|e| format!("run store: save failed: {e}"))?;
         Ok(())
+        }
     }
 
     /// Loads a run by id, or `None` when no row exists.
     pub fn get_run(&self, run_id: uuid::Uuid) -> Option<VibeRun> {
+        #[cfg(test)]
+        {
+            return self.test_runs.get(run_id);
+        }
+        #[cfg(not(test))]
+        {
         let mut conn = self.pool.get().ok()?;
         let row = diesel::sql_query(
             "SELECT run_id, bot_id, session_id, user_id, state, use_case, \
@@ -159,6 +178,7 @@ impl VibeRunStore {
         .map_err(|e| log::warn!("run store: get_run query failed for {run_id}: {e}"))
         .ok()?;
         row.to_vibe_run().ok()
+        }
     }
 
     /// Marks every non-terminal run as failed on boot. After a restart the
@@ -186,10 +206,13 @@ impl VibeRunStore {
 
     /// Lists stored runs, newest first, bounded by `limit`.
     pub fn list_runs(&self, limit: i64) -> Vec<VibeRun> {
-        let mut conn = match self.pool.get() {
-            Ok(conn) => conn,
-            Err(_) => return Vec::new(),
-        };
+        #[cfg(test)]
+        {
+            return self.test_runs.list(limit);
+        }
+        #[cfg(not(test))]
+        {
+        let mut conn = match self.pool.get() { Ok(conn) => conn, Err(_) => return Vec::new() };
         let rows = diesel::sql_query(
             "SELECT run_id, bot_id, session_id, user_id, state, use_case, \
                     config::text AS config, intent, tool_calls::text AS tool_calls, \
@@ -207,6 +230,7 @@ impl VibeRunStore {
             Vec::new()
         });
         rows.iter().filter_map(|r| r.to_vibe_run().ok()).collect()
+        }
     }
 }
 

@@ -1,54 +1,17 @@
 //! `vm_lifecycle::reap` — split per #1443 (AGENTS.md 450-line rule).
 
 use super::*;
-use super::recovery::{vm_operation, ProviderState};
+use super::lifecycle_model::{failed_provision_probe, FailedProvisionProbe};
+pub(super) use super::lifecycle_model::partial_cleanup_failure;
+use super::recovery::vm_operation;
 
 pub(crate) fn check_vm_reuse(vm: &VmInstance, branch_id: Uuid, requested_tier: Option<&str>) -> Result<(), String> {
-    if vm.branch_id != branch_id {
-        return Err("The existing VM does not belong to this project branch".to_string());
-    }
-    if let Some(tier) = requested_tier {
-        if vm.tier != tier {
-            return Err(format!(
-                "This environment already has a {} VM. The project requests {tier}. Update the project size to {} or ask an administrator to replace the VM.",
-                vm.tier, vm.tier
-            ));
-        }
-    }
-    Ok(())
-}
-
-/// Surfaces an unresolved first-provision cleanup so a failed Run never looks
-/// like a clean, retryable provisioning failure while an owned VM still exists.
-pub(super) fn partial_cleanup_failure(original: &str, cleanup: &str) -> String {
-    format!(
-        "{original} The partial VM cleanup is unresolved: {cleanup}"
+    crate::projects_api::workspace_run_tier_plan::check_vm_reuse_fields(
+        &vm.branch_id.to_string(),
+        &vm.tier,
+        &branch_id.to_string(),
+        requested_tier,
     )
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum IdleReapAction {
-    Skip,
-    Reconcile,
-    Stop,
-}
-
-/// Automatic idle stops apply only to confirmed running, eligible
-/// nonproduction rows. Non-running/missing observations reconcile instead of
-/// stopping, and the failure reason stays intact.
-pub(super) fn idle_reap_action(
-    status: &str,
-    env: &str,
-    idle_eligible: bool,
-    observed: &Result<ProviderState, String>,
-) -> IdleReapAction {
-    if status != "running" || env == "production" || !idle_eligible {
-        return IdleReapAction::Skip;
-    }
-    match observed {
-        Ok(ProviderState::Running) => IdleReapAction::Stop,
-        _ => IdleReapAction::Reconcile,
-    }
 }
 
 /// Containers already reported missing by the prod-VM guard. The guard runs on
@@ -240,10 +203,13 @@ impl VmLifecycle {
         if let Err(e) = result {
             let mut failure = e;
             if !existed_before {
-                let cleanup = match self.linux_exists(&inst.container_name) {
-                    Ok(true) => self.linux_delete(&inst.container_name),
-                    Ok(false) => Ok(()),
-                    Err(cleanup) => Err(cleanup),
+                let cleanup = match failed_provision_probe(
+                    existed_before,
+                    self.linux_exists(&inst.container_name),
+                ) {
+                    FailedProvisionProbe::Skip | FailedProvisionProbe::Absent => Ok(()),
+                    FailedProvisionProbe::Delete => self.linux_delete(&inst.container_name),
+                    FailedProvisionProbe::Unresolved(error) => Err(error),
                 };
                 if let Err(cleanup) = cleanup {
                     failure = partial_cleanup_failure(&failure, &cleanup);
@@ -393,43 +359,20 @@ impl VmLifecycle {
     pub fn reap(&self, idle_secs: i64) -> Result<Vec<String>, String> {
         let vms = self.list_all()?;
         let idle = std::time::Duration::from_secs(idle_secs.max(1) as u64);
-        let mut reaped: Vec<String> = Vec::new();
+        let mut candidates = Vec::new();
         for vm in vms {
             if vm.status != "running" || vm.env == "production" {
                 continue;
             }
-            let Ok(_operation) = vm_operation(&self.pool, vm.project_id, &vm.env) else {
-                continue;
-            };
-            let current = match self.lookup_by_id(&vm.id) {
-                Ok(current) => current,
-                Err(error) => {
-                    log::warn!("Vibe reaper: could not reload VM {}: {error}", vm.id);
-                    continue;
-                }
-            };
-            if current.status != "running" || current.updated_at != vm.updated_at {
-                continue;
-            }
-            let Some(_idle_stop) = super::activity::claim_idle_stop(&vm.container_name, idle) else {
-                continue;
-            };
-            let observed = self.provider_state(&vm.container_name);
-            match idle_reap_action(&current.status, &current.env, true, &observed) {
-                IdleReapAction::Stop => match self.stop_observed(current) {
-                    Ok(_) => reaped.push(format!("{} (idle, stopped)", vm.container_name)),
-                    Err(e) => {
-                        log::error!("Vibe reaper: idle-stop {} failed: {e}", vm.container_name)
-                    }
-                },
-                IdleReapAction::Reconcile => {
-                    if let Err(error) = self.reconcile_snapshot(current, observed) {
-                        log::warn!("Vibe reaper: could not reconcile VM {}: {error}", vm.id);
-                    }
-                }
-                IdleReapAction::Skip => {}
-            }
+            candidates.push(vm);
         }
-        Ok(reaped)
+        let report = super::reap_runtime::run_lifecycle_reap(self, candidates, idle);
+        for warning in report.warnings {
+            log::warn!("Vibe reaper: {warning}");
+        }
+        for error in report.errors {
+            log::error!("Vibe reaper: {error}");
+        }
+        Ok(report.reaped)
     }
 }

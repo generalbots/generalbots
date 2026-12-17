@@ -6,57 +6,17 @@
 //! calls answer `VERIFIED`. No live provider or browser is involved.
 
 use super::*;
-use crate::types::{DbPool, LlmConfig, VibeRunConfig, VibeRunSignal};
+use crate::api::test_support::TestState;
+use crate::types::VibeRunConfig;
 use serde_json::{json, Value};
-use std::collections::{HashMap, VecDeque};
+use std::collections::VecDeque;
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::thread;
 use std::time::{Duration, Instant};
-use tokio::sync::{broadcast, RwLock};
 use uuid::Uuid;
-
-pub(super) struct TestState {
-    pool: DbPool,
-    runs: std::sync::Arc<RwLock<HashMap<Uuid, VibeRun>>>,
-}
-
-impl TestState {
-    fn new() -> Self {
-        let manager = diesel::r2d2::ConnectionManager::<diesel::PgConnection>::new(
-            "postgres://offline/offline",
-        );
-        Self {
-            pool: diesel::r2d2::Pool::builder()
-                .connection_timeout(Duration::from_millis(50))
-                .build_unchecked(manager),
-            runs: std::sync::Arc::new(RwLock::new(HashMap::new())),
-        }
-    }
-}
-
-impl VibeState for TestState {
-    fn db_pool(&self) -> &DbPool {
-        &self.pool
-    }
-    fn broadcast_progress(&self, _event: VibeProgressEvent) {}
-    fn progress_sender(&self) -> Option<&broadcast::Sender<VibeProgressEvent>> {
-        None
-    }
-    fn active_runs(
-        &self,
-    ) -> &std::sync::Arc<RwLock<HashMap<Uuid, VibeRun>>> {
-        &self.runs
-    }
-    fn run_signal_sender(&self) -> Option<&broadcast::Sender<VibeRunSignal>> {
-        None
-    }
-    fn llm_config(&self, _bot_id: &Uuid) -> Option<LlmConfig> {
-        None
-    }
-}
 
 pub(super) fn tool_call_response(tool_name: &str, arguments: Value) -> String {
     json!({
@@ -77,6 +37,7 @@ pub(super) struct FakeModelCounts {
 
 pub(super) struct FixtureOutcome {
     pub(super) run: VibeRun,
+    pub(super) state: std::sync::Arc<TestState>,
     pub(super) telemetry: std::sync::Arc<VibeTelemetry>,
     pub(super) counts: FakeModelCounts,
     pub(super) elapsed_ms: u64,
@@ -268,6 +229,63 @@ fn read_request_body(stream: &mut TcpStream) -> std::io::Result<Vec<u8>> {
         .unwrap_or_default())
 }
 
+/// Minimal offline document outline: title text and first `h1` text after
+/// stripping nested tags/entities and collapsing whitespace, matching what a
+/// simple browser preview exposes as `document.title` and visible heading.
+pub(super) struct RenderedDocument {
+    pub(super) title_count: usize,
+    pub(super) title: Option<String>,
+    pub(super) h1_count: usize,
+    pub(super) h1: Option<String>,
+}
+
+fn decode_entities(text: &str) -> String {
+    let mut decoded = text.to_string();
+    for (entity, replacement) in [
+        ("&nbsp;", " "),
+        ("&#39;", "'"),
+        ("&apos;", "'"),
+        ("&quot;", "\""),
+        ("&lt;", "<"),
+        ("&gt;", ">"),
+    ] {
+        decoded = decoded.replace(entity, replacement);
+    }
+    decoded.replace("&amp;", "&")
+}
+
+fn element_texts(html: &str, tag: &str) -> Vec<String> {
+    let pattern = format!(r"(?is)<{tag}(?:\s[^>]*)?>(.*?)</{tag}>");
+    let Ok(element) = regex::Regex::new(&pattern) else {
+        return Vec::new();
+    };
+    let Ok(tags) = regex::Regex::new(r"(?s)<[^>]*>") else {
+        return Vec::new();
+    };
+    element
+        .captures_iter(html)
+        .map(|captures| {
+            let raw = captures.get(1).map(|value| value.as_str()).unwrap_or("");
+            let stripped = tags.replace_all(raw, "");
+            decode_entities(&stripped)
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ")
+        })
+        .collect()
+}
+
+pub(super) fn render_document(html: &str) -> RenderedDocument {
+    let titles = element_texts(html, "title");
+    let headings = element_texts(html, "h1");
+    RenderedDocument {
+        title_count: titles.len(),
+        title: titles.into_iter().next(),
+        h1_count: headings.len(),
+        h1: headings.into_iter().next(),
+    }
+}
+
 pub(super) async fn run_fixture(
     project: &str,
     intent: &str,
@@ -289,12 +307,13 @@ pub(super) async fn run_fixture(
     let registry = std::sync::Arc::new(crate::tool_executor::ToolRegistry::new());
     let executor = std::sync::Arc::new(crate::tool_executor::VibeToolExecutor::new(registry));
     let telemetry = std::sync::Arc::new(VibeTelemetry::new());
-    let state: std::sync::Arc<dyn VibeState> = std::sync::Arc::new(TestState::new());
+    let state = std::sync::Arc::new(TestState::new());
+    let state_dyn: std::sync::Arc<dyn VibeState> = state.clone();
     let agent = AgentLoop::new(
         std::sync::Arc::new(VibePromptManager::new()),
         executor,
         std::sync::Arc::clone(&telemetry),
-        state,
+        state_dyn,
     );
     let mut run = VibeRun::new(
         Uuid::nil(),
@@ -309,6 +328,7 @@ pub(super) async fn run_fixture(
     let counts = server.counts();
     FixtureOutcome {
         run,
+        state,
         telemetry,
         counts,
         elapsed_ms,

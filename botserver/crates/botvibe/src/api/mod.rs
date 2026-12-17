@@ -15,6 +15,12 @@ mod mcp_surface_tests;
 #[cfg(test)]
 mod mcp_registry_tests;
 #[cfg(test)]
+mod mcp_http_test_support;
+#[cfg(test)]
+mod mcp_http_tests;
+#[cfg(test)]
+mod mcp_http_lifecycle_tests;
+#[cfg(test)]
 mod tool_failure_tests;
 #[cfg(test)]
 mod tool_outcome_tests;

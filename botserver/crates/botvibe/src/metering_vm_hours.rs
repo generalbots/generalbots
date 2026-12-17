@@ -3,13 +3,11 @@
 use chrono::{DateTime, Utc};
 use diesel::prelude::*;
 use uuid::Uuid;
-
 use crate::vm_lifecycle::VmLifecycle;
 use super::metering::{MeterKind, VMetering, VMeteringRef};
-
-/// Advance the checkpoint and record its interval in one transaction. The VM
-/// row lock makes competing sampler/stop transactions settle each interval
-/// once. Legacy rows start measuring at their next confirmed observation.
+mod sql;
+pub(crate) use sql::RECORD_OBSERVATION_SQL;
+/// Advance the checkpoint and record its interval in one transaction.
 pub(crate) fn record_observation(
     conn: &mut PgConnection,
     vm_id: Uuid,
@@ -18,41 +16,17 @@ pub(crate) fn record_observation(
     account_running_time: bool,
     observed_at: DateTime<Utc>,
 ) -> Result<(), String> {
-    diesel::sql_query(
-        "WITH sample AS (
-            SELECT vm.id, vm.project_id, vm.env, vm.status, vm.usage_checkpoint_at,
-                   COALESCE(project.org_id, vm.org_id) AS org_id
-            FROM vm_instances AS vm
-            LEFT JOIN vibe_projects AS project ON project.id = vm.project_id
-            WHERE vm.id = $1 FOR UPDATE OF vm
-         ), settled AS (
-            INSERT INTO metering_usage
-                (org_id, project_id, env, meter, amount, period_start, period_end, vm_instance_id)
-            SELECT org_id, project_id, env, $6,
-                   EXTRACT(EPOCH FROM ($5 - usage_checkpoint_at))::float8 / 3600.0,
-                   usage_checkpoint_at, $5, id
-            FROM sample
-            WHERE $4 AND status = 'running' AND usage_checkpoint_at < $5
-         )
-         UPDATE vm_instances AS vm
-         SET status = $2, error = $3,
-             updated_at = CASE WHEN vm.status IS DISTINCT FROM $2
-                                    OR vm.error IS DISTINCT FROM $3 THEN $5 ELSE updated_at END,
-             usage_checkpoint_at = CASE WHEN $2 = 'running'
-                 THEN GREATEST($5, sample.usage_checkpoint_at) ELSE NULL END
-         FROM sample WHERE vm.id = sample.id",
-    )
-    .bind::<diesel::sql_types::Uuid, _>(vm_id)
-    .bind::<diesel::sql_types::Text, _>(status)
-    .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(error)
-    .bind::<diesel::sql_types::Bool, _>(account_running_time)
-    .bind::<diesel::sql_types::Timestamptz, _>(observed_at)
-    .bind::<diesel::sql_types::Text, _>(MeterKind::VmHours.as_str())
-    .execute(conn)
-    .map_err(|error| format!("record VM observation: {error}"))?;
+    diesel::sql_query(RECORD_OBSERVATION_SQL)
+        .bind::<diesel::sql_types::Uuid, _>(vm_id)
+        .bind::<diesel::sql_types::Text, _>(status)
+        .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(error)
+        .bind::<diesel::sql_types::Bool, _>(account_running_time)
+        .bind::<diesel::sql_types::Timestamptz, _>(observed_at)
+        .bind::<diesel::sql_types::Text, _>(MeterKind::VmHours.as_str())
+        .execute(conn)
+        .map_err(|error| format!("record VM observation: {error}"))?;
     Ok(())
 }
-
 impl VMetering {
     pub fn sample_running_vm_hours(&self) -> Result<(), String> {
         let lifecycle = VmLifecycle::new(self.pool.clone());
@@ -81,9 +55,10 @@ impl VMetering {
     }
 }
 
-#[cfg(test)]
-mod tests {
+#[cfg(test)] mod fixture;
+#[cfg(test)] mod tests {
     use super::*;
+    use super::fixture::{observe_in_transaction, observe_with_account, reset_fixture, CountCell};
     use diesel::connection::{Connection, SimpleConnection};
     use std::sync::{Arc, Barrier};
 
@@ -172,72 +147,52 @@ mod tests {
         Ok(())
     }
 
-    fn reset_fixture(conn: &mut PgConnection) -> Result<(), Box<dyn std::error::Error>> {
-        conn.batch_execute(
-            "DROP TABLE IF EXISTS metering_usage, metering_limits, vm_instances,
-                 vibe_projects, billing_recurring CASCADE;
-             CREATE TABLE vm_instances (
-                id UUID PRIMARY KEY,
-                project_id UUID NOT NULL,
-                env TEXT NOT NULL,
-                org_id UUID NOT NULL,
-                status TEXT NOT NULL,
-                error TEXT,
-                updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-                usage_checkpoint_at TIMESTAMPTZ
-             );
-             CREATE TABLE vibe_projects (
-                id UUID PRIMARY KEY,
-                org_id UUID NOT NULL,
-                branch_id UUID NOT NULL
-             );
-             CREATE TABLE metering_usage (
-                id UUID PRIMARY KEY DEFAULT md5(random()::text || clock_timestamp()::text)::uuid,
-                org_id UUID NOT NULL,
-                project_id UUID,
-                env TEXT NOT NULL,
-                meter TEXT NOT NULL,
-                amount DOUBLE PRECISION NOT NULL,
-                period_start TIMESTAMPTZ NOT NULL,
-                period_end TIMESTAMPTZ NOT NULL,
-                vm_instance_id UUID
-             );
-             CREATE TABLE metering_limits (
-                org_id UUID NOT NULL,
-                scope TEXT NOT NULL,
-                meter TEXT NOT NULL,
-                hard_limit DOUBLE PRECISION,
-                soft_limit DOUBLE PRECISION
-             );
-             CREATE TABLE billing_recurring (
-                branch_id UUID NOT NULL,
-                status TEXT NOT NULL,
-                description TEXT NOT NULL,
-                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-             );",
-        )?;
-        Ok(())
-    }
-
-    fn observe_in_transaction(
-        conn: &mut PgConnection,
-        vm_id: Uuid,
-        status: &str,
-        observed_at: DateTime<Utc>,
-    ) -> Result<(), Box<dyn std::error::Error>> {
-        conn.transaction::<(), diesel::result::Error, _>(|tx| {
-            record_observation(tx, vm_id, status, None, true, observed_at)
-                .map_err(|_| diesel::result::Error::RollbackTransaction)
-        })?;
+    #[test]
+    fn failed_skipped_and_unaccounted_observations_never_settle() -> Result<(), String> {
+        let start = DateTime::from_timestamp(1_800_000_000, 0)
+            .ok_or_else(|| "invalid fixture time".to_string())?;
+        let later = start + chrono::Duration::minutes(60);
+        assert_eq!(settle_interval(None, "created", false, later), None);
+        assert_eq!(settle_interval(None, "failed", false, later), None);
+        assert_eq!(settle_interval(None, "skipped", false, later), None);
+        assert_eq!(settle_interval(Some(start), "running", false, later), None);
+        assert_eq!(settle_interval(Some(start), "stopped", true, later), None);
+        assert_eq!(settle_interval(Some(later), "running", true, later), None);
+        assert_eq!(
+            settle_interval(Some(start), "running", true, later),
+            Some((start, later))
+        );
         Ok(())
     }
 
     #[test]
-    fn samples_stop_retries_and_restarts_settle_each_interval_once() -> Result<(), Box<dyn std::error::Error>> {
-        // Pure model runs offline; the database fixture runs when a URL is set.
+    fn record_observation_sql_guards_running_checkpoint_and_account_flag() {
+        assert!(RECORD_OBSERVATION_SQL.contains("FOR UPDATE OF vm"));
+        assert!(RECORD_OBSERVATION_SQL.contains(
+            "WHERE $4 AND status = 'running' AND usage_checkpoint_at < $5"
+        ));
+        assert!(RECORD_OBSERVATION_SQL.contains(
+            "THEN GREATEST($5, sample.usage_checkpoint_at) ELSE NULL END"
+        ));
+        assert!(RECORD_OBSERVATION_SQL.contains("EXTRACT(EPOCH FROM ($5 - usage_checkpoint_at))"));
+    }
+
+    #[test]
+    fn samples_stop_retries_and_restarts_settle_each_interval_once(
+    ) -> Result<(), Box<dyn std::error::Error>> {
         let url = match std::env::var("BOTVIBE_TEST_DATABASE_URL") {
             Ok(value) if !value.trim().is_empty() => value,
-            _ => return Ok(()),
+            _ => {
+                if std::env::var("BOTVIBE_REQUIRE_TEST_DATABASE").as_deref() == Ok("1") {
+                    return Err(std::io::Error::new(
+                        std::io::ErrorKind::Other,
+                        "BOTVIBE_REQUIRE_TEST_DATABASE=1 but BOTVIBE_TEST_DATABASE_URL is unset",
+                    )
+                    .into());
+                }
+                eprintln!("skipping VM-hour PostgreSQL fixture: BOTVIBE_TEST_DATABASE_URL is unset");
+                return Ok(());
+            }
         };
         let mut conn = PgConnection::establish(&url)?;
         reset_fixture(&mut conn)?;
@@ -287,37 +242,50 @@ mod tests {
             .get_result::<crate::metering::F64Cell>(conn)?;
             Ok(cell.value)
         };
-        let view_sum = |metering: &VMetering, now: DateTime<Utc>| -> Result<f64, Box<dyn std::error::Error>> {
-            let rows = metering
-                .usage_by_project_at(project_id, now)
-                .map_err(|error| std::io::Error::new(std::io::ErrorKind::Other, error))?;
-            let amount = rows
-                .into_iter()
-                .find(|row| row.meter == "vm_hours")
-                .map(|row| row.amount)
-                .unwrap_or(0.0);
-            let summary = metering
-                .summary_at(project_id, now)
-                .map_err(|error| std::io::Error::new(std::io::ErrorKind::Other, error))?;
-            let summary_amount = summary
-                .rows
-                .iter()
-                .find(|row| row.meter == "vm_hours")
-                .map(|row| row.amount)
-                .unwrap_or(0.0);
-            assert!((summary_amount - amount).abs() < 1e-9);
-            Ok(amount)
-        };
-        let set_cap = |conn: &mut PgConnection, limit: f64| -> Result<(), Box<dyn std::error::Error>> {
-            diesel::sql_query(
-                "UPDATE metering_limits SET hard_limit = $1
-                 WHERE org_id = $2 AND meter = 'vm_hours'",
+        let vm_sum = |conn: &mut PgConnection,
+                      vm: Uuid|
+         -> Result<f64, Box<dyn std::error::Error>> {
+            let cell = diesel::sql_query(
+                "SELECT COALESCE(SUM(amount), 0)::float8 AS value FROM metering_usage
+                 WHERE vm_instance_id = $1",
             )
-            .bind::<diesel::sql_types::Float8, _>(limit)
-            .bind::<diesel::sql_types::Uuid, _>(org)
-            .execute(conn)?;
-            Ok(())
+            .bind::<diesel::sql_types::Uuid, _>(vm)
+            .get_result::<crate::metering::F64Cell>(conn)?;
+            Ok(cell.value)
         };
+        let view_sum =
+            |metering: &VMetering, now: DateTime<Utc>| -> Result<f64, Box<dyn std::error::Error>> {
+                let rows = metering
+                    .usage_by_project_at(project_id, now)
+                    .map_err(|error| std::io::Error::new(std::io::ErrorKind::Other, error))?;
+                let amount = rows
+                    .into_iter()
+                    .find(|row| row.meter == "vm_hours")
+                    .map(|row| row.amount)
+                    .unwrap_or(0.0);
+                let summary = metering
+                    .summary_at(project_id, now)
+                    .map_err(|error| std::io::Error::new(std::io::ErrorKind::Other, error))?;
+                let summary_amount = summary
+                    .rows
+                    .iter()
+                    .find(|row| row.meter == "vm_hours")
+                    .map(|row| row.amount)
+                    .unwrap_or(0.0);
+                assert!((summary_amount - amount).abs() < 1e-9);
+                Ok(amount)
+            };
+        let set_cap =
+            |conn: &mut PgConnection, limit: f64| -> Result<(), Box<dyn std::error::Error>> {
+                diesel::sql_query(
+                    "UPDATE metering_limits SET hard_limit = $1
+                     WHERE org_id = $2 AND meter = 'vm_hours'",
+                )
+                .bind::<diesel::sql_types::Float8, _>(limit)
+                .bind::<diesel::sql_types::Uuid, _>(org)
+                .execute(conn)?;
+                Ok(())
+            };
         let cap_allows = |now: DateTime<Utc>| -> Result<bool, Box<dyn std::error::Error>> {
             metering
                 .enforce_cap_at(org, branch, MeterKind::VmHours, now)
@@ -379,6 +347,46 @@ mod tests {
         set_cap(&mut conn, 4.1)?;
         assert!(cap_allows(after_restart)?);
 
+        // Failed provisioning, skipped instances and unaccounted observations
+        // never settle time.
+        let failed_vm = Uuid::new_v4();
+        diesel::sql_query(
+            "INSERT INTO vm_instances
+                (id, project_id, env, org_id, status, updated_at)
+             VALUES ($1, $2, 'development', $3, 'created', $4)",
+        )
+        .bind::<diesel::sql_types::Uuid, _>(failed_vm)
+        .bind::<diesel::sql_types::Uuid, _>(project_id)
+        .bind::<diesel::sql_types::Uuid, _>(org)
+        .bind::<diesel::sql_types::Timestamptz, _>(start)
+        .execute(&mut conn)?;
+        observe_with_account(
+            &mut conn,
+            failed_vm,
+            "failed",
+            Some("provisioning failed"),
+            false,
+            start + chrono::Duration::minutes(61),
+        )?;
+        observe_with_account(
+            &mut conn,
+            failed_vm,
+            "skipped",
+            None,
+            false,
+            start + chrono::Duration::minutes(62),
+        )?;
+        observe_with_account(
+            &mut conn,
+            failed_vm,
+            "running",
+            None,
+            false,
+            start + chrono::Duration::minutes(63),
+        )?;
+        assert!(vm_sum(&mut conn, failed_vm)?.abs() < 1e-9);
+        assert!((raw_sum(&mut conn)? - 4.0).abs() < 1e-9);
+
         // Concurrent sample/stop on separate transactions settle once.
         diesel::sql_query("DELETE FROM metering_usage").execute(&mut conn)?;
         let vm2 = Uuid::new_v4();
@@ -420,15 +428,12 @@ mod tests {
                 .map_err(|_| {
                     std::io::Error::new(std::io::ErrorKind::Other, "concurrent thread panicked")
                 })?
-                .map_err(|error| {
-                    std::io::Error::new(std::io::ErrorKind::Other, error)
-                })?;
+                .map_err(|error| std::io::Error::new(std::io::ErrorKind::Other, error))?;
         }
         assert!((raw_sum(&mut conn)? - 1.0).abs() < 1e-9);
-        let concurrent_rows = diesel::sql_query(
-            "SELECT COUNT(*)::bigint AS count FROM metering_usage",
-        )
-        .get_result::<CountCell>(&mut conn)?;
+        let concurrent_rows =
+            diesel::sql_query("SELECT COUNT(*)::bigint AS count FROM metering_usage")
+                .get_result::<CountCell>(&mut conn)?;
         assert_eq!(concurrent_rows.count, 1);
         // Retrying both operations in the same interval adds nothing.
         observe_in_transaction(&mut conn, vm2, "running", concurrent_at)?;
@@ -439,11 +444,5 @@ mod tests {
                  vibe_projects, billing_recurring CASCADE;",
         )?;
         Ok(())
-    }
-
-    #[derive(diesel::QueryableByName)]
-    struct CountCell {
-        #[diesel(sql_type = diesel::sql_types::BigInt)]
-        count: i64,
     }
 }

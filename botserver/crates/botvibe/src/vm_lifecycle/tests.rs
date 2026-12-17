@@ -253,7 +253,7 @@ fn stale_run_and_stop_during_startup_are_rejected() {
         .nth(1)
         .and_then(|rest| rest.split("fn mark_unavailable").next())
         .expect("run_prepared_dev_app_phased");
-    assert!(section.contains("vm.updated_at != prepared.updated_at"));
+    assert!(section.contains("startup_conflict(vm.updated_at == prepared.updated_at, &vm.status)"));
     assert!(section.contains("The VM changed during startup"));
     assert!(section.contains("vm_operation(&self.pool"));
     assert!(source.contains("pg_try_advisory_lock"));
@@ -262,21 +262,29 @@ fn stale_run_and_stop_during_startup_are_rejected() {
 #[test]
 fn reap_only_stops_running_development_rows_and_never_deletes() {
     let source = include_str!("reap.rs");
+    let runtime = include_str!("reap_runtime.rs");
+    let sweep = include_str!("idle_sweep.rs");
     let section = source
         .split("pub fn reap(")
         .nth(1)
-        .and_then(|rest| rest.split("Ok(reaped)").next())
-        .expect("reap loop");
+        .expect("reap entry point");
     assert!(section.contains("vm.status != \"running\" || vm.env == \"production\""));
-    assert!(section.contains("claim_idle_stop"));
-    assert!(section.contains("stop_observed"));
+    assert!(section.contains("run_lifecycle_reap"));
+    assert!(runtime.contains("claim_idle_stop"));
+    assert!(runtime.contains("stop_observed"));
     assert!(!section.contains("linux_delete"));
+    assert!(!sweep.contains("linux_delete"));
+    assert!(!sweep.contains("DELETE FROM"));
+    assert!(sweep.contains("current.version() != listed.version()"));
+    assert!(sweep.contains("claim_idle_stop(&current, idle)"));
+    assert!(sweep.contains("IdleReapAction::Stop"));
     assert!(source.contains("pub(crate) fn check_vm_reuse"));
 }
 
 #[test]
 fn later_run_restores_running_status_and_clears_stale_error() {
     use super::recovery::{reconcile_transition, ProviderState, ReconcileTransition};
+    use super::restore_plan::{provision_step, ProvisionStep};
     assert_eq!(
         reconcile_transition("stopped", false, &Ok(ProviderState::Running)),
         ReconcileTransition::Set {
@@ -291,6 +299,29 @@ fn later_run_restores_running_status_and_clears_stale_error() {
             error: None
         }
     );
+    // A later Run starts the existing stopped container and keeps its files.
+    assert_eq!(provision_step(true, false), ProvisionStep::Start);
+    assert_eq!(provision_step(true, true), ProvisionStep::ReuseRunning);
+    assert_eq!(provision_step(false, false), ProvisionStep::Create);
+    let lifecycle = include_str!("lifecycle.rs");
+    let provision = lifecycle
+        .split("fn provision_container")
+        .nth(1)
+        .and_then(|rest| rest.split("fn set_failed").next())
+        .expect("provision_container");
+    assert!(provision.contains("provision_step(exists, running)"));
+    assert!(provision.contains("ProvisionStep::Start => self.linux_start(container)?"));
+    assert!(!provision.contains("linux_delete"));
+    let run = include_str!("reap.rs");
+    assert!(run.contains("ON CONFLICT (project_id, env) DO NOTHING"));
+    assert!(run.contains("self.set_status(&inst.id, \"running\")"));
+    assert!(!run.contains("DELETE FROM vm_instances"));
+    // VM-hour settlement only charges an interval when the previous row was
+    // running, and clears the checkpoint on stop so downtime is excluded.
+    let metering = include_str!("../metering_vm_hours/sql.rs");
+    assert!(metering.contains("WHERE $4 AND status = 'running' AND usage_checkpoint_at < $5"));
+    assert!(metering.contains("THEN GREATEST($5, sample.usage_checkpoint_at) ELSE NULL END"));
+    assert!(metering.contains("EXTRACT(EPOCH FROM ($5 - usage_checkpoint_at))::float8 / 3600.0"));
 }
 
 
@@ -299,6 +330,7 @@ fn failed_provision_retry_keeps_one_owned_row_and_confirmed_stop_path() {
     let source = include_str!("reap.rs");
     assert!(source.contains("ON CONFLICT (project_id, env) DO NOTHING"));
     assert!(source.contains("if !existed_before"));
+    assert!(source.contains("failed_provision_probe"));
     assert!(source.contains("partial_cleanup_failure(&failure, &cleanup)"));
     assert!(source.contains("self.set_status(&inst.id, \"running\")"));
     let lifecycle = include_str!("lifecycle.rs");
@@ -307,7 +339,7 @@ fn failed_provision_retry_keeps_one_owned_row_and_confirmed_stop_path() {
         .nth(1)
         .and_then(|rest| rest.split("pub fn list(").next())
         .expect("stop_observed");
-    assert!(stop.contains("Ok(ProviderState::Stopped) => {}"));
+    assert!(stop.contains("StopPlan::AlreadyStopped => {}"));
     assert!(stop.contains("confirmed_stop = true"));
     assert!(stop.contains("persist_vm_observation(&inst.id, \"stopped\""));
     assert!(!source.contains("DELETE FROM vm_instances"));

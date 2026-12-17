@@ -32,6 +32,7 @@ use axum::{
     Json, Router,
 };
 use botcore::shared::state::AppState;
+use botlib::traits::DriveRepository;
 use serde_json::{json, Value};
 
 use crate::core::bot::sandbox::verify_resource;
@@ -239,11 +240,17 @@ async fn rpc(
 /// `publish_resource` carry the title, thread and creation time.
 /// #2661 — the bucket is always the server's configured tenant bucket.
 async fn list_resources(state: &AppState) -> Result<Value, String> {
-    let bucket = state.bucket_name.as_str();
     let drive = state
         .drive
         .as_ref()
         .ok_or_else(|| "drive is not configured".to_string())?;
+    list_resources_from_drive(drive, &state.bucket_name).await
+}
+
+async fn list_resources_from_drive(
+    drive: &Arc<dyn DriveRepository>,
+    bucket: &str,
+) -> Result<Value, String> {
     let keys = drive
         .list_objects(bucket, Some("_sandbox/ui/"))
         .await
@@ -282,7 +289,7 @@ async fn list_resources(state: &AppState) -> Result<Value, String> {
             "_meta": {
                 "ui": {
                     "csp": csp,
-                    "domain": state.bucket_name,
+                    "domain": bucket,
                 }
             }
         }));
@@ -293,14 +300,30 @@ async fn list_resources(state: &AppState) -> Result<Value, String> {
 /// #2661 — the bucket is resolved from server configuration, never from the
 /// request, so a caller cannot reach another tenant's object store.
 async fn read_resource(state: &AppState, request: &Value) -> Result<Value, String> {
+    let drive = state
+        .drive
+        .as_ref()
+        .ok_or_else(|| "drive is not configured".to_string())?;
+    read_resource_with_drive(drive, &state.bucket_name, request).await
+}
+
+async fn read_resource_with_drive(
+    drive: &Arc<dyn DriveRepository>,
+    bucket: &str,
+    request: &Value,
+) -> Result<Value, String> {
     let uri = request
         .pointer("/params/uri")
         .and_then(Value::as_str)
         .ok_or_else(|| "params.uri is required".to_string())?;
     let hash = hash_from_uri(uri).ok_or_else(|| format!("unsupported resource uri {uri}"))?;
-    let resource = crate::core::bot::sandbox::read_resource(state, &state.bucket_name, hash)
-        .await
-        .ok_or_else(|| format!("resource {uri} not found"))?;
+    let resource = crate::core::bot::sandbox::store::read_resource_from_drive(
+        Some(drive),
+        bucket,
+        hash,
+    )
+    .await
+    .ok_or_else(|| format!("resource {uri} not found"))?;
     Ok(json!({
         "contents": [{
             "uri": uri,
@@ -311,127 +334,5 @@ async fn read_resource(state: &AppState, request: &Value) -> Result<Value, Strin
 }
 
 #[cfg(test)]
-mod tests {
-    use axum::http::StatusCode;
-
-    use super::{
-        authorize_resource_read, authorize_tenant, hash_from_uri, ResourceAccessError, URI_PREFIX,
-    };
-    use crate::core::bot::sandbox::sign::sign_resource;
-
-    const HASH: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
-    const BUCKET: &str = "acme_default";
-
-    #[test]
-    fn accepts_only_generated_app_uris() {
-        let hash = "a".repeat(64);
-        assert_eq!(
-            hash_from_uri(&format!("{URI_PREFIX}{hash}")),
-            Some(hash.as_str())
-        );
-        assert_eq!(hash_from_uri("ui://generated/short"), None);
-        assert_eq!(hash_from_uri("https://example.com/app"), None);
-        assert_eq!(
-            hash_from_uri(&format!("{URI_PREFIX}{}", "z".repeat(64))),
-            None
-        );
-    }
-
-    /// #2661 — an unsigned read (no `?t=`) is refused with 401, even for an
-    /// otherwise authenticated caller on the correct tenant.
-    #[test]
-    fn unsigned_read_is_unauthorized() {
-        let error = authorize_resource_read(true, None, BUCKET, HASH, None).unwrap_err();
-        assert_eq!(error, ResourceAccessError::MissingToken);
-        assert_eq!(error.status_code(), StatusCode::UNAUTHORIZED);
-    }
-
-    /// #2661 — a caller that tries to redirect the read to another tenant's
-    /// bucket is refused with 403, even with a valid signature.
-    #[test]
-    fn cross_tenant_bucket_is_forbidden() {
-        let token = sign_resource("thread-1", HASH, 60);
-        let error =
-            authorize_resource_read(true, Some("other-org_default"), BUCKET, HASH, Some(&token))
-                .unwrap_err();
-        assert_eq!(error, ResourceAccessError::TenantMismatch);
-        assert_eq!(error.status_code(), StatusCode::FORBIDDEN);
-    }
-
-    /// #2661 — a signed, same-tenant read succeeds, whether or not the caller
-    /// repeats its own bucket in the query string.
-    #[test]
-    fn signed_same_tenant_read_is_allowed() {
-        let token = sign_resource("thread-1", HASH, 60);
-        assert_eq!(
-            authorize_resource_read(true, None, BUCKET, HASH, Some(&token)),
-            Ok(())
-        );
-        assert_eq!(
-            authorize_resource_read(true, Some(BUCKET), BUCKET, HASH, Some(&token)),
-            Ok(())
-        );
-    }
-
-    /// #2661 — fail closed: anonymous callers, malformed tokens and tokens
-    /// minted for a different resource are all refused.
-    #[test]
-    fn authorization_fails_closed() {
-        let token = sign_resource("thread-1", HASH, 60);
-        assert_eq!(
-            authorize_resource_read(false, None, BUCKET, HASH, Some(&token)).unwrap_err(),
-            ResourceAccessError::Unauthenticated
-        );
-        assert_eq!(
-            authorize_resource_read(true, None, BUCKET, HASH, Some("garbage")).unwrap_err(),
-            ResourceAccessError::InvalidToken
-        );
-        let other = sign_resource("thread-1", &"b".repeat(64), 60);
-        assert_eq!(
-            authorize_resource_read(true, None, BUCKET, HASH, Some(&other)).unwrap_err(),
-            ResourceAccessError::InvalidToken
-        );
-        // `resources/list` has no token but still enforces the tenant gate.
-        assert_eq!(
-            authorize_tenant(true, Some("other-org_default"), BUCKET).unwrap_err(),
-            ResourceAccessError::TenantMismatch
-        );
-        assert_eq!(authorize_tenant(true, None, BUCKET), Ok(()));
-    }
-
-    #[tokio::test]
-    async fn generated_app_discovery_document_stays_available() {
-        use axum::response::IntoResponse;
-
-        let response = super::info().await.into_response();
-        assert_eq!(response.status(), StatusCode::OK);
-        let bytes = axum::body::to_bytes(response.into_body(), 4096)
-            .await
-            .expect("info response body");
-        let value: serde_json::Value =
-            serde_json::from_slice(&bytes).expect("info response json");
-        assert_eq!(value["name"], "gb-generated-apps");
-        assert_eq!(value["endpoint"], "/api/mcp/apps");
-        assert_eq!(value["resources"], "ui://generated/{hash}");
-    }
-
-    #[test]
-    fn access_error_status_codes_are_fail_closed() {
-        assert_eq!(
-            ResourceAccessError::Unauthenticated.status_code(),
-            StatusCode::UNAUTHORIZED
-        );
-        assert_eq!(
-            ResourceAccessError::MissingToken.status_code(),
-            StatusCode::UNAUTHORIZED
-        );
-        assert_eq!(
-            ResourceAccessError::InvalidToken.status_code(),
-            StatusCode::UNAUTHORIZED
-        );
-        assert_eq!(
-            ResourceAccessError::TenantMismatch.status_code(),
-            StatusCode::FORBIDDEN
-        );
-    }
-}
+#[path = "mcp_apps_tests.rs"]
+mod tests;

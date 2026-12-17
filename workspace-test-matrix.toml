@@ -19,12 +19,12 @@ workflow = ".github/workflows/ci.yml"
 [expected]
 members = 124
 members_with_test_markers = 119
-full_library = 31
+full_library = 33
 full_binary = 1
 filtered = 4
 platform_specific = 1
 integration_only = 1
-deferred = 86
+deferred = 84
 exclusions = 7
 
 # Deterministic offline fixture selections. These are verified against the
@@ -66,6 +66,23 @@ required_tests = [
   "scope_ownership_is_exact_and_fails_closed",
   "two_tenants_cannot_list_or_replay_each_others_dead_letters",
   "an_invalid_scope_has_no_pipeline_at_all",
+]
+
+# #4469 — VM-hour accounting/checkpoint tests run against a throwaway
+# PostgreSQL service (and execute the read-only legacy assessment fixture).
+[[fixture]]
+id = "vm-hours-metering"
+job = "vm-hours-metering-tests"
+crate = "botvibe"
+target = "lib"
+features = []
+selector = "metering"
+required_tests = [
+  "accounting_model_settles_once_and_excludes_downtime",
+  "failed_skipped_and_unaccounted_observations_never_settle",
+  "record_observation_sql_guards_running_checkpoint_and_account_flag",
+  "samples_stop_retries_and_restarts_settle_each_interval_once",
+  "legacy_vm_hour_rows_stay_intact_and_excluded_from_views_and_caps",
 ]
 
 # Reviewed dispositions for members that have no CI test invocation yet.
@@ -169,14 +186,12 @@ crates = [
   "botsecurity-crypto",
   "botsecurity-protection",
   "botsocial",
-  "bottasks",
   "bottax",
   "bottemplates",
   "bottickets",
   "bottimeclock",
   "bottimeseries",
   "botuifragments",
-  "botvibe",
   "botvideo",
   "botweba",
   "botworkspaces",

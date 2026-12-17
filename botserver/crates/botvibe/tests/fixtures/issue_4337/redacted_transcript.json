@@ -1,0 +1,87 @@
+{
+  "endpoint": "/api/vibe/mcp",
+  "transport": "streamable-http",
+  "authentication": "required (test principal redacted)",
+  "negotiatedProtocolVersion": "2025-06-18",
+  "exchanges": [
+    {
+      "request": {
+        "jsonrpc": "2.0",
+        "id": "1",
+        "method": "initialize",
+        "params": {
+          "protocolVersion": "2025-06-18",
+          "clientInfo": {
+            "name": "independent-mcp-client",
+            "version": "0.1.0"
+          },
+          "capabilities": {}
+        }
+      },
+      "httpStatus": 200,
+      "response": {
+        "jsonrpc": "2.0",
+        "id": "1",
+        "result": {
+          "protocolVersion": "2025-06-18",
+          "serverInfo": {
+            "name": "gb-vibe",
+            "version": "redacted"
+          },
+          "capabilities": {
+            "tools": {
+              "listChanged": false
+            }
+          },
+          "instructions": "Vibe Code command registry. Tool names are wire-safe (__ for /); original names remain available in _meta and are accepted for dispatch."
+        }
+      }
+    },
+    {
+      "request": {
+        "jsonrpc": "2.0",
+        "method": "notifications/initialized"
+      },
+      "httpStatus": 202,
+      "response": null
+    },
+    {
+      "request": {
+        "jsonrpc": "2.0",
+        "id": "2",
+        "method": "tools/call",
+        "params": {
+          "name": "file__read",
+          "arguments": {
+            "path": "README.md"
+          }
+        }
+      },
+      "httpStatus": 200,
+      "response": {
+        "jsonrpc": "2.0",
+        "id": "2",
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "{\"content\":\"Draft\\n\",\"path\":\"README.md\",\"project\":\"transcript-fixture\",\"size\":6}"
+            }
+          ],
+          "isError": false,
+          "structuredContent": {
+            "project": "transcript-fixture",
+            "path": "README.md",
+            "size": 6,
+            "content": "Draft\n"
+          },
+          "_meta": {
+            "tool": "file/read",
+            "vibe/toolName": "file/read",
+            "latency_ms": 0
+          }
+        }
+      }
+    }
+  ]
+}

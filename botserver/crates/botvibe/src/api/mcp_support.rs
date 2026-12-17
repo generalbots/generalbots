@@ -133,6 +133,107 @@ pub(super) fn cancel_pending_request(user: &AuthenticatedUser, request_id: &Valu
     }
 }
 
+#[cfg(test)]
+fn test_projects() -> &'static Mutex<HashMap<Uuid, crate::projects::Project>> {
+    static PROJECTS: OnceLock<Mutex<HashMap<Uuid, crate::projects::Project>>> = OnceLock::new();
+    PROJECTS.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+#[cfg(test)]
+fn test_project_roles() -> &'static Mutex<HashMap<(Uuid, Uuid), crate::rbac::ProjectRole>> {
+    static ROLES: OnceLock<Mutex<HashMap<(Uuid, Uuid), crate::rbac::ProjectRole>>> =
+        OnceLock::new();
+    ROLES.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+/// Seeds an authorized in-memory project for offline MCP handler tests.
+#[cfg(test)]
+pub(crate) fn register_test_project(name: &str) -> crate::projects::Project {
+    register_test_project_in_branch(name, Uuid::nil())
+}
+
+/// Seeds an authorized in-memory project bound to a specific tenant branch.
+#[cfg(test)]
+pub(crate) fn register_test_project_in_branch(
+    name: &str,
+    branch_id: Uuid,
+) -> crate::projects::Project {
+    let now = chrono::Utc::now();
+    let project = crate::projects::Project {
+        id: Uuid::new_v4(),
+        org_id: Uuid::nil(),
+        branch_id,
+        name: name.to_string(),
+        project_type: "website".to_string(),
+        repository: name.to_string(),
+        framework: None,
+        custom_domain: None,
+        source_control: "git".to_string(),
+        status: "active".to_string(),
+        environment: "development".to_string(),
+        payload: serde_json::json!({}),
+        limits: serde_json::json!({}),
+        created_at: now,
+        updated_at: now,
+    };
+    if let Ok(mut projects) = test_projects().lock() {
+        projects.insert(project.id, project.clone());
+    }
+    project
+}
+
+/// Assigns an explicit role for a seeded test project/user pair.
+#[cfg(test)]
+pub(crate) fn register_test_project_role(
+    project_id: Uuid,
+    user_id: Uuid,
+    role: crate::rbac::ProjectRole,
+) {
+    if let Ok(mut roles) = test_project_roles().lock() {
+        roles.insert((project_id, user_id), role);
+    }
+}
+
+#[cfg(test)]
+fn test_project_for_ref(project_ref: &str) -> Option<crate::projects::Project> {
+    let projects = test_projects().lock().ok()?;
+    if let Ok(id) = Uuid::parse_str(project_ref) {
+        if let Some(project) = projects.get(&id) {
+            return Some(project.clone());
+        }
+    }
+    projects
+        .values()
+        .find(|project| project.name == project_ref)
+        .cloned()
+}
+
+#[cfg(test)]
+fn test_project_role(
+    user: &AuthenticatedUser,
+    project: &crate::projects::Project,
+) -> Option<crate::rbac::ProjectRole> {
+    let registered = test_projects()
+        .lock()
+        .map(|projects| projects.contains_key(&project.id))
+        .unwrap_or(false);
+    if !registered {
+        return None;
+    }
+    let explicit = test_project_roles()
+        .lock()
+        .ok()
+        .and_then(|roles| roles.get(&(project.id, user.user_id)).copied());
+    Some(explicit.unwrap_or(crate::rbac::ProjectRole::Developer))
+}
+
+fn role_allows(
+    role: crate::rbac::ProjectRole,
+    required: crate::rbac::ProjectRole,
+) -> bool {
+    role >= required
+}
+
 pub(super) fn resolve_project_for_mcp(
     api: &StdArc<VibeApiInner>,
     user: &AuthenticatedUser,
@@ -141,6 +242,15 @@ pub(super) fn resolve_project_for_mcp(
     let trimmed = project_ref.trim();
     if trimmed.is_empty() {
         return Ok(None);
+    }
+    #[cfg(test)]
+    if let Some(project) = test_project_for_ref(trimmed) {
+        let role = test_project_role(user, &project)
+            .unwrap_or(crate::rbac::ProjectRole::Developer);
+        if !role_allows(role, crate::rbac::ProjectRole::Viewer) {
+            return Err("project not found or not accessible".to_string());
+        }
+        return Ok(Some(project));
     }
     let project_id = if let Ok(id) = Uuid::parse_str(trimmed) {
         Some(id)
@@ -174,9 +284,13 @@ pub(super) fn resolve_project_for_mcp(
         .ok_or_else(|| "project not found or not accessible".to_string())?;
     // Recheck effective permissions at call time. Read calls need Viewer;
     // mutating calls need Developer (handlers still enforce deploy-role RBAC).
-    api.project_rbac
-        .require_role(user.user_id, project.id, crate::rbac::ProjectRole::Viewer)
+    let role = api
+        .project_rbac
+        .resolve_role(user.user_id, project.id)
         .map_err(|_| "project not found or not accessible".to_string())?;
+    if !role_allows(role, crate::rbac::ProjectRole::Viewer) {
+        return Err("project not found or not accessible".to_string());
+    }
     Ok(Some(project))
 }
 
@@ -204,9 +318,20 @@ pub(super) fn authorize_project_mutation(
     tool_name: &str,
 ) -> Result<(), String> {
     if is_mutating_tool(tool_name) {
-        api.project_rbac
-            .require_role(user.user_id, project.id, crate::rbac::ProjectRole::Developer)
+        #[cfg(test)]
+        if let Some(role) = test_project_role(user, project) {
+            if !role_allows(role, crate::rbac::ProjectRole::Developer) {
+                return Err("forbidden: this tool requires project developer access".to_string());
+            }
+            return Ok(());
+        }
+        let role = api
+            .project_rbac
+            .resolve_role(user.user_id, project.id)
             .map_err(|_| "forbidden: this tool requires project developer access".to_string())?;
+        if !role_allows(role, crate::rbac::ProjectRole::Developer) {
+            return Err("forbidden: this tool requires project developer access".to_string());
+        }
     }
     Ok(())
 }

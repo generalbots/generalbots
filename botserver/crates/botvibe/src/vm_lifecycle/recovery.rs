@@ -1,26 +1,20 @@
 use super::*;
-use std::sync::{Mutex, MutexGuard, OnceLock};
+use super::lifecycle_model::{
+    classify_instance_status, startup_conflict, try_lock_local, usage_sample_action,
+    UsageSampleAction,
+};
+use super::lifecycle_model::operation_key as model_operation_key;
+pub(super) use super::lifecycle_model::{
+    reconcile_transition, ProviderState, ReconcileTransition, VM_OPERATION_BUSY,
+};
+use std::sync::MutexGuard;
 
-const VM_OPERATION_BUSY: &str =
-    "A VM operation is already in progress. Try again when it finishes.";
-
-/// Stable 64-bit key shared by every process (FNV-1a over project + env).
 fn operation_key(project_id: Uuid, env: &str) -> i64 {
-    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
-    for byte in project_id.as_bytes().iter().chain(env.as_bytes()) {
-        hash ^= u64::from(*byte);
-        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
-    }
-    hash as i64
+    model_operation_key(project_id.as_bytes(), env)
 }
 
 fn lock_local(project_id: Uuid, env: &str) -> Result<MutexGuard<'static, ()>, String> {
-    const SLOTS: usize = 128;
-    static LOCAL_LOCKS: OnceLock<[Mutex<()>; SLOTS]> = OnceLock::new();
-    let slot = (operation_key(project_id, env) as u64 as usize) % SLOTS;
-    LOCAL_LOCKS.get_or_init(|| std::array::from_fn(|_| Mutex::new(())))[slot]
-        .try_lock()
-        .map_err(|_| VM_OPERATION_BUSY.to_string())
+    try_lock_local(operation_key(project_id, env))
 }
 
 /// Serializes conflicting lifecycle operations per project and environment.
@@ -108,66 +102,12 @@ pub(crate) struct DevRunSuccess {
     pub(crate) revision: String,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(super) enum ProviderState {
-    Running,
-    Stopped,
-    Missing,
-}
-
 pub(super) fn instance_state(snapshot: &serde_json::Value, name: &str) -> Result<ProviderState, String> {
     let rows = snapshot.as_array().ok_or_else(|| "Invalid VM inventory".to_string())?;
     let Some(instance) = rows.iter().find(|row| row["name"].as_str() == Some(name)) else {
         return Ok(ProviderState::Missing);
     };
-    match instance["status"].as_str() {
-        Some(status) if status.eq_ignore_ascii_case("running") => Ok(ProviderState::Running),
-        Some(status) if status.eq_ignore_ascii_case("stopped") => Ok(ProviderState::Stopped),
-        _ => Err("The VM provider did not confirm a running or stopped state".to_string()),
-    }
-}
-
-const MISSING_INSTANCE_ERROR: &str =
-    "The VM instance is missing from the provider. Run the project to recover it.";
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) enum ReconcileTransition {
-    Keep,
-    Set {
-        status: &'static str,
-        error: Option<String>,
-    },
-}
-
-/// Pure state reconciliation: a failed row keeps its latest safe error until
-/// the provider confirms recovery (running), while missing, stopped and
-/// unavailable remain distinct observations.
-pub(super) fn reconcile_transition(
-    current_status: &str,
-    current_has_error: bool,
-    observation: &Result<ProviderState, String>,
-) -> ReconcileTransition {
-    match observation {
-        Ok(ProviderState::Running) => ReconcileTransition::Set {
-            status: "running",
-            error: None,
-        },
-        Ok(ProviderState::Stopped) if current_status == "failed" => ReconcileTransition::Keep,
-        Ok(ProviderState::Stopped) => ReconcileTransition::Set {
-            status: "stopped",
-            error: None,
-        },
-        Ok(ProviderState::Missing) if current_status == "failed" => ReconcileTransition::Keep,
-        Ok(ProviderState::Missing) => ReconcileTransition::Set {
-            status: "missing",
-            error: Some(MISSING_INSTANCE_ERROR.to_string()),
-        },
-        Err(_) if current_status == "failed" && current_has_error => ReconcileTransition::Keep,
-        Err(error) => ReconcileTransition::Set {
-            status: "unavailable",
-            error: Some(error.clone()),
-        },
-    }
+    classify_instance_status(instance["status"].as_str())
 }
 
 impl VmLifecycle {
@@ -177,9 +117,11 @@ impl VmLifecycle {
         if vm.status != "running" {
             return Ok(());
         }
-        match self.provider_state(&vm.container_name) {
-            Ok(ProviderState::Running) => self.update_vm_observation(&vm.id, "running", None),
-            observed => self.reconcile_snapshot(vm, observed).map(|_| ()),
+        let observed = self.provider_state(&vm.container_name);
+        match usage_sample_action(&vm.status, &observed) {
+            UsageSampleAction::ConfirmRunning => self.update_vm_observation(&vm.id, "running", None),
+            UsageSampleAction::Reconcile => self.reconcile_snapshot(vm, observed).map(|_| ()),
+            UsageSampleAction::Skip => Ok(()),
         }
     }
 
@@ -203,7 +145,7 @@ impl VmLifecycle {
             .map_err(|error| RunFailure::new("provision", error))?;
         let _activity = super::hold_vm_activity(&vm.container_name)
             .map_err(|error| RunFailure::new("provision", error))?;
-        if vm.updated_at != prepared.updated_at || vm.status != "running" {
+        if startup_conflict(vm.updated_at == prepared.updated_at, &vm.status) {
             return Err(RunFailure::new(
                 "provision",
                 "The VM changed during startup. Run the project again.",
@@ -279,6 +221,7 @@ impl VmLifecycle {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use super::super::lifecycle_model::MISSING_INSTANCE_ERROR;
     use std::sync::{mpsc, Arc, Barrier};
 
     #[test]

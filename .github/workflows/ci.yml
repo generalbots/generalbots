@@ -2319,6 +2319,10 @@ jobs:
           - botdrive
           # #3805 — the scheduled-send claim/send/cancel tests live in botemail;
           # without this entry they compile but never run.
+          # #4305 — human-task reminder delivery tests (fake clock, fake sink,
+          # two-worker claim/restart and failure injection) live in bottasks;
+          # without this entry they compile but never run.
+          - bottasks
           - botemail
           - botchannels
           # Inbound channel webhooks: each crate owns the unit tests for its
@@ -2328,6 +2332,10 @@ jobs:
           - bottelegram
           - botinstagram
           - botagent
+          # #4336 — Vibe tool/run/MCP handler-failure behavior tests live in
+          # botvibe; run the crate's library suite in CI instead of leaving it
+          # deferred behind cargo check --lib.
+          - botvibe
           - botsources
           - botintegrations
           - botbasic_comms
@@ -2385,6 +2393,69 @@ jobs:
           name: office-readiness-3727-botproject-ci-result
           path: ${{ runner.temp }}/office-readiness-3727/botproject-ci-result.json
           if-no-files-found: warn
+
+  # #4469 — VM-hour accounting has a PostgreSQL concurrency/idempotency fixture
+  # (separate transactions, controlled clock, retries, downtime, boundary
+  # crossing and concurrent stop/sample). It runs against a throwaway
+  # PostgreSQL service with BOTVIBE_REQUIRE_TEST_DATABASE=1 so a missing URL
+  # fails instead of silently skipping. The same job executes the read-only
+  # legacy assessment SQL against a deterministic fixture and checks the
+  # reconciliation output and that every original row is still present.
+  vm-hours-metering-tests:
+    name: Vibe VM-hour metering (PostgreSQL)
+    if: ${{ github.server_url == 'https://github.com' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: gb
+          POSTGRES_PASSWORD: gb
+          POSTGRES_DB: botvibe_metering
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U gb -d botvibe_metering"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 30
+    env:
+      BOTVIBE_TEST_DATABASE_URL: postgres://gb:gb@127.0.0.1:5432/botvibe_metering
+      BOTVIBE_REQUIRE_TEST_DATABASE: "1"
+      DATABASE_URL: postgres://gb:gb@127.0.0.1:5432/botvibe_metering
+      PGPASSWORD: gb
+      PGTZ: UTC
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: ./.github/actions/rust-setup
+        with:
+          cache-scope: vm-hours-metering-tests
+          packages: clang mold libpq-dev libssl-dev liblzma-dev pkg-config postgresql-client
+      - name: VM-hour metering tests with controlled clock (#4469)
+        run: cargo test -p botvibe --lib metering -- --nocapture
+      - name: Legacy VM-hour assessment fixture (#4469)
+        shell: bash
+        run: |
+          set -euo pipefail
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -X -q \
+            -f botserver/scripts/assess-legacy-vm-hours.fixture.sql
+          out="$(psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -X -q -At \
+            -f botserver/scripts/assess-legacy-vm-hours.sql)"
+          printf '%s\n' "$out"
+          while IFS= read -r line; do
+            if ! grep -Fqx "$line" <<< "$out"; then
+              echo "::error::legacy VM-hour assessment missing expected line: $line"
+              exit 1
+            fi
+          done < botserver/scripts/assess-legacy-vm-hours.fixture.expected.txt
+          rows="$(psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -X -q -At \
+            -c "SELECT COUNT(*) FROM metering_usage")"
+          if [ "$rows" != "5" ]; then
+            echo "::error::assessment changed original metering_usage rows: $rows"
+            exit 1
+          fi
+          echo "legacy VM-hour assessment fixture verified; original rows preserved: $rows"
 
   # #2497 — the desktop shell's file commands and IPC origin ACL are a security
   # boundary. The integration tests need Tauri's Linux system libraries, which
