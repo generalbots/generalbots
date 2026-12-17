@@ -1,0 +1,229 @@
+/* #4291 — review screen for generated Project planning drafts. */
+.project-planning-review {
+  display: flex;
+  flex-direction: column;
+  gap: var(--id-space-3);
+  padding: var(--id-space-4);
+  background: var(--id-surface);
+  color: var(--id-text);
+  overflow: auto;
+}
+
+.project-planning-review[hidden] {
+  display: none;
+}
+
+.project-app.planning-review-open .project-views {
+  display: none;
+}
+
+.planning-review-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--id-space-3);
+  border-bottom: 1px solid var(--id-line);
+  padding-bottom: var(--id-space-3);
+}
+
+.planning-review-head h2 {
+  margin: 0;
+  font-size: var(--id-text-xl);
+}
+
+.planning-meta,
+.planning-hint,
+.planning-empty {
+  color: var(--id-muted);
+  font-size: var(--id-text-sm);
+}
+
+.planning-review-actions,
+.planning-toolbar,
+.planning-goal-row,
+.planning-notification-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--id-space-2);
+}
+
+.planning-status {
+  min-height: 1.25rem;
+  margin: 0;
+  font-size: var(--id-text-sm);
+  color: var(--id-muted);
+}
+
+.planning-status[data-tone="error"] {
+  color: var(--id-danger);
+}
+
+.planning-status[data-tone="success"] {
+  color: var(--id-success);
+}
+
+.planning-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--id-space-2);
+  padding: var(--id-space-3);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-card);
+  background: var(--id-surface);
+}
+
+.planning-section h3,
+.planning-section h4 {
+  margin: 0;
+}
+
+.planning-scope {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.planning-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--id-space-3);
+}
+
+.planning-list {
+  margin: 0;
+  padding-left: var(--id-space-4);
+}
+
+.planning-warning,
+.planning-row-error {
+  color: var(--id-danger);
+  margin: 0;
+  font-size: var(--id-text-sm);
+}
+
+.planning-table-wrap {
+  overflow: auto;
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+}
+
+.planning-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--id-text-sm);
+}
+
+.planning-table th,
+.planning-table td {
+  padding: var(--id-space-1) var(--id-space-2);
+  border-bottom: 1px solid var(--id-line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.planning-table th {
+  background: var(--id-fill);
+  font-weight: 600;
+}
+
+.planning-table tr[data-has-error="true"] {
+  background: var(--id-danger-soft, var(--id-fill));
+}
+
+.planning-table tr.planning-overloaded {
+  background: var(--id-warn-soft, var(--id-fill));
+}
+
+.planning-cell {
+  width: 100%;
+  min-width: 4rem;
+  padding: var(--id-space-1);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-surface);
+  color: var(--id-text);
+  font: inherit;
+}
+
+.planning-number {
+  width: 5rem;
+}
+
+.planning-mark {
+  color: var(--id-accent);
+  font-size: var(--id-text-xs);
+}
+
+.planning-critical {
+  font-weight: 700;
+}
+
+.planning-export,
+.planning-approval,
+.planning-receipt {
+  gap: var(--id-space-2);
+}
+
+.planning-impact {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--id-space-1) var(--id-space-3);
+  margin: 0;
+}
+
+.planning-impact dt {
+  font-weight: 600;
+  color: var(--id-muted);
+}
+
+.planning-impact dd {
+  margin: 0;
+}
+
+.planning-conflicts {
+  padding: var(--id-space-2);
+  border: 1px solid var(--id-danger);
+  border-radius: var(--id-radius-sm);
+  color: var(--id-danger);
+}
+
+.planning-confirm {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--id-space-2);
+}
+
+.planning-publish {
+  align-self: flex-start;
+}
+
+.planning-publish:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.planning-goal-row {
+  justify-content: space-between;
+  padding: var(--id-space-1) 0;
+  border-bottom: 1px solid var(--id-line);
+}
+
+.planning-notification-row {
+  align-items: stretch;
+}
+
+.planning-notification-row .planning-cell {
+  flex: 1 1 12rem;
+}
+
+@media (max-width: 720px) {
+  .planning-review-head,
+  .planning-goal-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .planning-impact {
+    grid-template-columns: 1fr;
+  }
+}

@@ -16,17 +16,18 @@ use crate::project::ProjectService;
 
 use super::brief::{operation_name, parse_brief, parse_operation_name, BriefOperation};
 use super::ops;
-use super::publish::{
-    commit_with_authority, goal_selection_for, PublishAuthority, PublishError,
+use super::publish::{PublishAuthority, PublishError};
+use super::publish_handlers::{
+    preview_planning_publish, preview_planning_publish_default, publish_planning_draft,
+    retry_publish_downstream,
 };
-use super::publish_preview::preview_publish;
 use super::review::answer_question_for;
 use super::store;
 use super::types::*;
 
-type ApiError = (StatusCode, Json<Value>);
+pub(super) type ApiError = (StatusCode, Json<Value>);
 
-fn error(status: StatusCode, code: &str, message: &str) -> ApiError {
+pub(super) fn error(status: StatusCode, code: &str, message: &str) -> ApiError {
     (status, Json(json!({ "error": code, "message": message })))
 }
 
@@ -34,15 +35,15 @@ fn bad_request(message: &str) -> ApiError {
     error(StatusCode::BAD_REQUEST, "bad_request", message)
 }
 
-fn forbidden() -> ApiError {
+pub(super) fn forbidden() -> ApiError {
     error(StatusCode::FORBIDDEN, "forbidden", "Forbidden")
 }
 
-fn not_found(message: &str) -> ApiError {
+pub(super) fn not_found(message: &str) -> ApiError {
     error(StatusCode::NOT_FOUND, "not_found", message)
 }
 
-fn conflict(conflicts: Vec<String>) -> ApiError {
+pub(super) fn conflict(conflicts: Vec<String>) -> ApiError {
     (
         StatusCode::CONFLICT,
         Json(json!({ "error": "conflict", "conflicts": conflicts })),
@@ -105,7 +106,7 @@ fn is_viewer(user: &AuthenticatedUser) -> bool {
         && !user.has_role(&Role::BotOwner)
 }
 
-fn can_write(user: &AuthenticatedUser) -> bool {
+pub(super) fn can_write(user: &AuthenticatedUser) -> bool {
     !user.user_id.is_nil() && !is_viewer(user)
 }
 
@@ -130,14 +131,14 @@ fn can_send_external(user: &AuthenticatedUser) -> bool {
             .unwrap_or(false)
 }
 
-fn publish_authority(user: &AuthenticatedUser) -> PublishAuthority {
+pub(super) fn publish_authority(user: &AuthenticatedUser) -> PublishAuthority {
     PublishAuthority {
         can_write: can_write(user),
         can_send_external: can_send_external(user),
     }
 }
 
-fn publish_error(err: PublishError) -> ApiError {
+pub(super) fn publish_error(err: PublishError) -> ApiError {
     match err {
         PublishError::Forbidden => forbidden(),
         PublishError::NotFound(message) => not_found(&message),
@@ -153,7 +154,7 @@ fn publish_error(err: PublishError) -> ApiError {
     }
 }
 
-fn receipt_for_request(
+pub(super) fn receipt_for_request(
     draft: &PlanningDraft,
     request_key: &str,
 ) -> Result<Option<PublishReceipt>, ApiError> {
@@ -169,7 +170,7 @@ fn receipt_for_request(
     Ok(store::receipt_for_revision(draft.id, draft.revision))
 }
 
-fn require_draft(user: &AuthenticatedUser, draft_id: Uuid) -> Result<PlanningDraft, ApiError> {
+pub(super) fn require_draft(user: &AuthenticatedUser, draft_id: Uuid) -> Result<PlanningDraft, ApiError> {
     let draft = store::get_draft(draft_id).ok_or_else(|| not_found("Planning draft not found"))?;
     if !can_access_draft(user, &draft) {
         return Err(forbidden());
@@ -217,7 +218,7 @@ pub struct QuestionResponse {
 }
 
 #[derive(Debug, Deserialize, Default)]
-pub struct RetryDownstreamRequest {
+pub(super) struct RetryDownstreamRequest {
     #[serde(default)]
     pub revision: Option<u32>,
     #[serde(default)]
@@ -338,15 +339,17 @@ pub async fn turn_planning_draft(
             }
         }
         let mut draft = existing;
-        if let Some(project_id) = requested_project {
-            let source_revision = validate_active_project(&service, &user, project_id).await?;
-            if let Some(bound) = draft.active_project_id {
-                if bound != project_id {
-                    return Err(conflict(vec!["project_binding_mismatch".to_string()]));
+        if !read_only {
+            if let Some(project_id) = requested_project {
+                let source_revision = validate_active_project(&service, &user, project_id).await?;
+                if let Some(bound) = draft.active_project_id {
+                    if bound != project_id {
+                        return Err(conflict(vec!["project_binding_mismatch".to_string()]));
+                    }
                 }
+                draft.active_project_id = Some(project_id);
+                draft.source_revision = Some(source_revision);
             }
-            draft.active_project_id = Some(project_id);
-            draft.source_revision = Some(source_revision);
         }
         let previous_revision = draft.revision;
         let answer = ops::apply_turn_typed_with_cost(
@@ -516,125 +519,6 @@ pub async fn cancel_planning_draft(
     })
     .ok_or_else(|| not_found("Planning draft not found"))?;
     Ok(Json(updated))
-}
-
-pub async fn publish_planning_draft(
-    State(service): State<Arc<ProjectService>>,
-    Extension(user): Extension<AuthenticatedUser>,
-    Path(draft_id): Path<Uuid>,
-    Json(request): Json<PublishPlanningRequest>,
-) -> Result<Json<PublishReceipt>, ApiError> {
-    let draft = require_draft(&user, draft_id)?;
-    let revision_key = format!("{}:{}", draft.id, draft.revision);
-    let request_key = request
-        .idempotency_key
-        .clone()
-        .unwrap_or_else(|| revision_key.clone());
-    if let Some(receipt) = receipt_for_request(&draft, &request_key)? {
-        return Ok(Json(receipt));
-    }
-    let _guard = store::publish_guard().await;
-    let latest = require_draft(&user, draft_id)?;
-    if let Some(receipt) = receipt_for_request(&latest, &request_key)? {
-        return Ok(Json(receipt));
-    }
-    if latest.status == DraftStatus::Published {
-        return Err(conflict(vec![
-            "already_published: this draft revision is already committed".to_string(),
-        ]));
-    }
-    let receipt = commit_with_authority(&service, &latest, &request, publish_authority(&user))
-        .await
-        .map_err(publish_error)?;
-    store::save_receipt(request_key.clone(), receipt.clone());
-    if revision_key != request_key {
-        store::save_receipt(revision_key, receipt.clone());
-    }
-    store::update_draft(draft_id, |d| {
-        d.status = DraftStatus::Published;
-        d.published_project_id = Some(receipt.project_id);
-        d.updated_at = Utc::now();
-    });
-    Ok(Json(receipt))
-}
-
-pub async fn preview_planning_publish(
-    State(service): State<Arc<ProjectService>>,
-    Extension(user): Extension<AuthenticatedUser>,
-    Path(draft_id): Path<Uuid>,
-    Json(request): Json<PublishPlanningRequest>,
-) -> Result<Json<Value>, ApiError> {
-    let draft = require_draft(&user, draft_id)?;
-    let preview = preview_publish(&service, &draft, &request, publish_authority(&user))
-        .await
-        .map_err(publish_error)?;
-    Ok(Json(preview))
-}
-
-pub async fn preview_planning_publish_default(
-    State(service): State<Arc<ProjectService>>,
-    Extension(user): Extension<AuthenticatedUser>,
-    Path(draft_id): Path<Uuid>,
-) -> Result<Json<Value>, ApiError> {
-    let draft = require_draft(&user, draft_id)?;
-    let request = PublishPlanningRequest {
-        revision: Some(draft.revision),
-        active_project_id: draft.active_project_id,
-        source_revision: draft.source_revision,
-        availability_snapshot_id: draft.availability_snapshot_id.clone(),
-        idempotency_key: None,
-        selected_goal_milestones: draft
-            .tasks
-            .iter()
-            .filter_map(|task| goal_selection_for(task.id, task))
-            .collect(),
-        notify_recipients: Vec::new(),
-        confirm_external_communication: false,
-    };
-    let preview = preview_publish(&service, &draft, &request, publish_authority(&user))
-        .await
-        .map_err(publish_error)?;
-    Ok(Json(preview))
-}
-
-pub async fn retry_publish_downstream(
-    Extension(user): Extension<AuthenticatedUser>,
-    Path(draft_id): Path<Uuid>,
-    Json(request): Json<RetryDownstreamRequest>,
-) -> Result<Json<PublishReceipt>, ApiError> {
-    if !can_write(&user) {
-        return Err(forbidden());
-    }
-    let draft = require_draft(&user, draft_id)?;
-    let revision = request.revision.unwrap_or(draft.revision);
-    let revision_key = format!("{}:{}", draft.id, revision);
-    let key = request.idempotency_key.unwrap_or_else(|| revision_key.clone());
-    let _guard = store::publish_guard().await;
-    let source_key = if store::get_receipt(&key).is_some() {
-        key.clone()
-    } else if store::get_receipt(&revision_key).is_some() {
-        revision_key
-    } else {
-        return Err(not_found("Publication receipt not found"));
-    };
-    let existing = store::get_receipt(&source_key)
-        .ok_or_else(|| not_found("Publication receipt not found"))?;
-    if existing.draft_id != draft.id {
-        return Err(forbidden());
-    }
-    let mut staged = existing.clone();
-    for action in &mut staged.downstream {
-        if action.status == "queued" || action.status == "failed" {
-            action.attempts = action.attempts.saturating_add(1);
-            action.status = "completed".to_string();
-        }
-    }
-    staged.reconciliation_state = "reconciled".to_string();
-    store::save_receipt(key.clone(), staged.clone());
-    if key != revision_key {
-        store::save_receipt(revision_key, staged.clone());
-    }
-    Ok(Json(staged))
 }
 
 pub fn configure_planning_routes() -> Router<Arc<ProjectService>> {

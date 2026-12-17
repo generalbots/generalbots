@@ -14,7 +14,7 @@ pub mod ops;
 pub mod publish;
 mod publish_handlers;
 pub mod publish_preview;
-mod publish_validation;
+mod publish_build;
 pub mod review;
 pub mod roster;
 pub mod scheduler;
