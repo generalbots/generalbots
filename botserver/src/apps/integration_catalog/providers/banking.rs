@@ -1,5 +1,5 @@
 use super::super::actions::BANKING_FEED_ACTIONS;
-use super::super::auth::{BANKING_CONSENT, BANKING_READ_TOKEN};
+use super::super::auth::{BANKING_CONSENT, BANKING_READ_TOKEN, PLUGGY_CONSENT};
 use super::super::types::{Category, Priority, ProviderSeed, Strategy};
 use super::{provider, ProviderSpec};
 
@@ -34,7 +34,7 @@ pub(super) const PROVIDERS: &[ProviderSeed] = &[
             priority: Priority::Nice,
             module: None,
             official_docs: Some("https://docs.pluggy.ai/en/docs/open-finance/overview"),
-            auth: &BANKING_CONSENT,
+            auth: &PLUGGY_CONSENT,
             actions: BANKING_FEED_ACTIONS,
         },
     ),

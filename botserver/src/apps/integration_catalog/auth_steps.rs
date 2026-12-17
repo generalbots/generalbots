@@ -67,6 +67,13 @@ pub(crate) const BANKING_CONSENT_STEPS: &[&str] = &[
     "Select only the business accounts to share, grant read-only account, balance and transaction access, and never request payment initiation or transfers.",
 ];
 
+pub(crate) const PLUGGY_CONSENT_STEPS: &[&str] = &[
+    "In the Pluggy dashboard create or select an application and copy its client ID and client secret from the Pluggy API credentials page.",
+    "Use the sandbox environment for the pilot; production stays disabled until the contracted Pluggy permissions are confirmed for the workspace.",
+    "Enter the client ID and secret here; they are stored only in the secrets vault and exchanged for short-lived read-only API keys.",
+    "Discover eligible Brazilian business institutions, complete the provider-managed approval for selected business accounts, and never enable transfers, payments or Pix initiation.",
+];
+
 pub(crate) const BASIC_STEPS: &[&str] = &[
     "Open the credential page with the Get credentials button above, then create a dedicated integration or API user.",
     "Grant that user only the permissions required by the enabled actions.",

@@ -1,8 +1,8 @@
 use super::auth_steps::{
     API_KEY_STEPS, AWS_STEPS, BANKING_CONSENT_STEPS, BANKING_READ_STEPS, BASIC_STEPS,
     GOOGLE_OAUTH2_STEPS, IMAP_STEPS, KEYLESS_STEPS, MICROSOFT_OAUTH2_STEPS, OAUTH2_STEPS,
-    OPENAI_COMPATIBLE_STEPS, TOKEN_STEPS, TRELLO_KEY_TOKEN_STEPS, UNKNOWN_STEPS,
-    UNSUPPORTED_STEPS, ZENDESK_TOKEN_STEPS,
+    OPENAI_COMPATIBLE_STEPS, PLUGGY_CONSENT_STEPS, TOKEN_STEPS, TRELLO_KEY_TOKEN_STEPS,
+    UNKNOWN_STEPS, UNSUPPORTED_STEPS, ZENDESK_TOKEN_STEPS,
 };
 use super::types::{AuthField, AuthMethod, AuthProfile, InputType};
 
@@ -88,6 +88,33 @@ const BANKING_CONSENT_FIELDS: &[AuthField] = &[
         true,
         false,
         "Stored in the secrets vault",
+    ),
+];
+
+const PLUGGY_CONSENT_FIELDS: &[AuthField] = &[
+    field(
+        "client_id",
+        "Pluggy Application Client ID",
+        InputType::Text,
+        true,
+        true,
+        "Pluggy dashboard application client ID",
+    ),
+    field(
+        "client_secret",
+        "Pluggy Application Client Secret",
+        InputType::Password,
+        true,
+        true,
+        "Stored in the secrets vault",
+    ),
+    field(
+        "environment",
+        "Pluggy Environment",
+        InputType::Text,
+        false,
+        false,
+        "sandbox (production is pending verification)",
     ),
 ];
 
@@ -299,6 +326,14 @@ pub(crate) static BANKING_CONSENT: AuthProfile = AuthProfile {
     instructions: "Authorization happens on the provider's hosted consent screen. The bank or authorized provider handles sign-in; General Bots never asks for online banking passwords and stores only the read-only grant tokens in the server-side vault.",
     setup_steps: BANKING_CONSENT_STEPS,
     least_privilege: "Request account, balance and transaction read access for selected accounts only. Never request payment initiation, transfers, mandates or credential sharing.",
+};
+
+pub(crate) static PLUGGY_CONSENT: AuthProfile = AuthProfile {
+    method: AuthMethod::OAuth2,
+    fields: &PLUGGY_CONSENT_FIELDS,
+    instructions: "Connect a Pluggy application created in the Pluggy dashboard. Credentials stay in the server-side vault and are exchanged only for short-lived read-only API keys; General Bots never asks for online banking passwords.",
+    setup_steps: PLUGGY_CONSENT_STEPS,
+    least_privilege: "Request account, balance and transaction read access for selected Brazilian business accounts only. Never request payment initiation, transfers, Pix sending or credential sharing.",
 };
 
 pub(crate) static BASIC: AuthProfile = AuthProfile {

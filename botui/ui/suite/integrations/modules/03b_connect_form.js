@@ -104,7 +104,8 @@
         var botId = (namespace.context && namespace.context.botId) || "";
         var fields = connectInputs(provider, uid);
         if (authKind === "oauth2") {
-            var oauth = botId ? oauthSection(provider, botId) : "";
+            var usesHostedOAuth = String(provider.id || "").trim().toLowerCase() !== "pluggy";
+            var oauth = botId && usesHostedOAuth ? oauthSection(provider, botId) : "";
             if (!fields) {
                 return oauth || null;
             }
