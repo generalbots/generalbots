@@ -53,12 +53,20 @@ fn task_end_day(task: &Task) -> Option<i64> {
     }
 }
 
+fn finish_offset(duration: i32) -> i32 {
+    (duration - 1).max(0)
+}
+
+fn fs_start_offset(successor_duration: i32) -> i32 {
+    if successor_duration > 0 { 1 } else { 0 }
+}
+
 fn duration_of(task: &Task) -> i32 {
-    if task.is_milestone {
-        return 1;
-    }
     if task.duration_days > 0 {
         return task.duration_days;
+    }
+    if task.is_milestone {
+        return 0;
     }
     match (task_start_day(task), task_end_day(task)) {
         (Some(start), Some(end)) if end >= start => (end - start + 1) as i32,
@@ -147,7 +155,7 @@ pub fn schedule(
             let task = &by_id[&id];
             let duration = duration_of(task);
             let start = initial_start(task);
-            let finish = calendar.shift(start, duration - 1);
+            let finish = calendar.shift(start, finish_offset(duration));
             early.insert(
                 id.clone(),
                 Early {
@@ -165,17 +173,20 @@ pub fn schedule(
                 "start_to_start" => calendar.shift(pred.early_start, edge.lag),
                 "finish_to_finish" => calendar.shift(
                     calendar.shift(pred.early_finish, edge.lag),
-                    -(succ_duration - 1),
+                    -finish_offset(succ_duration),
                 ),
                 "start_to_finish" => calendar.shift(
                     calendar.shift(pred.early_start, edge.lag),
-                    -(succ_duration - 1),
+                    -finish_offset(succ_duration),
                 ),
-                _ => calendar.shift(pred.early_finish, 1 + edge.lag),
+                _ => calendar.shift(
+                    pred.early_finish,
+                    fs_start_offset(succ_duration) + edge.lag,
+                ),
             };
             let mut succ_start = initial_start(succ_task);
             succ_start = calendar.snap(succ_start.max(need_start));
-            let succ_finish = calendar.shift(succ_start, succ_duration - 1);
+            let succ_finish = calendar.shift(succ_start, finish_offset(succ_duration));
             let replace = match early.get(&edge.other_id) {
                 None => true,
                 Some(current) => {
@@ -216,7 +227,7 @@ pub fn schedule(
             id.clone(),
             Early {
                 early_start: start,
-                early_finish: calendar.shift(start, duration - 1),
+                early_finish: calendar.shift(start, finish_offset(duration)),
             },
         );
     }
@@ -243,7 +254,7 @@ pub fn schedule(
             id.clone(),
             Late {
                 late_finish: project_end_day,
-                late_start: calendar.shift(project_end_day, -(duration - 1)),
+                late_start: calendar.shift(project_end_day, -finish_offset(duration)),
             },
         );
     }
@@ -254,24 +265,30 @@ pub fn schedule(
         };
         for edge in incoming[succ_id].clone() {
             let pred_duration = duration_of(&by_id[&edge.other_id]);
+            let succ_duration = duration_of(&by_id[succ_id]);
             let bound_finish = match edge.typ.as_str() {
                 "start_to_start" => calendar.shift(
                     calendar.shift(succ_late.late_start, -edge.lag),
-                    pred_duration - 1,
+                    finish_offset(pred_duration),
                 ),
                 "finish_to_finish" => calendar.shift(succ_late.late_finish, -edge.lag),
                 "start_to_finish" => calendar.shift(
                     calendar.shift(succ_late.late_finish, -edge.lag),
-                    pred_duration - 1,
+                    finish_offset(pred_duration),
                 ),
-                _ => calendar.shift(succ_late.late_start, -(1 + edge.lag)),
+                _ => calendar.shift(
+                    succ_late.late_start,
+                    -(fs_start_offset(succ_duration) + edge.lag),
+                ),
             };
             if let Some(pred_late) = late.get_mut(&edge.other_id) {
                 if bound_finish < pred_late.late_finish {
                     pred_late.late_finish = bound_finish;
-                    pred_late.late_start = calendar.shift(bound_finish, -(pred_duration - 1));
+                    pred_late.late_start =
+                        calendar.shift(bound_finish, -finish_offset(pred_duration));
                 } else {
-                    let candidate_start = calendar.shift(bound_finish, -(pred_duration - 1));
+                    let candidate_start =
+                        calendar.shift(bound_finish, -finish_offset(pred_duration));
                     if candidate_start < pred_late.late_start {
                         pred_late.late_start = candidate_start;
                     }

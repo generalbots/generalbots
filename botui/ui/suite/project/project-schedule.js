@@ -198,6 +198,29 @@
   function snapUnlessFixed(calendar, day, fixed) {
     return fixed ? day : calendar.snap(day);
   }
+  /* #4268 — exact gate instants and working-time boundaries: a zero-duration
+   * milestone inherits its predecessor's finish minute and shifted tasks start
+   * at the first working window of the new day instead of midnight. */
+  function hasExactTimingMetadata(task) {
+    return taskMeta(task, "duration_working_minutes", "durationWorkingMinutes") != null ||
+      taskMeta(task, "start_datetime", "startDatetime") != null ||
+      taskMeta(task, "end_datetime", "endDatetime") != null;
+  }
+  function workingDayStartMinute(calendar, day) {
+    if (calendar && typeof calendar.windowsForDay === "function") {
+      var windows = calendar.windowsForDay(day);
+      if (windows && windows.length) return windows[0].start;
+    }
+    return 0;
+  }
+  function exactFinishAt(calendar, task, startDay, startMinute, options) {
+    if (!calendar || typeof calendar.addWorkingMinutes !== "function") return null;
+    var hoursPerDay = options && (options.hours_per_day != null ? options.hours_per_day : options.hoursPerDay);
+    var minutes = taskWorkingMinutes(task, hoursPerDay);
+    if (minutes == null) return null;
+    var exact = calendar.addWorkingMinutes(startDay, startMinute, minutes, taskElapsed(task));
+    return { day: exact.day, minute: exact.minute };
+  }
   function directionOf(options) {
     var value = options && (options.schedule_direction != null ? options.schedule_direction : options.scheduleDirection);
     if (!value && options && options.settings) {
@@ -355,16 +378,18 @@
       var startMinute = 0;
       var finishMinute = 0;
       var hasExact = false;
-      var workingMinutes = taskWorkingMinutes(task, opts.hours_per_day != null ? opts.hours_per_day : opts.hoursPerDay);
+      var exactMeta = hasExactTimingMetadata(task);
       var startAt = taskStartAt(task);
       var finishAt = taskFinishAt(task);
       if (startAt && startAt.day === start) startMinute = startAt.minute;
-      if (workingMinutes != null && (taskMeta(task, "duration_working_minutes", "durationWorkingMinutes") != null ||
-          taskMeta(task, "start_datetime", "startDatetime") != null || taskMeta(task, "end_datetime", "endDatetime") != null)) {
-        var exact = calendar.addWorkingMinutes(start, startMinute, workingMinutes, taskElapsed(task));
-        finish = exact.day;
-        finishMinute = exact.minute;
-        hasExact = true;
+      else if (exactMeta) startMinute = workingDayStartMinute(calendar, start);
+      if (exactMeta) {
+        var exact = exactFinishAt(calendar, task, start, startMinute, opts);
+        if (exact) {
+          finish = exact.day;
+          finishMinute = exact.minute;
+          hasExact = true;
+        }
       } else if (finishAt && finishAt.day === finish) {
         finishMinute = finishAt.minute;
         hasExact = true;
@@ -421,10 +446,39 @@
             dates.constraint === "must_start_on" || dates.constraint === "must_finish_on" ||
             hasStarted(task);
           if (maxNeed > dates.earlyStart || (!lowerConstrained && maxNeed < dates.earlyStart)) {
+            var previousStart = dates.earlyStart;
             dates.earlyStart = calendar.snap(maxNeed);
+            if (dates.hasExact && dates.earlyStart !== previousStart) {
+              dates.startMinute = workingDayStartMinute(calendar, dates.earlyStart);
+              var moved = exactFinishAt(calendar, task, dates.earlyStart, dates.startMinute, opts);
+              if (moved) {
+                dates.earlyFinish = moved.day;
+                dates.finishMinute = moved.minute;
+              } else {
+                dates.earlyFinish = calendar.shift(dates.earlyStart, finishOffset(dates.duration));
+                dates.finishMinute = dates.startMinute;
+              }
+            }
           }
         }
-        dates.earlyFinish = calendar.shift(dates.earlyStart, finishOffset(dates.duration));
+        if (!dates.hasExact) {
+          dates.earlyFinish = calendar.shift(dates.earlyStart, finishOffset(dates.duration));
+        }
+        if (dates.duration === 0) {
+          var inheritedStartMinute = null;
+          incoming[id].forEach(function (edge) {
+            var pred = early[edge.predId];
+            if (!pred || !pred.hasExact) return;
+            if (edge.type !== "finish_to_start" || edge.lag !== 0) return;
+            if (pred.earlyFinish !== dates.earlyStart) return;
+            inheritedStartMinute = pred.finishMinute;
+          });
+          if (inheritedStartMinute != null) {
+            dates.startMinute = inheritedStartMinute;
+            dates.finishMinute = inheritedStartMinute;
+            dates.hasExact = true;
+          }
+        }
       } else if (!isManualOrCompleted(task)) {
         incoming[id].forEach(function (edge) {
           var pred = early[edge.predId];

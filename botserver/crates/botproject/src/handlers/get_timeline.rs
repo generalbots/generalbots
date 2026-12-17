@@ -105,6 +105,17 @@ pub(super) async fn update_task_inner(
     let previous_calendar = task.meta.calendar_uid;
     let mut explicit_end_date = None;
     let mut explicit_end_datetime = None;
+    // #4268 — apply the milestone flag before recomputing the finish so a
+    // zero-duration milestone collapses to a gate instant instead of one day.
+    if let Some(is_milestone) = req.is_milestone {
+        if task.is_milestone != is_milestone {
+            task.is_milestone = is_milestone;
+            if is_milestone && task.duration_days == 0 {
+                task.duration_working_minutes = Some(0);
+                recompute_finish = true;
+            }
+        }
+    }
 
     if let Some(start_date) = req.start_date {
         if start_date != previous_start_date {
@@ -200,13 +211,15 @@ pub(super) async fn update_task_inner(
         }
         if let Some(start_at) = task.meta.start_datetime {
             let day_minutes = day_minutes_for(&settings);
-            let minutes = match task.duration_working_minutes {
-                Some(minutes) => minutes,
-                None if task.is_milestone && task.duration_days == 0 => 0,
-                None => task
-                    .duration_days
+            let minutes = if let Some(minutes) = task.duration_working_minutes {
+                minutes
+            } else if task.is_milestone && task.duration_days == 0 {
+                task.duration_working_minutes = Some(0);
+                0
+            } else {
+                task.duration_days
                     .max(1)
-                    .saturating_mul(day_minutes),
+                    .saturating_mul(day_minutes)
             };
             let finish = crate::work_time::add_working_minutes(
                 &settings,
@@ -283,9 +296,6 @@ pub(super) async fn update_task_inner(
     if let Some(notes) = req.notes {
         task.notes = notes;
     }
-    if let Some(is_milestone) = req.is_milestone {
-        task.is_milestone = is_milestone;
-    }
     if let Some(parent_id) = req.parent_id {
         task.parent_id = parent_id;
     }
@@ -324,7 +334,7 @@ pub async fn remove_dependency(
 ) -> Result<Json<ProjectTask>, ApiError> {
     require_task(&service, &user, task_id).await?;
     match service
-        .remove_dependency_durable(task_id, req.predecessor_id)
+        .remove_dependency_durable(task_id, req.predecessor_id, req.base_revision)
         .await
     {
         Ok(Some(task)) => Ok(Json(task)),
@@ -340,14 +350,20 @@ pub async fn create_resource(
 ) -> Result<Json<Resource>, ApiError> {
     require_project(&service, &user, project_id).await?;
 
-    let mut meta = ResourceMeta::default();
-    meta.units_version = Some(RESOURCE_UNITS_PERCENT_VERSION);
+    let resource_type = req.resource_type.unwrap_or(ResourceType::Work);
+    // #4274 — the resource API uses internal percentage points (100 = one
+    // full-time work resource); MS Project XML ratios are converted only at
+    // import/export. Material and cost rows keep raw quantities.
+    let meta = ResourceMeta {
+        units_version: Some(crate::resource_units::units_version_for_type(resource_type)),
+        ..ResourceMeta::default()
+    };
     let resource = Resource {
         id: Uuid::new_v4(),
         project_id,
         user_id: req.user_id,
         name: req.name,
-        resource_type: req.resource_type.unwrap_or(ResourceType::Work),
+        resource_type,
         email: req.email,
         max_units: req.max_units.unwrap_or(100.0),
         standard_rate: req.standard_rate,
@@ -357,7 +373,10 @@ pub async fn create_resource(
         created_at: Utc::now(),
         meta,
     };
-    match service.create_resource_durable(resource).await {
+    match service
+        .create_resource_durable(resource, req.base_revision)
+        .await
+    {
         Ok(resource) => Ok(Json(resource)),
         Err(error) => Err(store_error(error)),
     }
@@ -376,7 +395,7 @@ pub async fn delete_resource(
     Path(resource_id): Path<Uuid>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
     require_resource(&service, &user, resource_id).await?;
-    match service.delete_resource_durable(resource_id).await {
+    match service.delete_resource_durable(resource_id, None).await {
         Ok(true) => Ok(Json(serde_json::json!({ "success": true }))),
         Ok(false) => Err(not_found("Resource not found")),
         Err(error) => Err(store_error(error)),
@@ -390,7 +409,13 @@ pub async fn assign_resource(
 ) -> Result<Json<ResourceAssignment>, ApiError> {
     require_task(&service, &user, task_id).await?;
     match service
-        .assign_resource_durable(task_id, req.resource_id, req.units, req.work_hours)
+        .assign_resource_durable(
+            task_id,
+            req.resource_id,
+            req.units,
+            req.work_hours,
+            req.base_revision,
+        )
         .await
     {
         Ok(Some(assignment)) => Ok(Json(assignment)),
@@ -436,13 +461,7 @@ pub async fn list_project_assignments(
         None
     };
     let page = assignments.get(start..end).map(|slice| slice.to_vec()).unwrap_or_default();
-    let revision = format!(
-        "{}:{}:{}:{}",
-        project_id,
-        project.revision,
-        project.updated_at.timestamp_millis(),
-        tasks.len()
-    );
+    let revision = project.revision.to_string();
     let coverage = AssignmentCoverage {
         complete: true,
         project_id,
@@ -466,7 +485,7 @@ pub async fn import_project(
     Extension(user): Extension<AuthenticatedUser>,
     headers: axum::http::HeaderMap,
     mut multipart: Multipart,
-) -> Result<Json<crate::import::ImportResult>, ApiError> {
+) -> Result<Json<serde_json::Value>, ApiError> {
     if user.user_id.is_nil() {
         return Err(forbidden());
     }
@@ -560,7 +579,18 @@ pub async fn import_project(
     })?;
 
     match service.import_data_durable(result).await {
-        Ok(result) => Ok(Json(result)),
+        Ok(result) => {
+            let revision = result.project.revision;
+            let mut body = serde_json::to_value(&result).map_err(|error| {
+                log::warn!("project import response serialization failed: {error}");
+                bad_request("Import stored, but the response could not be encoded; reload the project list.")
+            })?;
+            if let Some(object) = body.as_object_mut() {
+                object.insert("durable".to_string(), serde_json::json!(true));
+                object.insert("revision".to_string(), serde_json::json!(revision));
+            }
+            Ok(Json(body))
+        }
         Err(error) => Err(store_error(error)),
     }
 }

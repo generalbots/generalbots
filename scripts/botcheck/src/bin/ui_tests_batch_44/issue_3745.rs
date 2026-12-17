@@ -237,6 +237,118 @@ fn schedule_parallel_critical_paths_slack_step_and_cycle_reporting() {
 }
 
 #[test]
+fn zero_duration_milestone_gate_adds_no_working_day() {
+    let week = Calendar::create(
+        Some(&["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]),
+        &[],
+    );
+    let direct = schedule(
+        &[
+            task("a", "2026-09-04", 1, vec![]),
+            task(
+                "b",
+                "2026-09-04",
+                1,
+                vec![Dep::new("a", "finish_to_start", 0)],
+            ),
+        ],
+        &week,
+        Some("2026-09-04"),
+    );
+    assert_eq!(task_result(&direct, "a").early_finish_date, "2026-09-04");
+    assert_eq!(task_result(&direct, "b").early_start_date, "2026-09-07");
+    assert_eq!(task_result(&direct, "b").early_finish_date, "2026-09-07");
+
+    let gated = schedule(
+        &[
+            task("a", "2026-09-04", 1, vec![]),
+            task_with_milestone(
+                "m",
+                "2026-09-04",
+                0,
+                vec![Dep::new("a", "finish_to_start", 0)],
+                true,
+            ),
+            task(
+                "b",
+                "2026-09-04",
+                1,
+                vec![Dep::new("m", "finish_to_start", 0)],
+            ),
+        ],
+        &week,
+        Some("2026-09-04"),
+    );
+    assert_eq!(task_result(&gated, "m").early_start_date, "2026-09-04");
+    assert_eq!(task_result(&gated, "m").early_finish_date, "2026-09-04");
+    assert_eq!(task_result(&gated, "m").total_float_days, 0);
+    assert!(task_result(&gated, "m").is_critical);
+    assert_eq!(task_result(&gated, "b").early_start_date, "2026-09-07");
+    assert_eq!(task_result(&gated, "b").early_finish_date, "2026-09-07");
+    assert_eq!(gated.working_days, 2);
+
+    let holiday = Calendar::create(
+        Some(&["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]),
+        &["2026-09-07"],
+    );
+    let consecutive = schedule(
+        &[
+            task("a", "2026-09-04", 1, vec![]),
+            task_with_milestone(
+                "m1",
+                "2026-09-04",
+                0,
+                vec![Dep::new("a", "finish_to_start", 0)],
+                true,
+            ),
+            task_with_milestone(
+                "m2",
+                "2026-09-04",
+                0,
+                vec![Dep::new("m1", "finish_to_start", 0)],
+                true,
+            ),
+            task(
+                "b",
+                "2026-09-04",
+                1,
+                vec![Dep::new("m2", "finish_to_start", 0)],
+            ),
+        ],
+        &holiday,
+        Some("2026-09-04"),
+    );
+    assert_eq!(task_result(&consecutive, "m1").early_start_date, "2026-09-04");
+    assert_eq!(task_result(&consecutive, "m2").early_start_date, "2026-09-04");
+    assert_eq!(task_result(&consecutive, "b").early_start_date, "2026-09-08");
+    assert_eq!(task_result(&consecutive, "b").early_finish_date, "2026-09-08");
+
+    let marked_positive = schedule(
+        &[
+            task("a", "2026-09-04", 1, vec![]),
+            task_with_milestone(
+                "m",
+                "2026-09-04",
+                2,
+                vec![Dep::new("a", "finish_to_start", 0)],
+                true,
+            ),
+            task(
+                "b",
+                "2026-09-04",
+                1,
+                vec![Dep::new("m", "finish_to_start", 0)],
+            ),
+        ],
+        &week,
+        Some("2026-09-04"),
+    );
+    assert_eq!(task_result(&marked_positive, "m").early_start_date, "2026-09-07");
+    assert_eq!(task_result(&marked_positive, "m").early_finish_date, "2026-09-08");
+    assert_eq!(task_result(&marked_positive, "b").early_start_date, "2026-09-09");
+}
+
+#[test]
 fn gantt_renderer_source_and_schedule_contract() {
     let gantt = suite("project/project-gantt.js");
     let state = suite("project/project-state_a.js");

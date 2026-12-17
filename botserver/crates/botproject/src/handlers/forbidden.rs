@@ -30,8 +30,20 @@ pub(super) fn store_error(error: ProjectStoreError) -> ApiError {
             Json(serde_json::json!({
                 "error": "The project changed since this edit was prepared.",
                 "code": "revision_conflict",
+                "durable": false,
                 "project_id": project_id,
                 "expected_revision": expected,
+                "current_revision": actual,
+            })),
+        ),
+        ProjectStoreError::StaleSnapshot { org_id, attempted, actual } => (
+            StatusCode::CONFLICT,
+            Json(serde_json::json!({
+                "error": "The project changed since this edit was prepared.",
+                "code": "revision_conflict",
+                "durable": false,
+                "organization_id": org_id,
+                "expected_revision": attempted,
                 "current_revision": actual,
             })),
         ),
@@ -43,6 +55,18 @@ pub(super) fn store_error(error: ProjectStoreError) -> ApiError {
                     "error": "The change was not saved. The last saved project is unchanged; retry.",
                     "code": "storage_error",
                     "durable": false,
+                })),
+            )
+        }
+        ProjectStoreError::TransientStorage(message) => {
+            log::warn!("project transient storage failure: {message}");
+            (
+                StatusCode::SERVICE_UNAVAILABLE,
+                Json(serde_json::json!({
+                    "error": "Storage is temporarily unavailable. The last saved project is unchanged; retry.",
+                    "code": "transient_storage",
+                    "durable": false,
+                    "transient": true,
                 })),
             )
         }
@@ -151,6 +175,7 @@ pub async fn create_project(
         revision: 0,
         baselines: Vec::new(),
         reporting_publications: Vec::new(),
+        revision_rollbacks: Vec::new(),
     };
 
     let created = match service.create_project_durable(project).await {
@@ -239,7 +264,7 @@ pub async fn update_project_status(
     project.status = req.status;
     project.updated_at = Utc::now();
 
-    match service.update_project_durable(project, None).await {
+    match service.update_project_durable(project, req.base_revision).await {
         Ok(Some(updated)) => Ok(Json(updated)),
         Ok(None) => Err(not_found("Project not found")),
         Err(error) => Err(store_error(error)),
@@ -259,6 +284,7 @@ pub async fn create_task(
     // are computed with the same working-time rules used by update/export.
     let settings = crate::work_time::settings_for_calendar(&project.settings, req.calendar_uid);
     let duration_days = req.duration_days;
+    let is_milestone = req.is_milestone.unwrap_or(false);
     let elapsed = req.elapsed_duration.unwrap_or(false);
     let day_minutes = (f64::from(settings.hours_per_day.max(0.1)) * 60.0)
         .round()
@@ -281,9 +307,13 @@ pub async fn create_task(
         .clamp(0, i64::from(u32::MAX)) as u32;
         (explicit_end, Some(minutes))
     } else {
-        let minutes = duration_days
-            .max(1)
-            .saturating_mul(day_minutes);
+        // #4268 — a zero-duration milestone occupies no working time; a marked
+        // milestone with an explicit positive duration keeps that duration.
+        let minutes = if is_milestone && duration_days == 0 {
+            0
+        } else {
+            duration_days.max(1).saturating_mul(day_minutes)
+        };
         let finish = crate::work_time::add_working_minutes(&settings, start_at, minutes, elapsed);
         (finish, Some(minutes))
     };
@@ -303,7 +333,13 @@ pub async fn create_task(
         parent_id: req.parent_id,
         name: req.name,
         description: req.description,
-        task_type: req.task_type.unwrap_or(TaskType::Task),
+        task_type: req
+            .task_type
+            .unwrap_or(if is_milestone {
+                TaskType::Milestone
+            } else {
+                TaskType::Task
+            }),
         start_date: req.start_date,
         end_date,
         duration_days,
@@ -319,7 +355,7 @@ pub async fn create_task(
         notes: None,
         wbs: req.wbs.unwrap_or_else(|| "1".to_string()),
         outline_level: req.outline_level.unwrap_or(1).max(1),
-        is_milestone: req.is_milestone.unwrap_or(false),
+        is_milestone,
         is_summary: false,
         is_critical: false,
         created_at: Utc::now(),
@@ -346,7 +382,7 @@ pub async fn create_task(
         },
     };
 
-    match service.create_task_durable(task).await {
+    match service.create_task_durable(task, req.base_revision).await {
         Ok(created) => Ok(Json(created)),
         Err(error) => Err(store_error(error)),
     }
@@ -378,7 +414,10 @@ pub async fn update_task_progress(
     Json(req): Json<UpdateProgressRequest>,
 ) -> Result<Json<ProjectTask>, ApiError> {
     require_task(&service, &user, task_id).await?;
-    match service.update_task_progress_durable(task_id, req.percent_complete).await {
+    match service
+        .update_task_progress_durable(task_id, req.percent_complete, req.base_revision)
+        .await
+    {
         Ok(Some(task)) => Ok(Json(task)),
         Ok(None) => Err(not_found("Task not found")),
         Err(error) => Err(store_error(error)),
@@ -398,6 +437,7 @@ pub async fn add_dependency(
             req.dependency_type,
             req.lag_days.unwrap_or(0),
             req.lag_working_ticks,
+            req.base_revision,
         )
         .await
     {
