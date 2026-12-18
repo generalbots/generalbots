@@ -158,6 +158,12 @@
             height: height,
             layer: context.layer !== undefined ? context.layer : C.activeLayerId,
         });
+        // A new or imported board may have no undo baseline. Record it only
+        // after acceptance, without publishing a second collaboration edit.
+        if (C.historyIndex === -1 && C.history && !C.history.length) {
+            C.history.push(JSON.stringify(C.elements));
+            C.historyIndex = 0;
+        }
         C.elements.push(element);
         if (typeof C.saveHistory === "function") C.saveHistory();
         if (typeof C.redraw === "function") C.redraw();

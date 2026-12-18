@@ -26,7 +26,7 @@ Each Canvas window keeps its own drawing, selection and undo history. Click the 
 | Ellipse | Draw circles and ovals |
 | Line | Draw straight lines |
 | Arrow | Draw arrows for flowcharts |
-| Text | Click the drawing, enter a label and press Enter. Escape dismisses the prompt without adding an object. |
+| Text | Click the drawing, enter a label and press Enter. Escape dismisses the prompt without adding an object. Undo restores the previous drawing, even for the first label. |
 | Eraser | Remove elements |
 
 ### Colors

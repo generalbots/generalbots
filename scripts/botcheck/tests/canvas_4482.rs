@@ -1,5 +1,5 @@
 //! Offline Canvas text-tool regressions for issue #4482.
-//! These checks inspect the shipped source and catalogs; they do not launch a browser.
+//! Run the shipped text/history methods in QuickJS alongside the catalog checks.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -22,6 +22,39 @@ fn between<'a>(source: &'a str, start: &str, end: &str, reason: &str) -> &'a str
         .split_once(end)
         .unwrap_or_else(|| panic!("{reason}: missing end `{end}`"))
         .0
+}
+
+#[test]
+fn first_label_undo_restores_the_exact_pre_prompt_board() {
+    let runtime = rquickjs::Runtime::new().expect("QuickJS runtime");
+    let context = rquickjs::Context::full(&runtime).expect("QuickJS context");
+    context.with(|ctx| {
+        ctx.eval::<(), _>("globalThis.window = { _canvasApp: {} };").expect("window");
+        ctx.eval::<(), _>(include_str!("../../../botui/ui/suite/canvas/modules/03_canvas_tools.js"))
+            .expect("Canvas tools");
+        let result = ctx.eval::<bool, _>(r#"
+            const board = window._canvasApp;
+            board.redraw = function () {};
+            board.hideElementProperties = function () {};
+            [[], [{id: 1, type: "rectangle"}]].every(function (initial) {
+                board.elements = initial;
+                board.history = [];
+                board.historyIndex = -1;
+                const before = JSON.stringify(initial);
+                const prompt = {elements: initial, x: 15, y: 35, fontSize: 18};
+                board.applyTextPrompt(prompt, null);
+                board.applyTextPrompt(prompt, " ");
+                if (board.history.length || JSON.stringify(board.elements) !== before) return false;
+                board.applyTextPrompt(prompt, "Ação日本🚀");
+                const after = JSON.stringify(board.elements);
+                board.undo();
+                if (JSON.stringify(board.elements) !== before) return false;
+                board.redo();
+                return JSON.stringify(board.elements) === after && after.includes("Ação日本🚀");
+            })
+        "#).expect("prompt and history");
+        assert!(result, "one Undo and Redo must round-trip the first accepted label");
+    });
 }
 
 #[test]
