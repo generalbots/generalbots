@@ -286,6 +286,7 @@ pub(super) fn model_with(shapes: Vec<ModelShape>, notes: &[&str]) -> ModelSlide 
         picture_rotations: Vec::new(),
         charts: 0,
         chart_rotations: Vec::new(),
+        chart_data: Vec::new(),
         table_rotations: Vec::new(),
         other: Vec::new(),
         notes: notes.iter().map(|line| line.to_string()).collect(),

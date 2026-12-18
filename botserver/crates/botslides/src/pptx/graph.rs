@@ -180,6 +180,17 @@ impl GraphicGraphs {
     /// Verifies the patched package still carries every original graph frame
     /// and every graph part byte for byte.
     pub(crate) fn verify(&self, patched: &[u8]) -> Result<(), GraphFailure> {
+        self.verify_with_chart_updates(patched, &BTreeMap::new())
+    }
+
+    /// Like [`Self::verify`], but permits the named chart XML parts to hold the
+    /// exact bytes planned by the chart cache patcher (#4188). Every other graph
+    /// part, frame and relationship still has to be byte-identical.
+    pub(crate) fn verify_with_chart_updates(
+        &self,
+        patched: &[u8],
+        chart_updates: &BTreeMap<String, Vec<u8>>,
+    ) -> Result<(), GraphFailure> {
         let mut slide_cache: BTreeMap<String, String> = BTreeMap::new();
         for root in &self.roots {
             let slide_xml = match slide_cache.get(&root.slide_part) {
@@ -256,6 +267,14 @@ impl GraphicGraphs {
                         )
                     })?;
                 if &actual != expected {
+                    if let Some(updated) = chart_updates.get(name) {
+                        if name.starts_with("ppt/charts/")
+                            && name.ends_with(".xml")
+                            && actual.as_slice() == updated.as_slice()
+                        {
+                            continue;
+                        }
+                    }
                     return Err(changed(
                         &root.slide_part,
                         root.kind,

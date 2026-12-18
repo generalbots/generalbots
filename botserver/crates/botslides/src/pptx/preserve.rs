@@ -209,8 +209,15 @@ pub fn preserve_pptx(
         return Ok(refused_from(report));
     }
 
+    let chart_updates =
+        super::chart_patch::plan_chart_updates(original, &alignment.pairs, source, model);
     let changes = build_changes(original, source, model, &alignment);
-    if patches.is_empty() && structures.is_empty() && changes.is_none() && notes.is_empty() {
+    if patches.is_empty()
+        && structures.is_empty()
+        && changes.is_none()
+        && notes.is_empty()
+        && chart_updates.is_empty()
+    {
         return Ok(PreservedPptx::Unchanged(original.to_vec(), report));
     }
 
@@ -283,12 +290,27 @@ pub fn preserve_pptx(
         parts_written += creations.len();
         bytes = apply_notes_creations(&bytes, &creations)?;
     }
+    if !chart_updates.is_empty() {
+        let targets: Vec<String> = chart_updates.keys().cloned().collect();
+        let mut chart_parts_written = 0usize;
+        bytes = crate::ooxml::rewrite_package(&bytes, &targets, |name, content| {
+            let Some(updated) = chart_updates.get(name) else {
+                return Ok(None);
+            };
+            if updated.as_slice() == content {
+                return Ok(None);
+            }
+            chart_parts_written = chart_parts_written.saturating_add(1);
+            Ok(Some(updated.clone()))
+        })?;
+        parts_written = parts_written.saturating_add(chart_parts_written);
+    }
     if parts_written == 0 {
         // The plan addressed nothing the scanner could find again: never
         // report a patch that did not happen.
         return Err("the patch plan wrote nothing into the source package".to_string());
     }
-    if let Err(failure) = graphs.verify(&bytes) {
+    if let Err(failure) = graphs.verify_with_chart_updates(&bytes, &chart_updates) {
         return Ok(refuse_graph(source, failure, true, report));
     }
     report.slides_patched = parts_written;

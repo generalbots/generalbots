@@ -310,6 +310,7 @@ fn adding_a_slide_writes_one_fresh_part_and_keeps_every_original() {
         picture_rotations: Vec::new(),
         charts: 0,
         chart_rotations: Vec::new(),
+        chart_data: Vec::new(),
         table_rotations: Vec::new(),
         other: Vec::new(),
         notes: Vec::new(),

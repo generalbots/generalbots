@@ -12,6 +12,7 @@
 //! layouts, notes, charts and media survive a save (#2041, #3268).
 mod alignment;
 mod chart;
+mod chart_patch;
 mod export;
 mod fingerprint;
 mod geometry;
