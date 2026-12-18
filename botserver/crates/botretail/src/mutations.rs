@@ -3,6 +3,7 @@
 
 use axum::extract::Query;
 use axum::http::{HeaderMap, StatusCode};
+use botcore::shared::tenant;
 use diesel::prelude::*;
 use serde::Deserialize;
 use serde_json::Value;
@@ -11,7 +12,6 @@ use uuid::Uuid;
 use crate::db;
 
 pub(crate) fn resolve_branch(headers: &HeaderMap) -> Uuid {
-    let tenant = botcore::shared::tenant;
     if tenant::user_id_from_claims(headers).is_some() {
         return tenant::branch_from_claims(headers).unwrap_or_else(Uuid::nil);
     }

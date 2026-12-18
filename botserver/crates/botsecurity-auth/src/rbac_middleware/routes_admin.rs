@@ -107,6 +107,19 @@ pub(crate) fn admin_routes() -> Vec<RoutePermission> {
             "SuperAdmin".into(),
             "Moderator".into(),
         ]),
+        // #4425 — the session/queue/agent write routes are PUT/DELETE. Without
+        // these rules default-deny returns 403 before the handlers run, so
+        // transfers, assignment, end/rate and queue cleanup were unreachable.
+        RoutePermission::new("/api/attendant/**", "PUT", "").with_roles(vec![
+            "Admin".into(),
+            "SuperAdmin".into(),
+            "Moderator".into(),
+        ]),
+        RoutePermission::new("/api/attendant/**", "DELETE", "").with_roles(vec![
+            "Admin".into(),
+            "SuperAdmin".into(),
+            "Moderator".into(),
+        ]),
         RoutePermission::new("/api/ui/attendant/**", "GET", "").with_roles(vec![
             "Admin".into(),
             "SuperAdmin".into(),
