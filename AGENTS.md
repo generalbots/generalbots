@@ -74,6 +74,12 @@ delete it), initialize a fresh database through the helper, and rerun
 provisioning. Confirm Vault with its bundled CLI (`status -format=json`) and
 require both `initialized: true` and `sealed: false` before UAT.
 
+The PostgreSQL cluster must be initialized with `gbuser` as the bootstrap
+role (the bundled installer uses `initdb -U gbuser`). Do not initialize a
+fallback cluster as an unrelated OS user: botserver must be able to create the
+per-bot databases, and a wrong owner produces `permission denied to create
+database` during startup.
+
 Migration failures must be fixed in migration SQL and recompiled before another
 startup attempt. Migrations extending tables created by consolidated migrations
 must use idempotent `ADD COLUMN IF NOT EXISTS` and explicit PostgreSQL casts for
