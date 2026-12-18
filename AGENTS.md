@@ -54,6 +54,32 @@ are stored only under `/tmp/gb-uat-local/*.local`; never copy them to the reposi
 or an issue. If the helper reports `AUTH-7fs1e`, the local Zitadel bootstrap PAT is
 stale and the directory stack must be resumed or reprovisioned before testing.
 
+### Fresh-stack recovery (required when provisioning is retried)
+
+Use the local-auth helper above as the single supported startup path. Do not
+launch `botserver --noconsole` directly and do not create `.provisioned` by
+hand: that bypasses component provisioning and can leave Vault, PostgreSQL or
+the directory service in a misleading half-ready state.
+
+When a rootless stack is intentionally provisioned in a non-default prefix,
+the installer cache must be the cache directory inside that same stack. Before
+retrying, copy only verified artifacts into
+`<prefix>/web-stack/botserver-installers` and export `BOTSERVER_INSTALLERS_PATH`
+to that directory. Never put installer artifacts, credentials or generated
+backups in the repository.
+
+If a retry has already created a partial local database, stop PostgreSQL
+through the helper, move its data directory to `/tmp` with a timestamp (do not
+delete it), initialize a fresh database through the helper, and rerun
+provisioning. Confirm Vault with its bundled CLI (`status -format=json`) and
+require both `initialized: true` and `sealed: false` before UAT.
+
+Migration failures must be fixed in migration SQL and recompiled before another
+startup attempt. Migrations extending tables created by consolidated migrations
+must use idempotent `ADD COLUMN IF NOT EXISTS` and explicit PostgreSQL casts for
+catalog `name[]` comparisons. Do not mark a stack provisioned or close an issue
+while migrations are failing.
+
 ### Mandatory Browser Testing
 - 🚨 **ALL bot tests MUST be done via Chrome or Firefox, driven by Python over the CDP/DevTools port.** ❌ **Playwright/Puppeteer/Selenium FORBIDDEN** (no dependency, import, script or CI install). ❌ FORBIDDEN to use direct WebSocket scripts — only the browser reflects the real state of chat, suggestions, buttons, network errors.
 - 🚨 EVERY web-facing task (login, dashboard, settings, etc.) MUST be browser-tested before marking complete. **At most 4 tabs open at once (4–6 windows max), one per active issue; recycle a finished issue's tab immediately; NEVER close the browser itself.**
