@@ -232,8 +232,8 @@ pub fn scan_picture_frames(xml: &str) -> Vec<crate::ooxml::GeometryPx> {
             continue;
         };
         frames.push(crate::ooxml::GeometryPx {
-            x,
-            y,
+            x: x / crate::ooxml::EMU_PER_PX,
+            y: y / crate::ooxml::EMU_PER_PX,
             width: extent_px(cx),
             height: extent_px(cy),
         });
@@ -241,6 +241,8 @@ pub fn scan_picture_frames(xml: &str) -> Vec<crate::ooxml::GeometryPx> {
     frames
 }
 
+/// One `a:off`/`a:ext` coordinate of a picture, in raw EMU. Callers convert
+/// offsets to pixels and extents through `extent_px` once, never twice.
 fn picture_coord(block: &str, tag: &str, attr: &str) -> Option<f64> {
     let start = find_open(block, 0, tag)?;
     let tag_end = block[start..].find('>')?;
@@ -248,7 +250,7 @@ fn picture_coord(block: &str, tag: &str, attr: &str) -> Option<f64> {
         .trim()
         .parse::<f64>()
         .ok()?;
-    Some(value / crate::ooxml::EMU_PER_PX)
+    Some(value)
 }
 
 fn extent_px(emu: f64) -> f64 {

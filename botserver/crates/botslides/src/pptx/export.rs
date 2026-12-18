@@ -145,7 +145,7 @@ fn slide_shape_xml(element: &SlideElement, id: usize, images: &mut Vec<ImagePart
         let src = element.content.src.as_deref().unwrap_or("");
         if let Some((ext, bytes)) = decode_data_uri(src) {
             let rel_id = images.len() + 2; // rId1 = slide layout
-            images.push(ImagePart { ext, bytes });
+            images.push(ImagePart { ext, bytes, file_name: String::new() });
             let crop = src_rect_xml(element.content.crop.as_ref());
             return format!(
                 "<p:pic><p:nvPicPr><p:cNvPr id=\"{id}\" name=\"{name}\"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr>\
@@ -335,6 +335,11 @@ pub fn export_to_pptx(presentation: &Presentation) -> Result<Vec<u8>, String> {
             }
             chart_sequence += charts.len();
             let n = i + 1;
+            // Media names are package-wide; suffixing the slide keeps two
+            // slides from writing the same `ppt/media/image1.*` zip entry.
+            for (j, img) in images.iter_mut().enumerate() {
+                img.file_name = format!("image{n}_{}.{}", j + 1, img.ext);
+            }
             write_part(&mut zip, &format!("ppt/slides/slide{n}.xml"), &slide_xml)?;
             write_part(
                 &mut zip,
@@ -342,8 +347,8 @@ pub fn export_to_pptx(presentation: &Presentation) -> Result<Vec<u8>, String> {
                 &static_parts::slide_rels_xml(&images, &charts),
             )?;
 
-            for (j, img) in images.iter().enumerate() {
-                let name = format!("ppt/media/image{}.{}", j + 1, img.ext);
+            for img in &images {
+                let name = format!("ppt/media/{}", img.file_name);
                 zip.start_file(&name, opts)
                     .map_err(|e| format!("zip start {name}: {e}"))?;
                 zip.write_all(&img.bytes)

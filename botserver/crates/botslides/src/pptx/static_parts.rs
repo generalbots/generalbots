@@ -12,6 +12,8 @@ use crate::layouts::SlidePage;
 pub(super) struct ImagePart {
     pub(super) ext: String,
     pub(super) bytes: Vec<u8>,
+    /// Package-unique media part name (`image{slide}_{n}.{ext}`).
+    pub(super) file_name: String,
 }
 
 pub(super) fn notes_slide_xml(notes: &str) -> String {
@@ -119,10 +121,9 @@ pub(super) fn slide_rels_xml(images: &[ImagePart], charts: &[ChartPart]) -> Stri
     );
     for (i, img) in images.iter().enumerate() {
         out.push_str(&format!(
-            "<Relationship Id=\"rId{}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image\" Target=\"../media/image{}.{}\"/>",
+            "<Relationship Id=\"rId{}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image\" Target=\"../media/{}\"/>",
             i + 2,
-            i + 1,
-            img.ext
+            img.file_name
         ));
     }
     for chart in charts {
