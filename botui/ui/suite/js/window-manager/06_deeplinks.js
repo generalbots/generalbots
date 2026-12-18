@@ -67,7 +67,17 @@
         : `/suite/partials/${appId}.html`;
     this.closeStartMenu();
     const forceNew = opts.new === true;
-    const targetId = forceNew ? `${appId}-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e4)}` : appId;
+    if (appId === "docs") {
+      const existingDocs = this.openWindows.find(
+        (w) => w && (w.id === "docs" || w.id.indexOf("docs-") === 0),
+      );
+      if (existingDocs && (forceNew || existingDocs.id !== appId)) {
+        if (existingDocs.isMinimized) this.toggleMinimize(existingDocs.id);
+        this.focus(existingDocs.id);
+        return;
+      }
+    }
+    const targetId = forceNew && appId !== "docs" ? `${appId}-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e4)}` : appId;
     const existed = !forceNew && this.getWindow(targetId) !== null;
     this.open(targetId, title, "", {
       noMaximize: appId === "vibe",
