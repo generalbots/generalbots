@@ -145,10 +145,6 @@ jobs:
   # run red after the binaries were already pushed.
   guards:
     name: Static guards (product, i18n, BotBook)
-    # Temporary UAT fast lane: set repository variable UAT_SKIP_GUARDS=true to
-    # skip static guards on dev2 pushes while UAT is in progress. Manual
-    # workflow_dispatch always runs guards. Delete the variable when issues hit 0.
-    if: vars.UAT_SKIP_GUARDS != 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -188,7 +184,6 @@ jobs:
           cache-scope: srv1-botserver-dev
 
       - name: Run Vibe repeated-read fixtures (#4456)
-        if: vars.UAT_SKIP_GUARDS != 'true' || github.event_name == 'workflow_dispatch'
         run: "cargo test --locked -p botvibe --lib 'agent_loop::read_progress_tests::' -- --nocapture"
 
       - name: Build botserver
@@ -252,7 +247,7 @@ jobs:
   deploy:
     name: Deploy to srv1 bot container
     needs: [changes, guards, botserver, botui]
-    if: always() && (github.event_name != 'workflow_dispatch' || inputs.deploy == true) && needs.changes.result == 'success' && (needs.guards.result == 'success' || (needs.guards.result == 'skipped' && github.event_name != 'workflow_dispatch' && vars.UAT_SKIP_GUARDS == 'true')) && (needs.botserver.result == 'success' || needs.botserver.result == 'skipped') && (needs.botui.result == 'success' || needs.botui.result == 'skipped') && (needs.changes.outputs.botserver == 'true' || needs.changes.outputs.botui == 'true' || needs.changes.outputs.ui == 'true')
+    if: always() && (github.event_name != 'workflow_dispatch' || inputs.deploy == true) && needs.changes.result == 'success' && needs.guards.result == 'success' && (needs.botserver.result == 'success' || needs.botserver.result == 'skipped') && (needs.botui.result == 'success' || needs.botui.result == 'skipped') && (needs.changes.outputs.botserver == 'true' || needs.changes.outputs.botui == 'true' || needs.changes.outputs.ui == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # Optional protection (required reviewers / branch rules) can be configured
