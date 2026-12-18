@@ -43,11 +43,14 @@ function fixedMeta(rows) {
 function varData(values) {
   const metaEntries = [];
   const data = [];
+  let offset = 0;
   for (const value of values) {
     const encoded = Buffer.from(value.text, "utf16le");
     const terminated = Buffer.concat([encoded, Buffer.alloc(2)]);
-    metaEntries.push(u32(0x0b400000 | value.field), u32(value.id), u32(data.length));
-    data.push(u32(terminated.length), terminated);
+    metaEntries.push(u32(0x0b400000 | value.field), u32(value.id), u32(offset));
+    const entry = Buffer.concat([u32(terminated.length), terminated]);
+    data.push(entry);
+    offset += entry.length;
   }
   const meta = Buffer.concat([Buffer.alloc(32), ...metaEntries]);
   return { meta, data: Buffer.concat(data) };
@@ -109,8 +112,32 @@ function addTable(file, name, metaRows, data, values) {
   put(file, base + "/VarMeta", vars.meta);
   put(file, base + "/Var2Data", vars.data);
 }
+function normalizeFatTail(bytes) {
+  // npm cfb pads unused FAT entries with END_OF_CHAIN; CFB requires FREE_SECTOR
+  // and the Rust cfb crate rejects any FAT entries beyond the file's sectors.
+  if (bytes.length < 512 || bytes.readUInt16LE(0x1c) !== 3) return bytes;
+  const sectorSize = 512;
+  const numSectors = Math.floor((bytes.length - sectorSize) / sectorSize);
+  const numFatSectors = bytes.readUInt32LE(0x2c);
+  const fatSectors = [];
+  for (let i = 0; i < 109 && fatSectors.length < numFatSectors; i++) {
+    const sector = bytes.readUInt32LE(0x4c + i * 4);
+    if (sector === 0xffffffff) break;
+    if (sector <= 0xfffffffa) fatSectors.push(sector);
+  }
+  const entriesPerSector = sectorSize / 4;
+  for (let index = 0; index < fatSectors.length; index++) {
+    const base = sectorSize * (fatSectors[index] + 1);
+    for (let j = 0; j < entriesPerSector; j++) {
+      if (index * entriesPerSector + j >= numSectors) {
+        bytes.writeUInt32LE(0xffffffff, base + j * 4);
+      }
+    }
+  }
+  return bytes;
+}
 function write(name, file) {
-  const bytes = CFB.write(file, { type: "buffer" });
+  const bytes = normalizeFatTail(CFB.write(file, { type: "buffer" }));
   fs.writeFileSync(path.join(OUT, name), bytes);
   return { name, bytes: bytes.length };
 }
@@ -128,9 +155,9 @@ function buildMpp14() {
   ]);
   const resourceMap = Buffer.concat([mapEntry(65535, 739, 0x0c400000)]);
   const bookingMap = Buffer.concat([
-    mapEntry(8, 1),
-    mapEntry(12, 2),
-    mapEntry(16, 7),
+    mapEntry(8, 1, 0x0f400000),
+    mapEntry(12, 2, 0x0f400000),
+    mapEntry(16, 7, 0x0f400000),
   ]);
   put(file, ROOT + "/Props", props([
     [131092, taskMap],

@@ -32,7 +32,7 @@
   "fixtures": {
     "mpp14-nested.mpp": {
       "kind": "valid-mpp14",
-      "sha256": "bd659c7b86377f8ac486e89fc86f1bb08f02220382b06ec5a763b05c56cda5ad",
+      "sha256": "f584e624e3936cd28f025c7061c81c013b4f9d5c1624775eff6f8b6cdf20b9be",
       "reference_xml": "mpp14-nested.reference.xml",
       "expected_task_uids": [1, 2, 3, 4],
       "expected_predecessors": {
@@ -46,15 +46,15 @@
     },
     "legacy-mpp12.mpp": {
       "kind": "unsupported-generation",
-      "sha256": "49658516032702d844d17041f15069acaf38910ee1b5a00b3c05335a50c5cfa1"
+      "sha256": "1d9e1eaffde7295f0cc1d8748ae0756d41029fa809ec04ed0252ae2fd7cc9929"
     },
     "protected-mpp14.mpp": {
       "kind": "password-protected",
-      "sha256": "9d829fba10f45552a3e3480562ba60ad15bebce65a8db1a3eb836053feae02a4"
+      "sha256": "59164dae7c5c1324a051ba9b8dc8de75cd3c0e5ba5359da9c43f96e6d81e2fec"
     },
     "malformed-mpp14.mpp": {
       "kind": "missing-required-stream",
-      "sha256": "a3a372f3652d454338c58e7491c9f91a300a3430ca96cbed8bad025dd4070dae"
+      "sha256": "8bfbf72ee2dc4ad031a65b1f708022af6d4c4af282e2e48bb5f0c4e996bc826e"
     },
     "truncated-mpp14.mpp": {
       "kind": "truncated-container",
