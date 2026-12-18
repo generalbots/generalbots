@@ -318,8 +318,9 @@
                 // shell process is alive.  Keep the tab in `connecting` until
                 // the runtime emits the structured `state: ready` event.  In
                 // particular, a missing VM can send `connected` and then
-                // immediately fail with Instance not found; enabling stdin
-                // here made the UI claim Connected while no shell existed.
+                // immediately fail with a structured unavailable-instance
+                // event; enabling stdin here made the UI claim Connected
+                // while no shell existed.
                 tab.term.options.disableStdin = true;
                 tab.term.write("\x1b[33m" + t("terminal-transport-connected", "Transport connected; waiting for the VM shell…") + "\x1b[0m\r\n");
                 app.renderTabs();
