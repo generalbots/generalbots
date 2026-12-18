@@ -26,6 +26,7 @@ pub type GetDefaultBotFn =
 pub struct SlidesState<D: DriveOps> {
     pub drive: Option<D>,
     pub conn: Arc<DbPool>,
+    pub bucket_name: String,
     pub get_default_bot: GetDefaultBotFn,
 }
 

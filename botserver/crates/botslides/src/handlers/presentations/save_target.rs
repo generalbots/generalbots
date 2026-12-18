@@ -10,8 +10,8 @@
 //!   (`in_place: true`), like Docs (#3267) and Sheets (#3272);
 //! * a regenerated package never replaces the original — it goes to the
 //!   `{stem}.gbslides.pptx` sibling;
-//! * a bucket that is not the bot's Drive bucket, or a path in another member's
-//!   namespace, is refused with the typed code `source_not_writable`.
+//! * a bucket the caller's tenant may not write, or a path in another
+//!   member's namespace, is refused with the typed code `source_not_writable`.
 
 use crate::storage::{
     content_digest, storage_failure_kind, write_source_object, ConditionalWriteError, DriveOps,

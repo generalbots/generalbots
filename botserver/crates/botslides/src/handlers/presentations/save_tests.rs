@@ -98,6 +98,7 @@ fn state_with_drive(drive: Option<MemoryDrive>) -> Arc<SlidesState<MemoryDrive>>
     Arc::new(SlidesState {
         drive,
         conn: Arc::new(conn),
+        bucket_name: "test-bucket".to_string(),
         get_default_bot: Arc::new(|_conn: &mut diesel::PgConnection| {
             (uuid::Uuid::nil(), "test-bot".to_string())
         }),

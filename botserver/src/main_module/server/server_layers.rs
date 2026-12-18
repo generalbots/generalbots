@@ -214,6 +214,7 @@ pub(super) fn add_slides_routes(r: Router, s: &Arc<AppState>) -> Router {
     let state = Arc::new(crate::slides::SlidesState {
         drive,
         conn: Arc::new(s.conn.clone()),
+        bucket_name: s.bucket_name.clone(),
         // Save-back resolves the bot drive bucket from this name; the old
         // hardcoded "default" made every non-default bot skip its
         // `.gbslides.pptx` sibling (#1710).

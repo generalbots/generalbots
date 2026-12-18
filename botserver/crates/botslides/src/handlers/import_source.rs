@@ -101,11 +101,11 @@ pub(super) async fn resolve_source_from_drive<D: DriveOps>(
             })),
         ));
     }
-    let bot_bucket = state.conn.get().ok().map(|mut conn| {
-        let (_bot_id, bot_name) = (state.get_default_bot)(&mut conn);
-        botbasic_core::utils::bot_drive_location_for_name(&mut conn, &bot_name).bucket
-    });
-    if bot_bucket.as_deref() != Some(bucket) || !path_belongs_to_owner(path, owner_id) {
+    let access = botdrive::tenant_access::authorize(
+        state.conn.as_ref(),
+        botdrive::tenant_access::BucketRequest::new(owner_id, &state.bucket_name, bucket),
+    );
+    if !access.is_allowed() || !path_belongs_to_owner(path, owner_id) {
         log::warn!("slides import: refused server-side source {bucket}/{path} for {owner_id}");
         return Err((
             StatusCode::FORBIDDEN,

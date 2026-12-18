@@ -248,11 +248,22 @@ async fn handle_save_presentation_with_policy<D: DriveOps>(
     });
     // Save-back (#1710, #3268): preserved patches write back in place, rebuilt
     // packages go to the `.gbslides.pptx` sibling; the destination is
-    // re-authorised against the bot bucket and the opened source version. A
-    // failure here never discards the deck JSON saved above.
-    let bot_bucket = state.conn.get().ok().map(|mut conn| {
-        let (_bot_id, bot_name) = (state.get_default_bot)(&mut conn);
-        botbasic_core::utils::bot_drive_location_for_name(&mut conn, &bot_name).bucket
+    // re-authorised against the tenant's buckets and the opened source version.
+    // A failure here never discards the deck JSON saved above.
+    // Save-back writes are re-authorised with the shared tenant gate, using
+    // the instance default bucket plus the caller's personal/org buckets.
+    // Comparing only the default bot's bucket refused valid org workspaces
+    // such as pragmatismo.gborg/pragmatismo.gbai/... (#4250).
+    let writable_bucket = presentation.source_bucket.as_deref().filter(|bucket| {
+        botdrive::tenant_access::authorize(
+            state.conn.as_ref(),
+            botdrive::tenant_access::BucketRequest::new(
+                &user.id,
+                &state.bucket_name,
+                *bucket,
+            ),
+        )
+        .is_allowed()
     });
     let source_package_ok = if presentation.source_bucket.is_some()
         && presentation.source_path.is_some()
@@ -315,7 +326,7 @@ async fn handle_save_presentation_with_policy<D: DriveOps>(
                             path,
                             &storage_owner,
                             &presentation_id,
-                            bot_bucket.as_deref(),
+                            writable_bucket,
                             exported.in_place,
                             exported.bytes,
                             &mut source_binding,
