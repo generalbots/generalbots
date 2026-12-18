@@ -128,7 +128,7 @@ pub fn patch_entries(
         let headers = header_names(source_worksheet, bounds);
         let records = cache_records(source_worksheet, bounds, headers.len());
         let table_xml = pivot_table_xml(&pivot, &pivot.name, max_cache_id, &headers);
-        let cache_xml = cache_definition_xml(&headers, &records, &range, &sheet_name);
+        let cache_xml = cache_definition_xml(&headers, &records, &range, &source_worksheet.name);
         let records_xml = cache_records_xml(&headers, &records);
 
         let sheet_rels_path = format!(

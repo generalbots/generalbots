@@ -88,12 +88,18 @@
         if (!meta.name && meta.index !== null && loaded && loaded.worksheets && loaded.worksheets[meta.index]) {
           meta.name = loaded.worksheets[meta.index].name;
         }
-        var entryId = opts.entryId || meta.pivotId ||
-          (typeof meta.index === "number" ? "pivot:" + meta.index : "pivot:" + (opts.name || normalized.name || "pivot"));
+        var entryName = opts.name || normalized.name || meta.name || "Pivot";
+        var canonicalId = typeof meta.index === "number"
+          ? "pivot:" + meta.index + ":" + (meta.pivotName || entryName) : "";
+        var entryId = canonicalId || opts.entryId || meta.pivotId ||
+          (typeof meta.index === "number" ? "pivot:" + meta.index : "pivot:" + entryName);
+        if (opts.entryId && opts.entryId !== entryId) {
+          S.removeLocalEntry(body.sheet_id, opts.entryId);
+        }
         var sourceWs = (loaded && S.sourceWorksheetFor(loaded, source)) || ws;
         var entry = {
           id: entryId,
-          name: opts.name || normalized.name || meta.name || "Pivot",
+          name: entryName,
           sheetId: body.sheet_id,
           native: !meta.staticCopy,
           static: meta.staticCopy,

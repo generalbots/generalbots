@@ -197,16 +197,54 @@
     var id = sheetId || (sheet && sheet.id) || currentSheetId();
     var entries = readLocal(id);
     var byId = Object.create(null);
-    entries.forEach(function (entry) { if (entry && entry.id) byId[entry.id] = entry; });
+    var localIds = Object.create(null);
+    var migrated = false;
+    entries.forEach(function (entry) {
+      if (entry && entry.id) {
+        byId[entry.id] = entry;
+        localIds[entry.id] = true;
+      }
+    });
     if (sheet && Array.isArray(sheet.worksheets)) {
       sheet.worksheets.forEach(function (ws, wsIndex) {
         var pivots = ws && Array.isArray(ws.pivots) ? ws.pivots : [];
         pivots.forEach(function (pivot, index) {
           var native = fromNativePivot(pivot, ws, wsIndex, sheet);
           native.id = native.id || ("native:" + wsIndex + ":" + index);
-          if (!byId[native.id]) byId[native.id] = native;
+          if (byId[native.id]) return;
+          // #4216 — a rename/undo stores the pivot under its canonical
+          // `pivot:<sheet>:<name>` identity. Re-key an older local entry that
+          // describes the same saved pivot so it is listed once, not twice.
+          var matchKey = null;
+          Object.keys(byId).forEach(function (key) {
+            if (matchKey || key === native.id) return;
+            var local = byId[key];
+            if (!local || !local.destination || !native.destination) return;
+            if (local.destination.worksheetIndex !== native.destination.worksheetIndex) return;
+            if ((local.name || "Pivot") !== (native.name || "Pivot")) return;
+            if (local.source && native.source && local.source.range !== native.source.range) return;
+            matchKey = key;
+          });
+          if (matchKey) {
+            var adopted = byId[matchKey];
+            adopted.id = native.id;
+            byId[native.id] = adopted;
+            delete byId[matchKey];
+            delete localIds[matchKey];
+            localIds[native.id] = true;
+            migrated = true;
+          } else {
+            byId[native.id] = native;
+          }
         });
       });
+    }
+    if (migrated) {
+      var stored = [];
+      Object.keys(byId).forEach(function (key) {
+        if (localIds[key] && byId[key]) stored.push(byId[key]);
+      });
+      writeLocal(id, stored);
     }
     var out = Object.keys(byId).map(function (key) {
       return annotate(byId[key], sheet);
@@ -318,6 +356,8 @@
     var location = String(rawLocation).split(":")[0];
     var saved = response && response.pivot_id ? response.pivot_id :
       (pivot && pivot.id ? pivot.id : "");
+    var pivotName = (response && response.pivot_name) ||
+      (pivot && pivot.name) || "";
     var explicitStatic = response &&
       (response.native_persistence === false || response.static_copy === true ||
         response.pivot_persistence === "static" || response.persistence === "static" ||
@@ -327,7 +367,7 @@
       (pivot && typeof pivot === "object"));
     return {
       index: index, name: name, location: location, pivotId: saved,
-      staticCopy: explicitStatic ? true : !native,
+      pivotName: pivotName, staticCopy: explicitStatic ? true : !native,
     };
   }
 
