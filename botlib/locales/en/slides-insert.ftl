@@ -130,3 +130,5 @@ slides-insert-field-footer = Footer
 slides-insert-field-footer-value = Footer
 slides-insert-field-logo = Logo placeholder
 slides-insert-field-logo-value = Logo placeholder
+slides-insert-save-first = Save the presentation to insert items.
+slides-insert-save-failed = Could not save the presentation before inserting.

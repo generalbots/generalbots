@@ -130,3 +130,5 @@ slides-insert-field-footer = Глупый
 slides-insert-field-footer-value = Глупый
 slides-insert-field-logo = Держатель лого
 slides-insert-field-logo-value = Держатель лого
+slides-insert-save-first = Сохраните презентацию, чтобы вставить элементы.
+slides-insert-save-failed = Не удалось сохранить презентацию перед вставкой.

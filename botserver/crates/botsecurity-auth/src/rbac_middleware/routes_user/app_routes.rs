@@ -89,6 +89,11 @@ pub(super) fn routes() -> Vec<RoutePermission> {
         RoutePermission::new("/api/apps/install", "GET", ""),
         RoutePermission::new("/api/apps/install", "POST", ""),
         RoutePermission::new("/api/apps/install/stats", "GET", ""),
+        // #4431 — Store removal posts to /api/apps/uninstall. It is not mounted
+        // on every deployment, and the browser treats 404/405 as the supported
+        // local-only removal. Default-deny returned 403 first, so removal could
+        // never succeed; cataloguing POST lets the handler or 404 fallback run.
+        RoutePermission::new("/api/apps/uninstall", "POST", ""),
         // Built-in MCP server for generated apps (#1676)
         RoutePermission::new("/api/mcp/**", "GET", ""),
         RoutePermission::new("/api/mcp/**", "POST", ""),

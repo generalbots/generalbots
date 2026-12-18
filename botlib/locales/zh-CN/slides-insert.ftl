@@ -130,3 +130,5 @@ slides-insert-field-footer = 页脚
 slides-insert-field-footer-value = Footer
 slides-insert-field-logo = 徽标占位符
 slides-insert-field-logo-value = Logo placeholder
+slides-insert-save-first = 请保存演示文稿以插入项目。
+slides-insert-save-failed = 插入前无法保存演示文稿。

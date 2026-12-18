@@ -580,8 +580,13 @@ function getLiveSheetId(arg) {
     return (window.__LOADED_SHEET && window.__LOADED_SHEET.id) || window.__SHEET_INITIAL_ID || null;
 }
 document.addEventListener("htmx:configRequest", function (event) {
-    var parameters = (event.detail && event.detail.parameters) || {};
-    var ctx = _sheetCtx(event.detail && event.detail.elt);
+    var detail = event.detail || {};
+    var parameters = detail.parameters || {};
+    if (detail.headers && !detail.headers["X-CSRF-Token"]) {
+        var match = String(document.cookie || "").match(/(?:^|;\s*)csrf_token=([^;]+)/);
+        if (match) detail.headers["X-CSRF-Token"] = decodeURIComponent(match[1]);
+    }
+    var ctx = _sheetCtx(detail.elt);
     // #4133 — do not stamp sheet ids/worksheet indexes on another app's request.
     if (ctx.foreign) return;
     var live = getLiveSheetId(ctx);

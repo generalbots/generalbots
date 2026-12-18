@@ -130,3 +130,5 @@ slides-insert-field-footer = 바닥글
 slides-insert-field-footer-value = Footer
 slides-insert-field-logo = 로고 자리표시자
 slides-insert-field-logo-value = Logo placeholder
+slides-insert-save-first = 항목을 삽입하려면 프레젠테이션을 저장하세요.
+slides-insert-save-failed = 삽입 전에 프레젠테이션을 저장하지 못했습니다.

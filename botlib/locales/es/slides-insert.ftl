@@ -130,3 +130,5 @@ slides-insert-field-footer = Pie de página
 slides-insert-field-footer-value = Footer
 slides-insert-field-logo = Espacio para logo
 slides-insert-field-logo-value = Logo placeholder
+slides-insert-save-first = Guarda la presentación para insertar elementos.
+slides-insert-save-failed = No se pudo guardar la presentación antes de insertar.

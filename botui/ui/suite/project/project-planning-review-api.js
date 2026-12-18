@@ -17,6 +17,18 @@
     }
   }
 
+  function csrfToken() {
+    var match = String((document && document.cookie) || "").match(/(?:^|;\s*)csrf_token=([^;]+)/);
+    return match ? decodeURIComponent(match[1]) : "";
+  }
+
+  function writeHeaders(extra) {
+    var headers = Object.assign({ "Content-Type": "application/json" }, extra || {});
+    var token = csrfToken();
+    if (token && !headers["X-CSRF-Token"]) headers["X-CSRF-Token"] = token;
+    return headers;
+  }
+
   async function refreshPreview(state, stillCurrent, buildPayload) {
     var draft = state.draft;
     if (!draft || typeof buildPayload !== "function") return;
@@ -24,7 +36,7 @@
       var response = await fetch("/api/project-planning/drafts/" + encodeURIComponent(draft.id) + "/publish-preview", {
         method: "POST",
         credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
+        headers: writeHeaders(),
         body: JSON.stringify(buildPayload())
       });
       if (!stillCurrent() || !response.ok) return;
@@ -61,6 +73,7 @@
   window.ProjectPlanningApi = {
     parseError: parseError,
     readJson: readJson,
+    writeHeaders: writeHeaders,
     refreshPreview: refreshPreview,
     collectRerunIds: collectRerunIds
   };

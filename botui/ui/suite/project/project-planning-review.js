@@ -204,7 +204,7 @@
       var response = await fetch("/api/project-planning/drafts/" + encodeURIComponent(state.draft.id) + "/tasks/edit", {
         method: "POST",
         credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
+        headers: window.ProjectPlanningApi.writeHeaders(),
         body: JSON.stringify(payload)
       });
       var data = await readJson(response);
@@ -243,7 +243,7 @@
       var response = await fetch("/api/project-planning/drafts/" + encodeURIComponent(state.draft.id) + "/allocate", {
         method: "POST",
         credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
+        headers: window.ProjectPlanningApi.writeHeaders(),
         body: JSON.stringify({ rerun_task_ids: ids })
       });
       var data = await readJson(response);
@@ -285,7 +285,7 @@
       var response = await fetch("/api/project-planning/drafts/" + encodeURIComponent(draft.id) + "/publish", {
         method: "POST",
         credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
+        headers: window.ProjectPlanningApi.writeHeaders(),
         body: JSON.stringify(payload)
       });
       var data = await readJson(response);
@@ -333,7 +333,7 @@
       var response = await fetch("/api/project-planning/drafts/" + encodeURIComponent(state.draft.id) + "/publish/downstream/retry", {
         method: "POST",
         credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
+        headers: window.ProjectPlanningApi.writeHeaders(),
         body: JSON.stringify({
           revision: state.receipt.draft_revision,
           idempotency_key: state.receipt.idempotency_key
@@ -358,7 +358,8 @@
     try {
       var response = await fetch("/api/project-planning/drafts/" + encodeURIComponent(state.draft.id) + "/cancel", {
         method: "POST",
-        credentials: "same-origin"
+        credentials: "same-origin",
+        headers: window.ProjectPlanningApi.writeHeaders()
       });
       var data = await readJson(response);
       if (!response.ok || !data) {

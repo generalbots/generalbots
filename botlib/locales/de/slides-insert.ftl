@@ -130,3 +130,5 @@ slides-insert-field-footer = Fußzeile
 slides-insert-field-footer-value = Footer
 slides-insert-field-logo = Logo-Platzhalter
 slides-insert-field-logo-value = Logo placeholder
+slides-insert-save-first = Speichern Sie die Präsentation, um Elemente einzufügen.
+slides-insert-save-failed = Die Präsentation konnte vor dem Einfügen nicht gespeichert werden.

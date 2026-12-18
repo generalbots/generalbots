@@ -130,3 +130,5 @@ slides-insert-field-footer = フッター
 slides-insert-field-footer-value = Footer
 slides-insert-field-logo = ロゴ プレースホルダー
 slides-insert-field-logo-value = Logo placeholder
+slides-insert-save-first = アイテムを挿入するにはプレゼンテーションを保存してください。
+slides-insert-save-failed = 挿入前にプレゼンテーションを保存できませんでした。

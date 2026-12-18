@@ -130,3 +130,5 @@ slides-insert-field-footer = Piedistallo
 slides-insert-field-footer-value = Piedistallo
 slides-insert-field-logo = Logo segnaposto
 slides-insert-field-logo-value = Logo segnaposto
+slides-insert-save-first = Salva la presentazione per inserire elementi.
+slides-insert-save-failed = Impossibile salvare la presentazione prima dell'inserimento.
