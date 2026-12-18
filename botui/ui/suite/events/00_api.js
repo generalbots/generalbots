@@ -20,9 +20,17 @@
 
   function requestHeaders(withBody) {
     var value = withBody ? { "Content-Type": "application/json" } : {};
+    if (withBody) {
+      var match = String(document.cookie || "").match(/(?:^|;\s*)csrf_token=([^;]+)/);
+      if (match) value["X-CSRF-Token"] = decodeURIComponent(match[1]);
+    }
     var security = window.GBSecurity;
     if (security && typeof security.buildAuthHeaders === "function") {
-      return security.buildAuthHeaders(value);
+      var secured = security.buildAuthHeaders(value);
+      if (!secured["X-CSRF-Token"] && value["X-CSRF-Token"]) {
+        secured["X-CSRF-Token"] = value["X-CSRF-Token"];
+      }
+      return secured;
     }
     var bearer = token();
     if (bearer) value.Authorization = "Bearer " + bearer;
