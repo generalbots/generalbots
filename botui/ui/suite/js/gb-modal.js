@@ -236,7 +236,9 @@ var GBModal = window.GBModal || (function () {
     });
     var onKeydown = function (event) {
       if (activeDialog !== dialog) return;
-      if (window.GBKeyboard && !window.GBKeyboard.commandAllowed(event, { dialog: true })) return;
+      // Only the prompt's own input may dismiss it while editing text.
+      var promptEscape = event.key === "Escape" && dialog.input && event.target === dialog.input;
+      if (window.GBKeyboard && !window.GBKeyboard.commandAllowed(event, { dialog: true, editor: !!promptEscape })) return;
       if (event.key === "Escape") {
         event.preventDefault();
         event.stopPropagation();

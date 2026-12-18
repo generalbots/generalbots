@@ -25,6 +25,15 @@ fn between<'a>(source: &'a str, start: &str, end: &str, reason: &str) -> &'a str
 }
 
 #[test]
+fn escape_is_allowed_in_the_prompt_input_without_bypassing_keyboard_guards() {
+    let modal = read("botui/ui/suite/js/gb-modal.js");
+    let keydown = between(&modal, "var onKeydown = function (event)", "dialog.onKeydown = onKeydown", "modal");
+    assert!(keydown.contains("event.key === \"Escape\" && dialog.input && event.target === dialog.input"));
+    assert!(keydown.contains("commandAllowed(event, { dialog: true, editor: !!promptEscape })"));
+    assert!(keydown.contains("cancel(dialog)"));
+}
+
+#[test]
 fn text_prompt_waits_for_a_string_before_creating_an_element() {
     let state = read("botui/ui/suite/canvas/modules/01_canvas_state_events.js");
     let tools = read("botui/ui/suite/canvas/modules/03_canvas_tools.js");
