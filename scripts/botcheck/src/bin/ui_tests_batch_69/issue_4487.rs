@@ -65,6 +65,12 @@ fn plan_metadata_saves_bypass_move_preview_and_keep_civil_dates() {
         r"preview\(task\.id, \{ title:",
         "metadata-only edits do not manufacture a move preview",
     );
+    let move_css = suite("plan/plan-move.css");
+    require_text(
+        &move_css,
+        "z-index: calc(var(--z-sticky) + 2)",
+        "move preview controls stay above the editor backdrop",
+    );
 
     let plan = read("botui/ui/suite/plan/plan.html");
     require_text(
