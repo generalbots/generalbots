@@ -328,7 +328,7 @@
             window.removeEventListener("pagehide", listeners.pagehide);
         }
     }
-    function bind(state) {
+    function bind(state, disposeOwner) {
         if (!state.root || state.bound) return;
         state.bound = true;
         var root = state.root;
@@ -357,9 +357,14 @@
                 if (state.disposed || !state.attached) return;
                 var id = event && event.detail && event.detail.id;
                 if (!id) return;
-                if (state.windowId && id === state.windowId) { dispose(); return; }
+                if (state.windowId && id === state.windowId) {
+                    if (typeof disposeOwner === "function") disposeOwner();
+                    return;
+                }
                 var body = document.getElementById ? document.getElementById("window-body-" + id) : null;
-                if (body && state.root && typeof body.contains === "function" && body.contains(state.root)) dispose();
+                if (body && state.root && typeof body.contains === "function" && body.contains(state.root)) {
+                    if (typeof disposeOwner === "function") disposeOwner();
+                }
             },
             pagehide: function () { dispose(); }
         };
@@ -416,7 +421,7 @@
             state.instanceKey = instanceKeyFor(root);
             registry.active = owner;
             markDrillable(state);
-            bind(state);
+            bind(state, dispose);
             if (window.GBAppLifecycle && typeof window.GBAppLifecycle.onDispose === "function" && state.instanceKey) {
                 state.offDispose = window.GBAppLifecycle.onDispose(state.instanceKey, dispose);
             }
