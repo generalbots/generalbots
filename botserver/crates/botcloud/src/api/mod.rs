@@ -25,38 +25,6 @@ struct BranchIdRow {
 
 use crate::{integration, notifier, CalculatorPayload, SaasConfig, SaasService};
 
-/// Extracts one cookie value from the request `Cookie` header.
-fn cookie_value(headers: &HeaderMap, name: &str) -> Option<String> {
-    let cookie = headers.get("cookie")?.to_str().ok()?;
-    for part in cookie.split(';') {
-        let trimmed = part.trim();
-        if let Some((key, value)) = trimmed.split_once('=') {
-            let value = value.trim();
-            if key.trim() == name && !value.is_empty() {
-                return Some(value.to_string());
-            }
-        }
-    }
-    None
-}
-
-/// Returns the session token and whether it came from the HttpOnly SSO cookie.
-/// An explicit Bearer header always takes precedence, preserving its validation
-/// path; the same cookie session is accepted for same-origin Cloud UI requests.
-fn bearer_or_cookie_token(headers: &HeaderMap) -> Option<(String, bool)> {
-    if let Some(token) = headers
-        .get("authorization")
-        .and_then(|v| v.to_str().ok())
-        .and_then(|v| v.strip_prefix("Bearer "))
-        .map(str::trim)
-        .filter(|token| !token.is_empty())
-    {
-        return Some((token.to_string(), false));
-    }
-    cookie_value(headers, botsecurity_auth::sso_cookie::ACCESS_TOKEN_COOKIE)
-        .map(|token| (token, true))
-}
-
 /// JWT authentication middleware for cloud API routes.
 /// Validates Bearer token or the HttpOnly `gb-access-token` session cookie on
 /// all routes except `/api/cloud/auth/*`. Cookie-authenticated writes are
@@ -94,6 +62,31 @@ async fn cloud_jwt_middleware(
 
     match extracted {
         Some((token, from_cookie)) => {
+            let token = if from_cookie && token.split('.').count() != 3 {
+                let Some(user) = request
+                    .extensions()
+                    .get::<botsecurity_auth::auth_api::types::AuthenticatedUser>()
+                else {
+                    let err = serde_json::json!({"error": "Invalid token format"});
+                    return (StatusCode::UNAUTHORIZED, Json(err)).into_response();
+                };
+                if !user.is_authenticated()
+                    || user.metadata.get("credential").map(String::as_str) == Some("api_key")
+                {
+                    let err = serde_json::json!({"error": "Invalid token format"});
+                    return (StatusCode::UNAUTHORIZED, Json(err)).into_response();
+                }
+                match bridge_token_for_session(user, &jwt_secret) {
+                    Ok(bridged) => bridged,
+                    Err(reason) => {
+                        tracing::error!("cloud session bridge failed: {reason}");
+                        let err = serde_json::json!({"error": "Session token could not be verified"});
+                        return (StatusCode::UNAUTHORIZED, Json(err)).into_response();
+                    }
+                }
+            } else {
+                token
+            };
             let parts: Vec<&str> = token.split('.').collect();
             if parts.len() != 3 {
                 let err = serde_json::json!({"error": "Invalid token format"});
@@ -164,6 +157,8 @@ async fn cloud_jwt_middleware(
 // private before the split, so they are re-exported at crate visibility.
 mod api_tests;
 mod api_types;
+mod cloud_cookie_auth;
+pub(crate) use cloud_cookie_auth::{bearer_or_cookie_token, bridge_token_for_session};
 mod billing_api;
 mod bot_create_api;
 mod branches;

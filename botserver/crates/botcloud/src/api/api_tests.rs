@@ -1,7 +1,9 @@
 #[cfg(test)]
 mod cloud_auth_tests {
-    use super::super::bearer_or_cookie_token;
+    use super::super::{bearer_or_cookie_token, bridge_token_for_session};
     use axum::http::{HeaderMap, HeaderValue};
+    use botsecurity_auth::auth_api::types::AuthenticatedUser;
+    use uuid::Uuid;
 
     #[test]
     fn bearer_header_takes_precedence_over_cookie() {
@@ -42,6 +44,35 @@ mod cloud_auth_tests {
             HeaderValue::from_static("gb-access-token=; other=1"),
         );
         assert_eq!(bearer_or_cookie_token(&headers), None);
+    }
+
+    #[test]
+    fn opaque_cookie_session_bridges_to_verified_claims() {
+        let user = AuthenticatedUser::new(
+            Uuid::from_u128(7),
+            "rodriguez".to_string(),
+        )
+        .with_email("rodriguez@example.com");
+        let bridged = match bridge_token_for_session(&user, "test-secret") {
+            Ok(token) => token,
+            Err(reason) => {
+                assert!(false, "bridge failed: {reason}");
+                return;
+            }
+        };
+        assert_eq!(bridged.split('.').count(), 3);
+        let verified = match botsecurity::botsecurity_core::verified_jwt::verify_hs256_jwt(
+            &bridged,
+            "test-secret",
+        ) {
+            Ok(claims) => claims,
+            Err(reason) => {
+                assert!(false, "bridged token did not verify: {reason}");
+                return;
+            }
+        };
+        assert_eq!(verified.sub, Uuid::from_u128(7).to_string());
+        assert_eq!(verified.email.as_deref(), Some("rodriguez@example.com"));
     }
 }
 
