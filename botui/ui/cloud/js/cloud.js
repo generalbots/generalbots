@@ -106,6 +106,17 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
       }
     } catch (_) { window.gbLogError ? gbLogError(_, "initNavActive") : console.error("initNavActive", _); }
+
+    try {
+      const saasNav = document.getElementById('nav-saas-providers');
+      if (saasNav) {
+        const probe = await fetch(`${API_BASE}/admin/saas-providers`, {
+          credentials: 'include',
+          headers: { 'Authorization': `Bearer ${token}`, 'Accept': 'application/json' },
+        });
+        if (probe.ok) saasNav.style.display = 'flex';
+      }
+    } catch (_) { /* capability probe is best-effort */ }
   } else {
     const emailEl = document.getElementById('sidebar-email');
     if (emailEl) emailEl.textContent = gbT('cloud-anon-browse', 'Browse anonymously');

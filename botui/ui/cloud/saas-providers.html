@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en" data-i18n-document-title="cloud-saas-providers-document-title">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SaaS Providers — General Bots Cloud</title>
+  <script src="/cloud/js/cloud-shell.js"></script>
+  <script src="/cloud/js/cloud-shell-context.js"></script>
+  <script src="/cloud/js/cloud-shell-nav.js"></script>
+  <script src="/suite/js/vendor/htmx.min.js"></script>
+  <script src="/cloud/js/cloud-hx.js"></script>
+  <script src="/cloud/js/i18n-lite.js"></script>
+  <script src="/cloud/js/i18n-switcher.js"></script>
+  <style>
+    .seller-admin { display: grid; gap: var(--id-space-4, 1rem); color: var(--id-ink, var(--text)); padding: var(--id-space-4, 1rem); max-width: 72rem; margin: 0 auto; }
+    .seller-admin :is(input, select, button, textarea) { min-block-size: 44px; min-inline-size: 0; }
+    .seller-admin :is(input, select, textarea) { inline-size: 100%; padding: var(--id-space-2, .5rem); border: 1px solid var(--id-border, var(--border)); border-radius: var(--id-radius-control, 8px); background: var(--id-surface, var(--card)); color: var(--id-ink, var(--text)); }
+    .seller-admin :focus-visible { box-shadow: var(--id-focus, 0 0 0 2px var(--accent)); outline: none; }
+    .seller-admin label { display: block; font-weight: 600; margin-block-end: var(--id-space-1, .25rem); }
+    .seller-card { background: var(--id-surface, var(--card)); border: 1px solid var(--id-border, var(--border)); border-radius: var(--id-radius-card, var(--radius, 12px)); padding: var(--id-space-4, 1rem); display: grid; gap: var(--id-space-3, .75rem); }
+    .seller-grid { display: grid; gap: var(--id-space-3, .75rem); grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+    .seller-field { display: grid; gap: var(--id-space-1, .25rem); }
+    .seller-actions { display: flex; flex-wrap: wrap; gap: var(--id-space-2, .5rem); align-items: center; }
+    .seller-actions button, .seller-admin button.btn { min-block-size: 44px; }
+    #eligible-orgs { display: grid; gap: var(--id-space-2, .5rem); overflow-wrap: anywhere; }
+    .org-option { border: 1px solid var(--id-border, var(--border)); border-radius: var(--id-radius-sm, 8px); padding: var(--id-space-2, .5rem); display: grid; gap: var(--id-space-2, .5rem); }
+    .org-option legend { font-weight: 700; padding: 0 var(--id-space-1, .25rem); }
+    .branch-option[aria-pressed="true"] { border-color: var(--id-accent, var(--accent)); background: var(--id-accent-soft, var(--accent-dim)); }
+    .provider-item { border: 1px solid var(--id-border, var(--border)); border-radius: var(--id-radius-sm, 8px); padding: var(--id-space-3, .75rem); display: grid; gap: var(--id-space-2, .5rem); }
+    .provider-meta { display: flex; flex-wrap: wrap; gap: var(--id-space-2, .5rem); font-size: .85rem; color: var(--id-ink-muted, var(--muted)); }
+    .provider-title { font-size: 1.05rem; font-weight: 800; margin: 0; }
+    .badge { display: inline-block; padding: .1rem .5rem; border-radius: var(--id-radius-pill, 999px); border: 1px solid var(--id-border, var(--border)); font-size: .78rem; }
+    .badge-ready { color: var(--id-success, var(--accent2)); }
+    .badge-blocked { color: var(--id-danger, var(--accent3)); }
+    .seller-hint { font-size: .85rem; color: var(--id-ink-muted, var(--muted)); margin: 0; }
+    #impact-preview, #saas-status, #saas-conflict { background: var(--id-paper, var(--bg3)); border-radius: var(--id-radius-card, 12px); padding: var(--id-space-3, .75rem); overflow-wrap: anywhere; }
+    .conflict-row { display: grid; grid-template-columns: minmax(100px, 1fr) minmax(0, 2fr); gap: var(--id-space-2, .5rem); border-block-end: 1px solid var(--id-border, var(--border)); padding-block: var(--id-space-1, .25rem); }
+    @media (max-width: 30rem) { .seller-grid { grid-template-columns: 1fr; } .seller-admin { padding: var(--id-space-2, .5rem); } }
+  </style>
+  <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
+  <link rel="stylesheet" href="/suite/css/identity-tokens.css" />
+  <link rel="stylesheet" href="/suite/identity/fonts.css" />
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/suite/assets/icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="/cloud/css/cloud-responsive.css?v=1">
+  <link rel="stylesheet" href="/cloud/css/cloud-fragments.css?v=1">
+</head>
+<body class="mgmt-layout">
+  <main class="mgmt-main" id="app-root">
+    <div class="mgmt-topbar">
+      <span class="mgmt-page-title" data-i18n="cloud-saas-providers-title">SaaS Providers</span>
+      <div class="mgmt-topbar-actions">
+        <button type="button" class="btn btn-outline btn-sm" id="reload-providers-btn" data-i18n="cloud-saas-reload">Reload</button>
+      </div>
+    </div>
+    <section class="seller-admin" aria-labelledby="seller-title">
+      <h1 id="seller-title" data-i18n="cloud-saas-providers-title">SaaS Providers</h1>
+      <p class="seller-hint" data-i18n="cloud-saas-providers-subtitle">Register and manage sellers on this installation.</p>
+      <p id="saas-status" role="status" aria-live="polite"></p>
+      <p id="saas-denied" class="seller-hint" hidden data-i18n="cloud-saas-superadmin-required">Platform superadmin access is required to manage SaaS providers.</p>
+      <div id="saas-admin-area" hidden>
+        <div class="seller-card">
+          <h2 data-i18n="cloud-saas-register-title">Register or edit a provider</h2>
+          <div class="seller-field">
+            <label for="org-find" data-i18n="cloud-saas-find-org">Find operating organization</label>
+            <input id="org-find" name="q" type="search" autocomplete="off" placeholder="Search organization or branch" data-i18n-placeholder="cloud-saas-find-org-placeholder">
+          </div>
+          <div id="eligible-orgs" role="region" aria-labelledby="eligible-title" aria-live="polite">
+            <h3 id="eligible-title" data-i18n="cloud-saas-eligible-title">Eligible organizations</h3>
+          </div>
+          <form id="provider-form" novalidate>
+            <input type="hidden" id="provider-id" name="provider_id">
+            <input type="hidden" id="expected-revision" name="expected_revision">
+            <input type="hidden" id="operating-org-id" name="operating_org_id">
+            <input type="hidden" id="commercial-branch-id" name="commercial_branch_id">
+            <div class="seller-grid">
+              <div class="seller-field">
+                <label for="provider-display-name" data-i18n="cloud-saas-display-name">Public name</label>
+                <input id="provider-display-name" name="display_name" type="text" required autocomplete="off">
+              </div>
+              <div class="seller-field">
+                <label for="provider-slug" data-i18n="cloud-saas-slug">Public slug</label>
+                <input id="provider-slug" name="slug" type="text" required autocomplete="off" pattern="[a-z0-9][a-z0-9-]*">
+              </div>
+              <div class="seller-field">
+                <label for="provider-status" data-i18n="cloud-saas-status">Status</label>
+                <select id="provider-status" name="status">
+                  <option value="draft" data-i18n="cloud-saas-status-draft">Draft</option>
+                  <option value="active" data-i18n="cloud-saas-status-active">Active</option>
+                  <option value="paused" data-i18n="cloud-saas-status-paused">Paused</option>
+                  <option value="retired" data-i18n="cloud-saas-status-retired">Retired</option>
+                </select>
+              </div>
+              <div class="seller-field">
+                <label for="provider-settlement" data-i18n="cloud-saas-settlement">Settlement</label>
+                <select id="provider-settlement" name="settlement_status">
+                  <option value="unconfigured" data-i18n="cloud-saas-settlement-unconfigured">Unconfigured</option>
+                  <option value="pending" data-i18n="cloud-saas-settlement-pending">Pending</option>
+                  <option value="configured" data-i18n="cloud-saas-settlement-configured">Configured</option>
+                  <option value="suspended" data-i18n="cloud-saas-settlement-suspended">Suspended</option>
+                </select>
+              </div>
+              <div class="seller-field">
+                <label for="provider-reason" data-i18n="cloud-saas-reason">Audit reason</label>
+                <input id="provider-reason" name="reason" type="text" autocomplete="off">
+              </div>
+              <div class="seller-field">
+                <label for="provider-make-default" data-i18n="cloud-saas-default">Installation default</label>
+                <label class="seller-actions"><input id="provider-make-default" name="make_default" type="checkbox"> <span data-i18n="cloud-saas-make-default">Make this the installation default</span></label>
+              </div>
+            </div>
+            <p class="seller-hint" data-i18n="cloud-saas-save-draft-hint">“Save draft” is safe by default; publishing offers and paid sales require verified readiness.</p>
+            <div class="seller-actions">
+              <button type="submit" class="btn btn-primary" id="provider-save" data-i18n="cloud-saas-save-draft">Save draft</button>
+              <button type="button" class="btn btn-ghost" id="provider-reset" data-i18n="cloud-saas-reset">Clear form</button>
+            </div>
+          </form>
+        </div>
+        <div class="seller-card" style="margin-top:1rem">
+          <h2 data-i18n="cloud-saas-list-title">Registered providers</h2>
+          <div id="provider-list" role="list"></div>
+        </div>
+        <div class="seller-card" id="provider-actions" hidden style="margin-top:1rem">
+          <h2 id="action-provider-name"></h2>
+          <div id="saas-conflict" role="alert" aria-live="assertive" hidden></div>
+          <div class="seller-field">
+            <label for="domain-host" data-i18n="cloud-saas-domain-host">Custom domain host</label>
+            <input id="domain-host" type="text" autocomplete="off" placeholder="shop.example.com" data-i18n-placeholder="cloud-saas-domain-placeholder">
+          </div>
+          <div class="seller-actions">
+            <button type="button" class="btn btn-outline" id="domain-add-btn" data-i18n="cloud-saas-domain-add">Add domain</button>
+            <button type="button" class="btn btn-outline" id="domain-verify-btn" data-i18n="cloud-saas-domain-verify">Verify domain</button>
+            <button type="button" class="btn btn-outline" id="domain-revoke-btn" data-i18n="cloud-saas-domain-revoke">Revoke domain</button>
+          </div>
+          <div class="seller-field">
+            <label for="action-reason" data-i18n="cloud-saas-action-reason">Reason for pause, retire or transfer</label>
+            <input id="action-reason" type="text" autocomplete="off">
+          </div>
+          <div class="seller-field">
+            <label for="action-disposition" data-i18n="cloud-saas-disposition">Customer disposition (retirement)</label>
+            <input id="action-disposition" type="text" autocomplete="off">
+          </div>
+          <div class="seller-actions">
+            <button type="button" class="btn btn-outline" id="preview-pause-btn" data-i18n="cloud-saas-preview-pause">Preview pause impact</button>
+            <button type="button" class="btn btn-outline" id="preview-retire-btn" data-i18n="cloud-saas-preview-retire">Preview retire impact</button>
+            <button type="button" class="btn btn-outline" id="pause-btn" disabled data-i18n="cloud-saas-pause">Pause provider</button>
+            <button type="button" class="btn btn-danger" id="retire-btn" disabled data-i18n="cloud-saas-retire">Retire provider</button>
+          </div>
+          <div id="impact-preview" role="status" aria-live="polite"></div>
+          <details>
+            <summary data-i18n="cloud-saas-transfer-title">Transfer operating organization</summary>
+            <p class="seller-hint" data-i18n="cloud-saas-transfer-hint">Changing the operating organization requires a separate audited transfer.</p>
+            <div class="seller-grid">
+              <div class="seller-field">
+                <label for="transfer-org-id" data-i18n="cloud-saas-transfer-org">Target organization ID</label>
+                <input id="transfer-org-id" type="text" autocomplete="off">
+              </div>
+              <div class="seller-field">
+                <label for="transfer-branch-id" data-i18n="cloud-saas-transfer-branch">Target commercial branch ID</label>
+                <input id="transfer-branch-id" type="text" autocomplete="off">
+              </div>
+              <div class="seller-field">
+                <label for="transfer-reason" data-i18n="cloud-saas-transfer-reason">Transfer reason</label>
+                <input id="transfer-reason" type="text" autocomplete="off">
+              </div>
+            </div>
+            <div class="seller-actions">
+              <button type="button" class="btn btn-outline" id="transfer-btn" data-i18n="cloud-saas-transfer-action">Transfer provider</button>
+            </div>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script src="/cloud/js/gb-shared.js"></script>
+  <script src="/cloud/js/cloud-saas-providers.js?v=1"></script>
+  <script src="/cloud/js/cloud.js?v=20260801-2"></script>
+</body>
+</html>
