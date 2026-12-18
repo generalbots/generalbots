@@ -45,6 +45,79 @@ fn resolve_default_bot(conn: &mut diesel::PgConnection) -> Result<Option<Default
     Ok(row.map(|r| (r.name, r.branch_slug, r.org_slug)))
 }
 
+/// Default prompt for the sample bot (#4538). Kept short: the detailed
+/// procedures live in Agent Skills, not in the always-on system prompt.
+pub(super) const SAMPLE_PROMPT_MD: &str = r#"# General Bots sample workspace assistant
+
+You are the assistant for the Sample organization workspace. Help people use
+Drive, Docs, XRM, Campaigns, Tasks and the other apps in the suite.
+
+## Rules
+
+- Always answer in the user's language. If the user writes in Portuguese, answer in Portuguese.
+- When a request matches an installed skill, read that skill with `skills.find` before applying it.
+- Use only facts present in the conversation, Drive files or app records; never invent numbers, names or citations.
+- Ask for confirmation before sending messages, deleting data or changing shared records.
+- Keep answers concise; show the source file or record when you use one.
+"#;
+
+/// Drive location of the sample bot's PROMPT.md, resolved with the same
+/// org/branch rules every bot uses (`sample.gborg/sample.gbai/sample.gbot/PROMPT.md`).
+pub(super) fn sample_prompt_location() -> (String, String) {
+    let location = botbasic_core::utils::resolve_bot_drive_location(
+        "sample",
+        Some("sample"),
+        Some("sample"),
+    );
+    (
+        location.bucket,
+        format!("{}sample.gbot/PROMPT.md", location.bot_prefix),
+    )
+}
+
+async fn seed_sample_prompt(
+    pool: &botcore::shared::utils::DbPool,
+    drive: &dyn DriveRepository,
+) -> Result<(), String> {
+    #[derive(diesel::QueryableByName)]
+    struct CountRow {
+        #[diesel(sql_type = diesel::sql_types::BigInt)]
+        n: i64,
+    }
+    let mut conn = pool.get().map_err(|e| format!("Pool error: {e}"))?;
+    let count: i64 = sql_query("SELECT count(*) AS n FROM bots WHERE id = $1")
+        .bind::<diesel::sql_types::Uuid, _>(crate::sample::SAMPLE_BOT_ID)
+        .get_result::<CountRow>(&mut conn)
+        .map_err(|e| format!("probe sample bot: {e}"))?
+        .n;
+    drop(conn);
+    if count == 0 {
+        return Ok(());
+    }
+
+    let (bucket, key) = sample_prompt_location();
+    drive
+        .create_bucket_if_not_exists(&bucket)
+        .await
+        .map_err(|e| format!("create bucket {bucket}: {e}"))?;
+    if !drive
+        .object_exists(&bucket, &key)
+        .await
+        .unwrap_or(false)
+    {
+        drive
+            .put_object(
+                &bucket,
+                &key,
+                SAMPLE_PROMPT_MD.as_bytes().to_vec(),
+                Some("text/markdown"),
+            )
+            .await
+            .map_err(|e| format!("seed sample prompt: {e}"))?;
+    }
+    Ok(())
+}
+
 /// Builds a cash-flow CSV with entries for the given month (so diagnosis
 /// filters by the current month prefix correctly). Uses the real-world
 /// Brazilian column names (data/historico/valor/tipo) that the import
@@ -179,6 +252,8 @@ pub async fn seed_drive_objects(
             .await
             .map_err(|e| format!("seed previous cashflow: {e}"))?;
     }
+
+    seed_sample_prompt(pool, drive).await?;
 
     Ok(())
 }

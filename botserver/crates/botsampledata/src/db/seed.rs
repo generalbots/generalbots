@@ -41,6 +41,7 @@ pub fn seed(conn: &mut diesel::PgConnection) -> Result<(), String> {
         // measurable key results, the unit tree they need and one template.
         ("goals_pack", seed_goals_pack),
         ("workspaces", seed_workspaces),
+        ("skills", seed_default_skills),
         ("social", seed_social),
         ("marketing", seed_marketing),
         ("o365", seed_m365),
