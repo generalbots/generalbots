@@ -419,8 +419,10 @@
     var groups = root.querySelectorAll(".toolbar-group");
     for (var g = 0; g < groups.length; g += 1) groups[g].classList.remove("tb-overflow-collapsed");
     var guard = 0;
-    var reserve = 36;
-    while (items.length && root.scrollWidth > root.clientWidth - reserve && guard < 200) {
+    // #4195 — the row-level chevron lives outside the center strip now, so the
+    // center must fit exactly; subtracting a fixed reserve collapsed every
+    // command even at desktop widths once scrollWidth reached clientWidth.
+    while (items.length && root.scrollWidth > root.clientWidth + 1 && guard < 200) {
       var visible = [];
       for (var j = 0; j < items.length; j += 1) {
         if (!items[j].classList.contains("tb-overflow-collapsed")) visible.push({ el: items[j], idx: j });

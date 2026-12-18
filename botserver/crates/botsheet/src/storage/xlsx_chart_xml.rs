@@ -271,7 +271,16 @@ pub(super) fn matches_model(
     sheet_index: usize,
     renames: &[(String, String)],
 ) -> bool {
-    let tag = chart_type_tag(&chart.chart_type);
+    // Prefer the imported OOXML element (doughnutChart vs pieChart, etc.).
+    // chart.chart_type is the UI family and maps doughnutChart to "pie", so
+    // comparing with chart_type_tag() regenerated untouched doughnut charts
+    // as pie charts and dropped their hole/slice styles.
+    let tag = chart
+        .definition
+        .as_ref()
+        .map(|definition| definition.raw_type.trim())
+        .filter(|raw| !raw.is_empty())
+        .unwrap_or_else(|| chart_type_tag(&chart.chart_type));
     let has_type = xml.contains(&format!("<c:{tag}")) || xml.contains(&format!("<{tag}"));
     if !has_type {
         return false;

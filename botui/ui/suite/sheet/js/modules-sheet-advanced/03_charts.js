@@ -380,7 +380,6 @@
     var live = formLiveContext(form);
     if (isRealId(live.sheetId)) {
       parameters.id = live.sheetId;
-      parameters.sheet_id = live.sheetId;
       form.dataset.boundSheetId = live.sheetId;
     }
     parameters.worksheet_index = live.worksheetIndex;

@@ -11,7 +11,20 @@ use uuid::Uuid;
 use crate::db;
 
 pub(crate) fn resolve_branch(headers: &HeaderMap) -> Uuid {
-    botcore::shared::tenant::branch_from_claims(headers).unwrap_or_else(Uuid::nil)
+    let tenant = botcore::shared::tenant;
+    if tenant::user_id_from_claims(headers).is_some() {
+        return tenant::branch_from_claims(headers).unwrap_or_else(Uuid::nil);
+    }
+    if tenant::org_from_request(headers).is_none() {
+        return Uuid::nil();
+    }
+    let Ok(pool) = crate::db::pool() else {
+        return Uuid::nil();
+    };
+    let Ok(mut conn) = pool.get() else {
+        return Uuid::nil();
+    };
+    tenant::branch_from_request(headers, &mut conn).unwrap_or_else(Uuid::nil)
 }
 
 // Branch/promotion/supplier mutations live in `edits.rs`; re-export the

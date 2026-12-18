@@ -211,7 +211,7 @@ pub async fn list_branches(
         #[diesel(sql_type = diesel::sql_types::Text)] manager: String,
         #[diesel(sql_type = diesel::sql_types::Numeric)] stock_value: rust_decimal::Decimal,
         #[diesel(sql_type = diesel::sql_types::Text)] status: String,
-        #[diesel(sql_type = diesel::sql_types::Json)] pricing_rules: serde_json::Value,
+        #[diesel(sql_type = diesel::sql_types::Jsonb)] pricing_rules: serde_json::Value,
     }
     let rows: Vec<Row> = diesel::sql_query(
         "SELECT id, code, name, address, manager, stock_value, status, pricing_rules

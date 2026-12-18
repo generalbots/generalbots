@@ -43,8 +43,19 @@ const PosApp = {
     },
 
     t(key, fallback, params) {
-        try { return window.gbT ? (window.gbT(key, fallback, params) || fallback) : fallback; }
-        catch (e) { return fallback; }
+        var text = fallback;
+        try { text = window.gbT ? (window.gbT(key, fallback, params) || fallback) : fallback; }
+        catch (e) { text = fallback; }
+        if (text == null || text === '') text = fallback;
+        text = String(text);
+        if (params && typeof params === 'object') {
+            Object.keys(params).forEach(function(name) {
+                var escaped = String(name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                var value = params[name] == null ? '' : String(params[name]);
+                text = text.replace(new RegExp('\\{\\s*\\$?\\s*' + escaped + '\\s*\\}', 'g'), function() { return value; });
+            });
+        }
+        return text;
     },
 
     taxCents(subtotalCents) {
@@ -59,10 +70,10 @@ const PosApp = {
         if (!label) return;
         if (this.state.taxRate > 0) {
             label.removeAttribute('data-i18n');
-            label.textContent = window.gbT ? window.gbT('pos-tax-with-rate', 'Tax ({rate}%)', { rate: this.state.taxRate }) : 'Tax (' + this.state.taxRate + '%)';
+            label.textContent = this.t('pos-tax-with-rate', 'Tax ({rate}%)', { rate: this.state.taxRate });
         } else {
             label.setAttribute('data-i18n', 'pos-tax');
-            label.textContent = window.gbT ? window.gbT('pos-tax', 'Tax') : 'Tax';
+            label.textContent = this.t('pos-tax', 'Tax');
         }
     },
 
@@ -195,7 +206,7 @@ const PosApp = {
             grid.innerHTML = '<div class="loading-row">' + this.esc(empty) + '</div>';
             return;
         }
-        const goalLabel = (window.gbT ? window.gbT('goals-link-add', 'Link to objective') : 'Link to objective');
+        const goalLabel = this.t('goals-link-add', 'Link to objective');
         grid.innerHTML = products.map(p => {
             const stock = p.stock || 0;
             const unavailable = p.active === false || p.availability === 'unavailable';
