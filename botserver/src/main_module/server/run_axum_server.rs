@@ -149,7 +149,17 @@ pub async fn run_axum_server(
     #[cfg(not(feature = "vibe"))]
     info!("Serving apps from: {}", site_path);
 
-    let http_rate_config = HttpRateLimitConfig::api();
+    // Local browser UAT can load several suite windows and their static/API
+    // fragments in one burst. Keep the production quota unchanged; an
+    // explicit opt-in is accepted only outside production so a test session
+    // cannot silently weaken a deployed instance.
+    let is_production = botsecurity_core::jwt_secret::is_production_env();
+    let http_rate_config =
+        if !is_production && std::env::var("GB_UAT_RELAXED_RATE_LIMIT").as_deref() == Ok("1") {
+            HttpRateLimitConfig::relaxed()
+        } else {
+            HttpRateLimitConfig::api()
+        };
     let system_limits = SystemLimits::default();
     let (rate_limit_extension, _rate_limiter) =
         create_rate_limit_layer(http_rate_config, system_limits);
@@ -161,7 +171,6 @@ pub async fn run_axum_server(
 
     // #2615 — production is the default posture; only an explicit development
     // mode may lower the guard. Never infer "production" from a positive marker.
-    let is_production = botsecurity_core::jwt_secret::is_production_env();
     info!(
         "Security posture: {} (BOTSERVER_ENV={})",
         if is_production {
