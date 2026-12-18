@@ -2639,7 +2639,16 @@ jobs:
               jq -r '"| `" + .fixture + "` | `" + .package + "` | `" + .target + "` | `" + (if .no_default_features then "--no-default-features " else "" end) + (if (.features | length) > 0 then "--features " + (.features | join(",")) else (if .no_default_features then "" else "default features" end) end) + "` | `" + .selector + "` | `" + .status + "` | " + (.executed | tostring) + " | " + (.skipped | tostring) + " | " + (.failed | tostring) + " | `" + .revision + "` |"' "$report"
             done
           } | tee -a "$GITHUB_STEP_SUMMARY"
-          jq -e '.status == "executed" and .executed > 0 and .failed == 0 and .revision == env.GITHUB_SHA' /tmp/workspace-test-results/admission/workspace-test-admission.json /tmp/workspace-test-results/events/workspace-test-events.json > /dev/null
+          # jq -e reports only its last result. Check both fixtures in one verdict.
+          jq -es '
+            length == 2
+            and .[0].fixture == "admission" and .[0].package == "botcore"
+            and .[1].fixture == "events" and .[1].package == "botevents"
+            and all(.[];
+              .status == "executed" and (.executed | type == "number")
+              and .executed > 0 and .failed == 0 and .revision == env.GITHUB_SHA
+            )
+          ' /tmp/workspace-test-results/admission/workspace-test-admission.json /tmp/workspace-test-results/events/workspace-test-events.json > /dev/null
 
   # #2602 — a real ClamAV scan on a hostile-file upload. Deliberately has NO
   # `github.server_url` guard: this gate must run on every host that executes
