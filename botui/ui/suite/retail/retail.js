@@ -404,6 +404,19 @@ function bindDelegated(){
             if (id) closeModal(id.replace(/[')"]/g,'').trim());
         }
     });
+    if (root !== document) {
+        document.addEventListener('click', function(e){
+            var modalClose = e.target && e.target.closest ? e.target.closest('.retail-modal [data-retail-close]') : null;
+            if (modalClose) {
+                var modalId = modalClose.getAttribute('data-retail-close');
+                if (modalId) closeModal(modalId.replace(/[')"]/g,'').trim());
+                return;
+            }
+            if (e.target && e.target.classList && e.target.classList.contains('retail-modal') && e.target.id) {
+                closeModal(e.target.id);
+            }
+        });
+    }
     root.addEventListener('change', function(e){
         var sel = e.target.closest('[data-retail-filter="branch"]');
         if (sel) { filterBranch(sel.value); return; }
