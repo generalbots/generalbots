@@ -190,7 +190,7 @@ function siLayoutTheme(state) {
   if (state && state.themes) {
     var selected = state.themes[(state.master && state.master.defaultThemeId) || "theme_default"];
     if (!selected && typeof state.master !== "undefined") selected = state.themes.theme_default;
-    if (selected && selected.flat) flat = selected.flat;
+    if (selected && selected.flat && selected.followIdentity !== true) flat = selected.flat;
   }
   if (flat) {
     if (flat["color.accent1"]) theme.accent = flat["color.accent1"];
