@@ -58,9 +58,14 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
             );
         }
 
-        document.querySelectorAll(".social-tab").forEach(function (tab) {
+        var socialHost = document.currentScript && document.currentScript.closest('[id^="window-body-"]');
+        function contentFor(trigger) {
+            var owner = trigger && trigger.closest ? trigger.closest("[data-gb-app=social]") : null;
+            return (owner || socialHost || document).querySelector("#social-content");
+        }
+        (socialHost || document).querySelectorAll(".social-tab").forEach(function (tab) {
             tab.addEventListener("click", function () {
-                document.querySelectorAll(".social-tab").forEach(function (t) {
+                (socialHost || document).querySelectorAll(".social-tab").forEach(function (t) {
                     t.classList.remove("active");
                 });
                 this.classList.add("active");
@@ -73,11 +78,14 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
         window.togglePollCreator = togglePollCreator;
         window.addPollOption = addPollOption;
 
-        window.showFeed = function(shouldApply) {
-            var content = document.getElementById('social-content');
+        window.showFeed = function(shouldApply, trigger) {
+            var content = contentFor(trigger);
             if (!content) return;
             var guarded = typeof shouldApply === "function";
-            var isCurrent = function () { return content.isConnected && (!guarded || shouldApply()); };
+            var isCurrent = function () {
+                return content.isConnected && !content.querySelector("[data-analytics-view]") &&
+                    (!guarded || shouldApply());
+            };
             if (!guarded) content.innerHTML = '<div style="text-align:center;padding:40px;color:var(--text-secondary)">Loading feed...</div>';
             fetch('/api/social/feed').then(function(r){return r.json()}).then(function(d){
                 if (!isCurrent()) return;
@@ -94,10 +102,11 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
             });
         };
 
-        window.showCommunities = function() {
-            var content = document.getElementById('social-content');
+        window.showCommunities = function(trigger) {
+            var content = contentFor(trigger);
             content.innerHTML = '<div style="text-align:center;padding:40px;color:var(--text-secondary)">Loading communities...</div>';
             fetch('/api/social/communities').then(function(r){return r.json()}).then(function(d){
+                if (!content.isConnected || content.querySelector("[data-analytics-view]")) return;
                 if (!d || !d.length) {
                     content.innerHTML = '<div class="empty-feed"><p>No communities yet.</p></div>';
                     return;
@@ -105,13 +114,17 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
                 content.innerHTML = d.map(function(c) {
                     return '<div class="social-post"><div class="post-header"><strong>' + escapeHtml(c.name || 'Community') + '</strong></div><div class="post-body">' + escapeHtml(c.description || '') + '</div></div>';
                 }).join('');
-            }).catch(function(){ content.innerHTML = '<div class="empty-feed"><p>Could not load communities.</p></div>'; });
+            }).catch(function(){
+                if (!content.isConnected || content.querySelector("[data-analytics-view]")) return;
+                content.innerHTML = '<div class="empty-feed"><p>Could not load communities.</p></div>';
+            });
         };
 
-        window.showAnnouncements = function() {
-            var content = document.getElementById('social-content');
+        window.showAnnouncements = function(trigger) {
+            var content = contentFor(trigger);
             content.innerHTML = '<div style="text-align:center;padding:40px;color:var(--text-secondary)">Loading announcements...</div>';
             fetch('/api/social/announcements').then(function(r){return r.json()}).then(function(posts){
+                if (!content.isConnected || content.querySelector("[data-analytics-view]")) return;
                 if (!posts || !posts.length) {
                     content.innerHTML = '<div class="empty-feed"><p>No announcements yet.</p></div>';
                     return;
@@ -121,6 +134,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
                     return '<div class="social-post announcement"><div class="post-header"><strong>' + escapeHtml(authorName) + '</strong> <span class="badge-announcement">Announcement</span></div><div class="post-body">' + escapeHtml(p.content || '') + '</div></div>';
                 }).join('');
             }).catch(function(){
+                if (!content.isConnected || content.querySelector("[data-analytics-view]")) return;
                 content.innerHTML = '<div class="empty-feed"><p>Could not load announcements.</p></div>';
             });
         };
@@ -213,7 +227,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
             }).catch(function(){ el.innerHTML = '<p class="empty-state">Could not load</p>'; });
         }
 
-        var peopleHost = document.currentScript && document.currentScript.closest('[id^="window-body-"]');
+        var peopleHost = socialHost;
         var peopleRevision = 0;
         function loadPeopleSuggestions() {
             var el = (peopleHost || document).querySelector('#people-suggestions');
@@ -368,16 +382,8 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
 
 (function () {
   "use strict";
-  var tries = 0;
-  var timer = setInterval(function () {
-    tries++;
-    var activeTab = document.querySelector('.social-tab.active');
-    if (typeof window.showFeed === "function" && document.getElementById("social-content") && activeTab) {
-      clearInterval(timer);
-      if (activeTab.dataset.tab === "feed") window.showFeed();
-      if (typeof window.populateSidebars === "function") window.populateSidebars();
-      return;
-    }
-    if (tries > 50) clearInterval(timer);
-  }, 150);
+  var host = document.currentScript && document.currentScript.closest('[id^="window-body-"]');
+  var activeTab = (host || document).querySelector('.social-tab.active');
+  if (activeTab && activeTab.dataset.tab === "feed") window.showFeed(null, activeTab);
+  if (activeTab && typeof window.populateSidebars === "function") window.populateSidebars();
 })();

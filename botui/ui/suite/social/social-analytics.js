@@ -1,7 +1,9 @@
 (function () {
   "use strict";
 
+  if (window.GBSocialAnalytics) return;
   var requestGeneration = 0;
+  var latest = new WeakMap();
 
   function t(key, fallback) {
     return window.gbT ? window.gbT(key, fallback) : fallback;
@@ -128,18 +130,20 @@
     }).join("");
   }
 
-  function showAnalytics() {
-    var content = document.getElementById("social-content");
+  function showAnalytics(trigger) {
+    var owner = trigger && trigger.closest ? trigger.closest("[data-gb-app=social]") : null;
+    var content = (owner || document).querySelector("#social-content");
     if (!content) return;
     requestGeneration += 1;
     var generation = requestGeneration;
+    latest.set(content, generation);
     var viewId = "analytics-" + generation;
     content.innerHTML = renderView(viewId);
     var view = content.querySelector('[data-analytics-view="' + viewId + '"]');
     if (!view) return;
 
     function owns() {
-      return generation === requestGeneration
+      return generation === latest.get(content)
         && view.isConnected
         && content.isConnected
         && content.contains(view);
@@ -175,16 +179,18 @@
 
   window.addEventListener("gb:workspace-changed", function () {
     requestGeneration += 1;
-    var content = document.getElementById("social-content");
-    if (!content) return;
-    var view = content.querySelector(".analytics-dashboard");
-    if (!view) return;
-    clearAnalyticsView(
-      view,
-      "social-analytics-workspace-changed",
-      "Workspace changed. Refresh analytics to see this workspace's data."
-    );
+    document.querySelectorAll("[data-gb-app=social] #social-content").forEach(function (content) {
+      latest.delete(content);
+      var view = content.querySelector(".analytics-dashboard");
+      if (!view) return;
+      clearAnalyticsView(
+        view,
+        "social-analytics-workspace-changed",
+        "Workspace changed. Refresh analytics to see this workspace's data."
+      );
+    });
   });
 
+  window.GBSocialAnalytics = { show: showAnalytics };
   window.showAnalytics = showAnalytics;
 })();

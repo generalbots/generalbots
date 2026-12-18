@@ -144,3 +144,7 @@ pub async fn handle_social_analytics(
 
     Ok(Json(stats))
 }
+
+#[cfg(test)]
+#[path = "analytics_tests.rs"]
+mod tests;

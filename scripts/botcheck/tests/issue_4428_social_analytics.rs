@@ -181,6 +181,10 @@ fn social_analytics_view_handles_absence_refresh_failure_and_workspace_changes()
     contains(&view, "data-value=", "chart bar exposes its measured value");
     contains(&view, "max > 0 ? Math.round((value / max) * 100) : 0", "zero draws no positive bar");
     contains(&view, "requestGeneration += 1;", "refresh invalidates older requests");
+    assert_eq!(html.matches("showAnalytics(this)").count(), 2,
+        "both the tab and the composer pass their own trigger");
+    contains(&view, "latest.get(content)", "request generations belong to one window");
+    contains(&view, "latest.delete(content)", "changing workspace cancels each pending refresh");
     contains(&view, "view.isConnected", "stale views are not updated");
     contains(&view, "content.contains(view)", "updates stay in the owning view");
     contains(&view, "window.addEventListener(\"gb:workspace-changed\"", "workspace changes are observed");

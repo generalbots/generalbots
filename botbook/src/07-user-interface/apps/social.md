@@ -19,7 +19,7 @@ announcement list, people suggestions and a small analytics view.
 | **Comments** | read and add comments on a post (`GET`/`POST /api/social/posts/:id/comments`) |
 | **Communities** | list, create, join and leave; member counts |
 | **Announcements** | a read-only list of announcement posts (`GET /api/social/announcements`) |
-| **Analytics** | posts, engagement, reach and followers, with bar charts |
+| **Analytics** | Recorded posts, reach and engagement for the current organization and bot. Unsupported follower counts and posting times appear as unavailable. Changing workspace clears the previous chart. |
 | **People** | Suggested people. Follow is unavailable on this server. Viewing a suggestion sends no recognition or membership request. |
 
 ## What it does not do
