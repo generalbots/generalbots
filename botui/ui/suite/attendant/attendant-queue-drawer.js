@@ -56,6 +56,13 @@
     var button = toggleButton();
     if (!root) return;
     root.classList.toggle(OPEN_CLASS, open);
+    var sidebar = root.querySelector(".queue-sidebar");
+    if (sidebar && sidebar.style) {
+      // The stylesheet animates transform, and its visibility transition can
+      // still report hidden during the click handler; keep the queue visible
+      // from the first frame so focus can move into it immediately.
+      sidebar.style.visibility = open ? "visible" : "";
+    }
     if (open) backdrop();
     var shade = root.querySelector(".attendant-queue-backdrop");
     if (shade) shade.hidden = !open;

@@ -2,6 +2,17 @@
 if (window.GBAppLifecycle) GBAppLifecycle.begin("banking");
 (function (app) {
 'use strict';
+if (typeof window.gbT !== 'function') {
+    window.gbT = function (key, fallback, params) {
+        var text = fallback === undefined || fallback === null ? key : String(fallback);
+        if (!params || typeof params !== 'object') return text;
+        return Object.keys(params).reduce(function (out, name) {
+            var escaped = String(name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            var value = params[name] === undefined || params[name] === null ? '' : String(params[name]);
+            return out.replace(new RegExp('\\{\\s*\\$?\\s*' + escaped + '\\s*\\}', 'g'), function () { return value; });
+        }, text);
+    };
+}
 Object.assign(app, {
     state: {
         transactions: [], platforms: [], reconcilePairs: [],
@@ -117,6 +128,19 @@ Object.assign(app, {
         const headers = Object.assign({}, extra || {});
         const token = this.authToken();
         if (token) headers.Authorization = 'Bearer ' + token;
+        let csrf = '';
+        try {
+            if (window.GBSecurity && typeof window.GBSecurity.getCsrfToken === 'function') {
+                csrf = window.GBSecurity.getCsrfToken() || '';
+            }
+        } catch (e) { /* shared security unavailable */ }
+        if (!csrf) {
+            const match = String(document.cookie || '').match(/(?:^|;\s*)csrf_token=([^;]+)/);
+            if (match) csrf = decodeURIComponent(match[1]);
+        }
+        if (csrf && !headers['X-CSRF-Token'] && !headers['x-csrf-token']) {
+            headers['X-CSRF-Token'] = csrf;
+        }
         return headers;
     },
 

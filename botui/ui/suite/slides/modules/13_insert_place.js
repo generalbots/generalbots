@@ -82,7 +82,7 @@ SlidesInsertPlace.ensureDeckSaved = function () {
 
 SlidesInsertPlace.post = function (path, payload) {
   var self = this || SlidesInsertPlace;
-  return this.ensureDeckSaved().then(function () {
+  return SlidesInsertPlace.ensureDeckSaved().then(function () {
     if (payload && Object.prototype.hasOwnProperty.call(payload, "presentation_id")) {
       payload.presentation_id = self.deck();
     }

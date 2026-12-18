@@ -210,7 +210,6 @@
           var styleButton = UI.el("button", "gb-dtbl-style-option" + (isCurrent ? " is-current" : ""));
           styleButton.setAttribute("type", "button");
           styleButton.setAttribute("data-docs-table-style", key);
-          styleButton.setAttribute("data-i18n", spec[1]);
           styleButton.setAttribute("aria-pressed", isCurrent ? "true" : "false");
           if (isCurrent) styleButton.setAttribute("aria-current", "true");
           var thumb = thumbnail();

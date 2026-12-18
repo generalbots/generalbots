@@ -182,6 +182,10 @@
       // `halted`, not `cancelled`: the batch still has to report the refusal
       // once, while no further insert may leave for the stale snapshot.
       ctx.halted = true;
+    } else if (error && error.code === "cancelled") {
+      // The user cancelled saving the local deck: stop the batch instead of
+      // opening the destination prompt once per queued slide.
+      ctx.halted = true;
     }
     if (window.console && window.console.error) {
       window.console.error("[gb-slides] Delta insert failed:", error);
