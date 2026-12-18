@@ -108,16 +108,26 @@ mod branch_scope_tests {
     }
 }
 
-/// Maps the verified JWT subject to the KYC audit actor (#2873).
+/// Maps the authenticated principal to the KYC audit actor (#2873).
 ///
 /// The request body is deliberately NOT an input: a caller must not be able to
-/// attribute a compliance decision to a reviewer who never acted. An absent or
-/// blank claim degrades to `system`, never to a client-supplied value.
+/// attribute a compliance decision to a reviewer who never acted. Verified JWT
+/// claims keep precedence; opaque suite sessions resolve from the session
+/// cache. An absent or blank identity degrades to `system`, never to a
+/// client-supplied value.
 fn audit_actor_from_claim(claim: Option<String>) -> String {
     claim
         .map(|subject| subject.trim().to_string())
         .filter(|subject| !subject.is_empty())
         .unwrap_or_else(|| "system".to_string())
+}
+
+/// Resolves the reviewer identity from the request credentials only: verified
+/// JWT claims first, then the opaque suite session cache.
+fn audit_actor_from_request(headers: &HeaderMap) -> String {
+    let identity = botcore::shared::tenant::user_id_from_request(headers)
+        .or_else(|| botcore::shared::tenant::email_from_request(headers));
+    audit_actor_from_claim(identity)
 }
 
 /// Builds the append-only audit event for a KYC state transition. Both the
@@ -144,8 +154,9 @@ fn build_state_change_audit(
 
 /// KYC state-change request wire type (#2873).
 ///
-/// `reviewed_by` was removed on purpose: the audit actor is the verified JWT
-/// subject, never a caller-supplied field echoed back in the response.
+/// `reviewed_by` was removed on purpose: the audit actor is the authenticated
+/// principal (verified JWT subject or opaque suite session), never a
+/// caller-supplied field echoed back in the response.
 /// #3080 — `confirmed` makes a terminal decision explicit, and `reason` is
 /// mandatory to reject.
 #[derive(Debug, Deserialize, Serialize)]
@@ -255,8 +266,8 @@ pub async fn update_verification(
     let reason = validate_decision(parsed, state, &req)?;
     ensure_schema_sync()?;
     let branch = resolve_branch(&headers)?;
-    let actor = audit_actor_from_claim(botcore::shared::tenant::user_id_from_claims(&headers));
-    let fallback_reviewer = botcore::shared::tenant::email_from_claims(&headers)
+    let actor = audit_actor_from_request(&headers);
+    let fallback_reviewer = botcore::shared::tenant::email_from_request(&headers)
         .map(|label| label.trim().to_string())
         .filter(|label| !label.is_empty());
     let pool = db::pool()?;
