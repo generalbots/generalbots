@@ -115,25 +115,33 @@ impl Review {
         items
             .iter()
             .map(|item| {
+                let safe_id = |value: &str| {
+                    value.chars().map(|c| {
+                        if c.is_ascii_alphanumeric() || c == '_' || c == '-' { c } else { '-' }
+                    }).collect::<String>()
+                };
+                let state_id = format!("kyc-state-{}-{}", safe_id(&row.id), safe_id(&item.key));
                 let toggle = if interactive {
                     let checked = map.is_some_and(|set| set.contains(&item.key));
                     format!(
-                        "<input type=\"checkbox\" class=\"kyc-checklist-check\" data-kyc-check=\"{}\"{} aria-label=\"{}\">",
+                        "<input type=\"checkbox\" class=\"kyc-checklist-check\" data-kyc-check=\"{}\"{} aria-label=\"{}\" aria-describedby=\"{}\">",
                         esc_html(&item.key),
                         if checked { " checked" } else { "" },
-                        esc_html(&item.label)
+                        esc_html(&item.label),
+                        esc_html(&state_id)
                     )
                 } else {
                     String::new()
                 };
                 format!(
-                    "<li class=\"kyc-checklist-step\" data-step-state=\"{}\" data-check-key=\"{}\"><label class=\"kyc-checklist-label\">{}<span class=\"kyc-checklist-mark\" aria-hidden=\"true\">{}</span><span class=\"kyc-checklist-copy\"><span class=\"kyc-checklist-text\">{}</span><span class=\"kyc-checklist-hint\">{}</span></span><span class=\"kyc-checklist-state\">{}</span></label></li>",
+                    "<li class=\"kyc-checklist-step\" data-step-state=\"{}\" data-check-key=\"{}\"><label class=\"kyc-checklist-label\">{}<span class=\"kyc-checklist-mark\" aria-hidden=\"true\">{}</span><span class=\"kyc-checklist-copy\"><span class=\"kyc-checklist-text\">{}</span><span class=\"kyc-checklist-hint\">{}</span></span><span class=\"kyc-checklist-state\" id=\"{}\">{}</span></label></li>",
                     item.state,
                     esc_html(&item.key),
                     toggle,
                     state_mark(item.state),
                     esc_html(&item.label),
                     esc_html(&item.hint),
+                    esc_html(&state_id),
                     state_label(item.state)
                 )
             })

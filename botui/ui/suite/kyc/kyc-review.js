@@ -88,10 +88,12 @@
         var interactive = !terminal && canDecide();
         var map = checked[String(caseRow.id)] || {};
         return items.map(function (item) {
+            var stateId = 'kyc-state-' + String(caseRow.id || 'case').replace(/[^a-zA-Z0-9_-]/g, '-') +
+                '-' + String(item.key || 'step').replace(/[^a-zA-Z0-9_-]/g, '-');
             var toggle = interactive
                 ? '<input type="checkbox" class="kyc-checklist-check" data-kyc-check="' +
                     esc(item.key) + '"' + (map[item.key] ? ' checked' : '') +
-                    ' aria-label="' + esc(item.label) + '">'
+                    ' aria-label="' + esc(item.label) + '" aria-describedby="' + esc(stateId) + '">'
                 : '';
             return '<li class="kyc-checklist-step" data-step-state="' + esc(item.state) +
                 '" data-check-key="' + esc(item.key) + '">' +
@@ -101,7 +103,7 @@
                 '<span class="kyc-checklist-copy"><span class="kyc-checklist-text">' +
                 esc(item.label) + '</span><span class="kyc-checklist-hint">' +
                 esc(item.hint) + '</span></span>' +
-                '<span class="kyc-checklist-state">' + esc(M.stateLabel(item.state)) +
+                '<span class="kyc-checklist-state" id="' + esc(stateId) + '">' + esc(M.stateLabel(item.state)) +
                 '</span></label></li>';
         }).join('');
     }

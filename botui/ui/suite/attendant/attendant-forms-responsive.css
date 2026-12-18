@@ -142,12 +142,10 @@
                     grid-template-columns: 1fr;
                 }
 
-                .queue-sidebar,
                 .insights-sidebar {
                     display: none;
                 }
 
-                .queue-sidebar.mobile-show,
                 .insights-sidebar.mobile-show {
                     display: flex;
                     position: fixed;
@@ -155,10 +153,6 @@
                     bottom: 0;
                     width: 320px;
                     z-index: var(--z-dropdown);
-                }
-
-                .queue-sidebar.mobile-show {
-                    left: 0;
                 }
 
                 .insights-sidebar.mobile-show {

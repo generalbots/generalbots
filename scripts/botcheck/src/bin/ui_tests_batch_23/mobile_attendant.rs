@@ -75,6 +75,7 @@ impl AttendantVm {
 #[test]
 fn attendant_drawer_css_markup_and_behavior() {
     let css = suite("attendant/attendant-layout.css");
+    let responsive_css = suite("attendant/attendant-forms-responsive.css");
     let html = suite("attendant/index.html");
     let templates = suite("attendant/attendant-templates.js");
     let init_queue = suite("attendant/attendant-events/01_init_queue.js");
@@ -98,7 +99,7 @@ fn attendant_drawer_css_markup_and_behavior() {
         assert!(false, "row4: attendant mobile media block exists");
         return;
     };
-    assert!(breakpoint >= 390, "attendant drawer breakpoint covers 390px");
+    assert_eq!(breakpoint, 992, "attendant drawer breakpoint covers the full compact range");
     has(&rule(&css, ".attendant-queue-toggle"), r"display:\s*none", "toggle hidden wide");
     has(&rule(&css, ".attendant-queue-toggle"), r"min-height:\s*44px", "toggle 44px");
     has(&rule(&mobile, ".queue-sidebar"), r"position:\s*absolute", "queue becomes drawer");
@@ -109,6 +110,12 @@ fn attendant_drawer_css_markup_and_behavior() {
     has(&rule(&mobile, ".attendant-layout.attendant-queue-open .attendant-queue-backdrop"), r"display:\s*block", "open backdrop");
     has(&rule(&mobile, ".attendant-queue-toggle"), r"display:\s*inline-flex", "toggle at phone width");
     has(&rule(&mobile, ".attendant-open-queue"), r"display:\s*inline-flex", "empty-panel picker rendered");
+    let compact = rule_blocks(&responsive_css).into_iter()
+        .find(|(selector, _)| selector.contains("max-width: 992px"))
+        .map(|(_, body)| body)
+        .unwrap_or_default();
+    assert!(!compact.contains(".queue-sidebar"),
+        "responsive forms rules must not override the queue drawer");
 
     contains(&html, "id=\"attendantQueueToggle\"", "queue toggle node");
     contains(&html, "aria-controls=\"conversationList\"", "toggle owns conversation list");

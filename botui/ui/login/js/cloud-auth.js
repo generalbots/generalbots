@@ -456,8 +456,11 @@ async function handleSignup(e) {
     // HTTP 200 means the request was accepted, not that a session exists.
     // Awaiting verification and resumable setup must stay on this form until
     // the server reports a ready account with a real session token.
-    if (signupState && !signupState.ready && !signupState.quoteOnly) {
-      if (signupState.verificationRequired) {
+    const canCompleteSignup = signupState
+      ? (signupState.quoteOnly || (signupState.ready && typeof data.token === 'string' && data.token.length > 0))
+      : (data.ready === true && typeof data.token === 'string' && data.token.length > 0);
+    if (!canCompleteSignup) {
+      if (signupState && signupState.verificationRequired) {
         showFormError(errEl, liveEl, _t(
           'auth-email-sent-to',
           'Your account was created. Check your email to verify the address before signing in.'

@@ -77,7 +77,7 @@
   });
 
   function closeOnDesktop() {
-    if (window.matchMedia && window.matchMedia("(min-width: 769px)").matches && isOpen()) {
+    if (window.matchMedia && window.matchMedia("(min-width: 993px)").matches && isOpen()) {
       setOpen(false);
     }
   }

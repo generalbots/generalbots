@@ -204,6 +204,10 @@ fn issue_3531_kyc_sources_css_locales() -> Result<(), String> {
     ] {
         assert!(css.contains(selector), "CSS owns {selector}");
     }
+    assert!(css.contains(".kyc-checklist-state{\n    display:block;"),
+        "mobile checklist keeps localized state text visible");
+    assert!(css.contains("flex:0 1 100%"),
+        "mobile checklist state can flow below long step text");
 
     assert_locale_keys(
         "botlib/locales/{locale}/ui-app-workflows.ftl",
