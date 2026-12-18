@@ -1,4 +1,51 @@
 #[cfg(test)]
+mod cloud_auth_tests {
+    use super::super::bearer_or_cookie_token;
+    use axum::http::{HeaderMap, HeaderValue};
+
+    #[test]
+    fn bearer_header_takes_precedence_over_cookie() {
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            "authorization",
+            HeaderValue::from_static("Bearer header.token.value"),
+        );
+        headers.insert(
+            "cookie",
+            HeaderValue::from_static("gb-access-token=cookie.token.value"),
+        );
+        assert_eq!(
+            bearer_or_cookie_token(&headers),
+            Some(("header.token.value".to_string(), false))
+        );
+    }
+
+    #[test]
+    fn cookie_supplies_token_when_bearer_is_absent() {
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            "cookie",
+            HeaderValue::from_static("other=1; gb-access-token=cookie.token.value; lang=en"),
+        );
+        assert_eq!(
+            bearer_or_cookie_token(&headers),
+            Some(("cookie.token.value".to_string(), true))
+        );
+    }
+
+    #[test]
+    fn missing_or_blank_cookie_yields_no_token() {
+        let mut headers = HeaderMap::new();
+        assert_eq!(bearer_or_cookie_token(&headers), None);
+        headers.insert(
+            "cookie",
+            HeaderValue::from_static("gb-access-token=; other=1"),
+        );
+        assert_eq!(bearer_or_cookie_token(&headers), None);
+    }
+}
+
+#[cfg(test)]
 mod signup_password_tests {
     use crate::api::password_policy_violation;
 

@@ -21,6 +21,16 @@
     node.textContent = message || '';
     node.dataset.tone = tone || 'info';
   }
+  function csrfToken() {
+    if (window.GBSecurity && typeof window.GBSecurity.csrfToken === 'function') {
+      var live = window.GBSecurity.csrfToken();
+      if (live) return live;
+    }
+    try {
+      var match = String(document.cookie || '').match(/(?:^|;\s*)csrf_token=([^;]+)/);
+      return match ? decodeURIComponent(match[1]) : '';
+    } catch (_) { return ''; }
+  }
   function headers(extra) {
     var out = { 'Accept': 'application/json' };
     try {
@@ -38,7 +48,12 @@
   }
   function api(path, options) {
     var opts = options || {};
-    var init = { method: opts.method || 'GET', credentials: 'include', headers: headers(opts.headers) };
+    var method = (opts.method || 'GET').toUpperCase();
+    var init = { method: method, credentials: 'include', headers: headers(opts.headers) };
+    if (method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS') {
+      var csrf = csrfToken();
+      if (csrf) init.headers['X-CSRF-Token'] = csrf;
+    }
     if (opts.body !== undefined) {
       init.headers['Content-Type'] = 'application/json';
       init.body = JSON.stringify(opts.body);
