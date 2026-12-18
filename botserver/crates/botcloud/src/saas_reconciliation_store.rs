@@ -201,7 +201,7 @@ fn candidate_branches(
     email: Option<&str>,
     row_branch_id: Option<Uuid>,
 ) -> Vec<Uuid> {
-    let fallback = row_branch_id.into_iter().collect::<Vec<_>>();
+    let fallback = row_branch_id.filter(|id| !id.is_nil()).into_iter().collect::<Vec<_>>();
     let Some(email) = email.map(str::trim).filter(|value| !value.is_empty()) else {
         return fallback;
     };
@@ -212,31 +212,46 @@ fn candidate_branches(
     .bind::<diesel::sql_types::Text, _>(email)
     .load::<CandidateBranchRow>(conn)
     .unwrap_or_default();
-    if rows.len() > 1 {
-        rows.into_iter().map(|r| r.branch_id).collect()
-    } else {
-        fallback
+    let mut candidates = fallback;
+    for row in rows {
+        if !candidates.contains(&row.branch_id) {
+            candidates.push(row.branch_id);
+        }
     }
+    candidates
 }
 
 fn load_legacy_rows(
     conn: &mut PgConnection,
     installation_id: Uuid,
 ) -> Result<Vec<LegacyCommercialRow>, CommercialRefusal> {
-    let _ = installation_id;
     let rows = diesel::sql_query(
-        "SELECT 'billing_invoices'::text AS source_table, id AS source_id, 'invoice'::text AS kind, \
+        "WITH scoped_orgs AS ( \
+                SELECT operating_org_id AS org_id FROM saas_providers WHERE installation_id = $1 \
+                UNION \
+                SELECT customer_org_id FROM saas_customer_accounts WHERE installation_id = $1 \
+         ), scoped_branches AS ( \
+                SELECT customer_branch_id AS branch_id \
+                  FROM saas_customer_service_bindings WHERE installation_id = $1 \
+         ) \
+         SELECT 'billing_invoices'::text AS source_table, id AS source_id, 'invoice'::text AS kind, \
                 org_id, branch_id, customer_email::text, \
                 ROUND(total * 100)::bigint AS amount_minor, currency::text \
            FROM billing_invoices \
+          WHERE org_id IN (SELECT org_id FROM scoped_orgs) \
+             OR branch_id IN (SELECT branch_id FROM scoped_branches) \
          UNION ALL \
          SELECT 'billing_quotes'::text, id, 'quote'::text, org_id, branch_id, \
                 customer_email::text, ROUND(total * 100)::bigint, currency::text \
            FROM billing_quotes \
+          WHERE org_id IN (SELECT org_id FROM scoped_orgs) \
+             OR branch_id IN (SELECT branch_id FROM scoped_branches) \
          UNION ALL \
          SELECT 'billing_recurring'::text, id, 'subscription'::text, org_id, branch_id, \
                 customer_email::text, ROUND(amount * 100)::bigint, currency::text \
            FROM billing_recurring \
+          WHERE org_id IN (SELECT org_id FROM scoped_orgs) \
+             OR branch_id IN (SELECT branch_id FROM scoped_branches) \
           ORDER BY 1, 2",
     )
     .load::<LegacySourceRow>(conn)
@@ -246,12 +261,15 @@ fn load_legacy_rows(
         .map(|r| {
             let kind = RecordKind::parse(&r.kind).unwrap_or(RecordKind::Invoice);
             let candidate_branch_ids = candidate_branches(conn, r.customer_email.as_deref(), r.branch_id);
+            let branch_id = r.branch_id.or_else(|| {
+                (candidate_branch_ids.len() == 1).then_some(candidate_branch_ids[0])
+            });
             LegacyCommercialRow {
                 source_table: r.source_table,
                 source_id: r.source_id,
                 kind,
                 org_id: Some(r.org_id),
-                branch_id: r.branch_id.filter(|id| !id.is_nil()),
+                branch_id: branch_id.filter(|id| !id.is_nil()),
                 candidate_branch_ids,
                 legal_issuer_org_id: Some(r.org_id),
                 historic_owner_org_id: Some(r.org_id),

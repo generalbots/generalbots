@@ -44,6 +44,27 @@ fn runner_has_persisted_checkpoint_and_quarantine_writers() {
 }
 
 #[test]
+fn legacy_rows_are_scoped_before_planning_and_contacts_can_supply_a_branch() {
+    let source = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/src/saas_reconciliation_store.rs"
+    ))
+    .unwrap_or_default();
+    for token in [
+        "WITH scoped_orgs AS",
+        "FROM saas_providers WHERE installation_id = $1",
+        "FROM saas_customer_accounts WHERE installation_id = $1",
+        "FROM saas_customer_service_bindings WHERE installation_id = $1",
+        "WHERE org_id IN (SELECT org_id FROM scoped_orgs)",
+        "branch_id IN (SELECT branch_id FROM scoped_branches)",
+        "candidate_branch_ids.len() == 1",
+    ] {
+        assert!(source.contains(token), "reconciliation store missing {token}");
+    }
+    assert!(!source.contains("let _ = installation_id"));
+}
+
+#[test]
 fn rehearsal_reconciles_twice_and_resumes_an_interrupted_batch() {
     let installation = Uuid::from_u128(1);
     let branch = Uuid::from_u128(10);
