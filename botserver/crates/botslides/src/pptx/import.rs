@@ -136,42 +136,309 @@ fn read_slide_size(archive: &mut ZipArchive<Cursor<&[u8]>>) -> Option<crate::typ
     }
 }
 
-/// One top-level drawing object of a slide, in authored paint order.
+/// A 2D affine transform `p' = A * p + t` mapping group child coordinates
+/// into slide coordinates (#4189). A child inside nested `p:grpSp` elements
+/// accumulates every enclosing `a:xfrm` (off/ext/chOff/chExt, rotation and
+/// flips) instead of being flattened to the origin.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Affine {
+    a: f64,
+    b: f64,
+    c: f64,
+    d: f64,
+    tx: f64,
+    ty: f64,
+}
+
+impl Affine {
+    fn identity() -> Self {
+        Self {
+            a: 1.0,
+            b: 0.0,
+            c: 0.0,
+            d: 1.0,
+            tx: 0.0,
+            ty: 0.0,
+        }
+    }
+
+    fn is_identity(&self) -> bool {
+        (self.a - 1.0).abs() < 1e-9
+            && self.b.abs() < 1e-9
+            && self.c.abs() < 1e-9
+            && (self.d - 1.0).abs() < 1e-9
+            && self.tx.abs() < 1e-9
+            && self.ty.abs() < 1e-9
+    }
+
+    fn map_point(&self, x: f64, y: f64) -> (f64, f64) {
+        (
+            self.a * x + self.b * y + self.tx,
+            self.c * x + self.d * y + self.ty,
+        )
+    }
+
+    /// Compose `self` (parent -> slide) with `child` (child -> parent).
+    fn compose(&self, child: &Self) -> Self {
+        Self {
+            a: self.a * child.a + self.b * child.c,
+            b: self.a * child.b + self.b * child.d,
+            c: self.c * child.a + self.d * child.c,
+            d: self.c * child.b + self.d * child.d,
+            tx: self.a * child.tx + self.b * child.ty + self.tx,
+            ty: self.c * child.tx + self.d * child.ty + self.ty,
+        }
+    }
+}
+
+/// The affine mapping of one `p:grpSp` from its child coordinate space into
+/// its parent coordinate space, read from its own `p:grpSpPr/a:xfrm`.
+fn group_affine(group_xml: &str) -> Affine {
+    let Some(props_start) = find_tag(group_xml, "<p:grpSpPr") else {
+        return Affine::identity();
+    };
+    let rest = &group_xml[props_start..];
+    let Some(open_end) = rest.find('>') else {
+        return Affine::identity();
+    };
+    if rest[..=open_end].trim_end().ends_with("/>") {
+        return Affine::identity();
+    }
+    let body = &rest[open_end + 1..];
+    let end = body.find("</p:grpSpPr>").unwrap_or(body.len());
+    let properties = &body[..end];
+    let Some(xfrm_start) = find_tag(properties, "<a:xfrm") else {
+        return Affine::identity();
+    };
+    let xfrm_rest = &properties[xfrm_start..];
+    let Some(xfrm_open_end) = xfrm_rest.find('>') else {
+        return Affine::identity();
+    };
+    let xfrm_tag = &xfrm_rest[..=xfrm_open_end];
+    let xfrm_body = &xfrm_rest[xfrm_open_end + 1..];
+    let attr_px = |tag: &str, name: &str| -> Option<f64> {
+        let start = find_tag(xfrm_body, tag)?;
+        let rest = &xfrm_body[start..];
+        let open_end = rest.find('>')?;
+        attr_value(&rest[..=open_end], name).and_then(|value| parse_emu_px(&value))
+    };
+    let (Some(off_x), Some(off_y), Some(ext_w), Some(ext_h), Some(ch_off_x), Some(ch_off_y), Some(ch_ext_w), Some(ch_ext_h)) = (
+        attr_px("<a:off", "x"),
+        attr_px("<a:off", "y"),
+        attr_px("<a:ext", "cx"),
+        attr_px("<a:ext", "cy"),
+        attr_px("<a:chOff", "x"),
+        attr_px("<a:chOff", "y"),
+        attr_px("<a:chExt", "cx"),
+        attr_px("<a:chExt", "cy"),
+    ) else {
+        return Affine::identity();
+    };
+    if !(ch_ext_w > 0.0
+        && ch_ext_h > 0.0
+        && ext_w.is_finite()
+        && ext_h.is_finite()
+        && ch_ext_w.is_finite()
+        && ch_ext_h.is_finite())
+    {
+        return Affine::identity();
+    }
+    let flip_h = attr_value(xfrm_tag, "flipH")
+        .is_some_and(|value| value.trim() == "1" || value.trim().eq_ignore_ascii_case("true"));
+    let flip_v = attr_value(xfrm_tag, "flipV")
+        .is_some_and(|value| value.trim() == "1" || value.trim().eq_ignore_ascii_case("true"));
+    let rotation = attr_value(xfrm_tag, "rot")
+        .and_then(|value| value.trim().parse::<f64>().ok())
+        .filter(|value| value.is_finite())
+        .map(|value| value / 60_000.0)
+        .unwrap_or(0.0);
+    let scale_x = ext_w / ch_ext_w;
+    let scale_y = ext_h / ch_ext_h;
+    let signed_x = if flip_h { -scale_x } else { scale_x };
+    let signed_y = if flip_v { -scale_y } else { scale_y };
+    let pre_tx = if flip_h {
+        off_x + ext_w + scale_x * ch_off_x
+    } else {
+        off_x - scale_x * ch_off_x
+    };
+    let pre_ty = if flip_v {
+        off_y + ext_h + scale_y * ch_off_y
+    } else {
+        off_y - scale_y * ch_off_y
+    };
+    let radians = rotation.to_radians();
+    let (sin, cos) = radians.sin_cos();
+    let center_x = off_x + ext_w / 2.0;
+    let center_y = off_y + ext_h / 2.0;
+    let rot_tx = center_x - (cos * center_x - sin * center_y);
+    let rot_ty = center_y - (sin * center_x + cos * center_y);
+    Affine {
+        a: cos * signed_x,
+        b: -sin * signed_y,
+        c: sin * signed_x,
+        d: cos * signed_y,
+        tx: cos * pre_tx - sin * pre_ty + rot_tx,
+        ty: sin * pre_tx + cos * pre_ty + rot_ty,
+    }
+}
+
+fn normalize_rotation(angle: f64) -> f64 {
+    let mut value = angle % 360.0;
+    if value > 180.0 {
+        value -= 360.0;
+    }
+    if value <= -180.0 {
+        value += 360.0;
+    }
+    value
+}
+
+/// Compose the accumulated enclosing group transform into an element frame.
+/// The element's center moves through the affine map, its extents scale by
+/// the map's axis lengths, and its rotation adds the map's rotation angle.
+fn apply_group_transform(element: &mut SlideElement, transform: &Affine) {
+    if transform.is_identity() {
+        return;
+    }
+    let center_x = element.x + element.width / 2.0;
+    let center_y = element.y + element.height / 2.0;
+    let (new_center_x, new_center_y) = transform.map_point(center_x, center_y);
+    let scale_x = transform.a.hypot(transform.c);
+    let scale_y = transform.b.hypot(transform.d);
+    let new_width = element.width * scale_x;
+    let new_height = element.height * scale_y;
+    if !(new_center_x.is_finite()
+        && new_center_y.is_finite()
+        && new_width.is_finite()
+        && new_height.is_finite()
+        && new_width >= 0.0
+        && new_height >= 0.0)
+    {
+        return;
+    }
+    let angle = transform.c.atan2(transform.a).to_degrees();
+    element.x = new_center_x - new_width / 2.0;
+    element.y = new_center_y - new_height / 2.0;
+    element.width = new_width;
+    element.height = new_height;
+    element.rotation = normalize_rotation(element.rotation + angle);
+}
+
+/// One drawing object of a slide, in authored paint order, together with the
+/// enclosing group transform that places it on the slide.
 enum SlideBlock<'a> {
     Shape(&'a str),
     Picture(&'a str),
     GraphicFrame(&'a str),
 }
 
-fn slide_blocks(xml: &str) -> Vec<SlideBlock<'_>> {
-    let mut found: Vec<(usize, usize, &'static str)> = Vec::new();
-    for (tag, close, kind) in [
-        ("<p:sp", "</p:sp>", "shape"),
-        ("<p:pic", "</p:pic>", "pic"),
-        ("<p:graphicFrame", "</p:graphicFrame>", "frame"),
-    ] {
-        let mut cursor = 0;
-        while let Some(start) = crate::ooxml::scan::find_open(xml, cursor, tag) {
-            let Some(offset) = xml[start..].find(close) else {
-                break;
-            };
-            let end = start + offset + close.len();
-            found.push((start, end, kind));
-            cursor = end;
+/// Find the end of a `p:grpSp` whose opening tag finishes at `from`, honouring
+/// nested groups. Returns `(inner_end, after_close)`.
+fn matching_group_end(xml: &str, from: usize) -> Option<(usize, usize)> {
+    let mut depth: usize = 1;
+    let mut cursor = from;
+    loop {
+        let next_open = crate::ooxml::scan::find_open(xml, cursor, "<p:grpSp");
+        let next_close = xml[cursor..]
+            .find("</p:grpSp>")
+            .map(|offset| cursor + offset);
+        match (next_open, next_close) {
+            (Some(open), Some(close)) if close < open => {
+                depth = depth.saturating_sub(1);
+                if depth == 0 {
+                    return Some((close, close + "</p:grpSp>".len()));
+                }
+                cursor = close + "</p:grpSp>".len();
+            }
+            (Some(open), _) => {
+                let after_open = open + "<p:grpSp".len();
+                let Some(end) = xml[after_open..].find('>').map(|end| after_open + end) else {
+                    return None;
+                };
+                if !xml[open..=end].trim_end().ends_with("/>") {
+                    depth = depth.saturating_add(1);
+                }
+                cursor = end + 1;
+            }
+            (None, Some(close)) => {
+                depth = depth.saturating_sub(1);
+                if depth == 0 {
+                    return Some((close, close + "</p:grpSp>".len()));
+                }
+                cursor = close + "</p:grpSp>".len();
+            }
+            (None, None) => return None,
         }
     }
-    found.sort_by_key(|(start, _, _)| *start);
-    found
-        .into_iter()
-        .map(|(start, end, kind)| {
-            let fragment = &xml[start..end];
-            match kind {
-                "shape" => SlideBlock::Shape(fragment),
-                "pic" => SlideBlock::Picture(fragment),
-                _ => SlideBlock::GraphicFrame(fragment),
+}
+
+fn collect_slide_blocks<'a>(
+    xml: &'a str,
+    transform: Affine,
+    found: &mut Vec<(SlideBlock<'a>, Affine)>,
+) {
+    let mut cursor = 0;
+    loop {
+        let mut next: Option<(usize, &'static str)> = None;
+        for (tag, kind) in [
+            ("<p:sp", "shape"),
+            ("<p:pic", "pic"),
+            ("<p:graphicFrame", "frame"),
+            ("<p:grpSp", "group"),
+        ] {
+            if let Some(position) = crate::ooxml::scan::find_open(xml, cursor, tag) {
+                match next {
+                    None => next = Some((position, kind)),
+                    Some((best, _)) if position < best => next = Some((position, kind)),
+                    _ => {}
+                }
             }
-        })
-        .collect()
+        }
+        let Some((start, kind)) = next else {
+            break;
+        };
+        if kind == "group" {
+            let Some(open_end) = xml[start..].find('>').map(|end| start + end) else {
+                break;
+            };
+            if xml[start..=open_end].trim_end().ends_with("/>") {
+                cursor = open_end + 1;
+                continue;
+            }
+            let inner_start = open_end + 1;
+            let Some((inner_end, after_close)) = matching_group_end(xml, inner_start) else {
+                break;
+            };
+            let group_xml = &xml[start..after_close];
+            let combined = transform.compose(&group_affine(group_xml));
+            collect_slide_blocks(&xml[inner_start..inner_end], combined, found);
+            cursor = after_close;
+            continue;
+        }
+        let close = match kind {
+            "shape" => "</p:sp>",
+            "pic" => "</p:pic>",
+            _ => "</p:graphicFrame>",
+        };
+        let Some(offset) = xml[start..].find(close) else {
+            break;
+        };
+        let end = start + offset + close.len();
+        let fragment = &xml[start..end];
+        let block = match kind {
+            "shape" => SlideBlock::Shape(fragment),
+            "pic" => SlideBlock::Picture(fragment),
+            _ => SlideBlock::GraphicFrame(fragment),
+        };
+        found.push((block, transform));
+        cursor = end;
+    }
+}
+
+fn slide_blocks(xml: &str) -> Vec<(SlideBlock<'_>, Affine)> {
+    let mut found = Vec::new();
+    collect_slide_blocks(xml, Affine::identity(), &mut found);
+    found
 }
 
 fn apply_placeholder_inheritance(
@@ -231,7 +498,7 @@ fn parse_slide_xml(
     // #4189 — walk the drawing tree once in authored paint order so a picture
     // placed before a shape or page number keeps its stacking order.
     let mut elements: Vec<SlideElement> = Vec::new();
-    for block in slide_blocks(xml) {
+    for (block, transform) in slide_blocks(xml) {
         let element = match block {
             SlideBlock::Shape(sp_xml) => parse_shape_element(sp_xml, theme).map(|mut element| {
                 if let Some(resolved) = resolved.as_ref() {
@@ -247,6 +514,7 @@ fn parse_slide_xml(
             }
         };
         if let Some(mut element) = element {
+            apply_group_transform(&mut element, &transform);
             // Paint order is the order of the elements the reader emitted, so a
             // picture with a missing media part leaves no gap in the stack.
             element.z_index = elements.len() as i32;

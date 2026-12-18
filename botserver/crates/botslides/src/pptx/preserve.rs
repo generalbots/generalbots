@@ -40,7 +40,7 @@ use super::graph::{GraphFailure, GraphicGraphs};
 use super::model::ModelSlide;
 use super::notes_create::{apply_notes_creations, notes_master, NewNotes};
 use super::planning::plan_slide;
-use super::shape_plan::align_shapes;
+use super::shape_plan::{align_shapes, model_rect};
 use super::surgery::{
     apply_slide_changes_tracked, inherited_layout, NewSlide, SlideChanges,
 };
@@ -105,6 +105,20 @@ pub fn preserve_pptx(
                 ) else {
                     continue;
                 };
+                // #4189 — import composes enclosing group transforms into the
+                // visible rectangle/rotation. An untouched grouped shape still
+                // matches the fresh import, so keep the source-local rectangle
+                // for the preserve planner; a real visual edit differs from the
+                // baseline and stays refused as a grouped-shape move.
+                if source_shape.grouped
+                    && !shape.rect.differs_from(&imported.rect)
+                    && !super::planning::rotation_differs(imported.rotation, shape.rotation)
+                {
+                    if let Some(local_rect) = model_rect(source_shape) {
+                        shape.rect = local_rect;
+                    }
+                    shape.rotation = source_shape.rotation;
+                }
                 let authored = source_shape.format.baseline();
                 // A placeholder without its own xfrm inherits rotation from the
                 // layout/master; that completed value is not a local edit and

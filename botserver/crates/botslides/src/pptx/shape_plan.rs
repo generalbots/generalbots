@@ -216,7 +216,7 @@ fn moved_geometry(
 /// The rectangle as import reports it, so an untouched deck is never seen as a
 /// resized one. Text keeps the importer's default room; every other shape keeps
 /// its authored extent, with only a zero one lifted to a hairline (#3812).
-fn model_rect(shape: &Shape) -> Option<GeometryPx> {
+pub(super) fn model_rect(shape: &Shape) -> Option<GeometryPx> {
     let geometry = shape.geometry.as_ref()?;
     let (x, y, cx, cy) = geometry.emu;
     Some(GeometryPx {
