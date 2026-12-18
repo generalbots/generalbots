@@ -58,7 +58,8 @@
     }
     function matchesContext(vm, context) {
         if (!vm || canonicalEnv(vm.env) !== context.env) return false;
-        return vm.project_id == null || String(vm.project_id) === String(context.project);
+        // A scoped terminal must never fall back to an unscoped/global VM.
+        return vm.project_id != null && String(vm.project_id) === String(context.project);
     }
     function isRunningVm(vm) { return String((vm && vm.status) || "").toLowerCase() === "running" && !!(vm.container_name && String(vm.container_name).trim()); }
     function contextFailureMessage(result) {
