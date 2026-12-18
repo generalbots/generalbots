@@ -94,6 +94,9 @@ mod plan_sync_client;
 #[cfg(test)]
 #[path = "ui_tests_batch_69/issue_4486.rs"]
 mod issue_4486;
+#[cfg(test)]
+#[path = "ui_tests_batch_69/issue_4487.rs"]
+mod issue_4487;
 
 fn main() {
     println!(
