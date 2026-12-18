@@ -25,7 +25,7 @@ filtered = 4
 platform_specific = 1
 integration_only = 1
 deferred = 84
-exclusions = 7
+exclusions = 8
 
 # Deterministic offline fixture selections. These are verified against the
 # owning crates' actual test names and the exact workflow invocation.
