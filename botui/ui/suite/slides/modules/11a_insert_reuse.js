@@ -142,11 +142,23 @@ SlidesInsertHub.requestApplyLayout = function (item) {
   var self = this;
   var warning = this.el("div", "sl-insert-reflow-warning");
   warning.setAttribute("role", "alert");
-  if (elements.length) warning.setAttribute("data-existing", String(elements.length));
-  warning.appendChild(this.el("p", "sl-insert-reflow-title", siT("slides-masters-apply-layout", "Apply layout")));
-  warning.appendChild(this.el("p", "sl-insert-reflow-text", siT("slides-masters-apply-preview", "Changes preview")));
+  if (elements.length) {
+    warning.setAttribute("data-existing", String(elements.length));
+    warning.appendChild(this.el("p", "sl-insert-reflow-title",
+      siT("slides-insert-reflow-title", "Reflow existing content?")));
+    warning.appendChild(this.el("p", "sl-insert-reflow-text",
+      siT("slides-insert-reflow-warning",
+        "Applying this layout reflows the { $count } existing element(s) on this slide. Text is preserved; positions and sizes change.",
+        { count: elements.length })));
+  } else {
+    warning.appendChild(this.el("p", "sl-insert-reflow-title",
+      siT("slides-insert-apply-current-title", "Apply layout to current slide?")));
+    warning.appendChild(this.el("p", "sl-insert-reflow-text",
+      siT("slides-insert-reflow-empty", "The layout placeholders will be added to the current slide.")));
+  }
   var actions = this.el("div", "sl-insert-warning-actions");
-  var confirm = this.el("button", "sl-insert-apply-confirm", siT("action-apply", "Apply"));
+  var confirm = this.el("button", "sl-insert-apply-confirm",
+    siT("slides-masters-apply-layout", "Apply layout"));
   confirm.type = "button";
   confirm.addEventListener("click", function (event) {
     if (event && event.stopPropagation) event.stopPropagation();

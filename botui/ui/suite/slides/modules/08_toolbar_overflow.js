@@ -193,7 +193,7 @@
     on(sheet, "toggle", function () {
       var open = isSheetOpen(sheet);
       toggle.setAttribute("aria-expanded", open ? "true" : "false");
-      if (!open && typeof toggle.focus === "function") {
+      if (!open && !document.querySelector(".sl-insert-dialog") && typeof toggle.focus === "function") {
         try { toggle.focus(); } catch (error) { /* optional */ }
       }
     });

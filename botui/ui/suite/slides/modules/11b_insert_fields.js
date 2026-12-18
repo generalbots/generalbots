@@ -243,7 +243,7 @@ SlidesInsertHub.setLayoutActions = function (item) {
   var self = this;
   this.insertBtn.className = String(this.insertBtn.className || "") + " sl-insert-new-slide";
   this.insertBtn.setAttribute("data-action", "new-slide");
-  this.insertBtn.textContent = siT("slides-insert-insert", "New slide");
+  this.insertBtn.textContent = siT("slides-insert-new-slide", "New slide");
   var apply = this.el("button", "sl-insert-apply-layout", siT("slides-masters-apply-layout", "Apply layout"));
   apply.type = "button";
   apply.setAttribute("data-action", "apply-layout");

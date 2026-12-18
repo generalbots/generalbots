@@ -23,7 +23,22 @@ SlidesInsertHub.open = function (opener) {
   this.resetReuse();
   if (typeof SlidesInsertPlace !== "undefined" && SlidesInsertPlace && typeof SlidesInsertPlace.clearUndo === "function") SlidesInsertPlace.clearUndo();
   if (typeof siInsertPendingFocus !== "undefined") siInsertPendingFocus = null;
-  this.opener = opener || document.activeElement;
+  if (opener && opener.closest) {
+    var sheet = opener.closest("[popover]");
+    if (sheet) {
+      var toggle = sheet.id
+        ? document.querySelector('[popovertarget="' + String(sheet.id).replace(/"/g, '\\"') + '"]')
+        : null;
+      this.opener = toggle || opener || document.activeElement;
+      this._openingSheet = sheet;
+    } else {
+      this.opener = opener || document.activeElement;
+      this._openingSheet = null;
+    }
+  } else {
+    this.opener = opener || document.activeElement;
+    this._openingSheet = null;
+  }
   this.category = "recent";
   this.query = "";
   this.selectedId = null;
@@ -38,6 +53,10 @@ SlidesInsertHub.open = function (opener) {
   this.dialog = this.build();
   var host = document.getElementById("slides-modal-container") || document.body;
   host.appendChild(this.dialog);
+  if (this._openingSheet && typeof this._openingSheet.hidePopover === "function") {
+    try { this._openingSheet.hidePopover(); } catch (e) {   }
+  }
+  this._openingSheet = null;
   this.renderCategories();
   this.renderGrid();
   this.search.focus();
@@ -57,6 +76,7 @@ SlidesInsertHub.close = function (skipRestore) {
   this.applyBtn = null;
   this._invalidStatus = false;
   this._dragPayload = null;
+  this._openingSheet = null;
   this.mediaGeneration += 1;
   this.mediaSourceChoice = "";
 };
@@ -443,6 +463,19 @@ function siInsertFocusCaret(role, elementId, slideIndex) {
   try {
     editable.contentEditable = "true";
     editable.focus();
+    if (editable.isContentEditable && document.createRange && window.getSelection) {
+      var range = document.createRange();
+      range.selectNodeContents(editable);
+      range.collapse(false);
+      var selection = window.getSelection();
+      if (selection) {
+        selection.removeAllRanges();
+        selection.addRange(range);
+      }
+    } else if (typeof editable.setSelectionRange === "function") {
+      var textLength = String(editable.value || "").length;
+      editable.setSelectionRange(textLength, textLength);
+    }
   } catch (e) {   }
   if (editable.addEventListener) {
     var onEscape = function onEscape(event) {

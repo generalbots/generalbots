@@ -5,8 +5,8 @@
 .sl-insert-open-btn span { font-size: var(--id-text-xs); font-weight: 600; white-space: nowrap; }
 
 /* Backdrop and dialog ---------------------------------------------------- */
-.sl-insert-backdrop { position: fixed; inset: 0; z-index: var(--z-modal-backdrop); display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--id-ink) 72%, transparent); backdrop-filter: blur(2px); }
-.sl-insert-dialog { display: flex; flex-direction: column; width: min(960px, 94vw); max-height: min(680px, 92vh); background: var(--id-paper); color: var(--id-ink); border: 1px solid var(--id-line); border-radius: var(--id-radius-sm); box-shadow: var(--id-shadow-float); overflow: hidden; font-size: var(--id-text-sm) }
+.sl-insert-backdrop { position: fixed; inset: 0; z-index: var(--z-modal-backdrop); display: flex; align-items: center; justify-content: center; padding: 8px; box-sizing: border-box; background: color-mix(in srgb, var(--id-ink) 72%, transparent); backdrop-filter: blur(2px); }
+.sl-insert-dialog { display: flex; flex-direction: column; width: min(960px, 100%); max-height: min(680px, 92vh, 100%); background: var(--id-paper); color: var(--id-ink); border: 1px solid var(--id-line); border-radius: var(--id-radius-sm); box-shadow: var(--id-shadow-float); overflow: hidden; font-size: var(--id-text-sm) }
 /* #3822 — the sheet is self-contained: a 100%-wide field must never add its
    padding to the pane width, even outside the desktop shell's reset. */
 .sl-insert-dialog,
@@ -426,10 +426,16 @@
    squeezing the grid and fields into unreadable columns. Phones keep the
    existing single-scroll sheet above. */
 @media (max-width: 900px) and (min-width: 721px) {
-  .sl-insert-dialog { width: min(760px, 96vw); }
+  .sl-insert-dialog { width: min(760px, 100%); max-height: min(680px, 92vh, calc(100dvh - 16px), 100%); }
   .sl-insert-body { grid-template-columns: 132px minmax(0, 1fr) 220px; }
   .sl-insert-preview { display: none; }
   .sl-insert-reflow-warning { padding: 8px; }
+}
+/* #4196 — desktop windows narrower than the viewport collapse the preview
+   pane too, so the dialog never squeezes the grid inside a small window. */
+@container gb-office (max-width: 900px) {
+  .sl-insert-body { grid-template-columns: 132px minmax(0, 1fr) 220px; }
+  .sl-insert-preview { display: none; }
 }
 @media (max-width: 720px) {
   .sl-insert-apply-layout, .sl-insert-place-stage, .sl-insert-browse-all, .sl-insert-apply-confirm, .sl-insert-apply-cancel { min-height: 44px; }
