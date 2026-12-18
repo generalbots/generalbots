@@ -72,6 +72,31 @@ fn retail_source_uses_shared_states_for_tables_and_pricing() {
 }
 
 #[test]
+fn fraud_4418_requires_a_readable_report_and_exact_download_identity() {
+    let actions = suite("fraud/fraud-actions.js");
+    let runtime = rquickjs::Runtime::new().expect("QuickJS runtime");
+    let context = rquickjs::Context::full(&runtime).expect("QuickJS context");
+    context.with(|ctx| {
+        ctx.eval::<(), _>("var window = globalThis;").expect("window");
+        ctx.eval::<(), _>(actions.as_str()).expect("Fraud actions");
+        let verified = ctx.eval::<bool, _>(r#"
+            const valid = GBFraudActions.readableReport;
+            const row = {id:"report-a", period:"2026-12", total_transactions:0};
+            valid(row) && !valid(null) && !valid({success:true}) &&
+            !valid({id:"metadata"}) && !valid({...row, status:"pending"}) &&
+            !valid({...row, id:" "}) && !valid({...row, total_transactions:-1})
+        "#).expect("report validator");
+        assert!(verified, "only an identified, readable summary permits export");
+    });
+    assert!(!actions.contains("|| rows[0]"), "never substitute an unrelated report");
+    require_text(&actions, "String(row.id) === String(reportId)", "exact report download");
+    require_text(&actions, "await ctx.loadReports()", "verify generation in the catalog");
+    let fraud = suite("fraud/fraud.js");
+    require_text(&fraud, "revision !== reportRevision", "older loads cannot replace the current scope");
+    require_text(&fraud, "if (!data.length && tableFailure", "retain verified rows on refresh error");
+}
+
+#[test]
 fn kyc_learn_and_fraud_sources_keep_shared_state_copy() {
     let kyc = suite("kyc/kyc.js");
     require_text(&kyc, "renderLoadingState(grid,'cards')", "kyc loading cards");
