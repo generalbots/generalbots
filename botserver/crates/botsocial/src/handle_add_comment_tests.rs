@@ -3,6 +3,44 @@
 
 use super::*;
 
+#[test]
+#[ignore = "requires GB_SOCIAL_TEST_DATABASE_URL on a disposable PostgreSQL instance"]
+fn explicit_praise_uses_its_own_private_record_4429() -> Result<(), Box<dyn std::error::Error>> {
+    use diesel::connection::SimpleConnection;
+    let manager = diesel::r2d2::ConnectionManager::<PgConnection>::new(
+        std::env::var("GB_SOCIAL_TEST_DATABASE_URL")?,
+    );
+    let pool = Arc::new(diesel::r2d2::Pool::builder().max_size(1).build(manager)?);
+    pool.get()?.batch_execute(
+        "CREATE TEMP TABLE bots (id uuid, branch_id uuid);
+         CREATE TEMP TABLE social_praises (
+             id uuid PRIMARY KEY, org_id uuid, bot_id uuid, from_user_id uuid, to_user_id uuid,
+             badge_type text, message text, is_public boolean, post_id uuid,
+             created_at timestamptz, branch_id uuid
+         );",
+    )?;
+    let state = Arc::new(SocialState {
+        pool: pool.clone(),
+        get_default_bot: Arc::new(|_| (Uuid::from_u128(17), String::new())),
+    });
+    let recipient = Uuid::from_u128(42);
+    let input = CreatePraiseRequest {
+        to_user_id: recipient,
+        badge_type: "thanks".to_owned(),
+        message: "Synthetic recognition".to_owned(),
+        is_public: Some(false),
+    };
+    let runtime = tokio::runtime::Builder::new_current_thread().build()?;
+    let Json(result) = runtime.block_on(handle_send_praise(State(state), Json(input)))
+        .map_err(|error| format!("praise fixture failed: {error:?}"))?;
+    let records = social_praises::table
+        .select((social_praises::id, social_praises::to_user_id,
+                 social_praises::badge_type, social_praises::is_public))
+        .load::<(Uuid, Uuid, String, bool)>(&mut pool.get()?)?;
+    assert_eq!(records, vec![(result.id, recipient, "thanks".to_owned(), false)]);
+    Ok(())
+}
+
 fn instant() -> DateTime<Utc> {
     DateTime::<Utc>::from_timestamp(1_700_000_000, 0).expect("fixed instant")
 }
