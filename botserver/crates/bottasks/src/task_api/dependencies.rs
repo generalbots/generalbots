@@ -110,10 +110,13 @@ pub async fn handle_replace_dependencies(
             return Err(WriteError::NotFound);
         }
 
-        task_dsl::tasks
+        let updated = task_dsl::tasks
             .filter(task_dsl::id.eq(task_id).and(task_dsl::branch_id.eq(branch_id)))
             .first::<Task>(conn)
-            .map_err(|error| WriteError::Database(format!("read back error: {error}")))
+            .map_err(|error| WriteError::Database(format!("read back error: {error}")))?;
+        crate::deadline_store::reconcile_task_reminders(conn, &updated)
+            .map_err(WriteError::Database)?;
+        Ok(updated)
     });
 
     match result {

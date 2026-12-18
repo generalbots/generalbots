@@ -607,6 +607,8 @@ pub(crate) fn reconcile_task_reminders_at(
                    OR task_reminder_jobs.scheduled_for <> EXCLUDED.scheduled_for \
                  THEN 0 ELSE task_reminder_jobs.attempts END, \
                max_attempts = EXCLUDED.max_attempts, last_error = NULL, \
+               created_at = CASE WHEN task_reminder_jobs.status = 'suppressed' \
+                 THEN EXCLUDED.created_at ELSE task_reminder_jobs.created_at END, \
                delivered_at = NULL, updated_at = EXCLUDED.updated_at, \
                claimed_by = NULL, claimed_at = NULL, lease_expires_at = NULL \
              WHERE (task_reminder_jobs.status = 'suppressed' \

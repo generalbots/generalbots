@@ -75,7 +75,11 @@ impl TimelineWorld {
             self.suppress(&job, "blocked_dependency", now);
             return;
         }
-        if job.stage != "escalation" && self.latest_response_after(task.id, job.created_at) {
+        if job.stage != "escalation"
+            && task.response_at.is_some_and(|at| {
+                at > job.created_at || (job.stage != "followup" && at == job.created_at)
+            })
+        {
             self.suppress(&job, "replied", now);
             return;
         }

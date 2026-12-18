@@ -68,6 +68,14 @@ fn replies_stop_prompts_until_agreed_eta_and_reopen_resumes() {
     assert_contains(&handlers, "VALUES ($1, $2, $3, $4, $5, 'followup'", "follow-up scheduled at proposed ETA");
     let store = repo_file("botserver/crates/bottasks/src/deadline_store.rs");
     assert_contains(&store, "pub(crate) fn acknowledge_pending_jobs", "distinct acknowledged state");
+    let transaction = handlers.split("let tx = conn.transaction::<ResponseTxOutcome").nth(1)
+        .and_then(|body| body.split("Ok(ResponseTxOutcome::Inserted").next())
+        .unwrap_or_default();
+    for needle in ["'followup'", ".bind::<Timestamptz, _>(row.created_at)", ".execute(conn)?", "if scheduled != 1"] {
+        assert_contains(transaction, needle, "ETA followup must commit with the reply");
+    }
+    let dependencies = repo_file("botserver/crates/bottasks/src/task_api/dependencies.rs");
+    assert_contains(&dependencies, "reconcile_task_reminders(conn, &updated)", "dependency changes reconcile before commit");
     assert_contains(&store, "OR (status IN ('suppressed','acknowledged')", "terminal transitions normalize acknowledged jobs");
     assert_contains(&store, "'blocked_dependency'", "dependency blocker normalization is auditable");
     assert_contains(&store, "'task_cancelled'", "cancellation suppresses future follow-up");
@@ -99,6 +107,11 @@ fn deadline_read_model_shows_commitment_replies_blockers_next_check_and_exceptio
         "a historical blocker response must not re-add a cleared dependency"
     );
 
+    assert_contains(
+        &store,
+        "THEN EXCLUDED.created_at ELSE task_reminder_jobs.created_at END",
+        "a revived reminder must ignore replies from before dependency clearance",
+    );
     let timeline_data = repo_file("botui/ui/suite/tasks/tasks-step-timeline-data.js");
     for needle in [
         "function interpolate(text, params)",

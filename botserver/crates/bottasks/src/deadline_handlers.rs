@@ -380,7 +380,7 @@ struct ResponseRow {
 }
 
 enum ResponseTxOutcome {
-    Inserted(ResponseRow),
+    Inserted(ResponseRow, Option<Box<ReminderPolicy>>),
     Duplicate(ResponseRow),
 }
 
@@ -620,32 +620,13 @@ pub async fn handle_task_response(
                 // Any valid reply acknowledges pending reminders immediately.
                 acknowledge_pending_jobs(conn, branch_id, task.id, "replied", Some(caller))
                     .map_err(TxError::Message)?;
-                Ok(ResponseTxOutcome::Inserted(row))
-            }
-            None => {
-                let existing = load_response(conn, task.id, &request_id)
-                    .map_err(TxError::Message)?
-                    .ok_or_else(|| TxError::Message("Response was not persisted".to_string()))?;
-                Ok(ResponseTxOutcome::Duplicate(existing))
-            }
-        }
-    });
-    let row = match tx {
-        Ok(ResponseTxOutcome::Inserted(row)) => row,
-        Ok(ResponseTxOutcome::Duplicate(existing)) => {
-            return Json(json!({"response": response_json(&existing), "duplicate": true, "task": task})).into_response();
-        }
-        Err(error) => return internal_error_response(error.into_message()),
-    };
-    let existing_policy = match load_policy_for_task(&mut conn, &task) {
-        Ok(policy) => policy,
-        Err(error) => return internal_error_response(error),
-    };
-    match kind.as_str() {
-        "eta" => {
-            if let Some(policy) = existing_policy.as_ref() {
-                if let Some(eta) = row.proposed_eta {
-                    let _ = diesel::sql_query(
+                let policy = load_policy_for_task(conn, &task).map_err(TxError::Message)?;
+                // Commit the followup with the reply. An idempotent retry returns
+                // the existing response without re-running scheduling.
+                if let ("eta", Some(policy), Some(eta)) =
+                    (kind.as_str(), policy.as_ref(), row.proposed_eta)
+                {
+                    let scheduled = diesel::sql_query(
                         "INSERT INTO task_reminder_jobs \
                          (branch_id, task_id, policy_id, recipient_id, due_revision, stage, \
                           scheduled_for, status, attempts, max_attempts, next_attempt_at, created_at, updated_at) \
@@ -665,10 +646,32 @@ pub async fn handle_task_response(
                     .bind::<diesel::sql_types::Int4, _>(task.due_revision)
                     .bind::<Timestamptz, _>(eta)
                     .bind::<diesel::sql_types::Int4, _>(policy.max_attempts)
-                    .bind::<Timestamptz, _>(Utc::now())
-                    .execute(&mut conn)
-                    .ok();
+                    .bind::<Timestamptz, _>(row.created_at)
+                    .execute(conn)?;
+                    if scheduled != 1 {
+                        return Err(TxError::Message("ETA followup was not scheduled".to_string()));
+                    }
                 }
+                Ok(ResponseTxOutcome::Inserted(row, policy.map(Box::new)))
+            }
+            None => {
+                let existing = load_response(conn, task.id, &request_id)
+                    .map_err(TxError::Message)?
+                    .ok_or_else(|| TxError::Message("Response was not persisted".to_string()))?;
+                Ok(ResponseTxOutcome::Duplicate(existing))
+            }
+        }
+    });
+    let (row, existing_policy) = match tx {
+        Ok(ResponseTxOutcome::Inserted(row, policy)) => (row, policy),
+        Ok(ResponseTxOutcome::Duplicate(existing)) => {
+            return Json(json!({"response": response_json(&existing), "duplicate": true, "task": task})).into_response();
+        }
+        Err(error) => return internal_error_response(error.into_message()),
+    };
+    match kind.as_str() {
+        "eta" => {
+            if let Some(policy) = existing_policy.as_ref() {
                 let lead = policy.escalation_lead_id.filter(|lead| *lead != caller);
                 match lead {
                     Some(lead) if assignee::resolve_assignee(&mut conn, branch_id, lead).is_ok() => {

@@ -276,6 +276,7 @@ fn run_locale_timeline(locale_code: &str) {
     let revived = world.job(task_id, "advance").expect("revived advance");
     assert_eq!(revived.status, "queued");
     assert_eq!(revived.recipient_id, owner_b);
+    assert_eq!(revived.created_at, cleared_at);
 
     let before_failure = sink.notices.len();
     let response_before_failure = world.task(task_id).response_at;

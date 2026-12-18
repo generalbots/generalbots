@@ -345,7 +345,9 @@ impl TimelineWorld {
                     stored.last_error = None;
                     stored.delivered_at = None;
                     stored.updated_at = now;
-                    stored.created_at = now;
+                    if revive {
+                        stored.created_at = now;
+                    }
                     stored.claimed_by = None;
                     stored.claimed_at = None;
                     stored.lease_expires_at = None;
