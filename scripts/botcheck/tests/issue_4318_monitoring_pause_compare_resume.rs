@@ -197,9 +197,7 @@ impl Dashboard {
 
     fn select_metric(&mut self, id: &'static str) {
         self.selected_metric = Some(id);
-        if let Some(snapshot) = &self.displayed {
-            self.detail_value = snapshot.metric(id).map(Self::format_metric);
-        }
+        self.refresh_selected_detail();
     }
 
     fn sync_compare_controls(&mut self) {
@@ -349,6 +347,7 @@ fn monitoring_paused_selection_pending_compare_and_resume_model() {
     dashboard.offer_snapshot(sample_cpu("10:00:00", 42.0));
     dashboard.select_metric("cpu");
     assert_eq!(dashboard.apply_count, 1);
+    assert_eq!(dashboard.detail_refreshes, 1, "selection renders the initial detail");
     assert_eq!(dashboard.detail_value.as_deref(), Some("42.0%"));
     assert!(!dashboard.compare_open_visible);
 

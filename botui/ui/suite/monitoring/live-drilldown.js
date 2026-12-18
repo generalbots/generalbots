@@ -366,7 +366,7 @@
                     if (typeof disposeOwner === "function") disposeOwner();
                 }
             },
-            pagehide: function () { dispose(); }
+            pagehide: disposeOwner
         };
         state.listeners = listeners;
         root.addEventListener("click", listeners.rootClick);

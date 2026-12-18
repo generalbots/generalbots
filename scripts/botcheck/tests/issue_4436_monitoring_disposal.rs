@@ -61,6 +61,8 @@ fn detached_views_cannot_restart_from_visibility_or_close_events() {
     contains(&telemetry, "if (state.windowId && id === state.windowId) { dispose(); return; }", "window close ownership");
     contains(&drilldown, "if (state.windowId && id === state.windowId)", "drilldown window close ownership");
     contains(&drilldown, "function bind(state, disposeOwner)", "drilldown close handler receives its owner disposer");
+    contains(&drilldown, "pagehide: disposeOwner", "pagehide releases the same owner as window close");
+    contains(&drilldown, "removeEventListener(\"pagehide\", listeners.pagehide)", "detach releases pagehide listener");
     contains(&drilldown, "if (typeof disposeOwner === \"function\") disposeOwner();", "drilldown close invokes the owner disposer");
     assert!(!drilldown.contains("{ dispose(); return; }"), "close handler must not call an out-of-scope disposer");
     contains(&drilldown, "if (state.disposed || !state.attached) return;", "drilldown event guard");
