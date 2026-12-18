@@ -216,6 +216,7 @@ fn failed_launch_cleanup_preserves_workspace_and_unrelated_services_and_allows_r
     let deploy = read_repo("botserver/crates/botvibe/src/vm_incus/run_deploy.rs");
     let rollback = read_repo("botserver/crates/botvibe/src/vm_incus/run_rollback.rs");
     let preview = read_repo("botserver/crates/botvibe/src/projects_api/workspace_preview.rs");
+    let ops_preview = read_repo("botserver/crates/botvibe/src/ops_api.rs");
     let run_tier = read_repo("botserver/crates/botvibe/src/projects_api/workspace_run_tier.rs");
     let shared_ui = read_repo("botui/ui/suite/vibe/vibe-shell/toolbar/01_shared.js");
     let status_ui = read_repo("botui/ui/suite/vibe/vibe-shell/toolbar/04_status.js");
@@ -255,6 +256,9 @@ fn failed_launch_cleanup_preserves_workspace_and_unrelated_services_and_allows_r
     contains(&run_tier, "\"phase\": phase,", "Run failure carries phase");
     contains(&run_tier, "\"error\": safe,", "Run failure carries sanitized reason");
     contains(&preview, "StatusCode::BAD_GATEWAY", "Browser preview fails when service is unreachable");
+    contains(&ops_preview, "Ok(report) if !report.ok", "ops preview rejects an unsuccessful VM probe");
+    contains(&ops_preview, "StatusCode::BAD_GATEWAY", "ops preview exposes probe failure to callers");
+    contains(&ops_preview, "\"success\": false", "ops preview never reports a failed probe as success");
     contains(&shared_ui, "function runFailureText(projectName, error)", "shared Vibe run failure text");
     contains(&shared_ui, "error && error.phase", "Vibe failure text uses the failure phase");
     contains(&status_ui, "error.phase = (data && data.phase) || \"provision\";", "Browser/Vibe share backend phase");
