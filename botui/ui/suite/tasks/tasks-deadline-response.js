@@ -17,13 +17,23 @@
     blockerTasksLoadedFor: null,
   };
 
-  function T(key, fallback, params) {
-    if (typeof window.gbT === "function") return window.gbT(key, fallback, params || {});
-    var text = fallback == null ? key : fallback;
-    Object.keys(params || {}).forEach(function (name) {
-      text = text.split("{" + name + "}").join(String(params[name]));
+  function interpolate(text, params) {
+    var values = params && typeof params === "object" ? params : {};
+    return String(text).replace(/\{\s*\$?\s*([^{}\s]+)\s*\}/g, function (token, name) {
+      return Object.prototype.hasOwnProperty.call(values, name) ? String(values[name]) : token;
     });
-    return text;
+  }
+
+  function T(key, fallback, params) {
+    var text = String(fallback == null ? key : fallback);
+    if (typeof window.gbT === "function") {
+      try { text = window.gbT(key, text, params || {}); } catch (_error) { /* use fallback */ }
+    }
+    // gbT is provided by the shell, but the Tasks panel can also be rendered
+    // during shell startup or with a legacy translator. Interpolate the
+    // returned value so Fluent-style `{ $name }` placeholders never reach the
+    // user as literal text.
+    return interpolate(text, params);
   }
 
   function byId(id) {

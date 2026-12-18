@@ -879,22 +879,12 @@ pub(crate) fn deadline_detail(
         .map(|row| row.id),
         None => None,
     };
-    let mut dependency_ids: Vec<Uuid> = task
-        .dependencies
-        .clone()
-        .unwrap_or_default()
-        .into_iter()
-        .flatten()
-        .collect();
-    if let Some(latest_blocker) = responses
-        .iter()
-        .find(|row| row.kind == "blocker")
-        .and_then(|row| row.blocker_task_id)
-    {
-        if !dependency_ids.contains(&latest_blocker) {
-            dependency_ids.push(latest_blocker);
-        }
-    }
+    // `tasks.dependencies` is the canonical, replaceable dependency set. A
+    // blocker response is an audit record and must not re-add an edge after a
+    // user clears it through PUT /blocked-by. Keeping the read model derived
+    // from the task row also makes the response, scheduler and dependency
+    // editor agree about whether follow-up is currently blocked.
+    let dependency_ids = dependency_ids_for_deadline(task.dependencies.as_deref());
     let mut blockers = Vec::new();
     for dependency_id in dependency_ids {
         let row = diesel::sql_query(
@@ -1182,6 +1172,38 @@ pub(crate) fn blocked_by_incomplete_dependency(
         }
     }
     Ok(None)
+}
+
+/// Return the currently configured prerequisite IDs for the deadline read
+/// model. Responses are intentionally not an input: they describe how an
+/// edge was reported, while the task's dependency column describes whether it
+/// still exists after a replacement/clear operation.
+pub(crate) fn dependency_ids_for_deadline(
+    dependencies: Option<&[Option<Uuid>]>,
+) -> Vec<Uuid> {
+    dependencies
+        .unwrap_or_default()
+        .iter()
+        .flatten()
+        .copied()
+        .collect()
+}
+
+#[cfg(test)]
+mod dependency_tests {
+    use super::dependency_ids_for_deadline;
+    use uuid::Uuid;
+
+    #[test]
+    fn cleared_dependencies_do_not_reappear_from_a_prior_blocker_response() {
+        let blocker = Uuid::new_v4();
+        let configured = Some(vec![Some(blocker)]);
+        assert_eq!(dependency_ids_for_deadline(configured.as_deref()), vec![blocker]);
+
+        let cleared: Option<Vec<Option<Uuid>>> = Some(Vec::new());
+        assert!(dependency_ids_for_deadline(cleared.as_deref()).is_empty());
+        assert!(dependency_ids_for_deadline(None).is_empty());
+    }
 }
 
 /// Whether a task has a closed/open state that must never be mutated by a

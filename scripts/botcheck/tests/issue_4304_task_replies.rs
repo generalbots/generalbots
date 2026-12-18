@@ -90,8 +90,30 @@ fn deadline_read_model_shows_commitment_replies_blockers_next_check_and_exceptio
         "\"decided_at\": row.decided_at",
         "ends_with(\"_exception\")",
         "AND status IN ('queued','claimed','provider_accepted')",
+        "dependency_ids_for_deadline(task.dependencies.as_deref())",
     ] {
         assert_contains(&store, needle, "deadline read model");
+    }
+    assert!(
+        !store.contains("if let Some(latest_blocker) = responses"),
+        "a historical blocker response must not re-add a cleared dependency"
+    );
+
+    let timeline_data = repo_file("botui/ui/suite/tasks/tasks-step-timeline-data.js");
+    for needle in [
+        "function interpolate(text, params)",
+        r#"\{\s*\$?\s*([^{}\s]+)\s*\}"#,
+        "return interpolate(text, params);",
+    ] {
+        assert_contains(&timeline_data, needle, "timeline placeholder interpolation");
+    }
+    let response_ui = repo_file("botui/ui/suite/tasks/tasks-deadline-response.js");
+    for needle in [
+        "function interpolate(text, params)",
+        "return interpolate(text, params);",
+        "Fluent-style `{ $name }` placeholders",
+    ] {
+        assert_contains(&response_ui, needle, "deadline response placeholder interpolation");
     }
 }
 
