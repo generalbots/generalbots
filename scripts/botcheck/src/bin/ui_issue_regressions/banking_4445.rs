@@ -4,6 +4,26 @@
 use super::read;
 
 #[test]
+fn banking_keyboard_height_keeps_refresh_and_range_reachable() {
+    let html = read("botui/ui/suite/banking/banking.html");
+    let css = read("botui/ui/suite/banking/banking.css");
+    let compact = css.split_once("@container banking (max-width: 768px)")
+        .map(|(_, rules)| rules).unwrap_or_default();
+    assert!(compact.contains(".banking-search{flex:1 1 100%;min-width:0;width:100%}"));
+    assert!(compact.contains(".banking-header-right .btn-primary{flex:0 0 auto;min-height:44px}"));
+    let short = css.split_once("@media (max-height: 520px)")
+        .and_then(|(_, rules)| rules.split_once(".banking-header{"))
+        .and_then(|(_, rules)| rules.split_once('}'))
+        .map(|(header, _)| header).unwrap_or_default();
+    assert!(short.contains("max-height:46%") && short.contains("overflow-y:auto"),
+        "a software keyboard must leave the wrapped controls reachable");
+    let order = html.find("id=\"bankingSearch\"").zip(html.find("id=\"bankingDateRange\""))
+        .zip(html.find("BankingApp.refresh()"));
+    assert!(matches!(order, Some(((search, range), refresh)) if search < range && range < refresh),
+        "tab order must follow search, date range, refresh");
+}
+
+#[test]
 fn banking_mobile_header_controls_shrink_wrap_and_localize() {
     let html = read("botui/ui/suite/banking/banking.html");
     let css = read("botui/ui/suite/banking/banking.css");
