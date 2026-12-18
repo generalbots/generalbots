@@ -618,12 +618,22 @@ fn latest_response_after(
     task_id: Uuid,
     after: DateTime<Utc>,
 ) -> Result<bool, String> {
+    response_since(conn, task_id, after, false)
+}
+
+fn response_since(
+    conn: &mut PgConnection,
+    task_id: Uuid,
+    after: DateTime<Utc>,
+    include_boundary: bool,
+) -> Result<bool, String> {
     let row = diesel::sql_query(
         "SELECT EXISTS (SELECT 1 FROM task_deadline_responses \
-         WHERE task_id = $1 AND created_at > $2) AS found",
+         WHERE task_id = $1 AND (created_at > $2 OR ($3 AND created_at = $2))) AS found",
     )
     .bind::<SqlUuid, _>(task_id)
     .bind::<Timestamptz, _>(after)
+    .bind::<diesel::sql_types::Bool, _>(include_boundary)
     .get_result::<BoolRow>(conn)
     .map_err(|error| format!("Response query error: {error}"))?;
     Ok(row.found)
@@ -992,7 +1002,10 @@ fn dispatch_job(
         let _ = send_exception_notice(conn, job, &task, &policy, "blocked_dependency", now);
         return suppress_job(conn, job, "blocked_dependency", now);
     }
-    if job.stage != "escalation" && latest_response_after(conn, task.id, job.created_at)? {
+    // A followup can share a timestamp with the ETA that scheduled it.
+    if job.stage != "escalation"
+        && response_since(conn, task.id, job.created_at, job.stage != "followup")?
+    {
         return suppress_job(conn, job, "replied", now);
     }
 

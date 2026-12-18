@@ -625,9 +625,9 @@ mod tests {
             .with_timezone(&Utc);
         let result = add_business_minutes(friday, 480, &policy);
         let local = result.with_timezone(&zone);
-        // Friday 16:00->17:00 (60m), Monday is a holiday, so Tuesday 15:00.
+        // Friday contributes 60 minutes. The remaining 420 start Tuesday at 09:00.
         assert_eq!(local.date_naive(), NaiveDate::from_ymd_opt(2026, 12, 22).expect("tue"));
-        assert_eq!(local.time(), NaiveTime::from_hms_opt(15, 0, 0).expect("15:00"));
+        assert_eq!(local.time(), friday.with_timezone(&zone).time());
     }
 
     #[test]

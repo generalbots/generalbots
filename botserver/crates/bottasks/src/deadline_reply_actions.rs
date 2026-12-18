@@ -9,6 +9,7 @@ use crate::deadline_store::ReminderJobRow;
 use crate::deadline_reply_timeline_fixture::{
     CapturedNotificationSink, SimBlocker, SimReply, TimelineWorld,
 };
+use crate::task_api::deadline_rules::is_terminal_status;
 
 impl TimelineWorld {
     pub(crate) fn schedule_followup(&mut self, task_id: Uuid, owner: Uuid, eta: DateTime<Utc>, now: DateTime<Utc>) {

@@ -78,7 +78,10 @@ impl FakeWorld {
         if job.stage != "escalation"
             && task
                 .response_at
-                .is_some_and(|responded| responded > job.created_at)
+                .is_some_and(|responded| {
+                    responded > job.created_at
+                        || (job.stage != "followup" && responded == job.created_at)
+                })
         {
             self.suppress(&job, "replied", now);
             return;
