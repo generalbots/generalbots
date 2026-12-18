@@ -112,7 +112,9 @@
         panel.setAttribute("hx-get", url);
         panel.setAttribute("aria-busy", "true");
         var result;
-        try { result = window.htmx.ajax("GET", url, { target: panel, swap: "innerHTML" }); }
+        // HTMX queues requests by source. Using the default body here drops
+        // intermediate panels and mixes the queues of independent windows.
+        try { result = window.htmx.ajax("GET", url, { source: panel, target: panel, swap: "innerHTML" }); }
         catch (error) { logError(error, "analytics-ops.request"); removeRequest(ctrl, req); return; }
         if (result && typeof result.then === "function") {             var clearUnbound = function (error) {                 if (error) logError(error, "analytics-ops.request");
                 if (!req.xhr && !req.settled) removeRequest(ctrl, req);

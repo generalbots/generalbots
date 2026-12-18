@@ -10,6 +10,8 @@
 
 ## Overview
 
+In Operations, choose a time window and use Refresh to update the visible panels. Each open dashboard has its own time window. Switching away from Operations stops its automatic updates.
+
 Analytics is the data visualization and reporting app in General Bots Suite. Track key metrics, build custom dashboards, generate reports, and get AI-powered insights about your business. Analytics turns your data into actionable information.
 
 ---

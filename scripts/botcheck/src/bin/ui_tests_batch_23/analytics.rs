@@ -140,6 +140,7 @@ fn analytics_operations_refresh_is_scoped_and_disposable() {
     let ops = suite("analytics/analytics-ops.js");
     contains(&ops, "var ROOT_SELECTOR = \"[data-gb-app=analytics]\"", "Operations mounts per Analytics root");
     contains(&ops, "function panelBelongs(ctrl, panel)", "panel requests stay inside their originating root");
+    contains(&ops, "source: panel, target: panel", "each Operations panel owns its HTMX queue and swap target");
     contains(&ops, "function responseMatches(ctrl, req)", "delayed responses use a request guard");
     contains(&ops, "req.generation !== ctrl.generation", "range changes invalidate older responses");
     contains(&ops, "latestForPanel(ctrl, req.panel) !== req", "only the latest panel response may swap");
