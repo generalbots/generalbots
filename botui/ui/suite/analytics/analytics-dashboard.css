@@ -275,8 +275,35 @@
     .analytics-container .charts-grid {
         grid-template-columns: minmax(0, 1fr);
     }
+    .analytics-container .analytics-layout {
+        overflow-y: auto;
+        overflow-x: hidden;
+    }
     .analytics-container :is(.metrics-sidebar, .activity-sidebar) {
-        display: none;
+        display: flex;
+        min-inline-size: 0;
+        overflow: visible;
+    }
+    .analytics-container .metrics-sidebar {
+        border-right: 0;
+        border-bottom: 1px solid var(--border-color);
+    }
+    .analytics-container .activity-sidebar {
+        border-left: 0;
+        border-top: 1px solid var(--border-color);
+    }
+    .analytics-container .analytics-main {
+        min-inline-size: 0;
+        overflow: visible;
+    }
+    .analytics-container :is(.activity-feed, .top-queries) {
+        max-block-size: 20rem;
+        overflow-y: auto;
+    }
+    .analytics-container .metric-label {
+        white-space: normal;
+        overflow: visible;
+        text-overflow: clip;
     }
 }
 

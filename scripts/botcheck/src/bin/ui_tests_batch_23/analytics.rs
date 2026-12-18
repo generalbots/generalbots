@@ -257,3 +257,17 @@ fn analytics_keyboard_tabs_reimplemented() {
         "selecting Documents through the keyboard runs the docs controller load"
     );
 }
+
+#[test]
+fn analytics_narrow_layout_keeps_all_product_regions_reachable() {
+    let css = suite("analytics/analytics-dashboard.css");
+    let narrow = extract_between(&css, "@container (max-width: 900px)", "}\n\n[data-period-panel]")
+        .unwrap_or_default();
+    contains(&narrow, "overflow-y: auto", "narrow analytics layout scrolls vertically");
+    contains(&narrow, "display: flex", "narrow metrics and activity regions remain rendered");
+    contains(&narrow, ".metrics-sidebar", "narrow layout keeps metrics sidebar");
+    contains(&narrow, ".activity-sidebar", "narrow layout keeps activity sidebar");
+    contains(&narrow, "white-space: normal", "long localized metric labels wrap");
+    contains(&narrow, ".activity-feed", "recent activity remains reachable");
+    contains(&narrow, ".top-queries", "top queries remains reachable");
+}
