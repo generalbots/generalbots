@@ -13,12 +13,6 @@ use std::path::{Path, PathBuf};
 const LOCALES: [&str; 10] = [
     "pt-BR", "en", "es", "fr", "de", "it", "ru", "ja", "ko", "zh-CN",
 ];
-const PAGES: [&str; 4] = [
-    "security/pages/security/index.html",
-    "security/pages/security/advisory.html",
-    "security/pages/security/status.html",
-    "security/pages/security/hall-of-fame.html",
-];
 const PAGE_HEADINGS: [(&str, &str, &str, &str); 4] = [
     (
         "security/pages/security/index.html",
@@ -244,7 +238,8 @@ fn loader_resolves_effective_language_before_applying_document_metadata() {
         "effective = chain[i];",
         "apply(merged, effective);",
         "function hasCatalog(catalog)",
-        "Object.prototype.toString.call(catalog) === \"[object Object]\"",
+        "if (!catalog || Object.prototype.toString.call(catalog) !== \"[object Object]\")",
+        "return typeof catalog[key] === \"string\"",
         "keys.every(function (key)",
         "root.lang = locale;",
         "root.setAttribute(\"data-locale\", locale);",
@@ -311,9 +306,7 @@ fn read_only_ci_runs_both_validators_when_security_surfaces_change() {
         for validator in ["check-security-pages", "check-security-status-pages"] {
             assert!(
                 lines.iter().any(|line| {
-                    line.contains("--bin")
-                        && line.contains(validator)
-                        && line.trim_end().ends_with("--self-test")
+                    line.trim_end().ends_with(&format!("--bin {validator} -- --self-test"))
                 }),
                 "{workflow_path}: workflow must run {validator} --self-test"
             );
