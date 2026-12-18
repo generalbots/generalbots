@@ -14,8 +14,9 @@ use super::followup_rules::{
     DIRECTION_PREFIX, EXPECTED_PREFIX, FOLLOWUP_TAG,
 };
 use super::*;
+use axum::http::HeaderMap;
 use chrono::{DateTime, NaiveDate};
-use diesel::sql_types::{Array, Nullable, Text, Timestamptz, Uuid as SqlUuid};
+use diesel::sql_types::{Array, Bool, Date, Nullable, Text, Timestamptz, Uuid as SqlUuid};
 use serde::Deserialize;
 use serde_json::{json, Value};
 
@@ -96,6 +97,7 @@ fn resolve_assignee(
 pub async fn assign_followup(
     State(state): State<(Arc<DbPool>, GetBotContextFn)>,
     user: AuthenticatedUser,
+    headers: HeaderMap,
     Path(key_result_id): Path<Uuid>,
     Json(body): Json<AssignFollowupRequest>,
 ) -> Result<Json<Value>, GoalsError> {
@@ -125,6 +127,7 @@ pub async fn assign_followup(
         let mut conn = pool
             .get()
             .map_err(|error| GoalsError::Database(error.to_string()))?;
+        let task_branch_id = task_branch_for_request(&mut conn, &headers, branch_id);
         let (context, actor) = visible_context(
             &mut conn,
             org_id,
@@ -163,7 +166,7 @@ pub async fn assign_followup(
             body.expected_change.as_deref(),
         );
         let key_source = resolve_idempotency_key(body.idempotency_key.as_deref(), key_fallback);
-        let task_id = followup_task_id(org_id, branch_id, key_result_id, &key_source);
+        let task_id = followup_task_id(org_id, task_branch_id, key_result_id, &key_source);
         let bot_id = super::alerts_store::bot_for_branch_ids(&mut conn, branch_id);
         let title = format!("Recovery: {action} — {}", context.key_result_title)
             .chars()
@@ -178,7 +181,7 @@ pub async fn assign_followup(
             "SELECT id FROM tasks WHERE id = $1 AND branch_id = $2",
         )
             .bind::<SqlUuid, _>(task_id)
-            .bind::<SqlUuid, _>(branch_id)
+            .bind::<SqlUuid, _>(task_branch_id)
             .get_result::<UuidRow>(&mut conn)
             .optional()
             .map_err(|error| GoalsError::Database(error.to_string()))?;
@@ -229,9 +232,11 @@ pub async fn assign_followup(
             key_result_id
         );
         let due_at = body.due_date.and_then(|date| {
-            date.and_hms_opt(0, 0, 0)
+            date.and_hms_opt(23, 59, 59)
                 .map(|naive| DateTime::<Utc>::from_naive_utc_and_offset(naive, Utc))
         });
+        let due_all_day = body.due_date.is_some();
+        let due_timezone = body.due_date.map(|_| "UTC".to_string());
         let tags: Vec<Option<String>> = vec![
             Some("goals".to_string()),
             Some(FOLLOWUP_TAG.to_string()),
@@ -252,11 +257,12 @@ pub async fn assign_followup(
             let inserted = diesel::sql_query(
                 "INSERT INTO tasks \
                     (id, title, description, status, priority, assignee_id, reporter_id, \
-                     due_date, tags, created_at, updated_at, branch_id, stage) \
+                     due_date, due_all_day, due_timezone, due_date_only, original_due_date, \
+                     tags, created_at, updated_at, branch_id, stage) \
                  VALUES ($1, $2, $3, 'todo', 'high', \
                          (SELECT id FROM users WHERE id = $4), \
                          (SELECT id FROM users WHERE id = $5), \
-                         $6, $7, NOW(), NOW(), $8, 'plan') \
+                         $6, $7, $8, $9, $10, $11, NOW(), NOW(), $12, 'plan') \
                  ON CONFLICT (id) DO NOTHING",
             )
             .bind::<SqlUuid, _>(task_id)
@@ -265,8 +271,12 @@ pub async fn assign_followup(
             .bind::<SqlUuid, _>(body.assignee_id)
             .bind::<SqlUuid, _>(viewer_id)
             .bind::<Nullable<Timestamptz>, _>(due_at)
+            .bind::<Bool, _>(due_all_day)
+            .bind::<Nullable<Text>, _>(due_timezone)
+            .bind::<Nullable<Date>, _>(body.due_date)
+            .bind::<Nullable<Timestamptz>, _>(due_at)
             .bind::<Array<Nullable<Text>>, _>(tags)
-            .bind::<SqlUuid, _>(branch_id)
+            .bind::<SqlUuid, _>(task_branch_id)
             .execute(conn)
             .map_err(|error| GoalsError::Database(error.to_string()))?;
             if inserted == 0 {
@@ -343,6 +353,7 @@ pub async fn assign_followup(
 pub async fn reassign_followup(
     State(state): State<(Arc<DbPool>, GetBotContextFn)>,
     user: AuthenticatedUser,
+    headers: HeaderMap,
     Path(task_id): Path<Uuid>,
     Json(body): Json<ReassignFollowupRequest>,
 ) -> Result<Json<Value>, GoalsError> {
@@ -355,16 +366,18 @@ pub async fn reassign_followup(
         let mut conn = pool
             .get()
             .map_err(|error| GoalsError::Database(error.to_string()))?;
+        let task_branch_id = task_branch_for_request(&mut conn, &headers, branch_id);
         let row = diesel::sql_query(
             "SELECT t.id, t.title, t.status, t.priority, t.assignee_id, \
                     COALESCE(NULLIF(au.username, ''), au.email) AS assignee_name, \
-                    t.due_date, t.created_at, t.completed_at, \
+                    t.due_date, t.due_date_only, t.created_at, t.completed_at, \
                     COALESCE(array_to_json(t.tags), '[]'::json)::text AS tags_json \
                FROM tasks t LEFT JOIN users au ON au.id = t.assignee_id \
-              WHERE t.id = $1 AND t.branch_id = $2",
+              WHERE t.id = $1 AND t.branch_id IN ($2, $3)",
         )
         .bind::<SqlUuid, _>(task_id)
         .bind::<SqlUuid, _>(branch_id)
+        .bind::<SqlUuid, _>(task_branch_id)
         .get_result::<TaskRow>(&mut conn)
         .optional()
         .map_err(|error| GoalsError::Database(error.to_string()))?
@@ -409,12 +422,13 @@ pub async fn reassign_followup(
         conn.transaction::<(), GoalsError, _>(|conn| {
             let updated = diesel::sql_query(
                 "UPDATE tasks SET assignee_id = $2, updated_at = NOW() \
-                  WHERE id = $1 AND branch_id = $3 \
+                  WHERE id = $1 AND branch_id IN ($3, $4) \
                     AND status NOT IN ('done', 'completed', 'cancelled')",
             )
             .bind::<SqlUuid, _>(task_id)
             .bind::<SqlUuid, _>(body.assignee_id)
             .bind::<SqlUuid, _>(branch_id)
+            .bind::<SqlUuid, _>(task_branch_id)
             .execute(conn)
             .map_err(|error| GoalsError::Database(error.to_string()))?;
             if updated == 0 {

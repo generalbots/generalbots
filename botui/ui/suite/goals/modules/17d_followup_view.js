@@ -78,7 +78,8 @@
         '" data-task-id="' + escapeHtml(task.id || "") + '">' + escapeHtml(task.title || "") + "</a> " +
         '<span class="outcome-chip">' + escapeHtml(task.status || "") + "</span> " +
         '<span class="goals-briefing-meta">' + escapeHtml(task.assignee_name || tr("goals-unassigned", "Unassigned")) +
-        (task.due_date ? " · " + escapeHtml(when(task.due_date)) : "") + "</span> " +
+        ((task.due_date_only || task.due_date)
+          ? " · " + escapeHtml(when(task.due_date_only || task.due_date)) : "") + "</span> " +
         flags.map((flag) => '<span class="review-chip" data-followup-flag="' + escapeHtml(flag) + '">' +
           escapeHtml(flag) + "</span>").join(" ") +
         (verification ? '<p class="goals-followup-verification" data-verification-status="' +

@@ -149,6 +149,7 @@ fn malformed_followup_tags_are_unverifiable() {
         assignee_id: None,
         assignee_name: None,
         due_date: None,
+        due_date_only: None,
         created_at: None,
         completed_at: Some(at(10, 10)),
         tags_json: "[]".to_string(),

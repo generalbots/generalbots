@@ -12,6 +12,7 @@ use super::followup_rules::{
     EXPECTED_PREFIX, RETURN_PREFIX,
 };
 use super::*;
+use axum::http::HeaderMap;
 use chrono::{DateTime, NaiveDate};
 use diesel::sql_types::{Bool, Date, Double, Nullable, Text, Timestamptz, Uuid as SqlUuid};
 use serde_json::{json, Value};
@@ -92,6 +93,8 @@ pub(super) struct TaskRow {
     pub(super) assignee_name: Option<String>,
     #[diesel(sql_type = Nullable<Timestamptz>)]
     pub(super) due_date: Option<DateTime<Utc>>,
+    #[diesel(sql_type = Nullable<Date>)]
+    pub(super) due_date_only: Option<NaiveDate>,
     #[diesel(sql_type = Nullable<Timestamptz>)]
     pub(super) created_at: Option<DateTime<Utc>>,
     #[diesel(sql_type = Nullable<Timestamptz>)]
@@ -199,21 +202,37 @@ pub(super) fn load_readings(
     .map_err(|error| GoalsError::Database(error.to_string()))
 }
 
+/// Resolves the task workspace the same way Tasks does, so a follow-up created
+/// from Goals lands in the branch the caller's Tasks API/UI can see. Falls back
+/// to the Goals tenant branch when a request has no verifiable branch.
+pub(super) fn task_branch_for_request(
+    conn: &mut PgConnection,
+    headers: &HeaderMap,
+    goals_branch_id: Uuid,
+) -> Uuid {
+    botsecurity_core::tenant::branch_from_claims(headers)
+        .or_else(|| botsecurity_core::scope::branch_from_jwt(headers, conn))
+        .filter(|branch| !branch.is_nil())
+        .unwrap_or(goals_branch_id)
+}
+
 pub(super) fn load_tasks(
     conn: &mut PgConnection,
-    branch_id: Uuid,
+    task_branch_id: Uuid,
+    goals_branch_id: Uuid,
     key_result_id: Uuid,
 ) -> Result<Vec<TaskRow>, GoalsError> {
     diesel::sql_query(
         "SELECT t.id, t.title, t.status, t.priority, t.assignee_id, \
                 COALESCE(NULLIF(au.username, ''), au.email) AS assignee_name, \
-                t.due_date, t.created_at, t.completed_at, \
+                t.due_date, t.due_date_only, t.created_at, t.completed_at, \
                 COALESCE(array_to_json(t.tags), '[]'::json)::text AS tags_json \
            FROM tasks t LEFT JOIN users au ON au.id = t.assignee_id \
-          WHERE t.branch_id = $1 AND t.tags @> ARRAY['key-result:' || $2::text] \
+          WHERE t.branch_id IN ($1, $2) AND t.tags @> ARRAY['key-result:' || $3::text] \
           ORDER BY t.created_at DESC NULLS LAST LIMIT 60",
     )
-    .bind::<SqlUuid, _>(branch_id)
+    .bind::<SqlUuid, _>(task_branch_id)
+    .bind::<SqlUuid, _>(goals_branch_id)
     .bind::<Text, _>(key_result_id.to_string())
     .load::<TaskRow>(conn)
     .map_err(|error| GoalsError::Database(error.to_string()))

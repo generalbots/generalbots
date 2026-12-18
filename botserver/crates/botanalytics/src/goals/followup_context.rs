@@ -10,6 +10,7 @@
 use super::followup_read::*;
 use super::followup_rules::{parse_tag_value, FOLLOWUP_TAG};
 use super::*;
+use axum::http::HeaderMap;
 use serde_json::{json, Value};
 /// `GET /api/goals/key-results/:id/review-context` — everything the review
 /// detail needs: facts, evidence, existing tasks, actual approvals and
@@ -17,6 +18,7 @@ use serde_json::{json, Value};
 pub async fn get_review_context(
     State(state): State<(Arc<DbPool>, GetBotContextFn)>,
     user: AuthenticatedUser,
+    headers: HeaderMap,
     Path(key_result_id): Path<Uuid>,
 ) -> Result<Json<Value>, GoalsError> {
     let (pool, get_bot_context) = state;
@@ -38,7 +40,8 @@ pub async fn get_review_context(
             is_admin,
         )?;
         let readings = load_readings(&mut conn, key_result_id)?;
-        let tasks = load_tasks(&mut conn, branch_id, key_result_id)?;
+        let task_branch_id = task_branch_for_request(&mut conn, &headers, branch_id);
+        let tasks = load_tasks(&mut conn, task_branch_id, branch_id, key_result_id)?;
         let approvals = load_approvals(&mut conn, key_result_id)?;
         let can_manage = can_manage(&actor, &context, &viewer_ids);
         let assignees = if can_manage {
@@ -61,6 +64,7 @@ pub async fn get_review_context(
                 "assignee_id": task.assignee_id,
                 "assignee_name": task.assignee_name,
                 "due_date": task.due_date,
+                "due_date_only": task.due_date_only,
                 "created_at": task.created_at,
                 "completed_at": task.completed_at,
                 "overdue": overdue,
