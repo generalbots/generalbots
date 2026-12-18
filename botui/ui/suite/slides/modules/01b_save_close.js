@@ -19,6 +19,7 @@
       lastSaveBody: null,
       quiesce: Promise.resolve(),
       titleDirty: false,
+      conflict: null,
       fetchTracked: false,
       htmxTracked: false,
       htmxWaiters: [],
@@ -26,6 +27,7 @@
       title: null
     };
   }
+  if (state.conflict === undefined) state.conflict = null;
   if (typeof state.notPersisted !== "boolean") state.notPersisted = false;
   if (state.lastSaveBody === undefined) state.lastSaveBody = null;
   var persistEpoch = 0;
@@ -116,6 +118,324 @@
     }
   }
 
+  /* #4201 — source-version conflicts must offer a choice instead of looking
+   * like a clean "Saved" receipt. The server attaches the typed SourceConflict
+   * either under `conflict` (save) or as the typed 409 body (reopen/import). */
+  function conflictFromBody(body) {
+    if (!body || typeof body !== "object") return null;
+    var conflict = body.conflict;
+    if (!conflict && (body.code === "source_changed_conflict" ||
+        body.code === "source_version_conflict")) {
+      conflict = body;
+    }
+    if (!conflict || typeof conflict !== "object") return null;
+    if (!conflict.code && !conflict.message &&
+        !(conflict.options && conflict.options.length)) return null;
+    return conflict;
+  }
+
+  function writeHeaders(extra) {
+    var headers = (window.GBSidebarConvos && window.GBSidebarConvos.authHeaders)
+      ? window.GBSidebarConvos.authHeaders()
+      : {};
+    headers = Object.assign({}, headers || {}, extra || {});
+    if (typeof slidesCsrfHeaders === "function") headers = slidesCsrfHeaders(headers);
+    else if (!headers["X-CSRF-Token"] && !headers["x-csrf-token"]) {
+      var match = String(doc.cookie || "").match(/(?:^|;\s*)csrf_token=([^;]+)/);
+      if (match) headers["X-CSRF-Token"] = decodeURIComponent(match[1]);
+    }
+    return headers;
+  }
+
+  function conflictDigest(value) {
+    var text = String(value || "").trim();
+    if (!text) return slidesTr("slides-conflict-unknown", "unknown");
+    return text.length > 24 ? text.slice(0, 24) + "…" : text;
+  }
+
+  function newConflictId() {
+    try {
+      if (window.crypto && typeof window.crypto.randomUUID === "function") {
+        return window.crypto.randomUUID();
+      }
+    } catch (_) { /* fall through to the random id */ }
+    return "deck-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
+  }
+
+  function closeConflictDialog() {
+    var existing = doc.querySelector("[data-slides-conflict-dialog]");
+    if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+    state.conflict = null;
+  }
+
+  function reloadFromDrive(conflict, context) {
+    var bucket = (conflict && conflict.bucket) || (context && context.bucket) || "";
+    var path = (conflict && conflict.path) || (context && context.path) || "";
+    if (!path) {
+      return Promise.reject(new Error(slidesTr("slides-conflict-no-source",
+        "No Drive source is available to reload.")));
+    }
+    var fileName = String(path).split("/").pop() || "presentation.pptx";
+    return window.fetch("/api/files/download-inline", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: writeHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ bucket: bucket, path: path, scope: "bot" })
+    }).then(function (response) {
+      if (!response.ok) {
+        throw new Error(slidesTr("slides-conflict-download-failed",
+          "Could not download the latest Drive file ({status}).", { status: response.status }));
+      }
+      return response.blob();
+    }).then(function (blob) {
+      var form = new FormData();
+      form.append("file", blob, fileName);
+      // No bucket/path here: reload as a clean new presentation and keep the
+      // edited deck (and its pending work) in the library instead of losing it.
+      form.append("source_kind", "device");
+      return window.fetch("/api/slides/import", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: writeHeaders({}),
+        body: form
+      });
+    }).then(function (response) {
+      return response.json().catch(function () { return null; }).then(function (body) {
+        if (!response.ok || !body || !body.id) {
+          var error = new Error((body && (body.error || body.message)) ||
+            slidesTr("slides-conflict-reload-failed", "Could not reload the Drive file."));
+          error.body = body;
+          throw error;
+        }
+        return body;
+      });
+    }).then(function (presentation) {
+      var newId = presentation.id;
+      var notice = slidesTr("slides-conflict-reloaded-copy",
+        "Reloaded the latest Drive copy as a new presentation. Your earlier edited presentation was kept in your library.");
+      var options = {
+        fallbackFile: fileName,
+        status: notice,
+        source: { kind: "drive", file: path, bucket: bucket, path: path },
+        persisted: true,
+        notice: notice
+      };
+      if (typeof window.applyOpenedDeck === "function") {
+        window.applyOpenedDeck(presentation, newId, options);
+      } else if (typeof window.gbSlidesOpenDeck === "function") {
+        window.gbSlidesOpenDeck(newId);
+      }
+      return { id: newId, path: path };
+    });
+  }
+
+  function saveMyCopy(conflict, context) {
+    var sourceId = (context && context.deckId) ||
+      (conflict && conflict.presentation_id) || deckId();
+    if (!sourceId) {
+      return Promise.reject(new Error(slidesTr("slides-conflict-no-presentation",
+        "No presentation is available to copy.")));
+    }
+    return window.fetch("/api/slides/" + encodeURIComponent(sourceId), {
+      method: "GET",
+      credentials: "same-origin",
+      headers: writeHeaders({})
+    }).then(function (response) {
+      if (!response.ok) {
+        throw new Error(slidesTr("slides-conflict-copy-read-failed",
+          "Could not read the presentation to copy it ({status}).", { status: response.status }));
+      }
+      return response.json();
+    }).then(function (deck) {
+      var newId = newConflictId();
+      var baseName = (deck && deck.name) ||
+        (titleInput() && titleInput().value) || "Untitled Presentation";
+      var name = baseName + slidesTr("slides-conflict-copy-suffix", " (copy)");
+      var slides = deck && deck.slides;
+      if (!slides && typeof window.gbSlidesCaptureDeckPayload === "function") {
+        var captured = window.gbSlidesCaptureDeckPayload(newId, name);
+        slides = captured && captured.slides;
+      }
+      var payload = { id: newId, name: name, slides: slides };
+      if (deck && deck.theme) payload.theme = deck.theme;
+      return window.fetch("/api/slides/save", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: writeHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify(payload)
+      }).then(function (response) {
+        return response.json().catch(function () { return null; }).then(function (body) {
+          if (!response.ok || !body || !isDurableSave(body) || conflictFromBody(body)) {
+            var error = new Error((body && (body.error || body.message)) ||
+              slidesTr("slides-conflict-copy-save-failed", "Could not save the copy."));
+            error.body = body;
+            throw error;
+          }
+          return { id: newId, name: name };
+        });
+      });
+    }).then(function (copy) {
+      if (typeof window.gbSlidesOpenDeck === "function") window.gbSlidesOpenDeck(copy.id);
+      else if (typeof window.loadDeckById === "function") window.loadDeckById(copy.id);
+      return copy;
+    });
+  }
+
+  function showConflict(conflict, context) {
+    if (!conflict || typeof doc.createElement !== "function") return null;
+    context = context || {};
+    state.conflict = conflict;
+    var existing = doc.querySelector("[data-slides-conflict-dialog]");
+    if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+    var host = doc.createElement("div");
+    host.className = "sl-conflict-dialog";
+    host.setAttribute("data-slides-conflict-dialog", "1");
+    host.setAttribute("data-conflict-code", String(conflict.code || ""));
+    host.setAttribute("role", "alertdialog");
+    host.setAttribute("aria-modal", "true");
+    host.setAttribute("aria-labelledby", "gbSlidesConflictTitle");
+    host.style.cssText = "position:fixed;inset:0;display:flex;align-items:center;justify-content:center;" +
+      "background:color-mix(in srgb, var(--id-ink, #111) 50%, transparent);z-index:1300;padding:16px;";
+    var box = doc.createElement("div");
+    box.style.cssText = "background:var(--id-surface-solid,#fff);color:var(--id-text,#111);padding:18px;" +
+      "border-radius:var(--id-radius-md,8px);max-width:540px;width:100%;display:flex;flex-direction:column;" +
+      "gap:10px;box-shadow:var(--id-shadow-float,0 8px 24px rgba(0,0,0,.25));";
+    var heading = doc.createElement("h3");
+    heading.id = "gbSlidesConflictTitle";
+    heading.style.cssText = "margin:0;font-size:16px;";
+    heading.textContent = slidesTr("slides-conflict-title", "Drive file changed");
+    var message = doc.createElement("p");
+    message.style.cssText = "margin:0;line-height:1.45;";
+    message.textContent = conflict.message || slidesTr("slides-conflict-message",
+      "The Drive file changed since this presentation was opened. Choose how to continue — no version is discarded.");
+    var where = [conflict.bucket, conflict.path].filter(Boolean).join("/");
+    var summary = doc.createElement("div");
+    summary.style.cssText = "font-size:12px;color:var(--id-muted,#555);line-height:1.45;";
+    if (where) {
+      summary.textContent = slidesTr("slides-conflict-source", "Drive source: {path}", { path: where });
+    }
+    var review = doc.createElement("div");
+    review.setAttribute("data-slides-conflict-review", "1");
+    review.hidden = true;
+    review.style.cssText = "font-size:12px;line-height:1.5;background:var(--id-surface-alt,#f6f6f6);" +
+      "border-radius:var(--id-radius-sm,6px);padding:10px;display:flex;flex-direction:column;gap:4px;";
+    function detailLine(label, value) {
+      if (!value) return;
+      var line = doc.createElement("div");
+      var strong = doc.createElement("strong");
+      strong.textContent = label + ": ";
+      var span = doc.createElement("span");
+      span.textContent = value;
+      line.appendChild(strong);
+      line.appendChild(span);
+      review.appendChild(line);
+    }
+    detailLine(slidesTr("slides-conflict-review-edits", "Your edits"),
+      conflict.pending_edits
+        ? slidesTr("slides-conflict-pending", "kept in this presentation until you choose")
+        : slidesTr("slides-conflict-clean", "no pending edits recorded"));
+    detailLine(slidesTr("slides-conflict-review-opened", "Opened digest"),
+      conflictDigest(conflict.stored_digest || conflict.stored_version || conflict.stored_etag));
+    detailLine(slidesTr("slides-conflict-review-drive", "Drive digest"),
+      conflictDigest(conflict.incoming_digest || conflict.incoming_version || conflict.incoming_etag));
+    if (conflict.stored_version) {
+      detailLine(slidesTr("slides-conflict-opened-version", "Opened version"), String(conflict.stored_version));
+    }
+    if (conflict.incoming_version) {
+      detailLine(slidesTr("slides-conflict-drive-version", "Drive version"), String(conflict.incoming_version));
+    }
+    if (where) detailLine(slidesTr("slides-conflict-path", "Drive path"), where);
+    var feedback = doc.createElement("div");
+    feedback.setAttribute("data-slides-conflict-feedback", "1");
+    feedback.setAttribute("role", "status");
+    feedback.setAttribute("aria-live", "polite");
+    feedback.style.cssText = "font-size:12px;color:var(--id-danger-text,#b00020);min-height:16px;";
+    var actions = doc.createElement("div");
+    actions.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;align-items:center;";
+    var options = Array.isArray(conflict.options) && conflict.options.length
+      ? conflict.options
+      : ["review_changes", "reload_from_drive", "save_my_copy"];
+    var labels = {
+      review_changes: slidesTr("slides-conflict-review-action", "Review changes"),
+      reload_from_drive: slidesTr("slides-conflict-reload-action", "Reload from Drive"),
+      save_my_copy: slidesTr("slides-conflict-save-copy-action", "Save my copy")
+    };
+    var buttons = [];
+    function setBusy(busy) {
+      buttons.forEach(function (button) { button.disabled = !!busy; });
+    }
+    function addAction(action, label) {
+      var button = doc.createElement("button");
+      button.type = "button";
+      button.setAttribute("data-conflict-action", action);
+      button.textContent = label;
+      var primary = action === "reload_from_drive" || action === "save_my_copy";
+      button.style.cssText = "min-height:44px;min-width:44px;padding:8px 12px;cursor:pointer;" +
+        "border-radius:var(--id-radius-sm,6px);" +
+        (primary
+          ? "border:1px solid var(--id-accent,#2563eb);background:var(--id-accent,#2563eb);color:#fff;"
+          : "border:1px solid var(--id-line,#ccc);background:transparent;color:var(--id-text,#111);");
+      button.addEventListener("click", function () {
+        if (action === "review_changes") {
+          review.hidden = !review.hidden;
+          button.setAttribute("aria-expanded", review.hidden ? "false" : "true");
+          if (!review.hidden) feedback.textContent = "";
+          return;
+        }
+        if (action === "dismiss") {
+          closeConflictDialog();
+          return;
+        }
+        setBusy(true);
+        feedback.textContent = action === "reload_from_drive"
+          ? slidesTr("slides-conflict-reloading", "Reloading the latest Drive copy…")
+          : slidesTr("slides-conflict-saving-copy", "Saving your edits as a new copy…");
+        var task = action === "reload_from_drive"
+          ? reloadFromDrive(conflict, context)
+          : saveMyCopy(conflict, context);
+        task.then(function () {
+          closeConflictDialog();
+          var msg = action === "reload_from_drive"
+            ? slidesTr("slides-conflict-reloaded",
+              "Reloaded the latest Drive copy. Your earlier edited presentation was kept in your library.")
+            : slidesTr("slides-conflict-copy-saved",
+              "Saved your edits as a new presentation copy.");
+          var scope = typeof window.slidesScope === "function" ? window.slidesScope() : doc;
+          if (typeof window.openedDeckStatus === "function") window.openedDeckStatus(msg, scope);
+          if (window.GBToasts && typeof window.GBToasts.show === "function") {
+            window.GBToasts.show(slidesTr("slides-title", "Slides"), msg, "success");
+          }
+        }, function (error) {
+          setBusy(false);
+          feedback.textContent = (error && error.message) ||
+            slidesTr("slides-conflict-action-failed",
+              "The action could not be completed — your edits are still kept.");
+        });
+      });
+      buttons.push(button);
+      actions.appendChild(button);
+    }
+    ["review_changes", "reload_from_drive", "save_my_copy"].forEach(function (action) {
+      if (options.indexOf(action) !== -1 && labels[action]) addAction(action, labels[action]);
+    });
+    addAction("dismiss", slidesTr("slides-conflict-dismiss", "Not now"));
+    box.appendChild(heading);
+    box.appendChild(message);
+    box.appendChild(summary);
+    box.appendChild(review);
+    box.appendChild(feedback);
+    box.appendChild(actions);
+    host.appendChild(box);
+    var mount = root() || doc.body;
+    if (mount && typeof mount.appendChild === "function") mount.appendChild(host);
+    else if (doc.body) doc.body.appendChild(host);
+    var first = actions.querySelector("button");
+    if (first && typeof first.focus === "function") {
+      try { first.focus(); } catch (_) { /* focus is optional */ }
+    }
+    return host;
+  }
+
   function deckMeta() {
     return typeof window.gbSlidesDeckMeta === "function" ? window.gbSlidesDeckMeta() : null;
   }
@@ -154,6 +474,18 @@
           error.code = body && body.code;
           error.notPersisted = true;
           throw error;
+        }
+        var conflict = conflictFromBody(body);
+        if (conflict) {
+          noteDurableSave(body);
+          state.titleDirty = false;
+          state.notPersisted = false;
+          showConflict(conflict, {
+            origin: "save",
+            deckId: (body && body.id) || deckId(),
+            body: body
+          });
+          return body;
         }
         if (!isDurableSave(body)) {
           var refused = new Error("presentation not persisted");
@@ -562,7 +894,12 @@
       state.pending = Math.max(0, state.pending - 1);
       if (saveRequest) {
         var body = bodyFromXhr(detail.xhr);
-        if (detail.successful === false || !isDurableSave(body)) {
+        var conflict = conflictFromBody(body);
+        if (conflict) {
+          noteDurableSave(body);
+          clearSaveStatus();
+          showConflict(conflict, { origin: "save", deckId: deckId(), body: body });
+        } else if (detail.successful === false || !isDurableSave(body)) {
           // #4140 — a 4xx/5xx or a success receipt without an object identity
           // is "not saved": keep the title dirty and offer a retry.
           state.titleDirty = true;
@@ -617,6 +954,13 @@
         });
       }
       return response.json().catch(function () { return null; }).then(function (body) {
+        var conflict = conflictFromBody(body);
+        if (conflict) {
+          noteDurableSave(body);
+          state.lastError = null;
+          showConflict(conflict, { origin: "save", deckId: id, body: body });
+          return response;
+        }
         if (!isDurableSave(body)) {
           var error = new Error("presentation not persisted");
           error.notPersisted = true;
@@ -744,6 +1088,11 @@
     installHtmxTracker();
   }
 
+  window.GBSlidesConflict = {
+    show: showConflict,
+    hide: closeConflictDialog,
+    fromBody: conflictFromBody
+  };
   window.GBSlidesClose = {
     flush: flush,
     retry: retrySave,

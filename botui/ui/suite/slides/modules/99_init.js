@@ -945,6 +945,25 @@ function loadDrivePresentationIntoApp(linkParams) {
     })
     .catch(function (err) {
       if (!deckOpenIsCurrent(generation)) return false;
+      var conflictBody = err && err.body;
+      var conflict = conflictBody && (conflictBody.conflict ||
+        (conflictBody.code === 'source_changed_conflict' ||
+         conflictBody.code === 'source_version_conflict' ? conflictBody : null));
+      if (conflict && window.GBSlidesConflict &&
+          typeof window.GBSlidesConflict.show === 'function') {
+        hideOpenProgress(generation);
+        slidesOpenState.pendingOpen = null;
+        openedDeckStatus(slidesT('slides-conflict-title', 'Drive file changed'), scope);
+        window.GBSlidesConflict.show(conflict, {
+          origin: 'open',
+          deckId: conflictBody.presentation_id || '',
+          file: file,
+          bucket: bucket || '',
+          path: file,
+          body: conflictBody
+        });
+        return false;
+      }
       // #3734 — an import/read failure must not replace the deck being edited.
       // Nothing below this point changes __SLIDES_PRESENTATION_ID or the
       // rendered view; the status line offers the retry.
@@ -1435,6 +1454,17 @@ function slidesInit() {
       var detail = event.detail || {};
       var elt = detail.elt;
       if (!elt || elt.id !== 'presTitle') return;
+      var responseBody = null;
+      try {
+        responseBody = detail.xhr && detail.xhr.responseText
+          ? JSON.parse(detail.xhr.responseText) : null;
+      } catch (_) { responseBody = null; }
+      if (responseBody && window.GBSlidesConflict &&
+          typeof window.GBSlidesConflict.fromBody === 'function' &&
+          window.GBSlidesConflict.fromBody(responseBody)) {
+        // #4201 — 01b_save_close.js already rendered the source-conflict choice.
+        return;
+      }
       if (window.GBOfficeSaveNotice) {
         window.GBOfficeSaveNotice.fromXhr(detail.xhr, { app: 'slides' });
       }

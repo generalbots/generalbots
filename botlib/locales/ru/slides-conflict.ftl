@@ -1,0 +1,31 @@
+# General Bots — Slides Drive source conflict choices (#4201)
+
+slides-conflict-action-failed = The action could not be completed — your edits are still kept.
+slides-conflict-clean = no pending edits recorded
+slides-conflict-copy-read-failed = Could not read the presentation to copy it ({ $status }).
+slides-conflict-copy-save-failed = Could not save the copy.
+slides-conflict-copy-saved = Saved your edits as a new presentation copy.
+slides-conflict-copy-suffix =  (copy)
+slides-conflict-dismiss = Not now
+slides-conflict-download-failed = Could not download the latest Drive file ({ $status }).
+slides-conflict-drive-version = Drive version
+slides-conflict-message = The Drive file changed since this presentation was opened. Choose how to continue — no version is discarded.
+slides-conflict-no-presentation = No presentation is available to copy.
+slides-conflict-no-source = No Drive source is available to reload.
+slides-conflict-opened-version = Opened version
+slides-conflict-path = Drive path
+slides-conflict-pending = kept in this presentation until you choose
+slides-conflict-reload-action = Reload from Drive
+slides-conflict-reload-failed = Could not reload the Drive file.
+slides-conflict-reloaded = Reloaded the latest Drive copy. Your earlier edited presentation was kept in your library.
+slides-conflict-reloaded-copy = Reloaded the latest Drive copy as a new presentation. Your earlier edited presentation was kept in your library.
+slides-conflict-reloading = Reloading the latest Drive copy…
+slides-conflict-review-action = Review changes
+slides-conflict-review-drive = Drive digest
+slides-conflict-review-edits = Your edits
+slides-conflict-review-opened = Opened digest
+slides-conflict-save-copy-action = Save my copy
+slides-conflict-saving-copy = Saving your edits as a new copy…
+slides-conflict-source = Drive source: { $path }
+slides-conflict-title = Drive file changed
+slides-conflict-unknown = unknown
