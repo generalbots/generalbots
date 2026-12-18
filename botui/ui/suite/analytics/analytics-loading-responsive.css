@@ -33,25 +33,58 @@
 /* Responsive */
 @media (max-width: 1200px) {
     .analytics-layout {
-        grid-template-columns: 200px 1fr;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas:
+            "metrics"
+            "main"
+            "activity";
+        overflow: visible;
     }
     
     .activity-sidebar {
-        display: none;
+        display: flex;
+        border-left: 0;
+        border-top: 1px solid var(--border-color);
+        max-block-size: none;
     }
 }
 
 @media (max-width: 900px) {
     .analytics-layout {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
     }
     
     .metrics-sidebar {
-        display: none;
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+        gap: 0.75rem;
+        border-right: 0;
+        border-bottom: 1px solid var(--border-color);
+    }
+
+    .metric-card {
+        min-inline-size: 0;
     }
     
     .charts-grid {
         grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 600px) {
+    .analytics-main,
+    .metrics-sidebar,
+    .activity-sidebar {
+        padding: 0.75rem;
+    }
+
+    .metrics-sidebar {
+        grid-template-columns: 1fr;
+    }
+
+    .metric-label {
+        white-space: normal;
+        overflow-wrap: anywhere;
     }
 }
 

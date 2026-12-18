@@ -84,12 +84,14 @@
 .analytics-layout {
     display: grid;
     grid-template-columns: 240px 1fr 280px;
+    grid-template-areas: "metrics main activity";
     flex: 1;
     overflow: hidden;
 }
 
 /* Metrics Sidebar */
 .metrics-sidebar {
+    grid-area: metrics;
     display: flex;
     flex-direction: column;
     gap: 1rem;
@@ -177,6 +179,7 @@
 
 /* Main Content */
 .analytics-main {
+    grid-area: main;
     display: flex;
     flex-direction: column;
     padding: 1rem;

@@ -208,6 +208,7 @@
 
 /* Activity Sidebar */
 .activity-sidebar {
+    grid-area: activity;
     display: flex;
     flex-direction: column;
     padding: 1rem;
