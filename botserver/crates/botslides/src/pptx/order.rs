@@ -375,6 +375,49 @@ mod tests {
         ])
     }
 
+    fn eleven_slide_manifest(line_feed_after_name: bool) -> Vec<u8> {
+        let separator = if line_feed_after_name { "\n" } else { " " };
+        let ids: String = (0..11)
+            .map(|index| {
+                format!(
+                    "<p:sldId{separator}id=\"{}\" r:id=\"rId{}\"/>",
+                    256 + index,
+                    index + 1
+                )
+            })
+            .collect();
+        let presentation = format!(
+            "<p:presentation xmlns:p=\"{PRESENTATION_NS}\" xmlns:r=\"{OFFICE_REL_NS}\"><p:sldIdLst>{ids}</p:sldIdLst></p:presentation>"
+        );
+        let relationships: String = (0..11)
+            .map(|index| {
+                format!(
+                    "<Relationship Id=\"rId{}\" Type=\"{OFFICE_REL_NS}/slide\" Target=\"slides/slide{}.xml\"/>",
+                    index + 1,
+                    index + 1
+                )
+            })
+            .collect();
+        let rels = format!(
+            "<Relationships xmlns=\"{PACKAGE_REL_NS}\">{relationships}</Relationships>"
+        );
+        let mut entries = vec![
+            ("ppt/presentation.xml".to_string(), presentation),
+            ("ppt/_rels/presentation.xml.rels".to_string(), rels),
+        ];
+        for index in 1..=11 {
+            entries.push((
+                format!("ppt/slides/slide{index}.xml"),
+                format!("<p:sld xmlns:p=\"{PRESENTATION_NS}\"/>"),
+            ));
+        }
+        let borrowed: Vec<(&str, &str)> = entries
+            .iter()
+            .map(|(name, content)| (name.as_str(), content.as_str()))
+            .collect();
+        package(&borrowed)
+    }
+
     #[test]
     fn order_follows_the_slide_list_not_the_file_name() {
         let bytes = deck(&[("rId2", "slides/slide2.xml"), ("rId1", "slides/slide1.xml")]);
@@ -384,6 +427,28 @@ mod tests {
                 "ppt/slides/slide2.xml".to_string(),
                 "ppt/slides/slide1.xml".to_string()
             ]
+        );
+    }
+
+    #[test]
+    fn line_feed_after_slide_id_name_keeps_the_complete_manifest() {
+        let baseline = slide_order(&eleven_slide_manifest(false)).expect("baseline order");
+        let variant = slide_order(&eleven_slide_manifest(true)).expect("line-feed order");
+
+        assert_eq!(variant, baseline);
+        assert_eq!(variant.len(), 11);
+        assert_eq!(
+            variant
+                .iter()
+                .map(|slide| slide.key())
+                .collect::<Vec<_>>(),
+            (0..11)
+                .map(|index| format!(
+                    "pptx:{}:ppt/slides/slide{}.xml",
+                    256 + index,
+                    index + 1
+                ))
+                .collect::<Vec<_>>()
         );
     }
 
