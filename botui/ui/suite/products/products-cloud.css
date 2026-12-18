@@ -1,0 +1,22 @@
+/* #4226 — Products Sell in Cloud offer editor. */
+.offer-cloud-heading { margin: 0; font-size: var(--id-text-xl, 1.35rem); color: var(--id-ink, var(--text)); }
+.offer-cloud-hint { margin: .25rem 0 0; color: var(--id-ink-muted, var(--muted)); font-size: .85rem; max-inline-size: 60rem; }
+.offer-cloud-layout { display: grid; gap: var(--id-space-4, 1rem); grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); align-items: start; }
+.offer-cloud-card { background: var(--id-surface, var(--card)); border: 1px solid var(--id-border, var(--border)); border-radius: var(--id-radius-card, var(--radius, 12px)); padding: var(--id-space-4, 1rem); display: grid; gap: var(--id-space-3, .75rem); min-inline-size: 0; color: var(--id-ink, var(--text)); }
+.offer-cloud-card :is(input, select, textarea, button) { min-block-size: 44px; min-inline-size: 0; }
+.offer-cloud-card :focus-visible { box-shadow: var(--id-focus, 0 0 0 2px var(--accent)); outline: none; }
+.offer-cloud-grid { display: grid; gap: var(--id-space-3, .75rem); grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+.offer-cloud-check { display: flex; align-items: center; gap: var(--id-space-2, .5rem); min-block-size: 44px; }
+.offer-cloud-actions { display: flex; flex-wrap: wrap; gap: var(--id-space-2, .5rem); align-items: center; }
+.offer-cloud-actions button { min-block-size: 44px; }
+.offer-cloud-status { margin: 0; background: var(--id-paper, var(--bg3)); padding: var(--id-space-2, .5rem); border-radius: var(--id-radius-sm, 8px); overflow-wrap: anywhere; }
+.offer-cloud-item { border: 1px solid var(--id-border, var(--border)); border-radius: var(--id-radius-sm, 8px); padding: var(--id-space-3, .75rem); display: grid; gap: var(--id-space-2, .5rem); margin-block-end: var(--id-space-2, .5rem); }
+.offer-cloud-item h4 { margin: 0; font-size: 1rem; }
+.offer-cloud-meta { display: flex; flex-wrap: wrap; gap: var(--id-space-2, .5rem); font-size: .82rem; color: var(--id-ink-muted, var(--muted)); }
+.offer-cloud-badge { border: 1px solid var(--id-border, var(--border)); border-radius: var(--id-radius-pill, 999px); padding: .1rem .5rem; font-size: .75rem; }
+.offer-cloud-badge.unpublished { border-color: var(--id-warning, var(--palette-fbbf24, #fbbf24)); }
+.offer-preview { display: grid; gap: var(--id-space-3, .75rem); min-inline-size: 0; }
+.offer-preview output, .offer-preview > div { background: var(--id-paper, var(--bg3)); padding: var(--id-space-3, .75rem); border-radius: var(--id-radius-card, 12px); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.offer-preview button { min-block-size: 44px; justify-self: start; }
+@media (max-width: 54rem) { .offer-cloud-layout { grid-template-columns: 1fr; } }
+@media (max-width: 30rem) { .offer-cloud-grid { grid-template-columns: 1fr; } .offer-cloud-card { padding: var(--id-space-2, .5rem); } }

@@ -33,6 +33,34 @@ pub async fn list_price_lists(
     Ok(Json(lists))
 }
 
+pub async fn list_price_list_items(
+    State(state): State<Arc<ProductsState>>,
+    headers: HeaderMap,
+    Path(price_list_id): Path<Uuid>,
+) -> Result<Json<Vec<PriceListItem>>, ApiError> {
+    let locale = locale_from_headers(&headers);
+    let branch_id = verified_branch(&headers, &state.pool).ok_or_else(|| unauthorized(&locale))?;
+    let mut conn = state
+        .pool
+        .get()
+        .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    let owned = price_lists::table
+        .filter(price_lists::id.eq(price_list_id))
+        .filter(price_lists::branch_id.eq(branch_id))
+        .first::<PriceList>(&mut conn)
+        .optional()
+        .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    if owned.is_none() {
+        return Err(api_error(&locale, StatusCode::NOT_FOUND, "error-not-found"));
+    }
+    let items: Vec<PriceListItem> = price_list_items::table
+        .filter(price_list_items::price_list_id.eq(price_list_id))
+        .order(price_list_items::created_at.asc())
+        .load(&mut conn)
+        .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    Ok(Json(items))
+}
+
 fn parse_price_list_validity(
     valid_from: Option<&str>,
     valid_until: Option<&str>,
@@ -268,7 +296,9 @@ pub fn configure_products_api_routes() -> Router<Arc<ProductsState>> {
         .route("/api/products/services/:id/tax", post(service_tax::calculate_service_tax))
         .route("/api/products/categories", get(list_categories).post(create_category))
         .route("/api/products/price-lists", get(list_price_lists).post(create_price_list))
+        .route("/api/products/price-lists/:price_list_id/items", get(list_price_list_items))
         .route("/api/products/cloud-offers", get(list_cloud_offers).post(save_cloud_offer_draft))
+        .route("/api/products/cloud-offers/:offer_id", get(get_cloud_offer_draft))
         .route("/api/products/cloud-offers/preview", post(preview_cloud_offer))
         .route("/api/products/cloud-offers/publish", post(publish_cloud_offer))
         .route("/api/products/cloud-offers/retire", post(retire_cloud_offer))

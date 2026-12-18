@@ -325,6 +325,49 @@ pub async fn list_cloud_offers(
     Ok(Json(serde_json::json!({ "offers": offers })))
 }
 
+pub async fn get_cloud_offer_draft(
+    State(state): State<Arc<ProductsState>>,
+    headers: HeaderMap,
+    Path(offer_id): Path<Uuid>,
+) -> Result<Json<serde_json::Value>, OfferApiError> {
+    let seller_branch_id = verified_branch(&headers, &state.pool)
+        .ok_or_else(|| offer_error(StatusCode::UNAUTHORIZED, "unauthorized", "verified seller branch required"))?;
+    let store = global_cloud_offer_store()
+        .lock()
+        .map_err(|_| offer_error(StatusCode::INTERNAL_SERVER_ERROR, "offer_store_unavailable", "offer store unavailable"))?;
+    let record = store
+        .record(offer_id)
+        .filter(|record| record.seller_branch_id == seller_branch_id)
+        .ok_or_else(|| offer_error(StatusCode::NOT_FOUND, "offer_not_found", "Offer not found"))?;
+    Ok(Json(serde_json::json!({
+        "offer_id": record.offer_id,
+        "seller_branch_id": record.seller_branch_id,
+        "current_revision": record.current_revision,
+        "state": format!("{:?}", record.state).to_lowercase(),
+        "has_unpublished_changes": record.has_unpublished_changes,
+        "draft": {
+            "offer_code": record.draft.offer_code,
+            "public_name": record.draft.public_name,
+            "public_benefits": record.draft.public_benefits,
+            "sku": record.draft.sku,
+            "product_id": record.draft.product_id,
+            "price_list_id": record.draft.price_list_id,
+            "price_list_item_id": record.draft.price_list_item_id,
+            "entitlement_plan": record.draft.entitlement_plan,
+            "period": record.draft.period.as_str(),
+            "currency": record.draft.currency,
+            "effective_from": record.draft.effective_from,
+            "effective_until": record.draft.effective_until,
+            "trial_days": record.draft.trial.days,
+            "trial_requires_payment_method": record.draft.trial.requires_payment_method,
+            "included_allowances": record.draft.included_allowances,
+            "allowed_addons": record.draft.allowed_addons,
+            "fulfillment_mode": format!("{:?}", record.draft.fulfillment_mode).to_lowercase(),
+            "tax_basis": record.draft.tax_basis
+        }
+    })))
+}
+
 pub async fn get_cloud_offer_revision(
     State(state): State<Arc<ProductsState>>,
     headers: HeaderMap,
