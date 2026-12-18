@@ -64,6 +64,16 @@ pub(crate) fn anonymous_routes() -> Vec<RoutePermission> {
         // Cloud dashboard: list the caller's workspace bots (scoped by the
         // JWT claims inside the handler; any authenticated tenant user).
         RoutePermission::new("/api/cloud/bots", "GET", ""),
+        // #4241 — public offer/template fragments and the browser-bound signup
+        // status fragment are reachable before a suite session exists. The
+        // status handler verifies the HttpOnly signup-resume cookie itself.
+        RoutePermission::new("/cloud/partials/offers", "GET", "").with_anonymous(true),
+        RoutePermission::new("/cloud/partials/offers/**", "GET", "").with_anonymous(true),
+        RoutePermission::new("/cloud/partials/templates", "GET", "").with_anonymous(true),
+        RoutePermission::new("/cloud/partials/templates/**", "GET", "").with_anonymous(true),
+        RoutePermission::new("/cloud/partials/public/**", "GET", "").with_anonymous(true),
+        RoutePermission::new("/cloud/partials/signup/status", "GET", "").with_anonymous(true),
+        RoutePermission::new("/cloud/partials/signup/status/**", "GET", "").with_anonymous(true),
         // #4232 — Create bot in the current workspace; the handler resolves
         // seller/customer/branch/capability from the verified JWT and checks
         // ownership on every request.
@@ -192,6 +202,48 @@ mod tests {
                 "{method} must be allowed for a signed-in admin"
             );
         }
+    }
+
+    #[tokio::test]
+    async fn cloud_public_fragments_allow_anonymous_but_protected_stay_gated() {
+        let manager = RbacManager::with_defaults();
+        manager.register_routes(super::super::build_default_route_permissions()).await;
+        let anonymous = AuthenticatedUser::anonymous();
+        for path in [
+            "/cloud/partials/public/offers",
+            "/cloud/partials/public/templates",
+            "/cloud/partials/offers",
+            "/cloud/partials/templates",
+            "/cloud/partials/signup/status",
+        ] {
+            assert!(
+                manager
+                    .check_route_access(path, "GET", &anonymous)
+                    .await
+                    .is_allowed(),
+                "{path} must admit anonymous GET requests"
+            );
+        }
+        for path in [
+            "/cloud/partials/home/bots",
+            "/cloud/partials/bots/new",
+            "/cloud/partials/admin/ownership-summary",
+        ] {
+            assert!(
+                !manager
+                    .check_route_access(path, "GET", &anonymous)
+                    .await
+                    .is_allowed(),
+                "{path} must stay protected"
+            );
+        }
+        assert!(
+            !manager
+                .check_route_access("/cloud/partials/public/offers", "POST", &anonymous)
+                .await
+                .is_allowed(),
+            "public fragments must stay read-only"
+        );
     }
 
     /// #3639 — tenant bot configuration must never be reachable anonymously.

@@ -73,6 +73,14 @@ pub fn platform_public_routes() -> Vec<PublicRoute> {
     routes.read("/api/cloud/plans/:plan_id");
     routes.read("/api/cloud/offers");
     routes.read("/api/cloud/llm-providers");
+    // #4241 — public Cloud/Login HTMX fragments. Offers and templates contain
+    // only caller-independent catalogue data; signup status is authorized by
+    // the HttpOnly gb-signup-resume cookie inside the handler.
+    routes.read("/cloud/partials/public/offers");
+    routes.read("/cloud/partials/public/templates");
+    routes.read("/cloud/partials/offers");
+    routes.read("/cloud/partials/templates");
+    routes.read("/cloud/partials/signup/status");
     // #2538 — published site pages and their public form endpoint. Only the
     // immutable published snapshot is rendered; drafts stay authenticated.
     routes.read("/render/:slug/*");
