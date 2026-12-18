@@ -6,9 +6,15 @@
   const registry = window.SheetChartingTypes.renderers;
 
   function t(key, fallback, params) {
-    if (typeof window.gbT === "function") return window.gbT(key, fallback, params);
-    if (window.SheetI18n && typeof window.SheetI18n.t === "function") return window.SheetI18n.t(key, fallback, params);
-    return fallback;
+    let text = fallback;
+    if (typeof window.gbT === "function") text = window.gbT(key, fallback, params);
+    else if (window.SheetI18n && typeof window.SheetI18n.t === "function") text = window.SheetI18n.t(key, fallback, params);
+    if (params && typeof params === "object" && typeof text === "string") {
+      Object.keys(params).forEach(function (name) {
+        text = text.split("{" + name + "}").join(String(params[name]));
+      });
+    }
+    return text;
   }
 
   function wsIndex() {
@@ -210,16 +216,53 @@
     return layer;
   }
 
+  function advancedLayer(def) {
+    const body = gridBody();
+    if (!body) return null;
+    const pos = def.position || { row: 0, col: 0, width: 300, height: 180 };
+    const w = pos.width || 300;
+    const h = pos.height || 180;
+    const left = window.SheetCore && typeof window.SheetCore.colX === "function"
+      ? window.SheetCore.colX(pos.col)
+      : 48 + (Number(pos.col) || 0) * 96;
+    let top = 0;
+    for (let i = 0; i < (Number(pos.row) || 0); i++) {
+      top += window.SheetCore && typeof window.SheetCore.rowHeight === "function"
+        ? window.SheetCore.rowHeight(i)
+        : 24;
+    }
+    const layer = document.createElement("div");
+    layer.className = "ss-chart-float";
+    layer.style.cssText =
+      "position:absolute;left:" + left + "px;top:" + top + "px;width:" + w + "px;height:" + h + "px;" +
+      "z-index:12;overflow:hidden;border:1px solid var(--sheet-border, var(--id-line));border-radius: var(--id-radius-sm);background:var(--sheet-bg, var(--id-surface-solid));box-shadow:var(--id-shadow-float);pointer-events:auto;";
+    const handle = document.createElement("div");
+    handle.className = "ss-chart-resize";
+    handle.style.cssText =
+      "position:absolute;right:0;bottom:0;width:14px;height:14px;cursor:nwse-resize;" +
+      "background:linear-gradient(135deg,transparent 50%,var(--sheet-muted, var(--id-muted)) 50%);" +
+      "border-bottom-right-radius: var(--id-radius-sm);";
+    layer.appendChild(handle);
+    body.appendChild(layer);
+    return layer;
+  }
+
   function makeLayer(def, local, id) {
     if (!window.SheetChartsRender || typeof window.SheetChartsRender.renderChart !== "function") return null;
     const body = gridBody();
     const before = body ? Array.from(body.querySelectorAll(".ss-chart-float")) : [];
-    const returned = window.SheetChartsRender.renderChart(def);
-    const layer = returned || (body
-      ? Array.from(body.querySelectorAll(".ss-chart-float")).find(function (el) {
+    let layer = null;
+    try {
+      layer = window.SheetChartsRender.renderChart(def);
+    } catch (error) {
+      layer = null;
+    }
+    if (!layer) layer = advancedLayer(def);
+    if (!layer && body) {
+      layer = Array.from(body.querySelectorAll(".ss-chart-float")).find(function (el) {
         return before.indexOf(el) < 0;
-      })
-      : null);
+      }) || null;
+    }
     if (!layer) return null;
     return decorate(layer, def, local, id);
   }

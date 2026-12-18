@@ -190,16 +190,21 @@
     function createEditor(surface) {
         if (surface.editor) return surface.editor;
         if (!surface.monacoApi || !surface.monacoApi.editor || !ensureHost(surface)) return null;
+        var wasHidden = surface.host.hidden;
+        surface.host.hidden = false;
         try {
             surface.editor = surface.monacoApi.editor.create(surface.host, {
                 value: "", language: "plaintext", theme: "vs-dark", automaticLayout: true,
                 minimap: { enabled: false }, fontSize: 13, scrollBeyondLastLine: false,
                 fontFamily: "'JetBrains Mono','Fira Code','Cascadia Code','DejaVu Sans Mono','Ubuntu Mono',monospace"
             });
+            if (typeof surface.editor.layout === "function") surface.editor.layout();
         } catch (err) {
             report(err, "create");
             surface.editor = null;
             return null;
+        } finally {
+            surface.host.hidden = wasHidden;
         }
         bindEditor(surface, surface.editor);
         return surface.editor;
@@ -365,6 +370,9 @@
         buffer.enhanced.setSelection(caret.start, caret.end, false);
         buffer.enhanced.setScrollTop(typeof buffer.scroll === "number" ? buffer.scroll : 0);
         layout(surface);
+        if (typeof window.requestAnimationFrame === "function") {
+            window.requestAnimationFrame(function () { layout(surface); });
+        }
     }
     function closeBuffer(buffer) {
         if (!buffer) return;

@@ -167,10 +167,15 @@ async fn segment_fragment_proxy(
     req: Request<axum::body::Body>,
     sidebar: bool,
 ) -> Response {
-    if !matches!(*req.method(), Method::GET | Method::HEAD) {
+    let path = uri.path().to_string();
+    // The create-bot sheet posts its form to the owning botserver router; every
+    // other fragment route is read-only (GET/HEAD). CSRF is enforced there.
+    let allows_post = path == "/cloud/partials/bots/create";
+    if !matches!(*req.method(), Method::GET | Method::HEAD)
+        && !(allows_post && *req.method() == Method::POST)
+    {
         return StatusCode::METHOD_NOT_ALLOWED.into_response();
     }
-    let path = uri.path().to_string();
     if path == "/cloud/partials/sidebar.html" {
         let sidebar_path = "partials/sidebar.html".to_string();
         return if sidebar {

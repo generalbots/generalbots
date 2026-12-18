@@ -7,7 +7,7 @@
   var doc = window.document;
   if (!doc) return;
 
-  var state = { mode: "fit", zoom: 1, bound: false, observer: null, observedHost: null, deckKey: null };
+  var state = { mode: "fit", zoom: 1, bound: false, observer: null, observedHost: null, deckKey: null, refitTimer: null };
 
   function t(key, fallback) {
     return typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
@@ -138,6 +138,21 @@
     return view && view.getAttribute ? (view.getAttribute("data-presentation-id") || "") : "";
   }
 
+  // #4192 — viewport and sidebar transitions can report an intermediate host
+  // size before CSS layout settles. Refit on the next frame and once more
+  // after the transition so Fit always ends inside the available space.
+  function scheduleApply() {
+    if (state.mode !== "fit") return;
+    var run = function () { if (state.mode === "fit") apply(); };
+    if (typeof window.requestAnimationFrame === "function") window.requestAnimationFrame(run);
+    else run();
+    if (state.refitTimer !== null) window.clearTimeout(state.refitTimer);
+    state.refitTimer = window.setTimeout(function () {
+      state.refitTimer = null;
+      run();
+    }, 160);
+  }
+
   function observe() {
     if (typeof window.ResizeObserver !== "function") return;
     var canvas = activeCanvas();
@@ -151,7 +166,7 @@
     }
     try {
       state.observer = new window.ResizeObserver(function () {
-        if (state.mode === "fit") apply();
+        scheduleApply();
       });
       state.observer.observe(host);
       state.observedHost = host;
@@ -176,10 +191,10 @@
       pct.setAttribute("title", t("slides-zoom-reset", "100%"));
     }
     window.addEventListener("resize", function () {
-      if (state.mode === "fit") apply();
+      scheduleApply();
     });
     window.addEventListener("orientationchange", function () {
-      if (state.mode === "fit") window.setTimeout(apply, 120);
+      scheduleApply();
     });
   }
 

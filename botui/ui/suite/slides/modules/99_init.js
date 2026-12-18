@@ -1,5 +1,14 @@
 "use strict";
 
+function slidesCsrfHeaders(base) {
+  var headers = Object.assign({}, base || {});
+  if (!headers['X-CSRF-Token']) {
+    var match = String(document.cookie || '').match(/(?:^|;\s*)csrf_token=([^;]+)/);
+    if (match) headers['X-CSRF-Token'] = decodeURIComponent(match[1]);
+  }
+  return headers;
+}
+
 function deckRefFromParams(params, gp) {
   return params.get('deck_id') || params.get('file_id') || params.get('id') ||
     gp.deck_id || gp.file_id || gp.id || '';
@@ -910,7 +919,7 @@ function loadDrivePresentationIntoApp(linkParams) {
       form.append('bucket', bucket || '');
       form.append('path', file);
       form.append('source_kind', 'drive');
-      var importInit = { method: 'POST', body: form };
+      var importInit = { method: 'POST', body: form, headers: slidesCsrfHeaders() };
       if (controller) importInit.signal = controller.signal;
       updateOpenProgress(generation, slidesT('slides-open-importing', 'Importing {file}…', { file: fileName }), 75);
       return fetch('/api/slides/import', importInit);
@@ -993,7 +1002,7 @@ function openDevicePresentation(file) {
   form.append('file', file, fileName);
   form.append('source_kind', 'device');
   form.append('path', fileName);
-  var init = { method: 'POST', body: form };
+  var init = { method: 'POST', body: form, headers: slidesCsrfHeaders() };
   if (controller) init.signal = controller.signal;
   var promise = fetch('/api/slides/import', init)
     .then(function (r) {

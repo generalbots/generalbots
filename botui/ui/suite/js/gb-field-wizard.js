@@ -9,7 +9,7 @@
   var ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M18.4 5.6l-2.8 2.8M8.4 15.6l-2.8 2.8"/><circle cx="12" cy="12" r="2.5"/></svg>';
   var state = {
     field: null, anchor: null, menu: null, scope: null,
-    preview: null, initialized: false, sequence: 0,
+    preview: null, initialized: false, booted: false, sequence: 0,
   };
   var anchors = typeof WeakMap === "function" ? new WeakMap() : null;
 
@@ -467,11 +467,29 @@
     });
   }
 
+  function boot() {
+    if (state.booted) return;
+    state.booted = true;
+    mount(document);
+    if (window.GBFieldWizardAdapters) window.GBFieldWizardAdapters.init();
+    if (window.MutationObserver && document.body) {
+      var scheduled = false;
+      new window.MutationObserver(function () {
+        if (scheduled) return;
+        scheduled = true;
+        window.setTimeout(function () { scheduled = false; mount(document); }, 50);
+      }).observe(document.body, { childList: true, subtree: true });
+    }
+  }
+
   function init() {
     if (state.initialized) return;
     state.initialized = true;
-    mount(document);
-    if (window.GBFieldWizardAdapters) window.GBFieldWizardAdapters.init();
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", boot, { once: true });
+    } else {
+      boot();
+    }
     document.addEventListener("keydown", function (event) {
       if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key === "Enter") {
         var field = event.target;
@@ -505,14 +523,6 @@
       if (state.anchor && (state.anchor === event.target || (state.anchor.contains && state.anchor.contains(event.target)))) return;
       close(false);
     });
-    if (window.MutationObserver && document.body) {
-      var scheduled = false;
-      new window.MutationObserver(function () {
-        if (scheduled) return;
-        scheduled = true;
-        window.setTimeout(function () { scheduled = false; mount(document); }, 50);
-      }).observe(document.body, { childList: true, subtree: true });
-    }
   }
 
   function setField(field) {

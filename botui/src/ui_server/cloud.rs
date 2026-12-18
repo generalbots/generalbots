@@ -229,6 +229,10 @@ pub fn cloud_fragment_policy(path: &str) -> Option<CloudFragmentPolicy> {
         || rest.starts_with("services/")
         || rest.starts_with("invoices/")
         || rest.starts_with("organizations/")
+        || rest == "bots/new"
+        || rest == "bots/create"
+        || rest.starts_with("bots/status/")
+        || rest == "admin/ownership-summary"
     {
         return Some(CloudFragmentPolicy::Protected);
     }

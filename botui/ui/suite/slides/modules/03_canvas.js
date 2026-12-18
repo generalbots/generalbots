@@ -1,5 +1,25 @@
 "use strict";
 
+// #4191 — every canvas write (drag/resize/rotate/delete/add) runs with the
+// same double-submit CSRF header used by the import path. Direct Slides pages
+// mount without the suite security bootstrap, so a bare fetch is rejected with
+// 403 csrf_validation_failed and the optimistic move is rolled back.
+function slidesCanvasWriteHeaders(base) {
+  var headers = Object.assign({ "Content-Type": "application/json" }, base || {});
+  try {
+    if (window.GBSecurity && typeof window.GBSecurity.buildAuthHeaders === "function") {
+      headers = window.GBSecurity.buildAuthHeaders(headers);
+    }
+    if (typeof slidesCsrfHeaders === "function") {
+      headers = slidesCsrfHeaders(headers);
+    } else if (!headers["X-CSRF-Token"] && !headers["x-csrf-token"]) {
+      var match = String(document.cookie || "").match(/(?:^|;\s*)csrf_token=([^;]+)/);
+      if (match) headers["X-CSRF-Token"] = decodeURIComponent(match[1]);
+    }
+  } catch (err) { /* same-origin cookie fallback */ }
+  return headers;
+}
+
 // #3877 — the formatting toggles report the element that is selected now, not
 // the value of the last click. Every selection change re-reads that element.
 function slidesSyncFormatToolbar() {
@@ -188,7 +208,7 @@ SlideCanvas.deleteElement = function (el) {
   }
   fetch("/api/slides/element/delete", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: slidesCanvasWriteHeaders(),
     body: JSON.stringify({
       presentation_id: deck,
       slide_index: slideIndex,
@@ -329,7 +349,7 @@ SlideCanvas.insertShape = function (type) {
   };
   fetch("/api/slides/element/add", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: slidesCanvasWriteHeaders(),
     body: JSON.stringify(payload)
   }).catch(function (err) {
     console.error("[gb-slides] Failed to add element:", err);
@@ -379,7 +399,7 @@ SlideCanvas.persistElement = function (el, text, changed, previous) {
   };
   var request = fetch("/api/slides/element/update", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: slidesCanvasWriteHeaders(),
     body: JSON.stringify(payload)
   }).then(function (response) {
     if (response.status === 403 || response.status === 401) {
@@ -422,7 +442,7 @@ SlideCanvas.persistSlide = function () {
   var elements = $$(".sl-element", canvas).map(function (el) { return el.dataset.id; });
   fetch("/api/slides/element/add", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: slidesCanvasWriteHeaders(),
     body: JSON.stringify({ presentation_id: (window.getSlidesPresentationId && window.getSlidesPresentationId()) || "", slide_id: slide, elements: elements })
   }).catch(function (err) {
     console.error("[gb-slides] Failed to persist slide elements:", err);

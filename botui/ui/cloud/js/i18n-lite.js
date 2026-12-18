@@ -125,7 +125,16 @@
 
   function tOr(key, fallback, params) {
     var value = t(key, params);
-    return value === key ? fallback : value;
+    if (value !== key) return value;
+    var text = fallback == null ? "" : String(fallback);
+    if (params && typeof params === "object") {
+      Object.keys(params).forEach(function (name) {
+        text = text
+          .split("{" + name + "}").join(String(params[name]))
+          .split("{$" + name + "}").join(String(params[name]));
+      });
+    }
+    return text;
   }
 
   function params(element) {

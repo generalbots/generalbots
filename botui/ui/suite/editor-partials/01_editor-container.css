@@ -275,7 +275,9 @@ body:has(.editor-container) {
 
 .editor-main-col {
     flex: 1 1 0%;
-    height: 0;
+    /* The editor body is a row flex container: an explicit height here wins
+       over stretch and collapses the column (and Monaco) to 0px. */
+    align-self: stretch;
     display: flex;
     flex-direction: column;
     min-width: 0;

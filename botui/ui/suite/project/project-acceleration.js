@@ -51,11 +51,18 @@
     return String(year) + "-" + String(month + 1).padStart(2, "0") + "-" + String(day).padStart(2, "0");
   }
 
+  function csrfHeaders() {
+    var headers = { "Content-Type": "application/json", Accept: "application/json" };
+    var match = String((root.document && root.document.cookie) || "").match(/(?:^|;\s*)csrf_token=([^;]+)/);
+    if (match) headers["X-CSRF-Token"] = decodeURIComponent(match[1]);
+    return headers;
+  }
+
   function apiJson(url, method, body) {
     return fetch(url, {
       method: method,
       credentials: "same-origin",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      headers: csrfHeaders(),
       body: body == null ? undefined : JSON.stringify(body)
     }).then(function (response) {
       return response.text().then(function (text) {

@@ -317,7 +317,8 @@
       var eligible = sources.some(function (source) {
         return actionableElements(source, options).length > 0;
       });
-      var overflow = eligible && (container.scrollWidth > container.clientWidth + 1 || sources.length > 1);
+      var collapsed = container.querySelector('.tb-overflow-collapsed');
+      var overflow = eligible && (container.scrollWidth > container.clientWidth + 1 || !!collapsed || sources.length > 1);
       btn.classList.toggle("visible", overflow);
       if (!overflow) closeMenu(menu, false);
     }

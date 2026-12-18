@@ -91,9 +91,11 @@
   }
 
   function request(url, body) {
+    var headers = { "Content-Type": "application/json" };
+    if (typeof slidesCsrfHeaders === "function") headers = slidesCsrfHeaders(headers);
     return fetch(url, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: headers,
       body: JSON.stringify(body)
     }).then(function (response) {
       // A non-2xx answer is a refusal, so throw before reading the body; an

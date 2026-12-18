@@ -8,8 +8,55 @@ function plOn(id, event, handler) {
     if (node) node.addEventListener(event, handler);
 }
 
+function plPaneWidth() {
+    const app = document.getElementById("player-app");
+    if (app && app.clientWidth) return app.clientWidth;
+    const host = app && app.closest ? app.closest(".window-element, .window-element-glass, .window") : null;
+    if (host && host.clientWidth) return host.clientWidth;
+    return window.innerWidth || 0;
+}
+
 function plIsWide() {
-    return !window.matchMedia || window.matchMedia("(min-width: 1025px)").matches;
+    return plPaneWidth() >= 1025;
+}
+
+function plSyncPaneLayout() {
+    const app = document.getElementById("player-app");
+    if (!app) return;
+    const width = plPaneWidth();
+    const wasNarrow = app.classList.contains("player-pane-le1024");
+    app.classList.toggle("player-pane-le1180", width <= 1180);
+    app.classList.toggle("player-pane-le1024", width <= 1024);
+    app.classList.toggle("player-pane-le768", width <= 768);
+    app.classList.toggle("player-pane-le420", width <= 420);
+    const narrow = width <= 1024;
+    if (!narrow) {
+        if (wasNarrow) plCloseDrawers();
+        const button = document.getElementById("btn-queue");
+        if (button) button.setAttribute("aria-expanded", app.classList.contains("queue-collapsed") ? "false" : "true");
+        return;
+    }
+    const library = document.getElementById("playerDrawerToggle");
+    if (library) library.setAttribute("aria-expanded", app.classList.contains("library-open") ? "true" : "false");
+    const queue = document.getElementById("btn-queue");
+    if (queue) queue.setAttribute("aria-expanded", app.classList.contains("queue-open") ? "true" : "false");
+}
+
+function plBindPaneLayout(owner) {
+    plSyncPaneLayout();
+    if (typeof window.ResizeObserver === "function") {
+        const observer = new window.ResizeObserver(function () {
+            if (!owner || !owner.active) return;
+            plSyncPaneLayout();
+        });
+        const app = document.getElementById("player-app");
+        if (app) observer.observe(app);
+        owner.cleanups.push(function () { observer.disconnect(); });
+    }
+    plBindOwnerEvent(owner, window, "resize", function () {
+        if (!owner || !owner.active) return;
+        plSyncPaneLayout();
+    });
 }
 
 function plCloseDrawers() {
@@ -238,6 +285,7 @@ async function plInit() {
     plBindKeyboard(owner);
     plBindLifecycle(owner);
     plBindLifecycleDisposer(owner);
+    plBindPaneLayout(owner);
     if (plIsWide()) plToggleQueue(true);
     plSyncActions(false);
     plSyncControls();

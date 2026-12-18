@@ -315,6 +315,18 @@
             closeModal();
         });
 
+        listen(root, "htmx:configRequest", function (event) {
+            if (!isLive()) return;
+            var detail = event && event.detail;
+            if (!detail || !detail.headers) return;
+            try {
+                var match = String(document.cookie || "").match(/(?:^|;\s*)csrf_token=([^;]+)/);
+                if (match && !detail.headers["X-CSRF-Token"]) {
+                    detail.headers["X-CSRF-Token"] = decodeURIComponent(match[1]);
+                }
+            } catch (e) { }
+        });
+
         listen(root, "htmx:responseError", function (evt) {
             if (!requestOwned(evt)) return;
             var xhr = evt.detail && evt.detail.xhr;

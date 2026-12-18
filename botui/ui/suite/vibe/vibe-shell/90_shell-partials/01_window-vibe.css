@@ -70,6 +70,7 @@ body.vibe-toolbar-mode .vibe-shell-toolbar {
 }
 
 .vibe-shell-toolbar.vibe-shell-tb-grid {
+    flex-direction: row;
     flex-wrap: wrap;
     align-items: center;
     align-content: center;

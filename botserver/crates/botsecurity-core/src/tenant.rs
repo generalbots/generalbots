@@ -193,6 +193,24 @@ pub fn email_from_claims(headers: &HeaderMap) -> Option<String> {
     verified_claims(headers)?.email
 }
 
+/// Resolves the signed-in caller's email from either a verified JWT claim or
+/// an opaque suite session token resolved through the auth session cache.
+///
+/// #4307 — HR review role checks used `email_from_claims` alone, so cookie /
+/// opaque suite sessions resolved to an empty actor and every signed-in
+/// employee or reviewer was treated as HR (read-only).
+pub fn email_from_request(headers: &HeaderMap) -> Option<String> {
+    if let Some(email) = email_from_claims(headers) {
+        if !email.trim().is_empty() {
+            return Some(email);
+        }
+    }
+    let token = request_token(headers)?;
+    crate::lookup_session_cache(&token)
+        .map(|entry| entry.email)
+        .filter(|email| !email.trim().is_empty())
+}
+
 /// Resolves the user's workspace branch from their org membership binding
 /// (users → user_organizations → branches) when no server-minted claim and no
 /// XRM contact row are available. Returns `None` when the user has no verified

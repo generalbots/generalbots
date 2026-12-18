@@ -82,11 +82,11 @@
   function fillFilters(items, options) {
     const filters = reviewState().filters;
     const periods = {}, owners = {}, teams = {}, opt = options || {};
-    (opt.periods || []).forEach((p) => { if (p) periods[p] = true; });
+    (opt.periods || []).forEach((p) => { if (p) periods[p] = String(p); });
     (opt.owners || []).forEach((o) => { if (o && o.id) owners[o.id] = o.name || o.id.slice(0, 8); });
     (opt.teams || []).forEach((t) => { if (t && t.id) teams[t.id] = t.name || t.id.slice(0, 8); });
     items.forEach((item) => {
-      if (item.period) periods[item.period] = true;
+      if (item.period) periods[item.period] = String(item.period);
       if (item.owner_id) owners[item.owner_id] = item.owner_name || item.owner_id.slice(0, 8);
       if (item.team_id) teams[item.team_id] = item.team_name || item.team_id.slice(0, 8);
       if (item.department_id) teams[item.department_id] = item.department_name || item.department_id.slice(0, 8);

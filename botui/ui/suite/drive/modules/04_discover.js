@@ -33,7 +33,9 @@ async function resolveDriveBucket(navigationId, mountGeneration) {
             return;
         }
 
-        var botName = window.__INITIAL_BOT_NAME__ || window.location.pathname.split('/').filter(Boolean)[0] || '';
+        var pathSegment = window.location.pathname.split('/').filter(Boolean)[0] || '';
+        if (pathSegment === 'suite') pathSegment = '';
+        var botName = window.__INITIAL_BOT_NAME__ || pathSegment;
         if (botName) {
             const orgBucket = botName + ".gborg";
             const path = botName + ".gbai/" + botName + ".gbdrive";

@@ -85,6 +85,16 @@
     var url = typeof app.dashboardQuery === "function"
       ? app.dashboardQuery()
       : "/api/goals/dashboard";
+    // #4219 — the visible period badge must name the selected scope, including
+    // All periods, instead of keeping the quarter rendered at boot.
+    var periodSelect = document.getElementById("period-select");
+    var periodBadge = document.getElementById("current-period");
+    if (periodSelect && periodBadge) {
+      var selectedPeriod = periodSelect.options[periodSelect.selectedIndex];
+      periodBadge.textContent = selectedPeriod
+        ? selectedPeriod.textContent.trim()
+        : periodSelect.value;
+    }
     fetch(url)
       .then(function (r) {
         if (!r.ok) throw new Error("HTTP " + r.status);

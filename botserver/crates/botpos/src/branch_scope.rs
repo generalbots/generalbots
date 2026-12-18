@@ -15,13 +15,28 @@ use uuid::Uuid;
 
 const DENIED: &str = "missing tenant claims: sign in again";
 
-/// Resolves the caller's branch from verified claims only.
+/// Resolves the caller's branch from verified claims, or from the session
+/// cache for an opaque `gb_*` suite cookie. A verified SaaS JWT with no
+/// workspace branch keeps the explicit global tenant (nil); unverified or
+/// anonymous callers are still refused with 401.
 pub(crate) fn resolve_branch(headers: &HeaderMap) -> Result<Uuid, (StatusCode, String)> {
     // `sub` is mandatory in a verified SaaS JWT. Its presence proves the
     // token passed signature/expiry verification, so a forged or anonymous
     // caller can never reach the global-scope fallback below.
     let verified = tenant::user_id_from_claims(headers).is_some();
-    branch_for_verified_claims(verified, tenant::branch_from_claims(headers))
+    if verified {
+        return branch_for_verified_claims(true, tenant::branch_from_claims(headers));
+    }
+    // #3622 keeps the suite session token in the HttpOnly cookie instead of
+    // readable storage, so browser POS calls arrive without an Authorization
+    // JWT. Resolve the opaque session the same way other workspace handlers
+    // do: require a known organization, then map it to its active branch.
+    if tenant::org_from_request(headers).is_none() {
+        return branch_for_verified_claims(false, None);
+    }
+    let pool = crate::db::pool().map_err(|_| (StatusCode::SERVICE_UNAVAILABLE, DENIED.to_string()))?;
+    let mut conn = pool.get().map_err(|_| (StatusCode::SERVICE_UNAVAILABLE, DENIED.to_string()))?;
+    Ok(tenant::branch_from_request(headers, &mut conn).unwrap_or_else(Uuid::nil))
 }
 
 /// Pure decision helper: keeps the accept/reject boundary testable offline

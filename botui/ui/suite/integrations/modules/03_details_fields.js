@@ -242,12 +242,12 @@
             '<div><dt>' + namespace.escapeHtml(t("integrations-banking-location", "Supported location")) + '</dt><dd>' + namespace.escapeHtml(regions || unspecified) + '</dd></div>' +
             '<div><dt>' + namespace.escapeHtml(t("integrations-banking-account-types", "Account types")) + '</dt><dd>' + namespace.escapeHtml(accountTypes || unspecified) + '</dd></div>' +
             '<div><dt>' + namespace.escapeHtml(t("integrations-banking-permissions", "Read permissions")) + '</dt><dd>' + namespace.escapeHtml(permissions) + '</dd></div>' +
-            '</dl>' + renderBankingEligibility(provider, profile) +
+            '</dl>' + renderBankingEligibility(provider, profile, permissions) +
             '<p class="integrations-readonly-note">' +
             namespace.escapeHtml(t("integrations-banking-safety-note", "Opening details or changing filters never starts consent, import, payment or transfer.")) + '</p></section>';
     }
 
-    function renderBankingEligibility(provider, profile) {
+    function renderBankingEligibility(provider, profile, permissions) {
         var providerId = namespace.text(provider && provider.id, "").toLowerCase();
         var items = [];
         if (providerId === "plaid") {

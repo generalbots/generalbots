@@ -28,6 +28,64 @@
     return html + "</div></section>";
   }
 
+  function objectivesHtml(list) {
+    let html = '<section class="growth-plan-section" data-growth-plan-objectives><h3>' +
+      escapeHtml(t("goals-plan-objectives", "Objectives and key results")) + "</h3>";
+    if (!list.length) {
+      return html + '<p class="form-help">' +
+        escapeHtml(t("goals-plan-empty-objectives",
+          "No objectives were proposed.")) + "</p></section>";
+    }
+    const ownerText = function (item) {
+      if (item && item.owner_id) return String(item.owner_id);
+      const reason = item && item.owner_missing_reason ? " (" + String(item.owner_missing_reason) + ")" : "";
+      return t("goals-plan-owner-missing", "Missing accountable owner") + reason;
+    };
+    html += '<div class="growth-plan-list">';
+    list.forEach(function (objective) {
+      const objectiveKey = objective.item_key || objective.id || "";
+      const dependencies = Array.isArray(objective.dependencies) && objective.dependencies.length
+        ? objective.dependencies.map(String).join(", ")
+        : t("goals-plan-none", "None");
+      html += '<div class="growth-plan-row" data-objective-key="' +
+        escapeHtml(String(objectiveKey)) + '"><strong>' +
+        escapeHtml(String(objective.title || "")) + "</strong>" +
+        '<dl class="growth-plan-summary">' +
+        G.summaryRow(t("goals-plan-level", "Level"), G.humanValue(objective.level)) +
+        G.summaryRow(t("goals-plan-unit", "Unit"), G.humanValue(objective.unit_id)) +
+        G.summaryRow(t("goals-plan-owner", "Accountable owner"), ownerText(objective)) +
+        G.summaryRow(t("goals-plan-cadence", "Cadence"), G.humanValue(objective.cadence)) +
+        G.summaryRow(t("goals-plan-dependencies", "Dependencies"), dependencies) +
+        G.summaryRow(t("goals-plan-rationale", "Rationale"), G.humanValue(objective.rationale)) +
+        "</dl>";
+      const keyResults = Array.isArray(objective.key_results) ? objective.key_results : [];
+      if (!keyResults.length) {
+        html += '<p class="form-help">' +
+          escapeHtml(t("goals-plan-empty-key-results",
+            "No key results were proposed.")) + "</p>";
+      } else {
+        html += '<ul class="growth-plan-key-results">';
+        keyResults.forEach(function (kr) {
+          html += '<li data-key-result-key="' +
+            escapeHtml(String(kr.item_key || "")) + '"><strong>' +
+            escapeHtml(String(kr.title || "")) + "</strong>" +
+            '<dl class="growth-plan-summary">' +
+            G.summaryRow(t("goals-plan-baseline", "Baseline"), G.humanValue(kr.baseline)) +
+            G.summaryRow(t("goals-plan-target", "Target"), G.humanValue(kr.target)) +
+            G.summaryRow(t("goals-plan-unit", "Unit"), G.humanValue(kr.unit)) +
+            G.summaryRow(t("goals-plan-owner", "Accountable owner"), ownerText(kr)) +
+            G.summaryRow(t("goals-plan-cadence", "Cadence"), G.humanValue(kr.cadence)) +
+            G.summaryRow(t("goals-plan-attribution", "Attribution rule"), G.humanValue(kr.attribution_rule)) +
+            G.summaryRow(t("goals-plan-rationale", "Rationale"), G.humanValue(kr.rationale)) +
+            "</dl></li>";
+        });
+        html += "</ul>";
+      }
+      html += "</div>";
+    });
+    return html + "</div></section>";
+  }
+
   function initiativesHtml(list, objectives) {
     let html = '<section class="growth-plan-section"><h3>' +
       escapeHtml(t("goals-plan-initiatives", "Initiatives and projects")) + "</h3>" +
@@ -147,6 +205,7 @@
         "Baseline not provided; amounts stay provisional until you add an authorized source.")) + "</p>";
     }
     html += G.unresolvedHtml(draft.unresolved_inputs);
+    html += objectivesHtml(draft.objectives || []);
     html += contributionsHtml(draft.contributions || []);
     html += initiativesHtml(draft.initiatives || [], draft.objectives || []);
     html += workItemsHtml(draft.work_items || []);

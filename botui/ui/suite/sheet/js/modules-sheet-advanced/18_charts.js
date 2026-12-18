@@ -62,8 +62,9 @@
 
   function fmtTick(v) {
     const n = Number(v) || 0;
-    if (Math.abs(n) >= 1000) return gbFormatNumber(n, { maximumFractionDigits: 1 });
-    return gbFormatNumber(n, { maximumFractionDigits: 2 });
+    const opts = { maximumFractionDigits: Math.abs(n) >= 1000 ? 1 : 2 };
+    if (typeof window.gbFormatNumber === "function") return window.gbFormatNumber(n, opts);
+    return new Intl.NumberFormat(undefined, opts).format(n);
   }
 
   const LABEL_FILL = "var(--sheet-fg, var(--id-ink))";

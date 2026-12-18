@@ -144,19 +144,19 @@
       '<p class="goals-outcome-goal">' + escapeHtml(kr.objective_title || "") + " › <strong>" +
       escapeHtml(kr.title || "") + "</strong></p>" +
       '<dl class="review-facts goals-followup-facts">' +
-      view.fact(tr("goals-review-baseline", "Baseline"), escapeHtml(num(kr.baseline)) + " " + unit) +
-      view.fact(tr("goals-review-current", "Current"), escapeHtml(num(kr.current)) + " " + unit) +
-      view.fact(tr("goals-review-target", "Target"), escapeHtml(num(kr.target)) + " " + unit) +
-      view.fact(tr("goals-review-trend", "Trend"), trend + " " + unit) +
-      view.fact(tr("goals-review-owner", "Owner"), escapeHtml(kr.owner_name || tr("goals-unassigned", "Unassigned"))) +
-      view.fact(tr("goals-kr-due", "Due"), escapeHtml(kr.due_date ? when(kr.due_date) : "—")) +
-      view.fact(tr("goals-review-evidence", "Last evidence"), evidenceDate) +
+      view().fact(tr("goals-review-baseline", "Baseline"), escapeHtml(num(kr.baseline)) + " " + unit) +
+      view().fact(tr("goals-review-current", "Current"), escapeHtml(num(kr.current)) + " " + unit) +
+      view().fact(tr("goals-review-target", "Target"), escapeHtml(num(kr.target)) + " " + unit) +
+      view().fact(tr("goals-review-trend", "Trend"), trend + " " + unit) +
+      view().fact(tr("goals-review-owner", "Owner"), escapeHtml(kr.owner_name || tr("goals-unassigned", "Unassigned"))) +
+      view().fact(tr("goals-kr-due", "Due"), escapeHtml(kr.due_date ? when(kr.due_date) : "—")) +
+      view().fact(tr("goals-review-evidence", "Last evidence"), evidenceDate) +
       "</dl>" +
-      "<h4>" + escapeHtml(tr("goals-followup-evidence-title", "Evidence")) + "</h4>" + view.evidenceHtml(context) +
-      view.approvalsHtml(context) +
-      "<h4>" + escapeHtml(tr("goals-followup-work-title", "Work in progress")) + "</h4>" + view.tasksHtml(context) +
+      "<h4>" + escapeHtml(tr("goals-followup-evidence-title", "Evidence")) + "</h4>" + view().evidenceHtml(context) +
+      view().approvalsHtml(context) +
+      "<h4>" + escapeHtml(tr("goals-followup-work-title", "Work in progress")) + "</h4>" + view().tasksHtml(context) +
       '<div class="goals-followup-assign-host">' +
-      view.assignFormHtml(context, proposal) + "</div>" +
+      view().assignFormHtml(context, proposal) + "</div>" +
       '<p class="goals-outcome-status goals-followup-status" role="status" aria-live="polite" aria-atomic="true"></p>' +
       "</div>";
     const heading = node.querySelector("#goals-followup-heading");
@@ -261,12 +261,12 @@
     if (hostNode && !node.querySelector(".goals-followup-preview")) {
       const wrapper = document.createElement("div");
       wrapper.className = "goals-followup-preview-host";
-      wrapper.innerHTML = view.previewHtml(built);
+      wrapper.innerHTML = view().previewHtml(built);
       const form = node.querySelector("[data-followup-form=assign]");
       if (form && form.parentNode) form.parentNode.insertBefore(wrapper, form);
       else hostNode.appendChild(wrapper);
     } else if (holder) {
-      holder.innerHTML = view.previewHtml(built);
+      holder.innerHTML = view().previewHtml(built);
     }
   }
 
@@ -284,7 +284,7 @@
 
   async function confirmAssignment(button) {
     if (!current || !preview) return;
-    const payload = Object.assign({}, preview.payload, { confirmed: true });
+    const payload = Object.assign({}, preview().payload, { confirmed: true });
     if (button) button.disabled = true;
     setStatus(tr("goals-followup-saving", "Creating the follow-up task…"), "loading");
     try {
@@ -395,7 +395,7 @@
       if (!holder) return;
       const existing = holder.querySelector(".goals-followup-reassign-host");
       const targetHost = existing || holder.querySelector(".goals-followup-assign-host");
-      if (targetHost) targetHost.innerHTML = view.reassignFormHtml(current.context, reassign.getAttribute("data-followup-reassign"));
+      if (targetHost) targetHost.innerHTML = view().reassignFormHtml(current.context, reassign.getAttribute("data-followup-reassign"));
       return;
     }
     if (target.closest("[data-followup-reassign-confirm]")) {

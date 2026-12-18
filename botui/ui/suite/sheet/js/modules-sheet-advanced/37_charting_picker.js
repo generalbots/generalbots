@@ -8,7 +8,15 @@
   ];
   const HIERARCHY = { heatmap: true, treemap: true, sunburst: true };
 
-  function label(key, fallback, params) { return t(key, fallback, params); }
+  function label(key, fallback, params) {
+    let text = t(key, fallback, params);
+    if (params && typeof params === "object" && typeof text === "string") {
+      Object.keys(params).forEach(function (name) {
+        text = text.split("{" + name + "}").join(String(params[name]));
+      });
+    }
+    return text;
+  }
 
   function defaultPosition(rangeText) {
     const parsed = window.SheetChartingData && window.SheetChartingData.parseRange

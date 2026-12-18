@@ -86,6 +86,33 @@
     return document.body.classList.contains("is-admin");
   }
 
+  function resolveAdmin(onResult) {
+    if (isAdmin()) {
+      onResult(true, null);
+      return;
+    }
+    if (typeof fetch !== "function") {
+      onResult(false, 0);
+      return;
+    }
+    fetch("/api/auth/me", { credentials: "same-origin", cache: "no-store" }).then(function (response) {
+      if (!response.ok) {
+        onResult(false, response.status);
+        return null;
+      }
+      return response.json().then(function (user) {
+        var roles = user && Array.isArray(user.roles) ? user.roles : [];
+        var admin = roles.some(function (role) {
+          return typeof role === "string" && /^(admin|super_admin|superadmin)$/i.test(role);
+        });
+        if (admin) document.body.classList.add("is-admin");
+        onResult(admin, admin ? null : 403);
+      });
+    }).catch(function () {
+      onResult(false, 0);
+    });
+  }
+
   function deniedReason(error) {
     var status = error && error.status;
     if (status === 401 || status === 403) return "denied";
@@ -144,15 +171,22 @@
         "The events service is unavailable. Replay stays disabled until it returns."));
       return;
     }
-    if (!isAdmin()) {
-      setReplayState("denied", tr("events-state-denied",
-        "Replay requires an administrator account. Nothing can be delivered from here."));
-      return;
-    }
-    // #3475 — the unfiltered stream is the administrator inspector. Open it
-    // only after the role check; the service enforces the same rule.
-    if (NS.stream && typeof NS.stream.start === "function") NS.stream.start();
-    loadLetters();
+    resolveAdmin(function (admin, status) {
+      if (!admin) {
+        if (status === 401 || status === 403) {
+          setReplayState("denied", tr("events-state-denied",
+            "Replay requires an administrator account. Nothing can be delivered from here."));
+        } else {
+          setReplayState("unavailable", tr("events-state-unavailable",
+            "The events service is unavailable. Replay stays disabled until it returns."));
+        }
+        return;
+      }
+      // #3475 — the unfiltered stream is the administrator inspector. Open it
+      // only after the role check; the service enforces the same rule.
+      if (NS.stream && typeof NS.stream.start === "function") NS.stream.start();
+      loadLetters();
+    });
   }
 
   window.addEventListener("gb:auth:login", function () {

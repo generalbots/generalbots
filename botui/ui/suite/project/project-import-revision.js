@@ -116,7 +116,11 @@
             }
         }
         try {
-            var resp = await fetch("/api/projects/import/preview", { method: "POST", body: form });
+            var resp = await fetch("/api/projects/import/preview", {
+                method: "POST",
+                headers: typeof projectCsrfHeaders === "function" ? projectCsrfHeaders() : {},
+                body: form
+            });
             var detail = await resp.json().catch(function () { return {}; });
             if (!resp.ok) throw new Error(detail.error || ("HTTP " + resp.status));
             if (state) state.preview = detail;
@@ -349,7 +353,11 @@
         }
         form.append("decisions", JSON.stringify(collected.decisions));
         try {
-            var resp = await fetch("/api/projects/import/compare", { method: "POST", body: form });
+            var resp = await fetch("/api/projects/import/compare", {
+                method: "POST",
+                headers: typeof projectCsrfHeaders === "function" ? projectCsrfHeaders() : {},
+                body: form
+            });
             var result = await resp.json().catch(function () { return {}; });
             if (!resp.ok) throw new Error(result.error || ("HTTP " + resp.status));
             var projectId = result.project && result.project.id ? result.project.id : currentProjectId;

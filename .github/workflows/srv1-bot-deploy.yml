@@ -278,6 +278,7 @@ jobs:
           health() {
             incus_exec systemctl is-active --quiet botserver &&
               incus_exec systemctl is-active --quiet botui &&
+              (incus_exec test -x "$BIN/oc" || incus_exec test -x "$BIN/mc") &&
               incus_exec curl -fsS -o /dev/null http://localhost:5858/health &&
               incus_exec curl -fsS -o /dev/null http://localhost:5859/health &&
               incus_exec curl -fsS -o /dev/null http://localhost:5859/suite/desktop.html
@@ -333,6 +334,12 @@ jobs:
           verify_binary "$BIN/botserver.new" "$BIN/botserver"
           verify_binary "$BIN/botui.new" "$BIN/botui"
           rm -f "$BIN/botserver.new" "$BIN/botui.new"
+
+          # #4537 — cloud bot provisioning invokes the OC client. Some images
+          # ship only the mc-compatible binary; ensure the documented path.
+          if incus_exec test -x "$BIN/mc" && ! incus_exec test -e "$BIN/oc"; then
+            incus_exec ln -sf "$BIN/mc" "$BIN/oc"
+          fi
 
           incus_exec systemctl start botserver botui
 

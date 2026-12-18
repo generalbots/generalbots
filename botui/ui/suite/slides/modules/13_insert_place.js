@@ -60,6 +60,7 @@ SlidesInsertPlace.post = function (path, payload) {
   if (security && typeof security.buildAuthHeaders === "function") {
     headers = security.buildAuthHeaders(headers);
   }
+  if (typeof slidesCsrfHeaders === "function") headers = slidesCsrfHeaders(headers);
   return fetch(path, {
     method: "POST",
     headers: headers,

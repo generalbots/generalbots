@@ -387,6 +387,82 @@
     });
   }
 
+  var collapseTimer = 0;
+  var collapseSignature = "";
+  function overflowPriority(el, index) {
+    var declared = el && typeof el.getAttribute === "function" ? el.getAttribute("data-command-priority") : "";
+    if (declared !== null && declared !== "") {
+      var parsed = Number(declared);
+      if (isFinite(parsed)) return parsed;
+    }
+    return 100 + index;
+  }
+
+  /* #4195 — collapse lower-priority commands into the labeled, searchable
+     overflow before the row develops an internal horizontal scroll. Collapsed
+     controls stay in the DOM (display is not hidden) so the shared overflow
+     menu still lists them with their labels and shortcuts. */
+  function collapseToolbar() {
+    var root = document.querySelector(".slides-toolbar-row-main .toolbar-center");
+    if (!root || typeof root.querySelectorAll !== "function") return false;
+    var selector = "button, select, input, .sl-color, label, [role='button']";
+    var items = [];
+    var raw = root.querySelectorAll(selector);
+    for (var i = 0; i < raw.length; i += 1) {
+      var el = raw[i];
+      if (!el || el.classList.contains("toolbar-overflow-btn")) continue;
+      if (el.closest && el.closest(".toolbar-overflow-menu")) continue;
+      if (el.closest && el.closest(".gb-command-sheet")) continue;
+      el.classList.remove("tb-overflow-collapsed");
+      items.push(el);
+    }
+    var groups = root.querySelectorAll(".toolbar-group");
+    for (var g = 0; g < groups.length; g += 1) groups[g].classList.remove("tb-overflow-collapsed");
+    var guard = 0;
+    var reserve = 36;
+    while (items.length && root.scrollWidth > root.clientWidth - reserve && guard < 200) {
+      var visible = [];
+      for (var j = 0; j < items.length; j += 1) {
+        if (!items[j].classList.contains("tb-overflow-collapsed")) visible.push({ el: items[j], idx: j });
+      }
+      if (!visible.length) break;
+      visible.sort(function (a, b) {
+        return overflowPriority(b.el, b.idx) - overflowPriority(a.el, a.idx);
+      });
+      visible[0].el.classList.add("tb-overflow-collapsed");
+      guard += 1;
+    }
+    for (var k = 0; k < groups.length; k += 1) {
+      var kids = groups[k].querySelectorAll("button, select, input, .sl-color, label, [role='button']");
+      if (!kids.length) continue;
+      var all = true;
+      for (var m = 0; m < kids.length; m += 1) {
+        if (!kids[m].classList.contains("tb-overflow-collapsed")) { all = false; break; }
+      }
+      if (all) groups[k].classList.add("tb-overflow-collapsed");
+    }
+    var signature = "";
+    for (var s = 0; s < items.length; s += 1) {
+      if (items[s].classList.contains("tb-overflow-collapsed")) signature += (items[s].id || s) + ",";
+    }
+    for (var t = 0; t < groups.length; t += 1) {
+      if (groups[t].classList.contains("tb-overflow-collapsed")) signature += "g" + t + ",";
+    }
+    if (signature === collapseSignature) return false;
+    collapseSignature = signature;
+    return true;
+  }
+
+  function scheduleCollapse() {
+    if (collapseTimer && typeof window.clearTimeout === "function") window.clearTimeout(collapseTimer);
+    collapseTimer = later(function () {
+      collapseTimer = 0;
+      if (collapseToolbar()) {
+        try { window.dispatchEvent(new Event("resize")); } catch (error) { /* optional */ }
+      }
+    }, 60);
+  }
+
   function enhanceOverflow() {
     var roots = queryAll(".slides-toolbar-row, .slides-toolbar .toolbar-center");
     for (var i = 0; i < roots.length; i += 1) {
@@ -394,6 +470,7 @@
       if (!root || typeof root.querySelector !== "function") continue;
       bindOverflowButton(root.querySelector(".toolbar-overflow-btn"));
     }
+    scheduleCollapse();
   }
 
   function init() {
@@ -410,6 +487,7 @@
       enhanceOverflow();
     }
     bindShell();
+    winOn("resize", scheduleCollapse);
   }
 
   window.slidesInitToolbarOverflow = init;

@@ -31,16 +31,50 @@ const LIST_LIMIT: i64 = 500;
 
 /// Tenant branch of the caller.
 ///
-/// #2066 — this used to fall back to `Uuid::nil()`, so a request that carried no
-/// valid claims wrote into the global branch instead of being refused. A KYC
-/// write must never be globalized by accident.
+/// #2066 — this used to fall back to `Uuid::nil()` for anonymous callers, so a
+/// request without claims wrote into the global branch instead of being refused.
+/// A KYC write must never be globalized by accident. A verified token with no
+/// workspace branch (the global SaaS admin) maps to the explicit global tenant;
+/// unverified/anonymous callers are still refused.
 pub(crate) fn resolve_branch(headers: &HeaderMap) -> Result<Uuid, (StatusCode, String)> {
-    botcore::shared::tenant::branch_from_claims(headers).ok_or_else(|| {
-        (
+    let verified = botcore::shared::tenant::user_id_from_claims(headers).is_some();
+    branch_for_verified_claims(verified, botcore::shared::tenant::branch_from_claims(headers))
+}
+
+fn branch_for_verified_claims(
+    verified: bool,
+    claim: Option<Uuid>,
+) -> Result<Uuid, (StatusCode, String)> {
+    if !verified {
+        return Err((
             StatusCode::UNAUTHORIZED,
             "missing tenant claims: sign in again".to_string(),
-        )
-    })
+        ));
+    }
+    Ok(claim.unwrap_or_else(Uuid::nil))
+}
+
+#[cfg(test)]
+mod branch_scope_tests {
+    use super::branch_for_verified_claims;
+    use axum::http::StatusCode;
+    use uuid::Uuid;
+
+    #[test]
+    fn verified_claim_is_used_and_verified_global_admin_gets_nil_scope() {
+        let branch = Uuid::new_v4();
+        assert_eq!(branch_for_verified_claims(true, Some(branch)), Ok(branch));
+        assert_eq!(branch_for_verified_claims(true, None), Ok(Uuid::nil()));
+    }
+
+    #[test]
+    fn unverified_caller_is_still_denied() {
+        assert_eq!(
+            branch_for_verified_claims(false, Some(Uuid::new_v4()))
+                .map_err(|(status, _)| status),
+            Err(StatusCode::UNAUTHORIZED)
+        );
+    }
 }
 
 /// Maps the verified JWT subject to the KYC audit actor (#2873).

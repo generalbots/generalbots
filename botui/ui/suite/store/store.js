@@ -14,6 +14,20 @@
   let installedSnapshot = null;
   const pendingActions = {};
 
+  function writeHeaders() {
+    var headers = { "Content-Type": "application/json" };
+    try {
+      if (window.GBSecurity && typeof window.GBSecurity.buildAuthHeaders === "function") {
+        headers = window.GBSecurity.buildAuthHeaders(headers);
+      }
+      if (!headers["X-CSRF-Token"] && !headers["x-csrf-token"]) {
+        var match = String(document.cookie || "").match(/(?:^|;\s*)csrf_token=([^;]+)/);
+        if (match) headers["X-CSRF-Token"] = decodeURIComponent(match[1]);
+      }
+    } catch (err) { /* same-origin cookie fallback */ }
+    return headers;
+  }
+
   function t(key, fallback, params) {
     if (typeof window.gbT !== "function") return fallback;
     var text = window.gbT(key, fallback, params || {});
@@ -298,7 +312,7 @@
     return runEntryAction(id, title, "install", function () {
       return fetch("/api/apps/install", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: writeHeaders(),
         body: JSON.stringify({ app_id: id }),
       }).then(function (r) {
         if (!r.ok) throw new Error("HTTP " + r.status);
@@ -311,7 +325,7 @@
     return runEntryAction(id, title, "uninstall", function () {
       return fetch("/api/apps/uninstall", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: writeHeaders(),
         body: JSON.stringify({ app_id: id }),
       }).then(function (r) {
         if (r.status === 404 || r.status === 405) {

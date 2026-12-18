@@ -331,6 +331,13 @@ pub(super) fn routes() -> Vec<RoutePermission> {
         RoutePermission::new("/api/video/**", "POST", ""),
         RoutePermission::new("/api/player/**", "GET", ""),
         RoutePermission::new("/api/player/**", "POST", ""),
+        // #4366 — playlist move/remove (and playlist edit) use PUT/PATCH/DELETE
+        // under /api/player; without catalogue entries default-deny rejected
+        // them with 403 "No matching route permission found" before the
+        // ownership-scoped handlers ran.
+        RoutePermission::new("/api/player/**", "PUT", ""),
+        RoutePermission::new("/api/player/**", "PATCH", ""),
+        RoutePermission::new("/api/player/**", "DELETE", ""),
         // Workspaces
         RoutePermission::new("/api/workspaces/**", "GET", ""),
         RoutePermission::new("/api/workspaces/**", "POST", ""),
@@ -341,6 +348,15 @@ pub(super) fn routes() -> Vec<RoutePermission> {
         RoutePermission::new("/api/projects/**", "POST", ""),
         RoutePermission::new("/api/projects/**", "PUT", ""),
         RoutePermission::new("/api/projects/**", "DELETE", ""),
+        // #4288 — Project planning drafts are mounted under
+        // /api/project-planning by src/project/planning/handlers.rs, but the
+        // default-deny RBAC catalogue had no entry for them, so every draft
+        // request returned 403 before the handler ran. The handlers still
+        // enforce per-draft ownership and viewer/writer roles.
+        RoutePermission::new("/api/project-planning/**", "GET", ""),
+        RoutePermission::new("/api/project-planning/**", "POST", ""),
+        RoutePermission::new("/api/project-planning/**", "PUT", ""),
+        RoutePermission::new("/api/project-planning/**", "DELETE", ""),
         RoutePermission::new("/api/project-tasks/**", "GET", ""),
         // Office event stream (#2503). The JSON surface (DLQ summary, replay
         // and metadata-only publish) is mounted behind require_auth in

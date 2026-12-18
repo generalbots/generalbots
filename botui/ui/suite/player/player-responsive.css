@@ -181,3 +181,176 @@
         flex-wrap: wrap;
     }
 }
+
+/* Mounted pane width — follows the Player window, not only the viewport. */
+.player-app.player-pane-le1180 {
+    grid-template-columns: 264px minmax(0, 1fr) 288px;
+}
+
+.player-app.player-pane-le1180.queue-collapsed {
+    grid-template-columns: 264px minmax(0, 1fr);
+}
+
+.player-app.player-pane-le1024,
+.player-app.player-pane-le1024.queue-collapsed {
+    grid-template-columns: 248px minmax(0, 1fr);
+}
+
+.player-app.player-pane-le1024 .playlist-panel {
+    display: flex;
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: min(340px, 88%);
+    z-index: var(--z-header, 50);
+    box-shadow: var(--id-shadow-float);
+    transform: translateX(100%);
+    visibility: hidden;
+    transition: transform var(--id-dur-normal) var(--id-ease), visibility var(--id-dur-normal) var(--id-ease);
+}
+
+.player-app.player-pane-le1024 .playlist-panel.collapsed {
+    display: flex;
+}
+
+.player-app.player-pane-le1024.queue-open .playlist-panel {
+    transform: translateX(0);
+    visibility: visible;
+}
+
+.player-app.player-pane-le1024 .player-drawer-backdrop {
+    z-index: var(--z-overlay, 45);
+}
+
+.player-app.player-pane-le1024.queue-open .player-drawer-backdrop,
+.player-app.player-pane-le768.library-open .player-drawer-backdrop {
+    display: block;
+}
+
+.player-app.player-pane-le768,
+.player-app.player-pane-le768.queue-collapsed {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+}
+
+.player-app.player-pane-le768 .player-drawer-toggle {
+    display: inline-flex;
+    position: absolute;
+    top: var(--id-space-2);
+    left: var(--id-space-2);
+    z-index: var(--z-sticky, 40);
+}
+
+.player-app.player-pane-le768 .player-sidebar {
+    display: flex;
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: min(88%, 320px);
+    z-index: var(--z-header, 50);
+    transform: translateX(-100%);
+    visibility: hidden;
+    box-shadow: var(--id-shadow-float);
+    transition: transform var(--id-dur-normal) var(--id-ease), visibility var(--id-dur-normal) var(--id-ease);
+}
+
+.player-app.player-pane-le768.library-open .player-sidebar {
+    transform: translateX(0);
+    visibility: visible;
+}
+
+.player-app.player-pane-le768 .player-sidebar-close {
+    display: inline-flex;
+}
+
+.player-app.player-pane-le768 .player-main {
+    grid-column: 1;
+    grid-row: 1;
+    padding-top: 56px;
+}
+
+.player-app.player-pane-le768 .player-header {
+    padding: var(--id-space-2) var(--id-space-3);
+}
+
+.player-app.player-pane-le768 .file-info h1 {
+    font-size: var(--id-text-lg);
+}
+
+.player-app.player-pane-le768 .file-meta {
+    gap: var(--id-space-2);
+}
+
+.player-app.player-pane-le768 .player-actions {
+    gap: 0;
+}
+
+.player-app.player-pane-le768 .btn-icon {
+    min-width: 40px;
+    min-height: 40px;
+}
+
+.player-app.player-pane-le768 .player-container {
+    min-height: 44vh;
+}
+
+.player-app.player-pane-le768 .playback-controls {
+    padding: var(--id-space-2) var(--id-space-3) var(--id-space-3);
+}
+
+.player-app.player-pane-le768 .control-buttons {
+    gap: var(--id-space-1);
+}
+
+.player-app.player-pane-le768 .volume-control {
+    order: 2;
+}
+
+.player-app.player-pane-le768 #volume-slider {
+    width: 72px;
+}
+
+.player-app.player-pane-le768 .playback-speed {
+    order: 3;
+}
+
+.player-app.player-pane-le768 .playlist-panel {
+    display: flex;
+    left: 0;
+    right: 0;
+    top: auto;
+    bottom: 0;
+    width: 100%;
+    max-height: 72%;
+    border-left: none;
+    border-top: 1px solid var(--id-line);
+    border-radius: var(--id-radius-panel) var(--id-radius-panel) 0 0;
+    transform: translateY(100%);
+}
+
+.player-app.player-pane-le768.queue-open .playlist-panel {
+    transform: translateY(0);
+    visibility: visible;
+}
+
+.player-app.player-pane-le768 .format-grid {
+    grid-template-columns: 1fr;
+}
+
+.player-app.player-pane-le768 .supported-formats {
+    width: 100%;
+}
+
+.player-app.player-pane-le420 .file-meta #file-duration {
+    display: none;
+}
+
+.player-app.player-pane-le420 .player-actions .btn-icon {
+    min-width: 38px;
+}
+
+.player-app.player-pane-le420 .playlist-item {
+    flex-wrap: wrap;
+}

@@ -250,4 +250,15 @@
   .sl-canvas-scroll { padding: 12px !important; touch-action: pan-x pan-y; -webkit-overflow-scrolling: touch; }
   .sl-element { touch-action: none; }
   .slides-content { min-width: 0; overflow-x: hidden; }
+  /* #4195 — narrow toolbar keeps icon-only touch targets for injected tools. */
+  .slides-toolbar .sl-anim-launch,
+  .slides-toolbar .slides-diagrams-btn,
+  .slides-toolbar .slides-review-btn {
+    width: 44px;
+    min-width: 44px;
+    padding: 0;
+    gap: 0;
+    font-size: 0;
+    line-height: 0;
+  }
 }

@@ -1,4 +1,13 @@
 
+function projectCsrfHeaders(extra) {
+    var headers = Object.assign({}, extra || {});
+    try {
+        var match = String(document.cookie || "").match(/(?:^|;\s*)csrf_token=([^;]+)/);
+        if (match) headers["X-CSRF-Token"] = decodeURIComponent(match[1]);
+    } catch (e) { }
+    return headers;
+}
+
 function projectAlert(message, title) {
     if (window.GBModal && typeof window.GBModal.alert === 'function') {
         window.GBModal.alert(message, title || (typeof projectT === 'function' ? projectT('project-alert-title', 'Project') : 'Project'));
@@ -423,7 +432,7 @@ async function performImportFile(file, input) {
         form.append('file', file);
         return fetch('/api/projects/import', {
             method: 'POST',
-            headers: { 'Idempotency-Key': idempotencyKey },
+            headers: projectCsrfHeaders({ 'Idempotency-Key': idempotencyKey }),
             body: form
         }).then(function (resp) {
             if (resp.ok) {

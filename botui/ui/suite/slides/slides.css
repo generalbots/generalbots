@@ -63,7 +63,21 @@
 .sl-color .gb-cp-trigger { height: 26px; padding: 0 5px; border: 1px solid transparent; border-radius: var(--id-radius-sm); color: var(--id-muted); font-size: var(--id-text-sm); gap: 3px; }
 .sl-color .gb-cp-trigger:hover { background: var(--id-fill); }
 .sl-color .gb-cp-swatch { width: 12px; height: 12px; }
-.slides-toolbar .toolbar-left { display: flex; align-items: center; gap: 8px; min-width: 200px; flex: 0 0 auto; }
+.slides-toolbar .toolbar-left { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 0 1 auto; }
+.slides-toolbar .toolbar-left:empty { display: none; }
+/* #4195 — label-bearing tool buttons (doc bar and script-injected tools) size
+   to their label instead of clipping inside the shared 32px icon box. */
+.slides-toolbar .slides-doc-btn { width: auto; flex: 0 0 auto; white-space: nowrap; }
+.slides-toolbar .sl-anim-launch,
+.slides-toolbar .slides-diagrams-btn,
+.slides-toolbar .slides-review-btn { width: auto; min-width: 32px; padding: 0 8px; flex: 0 0 auto; white-space: nowrap; gap: 4px; font-size: var(--id-text-xs); }
+/* #4195 — commands collapsed by priority leave the flex row for the shared
+   overflow menu but stay in the DOM so the labeled searchable menu lists them. */
+.slides-toolbar .toolbar-center .tb-overflow-collapsed,
+.slides-toolbar .toolbar-center .toolbar-group.tb-overflow-collapsed { position: absolute !important; left: -9999px !important; visibility: hidden !important; pointer-events: none !important; }
+/* #4195 — static loading/error placeholders must not paint over the editor. */
+.gb-state.gb-state-loading,
+.gb-state.gb-state-error { display: none !important; }
 .slides-toolbar .toolbar-center { display: flex; align-items: center; gap: 8px; flex: 1 1 0; min-width: 0; overflow-x: auto; }
 .slides-toolbar .toolbar-right { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
 .slides-command-group + .slides-command-group { border-left: 1px solid var(--id-line-soft); padding-left: var(--id-space-2); }

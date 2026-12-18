@@ -334,13 +334,17 @@
   }
 
   function init(root) {
-    if (initialized.has(root)) return;
-
     var primarySelector = root.getAttribute("data-gb-panes-primary") || ".gb-pane-primary";
     var detailSelector = root.getAttribute("data-gb-panes-detail") || ".gb-pane-detail";
     var primaries = all(primarySelector, root);
     var detail = one(detailSelector, root) || one(detailSelector);
     if (!primaries.length || !detail) return;
+    if (initialized.has(root)) {
+      // #4330 — an htmx swap replaces the detail pane's innerHTML after the
+      // first init. Keep the compact Back control in the swapped content.
+      addBack(detail);
+      return;
+    }
     initialized.add(root);
 
     primaries.forEach(function (primary) {

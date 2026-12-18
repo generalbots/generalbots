@@ -3,7 +3,12 @@
         "use strict";
 if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
 
+        var newPostReturnFocus = null;
+
         function showNewPostModal() {
+            var active = document.activeElement;
+            newPostReturnFocus = active && active !== document.body && active !== document.documentElement &&
+                active.closest && !active.closest("#newPostModal") ? active : null;
             document.getElementById("newPostModal").classList.add("active");
             document.querySelector(".post-textarea").focus();
         }
@@ -11,6 +16,11 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
         function closeNewPostModal() {
             document.getElementById("newPostModal").classList.remove("active");
             document.getElementById("newPostForm").reset();
+            var target = newPostReturnFocus;
+            newPostReturnFocus = null;
+            if (target && document.contains(target) && typeof target.focus === "function") {
+                target.focus();
+            }
         }
 
         function handlePostCreated(event) {

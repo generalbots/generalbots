@@ -413,7 +413,7 @@ async function saveListForm(form) {
 }
 function onListsSubmit(event) {
     const form = event && event.target;
-    if (!form || form.id !== 'list-form') return;
+    if (!form || form.getAttribute('id') !== 'list-form') return;
     event.preventDefault();
     if (typeof event.stopPropagation === 'function') event.stopPropagation();
     saveListForm(form);

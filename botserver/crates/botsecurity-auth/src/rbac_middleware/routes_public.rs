@@ -74,6 +74,10 @@ pub(crate) fn anonymous_routes() -> Vec<RoutePermission> {
         RoutePermission::new("/cloud/partials/bots/new", "GET", ""),
         RoutePermission::new("/cloud/partials/bots/create", "POST", ""),
         RoutePermission::new("/cloud/partials/bots/status/**", "GET", ""),
+        // #4241 — dashboard shell fragment (no personalized data); authenticated
+        // callers may load it before the bot list request completes.
+        RoutePermission::new("/cloud/partials/home/bots", "GET", ""),
+        RoutePermission::new("/cloud/partials/admin/ownership-summary", "GET", ""),
         RoutePermission::new("/api/cloud/organizations", "GET", ""),
         RoutePermission::new("/api/cloud/services", "GET", ""),
         RoutePermission::new("/api/cloud/invoices", "GET", ""),

@@ -157,12 +157,15 @@ button.browser-quick-link {
 .browser-findbar button:hover,
 .browser-collections-panel button:hover,
 .browser-bookmark-recovery button:hover { border-color: var(--id-accent); }
-.browser-findbar :focus-visible {
+/* #4412 — :root raises specificity above the suite's
+   :is(.window-body, .window-body-glass) input:focus reset so the Find input
+   keeps the design-system focus ring inside floating app windows. */
+:root .browser-findbar :focus-visible {
     outline: none;
     box-shadow: var(--id-focus);
 }
 @media (forced-colors: active) {
-    .browser-findbar :focus-visible {
+    :root .browser-findbar :focus-visible {
         outline: 2px solid Highlight;
         outline-offset: 2px;
         box-shadow: none;

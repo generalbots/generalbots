@@ -161,3 +161,163 @@
         transform: none;
     }
 }
+
+/* #4526 — the app can be 360px wide inside a desktop viewport. Container
+   queries below mirror the compact phone layout and let list cards, filters
+   and header actions shrink to the measured app width instead of the viewport. */
+@container (max-width: 640px) {
+    .integrations-app .integrations-shell {
+        overflow-x: hidden;
+    }
+
+    .integrations-app .integrations-header {
+        display: block;
+        padding: 22px 16px 18px;
+        gap: 14px;
+    }
+
+    .integrations-app .integrations-heading h1 {
+        font-size: clamp(24px, 8cqw, 32px);
+    }
+
+    .integrations-app .integrations-intro {
+        font-size: var(--id-text-sm);
+    }
+
+    .integrations-app .integrations-header-actions {
+        flex-wrap: wrap;
+        justify-content: flex-start;
+        gap: 10px;
+        margin-top: 16px;
+        padding-top: 0;
+    }
+
+    .integrations-app .integrations-catalog-health {
+        min-height: 32px;
+        white-space: normal;
+    }
+
+    .integrations-app .integrations-tabs {
+        flex-wrap: wrap;
+        gap: 2px;
+        padding: 7px 16px;
+        overflow-x: visible;
+    }
+
+    .integrations-app .integrations-tab {
+        flex: 1 1 auto;
+        min-width: 0;
+        padding: 8px 10px;
+    }
+
+    .integrations-app .integrations-main {
+        padding: 18px 16px 32px;
+    }
+
+    .integrations-app .integrations-panel {
+        min-width: 0;
+        max-width: 100%;
+    }
+
+    .integrations-app .integrations-toolbar {
+        grid-template-columns: minmax(0, 1fr);
+        align-items: stretch;
+        gap: 12px;
+    }
+
+    .integrations-app .integrations-toolbar > *,
+    .integrations-app .integrations-filter-group,
+    .integrations-app .integrations-search {
+        min-width: 0;
+        max-width: 100%;
+    }
+
+    .integrations-app .integrations-search {
+        max-width: none;
+    }
+
+    .integrations-app .integrations-search input {
+        min-width: 0;
+    }
+
+    .integrations-app .integrations-segments {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        width: 100%;
+    }
+
+    .integrations-app .integrations-segments button {
+        min-width: 0;
+        padding: 7px 6px;
+        white-space: normal;
+    }
+
+    .integrations-app .integrations-results-bar {
+        flex-wrap: wrap;
+        align-items: flex-start;
+        gap: 8px;
+        min-height: 0;
+    }
+
+    .integrations-app .integrations-view-toggle {
+        max-width: 100%;
+    }
+
+    .integrations-app .integrations-catalog-grid,
+    .integrations-app .integrations-skeleton-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .integrations-app .integrations-catalog-grid.is-list .integrations-provider-card {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
+        padding: 15px;
+    }
+
+    .integrations-app .integrations-catalog-grid.is-list .integrations-card-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+    }
+
+    .integrations-app .integrations-catalog-grid.is-list .integrations-card-badges,
+    .integrations-app .integrations-catalog-grid.is-list .integrations-card-copy,
+    .integrations-app .integrations-catalog-grid.is-list .integrations-card-facts,
+    .integrations-app .integrations-catalog-grid.is-list .integrations-card-footer {
+        grid-column: auto;
+        grid-row: auto;
+        min-width: 0;
+    }
+
+    .integrations-app .integrations-catalog-grid.is-list .integrations-card-footer {
+        margin-top: 0;
+    }
+
+    .integrations-app .integrations-provider-card {
+        min-width: 0;
+        max-width: 100%;
+    }
+
+    .integrations-app .integrations-card-title {
+        overflow-wrap: anywhere;
+        white-space: normal;
+    }
+
+    .integrations-app .integrations-card-description,
+    .integrations-app .integrations-card-fact-value {
+        overflow-wrap: anywhere;
+        white-space: normal;
+    }
+
+    .integrations-app .integrations-card-facts {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .integrations-app .integrations-card-footer,
+    .integrations-app .integrations-card-title-row {
+        flex-wrap: wrap;
+    }
+}
