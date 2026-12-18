@@ -40,7 +40,30 @@
             method: opts.method || "GET",
             headers: headers,
             body: opts.body || undefined,
-        }).then(function (r) { return r.json(); });
+        }).then(function (r) {
+            if (!r.ok) throw new Error("Drive request failed (" + r.status + ")");
+            return r.json();
+        });
+    }
+
+    function encodeDraw(text) {
+        var bytes = new TextEncoder().encode(text);
+        var chunks = [];
+        for (var i = 0; i < bytes.length; i += 8192) {
+            chunks.push(String.fromCharCode.apply(null, bytes.subarray(i, i + 8192)));
+        }
+        return btoa(chunks.join(""));
+    }
+
+    function decodeDraw(content) {
+        var binary = atob(content);
+        var bytes = Uint8Array.from(binary, function (ch) { return ch.charCodeAt(0); });
+        try {
+            return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+        } catch (error) {
+            // Earlier Canvas versions wrote a Latin-1 byte per character.
+            return binary;
+        }
     }
 
     function setStatus(text) {
@@ -135,7 +158,7 @@
             .then(function (d) {
                 if (!d || !d.content) return;
                 var text;
-                try { text = atob(d.content); } catch (e) { return; }
+                try { text = decodeDraw(d.content); } catch (e) { return; }
                 if (/\.svg$/i.test(f.path || "")) {
                     __setCanvasPath(f.path.replace(/\.svg$/i, ".draw"));
                     importSvgAsElements(text);
@@ -209,12 +232,13 @@
         }
 
         function writeDraw(path, scope, bucket) {
-            var writeBody = { path: path, content: btoa(content), scope: scope };
+            var writeBody = { path: path, content: encodeDraw(content), scope: scope };
             if (bucket) writeBody.bucket = bucket;
             return api("/api/files/write", {
                 method: "POST",
                 body: JSON.stringify(writeBody),
-            }).then(function () {
+            }).then(function (result) {
+                if (!result || result.success !== true) throw new Error("Drive write not confirmed");
                 __setCanvasPath(path);
                 setStatus("Saved · " + path.split("/").pop() + " ✓");
             });

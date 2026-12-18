@@ -25,6 +25,19 @@ fn between<'a>(source: &'a str, start: &str, end: &str, reason: &str) -> &'a str
 }
 
 #[test]
+fn drive_save_and_reopen_use_utf8_and_require_acknowledgement() {
+    let drive = read("botui/ui/suite/canvas/modules/06_drive_draw.js");
+    assert!(drive.contains("new TextEncoder().encode(text)"));
+    assert!(drive.contains("content: encodeDraw(content)"));
+    assert!(drive.contains("new TextDecoder(\"utf-8\", { fatal: true }).decode(bytes)"));
+    assert!(drive.contains("text = decodeDraw(d.content)"));
+    assert!(!drive.contains("content: btoa(content)"));
+    let write = between(&drive, "function writeDraw(", "if (!f.bucket", "save acknowledgement");
+    let order = write.find("result.success !== true").zip(write.find("__setCanvasPath(path)"));
+    assert!(matches!(order, Some((ack, saved)) if ack < saved));
+}
+
+#[test]
 fn escape_is_allowed_in_the_prompt_input_without_bypassing_keyboard_guards() {
     let modal = read("botui/ui/suite/js/gb-modal.js");
     let keydown = between(&modal, "var onKeydown = function (event)", "dialog.onKeydown = onKeydown", "modal");

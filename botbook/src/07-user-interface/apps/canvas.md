@@ -99,6 +99,8 @@ fill/stroke model and are kept as the canvas background instead.
 
 ### Stored board format
 
+Canvas saves text as UTF-8 so accented labels, emoji and non-Latin scripts survive reopening. If a new drawing downloads locally, keep the downloaded file until you have a confirmed Drive copy.
+
 A saved board is the Drive `project.draw`/`.draw` document. Version 3 keeps
 the same values as version 2 but stores them under the short keys documented
 in `botui/ui/suite/canvas/modules/00_draw_codec.js`: `i` (id), `t` (numeric
