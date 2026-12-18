@@ -762,8 +762,8 @@ jobs:
       - name: "Guard: office budget gate — memory ceilings (#2459/#2530)"
         run: |
           set -euo pipefail
-          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-office-memory --self-test
-          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-office-memory --check
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-office-memory -- --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-office-memory -- --check
 
       # #2459/#2463 — machine-readable Office performance budgets and the
       # interop conversion-report validator. Self-tests prove both gates fail
@@ -2510,7 +2510,7 @@ jobs:
         run: |
           set -euo pipefail
           cargo test -p bottest --test slo_budget_test
-          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-slo \
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-slo -- \
             --profile hotpath --snapshot target/slo/hotpath.json \
             --expect-id hotpath_locale_parse_us \
             --expect-id hotpath_locale_negotiate_us \
@@ -2711,7 +2711,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Checker self-test (must fail closed)
-        run: cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-slo --self-test
+        run: cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-slo -- --self-test
       # #2530 — the Office large-file corpus is synthetic-only and byte-for-byte
       # deterministic; the gate validates it plus the declared RSS ceilings.
       # The 4 GB cgroup soak needs a measured --snapshot, so runtime criteria are
@@ -2720,8 +2720,8 @@ jobs:
         run: |
           set -euo pipefail
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin office-tools -- office_largefile_corpus --self-test
-          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-office-memory --self-test
-          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-office-memory --check
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-office-memory -- --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-office-memory -- --check
       # #2531 — the load-stress harness validates its own logic offline and emits
       # an explicit SKIP here (a shared runner has no server or writable cgroup).
       # On a hardware job a measured report is supplied to --gate, which then
@@ -2737,7 +2737,7 @@ jobs:
       - name: Committed baseline satisfies every budget
         run: |
           set -euo pipefail
-          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-slo \
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-slo -- \
             --snapshot perf/baselines/local-mock.json \
             --expect-id api_p95 --expect-id rest_p95 --json \
             > /tmp/slo-report.json
@@ -2759,7 +2759,7 @@ jobs:
           JSON
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin perf-tools -- k6_to_snapshot --summary /tmp/k6-summary.json \
             --out /tmp/slo-api.json --class api
-          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-slo \
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-slo -- \
             --snapshot /tmp/slo-api.json --class api \
             --expect-id api_p95 --expect-id rest_p95 --json \
             > /tmp/slo-api-report.json
