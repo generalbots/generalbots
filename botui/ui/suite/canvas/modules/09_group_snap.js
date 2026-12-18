@@ -1,6 +1,6 @@
 (function () {
     "use strict";
-    var C = window._canvasApp;
+    var C = window.GBCanvasBoards ? window.GBCanvasBoards.current() : window._canvasApp;
     if (!C) return;
 
     function hasEndpoints(el) {
@@ -63,7 +63,7 @@
     }
 
     C.setSelectionNote = function setSelectionNote(text) {
-        var note = document.getElementById("canvas-selection-note");
+        var note = C.byId("canvas-selection-note");
         if (!note) return;
         note.textContent = text || "";
         note.hidden = !text;

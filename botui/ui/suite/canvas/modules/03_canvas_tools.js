@@ -1,6 +1,6 @@
 (function () {
     "use strict";
-    var C = window._canvasApp;
+    var C = window.GBCanvasBoards ? window.GBCanvasBoards.current() : window._canvasApp;
     function hasEndpoints(el) {
         return !!el && el.x1 !== undefined && el.y1 !== undefined &&
             el.x2 !== undefined && el.y2 !== undefined &&
@@ -119,7 +119,7 @@
         return { x: b.minX, y: b.minY, w: Math.max(0, b.maxX - b.minX), h: Math.max(0, b.maxY - b.minY) };
     }
     function viewportSize() {
-        var box = document.getElementById("canvas-container");
+        var box = C.byId("canvas-container");
         var w = number(box && box.clientWidth, number(C.canvas && C.canvas.width, 800));
         var h = number(box && box.clientHeight, number(C.canvas && C.canvas.height, 600));
         w = Math.max(1, Math.round(w));
@@ -132,6 +132,7 @@
     }
     var finiteNumber = number;
     C.applyTextPrompt = function applyTextPrompt(context, value) {
+        if (C.signal && C.signal.aborted) return null;
         if (!context || C.elements !== context.elements) return null;
         if (typeof value !== "string") return null;
         var text = value.trim();
@@ -357,7 +358,7 @@
     }
 
     C.togglePropertiesPanel = function togglePropertiesPanel() {
-        const panel = document.getElementById("properties-panel");
+        const panel = C.byId("properties-panel");
         if (panel) panel.classList.toggle("collapsed");
         if (typeof C.resizeCanvas === "function") {
             C.resizeCanvas();
@@ -369,7 +370,7 @@
 
     C.toggleSnapToGrid = function toggleSnapToGrid(enabled) {
         C.snapToGrid = !!enabled;
-        const checkbox = document.getElementById("snap-grid");
+        const checkbox = C.byId("snap-grid");
         if (checkbox) checkbox.checked = C.snapToGrid;
     }
 
@@ -380,7 +381,7 @@
 
     C.setCanvasBackground = function setCanvasBackground(color) {
         C.canvasBg = color || "var(--id-surface-solid)";
-        const picker = document.getElementById("canvas-bg");
+        const picker = C.byId("canvas-bg");
         if (picker) picker.value = C.canvasBg;
         C.redraw();
     }
@@ -406,14 +407,14 @@
     }
 
     C.renameCanvas = function renameCanvas(name) {
-        const input = document.getElementById("canvas-name");
+        const input = C.byId("canvas-name");
         if (input && name) input.value = name;
-        const status = document.getElementById("save-status");
+        const status = C.byId("save-status");
         if (status) status.textContent = (window.gbT ? window.gbT("canvas-saved", "Saved") : "Saved");
     }
 
     C.showContextMenu = function showContextMenu(e) {
-        var menu = document.getElementById("context-menu");
+        var menu = C.byId("context-menu");
         if (!menu) return;
         menu.classList.remove("hidden");
         menu.style.position = "fixed";

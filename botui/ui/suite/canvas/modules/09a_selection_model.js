@@ -8,7 +8,7 @@
      * seen or edited, and what its world-space box is. Keeping them here makes
      * those answers independent of the current zoom, pan and load order.
      */
-    var C = window._canvasApp;
+    var C = window.GBCanvasBoards ? window.GBCanvasBoards.current() : window._canvasApp;
     if (!C) return;
 
     C.selectedList = function selectedList() {

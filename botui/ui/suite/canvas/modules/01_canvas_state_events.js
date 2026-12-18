@@ -1,6 +1,8 @@
 (function () {
     "use strict";
-    var C = (window._canvasApp = window._canvasApp || {});
+    var C = window.GBCanvasBoards ? window.GBCanvasBoards.mount() : (window._canvasApp = window._canvasApp || {});
+    C.byId = C.byId || function (name) { return document.getElementById(name); };
+    C.releaseKeyboard = unbindCanvasKeyboard;
     C.currentTool = "select";
     C.isDrawing = false;
     C.startX = 0;
@@ -38,13 +40,13 @@
     C._maxBootAttempts = 40;
     C._bootTimer = null;
     function bootRoot() {
-        return document.getElementById("canvas-app-root");
+        return C.byId("canvas-app-root");
     }
     function bootError(message, withRetry) {
         var root = bootRoot();
         if (!root) return;
         root.setAttribute("data-gb-state", "error");
-        var box = document.getElementById("canvas-boot-error");
+        var box = C.byId("canvas-boot-error");
         if (!box) {
             box = document.createElement("div");
             box.setAttribute("id", "canvas-boot-error");
@@ -72,7 +74,7 @@
     function clearBootError() {
         var root = bootRoot();
         if (root) root.removeAttribute("data-gb-state");
-        var box = document.getElementById("canvas-boot-error");
+        var box = C.byId("canvas-boot-error");
         if (box && box.parentNode) box.parentNode.removeChild(box);
     }
     function scheduleBoot() {
@@ -90,14 +92,16 @@
         }, C._bootAttempts < 8 ? 120 : 350);
     }
     function bindCanvas() {
-        var el = document.getElementById("main-canvas");
+        // An HTMX swap in a sibling can fire before this window loads its renderer.
+        if (typeof C.redraw !== "function") return false;
+        var el = C.byId("main-canvas");
         if (!el) return false;
         C.canvas = el;
         C.ctx = el.getContext("2d");
         C.resizeCanvas();
         if (!C._resizeHooked) {
             C._resizeHooked = true;
-            window.addEventListener("resize", C.resizeCanvas);
+            window.addEventListener("resize", C.resizeCanvas, { signal: C.signal });
         }
         if (!el.__gbCanvasBound) {
             el.__gbCanvasBound = true;
@@ -124,8 +128,8 @@
         return true;
     }
     C.boot = function boot() {
-        if (!bootRoot()) return false;
-        if (C._booted && C._boundCanvas && C._boundCanvas === document.getElementById("main-canvas")) {
+        if ((C.signal && C.signal.aborted) || !bootRoot()) return false;
+        if (C._booted && C._boundCanvas && C._boundCanvas === C.byId("main-canvas")) {
             return true;
         }
         if (bindCanvas()) return true;
@@ -138,16 +142,16 @@
             document.addEventListener(name, function () {
                 C._bootAttempts = 0;
                 C.boot();
-            });
+            }, { signal: C.signal });
         });
     }
     C.setZoomLabel = function setZoomLabel() {
-        const label = document.getElementById("zoom-level");
+        const label = C.byId("zoom-level");
         if (label) label.textContent = Math.round(C.zoom * 100) + "%";
     }
     C.resizeCanvas = function resizeCanvas() {
         if (!C.canvas) return;
-        const container = document.getElementById("canvas-container");
+        const container = C.byId("canvas-container");
         if (!container) return;
         C.canvas.width = container.clientWidth || 800;
         C.canvas.height = container.clientHeight || 600;
@@ -206,7 +210,7 @@
             C.showElementProperties(C.selectedElement);
             C.updateSelectionToolbar();
         } else if (C.currentTool === "pan") {
-            document.getElementById("canvas-container").style.cursor =
+            C.byId("canvas-container").style.cursor =
                 "grabbing";
         }
     }
@@ -245,7 +249,7 @@
         const endX = p.x;
         const endY = p.y;
         if (C.currentTool === "pan") {
-            document.getElementById("canvas-container").style.cursor = "grab";
+            C.byId("canvas-container").style.cursor = "grab";
             return;
         }
         if (C.currentTool === "select") {
@@ -390,7 +394,7 @@
         return String(host.tagName || "").toUpperCase() !== "DIALOG" || !!host.open;
     }
     function canvasBoardRoot() {
-        return elementClosest(C.canvas, "#canvas-app-root, [data-gb-app='canvas']") || document.getElementById("canvas-app-root");
+        return elementClosest(C.canvas, "#canvas-app-root, [data-gb-app='canvas']") || C.byId("canvas-app-root");
     }
     function windowHostOf(node) { return elementClosest(node, '[id^="window-body-"], [id^="window-"]'); }
     function windowIdOf(host) {

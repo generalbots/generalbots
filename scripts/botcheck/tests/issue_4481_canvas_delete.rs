@@ -45,6 +45,23 @@ fn destructive_and_clipboard_keys_exit_for_text_and_modal_focus() {
 }
 
 #[test]
+fn board_mount_and_keyboard_cleanup_are_window_scoped() {
+    let source = state_source();
+    let owners = include_str!("../../../botui/ui/suite/canvas/modules/00_board_owner.js");
+    let shell = include_str!("../../../botui/ui/suite/canvas/canvas.html");
+    let order = shell.find("/modules/00_board_owner.js").zip(shell.find("/modules/01_canvas_state_events.js"));
+    assert!(matches!(order, Some((owner, state)) if owner < state));
+    assert!(source.contains("window.GBCanvasBoards.mount()"));
+    assert!(source.contains("var el = C.byId(\"main-canvas\")"));
+    assert!(source.contains("if (typeof C.redraw !== \"function\") return false;"));
+    assert!(owners.contains("host.querySelector(\"#\" + name)"));
+    assert!(owners.contains("window.GBAppLifecycle.onDispose(id, dispose)"));
+    assert!(owners.contains("board.releaseKeyboard()"));
+    assert!(owners.contains("controller.abort()"));
+    assert!(owners.contains("boards.delete(host.id)"));
+}
+
+#[test]
 fn delete_dispatch_is_single_and_requires_a_selection() {
     let source = state_source();
     let handler = handler(&source);

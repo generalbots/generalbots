@@ -1,6 +1,6 @@
 (function () {
     "use strict";
-    var C = window._canvasApp;
+    var C = window.GBCanvasBoards ? window.GBCanvasBoards.current() : window._canvasApp;
     if (!C) return;
 
     var pendingClear = null;
@@ -11,6 +11,7 @@
     }
 
     function byId(id) {
+        if (C.byId) return C.byId(id);
         return typeof document !== "undefined" && document && typeof document.getElementById === "function"
             ? document.getElementById(id) : null;
     }
@@ -61,6 +62,7 @@
     }
 
     function sameBoard(snapshot) {
+        if (C.signal && C.signal.aborted) return false;
         var root = boardRoot();
         if (root !== snapshot.root) return false;
         if (root && root.isConnected === false) return false;

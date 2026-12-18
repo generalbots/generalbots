@@ -1,21 +1,21 @@
 (function () {
     "use strict";
-    var C = window._canvasApp;
+    var C = window.GBCanvasBoards ? window.GBCanvasBoards.current() : window._canvasApp;
     C.exportCanvas = function exportCanvas() {
-        const modal = document.getElementById("export-modal");
+        const modal = C.byId("export-modal");
         if (modal) modal.classList.remove("hidden");
     }
 
     C.closeExportModal = function closeExportModal() {
-        const modal = document.getElementById("export-modal");
+        const modal = C.byId("export-modal");
         if (modal) modal.classList.add("hidden");
     }
 
     C.doExport = function doExport() {
-        const format = (document.getElementById("export-format") || {}).value || "png";
-        const scale = parseInt((document.getElementById("export-scale") || {}).value || "2");
-        const bg = (document.getElementById("export-bg") || {}).checked;
-        const name = (document.getElementById("canvas-name") || {}).value || "canvas";
+        const format = (C.byId("export-format") || {}).value || "png";
+        const scale = parseInt((C.byId("export-scale") || {}).value || "2");
+        const bg = (C.byId("export-bg") || {}).checked;
+        const name = (C.byId("canvas-name") || {}).value || "canvas";
 
         if (format === "png") {
             const exporter = window.GBArtifactExport;
@@ -71,7 +71,7 @@
     }
 
     C.backgroundLayerSvg = function backgroundLayerSvg() {
-        const host = document.getElementById("canvas-bg-svg");
+        const host = C.byId("canvas-bg-svg");
         if (!host) return "";
         const layer = host.querySelector("svg");
         const markup = layer ? layer.outerHTML : String(host.innerHTML || "").trim();
@@ -200,7 +200,7 @@
     }
 
     C.saveCanvas = function saveCanvas() {
-        const status = document.getElementById("save-status");
+        const status = C.byId("save-status");
         if (status) status.textContent = (window.gbT ? window.gbT("canvas-saved", "Saved ✓") : "Saved ✓");
         C.doExport();
     }
@@ -402,11 +402,12 @@
         "appendCanvasElements",
     ].forEach(function (name) {
         window[name] = function canvasHandler() {
-            var handler = C[name];
+            var board = window._canvasApp;
+            var handler = board && board[name];
             if (typeof handler !== "function") {
                 throw new Error("Canvas handler unavailable: " + name);
             }
-            return handler.apply(C, arguments);
+            return handler.apply(board, arguments);
         };
     });
     C.initCollab = function initCollab() {
@@ -418,7 +419,7 @@
         window.GBCollab.connect({
             app: "canvas",
             docId: docId,
-            collaboratorsEl: document.getElementById("collaborators") || null,
+            collaboratorsEl: C.byId("collaborators") || null,
             onConnect: function () {},
             onDisconnect: function () {},
             onEdit: function (msg) {

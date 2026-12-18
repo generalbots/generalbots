@@ -1,11 +1,11 @@
 (function () {
     "use strict";
+    var board = window.GBCanvasBoards ? window.GBCanvasBoards.current() : window._canvasApp;
+    if (!board) return;
 
-    function currentProjectId() {
-        var p = window.__gbAppParams__ || {};
-        var qs = new URLSearchParams(window.location.search);
-        return p.project || qs.get("project") || "";
-    }
+    // A later deep link can change the shell parameters while this board stays open.
+    board.projectId = (window.__gbAppParams__ || {}).project ||
+        new URLSearchParams(window.location.search).get("project") || "";
 
     function api(url, opts) {
         opts = opts || {};
@@ -36,11 +36,12 @@
     }
 
     function loadProjectDraw() {
-        var pid = currentProjectId();
+        var pid = board.projectId;
         if (!pid || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(pid)) return;
         api("/api/vibe/projects/" + encodeURIComponent(pid) +
             "/files/content?path=" + encodeURIComponent("project.draw"))
             .then(function (d) {
+                if (board.signal && board.signal.aborted) return;
                 if (!d || !d.content) return;
                 var parsed;
                 try {
@@ -48,18 +49,18 @@
                         ? window.GBCanvasDrawCodec.decodeDocument(d.content)
                         : JSON.parse(d.content);
                 } catch (e) { return; }
-                var bg = document.getElementById("canvas-bg-svg");
+                var bg = board.byId("canvas-bg-svg");
                 if (parsed.generated && parsed.generated.svg) {
                     if (bg) bg.innerHTML = parsed.generated.svg;
-                    var app = window._canvasApp;
+                    var app = board;
                     if (app && typeof app.setCanvasBackgroundHidden === "function") {
                         app.setCanvasBackgroundHidden();
                     }
                 }
-                var name = document.getElementById("canvas-name");
+                var name = board.byId("canvas-name");
                 if (name) name.value = (parsed.title || "project") + " · project.draw";
 
-                var app = window._canvasApp;
+                var app = board;
                 if (app && typeof app.setDocumentLayers === "function") {
                     app.setDocumentLayers(parsed.layers, parsed.activeLayerId);
                 }
@@ -77,16 +78,17 @@
 
     document.addEventListener('gb:vibe-app-refresh', function (event) {
         var detail = event && event.detail ? event.detail : {};
-        var pid = currentProjectId();
+        var pid = board.projectId;
         var refreshProject = detail.project || detail.project_id || detail.projectId || "";
         if (refreshProject && String(refreshProject) !== String(pid)) return;
         loadProjectDraw();
-    });
+    }, { signal: board.signal });
 
     function saveProjectDraw() {
-        var pid = currentProjectId();
+        if (board.signal && board.signal.aborted) return;
+        var pid = board.projectId;
         if (!pid || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(pid)) return;
-        var app = window._canvasApp;
+        var app = board;
         var els = app && typeof app.getCanvasElements === "function" ? app.getCanvasElements() : [];
         var drawDocument = {
             kind: "vibe-design",
@@ -95,7 +97,7 @@
             elements: els,
             connectors: app && Array.isArray(app.connectors) ? app.connectors : [],
             generated: window.GBCanvasDrawCodec && typeof window.GBCanvasDrawCodec.generatedBackgroundSnapshot === "function"
-                ? window.GBCanvasDrawCodec.generatedBackgroundSnapshot() : null,
+                ? window.GBCanvasDrawCodec.generatedBackgroundSnapshot(board) : null,
             layers: app && Array.isArray(app.layers) ? app.layers : undefined,
             activeLayerId: app ? app.activeLayerId : undefined,
         };
@@ -114,19 +116,19 @@
             body: JSON.stringify({ path: "project.draw", content: JSON.stringify(stored) }),
         })
             .then(function () {
-                var status = document.getElementById("save-status");
+                var status = board.byId("save-status");
                 if (status) status.textContent = "Saved · project.draw ✓";
             })
             .catch(function () {
-                var status = document.getElementById("save-status");
+                var status = board.byId("save-status");
                 if (status) status.textContent = (window.gbT ? window.gbT("canvas-saved-local", "Saved (local)") : "Saved (local)");
             });
     }
 
-    var origSave = window._canvasApp && window._canvasApp.saveCanvas;
-    var origClear = window._canvasApp && window._canvasApp.clearCanvas;
-    var origUndo = window._canvasApp && window._canvasApp.undo;
-    var origRedo = window._canvasApp && window._canvasApp.redo;
+    var origSave = board && board.saveCanvas;
+    var origClear = board && board.clearCanvas;
+    var origUndo = board && board.undo;
+    var origRedo = board && board.redo;
 
     function syncSave() {
         if (origSave) origSave();
@@ -150,22 +152,18 @@
         if (origRedo) origRedo();
         saveProjectDraw();
     }
-    if (window._canvasApp) {
-        window._canvasApp.saveCanvas = syncSave;
-        window._canvasApp.clearCanvas = syncClear;
-        window._canvasApp.undo = syncUndo;
-        window._canvasApp.redo = syncRedo;
-        Object.assign(window, {
-            saveCanvas: syncSave,
-            clearCanvas: syncClear,
-            undo: syncUndo,
-            redo: syncRedo,
-        });
-        window.saveProjectDraw = saveProjectDraw;
+    if (board) {
+        board.saveCanvas = syncSave;
+        board.clearCanvas = syncClear;
+        board.undo = syncUndo;
+        board.redo = syncRedo;
+        board.saveProjectDraw = saveProjectDraw;
+        window.saveProjectDraw = function () { return window._canvasApp && window._canvasApp.saveProjectDraw(); };
     }
 
     (function waitBoot() {
-        if (document.getElementById("main-canvas")) {
+        if (board.signal && board.signal.aborted) return;
+        if (board.byId("main-canvas")) {
             loadProjectDraw();
         } else {
             setTimeout(waitBoot, 150);

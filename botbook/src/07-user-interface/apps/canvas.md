@@ -14,6 +14,8 @@ Canvas is the collaborative whiteboard in General Bots Suite. Draw diagrams, cre
 
 ## Features
 
+Each Canvas window keeps its own drawing, selection and undo history. Click the drawing before pressing Delete to remove selected, unlocked objects. When the title or a prompt has focus, editing shortcuts apply to its text. Use Undo in the drawing to restore a deleted object.
+
 ### Tools
 
 | Tool | Description |

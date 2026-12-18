@@ -9,7 +9,7 @@
      * pan entirely, and restores keyboard focus when a re-render replaces the
      * focused row.
      */
-    var C = window._canvasApp;
+    var C = window.GBCanvasBoards ? window.GBCanvasBoards.current() : window._canvasApp;
     if (!C) return;
 
     function t(key, fallback) {
@@ -98,7 +98,7 @@
     }
 
     C.renderLayers = function renderLayers() {
-        var list = document.getElementById("layers-list");
+        var list = C.byId("layers-list");
         if (!list) return;
         var focus = focusState();
         var groups = {};

@@ -1,6 +1,6 @@
 (function () {
     "use strict";
-    var C = window._canvasApp;
+    var C = window.GBCanvasBoards ? window.GBCanvasBoards.current() : window._canvasApp;
     function finiteNumber(value, fallback) {
         return typeof value === "number" && isFinite(value) ? value : fallback;
     }
@@ -127,7 +127,7 @@
     }
 
     C.drawMiniMap = function drawMiniMap() {
-        var mm = document.getElementById("mini-map-canvas");
+        var mm = C.byId("mini-map-canvas");
         if (!mm) return;
         var mctx = mm.getContext("2d");
         var W = mm.width || 160, H = mm.height || 100;
@@ -153,7 +153,7 @@
     }
 
     C.loadCollaborators = function loadCollaborators() {
-        var list = document.getElementById("collaborators-list");
+        var list = C.byId("collaborators-list");
         if (!list) return;
         var security = window.GBSecurity;
         var session = window.GBSession;
@@ -358,12 +358,12 @@
     }
 
     C.showElementProperties = function showElementProperties(el) {
-        const panel = document.getElementById("element-properties");
+        const panel = C.byId("element-properties");
         if (!panel) return;
         panel.classList.toggle("hidden", !el);
         if (!el) return;
         const set = function (id, val) {
-            const input = document.getElementById(id);
+            const input = C.byId(id);
             if (input) input.value = val;
         };
         set("prop-x", Math.round(el.x));
@@ -377,7 +377,7 @@
     }
 
     C.hideElementProperties = function hideElementProperties() {
-        const panel = document.getElementById("element-properties");
+        const panel = C.byId("element-properties");
         if (panel) panel.classList.add("hidden");
     }
 
