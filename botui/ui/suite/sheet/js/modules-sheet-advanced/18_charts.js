@@ -86,8 +86,8 @@
     for (let i = 0; i <= ticks; i++) {
       const val = (max / ticks) * i;
       const y = pad.t + plotH - (i / ticks) * plotH;
-      svgParts.push('<line x1="' + pad.l + '" y1="' + y + '" x2="' + (w - pad.r) + '" y2="' + y + '" stroke="var(--sheet-border, var(--id-line))" stroke-width="0.5"/>');
-      svgParts.push('<text x="' + (pad.l - 4) + '" y="' + (y + 3) + '" fill="' + LABEL_FILL + '" font-size="10" text-anchor="end">' + escapeXml(fmtTick(val)) + '</text>');
+      svgParts.push('<line x1="' + pad.l + '" y1="' + y + '" x2="' + (w - pad.r) + '" y2="' + y + '" style="stroke:var(--sheet-border, var(--id-line))" stroke-width="0.5"/>');
+      svgParts.push('<text x="' + (pad.l - 4) + '" y="' + (y + 3) + '" style="fill:' + LABEL_FILL + '" font-size="10" text-anchor="end">' + escapeXml(fmtTick(val)) + '</text>');
     }
   }
 
@@ -98,8 +98,8 @@
     for (let i = 0; i < sets.length; i++) {
       const d = sets[i];
       const label = d.label || chartText("sheet-charting-series-number", "Series {n}", { n: i + 1 });
-      svgParts.push('<rect x="' + x + '" y="' + (y - 8) + '" width="10" height="10" fill="' + escapeXml(d.color || "var(--id-accent)") + '"/>');
-      svgParts.push('<text x="' + (x + 14) + '" y="' + y + '" fill="' + LABEL_FILL + '" font-size="10">' + escapeXml(label) + '</text>');
+      svgParts.push('<rect x="' + x + '" y="' + (y - 8) + '" width="10" height="10" style="fill:' + escapeXml(d.color || "var(--id-accent)") + '"/>');
+      svgParts.push('<text x="' + (x + 14) + '" y="' + y + '" style="fill:' + LABEL_FILL + '" font-size="10">' + escapeXml(label) + '</text>');
       x += 14 + label.length * 6.5 + 14;
       if (x > w - 20) break;
     }
@@ -113,8 +113,8 @@
     const plotH = Math.max(10, h - pad.t - pad.b);
     const parts = [];
     parts.push('<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '">');
-    parts.push('<rect width="100%" height="100%" fill="var(--sheet-bg, var(--id-surface-solid))" rx="5"/>');
-    parts.push('<text x="' + (w / 2) + '" y="15" fill="' + LABEL_FILL + '" font-size="12" font-weight="600" text-anchor="middle" font-family="sans-serif">' + escapeXml(c.title || chartText("sheet-charting-default-title", "Chart")) + '</text>');
+    parts.push('<rect width="100%" height="100%" style="fill:var(--sheet-bg, var(--id-surface-solid))" rx="5"/>');
+    parts.push('<text x="' + (w / 2) + '" y="15" style="fill:' + LABEL_FILL + '" font-size="12" font-weight="600" text-anchor="middle" font-family="sans-serif">' + escapeXml(c.title || chartText("sheet-charting-default-title", "Chart")) + '</text>');
     drawYAxis(parts, pad, plotH, max, w);
     const count = Math.max(labels.length, 1);
     const series = c.datasets.length || 1;
@@ -127,10 +127,10 @@
         const bh = Math.max(0, (v / max) * plotH);
         const x = pad.l + i * groupW + (groupW * 0.15) + sIdx * barW;
         const y = pad.t + plotH - bh;
-        parts.push('<rect x="' + x + '" y="' + y + '" width="' + Math.max(1, barW - 1) + '" height="' + bh + '" fill="' + escapeXml(d.color || "var(--id-accent)") + '"/>');
+        parts.push('<rect x="' + x + '" y="' + y + '" width="' + Math.max(1, barW - 1) + '" height="' + bh + '" style="fill:' + escapeXml(d.color || "var(--id-accent)") + '"/>');
       }
       if (labels[i] != null) {
-        parts.push('<text x="' + (pad.l + i * groupW + groupW / 2) + '" y="' + (pad.t + plotH + 13) + '" fill="' + LABEL_FILL + '" font-size="10" text-anchor="middle">' + escapeXml(String(labels[i])) + '</text>');
+        parts.push('<text x="' + (pad.l + i * groupW + groupW / 2) + '" y="' + (pad.t + plotH + 13) + '" style="fill:' + LABEL_FILL + '" font-size="10" text-anchor="middle">' + escapeXml(String(labels[i])) + '</text>');
       }
     }
     drawLegend(parts, c, w, h - 4);
@@ -146,8 +146,8 @@
     const plotH = Math.max(10, h - pad.t - pad.b);
     const parts = [];
     parts.push('<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '">');
-    parts.push('<rect width="100%" height="100%" fill="var(--sheet-bg, var(--id-surface-solid))" rx="5"/>');
-    parts.push('<text x="' + (w / 2) + '" y="15" fill="' + LABEL_FILL + '" font-size="12" font-weight="600" text-anchor="middle">' + escapeXml(c.title || chartText("sheet-charting-default-title", "Chart")) + '</text>');
+    parts.push('<rect width="100%" height="100%" style="fill:var(--sheet-bg, var(--id-surface-solid))" rx="5"/>');
+    parts.push('<text x="' + (w / 2) + '" y="15" style="fill:' + LABEL_FILL + '" font-size="12" font-weight="600" text-anchor="middle">' + escapeXml(c.title || chartText("sheet-charting-default-title", "Chart")) + '</text>');
     drawYAxis(parts, pad, plotH, max, w);
     const count = Math.max(labels.length, 1);
     for (let sIdx = 0; sIdx < c.datasets.length; sIdx++) {
@@ -159,11 +159,11 @@
         const y = pad.t + plotH - ((Number(data[i]) || 0) / max) * plotH;
         pts.push(x + "," + y);
       }
-      parts.push('<polyline points="' + pts.join(" ") + '" fill="none" stroke="' + escapeXml(d.color || "var(--id-accent)") + '" stroke-width="2"/>');
+      parts.push('<polyline points="' + pts.join(" ") + '" fill="none" style="stroke:' + escapeXml(d.color || "var(--id-accent)") + '" stroke-width="2"/>');
     }
     for (let i = 0; i < labels.length; i++) {
       const x = pad.l + (count === 1 ? plotW / 2 : (i / (count - 1 || 1)) * plotW);
-      parts.push('<text x="' + x + '" y="' + (pad.t + plotH + 13) + '" fill="' + LABEL_FILL + '" font-size="10" text-anchor="middle">' + escapeXml(String(labels[i])) + '</text>');
+      parts.push('<text x="' + x + '" y="' + (pad.t + plotH + 13) + '" style="fill:' + LABEL_FILL + '" font-size="10" text-anchor="middle">' + escapeXml(String(labels[i])) + '</text>');
     }
     drawLegend(parts, c, w, h - 4);
     parts.push('</svg>');
@@ -177,8 +177,8 @@
     const r = Math.max(20, Math.min(w, h) / 2 - 34);
     const parts = [];
     parts.push('<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '">');
-    parts.push('<rect width="100%" height="100%" fill="var(--sheet-bg, var(--id-surface-solid))" rx="5"/>');
-    parts.push('<text x="' + (w / 2) + '" y="15" fill="' + LABEL_FILL + '" font-size="12" font-weight="600" text-anchor="middle">' + escapeXml(c.title || chartText("sheet-charting-default-title", "Chart")) + '</text>');
+    parts.push('<rect width="100%" height="100%" style="fill:var(--sheet-bg, var(--id-surface-solid))" rx="5"/>');
+    parts.push('<text x="' + (w / 2) + '" y="15" style="fill:' + LABEL_FILL + '" font-size="12" font-weight="600" text-anchor="middle">' + escapeXml(c.title || chartText("sheet-charting-default-title", "Chart")) + '</text>');
     const colors = ["var(--id-accent)", "#ef4444", "#22c55e", "#eab308", "#a855f7", "#06b6d4", "#f97316", "#ec4899"];
     const labels = c.labels && c.labels.length ? c.labels : [];
     let a0 = -Math.PI / 2;
@@ -194,7 +194,7 @@
         const y1 = cy2 + r * Math.sin(a1);
         const large = a1 - a0 > Math.PI ? 1 : 0;
         const color = colors[(s + i) % colors.length];
-        parts.push('<path d="M' + cx2 + ',' + cy2 + ' L' + x0 + ',' + y0 + ' A' + r + ',' + r + ' 0 ' + large + ' 1 ' + x1 + ',' + y1 + ' Z" fill="' + color + '"/>');
+        parts.push('<path d="M' + cx2 + ',' + cy2 + ' L' + x0 + ',' + y0 + ' A' + r + ',' + r + ' 0 ' + large + ' 1 ' + x1 + ',' + y1 + ' Z" style="fill:' + color + '"/>');
         slices.push({ label: labels[i] || d.label || chartText("sheet-charting-item-number", "Item {n}", { n: i + 1 }), color: color });
         a0 = a1;
       });
@@ -202,8 +202,8 @@
     let lx = 10;
     const ly = h - 8;
     for (let i = 0; i < slices.length && i < 6; i++) {
-      parts.push('<rect x="' + lx + '" y="' + (ly - 8) + '" width="8" height="8" fill="' + slices[i].color + '"/>');
-      parts.push('<text x="' + (lx + 11) + '" y="' + ly + '" fill="' + LABEL_FILL + '" font-size="10">' + escapeXml(String(slices[i].label)) + '</text>');
+      parts.push('<rect x="' + lx + '" y="' + (ly - 8) + '" width="8" height="8" style="fill:' + slices[i].color + '"/>');
+      parts.push('<text x="' + (lx + 11) + '" y="' + ly + '" style="fill:' + LABEL_FILL + '" font-size="10">' + escapeXml(String(slices[i].label)) + '</text>');
       lx += 11 + String(slices[i].label).length * 6.5 + 10;
       if (lx > w - 20) break;
     }

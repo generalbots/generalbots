@@ -205,6 +205,7 @@
     .gb-composer-row { gap: 4px; }
     .gb-send-btn, .gb-stop-btn { width: 44px; height: 44px; }
     .gb-attach-btn { width: 44px; height: 44px; }
+    .gb-model-picker { min-width: 44px; min-height: 44px; }
     .gb-conversation { padding: 14px 12px 24px; }
 }
 /* Reconnect banner */

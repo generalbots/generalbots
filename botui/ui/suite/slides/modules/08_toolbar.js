@@ -905,6 +905,10 @@ window.GBSlidesExport = function (event) {
   if (security && typeof security.buildAuthHeaders === "function") {
     headers = security.buildAuthHeaders(headers);
   }
+  if (!headers["X-CSRF-Token"] && !headers["x-csrf-token"]) {
+    var match = String(document.cookie || "").match(/(?:^|;\s*)csrf_token=([^;]+)/);
+    if (match) headers["X-CSRF-Token"] = decodeURIComponent(match[1]);
+  }
 
   // #3410 — animation timing lives in the deck, not in any of the export
   // formats this server writes. Say so before handing over the file.

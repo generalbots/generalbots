@@ -272,10 +272,22 @@
     return message;
   }
 
+  function requestHeaders(extra) {
+    var headers = Object.assign({ "Content-Type": "application/json" }, extra || {});
+    if (typeof window.projectCsrfHeaders === "function") {
+      return window.projectCsrfHeaders(headers);
+    }
+    try {
+      var match = String(document.cookie || "").match(/(?:^|;\s*)csrf_token=([^;]+)/);
+      if (match) headers["X-CSRF-Token"] = decodeURIComponent(match[1]);
+    } catch (error) { /* cookie access unavailable */ }
+    return headers;
+  }
+
   function apiJson(url, method, body) {
     return fetch(url, {
       method: method,
-      headers: { "Content-Type": "application/json" },
+      headers: requestHeaders(),
       credentials: "same-origin",
       body: body == null ? undefined : JSON.stringify(body)
     }).then(function (response) {
@@ -313,7 +325,8 @@
     var url = "/api/tasks/" + encodeURIComponent(taskId) +
       (revision != null ? "?base_revision=" + encodeURIComponent(String(revision)) : "");
     return fetch(url, {
-      method: "DELETE", credentials: "same-origin", headers: { Accept: "application/json" }
+      method: "DELETE", credentials: "same-origin",
+      headers: requestHeaders({ Accept: "application/json" })
     }).then(function (response) {
       return response.text().then(function (text) {
         var data = null;

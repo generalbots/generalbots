@@ -3,6 +3,8 @@
 /* Composition root: DOM wiring, drawers, keyboard/touch and lifecycle. Only
    this file runs on load. */
 
+let plDrawerTrigger = null;
+
 function plOn(id, event, handler) {
     const node = document.getElementById(id);
     if (node) node.addEventListener(event, handler);
@@ -62,13 +64,31 @@ function plBindPaneLayout(owner) {
 function plCloseDrawers() {
     const app = document.getElementById("player-app");
     if (!app) return;
-    app.classList.remove("library-open", "queue-open");
+    const active = document.activeElement;
+    const sidebar = document.getElementById("playerSidebar");
+    const panel = document.getElementById("playlist-panel");
     const backdrop = document.getElementById("playerDrawerBackdrop");
+    const focusWasInDrawer = !!(active && (
+        (sidebar && sidebar.contains(active)) ||
+        (panel && panel.contains(active))
+    ));
+    const focusWasLost = !active || !app.contains(active);
+    app.classList.remove("library-open", "queue-open");
     if (backdrop) backdrop.hidden = true;
     const library = document.getElementById("playerDrawerToggle");
     if (library) library.setAttribute("aria-expanded", "false");
     const queue = document.getElementById("btn-queue");
     if (queue) queue.setAttribute("aria-expanded", "false");
+    const restore = plDrawerTrigger;
+    plDrawerTrigger = null;
+    if (restore && document.contains(restore) && typeof restore.focus === "function" &&
+        (focusWasInDrawer || focusWasLost)) {
+        const queueButton = document.getElementById("btn-queue");
+        const target = restore.getClientRects().length > 0
+            ? restore
+            : (queueButton && queueButton.getClientRects().length > 0 ? queueButton : null);
+        if (target) target.focus();
+    }
 }
 
 function plToggleLibrary(force) {
@@ -77,6 +97,7 @@ function plToggleLibrary(force) {
     const open = typeof force === "boolean" ? force : !app.classList.contains("library-open");
     app.classList.toggle("library-open", open);
     if (open) {
+        plDrawerTrigger = document.getElementById("playerDrawerToggle");
         app.classList.remove("queue-open");
         const backdrop = document.getElementById("playerDrawerBackdrop");
         if (backdrop) backdrop.hidden = false;
@@ -104,6 +125,7 @@ function plToggleQueue(force) {
     const open = typeof force === "boolean" ? force : !app.classList.contains("queue-open");
     app.classList.toggle("queue-open", open);
     if (open) {
+        plDrawerTrigger = button || document.getElementById("btn-queue");
         app.classList.remove("library-open");
         const backdrop = document.getElementById("playerDrawerBackdrop");
         if (backdrop) backdrop.hidden = false;

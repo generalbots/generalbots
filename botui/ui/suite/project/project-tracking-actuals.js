@@ -8,7 +8,21 @@
   "use strict";
 
   function t(key, fallback, params) {
-    return window.gbT ? window.gbT(key, fallback, params) : fallback;
+    var text = window.gbT ? window.gbT(key, fallback, params) : fallback;
+    if (params && typeof params === "object" && typeof text === "string") {
+      Object.keys(params).forEach(function (name) {
+        text = text.split("{" + name + "}").join(String(params[name]));
+      });
+    }
+    return text;
+  }
+  function csrfToken() {
+    try {
+      var match = String(document.cookie || "").match(/(?:^|;\s*)csrf_token=([^;]+)/);
+      return match ? decodeURIComponent(match[1]) : "";
+    } catch (error) {
+      return "";
+    }
   }
   function esc(value) {
     return String(value == null ? "" : value)
@@ -27,9 +41,12 @@
   }
 
   function apiJson(url, method, body) {
+    var headers = { "Content-Type": "application/json" };
+    var csrf = csrfToken();
+    if (csrf) headers["X-CSRF-Token"] = csrf;
     return fetch(url, {
       method: method,
-      headers: { "Content-Type": "application/json" },
+      headers: headers,
       credentials: "same-origin",
       body: body == null ? undefined : JSON.stringify(body)
     }).then(function (response) {

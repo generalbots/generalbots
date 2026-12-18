@@ -89,8 +89,13 @@
     namespace.csrfToken = function () {
         try {
             if (window.GBSecurity && typeof window.GBSecurity.getCsrfToken === "function") {
-                return window.GBSecurity.getCsrfToken() || "";
+                var live = window.GBSecurity.getCsrfToken();
+                if (live) return live;
             }
+        } catch (ignore) {   }
+        try {
+            var match = String(document.cookie || "").match(/(?:^|;\s*)csrf_token=([^;]+)/);
+            if (match) return decodeURIComponent(match[1]);
         } catch (ignore) {   }
         return "";
     };

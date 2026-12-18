@@ -140,6 +140,7 @@
       ? window.GBSidebarConvos.authHeaders()
       : {};
     headers["Content-Type"] = "application/json";
+    if (typeof slidesCsrfHeaders === "function") headers = slidesCsrfHeaders(headers);
     return window.fetch("/api/slides/save", {
       method: "POST",
       headers: headers,
@@ -594,6 +595,7 @@
       ? window.GBSidebarConvos.authHeaders()
       : {};
     headers["Content-Type"] = "application/json";
+    if (typeof slidesCsrfHeaders === "function") headers = slidesCsrfHeaders(headers);
     return window.fetch("/api/slides/save", {
       method: "POST",
       headers: headers,

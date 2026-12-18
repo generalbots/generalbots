@@ -40,11 +40,35 @@
     }
     function difference(bank, plat) { var a = amountOf(bank); var b = amountOf(plat); return a === null || b === null ? null : Math.round((a - b) * 100) / 100; }
     function displayAmount(row) { var value = amountOf(row); return value === null ? '—' : money(value); }
+    var profileRoles = [];
+    function rememberProfile(user) {
+        if (!user || typeof user !== 'object') return;
+        var roles = [];
+        if (Array.isArray(user.roles)) roles = roles.concat(user.roles);
+        if (user.role) roles.push(user.role);
+        profileRoles = roles.map(function (role) { return String(role || '').toLowerCase(); }).filter(Boolean);
+        if (typeof app.renderCompare === 'function' && pair()) app.renderCompare();
+    }
+    if (typeof window !== 'undefined' && window.addEventListener) {
+        window.addEventListener('gb:user-profile', function (event) {
+            rememberProfile(event && event.detail && event.detail.user);
+        });
+    }
+    if (typeof fetch === 'function') {
+        fetch('/api/auth/me', { credentials: 'same-origin' }).then(function (response) {
+            return response && response.ok ? response.json() : null;
+        }).then(rememberProfile).catch(function () { /* keep session role fallback */ });
+    }
     function canDecide() {
         var session = window.__GB_SESSION__ || (window.GBSession && window.GBSession.auth) || {};
-        var role = String(session.role || '').toLowerCase();
-        if (!role) return true;
-        return ['admin', 'owner', 'superadmin', 'finance', 'accountant', 'controller'].indexOf(role) !== -1;
+        var roles = profileRoles.slice();
+        if (Array.isArray(session.roles)) roles = roles.concat(session.roles);
+        if (session.role) roles.push(String(session.role));
+        roles = roles.map(function (role) { return String(role || '').toLowerCase(); }).filter(Boolean);
+        if (!roles.length) return true;
+        return roles.some(function (role) {
+            return ['admin', 'owner', 'superadmin', 'super_admin', 'finance', 'accountant', 'controller'].indexOf(role) !== -1;
+        });
     }
     function element(id) { return document.getElementById(id); }
     function setStatus(message, kind) {

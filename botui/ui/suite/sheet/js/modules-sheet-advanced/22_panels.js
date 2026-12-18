@@ -6,8 +6,14 @@
   function authHeaders(extra) {
     var headers = Object.assign({}, extra || {});
     var security = window.GBSecurity;
-    return security && typeof security.buildAuthHeaders === "function"
-      ? security.buildAuthHeaders(headers) : headers;
+    if (security && typeof security.buildAuthHeaders === "function") {
+      return security.buildAuthHeaders(headers);
+    }
+    var match = document.cookie.match(/(?:^|;\s*)csrf_token=([^;]+)/);
+    if (match && !headers["X-CSRF-Token"]) {
+      headers["X-CSRF-Token"] = decodeURIComponent(match[1]);
+    }
+    return headers;
   }
 
   function liveSheetId() {

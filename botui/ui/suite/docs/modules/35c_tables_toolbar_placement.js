@@ -4,12 +4,26 @@
   var UI = (window.DocsTablesUI = window.DocsTablesUI || {});
   var framePending = false;
 
+  function modalVisible(node) {
+    if (!node || node.hidden) return false;
+    if (node.getAttribute && node.getAttribute("aria-hidden") === "true") return false;
+    var style = window.getComputedStyle ? window.getComputedStyle(node) : null;
+    if (style && (style.display === "none" || style.visibility === "hidden")) return false;
+    var rect = rectOf(node);
+    if (rect && rect.width === 0 && rect.height === 0) return false;
+    return true;
+  }
+
   function modalOpen() {
-    if (!document.querySelector) return false;
+    if (!document.querySelectorAll) return false;
     try {
-      return !!document.querySelector(
+      var nodes = document.querySelectorAll(
         ".gb-dtbl-backdrop, .docs-modal, .gb-forms-backdrop, .gb-layout-backdrop, .gb-model-backdrop, [aria-modal='true']"
       );
+      for (var i = 0; i < nodes.length; i++) {
+        if (modalVisible(nodes[i])) return true;
+      }
+      return false;
     } catch (error) { return false; }
   }
   UI.modalOpen = modalOpen;

@@ -193,8 +193,14 @@
   height: 100dvh;
   max-height: 100dvh;
   overflow: hidden;
+  opacity: 1;
+  visibility: visible;
   padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
     max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+}
+
+.modal-overlay.open .modal {
+  transform: none;
 }
 
 .modal-overlay .modal {

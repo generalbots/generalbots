@@ -250,6 +250,10 @@
     }
     const current = String((state.filters && state.filters.period) || "");
     select.value = current && current !== "all" ? current : "all";
+    // #4219 — initPeriodFilter adds/selects "all" after 06_boot's first
+    // loadGoalsStats ran, so sync the period badge and dashboard with the
+    // effective initial selection (including All periods) here.
+    if (typeof window.loadGoalsStats === "function") window.loadGoalsStats();
     select.addEventListener("change", function () {
       const value = String(select.value || "all");
       state.filters.period = value === "all" ? "" : value;

@@ -899,10 +899,10 @@ function loadDrivePresentationIntoApp(linkParams) {
   slidesOpenState.openAbort = controller;
   var requestInit = {
     method: 'POST',
-    headers: Object.assign(
+    headers: slidesCsrfHeaders(Object.assign(
       { 'Content-Type': 'application/json' },
       (window.GBSidebarConvos && window.GBSidebarConvos.authHeaders) ? window.GBSidebarConvos.authHeaders() : {}
-    ),
+    )),
     body: JSON.stringify({ bucket: bucket || '', path: file, scope: 'bot' })
   };
   if (controller) requestInit.signal = controller.signal;

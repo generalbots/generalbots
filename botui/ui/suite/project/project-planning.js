@@ -56,8 +56,23 @@
     setStatus(message, "error", retry, detail.manual ? brief : null);
   }
 
+  function csrfToken() {
+    var match = String((document && document.cookie) || "").match(/(?:^|;\s*)csrf_token=([^;]+)/);
+    return match ? decodeURIComponent(match[1]) : "";
+  }
+
   function fetchJson(path, options) {
-    return fetch(path, options).then(function (resp) {
+    var opts = Object.assign({}, options || {});
+    var method = String(opts.method || "GET").toUpperCase();
+    if (method !== "GET" && method !== "HEAD") {
+      var headers = new Headers(opts.headers || {});
+      if (!headers.has("X-CSRF-Token")) {
+        var token = csrfToken();
+        if (token) headers.set("X-CSRF-Token", token);
+      }
+      opts.headers = headers;
+    }
+    return fetch(path, opts).then(function (resp) {
       return resp.text().then(function (text) {
         var data = null;
         try { data = text ? JSON.parse(text) : null; } catch (error) { data = null; }

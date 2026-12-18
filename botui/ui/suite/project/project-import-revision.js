@@ -7,7 +7,13 @@
     var state = null;
 
     function t(key, fallback, params) {
-        return typeof projectT === "function" ? projectT(key, fallback, params) : fallback;
+        var text = typeof projectT === "function" ? projectT(key, fallback, params) : fallback;
+        if (params && typeof params === "object" && typeof text === "string") {
+            Object.keys(params).forEach(function (name) {
+                text = text.split("{" + name + "}").join(String(params[name]));
+            });
+        }
+        return text;
     }
 
     function esc(value) {

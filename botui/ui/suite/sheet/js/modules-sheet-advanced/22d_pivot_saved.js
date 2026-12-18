@@ -13,8 +13,16 @@
   function authHeaders(extra) {
     var headers = Object.assign({}, extra || {});
     var security = window.GBSecurity;
-    return security && typeof security.buildAuthHeaders === "function"
-      ? security.buildAuthHeaders(headers) : headers;
+    if (security && typeof security.buildAuthHeaders === "function") {
+      return security.buildAuthHeaders(headers);
+    }
+    // Standalone sheet route has no shell security bootstrap. Cookie-only
+    // sessions still need the CSRF double-submit header on writes.
+    var match = document.cookie.match(/(?:^|;\s*)csrf_token=([^;]+)/);
+    if (match && !headers["X-CSRF-Token"]) {
+      headers["X-CSRF-Token"] = decodeURIComponent(match[1]);
+    }
+    return headers;
   }
 
   function parseJson(response) {

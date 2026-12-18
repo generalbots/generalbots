@@ -138,7 +138,7 @@
     if (NS.automation && typeof NS.automation.resubscribe === "function") {
       NS.automation.resubscribe();
     }
-    NS.admin.setState("ready", "", init);
+    setReplayState("ready", "");
     renderCounts();
     if (NS.stream) NS.stream.render();
   }

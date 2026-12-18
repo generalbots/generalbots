@@ -23,7 +23,8 @@ pub fn authorize_scope(
     }
 }
 
-/// Resolves the caller's research scope exclusively from verified JWT claims.
+/// Resolves the caller's research scope from verified JWT claims or an opaque
+/// suite session resolved to its organization's active branch.
 ///
 /// The bot is selected by the signed `branch_id` claim, never by the
 /// process-global `is_default_for_branch` lookup: every branch has a default
@@ -34,8 +35,10 @@ pub fn resolve_research_scope(
     pool: &DbPool,
     headers: &axum::http::HeaderMap,
 ) -> Option<ResearchScope> {
-    let caller_branch = botsecurity_core::tenant::branch_from_claims(headers)?;
     let mut conn = pool.get().ok()?;
+    // Accept both signed JWT claims and opaque `gb_*` suite sessions resolved
+    // through the auth session cache, like the other tenant-scoped modules.
+    let caller_branch = botsecurity_core::tenant::branch_from_request(headers, &mut conn)?;
 
     #[derive(diesel::QueryableByName)]
     #[diesel(check_for_backend(diesel::pg::Pg))]

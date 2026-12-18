@@ -35,6 +35,14 @@
         }
         return document.getElementById(id);
     }
+    function csrfToken() {
+        try {
+            const match = String(document.cookie || "").match(/(?:^|;\s*)csrf_token=([^;]+)/);
+            return match ? decodeURIComponent(match[1]) : "";
+        } catch (error) {
+            return "";
+        }
+    }
     function scopeQuery(selector) {
         if (root && typeof root.querySelector === "function") return root.querySelector(selector);
         return document.querySelector(selector);
@@ -541,10 +549,13 @@
         apply.disabled = true;
         setStatus(t("products-compare-saving", "Saving the override…"));
         try {
+            const headers = { "Content-Type": "application/json" };
+            const csrf = csrfToken();
+            if (csrf) headers["X-CSRF-Token"] = csrf;
             const response = await fetch("/api/products/items/" + encodeURIComponent(id), {
                 method: "PUT",
                 credentials: "same-origin",
-                headers: { "Content-Type": "application/json" },
+                headers: headers,
                 body: JSON.stringify({ price: value })
             });
             if (!response.ok) throw new Error("product " + response.status);

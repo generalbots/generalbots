@@ -37,8 +37,39 @@ const LIST_LIMIT: i64 = 500;
 /// workspace branch (the global SaaS admin) maps to the explicit global tenant;
 /// unverified/anonymous callers are still refused.
 pub(crate) fn resolve_branch(headers: &HeaderMap) -> Result<Uuid, (StatusCode, String)> {
+    const DENIED: &str = "missing tenant claims: sign in again";
     let verified = botcore::shared::tenant::user_id_from_claims(headers).is_some();
-    branch_for_verified_claims(verified, botcore::shared::tenant::branch_from_claims(headers))
+    if verified {
+        return branch_for_verified_claims(true, botcore::shared::tenant::branch_from_claims(headers));
+    }
+    // Browser suite sessions use an opaque HttpOnly cookie, not a signed JWT.
+    // Resolve the cached session's organization/branch before denying; an
+    // unknown/expired session has neither and still gets 401.
+    let org = botcore::shared::tenant::org_from_request(headers);
+    let email = botcore::shared::tenant::email_from_request(headers);
+    if org.is_none() && email.is_none() {
+        return branch_for_verified_claims(false, None);
+    }
+    let pool = crate::db::pool()
+        .map_err(|_| (StatusCode::SERVICE_UNAVAILABLE, DENIED.to_string()))?;
+    let mut conn = pool
+        .get()
+        .map_err(|_| (StatusCode::SERVICE_UNAVAILABLE, DENIED.to_string()))?;
+    if org.is_some() {
+        if let Some(branch) =
+            botcore::shared::tenant::branch_from_request(headers, &mut conn)
+        {
+            return Ok(branch);
+        }
+    }
+    if let Some(email) = email {
+        if let Some(branch) =
+            botcore::shared::tenant::branch_from_user_binding(&mut conn, &email)
+        {
+            return Ok(branch);
+        }
+    }
+    Ok(Uuid::nil())
 }
 
 fn branch_for_verified_claims(

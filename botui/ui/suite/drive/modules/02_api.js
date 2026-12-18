@@ -1,7 +1,14 @@
 "use strict";
 
 function driveAuthHeaders(defaults) {
-    return window.GBSessionCompat.headers(defaults);
+    const headers = Object.assign({}, window.GBSessionCompat.headers(defaults));
+    try {
+        const match = String(document.cookie || "").match(/(?:^|;\s*)csrf_token=([^;]+)/);
+        if (match && !headers["X-CSRF-Token"]) headers["X-CSRF-Token"] = decodeURIComponent(match[1]);
+    } catch (error) {
+        console.warn("Could not read CSRF token:", error);
+    }
+    return headers;
 }
 
 async function apiRequest(endpoint, options = {}) {

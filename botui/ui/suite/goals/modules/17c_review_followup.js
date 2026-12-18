@@ -284,7 +284,7 @@
 
   async function confirmAssignment(button) {
     if (!current || !preview) return;
-    const payload = Object.assign({}, preview().payload, { confirmed: true });
+    const payload = Object.assign({}, preview.payload, { confirmed: true });
     if (button) button.disabled = true;
     setStatus(tr("goals-followup-saving", "Creating the follow-up task…"), "loading");
     try {

@@ -17,8 +17,13 @@ var GANTT_LINK_ENDPOINTS = {
 };
 
 function ganttT(key, fallback, params) {
-  if (typeof window.gbT === "function") return window.gbT(key, fallback, params);
-  return fallback;
+  var text = typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
+  if (params && typeof params === "object" && typeof text === "string") {
+    Object.keys(params).forEach(function (name) {
+      text = text.split("{" + name + "}").join(String(params[name]));
+    });
+  }
+  return text;
 }
 
 function ganttLocale() {

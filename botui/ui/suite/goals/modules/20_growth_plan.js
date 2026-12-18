@@ -63,6 +63,8 @@
       ? window.GBSession.token
       : "";
     if (token) out.Authorization = "Bearer " + token;
+    const match = String(document.cookie || "").match(/(?:^|;\s*)csrf_token=([^;]+)/);
+    if (match) out["X-CSRF-Token"] = decodeURIComponent(match[1]);
     return out;
   };
 

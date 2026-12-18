@@ -333,6 +333,7 @@
       review.loaded = true;
       review.failed = false;
       fillFilters(review.items, review.filterOptions);
+      bindFilters();
       renderWeeklyReview();
       status("", "", false);
       if (options && options.announce) {

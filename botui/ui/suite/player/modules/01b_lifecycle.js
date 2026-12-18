@@ -109,7 +109,12 @@ function plBindKeyboard(owner) {
         const target = event.target;
         if (target && typeof target.closest === "function" && target.closest("input, textarea, select, [contenteditable]")) return;
         if (event.key === "Escape") {
-            plCloseDrawers();
+            const app = document.getElementById("player-app");
+            if (app && (app.classList.contains("library-open") || app.classList.contains("queue-open"))) {
+                event.preventDefault();
+                event.stopPropagation();
+                plCloseDrawers();
+            }
             return;
         }
         if (target && typeof target.closest === "function" &&
