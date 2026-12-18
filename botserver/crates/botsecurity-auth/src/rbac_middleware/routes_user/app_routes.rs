@@ -343,6 +343,16 @@ pub(super) fn routes() -> Vec<RoutePermission> {
         RoutePermission::new("/api/player/**", "PUT", ""),
         RoutePermission::new("/api/player/**", "PATCH", ""),
         RoutePermission::new("/api/player/**", "DELETE", ""),
+        // #4421 — Learn endpoints (courses, enrollment, progress,
+        // certifications) are mounted under /api/learn by
+        // botlearn/src/routes_learn.rs, but the default-deny catalogue had no
+        // entries, so published lessons and learner progress were unreachable.
+        // Handlers still enforce authenticated roles and tenant ownership.
+        RoutePermission::new("/api/learn/**", "GET", ""),
+        RoutePermission::new("/api/learn/**", "POST", ""),
+        RoutePermission::new("/api/learn/**", "PUT", ""),
+        RoutePermission::new("/api/learn/**", "PATCH", ""),
+        RoutePermission::new("/api/learn/**", "DELETE", ""),
         // Workspaces
         RoutePermission::new("/api/workspaces/**", "GET", ""),
         RoutePermission::new("/api/workspaces/**", "POST", ""),
