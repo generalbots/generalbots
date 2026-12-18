@@ -213,33 +213,41 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
             }).catch(function(){ el.innerHTML = '<p class="empty-state">Could not load</p>'; });
         }
 
+        var peopleHost = document.currentScript && document.currentScript.closest('[id^="window-body-"]');
+        var peopleRevision = 0;
         function loadPeopleSuggestions() {
-            var el = document.getElementById('people-suggestions');
+            var el = (peopleHost || document).querySelector('#people-suggestions');
             if (!el) return;
+            var revision = ++peopleRevision;
+            var noteId = "peopleFollowUnavailable" + (peopleHost ? "-" + peopleHost.id : "");
+            var reason = window.gbT ? window.gbT("social-follow-unavailable",
+                "Following is not available yet. No follow request was sent.") :
+                "Following is not available yet. No follow request was sent.";
             fetch('/api/social/people').then(function(r){
                 if (!r.ok) throw new Error('people ' + r.status);
                 return r.json();
             }).then(function(list){
-                if (!el.isConnected) return;
+                if (!el.isConnected || revision !== peopleRevision) return;
                 if (!list || !list.length) {
                     el.innerHTML = '<p class="empty-state" data-i18n="social-people-empty">No suggestions</p>';
                     return;
                 }
-                var note = '<p class="person-follow-note" id="peopleFollowUnavailable" role="note" '
-                    + 'data-i18n="social-follow-unavailable">Following is not available yet. No follow request was sent.</p>';
+                var note = '<p class="person-follow-note" id="' + escapeAttr(noteId) + '" role="note" '
+                    + 'data-i18n="social-follow-unavailable">' + escapeHtml(reason) + '</p>';
                 el.innerHTML = list.map(function(p){
                     return '<div class="person-item">'
                         + '<span class="person-name">' + escapeHtml(p.name) + '</span>'
                         + '<button type="button" class="btn-follow" disabled '
-                        + 'aria-describedby="peopleFollowUnavailable" '
+                        + 'aria-describedby="' + escapeAttr(noteId) + '" '
                         + 'data-i18n-title="social-follow-unavailable" '
-                        + 'title="Following is not available yet. No follow request was sent.">'
+                        + 'title="' + escapeAttr(reason) + '">'
                         + '<span data-i18n="social-follow">Follow</span></button>'
                         + '</div>';
                 }).join('') + note;
             }).catch(function(){
-                if (!el.isConnected) return;
-                el.innerHTML = '<p class="empty-state">Could not load</p>';
+                if (!el.isConnected || revision !== peopleRevision) return;
+                var message = window.gbT ? window.gbT("gb-state-error-title", "Could not load this content") : "Could not load this content";
+                el.innerHTML = '<p class="empty-state" role="status" data-i18n="gb-state-error-title">' + escapeHtml(message) + '</p>';
             });
         }
 

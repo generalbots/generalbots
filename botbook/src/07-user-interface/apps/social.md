@@ -20,7 +20,7 @@ announcement list, people suggestions and a small analytics view.
 | **Communities** | list, create, join and leave; member counts |
 | **Announcements** | a read-only list of announcement posts (`GET /api/social/announcements`) |
 | **Analytics** | posts, engagement, reach and followers, with bar charts |
-| **People** | suggestions and a follow action |
+| **People** | Suggested people. Follow is unavailable on this server. Viewing a suggestion sends no recognition or membership request. |
 
 ## What it does not do
 
