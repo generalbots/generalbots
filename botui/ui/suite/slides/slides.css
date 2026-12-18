@@ -6,8 +6,11 @@
 .slides-toolbar { display: flex; flex-direction: column; align-items: stretch; gap: 0; flex-shrink: 0; min-height: 48px; padding: 0; background: var(--id-fill); border-bottom: 1px solid var(--id-line-soft); }
 .slides-document-bar { display: flex; align-items: center; gap: var(--id-space-2); padding: var(--id-space-1) var(--id-space-3); min-height: 48px; background: var(--id-surface-solid); border-bottom: 1px solid var(--id-line-soft); box-sizing: border-box; }
 .slides-doc-identity { display: flex; flex-direction: column; flex: 1 1 180px; min-width: 0; gap: 1px; }
-.slides-doc-meta { display: flex; align-items: center; gap: var(--id-space-2); min-width: 0; color: var(--id-muted); font-size: var(--id-text-xs); line-height: 1.3; white-space: nowrap; overflow: hidden; }
-.slides-doc-destination, .slides-save-state, .slides-collab-state { display: inline-flex; align-items: center; gap: var(--id-space-1); min-width: 0; }
+.slides-doc-meta { display: flex; align-items: center; gap: var(--id-space-2, 8px); min-width: 0; color: var(--id-muted); font-size: var(--id-text-xs); line-height: 1.3; white-space: nowrap; overflow: hidden; }
+/* #4195 — standalone Slides has no identity-token spacing variables; keep
+   explicit fallbacks and let the state labels wrap instead of overlapping. */
+.slides-doc-destination, .slides-save-state, .slides-collab-state { display: inline-flex; align-items: center; gap: var(--id-space-1, 4px); min-width: 0; max-width: 100%; flex: 0 0 auto; }
+.slides-doc-destination-text, .slides-state-label, .slides-collab-label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .slides-state-dot { width: 6px; height: 6px; border-radius: var(--id-radius-pill); background: currentColor; flex: 0 0 auto; }
 .slides-doc-destination[data-destination="local"],
 .slides-save-state[data-state="offline"] { color: var(--id-warn-text); }

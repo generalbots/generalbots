@@ -26,7 +26,7 @@
     gap: 4px;
   }
   .slides-doc-identity { flex: 1 1 auto; min-width: 0; }
-  .slides-doc-meta { gap: 6px; }
+  .slides-doc-meta { gap: 6px; row-gap: 0; flex-wrap: wrap; overflow: hidden; }
   .slides-doc-actions { gap: 2px; }
   .slides-doc-btn { width: 44px; min-width: 44px; min-height: 44px; padding: 0; flex: 0 0 44px; }
   .slides-doc-btn-label,
