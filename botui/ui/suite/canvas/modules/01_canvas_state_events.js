@@ -453,6 +453,16 @@
             if (typeof kb.topDialog === "function" && kb.topDialog()) return;
         }
         var target = e.target || {}, focused = document.activeElement || target;
+        // Keyboard events can be retargeted to the canvas/window shell when a
+        // title input or prompt owns focus (notably during HTMX swaps and IME
+        // composition). Inspect the composed path as the authoritative focus
+        // boundary so destructive shortcuts never leak into the board model.
+        if (typeof e.composedPath === "function") {
+            var path = e.composedPath();
+            for (var pathIndex = 0; pathIndex < path.length; pathIndex += 1) {
+                if (isTextControl(path[pathIndex])) return;
+            }
+        }
         if (isTextControl(target) || isTextControl(focused)) return;
         if (isOpenModal(target) || isOpenModal(focused) || !boardIsActive(target)) return;
         var key = String(e.key || "");

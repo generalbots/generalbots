@@ -30,12 +30,15 @@ fn destructive_and_clipboard_keys_exit_for_text_and_modal_focus() {
     let source = state_source();
     let handler = handler(&source);
     let text_guard = "if (isTextControl(target) || isTextControl(focused)) return;";
+    let composed_guard = "if (typeof e.composedPath === \"function\")";
     let modal_guard = "if (isOpenModal(target) || isOpenModal(focused) || !boardIsActive(target)) return;";
     let text_at = handler.find(text_guard).expect("text focus guard");
+    let composed_at = handler.find(composed_guard).expect("composed-path focus guard");
     let modal_at = handler.find(modal_guard).expect("modal/board focus guard");
     let delete_at = handler.find("if (key === \"Delete\"").expect("delete dispatch");
     let shortcuts_at = handler.find("if (!mod || e.altKey) return;").expect("shortcut dispatch");
     assert!(text_at < delete_at, "text focus must be guarded before Delete");
+    assert!(composed_at < delete_at, "retargeted text focus must be guarded before Delete");
     assert!(text_at < shortcuts_at, "text focus must be guarded before clipboard/history actions");
     assert!(modal_at < delete_at, "modal focus must be guarded before Delete");
     assert!(modal_at < shortcuts_at, "modal focus must be guarded before clipboard/history actions");
