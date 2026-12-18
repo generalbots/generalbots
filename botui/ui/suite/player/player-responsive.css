@@ -228,6 +228,10 @@
     display: block;
 }
 
+.player-app.player-pane-le1024:not(.player-pane-le768).library-open .player-drawer-backdrop {
+    display: none;
+}
+
 .player-app.player-pane-le768,
 .player-app.player-pane-le768.queue-collapsed {
     grid-template-columns: minmax(0, 1fr);

@@ -155,6 +155,16 @@ function plBindKeyboard(owner) {
                 break;
         }
     });
+    plBindOwnerEvent(owner, document, "keydown", function (event) {
+        if (!plOwnerIsActive(owner) || event.key !== "Escape") return;
+        if (!plEventInOwner(owner, event.target)) return;
+        const app = document.getElementById("player-app");
+        if (app && (app.classList.contains("library-open") || app.classList.contains("queue-open"))) {
+            event.preventDefault();
+            event.stopPropagation();
+            plCloseDrawers();
+        }
+    });
 }
 
 function plBindLifecycle(owner) {

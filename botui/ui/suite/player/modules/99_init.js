@@ -61,6 +61,14 @@ function plBindPaneLayout(owner) {
     });
 }
 
+function plSetDrawerVisibility(node, open) {
+    if (!node || !node.style) return;
+    // Drop visibility from the transition only while opening so focus can
+    // enter the drawer in the same click frame; closing keeps the CSS slide.
+    node.style.transitionProperty = open ? "transform" : "";
+    node.style.visibility = open ? "visible" : "";
+}
+
 function plCloseDrawers() {
     const app = document.getElementById("player-app");
     if (!app) return;
@@ -68,6 +76,8 @@ function plCloseDrawers() {
     const sidebar = document.getElementById("playerSidebar");
     const panel = document.getElementById("playlist-panel");
     const backdrop = document.getElementById("playerDrawerBackdrop");
+    plSetDrawerVisibility(sidebar, false);
+    plSetDrawerVisibility(panel, false);
     const focusWasInDrawer = !!(active && (
         (sidebar && sidebar.contains(active)) ||
         (panel && panel.contains(active))
@@ -95,6 +105,7 @@ function plToggleLibrary(force) {
     const app = document.getElementById("player-app");
     if (!app) return;
     const open = typeof force === "boolean" ? force : !app.classList.contains("library-open");
+    plSetDrawerVisibility(document.getElementById("playerSidebar"), open);
     app.classList.toggle("library-open", open);
     if (open) {
         plDrawerTrigger = document.getElementById("playerDrawerToggle");
@@ -114,15 +125,17 @@ function plToggleQueue(force) {
     const app = document.getElementById("player-app");
     if (!app) return;
     const button = document.getElementById("btn-queue");
+    const panel = document.getElementById("playlist-panel");
     if (plIsWide()) {
         const collapsed = force === true ? false : force === false ? true : !app.classList.contains("queue-collapsed");
+        plSetDrawerVisibility(panel, false);
         app.classList.toggle("queue-collapsed", collapsed);
-        const panel = document.getElementById("playlist-panel");
         if (panel) panel.classList.toggle("collapsed", collapsed);
         if (button) button.setAttribute("aria-expanded", collapsed ? "false" : "true");
         return;
     }
     const open = typeof force === "boolean" ? force : !app.classList.contains("queue-open");
+    plSetDrawerVisibility(panel, open);
     app.classList.toggle("queue-open", open);
     if (open) {
         plDrawerTrigger = button || document.getElementById("btn-queue");
