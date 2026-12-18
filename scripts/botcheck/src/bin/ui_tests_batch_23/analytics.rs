@@ -135,6 +135,26 @@ fn analytics_accessible_names_match_markup_and_catalog() {
     contains(&docs, "if (target === \"documents\") activate()", "documents starts its load");
 }
 
+#[test]
+fn analytics_operations_refresh_is_scoped_and_disposable() {
+    let ops = suite("analytics/analytics-ops.js");
+    contains(&ops, "var ROOT_SELECTOR = \"[data-gb-app=analytics]\"", "Operations mounts per Analytics root");
+    contains(&ops, "function panelBelongs(ctrl, panel)", "panel requests stay inside their originating root");
+    contains(&ops, "function responseMatches(ctrl, req)", "delayed responses use a request guard");
+    contains(&ops, "req.generation !== ctrl.generation", "range changes invalidate older responses");
+    contains(&ops, "latestForPanel(ctrl, req.panel) !== req", "only the latest panel response may swap");
+    contains(&ops, "function invalidateRequests(ctrl)", "dispose and tab changes invalidate pending requests");
+    contains(&ops, "function stopTimer(ctrl)", "Operations owns its timer");
+    contains(&ops, "if (!isOperationsActive(ctrl)) { stopTimer(ctrl); return; }", "hidden panes stop refreshing");
+    contains(&ops, "function disposeController(ctrl)", "controller disposal is explicit");
+    contains(&ops, "disposeController(ctrl);", "detached roots are disposed");
+    contains(&ops, "GBAppLifecycle.offDispose", "window lifecycle unregisters the controller");
+    assert!(
+        !ops.contains("window.__analyticsOpsTimer"),
+        "Operations does not use a shared global timer"
+    );
+}
+
 struct TabVm {
     order: Vec<&'static str>,
     selected: &'static str,
