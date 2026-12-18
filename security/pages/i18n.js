@@ -60,7 +60,13 @@
   }
 
   function hasCatalog(catalog) {
-    return !!catalog && Object.keys(catalog).length > 0;
+    if (!catalog || Object.prototype.toString.call(catalog) !== "[object Object]") {
+      return false;
+    }
+    var keys = Object.keys(catalog);
+    return keys.length > 0 && keys.every(function (key) {
+      return typeof catalog[key] === "string";
+    });
   }
 
   function applyAttributes(attribute, target, catalog) {
