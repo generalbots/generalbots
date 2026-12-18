@@ -18,6 +18,8 @@ Each Canvas window keeps its own drawing, selection and undo history. Click the 
 
 ### Tools
 
+Drag an arrow from its tail to its tip. The exported SVG keeps the arrowhead at the release point and preserves curved connectors.
+
 | Tool | Description |
 |------|-------------|
 | Select | Move, resize, rotate elements |

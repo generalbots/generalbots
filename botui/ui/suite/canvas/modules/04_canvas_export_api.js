@@ -91,7 +91,7 @@
         const w = C.canvas.width, h = C.canvas.height;
         let svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h +
             '" viewBox="0 0 ' + w + " " + h + '">';
-        if (bg) svg += '<rect width="100%" height="100%" fill="' + (C.canvasBg || "var(--id-surface-solid)") + '"/>';
+        if (bg) svg += '<rect width="100%" height="100%" fill="' + C.backgroundPaint() + '"/>';
         const layer = C.backgroundLayerSvg();
         if (layer) svg += layer;
         C.visibleElements().forEach(function (el) {
@@ -111,8 +111,19 @@
                 const ly1 = el.y1 !== undefined ? el.y1 : el.y;
                 const lx2 = el.x2 !== undefined ? el.x2 : el.x + el.width;
                 const ly2 = el.y2 !== undefined ? el.y2 : el.y + el.height;
-                svg += '<line x1="' + lx1 + '" y1="' + ly1 + '" x2="' + lx2 + '" y2="' + ly2 +
-                    '" stroke="' + stroke + '" stroke-width="' + sw + '"/>';
+                const paint = ' fill="none" stroke="' + stroke + '" stroke-width="' + sw + '"/>';
+                if (el.type === "connector") {
+                    const mid = lx1 + (lx2 - lx1) / 2;
+                    svg += '<path d="M ' + lx1 + ' ' + ly1 + ' C ' + mid + ' ' + ly1 + ' ' +
+                        mid + ' ' + ly2 + ' ' + lx2 + ' ' + ly2 + '"' + paint;
+                } else {
+                    svg += '<line x1="' + lx1 + '" y1="' + ly1 + '" x2="' + lx2 + '" y2="' + ly2 + '"' + paint;
+                    if (el.type === "arrow") {
+                        const wings = C.arrowWings({ x1: lx1, y1: ly1, x2: lx2, y2: ly2 }, sw);
+                        svg += '<polyline points="' + wings[0].x + ',' + wings[0].y + ' ' + lx2 + ',' +
+                            ly2 + ' ' + wings[1].x + ',' + wings[1].y + '"' + paint;
+                    }
+                }
             } else if (el.type === "text") {
                 svg += '<text x="' + el.x + '" y="' + el.y + '" font-size="' + (el.fontSize || 18) +
                     '" fill="' + stroke + '">' + esc(el.text) + "</text>";

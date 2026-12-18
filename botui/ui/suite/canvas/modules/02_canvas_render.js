@@ -28,6 +28,17 @@
         };
     }
 
+    C.arrowWings = function arrowWings(points, strokeWidth) {
+        var angle = Math.atan2(points.y2 - points.y1, points.x2 - points.x1);
+        var head = Math.max(8, finiteNumber(strokeWidth, 2) * 3);
+        return [-Math.PI / 6, Math.PI / 6].map(function (offset) {
+            return {
+                x: points.x2 - head * Math.cos(angle + offset),
+                y: points.y2 - head * Math.sin(angle + offset)
+            };
+        });
+    };
+
     function strokeDirectional(el, points) {
         C.ctx.beginPath();
         C.ctx.moveTo(points.x1, points.y1);
@@ -39,20 +50,11 @@
         }
         C.ctx.stroke();
         if (el.type === "arrow") {
-            var angle = Math.atan2(points.y2 - points.y1, points.x2 - points.x1);
-            var strokeWidth = finiteNumber(el.strokeWidth, finiteNumber(C.strokeWidth, 2));
-            var head = Math.max(8, strokeWidth * 3);
             C.ctx.beginPath();
-            C.ctx.moveTo(points.x2, points.y2);
-            C.ctx.lineTo(
-                points.x2 - head * Math.cos(angle - Math.PI / 6),
-                points.y2 - head * Math.sin(angle - Math.PI / 6)
-            );
-            C.ctx.moveTo(points.x2, points.y2);
-            C.ctx.lineTo(
-                points.x2 - head * Math.cos(angle + Math.PI / 6),
-                points.y2 - head * Math.sin(angle + Math.PI / 6)
-            );
+            C.arrowWings(points, el.strokeWidth || C.strokeWidth).forEach(function (wing) {
+                C.ctx.moveTo(points.x2, points.y2);
+                C.ctx.lineTo(wing.x, wing.y);
+            });
             C.ctx.stroke();
         }
     }
@@ -98,10 +100,17 @@
         C.ctx.restore();
     }
 
+    C.backgroundPaint = function backgroundPaint() {
+        // Neither the bitmap context nor an exported standalone SVG inherits suite variables.
+        if (C.canvasBg !== "var(--id-surface-solid)") return C.canvasBg;
+        if (typeof getComputedStyle !== "function") return "transparent";
+        return getComputedStyle(C.canvas).getPropertyValue("--id-surface-solid").trim() || "transparent";
+    };
+
     C.redraw = function redraw() {
         if (!C.ctx) return;
         C.ctx.clearRect(0, 0, C.canvas.width, C.canvas.height);
-        C.ctx.fillStyle = C.canvasBg;
+        C.ctx.fillStyle = C.backgroundPaint();
         C.ctx.fillRect(0, 0, C.canvas.width, C.canvas.height);
         C.ctx.save();
         C.ctx.translate(C.panX, C.panY);
@@ -111,8 +120,8 @@
             if (C.isElementVisible ? !C.isElementVisible(el) : false) return;
             C.drawElement(el);
         });
-        if (C.currentTool === "pencil" || C.currentTool === "brush" || C.currentTool === "eraser" ||
-            C.currentTool === "line" || C.currentTool === "arrow" || C.currentTool === "connector") {
+        if (C.isDrawing && (C.currentTool === "pencil" || C.currentTool === "brush" || C.currentTool === "eraser" ||
+            C.currentTool === "line" || C.currentTool === "arrow" || C.currentTool === "connector")) {
             C.drawInProgress();
         }
         if (C.selectedElements && C.selectedElements.size && C.drawSelectionSet) {

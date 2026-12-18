@@ -10,6 +10,42 @@
 use std::fs;
 use std::path::PathBuf;
 
+#[test]
+fn shipped_svg_preserves_arrow_tips_and_connector_curves() {
+    let runtime = rquickjs::Runtime::new().expect("QuickJS runtime");
+    let context = rquickjs::Context::full(&runtime).expect("QuickJS context");
+    context.with(|ctx| {
+        ctx.eval::<(), _>(r#"
+            var document = {}, window = globalThis;
+            var setTimeout = function () {};
+            var getComputedStyle = () => ({ getPropertyValue: () => "white" });
+            var _canvasApp = {
+                boot: function () {}, byId: function () { return null; },
+                canvas: {width: 400, height: 400}, layers: [],
+                canvasBg: "var(--id-surface-solid)", strokeColor: "black", strokeWidth: 2
+            };
+        "#).expect("Canvas export context");
+        ctx.eval::<(), _>(include_str!("../../../botui/ui/suite/canvas/modules/02_canvas_render.js"))
+            .expect("Canvas renderer");
+        ctx.eval::<(), _>(include_str!("../../../botui/ui/suite/canvas/modules/04_canvas_export_api.js"))
+            .expect("Canvas exporter");
+        let svg = ctx.eval::<String, _>(r#"
+            _canvasApp.elements = [
+                {type:"arrow", x1:120,y1:330,x2:395,y2:102},
+                {type:"arrow", x1:395,y1:102,x2:120,y2:330},
+                {type:"connector", x1:100,y1:80,x2:20,y2:10},
+                {type:"line", x:5,y:7,width:30,height:12}
+            ];
+            _canvasApp.composeSvg(true)
+        "#).expect("serialize SVG");
+        assert_eq!(svg.matches("<polyline ").count(), 2);
+        assert!(svg.contains(" 395,102 ") && svg.contains(" 120,330 "));
+        assert!(svg.contains("M 100 80 C 60 80 60 10 20 10"));
+        assert!(svg.contains(r#"<line x1="5" y1="7" x2="35" y2="19""#));
+        assert!(svg.contains("fill=\"white\"") && !svg.contains("var("));
+    });
+}
+
 fn root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("..")
