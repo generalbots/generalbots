@@ -63,10 +63,54 @@
     function fit(panel) {
         if (!panel || !panel.style) return;
         var viewport = window.visualViewport;
-        var height = viewport && viewport.height ? viewport.height : window.innerHeight;
-        var top = viewport && typeof viewport.offsetTop === 'number' ? viewport.offsetTop : 0;
-        if (height > 0) panel.style.setProperty('--xrm-detail-height', Math.round(height) + 'px');
-        panel.style.setProperty('--xrm-detail-top', Math.max(0, Math.round(top)) + 'px');
+        var viewportHeight = viewport && viewport.height ? viewport.height : window.innerHeight;
+        var viewportTop = viewport && typeof viewport.offsetTop === 'number' ? viewport.offsetTop : 0;
+        if (!(viewportHeight > 0)) return;
+        var visibleTop = viewportTop;
+        var visibleBottom = viewportTop + viewportHeight;
+        var root = xrmRoot(panel);
+        if (root && root.getBoundingClientRect) {
+            var rootRect = root.getBoundingClientRect();
+            var host = root.closest ? root.closest('.window-element-glass, .window-element') : null;
+            if (host && host.getBoundingClientRect) {
+                visibleBottom = Math.min(visibleBottom, host.getBoundingClientRect().bottom);
+            }
+            visibleTop = Math.max(visibleTop, rootRect.top);
+            var rootIsContainingBlock = false;
+            try {
+                var containerType = window.getComputedStyle(root).containerType;
+                rootIsContainingBlock = !!containerType && containerType !== 'normal';
+            } catch (e) {
+                rootIsContainingBlock = false;
+            }
+            var containingTop = rootIsContainingBlock ? rootRect.top : viewportTop;
+            var top = Math.max(0, Math.round(visibleTop - containingTop));
+            var height = Math.max(0, Math.round(visibleBottom - visibleTop));
+            if (height > 0) panel.style.setProperty('--xrm-detail-height', height + 'px');
+            panel.style.setProperty('--xrm-detail-top', top + 'px');
+            observeFit(root);
+            return;
+        }
+        panel.style.setProperty('--xrm-detail-height', Math.round(viewportHeight) + 'px');
+        panel.style.setProperty('--xrm-detail-top', Math.max(0, Math.round(viewportTop)) + 'px');
+    }
+
+    var fitObserver = null;
+    var observedRoots = typeof WeakSet === 'function' ? new WeakSet() : null;
+
+    function observeFit(root) {
+        if (!root || typeof window.ResizeObserver !== 'function' || !observedRoots) return;
+        if (observedRoots.has(root)) return;
+        observedRoots.add(root);
+        if (!fitObserver) {
+            fitObserver = new window.ResizeObserver(function () { fitOpenPanels(); });
+        }
+        fitObserver.observe(root);
+        var host = root.closest ? root.closest('.window-element-glass, .window-element') : null;
+        if (host && !observedRoots.has(host)) {
+            observedRoots.add(host);
+            fitObserver.observe(host);
+        }
     }
 
     function fitOpenPanels() {

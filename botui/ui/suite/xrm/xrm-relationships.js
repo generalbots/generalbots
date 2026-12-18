@@ -35,11 +35,13 @@
     }
 
     let active;
-    window.loadXrmRelationships = async function (category) {
-        const root = document.getElementById("xrm-relationships-view");
+    const loadRelationships = window.loadXrmRelationships = async function (category, scopeRoot) {
+        const root = (scopeRoot && scopeRoot.querySelector
+            ? scopeRoot.querySelector("#xrm-relationships-view") : null)
+            || document.getElementById("xrm-relationships-view");
         if (!root) return;
         if (!Object.hasOwn(portfolios(), category)) category = active?.category || "investor_fund";
-        const state = { category, offset: 0, search: "", mode: "board", version: 0 };
+        const state = { category, offset: 0, search: "", mode: "board", version: 0, root };
         active = state;
         const live = () => state === active && root.isConnected;
         const find = selector => root.querySelector(selector);
@@ -83,7 +85,7 @@
         const create = find('[data-action="new"]');
         const previous = find('[data-action="previous"]');
         const next = find('[data-action="next"]');
-        find(".xr-category").onchange = event => window.loadXrmRelationships(event.target.value);
+        find(".xr-category").onchange = event => loadRelationships(event.target.value, root);
         const defaultView = () => state.views.find(view => view.pipeline.id === state.meta.default_pipeline_id)
             || state.views.find(view => view.pipeline.is_default) || state.views[0];
         const viewFor = row => row.custom_fields?.pipeline_id
@@ -212,13 +214,13 @@
             const button = event.target.closest("button");
             if (!button || dialog.contains(button)) return;
             if (button.dataset.portfolio) {
-                if (button.dataset.portfolio !== category) window.loadXrmRelationships(button.dataset.portfolio);
+                if (button.dataset.portfolio !== category) loadRelationships(button.dataset.portfolio, root);
                 return;
             }
             const { action, record } = button.dataset;
             if (record || action === "new") return open(record);
-            if (action === "retry") return state.meta ? load() : window.loadXrmRelationships(category);
-            if (action === "campaign") return window.openXrmView("campaigns", category);
+            if (action === "retry") return state.meta ? load() : loadRelationships(category, root);
+            if (action === "campaign") return window.openXrmView("campaigns", category, root);
             if (action === "edit") return window.openXrmPipelineEditor(category, state.views && defaultView()?.pipeline.id);
             if (action === "previous" || action === "next") {
                 state.offset += action === "previous" ? -pageSize : pageSize;
@@ -398,6 +400,6 @@
     window.xrmRelationshipEvents?.abort();
     window.xrmRelationshipEvents = new AbortController();
     document.addEventListener("xrm:pipelines-changed", event => {
-        if (active && event.detail?.categorySlug === active.category) window.loadXrmRelationships(active.category);
+        if (active && event.detail?.categorySlug === active.category) loadRelationships(active.category, active.root);
     }, { signal: window.xrmRelationshipEvents.signal });
 })();

@@ -63,18 +63,21 @@
         if (window.GBBulkSelection) window.GBBulkSelection.filtersChanged(grid);
     }
 
-    function gridBody(grid) {
+    function gridBody(grid, root) {
         var map = {
             deals: 'deals-table-body',
             opportunities: 'opportunities-table-body',
             contacts: 'contacts-table-body',
             accounts: 'accounts-table-body'
         };
-        return document.getElementById(map[grid]);
+        var id = map[grid];
+        if (!id) return null;
+        var own = root && root.querySelector ? root.querySelector('#' + id) : null;
+        return own || document.getElementById(id);
     }
 
-    window.reloadXrmGrid = function(grid) {
-        var body = gridBody(grid);
+    window.reloadXrmGrid = function(grid, root) {
+        var body = gridBody(grid, root);
         if (!body || !window.htmx) return;
         var state = gridState[grid] || {};
         var qs = new URLSearchParams();
@@ -84,7 +87,7 @@
         if (state.sort) qs.set('sort', state.sort);
         if (state.dir) qs.set('dir', state.dir);
         var url = '/api/ui/xrm/' + grid + (qs.toString() ? '?' + qs.toString() : '');
-        htmx.ajax('GET', url, { target: '#' + body.id, swap: 'innerHTML' });
+        htmx.ajax('GET', url, { target: body, swap: 'innerHTML' });
     };
 
     function refreshEntity(entity) {
@@ -102,19 +105,21 @@
     document.addEventListener('input', function(e) {
         if (!e.target.classList || !e.target.classList.contains('grid-search')) return;
         var grid = e.target.dataset.grid;
+        var root = e.target.closest('.xrm-container.gb-panes');
         var value = e.target.value.trim();
         clearTimeout(searchTimer);
         searchTimer = setTimeout(function() {
             gridState[grid] = gridState[grid] || {};
             gridState[grid].search = value;
             selectionChanged(grid);
-            window.reloadXrmGrid(grid);
+            window.reloadXrmGrid(grid, root);
         }, 300);
     });
 
     document.addEventListener('change', function(e) {
         if (e.target.classList && e.target.classList.contains('grid-filter')) {
             var grid = e.target.dataset.grid;
+            var root = e.target.closest('.xrm-container.gb-panes');
             gridState[grid] = gridState[grid] || {};
             if (e.target.dataset.filter === 'category') {
                 gridState[grid].category = e.target.value === 'all' ? '' : e.target.value;
@@ -122,7 +127,7 @@
                 gridState[grid].stage = e.target.value;
             }
             selectionChanged(grid);
-            window.reloadXrmGrid(grid);
+            window.reloadXrmGrid(grid, root);
         }
     });
 
@@ -131,11 +136,12 @@
         if (!header) return;
         var grid = header.dataset.grid;
         var sort = header.dataset.sort;
+        var root = header.closest('.xrm-container.gb-panes');
         gridState[grid] = gridState[grid] || {};
         gridState[grid].dir = (gridState[grid].sort === sort && gridState[grid].dir === 'asc') ? 'desc' : 'asc';
         gridState[grid].sort = sort;
         selectionChanged(grid);
-        window.reloadXrmGrid(grid);
+        window.reloadXrmGrid(grid, root);
     });
 
     function fillStageOptions(current) {
