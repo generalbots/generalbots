@@ -276,6 +276,16 @@ fn replenishment_and_modal_actions_preserve_context_on_compact_screens() {
     let replenishment = read("botui/ui/suite/retail/retail-replenishment.js");
     require(
         &replenishment,
+        "Object.keys(params).reduce",
+        "translated replenishment placeholders are resolved",
+    );
+    require(
+        &replenishment,
+        "\\\\$?",
+        "translated placeholders accept Fluent and legacy catalog syntax",
+    );
+    require(
+        &replenishment,
         "class=\"retail-table-scroll\" role=\"region\" tabindex=\"0\"",
         "generated replenishment table is a keyboard scroll region",
     );

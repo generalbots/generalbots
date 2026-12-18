@@ -9,7 +9,12 @@
 
     function label(key, fallback, params) {
         try {
-            return global.gbT ? (global.gbT(key, fallback, params) || fallback) : fallback;
+            var text = global.gbT ? (global.gbT(key, fallback, params) || fallback) : fallback;
+            if (!params) return text;
+            return Object.keys(params).reduce(function (value, name) {
+                var escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+                return value.replace(new RegExp("\\{\\s*\\$?" + escaped + "\\s*\\}", "g"), String(params[name]));
+            }, text);
         } catch (error) {
             return fallback;
         }
