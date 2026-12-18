@@ -271,10 +271,13 @@
   }
 
   async function postJson(url, payload) {
+    const headers = { "Content-Type": "application/json" };
+    const match = String(document.cookie || "").match(/(?:^|;\s*)csrf_token=([^;]+)/);
+    if (match) headers["X-CSRF-Token"] = decodeURIComponent(match[1]);
     const response = await fetch(url, {
       method: "POST",
       credentials: "include",
-      headers: { "Content-Type": "application/json" },
+      headers: headers,
       body: JSON.stringify(payload),
     });
     const body = await response.json().catch(() => ({}));

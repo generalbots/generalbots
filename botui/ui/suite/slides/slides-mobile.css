@@ -63,13 +63,11 @@
     min-width: 0;
   }
   .slides-toolbar .toolbar-center { flex: 1 1 0; min-width: 96px; }
-  .slides-toolbar .toolbar-right {
-    flex: 0 1 auto;
-    min-width: 0;
-    max-width: 42%;
-    overflow-x: auto;
-    overflow-y: hidden;
-  }
+  /* #4195 — at narrow widths the injected right-hand tools (Review,
+     Diagrams, Describe a deck, Follow) cannot fit beside the command strip
+     and used to shrink into a clipped sliver. Move them out of the row; the
+     main row overflow menu lists and triggers every one of them by label. */
+  .slides-toolbar .toolbar-right { display: none; }
   .slides-title-input {
     min-width: 0;
     width: 100%;

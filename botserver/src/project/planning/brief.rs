@@ -55,7 +55,7 @@ fn number_before(text: &str, markers: &[&str]) -> Option<u32> {
         let mut search = text;
         while let Some(pos) = search.find(marker) {
             let absolute = text.len() - search.len() + pos;
-            let prefix = &text[..absolute];
+            let prefix = text[..absolute].trim_end();
             let digits: String = prefix
                 .chars()
                 .rev()

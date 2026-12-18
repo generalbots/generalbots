@@ -464,7 +464,10 @@
   }
 
   function enhanceOverflow() {
-    var roots = queryAll(".slides-toolbar-row, .slides-toolbar .toolbar-center");
+    // #4195 — one row-level overflow button per toolbar row. Initializing the
+    // nested .toolbar-center as its own root used to create a second chevron
+    // and a menu that omitted the .toolbar-right injected tools.
+    var roots = queryAll(".slides-toolbar-row");
     for (var i = 0; i < roots.length; i += 1) {
       var root = roots[i];
       if (!root || typeof root.querySelector !== "function") continue;
@@ -476,7 +479,7 @@
   function init() {
     if (window.GBToolbarOverflow) {
       window.GBToolbarOverflow.init({
-        roots: ".slides-toolbar-row, .slides-toolbar .toolbar-center",
+        roots: ".slides-toolbar-row",
         commandSelector: "button, select, input, .sl-color, label, [role='button']",
         moreKey: "slides-overflow-more",
         moreFallback: "More commands",

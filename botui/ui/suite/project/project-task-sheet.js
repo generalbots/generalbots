@@ -43,7 +43,12 @@
   };
 
   function t(key, fallback, params) {
-    return window.gbT ? window.gbT(key, fallback, params) : fallback;
+    var text = window.gbT ? window.gbT(key, fallback, params) : fallback;
+    if (text == null || text === "") text = fallback == null ? key : fallback;
+    return String(text).replace(/\{\s*\$?\s*([^{}]+?)\s*\}/g, function (token, name) {
+      return params && Object.prototype.hasOwnProperty.call(params, name)
+        ? String(params[name]) : token;
+    });
   }
 
   function esc(value) {

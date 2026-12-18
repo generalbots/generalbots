@@ -67,6 +67,27 @@ pub async fn update_project_task(
     update_task_inner(&service, &user, task_id, req).await
 }
 
+pub async fn delete_project_task(
+    State(service): State<Arc<ProjectService>>,
+    Extension(user): Extension<AuthenticatedUser>,
+    Path((project_id, task_id)): Path<(Uuid, Uuid)>,
+    Query(query): Query<DeleteRevisionQuery>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    require_project(&service, &user, project_id).await?;
+    let task = require_task(&service, &user, task_id).await?;
+    if task.project_id != project_id {
+        return Err(not_found("Task not found"));
+    }
+    match service
+        .delete_task_durable(task_id, query.base_revision)
+        .await
+    {
+        Ok(true) => Ok(Json(serde_json::json!({ "success": true }))),
+        Ok(false) => Err(not_found("Task not found")),
+        Err(error) => Err(store_error(error)),
+    }
+}
+
 pub(super) async fn update_task_inner(
     service: &ProjectService,
     user: &AuthenticatedUser,

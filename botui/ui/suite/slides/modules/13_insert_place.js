@@ -54,21 +54,53 @@ SlidesInsertPlace.point = function (item, at) {
   };
 };
 
+SlidesInsertPlace.ensureDeckSaved = function () {
+  var local = false;
+  try {
+    if (typeof window.gbSlidesDeckIsLocal === "function") local = !!window.gbSlidesDeckIsLocal();
+  } catch (e) { local = false; }
+  var meta = typeof window.gbSlidesDeckMeta === "function" ? window.gbSlidesDeckMeta() : null;
+  if (meta && meta.persisted === false) local = true;
+  if (!local) return Promise.resolve({ ok: true });
+  var ensure = (window.GBSlidesClose && typeof window.GBSlidesClose.ensurePersisted === "function")
+    ? window.GBSlidesClose.ensurePersisted
+    : (typeof window.gbSlidesEnsurePersisted === "function" ? window.gbSlidesEnsurePersisted : null);
+  if (typeof ensure !== "function") return Promise.resolve({ ok: true });
+  return Promise.resolve(ensure({ purpose: "insert" })).then(function (result) {
+    if (!result || !result.ok) {
+      var reason = result && result.reason;
+      var message = (result && result.message) || (reason === "cancelled"
+        ? siT("slides-insert-save-first", "Save the presentation to insert this item.")
+        : siT("slides-insert-save-failed", "Could not save the presentation before inserting."));
+      var error = new Error(message);
+      error.cancelled = reason === "cancelled";
+      throw error;
+    }
+    return result;
+  });
+};
+
 SlidesInsertPlace.post = function (path, payload) {
-  var headers = { "Content-Type": "application/json" };
-  var security = window.GBSecurity;
-  if (security && typeof security.buildAuthHeaders === "function") {
-    headers = security.buildAuthHeaders(headers);
-  }
-  if (typeof slidesCsrfHeaders === "function") headers = slidesCsrfHeaders(headers);
-  return fetch(path, {
-    method: "POST",
-    headers: headers,
-    credentials: "same-origin",
-    body: JSON.stringify(payload),
-  }).then(function (response) {
-    if (!response.ok) throw new Error("HTTP " + response.status);
-    return response.json().catch(function () { return {}; });
+  var self = this || SlidesInsertPlace;
+  return this.ensureDeckSaved().then(function () {
+    if (payload && Object.prototype.hasOwnProperty.call(payload, "presentation_id")) {
+      payload.presentation_id = self.deck();
+    }
+    var headers = { "Content-Type": "application/json" };
+    var security = window.GBSecurity;
+    if (security && typeof security.buildAuthHeaders === "function") {
+      headers = security.buildAuthHeaders(headers);
+    }
+    if (typeof slidesCsrfHeaders === "function") headers = slidesCsrfHeaders(headers);
+    return fetch(path, {
+      method: "POST",
+      headers: headers,
+      credentials: "same-origin",
+      body: JSON.stringify(payload),
+    }).then(function (response) {
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      return response.json().catch(function () { return {}; });
+    });
   });
 };
 

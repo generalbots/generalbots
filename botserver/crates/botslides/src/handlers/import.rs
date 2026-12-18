@@ -377,11 +377,25 @@ pub async fn handle_import_presentation<D: DriveOps>(
             .and_then(crate::pptx::read_pptx_slide_size)
             .map(|(width, height)| crate::types::SlideSize::new(width, height)),
         // #3718 — the imported package keeps its own label.
+        // #4261 — a device-uploaded package without classification metadata
+        // (for example Apache POI chart/SmartArt fixtures) gets the explicit
+        // app default (Internal, export allowed) instead of failing every
+        // export with `classification_missing`.
         classification: pptx_bytes
             .and_then(|bytes| {
                 botsecurity_core::artifact_classification::read_ooxml_classification(bytes).ok()
             })
-            .and_then(|classification| serde_json::to_value(classification).ok()),
+            .and_then(|classification| serde_json::to_value(classification).ok())
+            .or_else(|| {
+                source_id.is_none().then(|| {
+                    serde_json::json!({
+                        "level": "internal",
+                        "label": "Internal",
+                        "exportAuthorized": true,
+                        "shareable": false
+                    })
+                })
+            }),
     };
 
     let incoming_source = source_id.as_ref().map(|id| import_source::IncomingSource {

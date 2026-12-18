@@ -50,6 +50,9 @@ pub const DEFAULT_MAX_ENTRIES: usize = crate::upload_archive::MAX_ARCHIVE_ENTRIE
 pub const DEFAULT_MAX_COMPRESSION_RATIO: u64 = 100;
 
 const MAX_RELATIONSHIPS_BYTES: u64 = 1024 * 1024;
+/// Upper bound for one embedded `ppt/embeddings/*.xlsx` workbook inspected
+/// recursively before being handed to the Presentation parser (#4261).
+const MAX_EMBEDDED_WORKBOOK_BYTES: u64 = 32 * 1024 * 1024;
 
 /// Limits applied by [`inspect_hostile_upload_with`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -63,6 +66,11 @@ pub struct HostileFilePolicy {
     /// no deployment can accept an unscanned package; the field remains a
     /// code-level seam for isolated structural tests.
     pub require_malware_scanner: bool,
+    /// #4261 — Presentation imports may carry inert OOXML workbook parts under
+    /// `ppt/embeddings/` (chart data). They are validated recursively with the
+    /// same bounded rules instead of being rejected as a nested archive.
+    /// Defaults to false; only the PresentationImport upload class enables it.
+    pub allow_ppt_embedded_workbooks: bool,
 }
 
 impl Default for HostileFilePolicy {
@@ -73,6 +81,7 @@ impl Default for HostileFilePolicy {
             max_entries: DEFAULT_MAX_ENTRIES,
             max_compression_ratio: DEFAULT_MAX_COMPRESSION_RATIO,
             require_malware_scanner: true,
+            allow_ppt_embedded_workbooks: false,
         }
     }
 }
@@ -277,8 +286,47 @@ pub fn inspect_hostile_upload_with_scanner(
                 reason: "unsafe entry name",
             })?
             .to_ascii_lowercase();
-        if is_container_part(&name) && starts_with_zip_magic(&mut entry) {
-            return Err(UploadError::ArchiveNested { part: name });
+        if is_container_part(&name) {
+            if starts_with_zip_magic(&mut entry) {
+                if policy.allow_ppt_embedded_workbooks && is_ppt_embedded_workbook_part(&name) {
+                    let limit = policy
+                        .max_uncompressed_bytes
+                        .min(MAX_EMBEDDED_WORKBOOK_BYTES);
+                    if entry.size() > limit {
+                        return Err(UploadError::ArchiveUnsafe {
+                            reason: "embedded workbook size",
+                        });
+                    }
+                    let mut embedded = Vec::with_capacity(entry.size() as usize);
+                    embedded.extend_from_slice(&[0x50, 0x4b, 0x03, 0x04]);
+                    let remaining = limit.saturating_sub(4).saturating_add(1);
+                    if entry.take(remaining).read_to_end(&mut embedded).is_err() {
+                        return Err(UploadError::ArchiveUnsafe {
+                            reason: "embedded workbook read failed",
+                        });
+                    }
+                    if embedded.len() as u64 > limit {
+                        return Err(UploadError::ArchiveUnsafe {
+                            reason: "embedded workbook size",
+                        });
+                    }
+                    let mut inner_policy = *policy;
+                    inner_policy.allow_ppt_embedded_workbooks = false;
+                    inspect_hostile_upload_with_scanner(
+                        &embedded,
+                        &name,
+                        &inner_policy,
+                        scanner,
+                    )?;
+                    continue;
+                }
+                return Err(UploadError::ArchiveNested { part: name });
+            }
+            if policy.allow_ppt_embedded_workbooks && is_ppt_embedded_workbook_part(&name) {
+                return Err(UploadError::ArchiveUnsafe {
+                    reason: "invalid embedded workbook",
+                });
+            }
         }
         if name.ends_with(".rels") || name.ends_with(".xml") {
             let mut body = Vec::new();
@@ -356,6 +404,11 @@ fn is_container_part(name: &str) -> bool {
     ]
     .iter()
     .any(|extension| name.ends_with(extension))
+}
+
+fn is_ppt_embedded_workbook_part(name: &str) -> bool {
+    let path = name.trim_start_matches("./").to_ascii_lowercase();
+    path.starts_with("ppt/embeddings/") && path.ends_with(".xlsx")
 }
 
 fn starts_with_zip_magic(entry: &mut zip::read::ZipFile<'_, impl std::io::Read>) -> bool {

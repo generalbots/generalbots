@@ -159,11 +159,22 @@ fn parse_xlsx_to_worksheets_inner(
         // Repair the OOXML forms the reader cannot parse (self-closing
         // `<mergeCell/>`, emitted by our own export) and never let a library
         // panic escape into a request handler (#2152).
-        let package = match super::super::xlsx_normalize::normalise_merge_cells(bytes) {
-            Ok(package) => package,
+        // #4249 — legacy reader matches unprefixed SpreadsheetML tags; supply
+        // it a read-only view with equivalent prefixed names normalised.
+        let package = match super::super::xlsx_normalize::normalise_spreadsheetml_namespaces(bytes)
+        {
+            Ok(Some(normalised)) => normalised,
+            Ok(None) => bytes.to_vec(),
+            Err(error) => {
+                log::warn!("xlsx namespace normalisation skipped: {error}");
+                bytes.to_vec()
+            }
+        };
+        let package = match super::super::xlsx_normalize::normalise_merge_cells(&package) {
+            Ok(patched) => patched,
             Err(error) => {
                 log::warn!("xlsx normalisation skipped: {error}");
-                bytes.to_vec()
+                package
             }
         };
         let parsed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {

@@ -134,8 +134,12 @@
     var rangeText = pivot.source && pivot.source.range ? pivot.source.range : "";
     var sourceWs = srcIndex >= 0 && sheet.worksheets ? sheet.worksheets[srcIndex] : null;
     var parsed = F.parseRange(rangeText);
+    var startCell = String(pivot.location || "A1").split(":")[0] || "A1";
     return {
-      id: "native:" + destIndex + ":" + (pivot.name || "pivot"),
+      // #4216 — the commit response names the saved pivot `pivot:<sheet>:<name>`
+      // and the persisted worksheet pivot has no separate id. Match that id so
+      // a freshly inserted pivot is listed once, not beside a second native row.
+      id: "pivot:" + destIndex + ":" + (pivot.name || "pivot"),
       name: pivot.name || (ws && ws.name) || "Pivot",
       native: true,
       static: false,
@@ -147,7 +151,7 @@
       destination: {
         worksheetIndex: destIndex,
         worksheetName: pivot.worksheet_name || (ws && ws.name) || "",
-        startCell: pivot.location || "A1",
+        startCell: startCell,
       },
       definition: { rows: rows, cols: cols, values: values, filters: filters },
       sourceFingerprint: sourceWs && parsed ? F.fingerprint(sourceWs, parsed) : "",
@@ -305,8 +309,13 @@
     if (index === null && pivot && typeof pivot.worksheet_index === "number") index = pivot.worksheet_index;
     var name = (response && (response.worksheet_name || response.pivot_name || response.name)) ||
       dest.worksheet_name || dest.name || (pivot && (pivot.worksheet_name || pivot.name)) || "";
-    var location = dest.location || dest.start_cell || (response && response.location) ||
-      (pivot && pivot.location) || "";
+    // #4216 — a commit answers with both a start cell (`A1`) and the placed
+    // range (`A1:B4`). Saved pivots need the start cell so Refresh can place
+    // the updated matrix at the same origin instead of rejecting the range.
+    var rawLocation = dest.start_cell || (response && response.start_cell) ||
+      dest.location || (response && response.location) ||
+      (pivot && (pivot.start_cell || pivot.location)) || "";
+    var location = String(rawLocation).split(":")[0];
     var saved = response && response.pivot_id ? response.pivot_id :
       (pivot && pivot.id ? pivot.id : "");
     var explicitStatic = response &&

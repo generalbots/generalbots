@@ -89,6 +89,22 @@ const PosApp = {
         const headers = Object.assign({ 'Content-Type': 'application/json' }, options.headers || {});
         const token = this.authToken();
         if (token) headers.Authorization = 'Bearer ' + token;
+        const method = String(options.method || 'GET').toUpperCase();
+        if (method !== 'GET' && method !== 'HEAD') {
+            let csrf = '';
+            try {
+                if (window.GBSecurity && typeof window.GBSecurity.getCsrfToken === 'function') {
+                    csrf = window.GBSecurity.getCsrfToken() || '';
+                }
+            } catch (e) { /* shared security unavailable */ }
+            if (!csrf) {
+                const match = String(document.cookie || '').match(/(?:^|;\s*)csrf_token=([^;]+)/);
+                if (match) csrf = decodeURIComponent(match[1]);
+            }
+            if (csrf && !headers['X-CSRF-Token'] && !headers['x-csrf-token']) {
+                headers['X-CSRF-Token'] = csrf;
+            }
+        }
         options.headers = headers;
         const res = await fetch(path, options);
         if (!res.ok) throw await this.httpError(res);

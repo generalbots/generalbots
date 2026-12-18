@@ -62,7 +62,7 @@ pub fn configure(service: Arc<ProjectService>) -> Router<Arc<ProjectService>> {
         .route("/tasks/:task_id/tracking", put(update_task_tracking))
         .route(
             "/projects/:project_id/tasks/:task_id",
-            put(update_project_task),
+            put(update_project_task).delete(delete_project_task),
         )
         .route(
             "/projects/:project_id/baselines",
@@ -129,7 +129,7 @@ pub fn configure(service: Arc<ProjectService>) -> Router<Arc<ProjectService>> {
         .route("/api/tasks/:task_id/tracking", put(update_task_tracking))
         .route(
             "/api/projects/:project_id/tasks/:task_id",
-            put(update_project_task),
+            put(update_project_task).delete(delete_project_task),
         )
         .route(
             "/api/projects/:project_id/baselines",

@@ -22,7 +22,12 @@
   function sheet() { return window.ProjectTaskSheet; }
   function state() { return sheet().state; }
   function t(key, fallback, params) {
-    return window.gbT ? window.gbT(key, fallback, params) : fallback;
+    var text = window.gbT ? window.gbT(key, fallback, params) : fallback;
+    if (text == null || text === "") text = fallback == null ? key : fallback;
+    return String(text).replace(/\{\s*\$?\s*([^{}]+?)\s*\}/g, function (token, name) {
+      return params && Object.prototype.hasOwnProperty.call(params, name)
+        ? String(params[name]) : token;
+    });
   }
   function esc(value) {
     return String(value == null ? "" : value)
@@ -320,9 +325,10 @@
   }
 
   function deleteTaskApi(taskId) {
-    if (!taskId || typeof window.fetch !== "function") return Promise.resolve({ ok: false, status: 0, data: null });
+    var projectId = currentProjectId();
+    if (!projectId || !taskId || typeof window.fetch !== "function") return Promise.resolve({ ok: false, status: 0, data: null });
     var revision = baseRevision();
-    var url = "/api/tasks/" + encodeURIComponent(taskId) +
+    var url = "/api/projects/" + encodeURIComponent(projectId) + "/tasks/" + encodeURIComponent(taskId) +
       (revision != null ? "?base_revision=" + encodeURIComponent(String(revision)) : "");
     return fetch(url, {
       method: "DELETE", credentials: "same-origin",
