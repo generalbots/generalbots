@@ -27,6 +27,7 @@ Photos is a **supported** application. Open **Photos** from the app menu.
 
 - Formats are limited to what the browser can decode; unsupported images report a decode error rather than being converted.
 - An album is membership only: it keeps the Drive paths of the selected photos, so it never copies, moves or deletes the originals.
+- Albums are saved in this browser under your account. Sign in with the same account to reopen them.
 - The editor is for quick corrections, not composite work. For layered editing, use [Canvas](./canvas.md).
 
 ## See Also

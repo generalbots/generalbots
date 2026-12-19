@@ -405,6 +405,7 @@
       .replace(/'/g, "&#39;");
   }
   function bootPhotos() {
+    if (!root.isConnected) return;
     bindGalleryDispose();
     window.GBPhotosSession?.watch(root, load);
     if (window.GBPhotosWallpapers && typeof window.GBPhotosWallpapers.init === "function") {

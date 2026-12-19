@@ -56,7 +56,7 @@ fn photos_4367_selection_albums_and_originals_contract() {
     contains(&albums, "var id = String(ref.path || ref.id || \"\");", "album member path id");
     contains(&albums, "if (!member || seen[member.id]) return false;", "album create dedupe");
     contains(&albums, "var STORE_PREFIX = \"gb-photos-albums:\";", "albums store prefix");
-    contains(&albums, "function storageKey() { return STORE_PREFIX + userScope(); }", "albums per-user key");
+    contains(&albums, "return id ? STORE_PREFIX + id : \"\";", "albums per-user key requires an owner");
     contains(&album_store_user_scope(&albums), "__GB_SESSION__.user_id", "albums session user scope");
 
     // Review is read-only until Save; closing it only hides the panel.
@@ -102,6 +102,25 @@ fn photos_4367_selection_albums_and_originals_contract() {
 fn album_store_user_scope(albums: &str) -> String {
     // Keep the helper simple: the userScope function is in the same module.
     albums.to_string()
+}
+
+#[test]
+fn photos_4367_standalone_albums_wait_for_reported_identity() {
+    let photos = repo("botui/ui/suite/photos/photos.js");
+    let albums = repo("botui/ui/suite/photos/modules/06_albums.js");
+    let session = repo("botui/ui/suite/photos/photos-session.js");
+    let markup = repo("botui/ui/suite/photos/photos.html");
+
+    assert!(matches!((markup.find("photos-session.js"), markup.find("06_albums.js")),
+        (Some(session_index), Some(album_index)) if session_index < album_index));
+    contains(&session, "if (!window.GBSecurity && !window.GBSession)", "only standalone Photos bootstraps security");
+    contains(&session, "await window.GBSession?.ready;", "cookie-only session resolves before load");
+    contains(&photos, "Promise.resolve(window.GBPhotosSession?.ready).then(bootPhotos)", "gallery defers boot until the session resolves");
+    contains(&albums, "window.__GB_SESSION__?.is_authenticated", "the session supplies validated account identity");
+    absent(&albums, "gb-user-data", "stale storage hints cannot choose a private album scope");
+    contains(&albums, "if (!loadedScope || loadedScope !== storageKey()) return false;", "writes require the same current account as the loaded albums");
+    contains(&albums, "window.addEventListener(event, function () {", "scope updates follow window session events");
+    contains(&session, "window.GBPhotosSelection?.clear();", "new account cannot save the old account's selection");
 }
 
 #[test]

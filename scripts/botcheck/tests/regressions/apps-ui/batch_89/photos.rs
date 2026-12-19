@@ -180,8 +180,8 @@ fn photos_mounts_after_load_ready_state_complete() {
     require_text(&src, "if (document.readyState === \"loading\")", "loading guard");
     require_text(
         &src,
-        "document.addEventListener(\"DOMContentLoaded\", bootPhotos, { once: true });",
-        "deferred boot",
+        "document.addEventListener(\"DOMContentLoaded\", ready, { once: true });",
+        "deferred boot through session readiness",
     );
     for id in [
         "gb-photos", "photosRefresh", "photosCount", "photosGrid", "photosLightbox",
