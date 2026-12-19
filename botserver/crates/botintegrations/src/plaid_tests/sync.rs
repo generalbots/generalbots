@@ -76,6 +76,44 @@ fn interruption_and_mutation_between_pages_recover_to_clean_run_and_replay_is_id
     assert_eq!(recovered.checkpoint.cursor, clean.checkpoint.cursor);
     assert_eq!(recovered.checkpoint.window_end, clean.checkpoint.window_end);
 
+    let mut interrupted = FeedLedger::new("connection-1");
+    let mut interrupted_state = PlaidSyncState::default();
+    interrupted_state.bind_item("item-us-1").expect("item scope");
+    let interrupted_pages = pages.clone();
+    let failed = sync_plaid_transactions(
+        &mut interrupted,
+        &mut interrupted_state,
+        &contexts,
+        None,
+        "run-interrupted",
+        3,
+        true,
+        |cursor| match cursor {
+            None => Ok(interrupted_pages[0].clone()),
+            Some("cursor-2") => Err(PlaidError::RateLimited),
+            Some(other) => panic!("unexpected cursor {other}"),
+        },
+    );
+    assert_eq!(failed, Err(PlaidError::RateLimited));
+    assert!(interrupted.transactions.is_empty());
+    assert!(interrupted.checkpoint.cursor.is_none());
+    assert!(interrupted.checkpoint.last_success_run.is_none());
+    let retry_pages = pages.clone();
+    let retried = sync_plaid_transactions(
+        &mut interrupted,
+        &mut interrupted_state,
+        &contexts,
+        None,
+        "run-interrupted-retry",
+        3,
+        true,
+        |cursor| Ok(page_for_cursor(&retry_pages, cursor)),
+    )
+    .expect("retry after interruption");
+    assert!(retried.is_verified());
+    assert_eq!(interrupted.transactions, clean.transactions);
+    assert_eq!(interrupted.checkpoint.cursor, clean.checkpoint.cursor);
+
     let before_replay = clean.clone();
     let replay_pages = pages.clone();
     let replay = sync_plaid_transactions(

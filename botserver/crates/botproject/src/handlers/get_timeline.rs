@@ -601,7 +601,7 @@ pub(crate) async fn import_project_upload_durable(
     bytes: &[u8],
     explicit_format: Option<&str>,
     idempotency_key: Option<String>,
-) -> Result<ImportResult, ApiError> {
+) -> Result<crate::import::ImportResult, ApiError> {
     // #2132 — the extension, the declared type and the magic bytes must agree.
     let upload = match upload_policy::validate_upload(
         UploadClass::ProjectImport,

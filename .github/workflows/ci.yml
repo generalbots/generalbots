@@ -2350,6 +2350,23 @@ jobs:
       - name: Unit tests (${{ matrix.crate }})
         run: cargo test -p ${{ matrix.crate }} --lib
 
+      - name: Project MPP reader compiled integration tests (#4267)
+        if: matrix.crate == 'botproject'
+        shell: bash
+        run: |
+          set -euo pipefail
+          receipt_dir="${RUNNER_TEMP}/office-readiness-3727"
+          mkdir -p "$receipt_dir"
+          log="$receipt_dir/botproject-mpp-reader.log"
+          cargo test --color never -p botproject --test mpp_reader_integration 2>&1 | tee "$log"
+      - name: Upload Project MPP reader test log (#4267)
+        if: always() && matrix.crate == 'botproject'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: project-mpp-reader-4267-test-log
+          path: ${{ runner.temp }}/office-readiness-3727/botproject-mpp-reader.log
+          if-no-files-found: warn
+
       # #4169 — the Project XML fidelity claim needs an executed Rust result,
       # not a source comment or a passing unrelated target. Run the named
       # fidelity module, capture the real cargo test output and emit a small

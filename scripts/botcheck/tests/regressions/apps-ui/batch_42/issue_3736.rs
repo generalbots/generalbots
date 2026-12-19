@@ -275,12 +275,20 @@ fn explorer_routes_and_picker_accept_filter_are_stable() {
             "Explorer opens .{ext} in {app}"
         );
     }
-    for ext in ["mpp", "odp", "tsv"] {
+    for ext in ["odp", "tsv"] {
         assert!(!open_routes.contains_key(ext), "no dedicated open route for .{ext}");
     }
-    assert!(
-        !open_routes.values().any(|app| app.as_str() == "project"),
-        "Explorer open-with has no Project route"
+    // #4267 — native Microsoft Project plans open in Project's MPP14 preview
+    // flow through the shared capability check.
+    assert_eq!(
+        open_routes.get("mpp").map(String::as_str),
+        Some("project"),
+        "Explorer opens .mpp in Project"
+    );
+    assert_eq!(
+        open_routes.values().filter(|app| app.as_str() == "project").count(),
+        1,
+        "Project owns only the native .mpp open route"
     );
 
     let drive_html = read(DRIVE_HTML);

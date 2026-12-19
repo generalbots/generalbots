@@ -57,7 +57,8 @@ impl ProjectImportService {
                     .map(|entry| entry.id)
                     .unwrap_or("none");
                 log::warn!(
-                    "Microsoft Project (.mpp) import refused after container validation (supported={supported}): {error}"
+                    "Microsoft Project (.mpp) import refused after container validation (supported={supported}, authoring={}): {error}",
+                    super::mpp_support::authoring_build_summary()
                 );
                 Err(MPP_UNSUPPORTED_MESSAGE.to_string())
             }

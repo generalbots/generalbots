@@ -53,6 +53,26 @@ pub(super) const MPP_AUTHORING_BUILD_MATRIX: &[MppAuthoringBuild] = &[
     },
 ];
 
+/// Human-readable authoring-build proof list for logs and support reports.
+pub(super) fn authoring_build_summary() -> String {
+    MPP_AUTHORING_BUILD_MATRIX
+        .iter()
+        .map(|entry| {
+            format!(
+                "{} [{} / {} / {}: {} via {} ({})]",
+                entry.authoring_build,
+                entry.generation,
+                entry.application_string,
+                entry.format_string,
+                entry.status,
+                entry.fixture,
+                entry.proof
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("; ")
+}
+
 pub(super) const MPP_SUPPORT_MATRIX: &[MppVersionSupport] = &[
     MppVersionSupport {
         id: "MPP12",

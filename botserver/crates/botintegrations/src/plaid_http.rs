@@ -5,7 +5,7 @@ use diesel::prelude::*;
 use diesel::OptionalExtension;
 use serde_json::{json, Value};
 
-use crate::banking::{ensure_schema, load_consent, public_consent_view};
+use crate::banking::ensure_schema;
 use crate::error::IntegrationError;
 use crate::providers::plaid::{
     PlaidCredentials, PlaidSelectionReport, READ_ONLY_SCOPES,
@@ -153,40 +153,6 @@ pub(crate) async fn load_plaid_connection_for_item(
     .get_result::<PlaidConnectionLookup>(&mut conn)
     .optional()?;
     Ok(row)
-}
-
-/// Build the connection detail view for a Plaid connection with masked
-/// accounts, actionable reason and last verified sync metadata.
-pub(crate) async fn plaid_connection_view(
-    state: &IntegrationState,
-    scope: &ConnectionScope,
-    connection_id: uuid::Uuid,
-) -> Result<Option<Value>, IntegrationError> {
-    let mut conn = state.pool.get()?;
-    ensure_schema(&mut conn)?;
-    let Some(row) = repository::get(&mut conn, scope, connection_id)? else {
-        return Ok(None);
-    };
-    let now = chrono::Utc::now().timestamp();
-    let consent = load_consent(&mut conn, scope, connection_id)?;
-    let allowed = consent
-        .as_ref()
-        .map(|value| value.allowed_accounts.clone())
-        .unwrap_or_default();
-    Ok(Some(json!({
-        "id": connection_id,
-        "provider_slug": row.provider_slug,
-        "status": row.status,
-        "configuration": row.configuration,
-        "consent": consent
-            .as_ref()
-            .map(|value| public_consent_view(value, now))
-            .unwrap_or(Value::Null),
-        "allowed_accounts": allowed
-            .iter()
-            .map(|id| crate::banking_core::mask_account(id))
-            .collect::<Vec<_>>(),
-    })))
 }
 
 /// Best-effort provider removal for a Plaid Item during revoke/disconnect.

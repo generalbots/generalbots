@@ -11,8 +11,8 @@ use std::path::PathBuf;
 const LOCALES: [&str; 10] = [
     "en", "it", "ru", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN",
 ];
-const MIGRATION_UP: &str = "botserver/migrations/6.10.10-ticket-comment-idempotency/up.sql";
-const MIGRATION_DOWN: &str = "botserver/migrations/6.10.10-ticket-comment-idempotency/down.sql";
+const MIGRATION_UP: &str = "botserver/migrations/6.10.11-ticket-comment-idempotency/up.sql";
+const MIGRATION_DOWN: &str = "botserver/migrations/6.10.11-ticket-comment-idempotency/down.sql";
 
 fn root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))

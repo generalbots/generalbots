@@ -382,13 +382,17 @@ async function openFile(path, bucket) {
             window.WindowManager.openDeepLink("slides", { file: path, bucket: resolvedBucket || "" });
             return;
         }
-        if (app === "project" && window.WindowManager) {
-            window.WindowManager.openDeepLink("project", {
-                drive_bucket: resolvedBucket || "",
-                drive_path: path,
-                bucket: resolvedBucket || "",
-                file: path
-            });
+        if (app === "project") {
+            if (window.WindowManager) {
+                window.WindowManager.openDeepLink("project", {
+                    drive_bucket: resolvedBucket || "",
+                    drive_path: path,
+                    bucket: resolvedBucket || "",
+                    file: path
+                });
+            } else {
+                window.location.href = url;
+            }
             return;
         }
         if (app === "designer" && window.WindowManager) {

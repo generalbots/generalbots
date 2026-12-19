@@ -213,6 +213,13 @@ fn every_locale_ships_the_mpp_import_and_recovery_labels() {
             "project-import-mpp-version-unsupported",
             "project-import-mpp-password",
             "project-import-choose-xml",
+            "project-import-preview-new-title",
+            "project-import-preview-dates",
+            "project-import-preview-counts",
+            "project-import-preview-create",
+            "project-import-preview-hierarchy-detail",
+            "project-import-preview-milestone-detail",
+            "project-import-preview-unsupported",
         ] {
             let has_value = catalog.lines().any(|line| {
                 line.strip_prefix(key)
@@ -222,4 +229,93 @@ fn every_locale_ships_the_mpp_import_and_recovery_labels() {
             assert!(has_value, "{locale} missing {key}");
         }
     }
+}
+
+#[test]
+fn mpp14_fixtures_license_matrix_preview_drive_and_integration_are_present() {
+    let fixture_dir = root().join("botserver/crates/botproject/tests/fixtures/mpp");
+    for name in [
+        "mpp14-nested.mpp",
+        "mpp14-nested.reference.xml",
+        "manifest.json",
+        "legacy-mpp12.mpp",
+        "protected-mpp14.mpp",
+        "malformed-mpp14.mpp",
+        "truncated-mpp14.mpp",
+        "not-compound.mpp",
+        "renamed-xml-mpp.mpp",
+    ] {
+        assert!(fixture_dir.join(name).is_file(), "missing fixture {name}");
+    }
+    let mpp = fs::read(fixture_dir.join("mpp14-nested.mpp")).expect("fixture bytes");
+    assert_eq!(&mpp[..8], &[0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1]);
+
+    let manifest = read("botserver/crates/botproject/tests/fixtures/mpp/manifest.json");
+    assert!(manifest.contains("\"authoring_matrix\""));
+    assert!(manifest.contains("Microsoft Project 2016 (16.0)"));
+    assert!(manifest.contains("mpp14-nested.reference.xml"));
+    let notices = read("botserver/crates/botproject/THIRD-PARTY-NOTICES.md");
+    assert!(notices.contains("alterion-mpp-parser"));
+    assert!(notices.contains("Apache-2.0"));
+    assert!(notices.contains("040109c4fed35c6d8e7cb8cb4160933fa2927b8f21631266853cd2377a67adfe"));
+    let support = read("botserver/crates/botproject/src/import/mpp_support.rs");
+    assert!(support.contains("MPP_AUTHORING_BUILD_MATRIX"));
+    assert!(support.contains("tests/fixtures/mpp/mpp14-nested.mpp"));
+
+    let integration = read("botserver/crates/botproject/tests/mpp_reader_integration.rs");
+    for needle in [
+        "include_bytes!(\"fixtures/mpp/mpp14-nested.mpp\")",
+        "include_str!(\"fixtures/mpp/mpp14-nested.reference.xml\")",
+        "export_snapshot_json",
+        "load_snapshot_json",
+        "preview_import(None,",
+        "enforce_import_limits",
+        "task_uid_by_id",
+    ] {
+        assert!(integration.contains(needle), "integration test missing {needle}");
+    }
+    let ci = read(".github/workflows/ci.yml");
+    assert!(ci.contains("mpp_reader_integration"));
+    assert!(ci.contains("project-mpp-reader-4267-test-log"));
+
+    let types = read("botserver/crates/botproject/src/revision/types.rs");
+    for needle in [
+        "pub project_start_date",
+        "pub project_finish_date",
+        "pub project_name",
+        "pub task_count",
+        "pub resource_count",
+        "pub assignment_count",
+        "pub calendar_count",
+        "pub parent_source_uid",
+        "pub outline_level",
+        "pub is_milestone",
+    ] {
+        assert!(types.contains(needle), "preview types missing {needle}");
+    }
+    let handler = read("botserver/crates/botproject/src/handlers/get_timeline.rs");
+    assert!(handler.contains("pub(crate) async fn import_project_upload_durable"));
+    assert!(root()
+        .join("botserver/crates/botproject/src/handlers/get_timeline_mpp_tests.rs")
+        .is_file());
+
+    let revision = read("botui/ui/suite/project/project-import-revision.js");
+    assert!(revision.contains("\"new\""));
+    assert!(revision.contains("project-import-revision-create"));
+    assert!(revision.contains("confirmNewImport"));
+    assert!(revision.contains("project-import-preview-dates"));
+    assert!(revision.contains("preview.warnings"));
+    let drive_api = read("botui/ui/suite/drive/modules/02_api.js");
+    assert!(drive_api.contains("app === \"project\""));
+    let drive_open = read("botserver/crates/botdrive/src/drive_handlers/open_file.rs");
+    assert!(drive_open.contains("\"mpp\""));
+    assert!(drive_open.contains("/suite/project/project.html?drive_bucket"));
+    assert!(drive_open.contains("project"));
+    let capability = read("botui/ui/suite/js/project-mpp-capability.js");
+    assert!(capability.contains("canOpen"));
+    let drive_page = read("botui/ui/suite/drive/modules/98_actions_extra.js");
+    assert!(drive_page.contains("openMicrosoftProjectFromDrive"));
+    let project_html = read("botui/ui/suite/project/project.html");
+    assert!(project_html.contains("project-mpp-capability.js"));
+    assert!(project_html.contains("project-drive-import.js"));
 }
