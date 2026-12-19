@@ -41,6 +41,9 @@ pub enum PptxPatchWarning {
     /// The model gained content the patch path does not model (a picture, a
     /// table, a chart). Keeping the package would drop it silently.
     ElementAdded { slide: usize, kind: String },
+    /// The editor removed content whose source XML the preserve path cannot
+    /// safely delete without rebuilding the package.
+    ElementRemoved { slide: usize, kind: String },
     /// The shape lives inside a `p:grpSp`: its offsets are in group
     /// coordinates, so a model rectangle cannot be written into them.
     GroupedShapeGeometry { slide: usize, shape: usize },
@@ -105,6 +108,7 @@ impl PptxPatchWarning {
             Self::NotesInsertUnanchored { .. } => "notes_insert_unanchored",
             Self::ShapeInsertUnanchored { .. } => "shape_insert_unanchored",
             Self::ElementAdded { .. } => "element_added",
+            Self::ElementRemoved { .. } => "element_removed",
             Self::GroupedShapeGeometry { .. } => "grouped_shape_geometry",
             Self::ParagraphUnanchored { .. } => "paragraph_unanchored",
             Self::RunFormattingUnsupported { .. } => "run_formatting_unsupported",
