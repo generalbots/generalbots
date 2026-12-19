@@ -76,3 +76,34 @@ fn role_executables_depend_only_on_contracts_and_runtime() {
         }
     }
 }
+
+#[test]
+fn new_scale_crates_are_workspace_members() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..");
+    let manifest = fs::read_to_string(root.join("Cargo.toml"))
+        .unwrap_or_else(|error| panic!("workspace Cargo.toml: {error}"));
+    for member in [
+        "botserver/crates/botcontracts",
+        "botserver/crates/botcontracts-auth",
+        "botserver/crates/botcontracts-storage",
+        "botserver/crates/botcontracts-events",
+        "botserver/crates/botcontracts-ai",
+        "botserver/crates/botscale",
+        "botserver/crates/botscale-pg",
+        "botserver/crates/botgateway",
+        "botserver/crates/botrealtime-role",
+        "botserver/crates/botoffice",
+        "botserver/crates/botagents",
+        "botserver/crates/botinference",
+        "botserver/crates/botvibe-control",
+        "botserver/crates/botvibe-host",
+        "botserver/crates/botmail",
+        "botserver/crates/botscheduler",
+        "botserver/crates/botintegrationworker",
+    ] {
+        assert!(
+            manifest.contains(&format!("\"{member}\"")),
+            "{member} must be listed in workspace members"
+        );
+    }
+}

@@ -44,6 +44,28 @@ struct MachineRow {
     last_heartbeat_ms: i64,
 }
 
+#[derive(QueryableByName)]
+#[diesel(check_for_backend(diesel::pg::Pg))]
+struct AssignmentRow {
+    #[diesel(sql_type = Text)]
+    role: String,
+    #[diesel(sql_type = Integer)]
+    desired_replicas: i32,
+    #[diesel(sql_type = Integer)]
+    observed_replicas: i32,
+    #[diesel(sql_type = Text)]
+    state: String,
+}
+
+#[derive(QueryableByName)]
+#[diesel(check_for_backend(diesel::pg::Pg))]
+struct QueueRow {
+    #[diesel(sql_type = BigInt)]
+    queued: i64,
+    #[diesel(sql_type = BigInt)]
+    oldest_age_ms: i64,
+}
+
 fn parse_machine_state(value: &str) -> MachineState {
     match value {
         "ready" => MachineState::Ready,
@@ -222,10 +244,53 @@ impl PgClusterStore {
         .bind::<Text, _>(machine_id)
         .get_result::<MachineRow>(&mut conn);
         match row {
-            Ok(row) => Ok(Some(row.into_machine())),
+            Ok(row) => {
+                let mut machine = row.into_machine();
+                machine.roles = self.assignments(&mut conn, &machine.machine_id)?;
+                Ok(Some(machine))
+            }
             Err(diesel::result::Error::NotFound) => Ok(None),
             Err(error) => Err(format!("scale machine lookup failed: {error}")),
         }
+    }
+
+    fn assignments(
+        &self,
+        conn: &mut PgConnection,
+        machine_id: &str,
+    ) -> Result<Vec<ServiceAssignment>, String> {
+        let rows = diesel::sql_query(
+            "SELECT role, desired_replicas, observed_replicas, state \
+             FROM scale_assignments WHERE machine_id = $1 ORDER BY role",
+        )
+        .bind::<Text, _>(machine_id)
+        .load::<AssignmentRow>(conn)
+        .map_err(|error| format!("scale assignments lookup failed: {error}"))?;
+        Ok(rows
+            .into_iter()
+            .map(|row| ServiceAssignment {
+                role: row.role.parse::<ExecutionRole>().unwrap_or(ExecutionRole::All),
+                desired_replicas: u32::try_from(row.desired_replicas).unwrap_or(0),
+                observed_replicas: u32::try_from(row.observed_replicas).unwrap_or(0),
+                state: parse_machine_state(&row.state),
+            })
+            .collect())
+    }
+
+    pub fn machines(&self) -> Result<Vec<MachineRecord>, String> {
+        let mut conn = pool_get(&self.pool)?;
+        let rows = diesel::sql_query(format!(
+            "SELECT {MACHINE_COLUMNS} FROM scale_machines ORDER BY machine_id"
+        ))
+        .load::<MachineRow>(&mut conn)
+        .map_err(|error| format!("scale machine list failed: {error}"))?;
+        let mut machines = Vec::with_capacity(rows.len());
+        for row in rows {
+            let mut machine = row.into_machine();
+            machine.roles = self.assignments(&mut conn, &machine.machine_id)?;
+            machines.push(machine);
+        }
+        Ok(machines)
     }
 
     pub fn heartbeat(&self, machine_id: &str, now_ms: i64) -> Result<(), String> {
@@ -378,14 +443,30 @@ impl PgClusterStore {
         Ok(())
     }
 
-    pub fn summary(&self, now_ms: i64, queued_jobs: u64, oldest_wait_ms: u64) -> Result<ClusterSummary, String> {
+    pub fn summary_with_queue(&self, now_ms: i64) -> Result<ClusterSummary, String> {
         let mut conn = pool_get(&self.pool)?;
-        let rows = diesel::sql_query(format!(
-            "SELECT {MACHINE_COLUMNS} FROM scale_machines ORDER BY machine_id"
-        ))
-        .load::<MachineRow>(&mut conn)
-        .map_err(|error| format!("scale machine list failed: {error}"))?;
-        let machines: Vec<MachineRecord> = rows.into_iter().map(MachineRow::into_machine).collect();
+        let queue = diesel::sql_query(
+            "SELECT \
+               COUNT(*) FILTER (WHERE state IN ('queued', 'failed'))::bigint AS queued, \
+               COALESCE(MAX(CASE WHEN state IN ('queued', 'failed') THEN \
+                 GREATEST(0, $1 - GREATEST(next_attempt_at_ms, \
+                   (EXTRACT(EPOCH FROM created_at) * 1000)::bigint)) \
+                 ELSE 0 END), 0)::bigint AS oldest_age_ms \
+             FROM scale_jobs",
+        )
+        .bind::<BigInt, _>(now_ms.max(0))
+        .get_result::<QueueRow>(&mut conn)
+        .map_err(|error| format!("scale queue summary failed: {error}"))?;
+        drop(conn);
+        self.summary(
+            now_ms,
+            u64::try_from(queue.queued).unwrap_or(0),
+            u64::try_from(queue.oldest_age_ms).unwrap_or(0),
+        )
+    }
+
+    pub fn summary(&self, now_ms: i64, queued_jobs: u64, oldest_wait_ms: u64) -> Result<ClusterSummary, String> {
+        let machines = self.machines()?;
         Ok(summarize(
             &machines,
             &self.required_version,

@@ -205,6 +205,13 @@ pub fn platform_public_routes() -> Vec<PublicRoute> {
     routes.webhook(Method::GET, "/api/external-drives/callback");
     routes.webhook(Method::GET, "/auth/callback");
 
+    // ── Distributed machine enrollment (#4572) ──────────────────────────────
+    // A role executable has no user session yet; it presents a short-lived,
+    // single-use enrollment token in `x-enrollment-token`, verified by the
+    // handler before any machine row is written. Everything else under
+    // `/api/scale` remains authenticated.
+    routes.webhook(Method::POST, "/api/scale/enroll");
+
     // ── Peer network (machine callers, shared GB_PEER_TOKEN) ────────────────
     // Peers hold no user session. #2141 — only the machine-to-machine routes
     // are listed here, and every one of them requires the shared token: when

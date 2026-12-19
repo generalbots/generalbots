@@ -26,7 +26,32 @@ struct SessionRow {
     expires_at_ms: i64,
     #[diesel(sql_type = Integer)]
     key_version: i32,
+    #[diesel(sql_type = Text)]
+    email: String,
+    #[diesel(sql_type = Text)]
+    username: String,
 }
+
+impl SessionRow {
+    fn into_session(self) -> Result<SharedSession, String> {
+        let roles: Vec<String> = serde_json::from_str(&self.roles)
+            .map_err(|error| format!("scale session roles parse failed: {error}"))?;
+        Ok(SharedSession {
+            session_id: self.session_id,
+            user_id: self.user_id,
+            tenant_id: self.tenant_id,
+            roles,
+            issued_at_ms: self.issued_at_ms,
+            expires_at_ms: self.expires_at_ms,
+            key_version: u32::try_from(self.key_version).unwrap_or(1),
+            email: self.email,
+            username: self.username,
+        })
+    }
+}
+
+const SESSION_COLUMNS: &str = "s.session_id, s.user_id, s.tenant_id, s.roles::text AS roles, \
+     s.issued_at_ms, s.expires_at_ms, s.key_version, s.email, s.username";
 
 #[derive(QueryableByName)]
 #[diesel(check_for_backend(diesel::pg::Pg))]
@@ -64,6 +89,22 @@ impl PgAuthStore {
         now_ms: i64,
         ttl_ms: i64,
     ) -> Result<SharedSession, String> {
+        self.create_identity_session(
+            session_id, user_id, tenant_id, roles, "", "", now_ms, ttl_ms,
+        )
+    }
+
+    pub fn create_identity_session(
+        &self,
+        session_id: &str,
+        user_id: &str,
+        tenant_id: &str,
+        roles: Vec<String>,
+        email: &str,
+        username: &str,
+        now_ms: i64,
+        ttl_ms: i64,
+    ) -> Result<SharedSession, String> {
         if session_id.trim().is_empty()
             || user_id.trim().is_empty()
             || tenant_id.trim().is_empty()
@@ -79,12 +120,13 @@ impl PgAuthStore {
             .map_err(|error| format!("session roles json: {error}"))?;
         diesel::sql_query(
             "INSERT INTO scale_sessions \
-             (session_id, user_id, tenant_id, roles, issued_at_ms, expires_at_ms, key_version) \
-             VALUES ($1, $2, $3, $4::jsonb, $5, $6, $7) \
+             (session_id, user_id, tenant_id, roles, issued_at_ms, expires_at_ms, key_version, email, username) \
+             VALUES ($1, $2, $3, $4::jsonb, $5, $6, $7, $8, $9) \
              ON CONFLICT (session_id) DO UPDATE SET \
                user_id = EXCLUDED.user_id, tenant_id = EXCLUDED.tenant_id, \
                roles = EXCLUDED.roles, issued_at_ms = EXCLUDED.issued_at_ms, \
-               expires_at_ms = EXCLUDED.expires_at_ms, key_version = EXCLUDED.key_version",
+               expires_at_ms = EXCLUDED.expires_at_ms, key_version = EXCLUDED.key_version, \
+               email = EXCLUDED.email, username = EXCLUDED.username",
         )
         .bind::<Text, _>(session_id)
         .bind::<Text, _>(user_id)
@@ -93,6 +135,8 @@ impl PgAuthStore {
         .bind::<BigInt, _>(now_ms)
         .bind::<BigInt, _>(expires_at_ms)
         .bind::<Integer, _>(key_version)
+        .bind::<Text, _>(email)
+        .bind::<Text, _>(username)
         .execute(&mut conn)
         .map_err(|error| format!("scale session create failed: {error}"))?;
         Ok(SharedSession {
@@ -103,6 +147,8 @@ impl PgAuthStore {
             issued_at_ms: now_ms,
             expires_at_ms,
             key_version: u32::try_from(key_version).unwrap_or(1),
+            email: email.to_string(),
+            username: username.to_string(),
         })
     }
 
@@ -131,6 +177,19 @@ impl PgAuthStore {
         tenant_id: &str,
         now_ms: i64,
     ) -> Result<SharedSession, String> {
+        let session = self.lookup_session(session_id, now_ms)?;
+        if session.tenant_id.as_str() != tenant_id {
+            return Err("session tenant mismatch".to_string());
+        }
+        Ok(session)
+    }
+
+    /// Resolve an active, non-revoked, accepted-key session from any replica.
+    pub fn lookup_session(
+        &self,
+        session_id: &str,
+        now_ms: i64,
+    ) -> Result<SharedSession, String> {
         let mut conn = pool_get(&self.pool)?;
         let revoked = diesel::sql_query(
             "SELECT COUNT(*)::bigint AS count FROM scale_revocations \
@@ -144,36 +203,23 @@ impl PgAuthStore {
         if revoked > 0 {
             return Err("session revoked".to_string());
         }
-        let row = diesel::sql_query(
-            "SELECT s.session_id, s.user_id, s.tenant_id, s.roles::text AS roles, \
-                    s.issued_at_ms, s.expires_at_ms, s.key_version \
+        let row = diesel::sql_query(format!(
+            "SELECT {SESSION_COLUMNS} \
              FROM scale_sessions s \
              JOIN scale_auth_keys k ON k.version = s.key_version AND k.accepted = TRUE \
-             WHERE s.session_id = $1 AND s.tenant_id = $2 AND s.expires_at_ms > $3 \
-             LIMIT 1",
-        )
+             WHERE s.session_id = $1 AND s.expires_at_ms > $2 \
+             LIMIT 1"
+        ))
         .bind::<Text, _>(session_id)
-        .bind::<Text, _>(tenant_id)
         .bind::<BigInt, _>(now_ms)
         .get_result::<SessionRow>(&mut conn);
-        let row = match row {
-            Ok(row) => row,
+        match row {
+            Ok(row) => row.into_session(),
             Err(diesel::result::Error::NotFound) => {
-                return Err("invalid, expired, revoked or stale-key session".to_string())
+                Err("invalid, expired, revoked or stale-key session".to_string())
             }
-            Err(error) => return Err(format!("scale session lookup failed: {error}")),
-        };
-        let roles: Vec<String> = serde_json::from_str(&row.roles)
-            .map_err(|error| format!("scale session roles parse failed: {error}"))?;
-        Ok(SharedSession {
-            session_id: row.session_id,
-            user_id: row.user_id,
-            tenant_id: row.tenant_id,
-            roles,
-            issued_at_ms: row.issued_at_ms,
-            expires_at_ms: row.expires_at_ms,
-            key_version: u32::try_from(row.key_version).unwrap_or(1),
-        })
+            Err(error) => Err(format!("scale session lookup failed: {error}")),
+        }
     }
 
     pub fn revoke_session(
@@ -215,6 +261,41 @@ impl PgAuthStore {
         }
     }
 
+    /// Revoke a session by token id when the caller does not know its tenant
+    /// (for example logout during a cache miss).
+    pub fn revoke_any_session(&self, session_id: &str, now_ms: i64) -> Result<(), String> {
+        let mut conn = pool_get(&self.pool)?;
+        begin(&mut conn)?;
+        let result = (|| -> Result<(), String> {
+            diesel::sql_query(
+                "INSERT INTO scale_revocations (token_id, tenant_id, expires_at_ms, revoked_at_ms) \
+                 SELECT $1, COALESCE((SELECT tenant_id FROM scale_sessions WHERE session_id = $1), 'unknown'), \
+                        COALESCE((SELECT MAX(expires_at_ms) FROM scale_sessions WHERE session_id = $1), $2), $2 \
+                 ON CONFLICT (token_id) DO UPDATE SET revoked_at_ms = EXCLUDED.revoked_at_ms",
+            )
+            .bind::<Text, _>(session_id)
+            .bind::<BigInt, _>(now_ms)
+            .execute(&mut conn)
+            .map_err(|error| format!("scale revocation insert failed: {error}"))?;
+            diesel::sql_query("DELETE FROM scale_sessions WHERE session_id = $1")
+                .bind::<Text, _>(session_id)
+                .execute(&mut conn)
+                .map_err(|error| format!("scale session delete failed: {error}"))?;
+            diesel::sql_query("DELETE FROM scale_csrf_tokens WHERE session_id = $1")
+                .bind::<Text, _>(session_id)
+                .execute(&mut conn)
+                .map_err(|error| format!("scale csrf delete failed: {error}"))?;
+            Ok(())
+        })();
+        match result {
+            Ok(()) => commit(&mut conn),
+            Err(error) => {
+                rollback(&mut conn);
+                Err(error)
+            }
+        }
+    }
+
     pub fn issue_csrf(
         &self,
         session_id: &str,
@@ -228,7 +309,7 @@ impl PgAuthStore {
         let mut conn = pool_get(&self.pool)?;
         let session = diesel::sql_query(
             "SELECT s.session_id, s.user_id, s.tenant_id, s.roles::text AS roles, \
-                    s.issued_at_ms, s.expires_at_ms, s.key_version \
+                    s.issued_at_ms, s.expires_at_ms, s.key_version, s.email, s.username \
              FROM scale_sessions s \
              JOIN scale_auth_keys k ON k.version = s.key_version AND k.accepted = TRUE \
              WHERE s.session_id = $1 AND s.expires_at_ms > $2 \

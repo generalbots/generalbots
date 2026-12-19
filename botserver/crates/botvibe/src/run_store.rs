@@ -68,6 +68,63 @@ pub struct VibeRunStore {
     test_runs: crate::run_store_test_memory::RunStoreTestMemory,
 }
 
+fn scale_run_state(state: VibeRunState) -> botcontracts::run::RunState {
+    match state {
+        VibeRunState::Pending => botcontracts::run::RunState::Pending,
+        VibeRunState::Running => botcontracts::run::RunState::Running,
+        VibeRunState::AwaitingApproval => botcontracts::run::RunState::AwaitingApproval,
+        VibeRunState::Completed => botcontracts::run::RunState::Succeeded,
+        VibeRunState::Failed => botcontracts::run::RunState::Failed,
+        VibeRunState::Cancelled => botcontracts::run::RunState::Cancelled,
+    }
+}
+
+/// Additive durable projection into `scale_runs`/`scale_run_events` (#4566).
+/// The legacy `vibe_runs` row remains the source for existing code paths; this
+/// gives other replicas ordered run events and terminal states.
+fn sync_scale_run(pool: &DbPool, run: &VibeRun) -> Result<(), String> {
+    let now_ms = run.updated_at.timestamp_millis();
+    let durable = botcontracts::run::DurableRun {
+        run_id: run.run_id.to_string(),
+        tenant_id: run.bot_id.to_string(),
+        project_id: run
+            .config
+            .project_id
+            .clone()
+            .unwrap_or_else(|| run.session_id.to_string()),
+        environment: run
+            .config
+            .pipeline_mode
+            .clone()
+            .unwrap_or_else(|| "development".to_string()),
+        state: scale_run_state(run.state),
+        executor_owner: Some(
+            std::env::var("GB_REPLICA_ID").unwrap_or_else(|_| "local".to_string()),
+        ),
+        executor_generation: 1,
+        idempotency_key: run.run_id.to_string(),
+        last_sequence: 0,
+        outcome: run.error.clone(),
+        updated_at_ms: now_ms,
+    };
+    let event_type = match run.state {
+        VibeRunState::Completed => "run.completed",
+        VibeRunState::Failed => "run.failed",
+        VibeRunState::Cancelled => "run.cancelled",
+        _ => "run.snapshot",
+    };
+    let event_id = format!("{}:{}:{}", run.run_id, run.state, now_ms);
+    let payload = serde_json::json!({
+        "state": run.state.to_string(),
+        "tool_calls": run.tool_calls.len(),
+        "error": run.error.clone(),
+    })
+    .to_string();
+    botscale_pg::runs::PgRunStore::new(pool.clone())
+        .record_run_snapshot(&durable, &event_id, event_type, &payload, now_ms)
+        .map(|_| ())
+}
+
 /// Deletes every persisted run (and its telemetry rows) owned by a Vibe
 /// project, so the Knowledge Graph — which aggregates `vibe_runs` when no
 /// project is selected (`snapshot_runs` — `api.rs`) — never renders ghost
@@ -150,6 +207,10 @@ impl VibeRunStore {
         .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(run.error.clone())
         .execute(&mut conn)
         .map_err(|e| format!("run store: save failed: {e}"))?;
+        drop(conn);
+        if let Err(error) = sync_scale_run(&self.pool, run) {
+            log::warn!("run store: scale run sync failed for {}: {error}", run.run_id);
+        }
         Ok(())
         }
     }

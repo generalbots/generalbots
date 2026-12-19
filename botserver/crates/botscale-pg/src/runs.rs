@@ -124,6 +124,109 @@ pub struct PgRunStore {
     pool: PgPool,
 }
 
+pub fn register_run_on_connection(
+    conn: &mut PgConnection,
+    run: &DurableRun,
+) -> Result<(), String> {
+    diesel::sql_query(
+        "INSERT INTO scale_runs \
+         (run_id, tenant_id, project_id, environment, state, executor_owner, \
+          executor_generation, idempotency_key, last_sequence, outcome, updated_at_ms) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) \
+         ON CONFLICT (run_id) DO UPDATE SET \
+           tenant_id = EXCLUDED.tenant_id, project_id = EXCLUDED.project_id, \
+           environment = EXCLUDED.environment, state = EXCLUDED.state, \
+           executor_owner = COALESCE(EXCLUDED.executor_owner, scale_runs.executor_owner), \
+           executor_generation = GREATEST(scale_runs.executor_generation, EXCLUDED.executor_generation), \
+           idempotency_key = EXCLUDED.idempotency_key, \
+           last_sequence = GREATEST(scale_runs.last_sequence, EXCLUDED.last_sequence), \
+           outcome = COALESCE(EXCLUDED.outcome, scale_runs.outcome), \
+           updated_at_ms = EXCLUDED.updated_at_ms",
+    )
+    .bind::<Text, _>(&run.run_id)
+    .bind::<Text, _>(&run.tenant_id)
+    .bind::<Text, _>(&run.project_id)
+    .bind::<Text, _>(&run.environment)
+    .bind::<Text, _>(run_state_text(run.state))
+    .bind::<Nullable<Text>, _>(run.executor_owner.clone())
+    .bind::<BigInt, _>(i64::try_from(run.executor_generation).unwrap_or(0))
+    .bind::<Text, _>(&run.idempotency_key)
+    .bind::<BigInt, _>(i64::try_from(run.last_sequence).unwrap_or(0))
+    .bind::<Nullable<Text>, _>(run.outcome.clone())
+    .bind::<BigInt, _>(run.updated_at_ms)
+    .execute(conn)
+    .map(|_| ())
+    .map_err(|error| format!("scale run register failed: {error}"))
+}
+
+pub fn append_event_on_connection(
+    conn: &mut PgConnection,
+    run_id: &str,
+    event_id: &str,
+    event_type: &str,
+    payload: &str,
+    now_ms: i64,
+) -> Result<RunEventRecord, String> {
+    diesel::sql_query("SELECT pg_advisory_xact_lock(hashtext($1)::bigint)")
+        .bind::<Text, _>(run_id)
+        .execute(conn)
+        .map_err(|error| format!("scale run lock failed: {error}"))?;
+    let existing = diesel::sql_query(
+        "SELECT event_id, run_id, sequence, event_type, payload, created_at_ms \
+         FROM scale_run_events WHERE event_id = $1",
+    )
+    .bind::<Text, _>(event_id)
+    .get_result::<EventRow>(conn);
+    if let Ok(row) = existing {
+        return Ok(row.into_event());
+    }
+    let run = diesel::sql_query(
+        "SELECT run_id, tenant_id, project_id, environment, state, executor_owner, \
+                executor_generation, idempotency_key, last_sequence, outcome, updated_at_ms \
+         FROM scale_runs WHERE run_id = $1 FOR UPDATE",
+    )
+    .bind::<Text, _>(run_id)
+    .get_result::<RunRow>(conn)
+    .map_err(|error| format!("scale run event run lookup failed: {error}"))?
+    .into_run();
+    if run.state.is_terminal() {
+        return Err("terminal run cannot append events".to_string());
+    }
+    let sequence = run.last_sequence + 1;
+    let row = diesel::sql_query(
+        "INSERT INTO scale_run_events \
+         (event_id, run_id, sequence, event_type, payload, created_at_ms) \
+         VALUES ($1, $2, $3, $4, $5, $6) \
+         RETURNING event_id, run_id, sequence, event_type, payload, created_at_ms",
+    )
+    .bind::<Text, _>(event_id)
+    .bind::<Text, _>(run_id)
+    .bind::<BigInt, _>(i64::try_from(sequence).unwrap_or(i64::MAX))
+    .bind::<Text, _>(event_type)
+    .bind::<Text, _>(payload)
+    .bind::<BigInt, _>(now_ms)
+    .get_result::<EventRow>(conn)
+    .map_err(|error| format!("scale run event insert failed: {error}"))?;
+    let next_state = match event_type {
+        "run.completed" => "succeeded",
+        "run.failed" => "failed",
+        "run.cancelled" => "cancelled",
+        "run.outcome_unknown" => "outcome_unknown",
+        _ => run_state_text(run.state),
+    };
+    diesel::sql_query(
+        "UPDATE scale_runs SET last_sequence = $2, state = $3, updated_at_ms = $4 \
+         WHERE run_id = $1",
+    )
+    .bind::<Text, _>(run_id)
+    .bind::<BigInt, _>(i64::try_from(sequence).unwrap_or(i64::MAX))
+    .bind::<Text, _>(next_state)
+    .bind::<BigInt, _>(now_ms)
+    .execute(conn)
+    .map_err(|error| format!("scale run update failed: {error}"))?;
+    Ok(row.into_event())
+}
+
 impl PgRunStore {
     #[must_use]
     pub fn new(pool: PgPool) -> Self {
@@ -132,31 +235,48 @@ impl PgRunStore {
 
     pub fn register_run(&self, run: &DurableRun) -> Result<(), String> {
         let mut conn = pool_get(&self.pool)?;
-        diesel::sql_query(
-            "INSERT INTO scale_runs \
-             (run_id, tenant_id, project_id, environment, state, executor_owner, \
-              executor_generation, idempotency_key, last_sequence, outcome, updated_at_ms) \
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) \
-             ON CONFLICT (run_id) DO UPDATE SET \
-               state = EXCLUDED.state, executor_owner = EXCLUDED.executor_owner, \
-               executor_generation = EXCLUDED.executor_generation, \
-               last_sequence = EXCLUDED.last_sequence, outcome = EXCLUDED.outcome, \
-               updated_at_ms = EXCLUDED.updated_at_ms",
-        )
-        .bind::<Text, _>(&run.run_id)
-        .bind::<Text, _>(&run.tenant_id)
-        .bind::<Text, _>(&run.project_id)
-        .bind::<Text, _>(&run.environment)
-        .bind::<Text, _>(run_state_text(run.state))
-        .bind::<Nullable<Text>, _>(run.executor_owner.clone())
-        .bind::<BigInt, _>(i64::try_from(run.executor_generation).unwrap_or(0))
-        .bind::<Text, _>(&run.idempotency_key)
-        .bind::<BigInt, _>(i64::try_from(run.last_sequence).unwrap_or(0))
-        .bind::<Nullable<Text>, _>(run.outcome.clone())
-        .bind::<BigInt, _>(run.updated_at_ms)
-        .execute(&mut conn)
-        .map(|_| ())
-        .map_err(|error| format!("scale run register failed: {error}"))
+        register_run_on_connection(&mut conn, run)
+    }
+
+    /// Persist a run snapshot and its ordered event in one transaction. Used
+    /// by the existing Vibe run store as a write-through additive path.
+    pub fn record_run_snapshot(
+        &self,
+        run: &DurableRun,
+        event_id: &str,
+        event_type: &str,
+        payload: &str,
+        now_ms: i64,
+    ) -> Result<RunEventRecord, String> {
+        let mut conn = pool_get(&self.pool)?;
+        begin(&mut conn)?;
+        let result = (|| -> Result<RunEventRecord, String> {
+            if run.state.is_terminal() {
+                let mut live = run.clone();
+                live.state = RunState::Running;
+                register_run_on_connection(&mut conn, &live)?;
+                let event = append_event_on_connection(
+                    &mut conn, &run.run_id, event_id, event_type, payload, now_ms,
+                )?;
+                register_run_on_connection(&mut conn, run)?;
+                Ok(event)
+            } else {
+                register_run_on_connection(&mut conn, run)?;
+                append_event_on_connection(
+                    &mut conn, &run.run_id, event_id, event_type, payload, now_ms,
+                )
+            }
+        })();
+        match result {
+            Ok(event) => {
+                commit(&mut conn)?;
+                Ok(event)
+            }
+            Err(error) => {
+                rollback(&mut conn);
+                Err(error)
+            }
+        }
     }
 
     pub fn run(&self, run_id: &str) -> Result<Option<DurableRun>, String> {
@@ -187,67 +307,9 @@ impl PgRunStore {
     ) -> Result<RunEventRecord, String> {
         let mut conn = pool_get(&self.pool)?;
         begin(&mut conn)?;
-        let result = (|| -> Result<RunEventRecord, String> {
-            diesel::sql_query("SELECT pg_advisory_xact_lock(hashtext($1)::bigint)")
-                .bind::<Text, _>(run_id)
-                .execute(&mut conn)
-                .map_err(|error| format!("scale run lock failed: {error}"))?;
-            let existing = diesel::sql_query(
-                "SELECT event_id, run_id, sequence, event_type, payload, created_at_ms \
-                 FROM scale_run_events WHERE event_id = $1",
-            )
-            .bind::<Text, _>(event_id)
-            .get_result::<EventRow>(&mut conn);
-            if let Ok(row) = existing {
-                return Ok(row.into_event());
-            }
-            let run = diesel::sql_query(
-                "SELECT run_id, tenant_id, project_id, environment, state, executor_owner, \
-                        executor_generation, idempotency_key, last_sequence, outcome, updated_at_ms \
-                 FROM scale_runs WHERE run_id = $1 FOR UPDATE",
-            )
-            .bind::<Text, _>(run_id)
-            .get_result::<RunRow>(&mut conn)
-            .map_err(|error| format!("scale run event run lookup failed: {error}"))?
-            .into_run();
-            if run.state.is_terminal() {
-                return Err("terminal run cannot append events".to_string());
-            }
-            let sequence = run.last_sequence + 1;
-            let row = diesel::sql_query(
-                "INSERT INTO scale_run_events \
-                 (event_id, run_id, sequence, event_type, payload, created_at_ms) \
-                 VALUES ($1, $2, $3, $4, $5, $6) \
-                 RETURNING event_id, run_id, sequence, event_type, payload, created_at_ms",
-            )
-            .bind::<Text, _>(event_id)
-            .bind::<Text, _>(run_id)
-            .bind::<BigInt, _>(i64::try_from(sequence).unwrap_or(i64::MAX))
-            .bind::<Text, _>(event_type)
-            .bind::<Text, _>(payload)
-            .bind::<BigInt, _>(now_ms)
-            .get_result::<EventRow>(&mut conn)
-            .map_err(|error| format!("scale run event insert failed: {error}"))?;
-            let next_state = match event_type {
-                "run.completed" => "succeeded",
-                "run.failed" => "failed",
-                "run.cancelled" => "cancelled",
-                "run.outcome_unknown" => "outcome_unknown",
-                _ => run_state_text(run.state),
-            };
-            diesel::sql_query(
-                "UPDATE scale_runs SET last_sequence = $2, state = $3, updated_at_ms = $4 \
-                 WHERE run_id = $1",
-            )
-            .bind::<Text, _>(run_id)
-            .bind::<BigInt, _>(i64::try_from(sequence).unwrap_or(i64::MAX))
-            .bind::<Text, _>(next_state)
-            .bind::<BigInt, _>(now_ms)
-            .execute(&mut conn)
-            .map_err(|error| format!("scale run update failed: {error}"))?;
-            Ok(row.into_event())
-        })();
-        match result {
+        match append_event_on_connection(
+            &mut conn, run_id, event_id, event_type, payload, now_ms,
+        ) {
             Ok(event) => {
                 commit(&mut conn)?;
                 Ok(event)

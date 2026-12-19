@@ -14,9 +14,11 @@ use diesel::sql_types::{BigInt, Integer, Text};
 use serde_json::{json, Value};
 
 use botcontracts::jobs::JobRecord;
+use botcontracts::placement::{HostRecord, HostState};
 use botcontracts::roles::{ExecutionRole, RuntimeConfig};
 use botscale::runtime::{help_text, parse_role_args, role_spec};
 
+use crate::placement::PgPlacementStore;
 use crate::scheduler::{ClaimedJob, PgSchedulerStore};
 use crate::{pool_get, PgPool};
 
@@ -71,6 +73,105 @@ fn heartbeat(
     .execute(&mut conn)
     .map(|_| ())
     .map_err(|error| format!("scale worker heartbeat failed: {error}"))
+}
+
+fn env_u32(name: &str, default: u32) -> u32 {
+    std::env::var(name)
+        .ok()
+        .and_then(|value| value.parse::<u32>().ok())
+        .unwrap_or(default)
+}
+
+fn env_u64(name: &str, default: u64) -> u64 {
+    std::env::var(name)
+        .ok()
+        .and_then(|value| value.parse::<u64>().ok())
+        .unwrap_or(default)
+}
+
+fn host_id(config: &RuntimeConfig) -> String {
+    std::env::var("GB_HOST_ID")
+        .ok()
+        .filter(|value| !value.trim().is_empty())
+        .unwrap_or_else(|| config.replica_id.clone())
+}
+
+fn register_host(
+    store: &PgPlacementStore,
+    role: ExecutionRole,
+    config: &RuntimeConfig,
+    host_id: &str,
+) -> Result<(), String> {
+    let address = std::env::var("GB_HOST_ADDRESS")
+        .ok()
+        .filter(|value| !value.trim().is_empty())
+        .unwrap_or_else(|| {
+            format!(
+                "{}:{}",
+                config.bind_host.clone().unwrap_or_else(|| "127.0.0.1".to_string()),
+                env_u32("GB_HOST_PORT", 0)
+            )
+        });
+    let labels = std::env::var("GB_HOST_LABELS")
+        .map(|raw| {
+            raw.split(',')
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+                .map(str::to_string)
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
+    let host = HostRecord {
+        host_id: host_id.to_string(),
+        address,
+        state: HostState::Ready,
+        cpu_millicores_total: env_u32("GB_HOST_CPU_MILLICORES", 4_000),
+        cpu_millicores_used: 0,
+        memory_mb_total: env_u64("GB_HOST_MEMORY_MB", 8_192),
+        memory_mb_used: 0,
+        disk_mb_total: env_u64("GB_HOST_DISK_MB", 100_000),
+        disk_mb_used: 0,
+        active_vms: 0,
+        max_vms: env_u32("GB_HOST_MAX_VMS", 128),
+        labels,
+        version: env!("CARGO_PKG_VERSION").to_string(),
+        last_heartbeat_ms: now_ms(),
+        reserved_headroom_percent: u8::try_from(env_u32("GB_HOST_RESERVED_HEADROOM", 10))
+            .unwrap_or(10)
+            .min(100),
+    };
+    let _ = role;
+    store.register_host(&host)
+}
+
+fn execute_job_with_placement(
+    role: ExecutionRole,
+    job: &JobRecord,
+    payload: &Value,
+    placement: Option<&(PgPlacementStore, String)>,
+) -> Result<String, String> {
+    if let Some((store, host_id)) = placement {
+        if let Some(workload_key) = payload.get("workload_key").and_then(Value::as_str) {
+            let requested_host = payload
+                .get("host_id")
+                .and_then(Value::as_str)
+                .ok_or_else(|| "vibe-host job missing host_id".to_string())?;
+            if requested_host != host_id.as_str() {
+                return Err("forbidden: host id does not match this host agent".to_string());
+            }
+            let generation = payload
+                .get("generation")
+                .and_then(Value::as_u64)
+                .ok_or_else(|| "vibe-host job missing placement generation".to_string())?;
+            store.authorize_command(workload_key, host_id, generation, now_ms())?;
+            return Ok(payload
+                .get("output_ref")
+                .and_then(Value::as_str)
+                .map(str::to_string)
+                .unwrap_or_else(|| format!("vibe-host://{workload_key}/{}/{}", job.job_id, generation)));
+        }
+    }
+    execute_job(role, job, payload)
 }
 
 /// Execute the job handler for a role. Handlers validate the typed payload
@@ -155,10 +256,24 @@ fn worker_loop(
 ) -> Result<(), String> {
     let owner = format!("{}-{}-{}", config.replica_id, role.as_str(), worker_index);
     let store = PgSchedulerStore::new(pool.clone());
+    let placement = if role == ExecutionRole::VibeHost {
+        let placement_store = PgPlacementStore::new(pool.clone());
+        let host = host_id(&config);
+        register_host(&placement_store, role, &config, &host)?;
+        Some((placement_store, host))
+    } else {
+        None
+    };
     let mut polls = 0_u64;
     loop {
         if stop.load(Ordering::Relaxed) {
             return Ok(());
+        }
+        if let Some((placement_store, host)) = &placement {
+            if let Err(error) = placement_store.heartbeat(host, 0, 0, 0, now_ms()) {
+                log::warn!("vibe-host heartbeat failed ({error}); re-registering host");
+                register_host(placement_store, role, &config, host)?;
+            }
         }
         if draining() {
             let _ = heartbeat(&pool, &owner, role, &config.replica_id, 0, "draining");
@@ -167,7 +282,10 @@ fn worker_loop(
         let claimed = store.claim(&owner, role.as_str(), now_ms(), 30_000)?;
         if let Some(ClaimedJob { job, payload }) = claimed {
             heartbeat(&pool, &owner, role, &config.replica_id, 1, "busy")?;
-            let result = execute_job(role, &job, &payload);
+            if let Some((placement_store, host)) = &placement {
+                let _ = placement_store.heartbeat(host, 0, 0, 1, now_ms());
+            }
+            let result = execute_job_with_placement(role, &job, &payload, placement.as_ref());
             match result {
                 Ok(output_ref) => {
                     store.complete(&job.job_id, &owner, job.generation, Some(output_ref))?;

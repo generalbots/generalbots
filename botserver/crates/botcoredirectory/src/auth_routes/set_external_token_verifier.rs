@@ -65,6 +65,20 @@ pub fn resolve_token_user(token: &str) -> Option<SessionUserData> {
     }
     EXTERNAL_TOKEN_VERIFIER.get().and_then(|f| f(token))
 }
+fn now_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|duration| i64::try_from(duration.as_millis()).unwrap_or(i64::MAX))
+        .unwrap_or(0)
+}
+
+fn shared_tenant(user: &SessionUserData) -> String {
+    user.organization_id
+        .clone()
+        .filter(|value| !value.trim().is_empty())
+        .unwrap_or_else(|| "default".to_string())
+}
+
 pub fn persist_session(token: &str, user: &SessionUserData) {
     let Some(pool) = SESSION_POOL.get() else {
         return;
@@ -86,6 +100,26 @@ pub fn persist_session(token: &str, user: &SessionUserData) {
             0
         });
     }
+    // #4560: mirror the session into the shared scale_sessions authority so
+    // another replica can resolve and revoke the login without shared memory.
+    let store = botscale_pg::auth::PgAuthStore::new(pool.clone());
+    let roles = if user.roles.is_empty() {
+        vec!["user".to_string()]
+    } else {
+        user.roles.clone()
+    };
+    if let Err(error) = store.create_identity_session(
+        token,
+        &user.user_id,
+        &shared_tenant(user),
+        roles,
+        &user.email,
+        &user.username,
+        now_ms(),
+        session_ttl_secs().saturating_mul(1000),
+    ) {
+        log::warn!("Failed to mirror login session into shared auth store: {error}");
+    }
 }
 pub fn remove_persisted_session(token: &str) {
     let Some(pool) = SESSION_POOL.get() else {
@@ -101,6 +135,10 @@ pub fn remove_persisted_session(token: &str) {
                 0
             });
     }
+    let store = botscale_pg::auth::PgAuthStore::new(pool.clone());
+    if let Err(error) = store.revoke_any_session(token, now_ms()) {
+        log::warn!("Failed to revoke shared auth session: {error}");
+    }
 }
 /// Rehydrates a session from the `login_sessions` table for in-memory cache
 /// misses (e.g. after a restart). Returns `None` when no row exists for the
@@ -112,6 +150,13 @@ pub(super) fn resolve_cloud_bearer(token: &str) -> Option<SessionUserData> {
     EXTERNAL_TOKEN_VERIFIER.get().and_then(|f| f(token))
 }
 pub fn session_from_persisted(token: &str) -> Option<SessionUserData> {
+    if let Some(user) = session_from_login_sessions(token) {
+        return Some(user);
+    }
+    session_from_shared(token)
+}
+
+fn session_from_login_sessions(token: &str) -> Option<SessionUserData> {
     let pool = SESSION_POOL.get()?;
     let mut conn = pool.get().ok()?;
     use diesel::RunQueryDsl;
@@ -138,4 +183,30 @@ pub fn session_from_persisted(token: &str) -> Option<SessionUserData> {
             None
         }
     }
+}
+
+/// Resolve a session from the shared PostgreSQL auth authority (#4560), used
+/// when the local login_sessions row is absent (other replica or drain).
+pub fn session_from_shared(token: &str) -> Option<SessionUserData> {
+    let pool = SESSION_POOL.get()?;
+    let store = botscale_pg::auth::PgAuthStore::new(pool.clone());
+    let now = now_ms();
+    let shared = store.lookup_session(token, now).ok()?;
+    let organization_id = if shared.tenant_id.as_str() == "default" {
+        None
+    } else {
+        Some(shared.tenant_id.clone())
+    };
+    Some(SessionUserData {
+        user_id: shared.user_id,
+        email: shared.email,
+        username: shared.username,
+        first_name: None,
+        last_name: None,
+        display_name: None,
+        organization_id,
+        roles: shared.roles,
+        bucket: None,
+        created_at: now / 1000,
+    })
 }

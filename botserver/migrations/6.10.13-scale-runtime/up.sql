@@ -4,6 +4,11 @@
 ALTER TABLE scale_jobs
     ADD COLUMN IF NOT EXISTS payload JSONB NOT NULL DEFAULT '{}'::jsonb;
 
+ALTER TABLE scale_sessions
+    ADD COLUMN IF NOT EXISTS email TEXT NOT NULL DEFAULT '';
+ALTER TABLE scale_sessions
+    ADD COLUMN IF NOT EXISTS username TEXT NOT NULL DEFAULT '';
+
 CREATE TABLE IF NOT EXISTS scale_workers (
     worker_id TEXT PRIMARY KEY,
     role TEXT NOT NULL,

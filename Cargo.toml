@@ -141,6 +141,23 @@ members = [
   "botserver/crates/bottimeclock",
   "botserver/crates/bottax",
   "botserver/crates/botpublic",
+  "botserver/crates/botcontracts",
+  "botserver/crates/botcontracts-auth",
+  "botserver/crates/botcontracts-storage",
+  "botserver/crates/botcontracts-events",
+  "botserver/crates/botcontracts-ai",
+  "botserver/crates/botscale",
+  "botserver/crates/botscale-pg",
+  "botserver/crates/botgateway",
+  "botserver/crates/botrealtime-role",
+  "botserver/crates/botoffice",
+  "botserver/crates/botagents",
+  "botserver/crates/botinference",
+  "botserver/crates/botvibe-control",
+  "botserver/crates/botvibe-host",
+  "botserver/crates/botmail",
+  "botserver/crates/botscheduler",
+  "botserver/crates/botintegrationworker",
 ]
 
 [workspace.package]

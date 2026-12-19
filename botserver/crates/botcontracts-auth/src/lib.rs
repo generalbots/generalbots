@@ -11,6 +11,10 @@ pub struct SharedSession {
     pub issued_at_ms: i64,
     pub expires_at_ms: i64,
     pub key_version: u32,
+    #[serde(default)]
+    pub email: String,
+    #[serde(default)]
+    pub username: String,
 }
 
 impl SharedSession {

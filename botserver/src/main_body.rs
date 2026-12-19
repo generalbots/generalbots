@@ -347,6 +347,20 @@ pub(super) async fn main() -> std::io::Result<()> {
                     {
                         Ok(r) => r,
                         Err(_) => {
+                            if let Some(user) =
+                                botcoredirectory::auth_routes::session_from_shared(token)
+                            {
+                                return Some(botsecurity_core::SessionCacheEntry {
+                                    user_id: user.user_id.clone(),
+                                    email: user.email.clone(),
+                                    roles: user.roles.clone(),
+                                    organization_id: user
+                                        .organization_id
+                                        .as_ref()
+                                        .and_then(|s| Uuid::parse_str(s).ok()),
+                                    is_api_key: false,
+                                });
+                            }
                             // Fall back to persisted API keys (issue #889): a
                             // `gb_` secret created via the settings UI resolves
                             // to its owning user, so keys work against the API
@@ -499,6 +513,10 @@ pub(super) async fn main() -> std::io::Result<()> {
 
     if crate::scale_runtime::role().runs_background_loops() {
         start_background_services(app_state.clone(), &app_state.conn).await;
+    }
+    if crate::scale_runtime::role().runs_background_loops()
+        || crate::scale_runtime::role().serves_public_http()
+    {
         crate::scale_wiring::spawn_outbox_relay(app_state.clone());
     }
 

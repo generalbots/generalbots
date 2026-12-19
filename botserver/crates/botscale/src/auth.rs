@@ -71,6 +71,8 @@ impl SharedAuthCoordinator {
             issued_at_ms: now_ms,
             expires_at_ms: now_ms.saturating_add(ttl_ms),
             key_version: state.required_key_version,
+            email: String::new(),
+            username: String::new(),
         };
         state.sessions.insert(session_id.to_string(), session.clone());
         Ok(session)
