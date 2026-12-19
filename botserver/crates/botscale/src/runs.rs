@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 
 use botcontracts::run::{
-    recover_interrupted_run, DurableRun, RunEventRecord, RunState, TerminalChunk, TerminalResume,
+    recover_interrupted_run, DurableRun, RunEventRecord, TerminalChunk, TerminalResume,
 };
 
 use crate::lock;

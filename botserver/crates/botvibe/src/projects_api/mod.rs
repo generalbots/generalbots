@@ -51,7 +51,7 @@ pub(crate) use projects::{
     VmPreviewQuery, DEV_VM_PORT_MAX, DEV_VM_PORT_MIN,
 };
 pub(crate) use serve::{
-    default_gateway_ip, serve_inject_token, serve_mime_for, urlencode_path, ServeQuery,
+    default_gateway_ip, serve_inject_token, serve_mime_for, ServeQuery,
 };
 pub use workspace::{
     projects_router, WorkspaceFileQuery, WorkspaceFilesResponse, WriteWorkspaceFileRequest,

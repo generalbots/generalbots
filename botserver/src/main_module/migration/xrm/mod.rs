@@ -42,5 +42,3 @@ pub mod store;
 
 #[cfg(test)]
 mod tests;
-
-pub use source::{TableSnapshot, XrmConnector, XrmError};

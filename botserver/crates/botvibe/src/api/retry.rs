@@ -88,7 +88,7 @@ pub(crate) async fn retry_run(
     let preserved_tool_calls = source.tool_calls.len();
     let skipped_tool_calls = source.skipped_tool_calls.clone();
     let state_before = source.state.to_string();
-    let mut child = match prepare_retry_run(&source, &user) {
+    let child = match prepare_retry_run(&source, &user) {
         Ok(child) => child,
         Err(error) => {
             return Json(RetryRunResponse {

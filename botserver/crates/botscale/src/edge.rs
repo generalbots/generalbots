@@ -66,7 +66,7 @@ impl EdgeTopology {
     /// Active upstreams exclude draining and non-serving role replicas. A
     /// draining node stops receiving new traffic while its /health is alive.
     #[must_use]
-    pub fn active_upstreams(&self, group: &[EdgeReplica], required_role: ExecutionRole) -> Vec<&EdgeReplica> {
+    pub fn active_upstreams<'a>(&self, group: &'a [EdgeReplica], required_role: ExecutionRole) -> Vec<&'a EdgeReplica> {
         group
             .iter()
             .filter(|replica| !replica.draining && replica.roles.contains(&required_role))

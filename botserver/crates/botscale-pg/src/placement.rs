@@ -45,6 +45,7 @@ struct HostRow {
 
 #[derive(QueryableByName)]
 #[diesel(check_for_backend(diesel::pg::Pg))]
+#[allow(dead_code)]
 struct PlacementRow {
     #[diesel(sql_type = Text)]
     vm_id: String,
@@ -93,6 +94,7 @@ struct AuthHashRow {
 
 #[derive(QueryableByName)]
 #[diesel(check_for_backend(diesel::pg::Pg))]
+#[allow(dead_code)]
 struct TokenRow {
     #[diesel(sql_type = Text)]
     token_hash: String,

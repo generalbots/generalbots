@@ -52,7 +52,7 @@
 
 use super::super::chunk::{stable_id, AclMetadata};
 use super::super::citation::Citation;
-use super::super::upsert::{UpsertPoint, VectorSlot};
+use super::super::upsert::UpsertPoint;
 use super::{read_string, read_value, InMemoryKbIndex, IndexError};
 use serde::{Deserialize, Serialize};
 
@@ -188,6 +188,7 @@ fn require_ready(point: &UpsertPoint) -> Result<(), StoreError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::kb::structured::upsert::VectorSlot;
     use crate::kb::structured::chunk::StructuredChunk;
     use crate::kb::structured::citation::SourceRef;
     use serde_json::Value;

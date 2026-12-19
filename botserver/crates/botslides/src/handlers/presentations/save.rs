@@ -47,6 +47,7 @@ pub async fn handle_rename_presentation<D: DriveOps>(
             slides: None,
             theme: None,
             revision: None,
+            new_blank: None,
         }),
         false,
     )

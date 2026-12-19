@@ -184,39 +184,41 @@ impl ClusterManager {
     ) -> Result<AssignmentChangePreview, String> {
         let preview = self.preview_assignment(actor, machine_id, role, desired_replicas, now_ms)?;
         let mut state = lock(&self.state);
-        let machine = state
-            .machines
-            .get_mut(machine_id)
-            .ok_or_else(|| "unknown machine".to_string())?;
-        if machine.enrollment_generation != expected_generation {
-            return Err("conflict: machine assignment changed; reload and retry".to_string());
-        }
-        machine.enrollment_generation = machine.enrollment_generation.saturating_add(1);
-        let effective = machine.effective_state(now_ms, self.heartbeat_ttl_ms, &self.required_version);
-        let assignment = ServiceAssignment {
-            role,
-            desired_replicas,
-            observed_replicas: if effective == MachineState::Ready {
-                desired_replicas
+        let (generation, org) = {
+            let machine = state
+                .machines
+                .get_mut(machine_id)
+                .ok_or_else(|| "unknown machine".to_string())?;
+            if machine.enrollment_generation != expected_generation {
+                return Err("conflict: machine assignment changed; reload and retry".to_string());
+            }
+            machine.enrollment_generation = machine.enrollment_generation.saturating_add(1);
+            let effective = machine.effective_state(now_ms, self.heartbeat_ttl_ms, &self.required_version);
+            let assignment = ServiceAssignment {
+                role,
+                desired_replicas,
+                observed_replicas: if effective == MachineState::Ready {
+                    desired_replicas
+                } else {
+                    0
+                },
+                state: effective,
+            };
+            if let Some(existing) = machine
+                .roles
+                .iter_mut()
+                .find(|existing| existing.role == role)
+            {
+                *existing = assignment;
             } else {
-                0
-            },
-            state: effective,
+                machine.roles.push(assignment);
+            }
+            (machine.enrollment_generation, machine.organization_id.clone())
         };
-        if let Some(existing) = machine
-            .roles
-            .iter_mut()
-            .find(|existing| existing.role == role)
-        {
-            *existing = assignment;
-        } else {
-            machine.roles.push(assignment);
-        }
-        let generation = machine.enrollment_generation;
-        let org = machine.organization_id.clone();
         state.audit_counter += 1;
+        let audit_id = format!("audit-{}", state.audit_counter);
         state.audits.push(ClusterAuditEntry {
-            audit_id: format!("audit-{}", state.audit_counter),
+            audit_id,
             actor_id: actor.actor_id.clone(),
             tenant_id: org,
             action: "assignment.update".to_string(),

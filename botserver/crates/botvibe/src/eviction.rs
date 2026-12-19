@@ -15,7 +15,6 @@
 //! project is removed: an uncertain provider result is returned as a pending
 //! deletion and durable VM ownership is retained for an idempotent retry.
 
-use std::sync::Arc;
 
 use uuid::Uuid;
 

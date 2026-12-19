@@ -8,7 +8,6 @@ use axum::{
     http::StatusCode,
     Json,
 };
-use botcore::shared::analytics::record_office_recalc_optional;
 use botsheet_core::{dependency_graph::DepGraph, limits::max_recalc_cells};
 use chrono::Utc;
 use std::sync::Arc;
@@ -149,7 +148,7 @@ pub async fn handle_paste(
     // rejected recalculation cannot leave written-but-stale formulas behind.
     // The session's cached graph prices the batch; it is not rebuilt here
     // (#3704).
-    let recalc_started = std::time::Instant::now();
+    let _recalc_started = std::time::Instant::now();
     let mut graphs = match session.dep_graphs.lock() {
         Ok(guard) => guard,
         Err(poisoned) => poisoned.into_inner(),

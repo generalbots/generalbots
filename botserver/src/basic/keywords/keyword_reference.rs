@@ -9,7 +9,6 @@
 //! plus the exact calling convention of the keywords a generated automation
 //! realistically uses; anything not listed must not be emitted.
 
-use super::get_unavailable_keywords;
 #[cfg(test)]
 use super::get_all_keywords;
 

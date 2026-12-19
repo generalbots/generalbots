@@ -88,7 +88,7 @@ pub(crate) async fn resolve_bot_llm_provider(
     // (`sub:<provider>` or `sub:<provider>/<model>`) answers this turn; the
     // bot's default stays as it is.
     #[cfg(feature = "agent-vm")]
-    let (mut llm_provider, mut llm_model) = {
+    let (llm_provider, mut llm_model) = {
         if let Some((agent, model)) =
             crate::core::ai_accounts::models::parse_choice(model_preference)
         {

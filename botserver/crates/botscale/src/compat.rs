@@ -6,7 +6,7 @@ use botcontracts::compat::{
     compare_captures, normalize_capture, Difference, DifferenceKind, ModeCoverage,
     NormalizedCapture,
 };
-use serde_json::{json, Value};
+use serde_json::json;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct FixtureTenant {

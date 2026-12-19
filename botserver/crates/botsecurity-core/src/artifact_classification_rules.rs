@@ -213,6 +213,7 @@ impl ArtifactDenial {
         }
     }
 
+    #[allow(dead_code)]
     fn with_alternative(mut self, alternative: impl Into<String>) -> Self {
         self.alternative = Some(alternative.into());
         self

@@ -60,7 +60,7 @@ pub(crate) async fn list_candidates(headers: HeaderMap, Query(query): Query<Filt
     if query.review.is_none() && query.q.is_none() && query.offset.is_none() && !query.with_reviews {
         return list_candidate_reviews(headers).await;
     }
-    let branch = resolve_branch(&headers)?;
+    let branch = resolve_branch(&headers);
     let review = query.review.unwrap_or(false);
     let offset = query.offset.unwrap_or(0).clamp(0, 1_000_000);
     let term: String = query.q.unwrap_or_default().trim().chars().take(120).collect();
@@ -204,7 +204,7 @@ pub async fn review_candidate(
     Path(contact_id): Path<Uuid>,
     Json(item): Json<Value>,
 ) -> Response {
-    let branch = resolve_branch(&headers)?;
+    let branch = resolve_branch(&headers);
     let actor = tenant::email_from_claims(&headers)
         .filter(|email| !email.trim().is_empty())
         .or_else(|| tenant::user_id_from_claims(&headers))
@@ -283,7 +283,7 @@ pub async fn review_candidate(
 
 /// GET /api/hr/candidates/reviews lists decisions in the current workspace.
 pub async fn list_candidate_reviews(headers: HeaderMap) -> Response {
-    let branch = resolve_branch(&headers)?;
+    let branch = resolve_branch(&headers);
     with_db(move |conn| {
         let rows = diesel::sql_query(
             "SELECT jsonb_build_object(

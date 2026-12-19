@@ -227,7 +227,7 @@ pub(crate) fn write_sources(
 mod io;
 mod tables;
 
-pub(crate) use io::{list_sources, read_source, GitBotSourceOps};
+pub(crate) use io::GitBotSourceOps;
 pub(crate) use tables::merge_tables;
 
 #[cfg(test)]

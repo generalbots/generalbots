@@ -4,11 +4,7 @@
 //! inside the user's VM; ChatGPT tokens live in Vault at `vault_path`.
 
 use diesel::prelude::*;
-use diesel::sql_types::{Bool, Nullable, Text, Uuid as DieselUuid};
-use serde_json::{json, Value};
-use uuid::Uuid;
 
-use botcore::shared::utils::DbPool;
 
 pub const CLAUDE_CODE: &str = "claude-code";
 pub const CHATGPT_PLAN: &str = "chatgpt-plan";

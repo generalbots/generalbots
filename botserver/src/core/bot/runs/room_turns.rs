@@ -12,7 +12,7 @@
 //! With no active member left the room cannot schedule a turn and escalates to
 //! the human instead of stalling.
 
-use super::mention::{self, Named};
+use super::mention::{self};
 use super::rooms::{
     active, advance_cursor, push_turn, Attribution, GroupRoom, RoomPhase, RoomTurn, TurnStatus,
 };

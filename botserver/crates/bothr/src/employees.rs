@@ -33,7 +33,7 @@ pub async fn list_employees(
     headers: HeaderMap,
     Query(page): Query<Page>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
-    let branch = resolve_branch(&headers)?;
+    let branch = resolve_branch(&headers);
     ensure_schema_sync()?;
     let pool = db::pool()?;
     let mut conn = pool.get().map_err(|e| {
@@ -80,7 +80,7 @@ pub async fn create_employee(
     headers: HeaderMap,
     Json(item): Json<serde_json::Value>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
-    let branch = resolve_branch(&headers)?;
+    let branch = resolve_branch(&headers);
     ensure_schema_sync()?;
     let pool = db::pool()?;
     let mut conn = pool.get().map_err(|e| {
@@ -143,7 +143,7 @@ pub async fn update_employee(
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     let parsed =
         Uuid::parse_str(&id).map_err(|e| (StatusCode::BAD_REQUEST, format!("Invalid id: {e}")))?;
-    let branch = resolve_branch(&headers)?;
+    let branch = resolve_branch(&headers);
     ensure_schema_sync()?;
     let pool = db::pool()?;
     let mut conn = pool.get().map_err(|e| {

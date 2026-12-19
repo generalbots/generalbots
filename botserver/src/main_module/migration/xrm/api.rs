@@ -19,7 +19,7 @@ use crate::security::auth_api::types::AuthenticatedUser;
 use super::dryrun::{self, DryRunReport};
 use super::inventory::{self, InventoryReport};
 use super::map::{MapEntry, MigrationMap};
-use super::source::{self, XrmConnector, XrmError};
+use super::source::{XrmConnector, XrmError};
 use super::store::{self, RunRecord};
 use super::{api_error_internal, ApiError};
 

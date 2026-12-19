@@ -1,7 +1,7 @@
 //! PostgreSQL machine enrollment/assignment adapter (#4572).
 
 use diesel::prelude::*;
-use diesel::sql_types::{BigInt, Bool, Integer, Nullable, Text};
+use diesel::sql_types::{BigInt, Bool, Integer, Text};
 
 use botcontracts::cluster::{
     summarize, AssignmentChangePreview, ClusterActor, ClusterSummary, MachineRecord, MachineState,

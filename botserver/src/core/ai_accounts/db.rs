@@ -1,6 +1,5 @@
 use super::*;
 use botcore::shared::utils::DbPool;
-use diesel::prelude::*;
 use diesel::sql_types::{Bool, Nullable, Text, Uuid as DieselUuid};
 use serde_json::{json, Value};
 use uuid::Uuid;

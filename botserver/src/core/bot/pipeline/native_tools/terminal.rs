@@ -21,7 +21,7 @@ const OUTPUT_LIMIT: usize = 8_000;
 pub(super) async fn run_terminal_run(
     identity: &SessionIdentity<'_>,
     args: &str,
-    ticket: crate::core::bot::pipeline::vm_consent::VmConsent,
+    _ticket: crate::core::bot::pipeline::vm_consent::VmConsent,
 ) -> VmOutcome {
     let parsed = match super::super::native_args::parse_args(args) {
         Ok(value) => value,

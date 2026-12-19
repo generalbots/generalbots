@@ -63,6 +63,7 @@ const EVENT_COLUMNS: &str = "event_id, event_type, schema_version, tenant_id, st
 
 #[derive(QueryableByName)]
 #[diesel(check_for_backend(diesel::pg::Pg))]
+#[allow(dead_code)]
 struct IdRow {
     #[diesel(sql_type = Text)]
     event_id: String,

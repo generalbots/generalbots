@@ -30,9 +30,9 @@ pub fn simulate_capacity(topology: &TopologySpec, mix: &WorkloadMix) -> Capacity
         "postgres_connections"
     } else if !topology.redis_enabled {
         "cache_coordination"
-    } else if f64::from(mix.concurrent_office_conversions) > office_capacity {
+    } else if mix.concurrent_office_conversions as f64 > office_capacity {
         "office_workers"
-    } else if f64::from(mix.concurrent_ai_generations) > inference_capacity {
+    } else if mix.concurrent_ai_generations as f64 > inference_capacity {
         "inference_workers"
     } else if mix.persistent_connections as f64 > realtime_capacity {
         "realtime_connections"

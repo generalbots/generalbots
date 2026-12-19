@@ -20,7 +20,6 @@
 //! A refusal is a typed [`SkillRefusal`] with fixed text: a database error is
 //! logged, never echoed into the conversation.
 
-use super::*;
 
 mod catalog;
 mod commands;

@@ -25,7 +25,7 @@ fn entry_bytes(
     name: &str,
     limit: usize,
 ) -> Result<Option<Vec<u8>>, String> {
-    let mut entry = match archive.by_name(name) {
+    let entry = match archive.by_name(name) {
         Ok(entry) => entry,
         Err(_) => return Ok(None),
     };

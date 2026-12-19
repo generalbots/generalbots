@@ -16,7 +16,7 @@ use serde_json::Value;
 
 use crate::outbox::{OutboxLog, RelayMetrics};
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct PartitionedEvent {
     pub cell_id: String,
     pub partition_id: u32,

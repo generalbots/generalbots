@@ -192,7 +192,7 @@ pub(super) async fn main() -> std::io::Result<()> {
     #[cfg(feature = "security")]
     main_module::init_tls::init_internal_tls(&install_mode, is_remote_vault);
 
-    let cfg = run_bootstrap(install_mode, tenant, &progress_tx).await?;
+    let _cfg = run_bootstrap(install_mode, tenant, &progress_tx).await?;
     #[cfg(windows)]
     {
         let stack = std::path::PathBuf::from(botcore::shared::utils::get_stack_path());

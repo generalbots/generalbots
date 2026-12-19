@@ -249,7 +249,7 @@ fn next_pem_block<'a>(rest: &mut &'a [u8]) -> Option<Vec<u8>> {
     let block_end = start + BEGIN.len() + end + END.len();
     let (block, tail) = rest.split_at(block_end);
     *rest = tail;
-    x509_parser::pem::pem_to_der(block)
+    x509_parser::pem::parse_x509_pem(block)
         .ok()
         .map(|(_rest, pem)| pem.contents.to_vec())
 }

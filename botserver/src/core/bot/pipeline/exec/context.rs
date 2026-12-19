@@ -61,7 +61,7 @@ pub(super) async fn prepare_messages_and_maybe_finish(
             if media_type != "auto" {
                 obj.insert(
                     "media_type".to_string(),
-                    serde_json::json!(media_type.clone()),
+                    serde_json::json!(media_type),
                 );
             }
         }

@@ -11,4 +11,4 @@ pub mod google;
 pub mod onedrive;
 pub mod sharepoint;
 
-pub use common::{FileDescriptor, FileMetadata, PathCollision, PathMapper, VersionDescriptor};
+pub use common::{FileDescriptor, FileMetadata, VersionDescriptor};

@@ -95,7 +95,7 @@ pub enum AuthAction {
 #[must_use]
 pub fn availability_action(availability: &AuthAvailability, token_valid: bool) -> AuthAction {
     match availability {
-        AuthAvailability::Unavailable { reason } => AuthAction::Unavailable,
+        AuthAvailability::Unavailable { reason: _ } => AuthAction::Unavailable,
         AuthAvailability::Degraded { .. } => {
             if token_valid {
                 AuthAction::Allow

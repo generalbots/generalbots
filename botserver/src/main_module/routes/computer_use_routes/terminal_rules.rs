@@ -137,7 +137,7 @@ fn effective_tokens(normalized: &str) -> Vec<String> {
     let mut tokens = shell_like_tokens(normalized);
     for _ in 0..8 {
         let before = tokens.len();
-        let mut i = 0;
+        let i = 0;
         while i < tokens.len() {
             let base = command_basename(&tokens[i]);
             if is_shell(base) {

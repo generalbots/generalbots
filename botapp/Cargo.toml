@@ -61,7 +61,7 @@ botvideo = { workspace = true }
 # Core helpers (SafeCommand, compact logger) are used only by the desktop
 # module, which is itself compiled only on non-mobile targets. Keeping botlib
 # here excludes diesel/pq-sys/libpq from the Android and iOS cross-links.
-botlib = { workspace = true, default-features = false, features = ["http-client", "i18n"] }
+botlib = { workspace = true, features = ["http-client", "i18n"] }
 
 # Unix process control
 [target.'cfg(unix)'.dependencies]

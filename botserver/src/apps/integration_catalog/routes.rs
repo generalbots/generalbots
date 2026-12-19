@@ -1,7 +1,7 @@
 use axum::{
     extract::{Extension, Path, Query},
     http::StatusCode,
-    routing::{get, post},
+    routing::get,
     Json, Router,
 };
 use botsecurity::auth::AuthenticatedUser;

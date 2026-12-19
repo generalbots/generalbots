@@ -71,6 +71,7 @@ struct CountRow {
 
 #[derive(QueryableByName)]
 #[diesel(check_for_backend(diesel::pg::Pg))]
+#[allow(dead_code)]
 struct RateRow {
     #[diesel(sql_type = Integer)]
     counter: i32,

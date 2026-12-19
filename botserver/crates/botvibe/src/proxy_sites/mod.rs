@@ -58,7 +58,7 @@ pub use caddy::{python_port, validate_slug};
 #[cfg(test)]
 pub(crate) use caddy::{site_block_with_mode, PROXY_SITES_ROOT};
 pub(crate) use caddy_config::{
-    remove_site_config, site_block_for_target, site_block_for_target_with_config,
+    remove_site_config, site_block_for_target_with_config,
     upsert_site_config,
 };
 pub use caddy_deploy::deploy_site_to_proxy_env;
@@ -79,6 +79,5 @@ pub use site_config::{
 pub(crate) use site_files::preserve_well_known;
 pub use sites::site_slug;
 pub(crate) use sites::{
-    check_payload_limits, check_serveability, extract_section, payload_bytes, site_unit_name,
-    MAX_FILES, MAX_SINGLE_FILE_BYTES, SECTION_BEGIN, SECTION_END,
+    check_payload_limits, check_serveability, extract_section, site_unit_name, SECTION_BEGIN, SECTION_END,
 };

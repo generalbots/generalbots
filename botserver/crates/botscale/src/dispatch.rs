@@ -166,7 +166,7 @@ impl Dispatcher {
         Ok(Some(request))
     }
 
-    pub fn cancel(&self, operation_id: &str, actor_id: &str, now_ms: i64) -> WorkOutcome {
+    pub fn cancel(&self, operation_id: &str, actor_id: &str, _now_ms: i64) -> WorkOutcome {
         let mut state = lock(&self.state);
         state
             .cancelled
@@ -188,7 +188,7 @@ impl Dispatcher {
         output_version: u64,
         owner: &str,
         generation: u64,
-        now_ms: i64,
+        _now_ms: i64,
     ) -> WorkOutcome {
         let mut state = lock(&self.state);
         if state.cancelled.contains_key(operation_id) {

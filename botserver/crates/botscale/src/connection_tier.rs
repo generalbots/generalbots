@@ -209,6 +209,7 @@ pub struct TierDeliveryReport {
     pub resync_required: Vec<String>,
 }
 
+#[allow(dead_code)]
 struct LocalConnection {
     tenant_id: String,
     user_id: String,

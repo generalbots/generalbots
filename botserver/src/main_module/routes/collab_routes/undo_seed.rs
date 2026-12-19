@@ -16,7 +16,7 @@
 use super::undo::{before_version_id, undo_error, verified_scope};
 use super::*;
 use crate::core::bot::consent_gate::undo::{
-    BatchKey, UndoBatch, UndoError, UndoOperation, UndoScope, UndoStore, shared_pool_store,
+    BatchKey, UndoBatch, UndoError, UndoOperation, UndoStore, shared_pool_store,
 };
 
 /// Client-supplied payload: a batch id plus typed before-states. Identity

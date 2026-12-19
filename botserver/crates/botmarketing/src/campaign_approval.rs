@@ -216,7 +216,7 @@ pub async fn set_campaign_approval(
                 .fingerprint
                 .clone()
                 .map(Value::String)
-                .or(previous_fingerprint.clone()),
+                .or(previous_fingerprint.clone().map(Value::String)),
             _ => req.fingerprint.clone().map(Value::String),
         };
         approval["fingerprint"] = fingerprint.unwrap_or(Value::Null);

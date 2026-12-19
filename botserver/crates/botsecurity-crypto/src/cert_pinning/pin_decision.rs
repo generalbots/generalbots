@@ -4,8 +4,6 @@
 //! "accept or reject this certificate" choice testable without a live TLS
 //! handshake (issue #2626).
 
-use super::*;
-
 /// The outcome of evaluating a certificate against a host's pin policy.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PinDecision {
