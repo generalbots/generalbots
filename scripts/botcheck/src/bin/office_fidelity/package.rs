@@ -7,7 +7,7 @@
 //! opaque part digests. Any unexpected semantic delta is a failure regardless
 //! of the similarity threshold.
 
-use crate::support::{sha256_hex, zip_entries, zip_read_entry};
+use super::super::support::{sha256_hex, zip_entries, zip_read_entry};
 use super::xml::{is_relationship_name, parse_xml_ns, XNode};
 use serde_json::{Map, Value};
 use std::collections::{BTreeMap, BTreeSet};

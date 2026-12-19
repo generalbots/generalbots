@@ -4,7 +4,7 @@ use super::package::{
     apply_allowed_deltas, compare_packages, load_package_bytes, load_package_path,
     structural_counts, validate_expected_structure, Delta,
 };
-use crate::support::{json_pretty, sha256_hex, zip_entries, zip_read_entry, zip_stored, ZipBuildEntry};
+use super::super::support::{json_pretty, sha256_hex, zip_entries, zip_read_entry, zip_stored, ZipBuildEntry};
 use serde_json::{Map, Value};
 use std::fs;
 use std::path::{Path, PathBuf};

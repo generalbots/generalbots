@@ -7,7 +7,7 @@
 //! no-edit green control, allowed-edit green control, and one failing mutation
 //! per combined fixture with the exact failing object reported.
 
-use crate::support::{json_pretty, sha256_hex};
+use super::super::support::{json_pretty, sha256_hex};
 use serde_json::{Map, Value};
 use std::fs;
 use std::path::{Path, PathBuf};

@@ -95,6 +95,7 @@ mod slides_audit_4197_4200_4202;
 mod slides_pdf_print;
 #[path = "regressions/office/xlsx_pivots.rs"]
 mod xlsx_pivots;
+pub use xlsx_pivots::types;
 #[path = "regressions/office/xlsx_prefixed_worksheets.rs"]
 mod xlsx_prefixed_worksheets;
 #[path = "regressions/office/xlsx_print_definitions.rs"]

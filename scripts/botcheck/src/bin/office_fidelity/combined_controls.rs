@@ -10,7 +10,7 @@ use super::corpus::{
 use super::package::{
     apply_allowed_deltas, compare_packages, load_package_bytes, load_package_path, Delta,
 };
-use crate::support::{sha256_hex, zip_entries, zip_read_entry, zip_stored, ZipBuildEntry};
+use super::super::support::{sha256_hex, zip_entries, zip_read_entry, zip_stored, ZipBuildEntry};
 use serde_json::{Map, Value};
 use std::fs;
 use std::path::{Path, PathBuf};
