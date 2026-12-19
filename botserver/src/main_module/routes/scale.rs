@@ -413,8 +413,9 @@ async fn drain_handler(
     let now = now_ms();
     let pool = state.conn.clone();
     let drain = request.drain;
+    let machine_id_for_db = machine_id.clone();
     spawn_db("machine drain", move || {
-        cluster_store(pool).set_drain(&actor, &machine_id, drain, now)
+        cluster_store(pool).set_drain(&actor, &machine_id_for_db, drain, now)
     })
     .await?;
     Ok(Json(json!({
