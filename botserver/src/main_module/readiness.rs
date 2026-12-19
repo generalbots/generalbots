@@ -346,7 +346,13 @@ pub async fn readiness_response(state: &Arc<AppState>) -> axum::response::Respon
         }
     }
 
-    let verdict = verdict(postgres.is_failed(), others_failing, vault_state);
+    let mut verdict = verdict(postgres.is_failed(), others_failing, vault_state);
+    let draining = super::scale_runtime::is_draining();
+    if draining {
+        verdict.status = "draining";
+        verdict.unavailable = true;
+        verdict.reasons.push("draining: replica removed from edge rotation".to_string());
+    }
     let code = if verdict.unavailable {
         StatusCode::SERVICE_UNAVAILABLE
     } else {
@@ -372,6 +378,8 @@ pub async fn readiness_response(state: &Arc<AppState>) -> axum::response::Respon
             "tls": super::tls_state::snapshot(),
             "build_date": build_date,
             "commit": commit,
+            "role": super::scale_runtime::role().as_str(),
+            "draining": draining,
             "failing": failing,
             "reasons": verdict.reasons,
             "admission": super::admission_snapshot(),

@@ -1,0 +1,16 @@
+DROP TABLE IF EXISTS scale_audit_log;
+DROP TABLE IF EXISTS scale_assignments;
+DROP TABLE IF EXISTS scale_machines;
+DROP TABLE IF EXISTS scale_terminal_chunks;
+DROP TABLE IF EXISTS scale_run_events;
+DROP TABLE IF EXISTS scale_runs;
+DROP TABLE IF EXISTS scale_vm_placements;
+DROP TABLE IF EXISTS scale_hosts;
+DROP TABLE IF EXISTS scale_job_attempts;
+DROP TABLE IF EXISTS scale_jobs;
+DROP TABLE IF EXISTS scale_subscriptions;
+DROP TABLE IF EXISTS scale_rate_limits;
+DROP TABLE IF EXISTS scale_csrf_tokens;
+DROP TABLE IF EXISTS scale_revocations;
+DROP TABLE IF EXISTS scale_sessions;
+DROP TABLE IF EXISTS scale_event_log;

@@ -17,6 +17,10 @@ pub(super) async fn main() -> std::io::Result<()> {
     }
 
     let args: Vec<String> = std::env::args().collect();
+    if let Err(error) = crate::scale_runtime::init_from_args(&args) {
+        eprintln!("botserver: {error}");
+        return Err(std::io::Error::other(error));
+    }
     let no_ui = args.contains(&"--noui".to_string());
 
     // #2094 — the CLI language comes from `--lang`/`LANG`; log lines stay
@@ -493,9 +497,22 @@ pub(super) async fn main() -> std::io::Result<()> {
         });
     }
 
-    start_background_services(app_state.clone(), &app_state.conn).await;
+    if crate::scale_runtime::role().runs_background_loops() {
+        start_background_services(app_state.clone(), &app_state.conn).await;
+    }
 
-    crate::main_module::start_automation_service(app_state.clone());
+    if crate::scale_runtime::role().runs_schedulers() {
+        crate::main_module::start_automation_service(app_state.clone());
+    }
+
+    if !crate::scale_runtime::role().serves_public_http() {
+        info!(
+            "Role {} started without a public HTTP listener; waiting for shutdown",
+            crate::scale_runtime::role().as_str()
+        );
+        crate::scale_runtime::wait_for_shutdown().await;
+        return Ok(());
+    }
 
     trace!("Initial data setup task spawned");
     trace!("All system threads started, starting HTTP server...");

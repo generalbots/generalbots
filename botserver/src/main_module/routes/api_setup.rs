@@ -369,6 +369,8 @@ pub fn setup_api_routes() -> Router<Arc<AppState>> {
 
     // Public catalog API — no auth required (before auth middleware)
     api_router = api_router.merge(super::catalog::configure_catalog_routes());
+    // Scale role/cluster administration surface (#4567/#4572).
+    api_router = api_router.merge(super::scale::router());
 
     api_router
 }

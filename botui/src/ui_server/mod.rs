@@ -8,6 +8,7 @@ pub mod login;
 pub mod proxy;
 pub mod safe_path;
 pub mod security_headers;
+pub mod shared_assets;
 pub mod suite;
 pub mod suite_ops;
 pub mod tls_policy;
@@ -288,6 +289,8 @@ pub fn configure_router() -> Router {
 
     let mut router = Router::new()
         .route("/health", get(health))
+        .route("/ready", get(shared_assets::suite_ready))
+        .route("/shared/*path", get(shared_assets::serve_shared_asset))
         .route("/favicon.ico", get(serve_favicon))
         .nest("/api", create_api_router())
         .nest("/ui", create_ui_router())
@@ -382,6 +385,8 @@ pub fn configure_cloud_router() -> Router {
     harden(
         Router::new()
             .route("/health", get(health))
+            .route("/ready", get(shared_assets::cloud_ready))
+            .route("/shared/*path", get(shared_assets::serve_shared_asset))
             // Root → store (no landing page)
             .route("/", get(redirect_to_store))
             // Legacy /cloud/* paths for static assets
@@ -426,6 +431,8 @@ pub fn configure_login_router() -> Router {
     harden(
         Router::new()
             .route("/health", get(health))
+            .route("/ready", get(shared_assets::login_ready))
+            .route("/shared/*path", get(shared_assets::serve_shared_asset))
             .route("/", get(serve_login_index))
             .route("/login", get(serve_login_index))
             .route("/login/", get(serve_login_index))

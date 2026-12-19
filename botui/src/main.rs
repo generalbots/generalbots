@@ -1,74 +1,13 @@
 use log::info;
 use std::net::SocketAddr;
 
+use botcontracts::roles::{Surface, SurfaceSelection};
+
 mod shared;
 mod ui_server;
 
 fn init_logging() {
     botlib::logging::init_compact_logger("info");
-}
-
-fn get_port() -> u16 {
-    std::env::var("BOTUI_PORT")
-        .ok()
-        .and_then(|p| p.parse().ok())
-        .unwrap_or(3000)
-}
-
-fn get_cloud_port() -> u16 {
-    std::env::var("BOTUI_CLOUD_PORT")
-        .ok()
-        .and_then(|p| p.parse().ok())
-        .unwrap_or(4000)
-}
-
-fn get_login_port() -> u16 {
-    std::env::var("BOTUI_LOGIN_PORT")
-        .ok()
-        .and_then(|p| p.parse().ok())
-        .unwrap_or(5000)
-}
-
-#[tokio::main]
-async fn main() -> anyhow::Result<()> {
-    init_logging();
-
-    let version = env!("CARGO_PKG_VERSION");
-    info!("BotUI {version} starting...");
-
-    let app = ui_server::configure_router();
-    let port = get_port();
-    let addr = SocketAddr::from(([0, 0, 0, 0], port));
-
-    let listener = tokio::net::TcpListener::bind(addr).await?;
-    info!("UI server listening on http://{addr}");
-
-    let cloud_app = ui_server::configure_cloud_router();
-    let cloud_port = get_cloud_port();
-    let cloud_addr = SocketAddr::from(([0, 0, 0, 0], cloud_port));
-
-    let cloud_listener = tokio::net::TcpListener::bind(cloud_addr).await?;
-    info!("Cloud server listening on http://{cloud_addr}");
-
-    let login_app = ui_server::configure_login_router();
-    let login_port = get_login_port();
-    let login_addr = SocketAddr::from(([0, 0, 0, 0], login_port));
-
-    let login_listener = tokio::net::TcpListener::bind(login_addr).await?;
-    info!("Login server listening on http://{login_addr}");
-
-    let suite_server = axum::serve(listener, app).with_graceful_shutdown(shutdown_signal());
-    let cloud_server = axum::serve(cloud_listener, cloud_app).with_graceful_shutdown(shutdown_signal());
-    let login_server = axum::serve(login_listener, login_app).with_graceful_shutdown(shutdown_signal());
-
-    tokio::try_join!(
-        async { suite_server.await.map_err(|e| anyhow::anyhow!(e)) },
-        async { cloud_server.await.map_err(|e| anyhow::anyhow!(e)) },
-        async { login_server.await.map_err(|e| anyhow::anyhow!(e)) }
-    )?;
-
-    info!("BotUI shutdown complete");
-    Ok(())
 }
 
 async fn shutdown_signal() {
@@ -97,4 +36,59 @@ async fn shutdown_signal() {
         () = ctrl_c => info!("Received Ctrl+C, shutting down..."),
         () = terminate => info!("Received SIGTERM, shutting down..."),
     }
+}
+
+#[tokio::main]
+async fn main() -> anyhow::Result<()> {
+    init_logging();
+
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.iter().any(|arg| arg == "--help" || arg == "-h") {
+        println!(
+            "BotUI {}\n\nUsage: botui [--surface all|suite|cloud|login]\n\nPorts: BOTUI_PORT={} (Suite), BOTUI_CLOUD_PORT={} (Cloud), BOTUI_LOGIN_PORT={} (Login)",
+            env!("CARGO_PKG_VERSION"),
+            SurfaceSelection::DEFAULT_SUITE_PORT,
+            SurfaceSelection::DEFAULT_CLOUD_PORT,
+            SurfaceSelection::DEFAULT_LOGIN_PORT
+        );
+        return Ok(());
+    }
+    let selection = SurfaceSelection::parse_args(&args).map_err(anyhow::Error::msg)?;
+    let bindings = botscale::surfaces::plan_bindings(&selection).map_err(anyhow::Error::msg)?;
+
+    let version = env!("CARGO_PKG_VERSION");
+    info!("BotUI {version} starting (surface={})...", selection.surface);
+
+    let mut handles: Vec<tokio::task::JoinHandle<anyhow::Result<()>>> = Vec::new();
+    for binding in bindings {
+        let addr: SocketAddr = binding.addr;
+        let app = match binding.surface {
+            Surface::Suite => ui_server::configure_router(),
+            Surface::Cloud => ui_server::configure_cloud_router(),
+            Surface::Login => ui_server::configure_login_router(),
+            Surface::All => continue,
+        };
+        let listener = tokio::net::TcpListener::bind(addr).await?;
+        info!(
+            "{} server listening on http://{addr} ({})",
+            binding.label(),
+            binding.env_var
+        );
+        handles.push(tokio::spawn(async move {
+            axum::serve(listener, app)
+                .with_graceful_shutdown(shutdown_signal())
+                .await
+                .map_err(anyhow::Error::from)
+        }));
+    }
+
+    for handle in handles {
+        match handle.await {
+            Ok(result) => result?,
+            Err(error) => return Err(anyhow::Error::new(error)),
+        }
+    }
+
+    info!("BotUI shutdown complete");
+    Ok(())
 }
