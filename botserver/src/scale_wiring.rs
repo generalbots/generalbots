@@ -10,6 +10,63 @@ use std::time::Duration;
 use botcore::shared::state::AppState;
 use botscale_pg::outbox::PgOutboxLog;
 
+fn now_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|duration| i64::try_from(duration.as_millis()).unwrap_or(i64::MAX))
+        .unwrap_or(0)
+}
+
+/// Wire the request middleware to the shared PostgreSQL rate-limit and CSRF
+/// authorities (#4560). Single-machine requests keep the same local quotas;
+/// auth/signup/scale operations additionally share one window across replicas.
+#[cfg(feature = "security")]
+pub fn install_shared_auth_hooks(state: &Arc<AppState>) {
+    let rate_pool = state.conn.clone();
+    botsecurity_auth::rate_limiter::set_shared_rate_limit_hook(Box::new(
+        move |tenant, identity, route| {
+            let limit = if route == "/api/cloud/auth/signup" {
+                2
+            } else if route.starts_with("/api/auth") || route.starts_with("/api/cloud/auth") {
+                10
+            } else {
+                100
+            };
+            let request = botcontracts::auth::RateLimitRequest {
+                tenant_id: tenant.to_string(),
+                identity: identity.to_string(),
+                route: route.to_string(),
+                window_seconds: 60,
+                limit,
+                now_ms: now_ms(),
+            };
+            let decision = botscale_pg::auth::PgAuthStore::new(rate_pool.clone())
+                .check_rate_limit(&request)
+                .map_err(|error| format!("shared rate limit: {error}"))?;
+            if decision.allowed {
+                Ok(None)
+            } else {
+                Ok(Some(decision.retry_after_seconds.max(1)))
+            }
+        },
+    ));
+
+    let csrf_verify = botscale_pg::auth::PgAuthStore::new(state.conn.clone());
+    let csrf_issue = botscale_pg::auth::PgAuthStore::new(state.conn.clone());
+    botsecurity_auth::csrf::set_shared_csrf_store(botsecurity_auth::csrf::SharedCsrfStore {
+        verify: Box::new(move |session_id, token_hash, now_ms_value| {
+            csrf_verify
+                .check_csrf(session_id, token_hash, now_ms_value)
+                .map_err(|error| format!("shared csrf: {error}"))
+        }),
+        issue: Box::new(move |session_id, token_hash, now_ms_value, ttl_ms| {
+            csrf_issue
+                .issue_csrf(session_id, token_hash, now_ms_value, ttl_ms)
+                .map_err(|error| format!("shared csrf issue: {error}"))
+        }),
+    });
+}
+
 /// Spawn the durable outbox relay. Best-effort and bounded: errors are logged
 /// with queue/age context and retried without blocking request handling.
 pub fn spawn_outbox_relay(state: Arc<AppState>) {

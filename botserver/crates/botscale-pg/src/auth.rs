@@ -55,6 +55,15 @@ const SESSION_COLUMNS: &str = "s.session_id, s.user_id, s.tenant_id, s.roles::te
 
 #[derive(QueryableByName)]
 #[diesel(check_for_backend(diesel::pg::Pg))]
+struct CsrfRow {
+    #[diesel(sql_type = Text)]
+    token_hash: String,
+    #[diesel(sql_type = BigInt)]
+    expires_at_ms: i64,
+}
+
+#[derive(QueryableByName)]
+#[diesel(check_for_backend(diesel::pg::Pg))]
 struct CountRow {
     #[diesel(sql_type = BigInt)]
     count: i64,
@@ -337,6 +346,46 @@ impl PgAuthStore {
         .execute(&mut conn)
         .map_err(|error| format!("scale csrf issue failed: {error}"))?;
         Ok(())
+    }
+
+    /// Shared CSRF check used by the request middleware. `Ok(None)` means the
+    /// session has no shared token row yet (backward-compatible local signed
+    /// double-submit path); `Some(false)` is an explicit mismatch, expiry,
+    /// rotation or revocation that must fail closed.
+    pub fn check_csrf(
+        &self,
+        session_id: &str,
+        token_hash: &str,
+        now_ms: i64,
+    ) -> Result<Option<bool>, String> {
+        let mut conn = pool_get(&self.pool)?;
+        let revoked = diesel::sql_query(
+            "SELECT COUNT(*)::bigint AS count FROM scale_revocations \
+             WHERE token_id = $1 AND expires_at_ms > $2",
+        )
+        .bind::<Text, _>(session_id)
+        .bind::<BigInt, _>(now_ms)
+        .get_result::<CountRow>(&mut conn)
+        .map_err(|error| format!("scale csrf revocation lookup failed: {error}"))?
+        .count;
+        if revoked > 0 {
+            return Ok(Some(false));
+        }
+        let row = diesel::sql_query(
+            "SELECT c.token_hash, c.expires_at_ms \
+             FROM scale_csrf_tokens c \
+             JOIN scale_auth_keys k ON k.version = c.key_version AND k.accepted = TRUE \
+             WHERE c.session_id = $1 LIMIT 1",
+        )
+        .bind::<Text, _>(session_id)
+        .get_result::<CsrfRow>(&mut conn);
+        match row {
+            Ok(row) => Ok(Some(
+                row.token_hash.as_str() == token_hash && row.expires_at_ms > now_ms,
+            )),
+            Err(diesel::result::Error::NotFound) => Ok(None),
+            Err(error) => Err(format!("scale csrf check failed: {error}")),
+        }
     }
 
     pub fn verify_csrf(

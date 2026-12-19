@@ -243,6 +243,9 @@ pub(super) async fn main() -> std::io::Result<()> {
     // fall back to NoopDrive and broke every Docs write.
     let app_state = main_module::create_app_state(refreshed_cfg, pool, &redis_client).await?;
 
+    #[cfg(feature = "security")]
+    crate::scale_wiring::install_shared_auth_hooks(&app_state);
+
     // #1674 — model-authored UI is served from a separate origin. On desktop
     // this is loopback port 8081; cloud deployments set GB_SANDBOX_PORT and
     // proxy the sandbox hostname to it.

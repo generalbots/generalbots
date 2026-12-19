@@ -264,6 +264,13 @@ fn csrf_decision(
     CsrfDecision::Validate
 }
 
+fn current_time_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|duration| i64::try_from(duration.as_millis()).unwrap_or(i64::MAX))
+        .unwrap_or(0)
+}
+
 pub async fn csrf_middleware(
     csrf_manager: Arc<CsrfManager>,
     request: Request<Body>,
@@ -340,7 +347,7 @@ pub async fn csrf_middleware(
         .and_then(|v| v.to_str().ok())
         .and_then(|c| extract_csrf_from_cookie(c, &config.cookie_name));
 
-    let validation_result = if config.double_submit_cookie {
+    let mut validation_result = if config.double_submit_cookie {
         match (cookie_token.as_ref(), header_token.as_ref()) {
             (Some(cookie), Some(hdr)) => csrf_manager.validate_double_submit(cookie, hdr),
             _ => CsrfValidationResult::Missing,
@@ -351,6 +358,49 @@ pub async fn csrf_middleware(
             None => CsrfValidationResult::Missing,
         }
     };
+
+    if validation_result.is_valid() {
+        if let Some(store) = shared_csrf_store() {
+            if let Some(session_id) = request
+                .extensions()
+                .get::<AuthenticatedUser>()
+                .and_then(|user| user.session_id.as_deref())
+            {
+                let token = if config.double_submit_cookie {
+                    cookie_token.as_deref().or(header_token.as_deref())
+                } else {
+                    header_token.as_deref()
+                };
+                if let Some(token) = token {
+                    let token_hash = csrf_token_hash(token);
+                    let now_ms = current_time_ms();
+                    match (store.verify)(session_id, &token_hash, now_ms) {
+                        Ok(Some(true)) => {}
+                        Ok(None) => {
+                            // First use of an older signed cookie: bind it to
+                            // the shared store; keep the signed local path if
+                            // the session predates shared session mirroring.
+                            let ttl_ms = config
+                                .token_expiry_minutes
+                                .saturating_mul(60_000);
+                            if let Err(error) =
+                                (store.issue)(session_id, &token_hash, now_ms, ttl_ms)
+                            {
+                                warn!("shared CSRF token bind failed: {error}");
+                            }
+                        }
+                        Ok(Some(false)) => {
+                            validation_result = CsrfValidationResult::Invalid;
+                        }
+                        Err(error) => {
+                            warn!("shared CSRF store unavailable: {error}");
+                            validation_result = CsrfValidationResult::Invalid;
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     if !validation_result.is_valid() {
         warn!(
