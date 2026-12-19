@@ -17,7 +17,7 @@
         "issue": "#1635",
         "tests": [
           "botserver/src/core/bot/pipeline/web_context.rs",
-          "scripts/botcheck/src/bin/ui_tests_batch_140/gb7.rs"
+          "scripts/botcheck/tests/regressions/apps-ui/batch_140/gb7.rs"
         ],
         "e2e": "Browser (sidecar, Chrome CDP): Web on + 'who wrote Hamlet?' rendered 5 source chips (rsc.org.uk, britannica.com, wikipedia x2, books.google.com).",
         "note": "Verified live in the sidecar build (desktop-local botserver + botui + Chrome CDP 1440x900) on 2026-11-03.",
@@ -38,7 +38,7 @@
         "issue": "#1636",
         "tests": [
           "botui/ui/suite/chat/chat-artifacts.js",
-          "scripts/botcheck/src/bin/ui_tests_batch_140/gb7.rs"
+          "scripts/botcheck/tests/regressions/apps-ui/batch_140/gb7.rs"
         ],
         "e2e": "Browser: a 722-word markdown answer offered 'Open as document'; panel showed title 'Quarterly Report', 'Markdown document · 722 words' and the body.",
         "note": "Verified live in the sidecar build (desktop-local botserver + botui + Chrome CDP 1440x900) on 2026-11-03.",
@@ -60,7 +60,7 @@
         "tests": [
           "botserver/src/core/bot/pipeline/enriched_llm/mod.rs",
           "botui/ui/suite/chat/chat-init_a.js",
-          "scripts/botcheck/src/bin/ui_tests_batch_140/gb7.rs"
+          "scripts/botcheck/tests/regressions/apps-ui/batch_140/gb7.rs"
         ],
         "e2e": "Browser: Fast -> reflection/beam-free returned FAST-TIER-OK; Quality -> cohere/north-mini-code:free returned QUALITY-TIER-OK; server logged each tier's model. Balanced falls back to the default and is disabled. Screenshot /tmp/gb7_47_tiers.png.",
         "note": "Two distinct Kilo models configured and exercised live on 2026-11-03.",
@@ -81,7 +81,7 @@
         "issue": "#1638",
         "tests": [
           "botserver/crates/botdrive/src/drive_handlers/search_files.rs",
-          "scripts/botcheck/src/bin/ui_tests_batch_140/gb7.rs"
+          "scripts/botcheck/tests/regressions/apps-ui/batch_140/gb7.rs"
         ],
         "e2e": "Browser: name search found nested files and a content-only query 'zebra-quasar-77' found the document; sizes shown from metadata.",
         "note": "Verified live in the sidecar build (desktop-local botserver + botui + Chrome CDP 1440x900) on 2026-11-03.",
@@ -122,7 +122,7 @@
         "tests": [
           "botui/ui/suite/drive/modules/08_modals.js",
           "botserver/crates/botdrive/src/drive_handlers/export_archive.rs",
-          "scripts/botcheck/src/bin/ui_tests_batch_140/gb7.rs"
+          "scripts/botcheck/tests/regressions/apps-ui/batch_140/gb7.rs"
         ],
         "e2e": "Browser: created a 7-day link, public URL returned HTTP 200 with the file, and the email section delivered the link/expiry through SMTP.",
         "note": "Verified live in the sidecar build (desktop-local botserver + botui + Chrome CDP 1440x900) on 2026-11-03.",
@@ -144,7 +144,7 @@
         "tests": [
           "botserver/crates/botdrive/src/drive_handlers/list_trash.rs",
           "botui/ui/suite/drive/modules/98_actions.js",
-          "scripts/botcheck/src/bin/ui_tests_batch_140/gb7.rs"
+          "scripts/botcheck/tests/regressions/apps-ui/batch_140/gb7.rs"
         ],
         "e2e": "Browser: delete moved the file to Trash with 30 days left; Restore emptied Trash.",
         "note": "Verified live in the sidecar build (desktop-local botserver + botui + Chrome CDP 1440x900) on 2026-11-03.",
@@ -165,7 +165,7 @@
         "issue": "#1641",
         "tests": [
           "botserver/src/core/bot/pipeline/attachment_text.rs",
-          "scripts/botcheck/src/bin/ui_tests_batch_140/gb7.rs"
+          "scripts/botcheck/tests/regressions/apps-ui/batch_140/gb7.rs"
         ],
         "e2e": "Browser: attached a text file containing ORANGE-42; the answer returned exactly ORANGE-42.",
         "note": "Verified live in the sidecar build (desktop-local botserver + botui + Chrome CDP 1440x900) on 2026-11-03.",
@@ -187,7 +187,7 @@
         "tests": [
           "botserver/src/core/user_memory.rs",
           "botui/ui/suite/settings/index.html",
-          "scripts/botcheck/src/bin/ui_tests_batch_140/gb7.rs"
+          "scripts/botcheck/tests/regressions/apps-ui/batch_140/gb7.rs"
         ],
         "e2e": "Browser: 'remember my favorite color is teal' stored the fact; the next turn answered 'Teal.'",
         "note": "Verified live in the sidecar build (desktop-local botserver + botui + Chrome CDP 1440x900) on 2026-11-03.",
@@ -209,7 +209,7 @@
         "tests": [
           "botserver/crates/botdrive/src/external/types.rs",
           "botui/ui/suite/drive/modules/11_external.js",
-          "scripts/botcheck/src/bin/ui_tests_batch_140/gb7.rs"
+          "scripts/botcheck/tests/regressions/apps-ui/batch_140/gb7.rs"
         ],
         "e2e": null,
         "note": "Blocked: the Connected tab shows the requested scopes, but the OAuth consent round-trip needs Gmail/Outlook client credentials and a test account; none are configured.",
@@ -231,7 +231,7 @@
         "tests": [
           "botserver/src/core/computer_use/mod.rs",
           "botserver/src/main_module/routes/computer_use_routes.rs",
-          "scripts/botcheck/src/bin/ui_tests_batch_140/gb7.rs"
+          "scripts/botcheck/tests/regressions/apps-ui/batch_140/gb7.rs"
         ],
         "e2e": "Browser: URL consent card -> Allow -> server fetch -> chat shows 'Opened: Example Domain' with URL and text.",
         "note": "Verified live in the sidecar build (desktop-local botserver + botui + Chrome CDP 1440x900) on 2026-11-03.",
@@ -253,7 +253,7 @@
         "tests": [
           "botserver/src/main_module/routes/computer_use_routes/terminal_rules.rs",
           "botui/ui/suite/chat/modules/61_terminal_use.js",
-          "scripts/botcheck/src/bin/ui_tests_batch_140/gb7.rs"
+          "scripts/botcheck/tests/regressions/apps-ui/batch_140/gb7.rs"
         ],
         "e2e": "Browser: terminal consent -> exit code 0, output GB7-TERMINAL-OK, and /api/terminal/audit row with decision approved.",
         "note": "Verified live in the sidecar build (desktop-local botserver + botui + Chrome CDP 1440x900) on 2026-11-03.",
@@ -275,7 +275,7 @@
         "tests": [
           "botserver/crates/botsettings/src/settings_usage.rs",
           "botui/ui/suite/js/usage-stats.js",
-          "scripts/botcheck/src/bin/ui_tests_batch_140/gb7.rs"
+          "scripts/botcheck/tests/regressions/apps-ui/batch_140/gb7.rs"
         ],
         "e2e": "Browser: usage panel showed recorded messages, per-day/per-model tables and 'cost unavailable - no price list configured'.",
         "note": "Verified live in the sidecar build (desktop-local botserver + botui + Chrome CDP 1440x900) on 2026-11-03.",
