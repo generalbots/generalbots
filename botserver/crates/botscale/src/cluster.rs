@@ -254,15 +254,17 @@ impl ClusterManager {
         } else {
             machine.state
         };
-        state.audit_counter += 1;
         let org = machine.organization_id.clone();
+        let generation = machine.enrollment_generation;
+        state.audit_counter += 1;
+        let audit_id = format!("audit-{}", state.audit_counter);
         state.audits.push(ClusterAuditEntry {
-            audit_id: format!("audit-{}", state.audit_counter),
+            audit_id,
             actor_id: actor.actor_id.clone(),
             tenant_id: org,
             action: if drain { "machine.drain" } else { "machine.rejoin" }.to_string(),
             machine_id: machine_id.to_string(),
-            generation: machine.enrollment_generation,
+            generation,
             at_ms: now_ms,
             detail: String::new(),
         });
@@ -283,15 +285,17 @@ impl ClusterManager {
         }
         machine.state = MachineState::Revoked;
         machine.enrollment_generation = machine.enrollment_generation.saturating_add(1);
-        state.audit_counter += 1;
         let org = machine.organization_id.clone();
+        let generation = machine.enrollment_generation;
+        state.audit_counter += 1;
+        let audit_id = format!("audit-{}", state.audit_counter);
         state.audits.push(ClusterAuditEntry {
-            audit_id: format!("audit-{}", state.audit_counter),
+            audit_id,
             actor_id: actor.actor_id.clone(),
             tenant_id: org,
             action: "machine.revoke".to_string(),
             machine_id: machine_id.to_string(),
-            generation: machine.enrollment_generation,
+            generation,
             at_ms: now_ms,
             detail: String::new(),
         });

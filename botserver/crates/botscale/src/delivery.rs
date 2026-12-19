@@ -218,15 +218,19 @@ impl ConnectionRegistry {
             let Some(connection_id) = state.extension_routes.get(user_id).cloned() else {
                 return Err("extension relay unavailable: no verified connection".to_string());
             };
-            let Some(connection) = state.connections.get(&connection_id) else {
+            let connection_info = state
+                .connections
+                .get(&connection_id)
+                .map(|connection| (connection.sender.clone(), connection.lease.expires_at_ms));
+            let Some((sender, expires_at_ms)) = connection_info else {
                 state.extension_routes.remove(user_id);
                 return Err("extension relay unavailable: disconnected".to_string());
             };
-            if connection.lease.expires_at_ms <= now_ms {
+            if expires_at_ms <= now_ms {
                 state.extension_routes.remove(user_id);
                 return Err("extension relay unavailable: lease expired".to_string());
             }
-            (connection_id, connection.sender.clone())
+            (connection_id, sender)
         };
         sender
             .try_send(payload)

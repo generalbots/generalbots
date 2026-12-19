@@ -11,9 +11,11 @@ use axum::{
 };
 use serde_json::{json, Value};
 
+#[cfg(not(feature = "embed-ui"))]
 use crate::ui_server::constants::get_ui_root;
 #[cfg(feature = "embed-ui")]
 use crate::ui_server::constants::Assets;
+#[cfg(not(feature = "embed-ui"))]
 use crate::ui_server::safe_path::resolve_static_path;
 
 fn asset_response(

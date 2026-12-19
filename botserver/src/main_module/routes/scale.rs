@@ -2,8 +2,11 @@
 
 use std::sync::Arc;
 
-use axum::{Json, Router, routing::get};
+use axum::Router;
+#[cfg(feature = "security")]
+use axum::{Json, routing::get};
 use botcore::shared::state::AppState;
+#[cfg(feature = "security")]
 use serde_json::{json, Value};
 
 #[cfg(feature = "security")]
