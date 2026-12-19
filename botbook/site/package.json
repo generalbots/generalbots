@@ -13,7 +13,7 @@
     "verify": "cargo run --quiet --locked --manifest-path ../../scripts/botcheck/Cargo.toml --no-default-features --features site --bin verify-site --"
   },
   "dependencies": {
-    "astro": "7.4.14"
+    "astro": "7.5.2"
   },
   "devDependencies": {
     "pagefind": "1.3.0"
