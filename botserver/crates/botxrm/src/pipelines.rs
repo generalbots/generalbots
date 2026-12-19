@@ -54,11 +54,12 @@ pub struct PipelineQuery {
 pub async fn list_pipelines(
     State(state): State<Arc<CrateState>>,
     headers: HeaderMap,
+    principal: crate::authz::Principal,
     Query(query): Query<PipelineQuery>,
 ) -> Result<Json<Vec<PipelineView>>, (StatusCode, String)> {
     let mut conn = state.db_pool.get().map_err(db_err)?;
-    let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
-        .unwrap_or_else(|| state.get_bot_context());
+    let workspace = crate::authz::workspace(&state, &mut conn, &headers, &principal)?;
+    let branch_id = workspace.branch_id;
 
     let mut q = xrm_pipelines::table
         .filter(
@@ -117,13 +118,14 @@ pub struct CreatePipelineRequest {
 pub async fn create_pipeline(
     State(state): State<Arc<CrateState>>,
     headers: HeaderMap,
+    principal: crate::authz::Principal,
     Json(req): Json<CreatePipelineRequest>,
 ) -> Result<Json<PipelineView>, (StatusCode, String)> {
     let mut conn = state.db_pool.get().map_err(db_err)?;
-    let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
-        .unwrap_or_else(|| state.get_bot_context());
-    crate::authz::require_admin(&mut conn, &headers)?;
-    let category = crate::categories::validate_category(&mut conn, &req.category_slug)?;
+    let workspace = crate::authz::workspace(&state, &mut conn, &headers, &principal)?;
+    let branch_id = workspace.branch_id;
+    workspace.require_admin()?;
+    let category = crate::categories::validate_category(&mut conn, branch_id, &req.category_slug)?;
     let name = req.name.trim();
     if name.is_empty() || name.len() > 120 {
         return Err((
@@ -149,11 +151,19 @@ pub async fn create_pipeline(
         })?,
     };
 
+    xrm_pipelines::table
+        .filter(xrm_pipelines::id.eq(source))
+        .filter(xrm_pipelines::category_slug.eq(&category))
+        .filter(xrm_pipelines::branch_id.eq_any([branch_id, Uuid::nil()]))
+        .select(xrm_pipelines::id)
+        .first::<Uuid>(&mut conn)
+        .map_err(|_| (StatusCode::NOT_FOUND, "Source pipeline not found".to_string()))?;
+
     let id = Uuid::new_v4();
     let now = chrono::Utc::now();
     let row = XrmPipeline {
         id,
-        org_id: state.org_for_branch(branch_id),
+        org_id: workspace.org_id,
         branch_id,
         category_slug: category.clone(),
         name: name.to_string(),
@@ -204,18 +214,20 @@ pub async fn create_pipeline(
             .map_err(db_err)?;
     }
 
-    get_pipeline(State(state), headers, Path(id)).await
+    drop(conn);
+    get_pipeline(State(state), headers, principal, Path(id)).await
 }
 
 /// `GET /api/xrm/pipelines/:id`
 pub async fn get_pipeline(
     State(state): State<Arc<CrateState>>,
     headers: HeaderMap,
+    principal: crate::authz::Principal,
     Path(id): Path<Uuid>,
 ) -> Result<Json<PipelineView>, (StatusCode, String)> {
     let mut conn = state.db_pool.get().map_err(db_err)?;
-    let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
-        .unwrap_or_else(|| state.get_bot_context());
+    let workspace = crate::authz::workspace(&state, &mut conn, &headers, &principal)?;
+    let branch_id = workspace.branch_id;
     let pipeline = xrm_pipelines::table
         .filter(xrm_pipelines::id.eq(id))
         .filter(
@@ -249,13 +261,14 @@ pub struct UpdateStagesRequest {
 pub async fn update_pipeline_stages(
     State(state): State<Arc<CrateState>>,
     headers: HeaderMap,
+    principal: crate::authz::Principal,
     Path(id): Path<Uuid>,
     Json(req): Json<UpdateStagesRequest>,
 ) -> Result<Json<PipelineView>, (StatusCode, String)> {
     let mut conn = state.db_pool.get().map_err(db_err)?;
-    let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
-        .unwrap_or_else(|| state.get_bot_context());
-    crate::authz::require_admin(&mut conn, &headers)?;
+    let workspace = crate::authz::workspace(&state, &mut conn, &headers, &principal)?;
+    let branch_id = workspace.branch_id;
+    workspace.require_admin()?;
 
     let pipeline = xrm_pipelines::table
         .filter(xrm_pipelines::id.eq(id))
@@ -267,7 +280,7 @@ pub async fn update_pipeline_stages(
         .first::<XrmPipeline>(&mut conn)
         .map_err(|_| (StatusCode::NOT_FOUND, "pipeline not found".to_string()))?;
 
-    let org_id = state.org_for_branch(branch_id);
+    let org_id = workspace.org_id;
     let bot_id = state.bot_for_branch(branch_id);
     if req.stages.is_empty() {
         return Err((
@@ -345,5 +358,6 @@ pub async fn update_pipeline_stages(
         }
     }
 
-    get_pipeline(State(state), headers, Path(id)).await
+    drop(conn);
+    get_pipeline(State(state), headers, principal, Path(id)).await
 }

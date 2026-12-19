@@ -1,21 +1,140 @@
-//! #3444 — candidate review queue with an explicit disposition.
-//!
-//! Reviewing an imported contact never rewrites the contact itself: the review
-//! lives in its own row (`hr_candidate_reviews`), one per contact per branch, so
-//! a legacy import cannot be silently reclassified just by being opened. A row
-//! records the disposition, the reason, the optional vacancy link and the
-//! actor/time. Advancing requires a vacancy, and the unique key stops the same
-//! contact from being queued twice.
-
-use axum::extract::{Json, Path};
-use axum::http::{HeaderMap, StatusCode};
-use chrono::Utc;
-use diesel::RunQueryDsl;
+//! Candidate queues reconcile People profiles with XRM contacts in the signed
+//! workspace. A review records a decision without modifying either source.
+use axum::{
+    extract::{Json, Path, Query},
+    http::{HeaderMap, StatusCode},
+};
+use botcore::shared::tenant;
+use diesel::{
+    sql_types::{BigInt, Bool, Jsonb, Nullable, Text, Uuid as SqlUuid},
+    PgConnection, RunQueryDsl,
+};
+use serde::Deserialize;
+use serde_json::{json, Value};
 use uuid::Uuid;
 
-use crate::db;
-use crate::handlers::resolve_branch;
-use crate::storage::ensure_schema_sync;
+use crate::{db, handlers::resolve_branch, storage::ensure_schema_sync};
+
+type Response = Result<Json<Value>, (StatusCode, String)>;
+
+async fn with_db(work: impl FnOnce(&mut PgConnection) -> Response + Send + 'static) -> Response {
+    tokio::task::spawn_blocking(move || {
+        ensure_schema_sync()?;
+        let mut conn = db::pool()?
+            .get()
+            .map_err(|_| (StatusCode::SERVICE_UNAVAILABLE, "HR unavailable".to_owned()))?;
+        work(&mut conn)
+    })
+    .await
+    .map_err(|_| (StatusCode::SERVICE_UNAVAILABLE, "HR unavailable".to_owned()))?
+}
+
+#[derive(Deserialize)]
+pub(crate) struct Filter {
+    review: Option<bool>,
+    q: Option<String>,
+    offset: Option<i64>,
+    #[serde(default)]
+    with_reviews: bool,
+}
+
+#[derive(diesel::QueryableByName)]
+struct Entry {
+    #[diesel(sql_type = SqlUuid)]
+    id: Uuid,
+    #[diesel(sql_type = Text)]
+    name: String,
+    #[diesel(sql_type = Text)]
+    title: String,
+    #[diesel(sql_type = Text)]
+    kind: String,
+    #[diesel(sql_type = Nullable<Jsonb>)]
+    review: Option<Value>,
+    #[diesel(sql_type = BigInt)]
+    total: i64,
+}
+
+/// Existing review clients use a bare GET. The queue always supplies its
+/// review flag, search or offset. Only the review panel needs decision data.
+pub(crate) async fn list_candidates(headers: HeaderMap, Query(query): Query<Filter>) -> Response {
+    if query.review.is_none() && query.q.is_none() && query.offset.is_none() && !query.with_reviews {
+        return list_candidate_reviews(headers).await;
+    }
+    let branch = resolve_branch(&headers)?;
+    let review = query.review.unwrap_or(false);
+    let offset = query.offset.unwrap_or(0).clamp(0, 1_000_000);
+    let term: String = query.q.unwrap_or_default().trim().chars().take(120).collect();
+    with_db(move |conn| {
+        // Classify and deduplicate before paginating. Neither contact details
+        // nor private metadata from the two source tables leave the database.
+        let rows = diesel::sql_query(
+            "WITH profiles AS (
+                SELECT id, 'person' AS kind, first_name, last_name, email, job_title,
+                    custom_fields AS fields, custom_fields->>'source' AS source,
+                    hire_date IS NULL AND user_id IS NULL AS can_import
+                FROM people WHERE branch_id = $1 AND is_active
+                UNION ALL
+                SELECT id, 'contact', first_name, last_name, email, job_title,
+                    custom_fields, source, true
+                FROM xrm_contacts WHERE branch_id = $1
+             ), classified AS (
+                SELECT p.id, p.kind, btrim(concat_ws(' ', p.first_name, p.last_name)) AS name,
+                    coalesce(p.job_title, '') AS title,
+                    coalesce(nullif(lower(btrim(p.email)), ''), p.id::text) AS identity_key,
+                    (lower(btrim(coalesce(p.fields->>'kind',''))) IN ('candidate','applicant')
+                     OR lower(btrim(coalesce(p.fields->>'status',''))) IN
+                       ('applied','applicant','candidate','screening','interview')
+                     OR btrim(coalesce(p.fields->>'application_id','')) <> ''
+                     OR coalesce(r.disposition = 'advance', false)) AS applicant,
+                    (p.can_import AND (p.fields ? 'legacy_id' OR p.fields ? 'legacy_uuid'
+                     OR lower(btrim(coalesce(p.source,''))) IN ('legacy-xrm','legacy_xrm','xrm')))
+                        AS unverified,
+                    r.reviewed_at
+                FROM profiles p
+                LEFT JOIN hr_candidate_reviews r ON r.branch_id = $1 AND r.contact_id = p.id
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM hr_employees e WHERE e.branch_id = $1
+                      AND (e.id = p.id OR (nullif(btrim(p.email),'') IS NOT NULL
+                           AND lower(btrim(e.email)) = lower(btrim(p.email)))))
+             ), unique_profiles AS (
+                SELECT DISTINCT ON (identity_key) id, name, title, kind, applicant
+                FROM classified
+                WHERE (name <> '' OR reviewed_at IS NOT NULL)
+                  AND (applicant OR unverified OR reviewed_at IS NOT NULL)
+                ORDER BY identity_key, applicant DESC, reviewed_at DESC NULLS LAST, id, kind
+             )
+             SELECT p.id, p.kind, p.name, p.title, count(*) OVER () AS total,
+                CASE WHEN $5 AND r.id IS NOT NULL THEN jsonb_build_object(
+                    'disposition', r.disposition, 'reason', r.reason,
+                    'vacancy_id', r.vacancy_id, 'vacancy_position', v.position,
+                    'actor_email', r.actor_email, 'reviewed_at', r.reviewed_at
+                ) END AS review
+             FROM unique_profiles p
+             LEFT JOIN hr_candidate_reviews r ON r.branch_id = $1 AND r.contact_id = p.id
+             LEFT JOIN hr_recruitment v ON v.branch_id = r.branch_id AND v.id = r.vacancy_id
+             WHERE p.applicant <> $2 AND strpos(lower(p.name || ' ' || p.title), lower($3)) > 0
+             ORDER BY lower(p.name), p.id LIMIT 25 OFFSET $4",
+        )
+        .bind::<SqlUuid, _>(branch)
+        .bind::<Bool, _>(review)
+        .bind::<Text, _>(term)
+        .bind::<BigInt, _>(offset)
+        .bind::<Bool, _>(query.with_reviews)
+        .load::<Entry>(conn)
+        .map_err(db::map_diesel_err)?;
+        let total = rows.first().map_or(0, |row| row.total);
+        let items: Vec<_> = rows.into_iter().map(|row| {
+            let mut item = json!({
+                "id": row.id, "name": row.name, "title": row.title, "type": row.kind
+            });
+            if let Some(decision) = row.review {
+                item["review"] = decision;
+            }
+            item
+        }).collect();
+        Ok(Json(json!({ "items": items, "total": total })))
+    }).await
+}
 
 /// A reason longer than this is a paste, not a review note.
 const MAX_REASON_CHARS: usize = 1000;
@@ -73,21 +192,23 @@ fn clean_reason(raw: Option<&str>) -> Result<String, &'static str> {
 }
 
 #[derive(diesel::QueryableByName)]
-struct IdRow {
-    #[diesel(sql_type = diesel::sql_types::Uuid)]
-    id: Uuid,
+struct Review {
+    #[diesel(sql_type = Jsonb)]
+    item: Value,
 }
 
-/// `POST /api/hr/candidates/:contact_id` — record one explicit review.
-///
-/// The same contact can be reviewed again (a hold later advanced, for example);
-/// `ON CONFLICT` replaces the previous decision instead of inserting a second
-/// application for the same person.
+/// POST /api/hr/candidates/:contact_id accepts both People referrals and
+/// decisions made in HR. Tenant checks are part of the write itself.
 pub async fn review_candidate(
     headers: HeaderMap,
     Path(contact_id): Path<Uuid>,
-    Json(item): Json<serde_json::Value>,
-) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    Json(item): Json<Value>,
+) -> Response {
+    let branch = resolve_branch(&headers)?;
+    let actor = tenant::email_from_claims(&headers)
+        .filter(|email| !email.trim().is_empty())
+        .or_else(|| tenant::user_id_from_claims(&headers))
+        .ok_or_else(|| (StatusCode::FORBIDDEN, "Reviewer required".to_owned()))?;
     let disposition = item
         .get("disposition")
         .and_then(|v| v.as_str())
@@ -120,132 +241,68 @@ pub async fn review_candidate(
         ));
     }
 
-    ensure_schema_sync()?;
-    let branch = resolve_branch(&headers);
-    let pool = db::pool()?;
-    let mut conn = pool.get().map_err(|e| {
-        (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            format!("Pool error: {e}"),
+    with_db(move |conn| {
+        let result = diesel::sql_query(
+            "INSERT INTO hr_candidate_reviews
+                (id, contact_id, branch_id, disposition, reason, vacancy_id, actor_email, reviewed_at)
+             SELECT $1, $2, $3, $4, $5, $6, $7, NOW()
+             WHERE EXISTS (
+                SELECT 1 FROM (
+                    SELECT id, email FROM people WHERE id = $2 AND branch_id = $3 AND is_active
+                    UNION ALL
+                    SELECT id, email FROM xrm_contacts WHERE id = $2 AND branch_id = $3
+                ) p WHERE NOT EXISTS (
+                    SELECT 1 FROM hr_employees e WHERE e.branch_id = $3
+                      AND (e.id = p.id OR (nullif(btrim(p.email),'') IS NOT NULL
+                           AND lower(btrim(e.email)) = lower(btrim(p.email)))))
+             )
+             AND ($6 IS NULL OR EXISTS (
+                SELECT 1 FROM hr_recruitment WHERE id = $6 AND branch_id = $3
+             ))
+             ON CONFLICT (branch_id, contact_id) DO UPDATE SET
+                disposition = EXCLUDED.disposition, reason = EXCLUDED.reason,
+                vacancy_id = COALESCE(EXCLUDED.vacancy_id, hr_candidate_reviews.vacancy_id),
+                actor_email = EXCLUDED.actor_email, reviewed_at = EXCLUDED.reviewed_at
+             RETURNING jsonb_build_object(
+                'id', id, 'contact_id', contact_id, 'disposition', disposition,
+                'reason', reason, 'vacancy_id', vacancy_id, 'actor_email', actor_email,
+                'reviewed_at', reviewed_at) AS item",
         )
-    })?;
-
-    if let Some(vacancy_id) = vacancy {
-        let found = diesel::sql_query(
-            "SELECT id FROM hr_recruitment WHERE id = $1 AND branch_id = $2 LIMIT 1",
-        )
-        .bind::<diesel::sql_types::Uuid, _>(vacancy_id)
-        .bind::<diesel::sql_types::Uuid, _>(branch)
-        .get_result::<IdRow>(&mut conn)
-        .map_err(|_| (StatusCode::NOT_FOUND, "Vacancy not found.".to_string()))?;
-        // The row is only used as an existence proof.
-        let _ = found.id;
-    }
-
-    let actor = botcore::shared::tenant::email_from_claims(&headers)
-        .unwrap_or_else(|| "system".to_string());
-    let now = Utc::now();
-    let id = Uuid::new_v4();
-    diesel::sql_query(
-        "INSERT INTO hr_candidate_reviews
-            (id, contact_id, branch_id, disposition, reason, vacancy_id, actor_email, reviewed_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-         ON CONFLICT (branch_id, contact_id) DO UPDATE SET
-            id = EXCLUDED.id,
-            disposition = EXCLUDED.disposition,
-            reason = EXCLUDED.reason,
-            vacancy_id = COALESCE(EXCLUDED.vacancy_id, hr_candidate_reviews.vacancy_id),
-            actor_email = EXCLUDED.actor_email,
-            reviewed_at = EXCLUDED.reviewed_at",
-    )
-    .bind::<diesel::sql_types::Uuid, _>(id)
-    .bind::<diesel::sql_types::Uuid, _>(contact_id)
-    .bind::<diesel::sql_types::Uuid, _>(branch)
-    .bind::<diesel::sql_types::Text, _>(disposition.as_str())
-    .bind::<diesel::sql_types::Text, _>(&reason)
-    .bind::<diesel::sql_types::Nullable<diesel::sql_types::Uuid>, _>(vacancy)
-    .bind::<diesel::sql_types::Text, _>(&actor)
-    .bind::<diesel::sql_types::Timestamptz, _>(now)
-    .execute(&mut conn)
-    .map_err(db::map_diesel_err)?;
-
-    Ok(Json(serde_json::json!({
-        "item": {
-            "id": id,
-            "contact_id": contact_id,
-            "disposition": disposition.as_str(),
-            "reason": reason,
-            "vacancy_id": vacancy,
-            "actor_email": actor,
-            "reviewed_at": now,
-        }
-    })))
+        .bind::<SqlUuid, _>(Uuid::new_v4())
+        .bind::<SqlUuid, _>(contact_id)
+        .bind::<SqlUuid, _>(branch)
+        .bind::<Text, _>(disposition.as_str())
+        .bind::<Text, _>(reason)
+        .bind::<Nullable<SqlUuid>, _>(vacancy)
+        .bind::<Text, _>(actor)
+        .get_result::<Review>(conn)
+        .map_err(db::map_diesel_err)?;
+        Ok(Json(json!({ "item": result.item })))
+    }).await
 }
 
-/// `GET /api/hr/candidates` — every recorded review of the branch, newest
-/// first, joined to the vacancy position so the queue can show the link.
-pub async fn list_candidate_reviews(
-    headers: HeaderMap,
-) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
-    ensure_schema_sync()?;
-    let branch = resolve_branch(&headers);
-    let pool = db::pool()?;
-    let mut conn = pool.get().map_err(|e| {
-        (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            format!("Pool error: {e}"),
+/// GET /api/hr/candidates/reviews lists decisions in the current workspace.
+pub async fn list_candidate_reviews(headers: HeaderMap) -> Response {
+    let branch = resolve_branch(&headers)?;
+    with_db(move |conn| {
+        let rows = diesel::sql_query(
+            "SELECT jsonb_build_object(
+                'id', r.id, 'contact_id', r.contact_id, 'disposition', r.disposition,
+                'reason', r.reason, 'vacancy_id', r.vacancy_id, 'vacancy_position', v.position,
+                'actor_email', r.actor_email, 'reviewed_at', r.reviewed_at
+             ) AS item
+             FROM hr_candidate_reviews r
+             LEFT JOIN hr_recruitment v
+                    ON v.id = r.vacancy_id AND v.branch_id = r.branch_id
+             WHERE r.branch_id = $1
+             ORDER BY r.reviewed_at DESC LIMIT 500",
         )
-    })?;
-
-    #[derive(diesel::QueryableByName)]
-    struct Row {
-        #[diesel(sql_type = diesel::sql_types::Uuid)]
-        id: Uuid,
-        #[diesel(sql_type = diesel::sql_types::Uuid)]
-        contact_id: Uuid,
-        #[diesel(sql_type = diesel::sql_types::Text)]
-        disposition: String,
-        #[diesel(sql_type = diesel::sql_types::Text)]
-        reason: String,
-        #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Uuid>)]
-        vacancy_id: Option<Uuid>,
-        #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
-        vacancy_position: Option<String>,
-        #[diesel(sql_type = diesel::sql_types::Text)]
-        actor_email: String,
-        #[diesel(sql_type = diesel::sql_types::Timestamptz)]
-        reviewed_at: chrono::DateTime<Utc>,
-    }
-
-    let rows: Vec<Row> = diesel::sql_query(
-        "SELECT r.id, r.contact_id, r.disposition, r.reason, r.vacancy_id,
-                v.position AS vacancy_position, r.actor_email, r.reviewed_at
-         FROM hr_candidate_reviews r
-         LEFT JOIN hr_recruitment v
-                ON v.id = r.vacancy_id AND v.branch_id = r.branch_id
-         WHERE r.branch_id = $1
-         ORDER BY r.reviewed_at DESC LIMIT 500",
-    )
-    .bind::<diesel::sql_types::Uuid, _>(branch)
-    .load(&mut conn)
-    .map_err(db::map_diesel_err)?;
-
-    let items: Vec<serde_json::Value> = rows
-        .into_iter()
-        .map(|r| {
-            serde_json::json!({
-                "id": r.id,
-                "contact_id": r.contact_id,
-                "disposition": r.disposition,
-                "reason": r.reason,
-                "vacancy_id": r.vacancy_id,
-                "vacancy_position": r.vacancy_position,
-                "actor_email": r.actor_email,
-                "reviewed_at": r.reviewed_at,
-            })
-        })
-        .collect();
-    Ok(Json(serde_json::json!({ "items": items })))
+        .bind::<SqlUuid, _>(branch)
+        .load::<Review>(conn)
+        .map_err(db::map_diesel_err)?;
+        let items: Vec<_> = rows.into_iter().map(|row| row.item).collect();
+        Ok(Json(json!({ "items": items })))
+    }).await
 }
 
 #[cfg(test)]

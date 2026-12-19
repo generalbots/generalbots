@@ -1,0 +1,32 @@
+--- a/cmd/net.go
++++ b/cmd/net.go
+@@ -22,6 +22,7 @@
+ 	"fmt"
+ 	"net"
+ 	"net/url"
++	"os"
+ 	"sort"
+ 	"strings"
+ 
+@@ -47,6 +48,10 @@
+ func mustGetLocalIP4() (ipList set.StringSet) {
+ 	ipList = set.NewStringSet()
+ 	addrs, err := net.InterfaceAddrs()
++	if err != nil && os.Getenv("OTTERIO_LOOPBACK_ONLY") == "1" {
++		ipList.Add("127.0.0.1")
++		return ipList
++	}
+ 	logger.FatalIf(err, "Unable to get IP addresses of this host")
+ 
+ 	for _, addr := range addrs {
+@@ -70,6 +75,10 @@
+ func mustGetLocalIP6() (ipList set.StringSet) {
+ 	ipList = set.NewStringSet()
+ 	addrs, err := net.InterfaceAddrs()
++	if err != nil && os.Getenv("OTTERIO_LOOPBACK_ONLY") == "1" {
++		ipList.Add("::1")
++		return ipList
++	}
+ 	logger.FatalIf(err, "Unable to get IP addresses of this host")
+ 
+ 	for _, addr := range addrs {

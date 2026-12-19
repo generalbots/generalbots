@@ -55,11 +55,14 @@ pub struct Person {
     pub manager_id: Option<Uuid>,
     pub office_location: Option<String>,
     pub hire_date: Option<NaiveDate>,
+    #[serde(skip_serializing)]
     pub birthday: Option<NaiveDate>,
     pub avatar_url: Option<String>,
     pub bio: Option<String>,
     pub skills: Vec<Option<String>>,
+    #[serde(skip_serializing)]
     pub social_links: serde_json::Value,
+    #[serde(skip_serializing)]
     pub custom_fields: serde_json::Value,
     pub timezone: Option<String>,
     pub locale: Option<String>,

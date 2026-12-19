@@ -272,6 +272,7 @@ pub async fn rotate(
         "UPDATE vault_items SET \
            credential_version = credential_version + 1, \
            last_rotated_at = now(), \
+           status = CASE WHEN status = 'needs_secret_reentry' THEN 'needs_review' ELSE status END, \
            secret_present = TRUE, \
            updated_at = now() \
          WHERE id = $1 AND org_id = $2 \

@@ -1,12 +1,11 @@
 use super::*;
 
-pub(super) async fn handle_time_off_list(State(state): State<Arc<PeopleState>>) -> Html<String> {
+pub(super) async fn handle_time_off_list(State(state): State<Arc<PeopleState>>, headers: HeaderMap) -> Html<String> {
     let pool = state.pool.clone();
-    let get_default_bot = state.get_default_bot.clone();
 
     let result = tokio::task::spawn_blocking(move || {
         let mut conn = pool.get().ok()?;
-        let branch_id = get_default_bot(&mut conn);
+        let branch_id = tenant_branch(&headers, &mut conn).ok()?;
 
         people_time_off::table
             .filter(people_time_off::branch_id.eq(branch_id))
@@ -75,6 +74,7 @@ pub(super) async fn handle_time_off_list(State(state): State<Arc<PeopleState>>) 
 }
 pub(super) async fn handle_people_search(
     State(state): State<Arc<PeopleState>>,
+    headers: HeaderMap,
     Query(query): Query<SearchQuery>,
 ) -> Html<String> {
     let q = query.q.clone().unwrap_or_else(String::new);
@@ -83,12 +83,11 @@ pub(super) async fn handle_people_search(
     }
 
     let pool = state.pool.clone();
-    let get_default_bot = state.get_default_bot.clone();
     let search_term = format!("%{q}%");
 
     let result: Option<Vec<PersonSearchRow>> = tokio::task::spawn_blocking(move || -> Option<Vec<PersonSearchRow>> {
         let mut conn = pool.get().ok()?;
-        let branch_id = get_default_bot(&mut conn);
+        let branch_id = tenant_branch(&headers, &mut conn).ok()?;
 
         people::table
             .filter(people::branch_id.eq(branch_id))
@@ -153,13 +152,12 @@ pub(super) async fn handle_people_search(
         )),
     }
 }
-pub(super) async fn handle_people_stats(State(state): State<Arc<PeopleState>>) -> Html<String> {
+pub(super) async fn handle_people_stats(State(state): State<Arc<PeopleState>>, headers: HeaderMap) -> Html<String> {
     let pool = state.pool.clone();
-    let get_default_bot = state.get_default_bot.clone();
 
     let result = tokio::task::spawn_blocking(move || -> Option<(i64, i64, i64, i64, i64)> {
         let mut conn = pool.get().ok()?;
-        let branch_id = get_default_bot(&mut conn);
+        let branch_id = tenant_branch(&headers, &mut conn).ok()?;
 
         let total: i64 = people::table
             .filter(people::branch_id.eq(branch_id))

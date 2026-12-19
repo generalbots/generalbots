@@ -228,6 +228,10 @@ meet-msg-mod-remove-confirm = Удалить для всех?
 meet-msg-mod-removed-ok = Сообщение удалено
 meet-error-mod-refused = Только владелец комнаты или модератор может удалить чужое сообщение
 
+meet-invitation = Приглашение
+meet-link-copied = Ссылка скопирована
+meet-copy-manually = Скопируйте выделенную ссылку вручную.
+meet-msg-revoke = Отозвать
 # #3362 — audit fixes
 meet-msg-mod-op-mute = Отключить звук или приостановить участника
 meet-msg-mod-op-slow = Медленный режим для всех

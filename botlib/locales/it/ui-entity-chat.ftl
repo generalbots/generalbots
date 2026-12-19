@@ -1,0 +1,9 @@
+entity-chat-open = Apri in chat
+entity-chat-outreach = Prepara un seguito
+entity-chat-change = Aggiorna in chat
+entity-chat-followup = Prepara un messaggio di follow-up da rivedere. Non inviarlo.
+entity-chat-update = Aiutami ad aggiornare questa scheda. Chiedi quali campi modificare prima di salvare.
+hr-queue-applications = Candidature registrate
+hr-queue-review = Importazioni da verificare
+hr-queue-description = Qui compaiono solo le candidature esplicite. Verifica separatamente le importazioni non classificate.
+hr-queue-restricted = È necessario l’accesso come amministratore HR

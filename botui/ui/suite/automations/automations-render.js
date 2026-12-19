@@ -295,7 +295,7 @@ async function cancelConversationJob(jobId) {
 }
 
 async function deleteConversationJob(jobId) {
-    if (!(window.GBModal || { confirm: confirm }).confirm(autoT("ann-delete-job-confirm", "Delete this conversation job?"))) return;
+    if (!await (window.GBModal || { confirm: confirm }).confirm(autoT("ann-delete-job-confirm", "Delete this conversation job?"))) return;
     try {
         await autoApi("/api/conversation-autotasks/" + encodeURIComponent(jobId), { method: "DELETE" });
         await loadConversationJobs();

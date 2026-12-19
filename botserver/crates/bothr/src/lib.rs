@@ -1,6 +1,8 @@
+mod access;
 pub mod candidates;
 mod dashboard;
 pub mod db;
+pub mod employees;
 pub mod handlers;
 pub mod models;
 mod recruitment;

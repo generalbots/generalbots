@@ -3,7 +3,7 @@ use axum::extract::Extension;
 use botsecurity_auth::auth_api::{AuthenticatedUser, Role};
 
 pub(crate) async fn list_workspaces(
-    State(state): State<Arc<WorkspacesState>>,
+    state: WorkspaceScope,
     Query(query): Query<ListQuery>,
 ) -> Result<Json<Vec<Workspace>>, WorkspacesError> {
     let mut conn = state
@@ -11,7 +11,7 @@ pub(crate) async fn list_workspaces(
         .get()
         .map_err(|e| WorkspacesError::DbError(e.to_string()))?;
 
-    let branch_id = get_bot_context(&state);
+    let branch_id = state.branch_id;
     let limit = query.limit.unwrap_or(50);
     let offset = query.offset.unwrap_or(0);
 
@@ -67,7 +67,7 @@ pub(crate) async fn list_workspaces(
 }
 
 pub(crate) async fn create_workspace(
-    State(state): State<Arc<WorkspacesState>>,
+    state: WorkspaceScope,
     Extension(user): Extension<AuthenticatedUser>,
     Json(req): Json<CreateWorkspaceRequest>,
 ) -> Result<Json<Workspace>, WorkspacesError> {
@@ -76,7 +76,7 @@ pub(crate) async fn create_workspace(
         .get()
         .map_err(|e| WorkspacesError::DbError(e.to_string()))?;
 
-    let branch_id = get_bot_context(&state);
+    let branch_id = state.branch_id;
     let id = Uuid::new_v4();
     let now = Utc::now();
     let user_id = if user.roles.contains(&Role::Anonymous) {
@@ -147,7 +147,7 @@ pub(crate) async fn create_workspace(
 }
 
 pub(crate) async fn get_workspace(
-    State(state): State<Arc<WorkspacesState>>,
+    state: WorkspaceScope,
     Path(workspace_id): Path<Uuid>,
 ) -> Result<Json<Workspace>, WorkspacesError> {
     let mut conn = state
@@ -188,7 +188,7 @@ pub(crate) async fn get_workspace(
 }
 
 pub(crate) async fn update_workspace(
-    State(state): State<Arc<WorkspacesState>>,
+    state: WorkspaceScope,
     Path(workspace_id): Path<Uuid>,
     Json(req): Json<UpdateWorkspaceRequest>,
 ) -> Result<Json<Workspace>, WorkspacesError> {
@@ -247,7 +247,7 @@ pub(crate) async fn update_workspace(
 }
 
 pub(crate) async fn delete_workspace(
-    State(state): State<Arc<WorkspacesState>>,
+    state: WorkspaceScope,
     Path(workspace_id): Path<Uuid>,
 ) -> Result<StatusCode, WorkspacesError> {
     let mut conn = state
@@ -308,7 +308,7 @@ pub(crate) async fn delete_workspace(
 }
 
 pub(crate) async fn list_pages(
-    State(state): State<Arc<WorkspacesState>>,
+    state: WorkspaceScope,
     Path(workspace_id): Path<Uuid>,
 ) -> Result<Json<Vec<PageTreeNode>>, WorkspacesError> {
     let mut conn = state

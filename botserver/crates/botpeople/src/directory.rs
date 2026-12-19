@@ -137,20 +137,25 @@ pub(crate) struct DirectoryContact {
     #[diesel(sql_type = Nullable<SqlUuid>)]
     pub owner_id: Option<Uuid>,
     #[diesel(sql_type = Nullable<Varchar>)]
+    #[serde(skip_serializing)]
     pub address_line1: Option<String>,
     #[diesel(sql_type = Nullable<Varchar>)]
+    #[serde(skip_serializing)]
     pub address_line2: Option<String>,
     #[diesel(sql_type = Nullable<Varchar>)]
     pub city: Option<String>,
     #[diesel(sql_type = Nullable<Varchar>)]
     pub state: Option<String>,
     #[diesel(sql_type = Nullable<Varchar>)]
+    #[serde(skip_serializing)]
     pub postal_code: Option<String>,
     #[diesel(sql_type = Nullable<Varchar>)]
     pub country: Option<String>,
     #[diesel(sql_type = Nullable<Text>)]
+    #[serde(skip_serializing)]
     pub notes: Option<String>,
     #[diesel(sql_type = Nullable<diesel::sql_types::Jsonb>)]
+    #[serde(skip_serializing)]
     pub custom_fields: Option<serde_json::Value>,
     #[diesel(sql_type = Timestamptz)]
     pub created_at: DateTime<Utc>,
@@ -167,7 +172,7 @@ const CONTACT_COLUMNS: &str = "id, first_name, last_name, email, phone, mobile, 
 /// input is ever interpolated into SQL.
 const WHERE_SQL: &str = "branch_id = $1 \
      AND ($2::text IS NULL OR first_name ILIKE $2 OR last_name ILIKE $2 OR email ILIKE $2 \
-          OR company ILIKE $2 OR job_title ILIKE $2) \
+          OR company ILIKE $2 OR job_title ILIKE $2 OR concat_ws(' ', first_name, last_name) ILIKE $2) \
      AND ($3::text IS NULL OR email ILIKE $3) \
      AND ($4::text IS NULL OR company ILIKE $4) \
      AND ($5::text IS NULL OR job_title ILIKE $5) \
@@ -263,7 +268,7 @@ pub async fn list_directory(
         .get()
         .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
 
-    let branch_id = tenant_branch(&state, &headers, &mut conn);
+    let branch_id = tenant_branch(&headers, &mut conn)?;
     // The grid is a page, the export is the whole directory: this limit never
     // applies to a download.
     let limit = query.limit.unwrap_or(50).clamp(1, 500);

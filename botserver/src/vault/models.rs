@@ -30,7 +30,9 @@ pub const CATEGORIES: &[&str] = &[
     "other",
 ];
 
-pub const STATUSES: &[&str] = &["active", "archived", "expired"];
+pub const STATUSES: &[&str] = &[
+    "active", "archived", "expired", "needs_review", "needs_secret_reentry",
+];
 pub const SHARE_ROLES: &[&str] = &["viewer", "revealer"];
 
 pub fn error(status: StatusCode, code: &str) -> ApiError {
@@ -231,34 +233,28 @@ pub struct VaultItemResponse {
 
 impl VaultItem {
     pub fn to_response(&self, can_reveal: bool, can_manage: bool) -> VaultItemResponse {
+        let privileged = can_reveal || can_manage;
         VaultItemResponse {
             id: self.id,
             name: self.name.clone(),
             category: self.category.clone(),
             environment: self.environment.clone(),
             username: self.username.clone(),
-            // Private fields are only returned to roles that can manage or
-            // reveal the item; the list endpoint used to leak them to viewers.
-            url: if can_reveal || can_manage { self.url.clone() } else { None },
-            notes: if can_reveal || can_manage { self.notes.clone() } else { None },
+            url: if privileged { self.url.clone() } else { None },
+            notes: if privileged { self.notes.clone() } else { None },
             status: self.status.clone(),
             expires_at: self.expires_at,
             last_rotated_at: self.last_rotated_at,
             credential_version: self.credential_version,
-            tags: if can_reveal || can_manage {
-                self.tags
-                    .clone()
-                    .unwrap_or_default()
-                    .into_iter()
-                    .flatten()
-                    .collect()
+            tags: if privileged {
+                self.tags.iter().flatten().flatten().cloned().collect()
             } else {
                 Vec::new()
             },
-            metadata: if can_reveal || can_manage {
-                self.metadata.clone()
+            metadata: if privileged {
+                normalize_metadata(Some(self.metadata.clone()))
             } else {
-                serde_json::json!({})
+                json!({})
             },
             secret_present: self.secret_present,
             owner_user_id: self.owner_user_id,
@@ -290,8 +286,9 @@ impl SecretFields {
             ("notes", &self.notes),
             ("api_key", &self.api_key),
         ] {
-            if let Some(value) = normalize_optional(value.clone()) {
-                fields.insert(key.to_string(), value);
+            // Spaces around passwords and keys are part of the stored value.
+            if let Some(value) = value.as_deref().filter(|text| !text.trim().is_empty()) {
+                fields.insert(key.to_string(), value.to_string());
             }
         }
         if fields.is_empty() {
@@ -318,6 +315,8 @@ pub struct CreateItemRequest {
 
 #[derive(Debug, Deserialize)]
 pub struct UpdateItemRequest {
+    #[serde(default)]
+    pub clear_expiry: bool,
     pub name: Option<String>,
     pub category: Option<String>,
     pub environment: Option<String>,

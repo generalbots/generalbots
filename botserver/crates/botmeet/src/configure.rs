@@ -122,6 +122,10 @@ fn conversation_routes() -> Router<Arc<AppState>> {
                 get(room_handlers::discover_rooms),
             )
             .route(
+                &format!("{base}/invites/accept"),
+                post(room_handlers::redeem_invite),
+            )
+            .route(
                 &format!("{base}/invites/:token/accept"),
                 post(room_handlers::accept_invite),
             )

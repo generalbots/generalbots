@@ -2,32 +2,31 @@
   "use strict";
   var S = window.__GBSettingsMain;
   var API_ENDPOINTS = S.API_ENDPOINTS;
-  var getAuthToken = S.getAuthToken;
   var currentUser = null;
 
 function loadCurrentUser() {
-  var token = getAuthToken();
-  if (!S.isAuthenticated()) return;
-
-  var headers = {};
-  if (token) headers.Authorization = "Bearer " + token;
-  fetch(API_ENDPOINTS.CURRENT_USER, {
+  var run = window.GBSession?.fetch?.bind(window.GBSession) || window.fetch.bind(window);
+  run(API_ENDPOINTS.CURRENT_USER, {
     credentials: "same-origin",
-    headers: headers,
   })
     .then(function (r) {
       return r.ok ? r.json() : null;
     })
     .then(function (user) {
-      if (user) {
+      if (user && !user.is_anonymous) {
         currentUser = user;
         S.currentOrgId = user.organization_id;
         updateUserDisplay();
         checkAdminAccess();
+      } else {
+        currentUser = null;
+        checkAdminAccess();
       }
     })
-    .catch(function (e) {
-      console.warn("Failed to load user:", e);
+    .catch(function () {
+      currentUser = null;
+      checkAdminAccess();
+      S.showToast(window.gbT?.("app-service-unavailable", "Service unavailable") || "Service unavailable", "error");
     });
 }
 
@@ -52,10 +51,9 @@ function getInitials(name) {
 }
 
 function checkAdminAccess() {
-  if (!currentUser || !currentUser.roles) return;
-  var isAdmin = currentUser.roles.some(function (r) {
-    var rl = r.toLowerCase();
-    return rl.indexOf("admin") !== -1 || rl.indexOf("super") !== -1;
+  S.adminActorId = currentUser?.id;
+  var isAdmin = Array.isArray(currentUser?.roles) && currentUser.roles.some(function (r) {
+    return /^(?:role[_-])?(?:super|(?:super[_-]?)?admin(?:istrator)?)$/i.test(String(r).trim());
   });
   var adminSections = document.querySelectorAll(
     '[data-admin-only="true"], .admin-only',
@@ -69,6 +67,14 @@ function checkAdminAccess() {
   adminNavItems.forEach(function (i) {
     i.style.display = isAdmin ? "" : "none";
   });
+  if (!isAdmin) {
+    document.querySelectorAll("#users-list, #groups-list").forEach(function (el) {
+      el.replaceChildren();
+    });
+    if (document.querySelector('.settings-section.active[data-admin-only="true"]')) {
+      document.querySelector('.nav-item[href="#profile"]')?.click();
+    }
+  }
   if (isAdmin) {
     S.loadUsers();
     S.loadGroups();

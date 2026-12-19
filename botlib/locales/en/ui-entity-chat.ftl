@@ -1,0 +1,9 @@
+entity-chat-open = Open in Chat
+entity-chat-outreach = Draft follow-up
+entity-chat-change = Update in Chat
+entity-chat-followup = Draft a follow-up for my review. Do not send it.
+entity-chat-update = Help me update this record. Ask me which fields to change before saving.
+hr-queue-applications = Application records
+hr-queue-review = Imports to review
+hr-queue-description = Only explicit applications appear here. Review unclassified imports separately.
+hr-queue-restricted = HR administrator access required

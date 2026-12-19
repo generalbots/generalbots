@@ -1,0 +1,9 @@
+entity-chat-open = Im Chat öffnen
+entity-chat-outreach = Nachricht entwerfen
+entity-chat-change = Im Chat ändern
+entity-chat-followup = Entwirf eine Rückfrage zur Prüfung. Nicht senden.
+entity-chat-update = Hilf mir beim Aktualisieren dieses Eintrags. Frage vor dem Speichern, welche Felder geändert werden sollen.
+hr-queue-applications = Bewerbungen
+hr-queue-review = Importe prüfen
+hr-queue-description = Hier erscheinen nur ausdrückliche Bewerbungen. Prüfen Sie nicht zugeordnete Importe separat.
+hr-queue-restricted = HR-Administratorzugriff erforderlich

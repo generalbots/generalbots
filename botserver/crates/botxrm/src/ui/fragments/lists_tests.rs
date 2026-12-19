@@ -2,6 +2,7 @@
 //! must never break out of its parameter), the filter suffix carried through
 //! paging, the "never render an empty cell" fallback and the money format.
 use super::*;
+use super::super::order_by;
 
 use std::cmp::Ordering;
 

@@ -1,5 +1,6 @@
 "use strict";
 (function() {
+    const request = window.GBSession?.fetch?.bind(window.GBSession) || window.fetch.bind(window);
     if (window.__xrmRecordsBound) return;
     window.__xrmRecordsBound = true;
     var FORM_PARTIALS = {
@@ -147,7 +148,7 @@
     function fillStageOptions(current) {
         var select = document.getElementById('xrm-stage');
         if (!select || select.dataset.filled === '1') return;
-        fetch('/api/xrm/pipeline/stages', { headers: headers() })
+        request('/api/xrm/pipeline/stages', { headers: headers() })
             .then(function(r) { return r.ok ? r.json() : []; })
             .then(function(stages) {
                 var names = (stages.length ? stages : [{ name: 'new' }, { name: 'qualified' }])
@@ -191,7 +192,7 @@
         var consent = record.custom_fields || {};
         var consentCheckbox = document.getElementById('xrm-consent-email');
         if (consentCheckbox && entity === 'contact') {
-            consentCheckbox.checked = consent.consent_email !== false;
+            consentCheckbox.checked = consent.consent_email === true;
         }
         if (window.xrmCustomFields) window.xrmCustomFields.render(entity, consent);
         fillStageOptions(record.stage);
@@ -204,13 +205,13 @@
     function openForm(entity, record) {
         var partial = FORM_PARTIALS[entity];
         if (!partial) return;
-        var request = ++formRequest;
-        fetch(partial, { headers: headers() })
+        const formRevision = ++formRequest;
+        request(partial, { headers: headers() })
             .then(function(r) { return r.text(); })
             .then(function(html) {
                 // A slower response for an earlier click must not replace the
                 // form the user is looking at now.
-                if (request !== formRequest) return;
+                if (formRevision !== formRequest) return;
                 var content = document.getElementById('xrm-modal-content');
                 if (!content) return;
                 content.innerHTML = html;
@@ -297,7 +298,7 @@
             payload.title = title;
         }
 
-        fetch(url, {
+        request(url, {
             method: method,
             headers: headers(true),
             body: JSON.stringify(payload)
@@ -351,7 +352,7 @@
         var root = detailPane.resolveRoot(trigger);
         var panel = detailPane.panel(root);
         if (!panel) return;
-        var request = detailPane.nextRequest(panel);
+        var requestId = detailPane.nextRequest(panel);
         var token = entity + ':' + id;
         if (root) {
             if (trigger && trigger !== panel) detailPane.rememberTrigger(root, trigger);
@@ -368,20 +369,22 @@
         panel.dataset.requestKey = token;
         detailPane.fit(panel);
         setDetailHtml(panel, '<div class="xrm-detail-empty">' + esc(t('xrm-loading', 'Loading…')) + '</div>');
-        fetch('/api/ui/xrm/records/' + entity + '/' + id, { headers: headers() })
+        request('/api/ui/xrm/records/' + entity + '/' + id, { headers: headers() })
             .then(function(r) { return r.ok ? r.text() : Promise.reject(r.status); })
             .then(function(html) {
-                if (request !== detailPane.requestNumber(panel) || panel.dataset.requestKey !== token || !panel.isConnected) return;
+                if (requestId !== detailPane.requestNumber(panel) || panel.dataset.requestKey !== token || !panel.isConnected) return;
                 panel.setAttribute('aria-live', 'polite');
                 panel.removeAttribute('aria-busy');
                 setDetailHtml(panel, html);
+                panel.scrollTop = 0;
+                window.renderXrmRecordActions?.(panel, entity, String(id));
                 if (window.i18n && window.i18n.translatePage) window.i18n.translatePage();
                 document.dispatchEvent(new CustomEvent('xrm:record-opened', {
                     detail: { entity: entity, id: id, panel: panel }
                 }));
             })
             .catch(function(status) {
-                if (request !== detailPane.requestNumber(panel) || panel.dataset.requestKey !== token || !panel.isConnected) return;
+                if (requestId !== detailPane.requestNumber(panel) || panel.dataset.requestKey !== token || !panel.isConnected) return;
                 panel.removeAttribute('aria-busy');
                 panel.setAttribute('role', 'alert');
                 panel.setAttribute('aria-live', 'assertive');
@@ -394,17 +397,17 @@
     }
     window.openXrmRecordDetail = openRecordDetail;
 
-
     function fetchRecord(entity, id) {
         var base = ENDPOINTS[entity];
         if (!base) return Promise.resolve(null);
-        return fetch(base + '/' + id, { headers: headers() })
+        return request(base + '/' + id, { headers: headers() })
             .then(function(r) { return r.ok ? r.json() : null; })
             .catch(function() { return null; });
     }
 
     document.addEventListener('click', function(e) {
         var btn = e.target.closest('[data-action]');
+        if (!btn?.closest('.xrm-container, #record-detail-panel')) return;
         if (!btn) return;
         var action = btn.dataset.action;
         var entity = btn.dataset.entity;
@@ -417,11 +420,13 @@
         } else if (action === 'edit') {
             e.preventDefault();
             if (!FORM_PARTIALS[entity]) return;
-            var request = ++formRequest;
+            const formRevision = ++formRequest;
             fetchRecord(entity, id).then(function(record) {
-                // Never let an older record fetch open the form after a newer click.
-                if (request !== formRequest) return;
-                if (record) openForm(entity, record);
+                if (formRevision !== formRequest) return;
+                if (record) {
+                    if (btn.closest('.xrm-record-actions')) document.getElementById('record-detail-panel').classList.remove('open');
+                    openForm(entity === 'lead' ? 'deal' : entity, record);
+                }
                 else notice(t('xrm-record-unavailable', 'Record unavailable'));
             });
         } else if (action === 'delete') {
@@ -430,7 +435,7 @@
                 window.GBModal.confirm(t('xrm-delete-confirm', 'Delete this {entity}? The action is recorded in the audit trail.', { entity: entity }), t('admin-confirm', 'Confirm'), function() {
                     var base = ENDPOINTS[entity];
                     if (!base) return;
-                    fetch(base + '/' + id, { method: 'DELETE', headers: headers() })
+                    request(base + '/' + id, { method: 'DELETE', headers: headers() })
                         .then(function(resp) {
                             notice(resp.ok ? entity + ' deleted' : 'Delete failed (' + resp.status + ')');
                             if (resp.ok) refreshEntity(entity);

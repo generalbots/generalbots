@@ -1,7 +1,7 @@
 //! #1441 C2/B — shared helpers plus the Contacts and Accounts grids.
 //!
 //! Every grid in this tree answers the same contract: `?search=&stage=&sort=
-//! &dir=&offset=` over the branch's rows, ranked in-process (bounded window)
+//! &dir=&offset=` over the branch's rows, filtered and ordered in PostgreSQL
 //! so column headers are plain links and paging keeps the active filters. Rows
 //! carry `data-id` plus View/Edit/Delete actions for the suite drawer.
 
@@ -16,8 +16,7 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use super::{
-    branch_ctx, format_money, is_ascending, order_by, pager_bar, row_actions, GridQuery, PAGE_SIZE,
-    SORT_WINDOW,
+    format_money, is_ascending, pager_bar, row_actions, GridQuery, PAGE_SIZE,
 };
 use crate::models::{html_escape, XrmAccount, XrmContact};
 use crate::schema::{xrm_accounts, xrm_contacts, xrm_deals};
@@ -116,6 +115,12 @@ pub fn load_accounts(conn: &mut diesel::PgConnection, ids: &[Uuid]) -> Vec<XrmAc
 /// search/stage/sort the user is looking at.
 pub fn filter_suffix(query: &GridQuery) -> String {
     let mut parts: Vec<String> = Vec::new();
+    if let Some(category) = query.category.as_deref().filter(|v| !v.is_empty()) {
+        parts.push(format!("&category={}", urlencode(category)));
+    }
+    if let Some(owner) = query.owner_id {
+        parts.push(format!("&owner_id={owner}"));
+    }
     if let Some(stage) = query
         .stage
         .as_deref()
@@ -157,82 +162,60 @@ pub fn urlencode(value: &str) -> String {
 pub async fn handle_xrm_contacts(
     State(state): State<Arc<CrateState>>,
     headers: HeaderMap,
+    principal: crate::authz::Principal,
     Query(query): Query<GridQuery>,
 ) -> Html<String> {
     let Ok(mut conn) = state.db_pool.get() else {
         return Html(r#"<tr><td colspan="8">Service unavailable</td></tr>"#.to_string());
     };
-    let branch_id = branch_ctx(&state, &headers, &mut conn);
-
-    let mut rows: Vec<XrmContact> = crate::default_on_error(
-        xrm_contacts::table
-            .filter(xrm_contacts::branch_id.eq(branch_id))
-            .order(xrm_contacts::created_at.desc())
-            .limit(SORT_WINDOW)
-            .load(&mut conn),
-        "contacts grid query",
-    );
-
-    if let Some(term) = query
-        .search
-        .as_deref()
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-    {
-        let needle = term.to_lowercase();
-        rows.retain(|c| {
-            let custom = c
-                .custom_fields
-                .as_ref()
-                .map(|value| value.to_string())
-                .unwrap_or_default()
-                .to_lowercase();
-            [
-                c.first_name.as_deref(),
-                c.last_name.as_deref(),
-                c.email.as_deref(),
-                c.company.as_deref(),
-                c.job_title.as_deref(),
-            ]
-            .into_iter()
-            .flatten()
-            .any(|v| v.to_lowercase().contains(&needle))
-                || custom.contains(&needle)
-        });
-    }
-    if let Some(owner) = query.owner_id {
-        rows.retain(|c| c.owner_id == Some(owner));
-    }
-    // #3328 — the per-category filter changes both list and detail schema.
-    if let Some(category) = query.category.as_deref().filter(|c| !c.is_empty()) {
-        rows.retain(|c| c.category_slug.as_deref() == Some(category));
-    }
-
-    // Default to newest-first for the time column. The SQL window is already
-    // `created_at DESC`; re-sorting it ascending hid the newest rows behind
-    // older imports with blank names (#3318).
-    let default_desc = query.sort.as_deref().unwrap_or("created_at") == "created_at";
-    let asc = if default_desc {
-        matches!(query.dir.as_deref(), Some(dir) if dir.eq_ignore_ascii_case("asc"))
-    } else {
-        is_ascending(query.dir.as_deref())
+    let Ok(scope) = crate::authz::workspace(&state, &mut conn, &headers, &principal) else {
+        return Html(r#"<span data-i18n="app-service-unavailable">Service unavailable</span>"#.to_owned());
     };
-    match query.sort.as_deref().unwrap_or("created_at") {
-        "name" => rows.sort_by(|a, b| {
-            order_by(
-                Some(&full_name(a).to_lowercase()),
-                Some(&full_name(b).to_lowercase()),
-                asc,
-            )
-        }),
-        "email" => rows.sort_by(|a, b| order_by(a.email.as_deref(), b.email.as_deref(), asc)),
-        "company" => rows.sort_by(|a, b| order_by(a.company.as_deref(), b.company.as_deref(), asc)),
-        _ => rows.sort_by(|a, b| order_by(Some(&a.created_at), Some(&b.created_at), asc)),
-    }
+    let branch_id = scope.branch_id;
 
-    let total = rows.len() as i64;
-    let offset = query.offset.unwrap_or(0).max(0);
-    let page_rows = page(rows, offset);
+    use crate::schema::xrm_contacts as grid;
+    use diesel::sql_types::{Nullable, Text};
+    let filtered = || {
+        let mut rows = grid::table.filter(grid::branch_id.eq(branch_id)).into_boxed();
+        if let Some(owner) = query.owner_id {
+            rows = rows.filter(grid::owner_id.eq(owner));
+        }
+        if let Some(category) = query.category.as_deref().filter(|v| !v.is_empty()) {
+            rows = rows.filter(grid::category_slug.eq(category.to_owned()));
+        }
+        if let Some(term) = query.search.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+            let escaped = term.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_");
+            let pattern = format!("%{escaped}%");
+            rows = rows.filter(
+                grid::first_name.ilike(pattern.clone())
+                    .or(grid::last_name.ilike(pattern.clone()))
+                    .or(grid::phone.ilike(pattern.clone()))
+                    .or(grid::email.ilike(pattern.clone()))
+                    .or(grid::company.ilike(pattern.clone()))
+                    .or(grid::job_title.ilike(pattern.clone()))
+                    .or(diesel::dsl::sql::<Nullable<Text>>("custom_fields::text").ilike(pattern)),
+            );
+        }
+        rows
+    };
+    let Ok(total) = filtered().count().get_result::<i64>(&mut conn) else {
+        return Html(r#"<tr><td colspan="8" data-i18n="app-service-unavailable">Service unavailable</td></tr>"#.into());
+    };
+    let offset = query.offset.unwrap_or(0).clamp(0, (total.saturating_sub(1) / PAGE_SIZE) * PAGE_SIZE);
+    let rows = filtered();
+    let ordered = match (query.sort.as_deref().unwrap_or("created_at"), is_ascending(query.dir.as_deref())) {
+        ("name", true) => rows.order((grid::first_name.asc(), grid::id.asc())),
+        ("name", false) => rows.order((grid::first_name.desc(), grid::id.asc())),
+        ("company", true) => rows.order((grid::company.asc(), grid::id.asc())),
+        ("company", false) => rows.order((grid::company.desc(), grid::id.asc())),
+        ("email", true) => rows.order((grid::email.asc(), grid::id.asc())),
+        ("email", false) => rows.order((grid::email.desc(), grid::id.asc())),
+        ("created_at", true) if query.dir.is_some() => rows.order((grid::created_at.asc(), grid::id.asc())),
+        _ => rows.order((grid::created_at.desc(), grid::id.asc())),
+    };
+    let Ok(page_rows) = ordered.offset(offset).limit(PAGE_SIZE).load::<XrmContact>(&mut conn) else {
+        return Html(r#"<tr><td colspan="8" data-i18n="app-service-unavailable">Service unavailable</td></tr>"#.into());
+    };
 
     let mut html = String::new();
     for c in page_rows {
@@ -274,76 +257,59 @@ pub async fn handle_xrm_contacts(
 pub async fn handle_xrm_accounts(
     State(state): State<Arc<CrateState>>,
     headers: HeaderMap,
+    principal: crate::authz::Principal,
     Query(query): Query<GridQuery>,
 ) -> Html<String> {
     let Ok(mut conn) = state.db_pool.get() else {
         return Html(r#"<tr><td colspan="7">Service unavailable</td></tr>"#.to_string());
     };
-    let branch_id = branch_ctx(&state, &headers, &mut conn);
-
-    let mut rows: Vec<XrmAccount> = crate::default_on_error(
-        xrm_accounts::table
-            .filter(xrm_accounts::branch_id.eq(branch_id))
-            .order(xrm_accounts::created_at.desc())
-            .limit(SORT_WINDOW)
-            .load(&mut conn),
-        "accounts grid query",
-    );
-
-    if let Some(term) = query
-        .search
-        .as_deref()
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-    {
-        let needle = term.to_lowercase();
-        rows.retain(|a| {
-            let custom = a
-                .custom_fields
-                .as_ref()
-                .map(|value| value.to_string())
-                .unwrap_or_default()
-                .to_lowercase();
-            [a.name.as_str(), a.industry.as_deref().unwrap_or("")]
-                .iter()
-                .any(|v| v.to_lowercase().contains(&needle))
-                || custom.contains(&needle)
-        });
-    }
-    // #3328 — accounts grid honours the category filter too.
-    if let Some(category) = query.category.as_deref().filter(|c| !c.is_empty()) {
-        rows.retain(|a| a.category_slug.as_deref() == Some(category));
-    }
-
-    // Default to newest-first for the time column. The SQL window is already
-    // `created_at DESC`; re-sorting it ascending hid the newest rows behind
-    // older imports with blank names (#3318).
-    let default_desc = query.sort.as_deref().unwrap_or("created_at") == "created_at";
-    let asc = if default_desc {
-        matches!(query.dir.as_deref(), Some(dir) if dir.eq_ignore_ascii_case("asc"))
-    } else {
-        is_ascending(query.dir.as_deref())
+    let Ok(scope) = crate::authz::workspace(&state, &mut conn, &headers, &principal) else {
+        return Html(r#"<span data-i18n="app-service-unavailable">Service unavailable</span>"#.to_owned());
     };
-    match query.sort.as_deref().unwrap_or("created_at") {
-        "name" => rows.sort_by(|a, b| {
-            order_by(
-                Some(&a.name.to_lowercase()),
-                Some(&b.name.to_lowercase()),
-                asc,
-            )
-        }),
-        "industry" => {
-            rows.sort_by(|a, b| order_by(a.industry.as_deref(), b.industry.as_deref(), asc))
-        }
-        "revenue" => {
-            rows.sort_by(|a, b| order_by(a.annual_revenue.as_ref(), b.annual_revenue.as_ref(), asc))
-        }
-        _ => rows.sort_by(|a, b| order_by(Some(&a.created_at), Some(&b.created_at), asc)),
-    }
+    let branch_id = scope.branch_id;
 
-    let total = rows.len() as i64;
-    let offset = query.offset.unwrap_or(0).max(0);
-    let page_rows = page(rows, offset);
+    use crate::schema::xrm_accounts as grid;
+    use diesel::sql_types::{Nullable, Text};
+    let filtered = || {
+        let mut rows = grid::table.filter(grid::branch_id.eq(branch_id)).into_boxed();
+        if let Some(owner) = query.owner_id {
+            rows = rows.filter(grid::owner_id.eq(owner));
+        }
+        if let Some(category) = query.category.as_deref().filter(|v| !v.is_empty()) {
+            rows = rows.filter(grid::category_slug.eq(category.to_owned()));
+        }
+        if let Some(term) = query.search.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+            let escaped = term.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_");
+            let pattern = format!("%{escaped}%");
+            rows = rows.filter(
+                grid::name.ilike(pattern.clone())
+                    .or(grid::email.ilike(pattern.clone()))
+                    .or(grid::website.ilike(pattern.clone()))
+                    .or(grid::phone.ilike(pattern.clone()))
+                    .or(grid::industry.ilike(pattern.clone()))
+                    .or(diesel::dsl::sql::<Nullable<Text>>("custom_fields::text").ilike(pattern)),
+            );
+        }
+        rows
+    };
+    let Ok(total) = filtered().count().get_result::<i64>(&mut conn) else {
+        return Html(r#"<tr><td colspan="8" data-i18n="app-service-unavailable">Service unavailable</td></tr>"#.into());
+    };
+    let offset = query.offset.unwrap_or(0).clamp(0, (total.saturating_sub(1) / PAGE_SIZE) * PAGE_SIZE);
+    let rows = filtered();
+    let ordered = match (query.sort.as_deref().unwrap_or("created_at"), is_ascending(query.dir.as_deref())) {
+        ("name", true) => rows.order((grid::name.asc(), grid::id.asc())),
+        ("name", false) => rows.order((grid::name.desc(), grid::id.asc())),
+        ("industry", true) => rows.order((grid::industry.asc(), grid::id.asc())),
+        ("industry", false) => rows.order((grid::industry.desc(), grid::id.asc())),
+        ("revenue", true) => rows.order((grid::annual_revenue.asc(), grid::id.asc())),
+        ("revenue", false) => rows.order((grid::annual_revenue.desc(), grid::id.asc())),
+        ("created_at", true) if query.dir.is_some() => rows.order((grid::created_at.asc(), grid::id.asc())),
+        _ => rows.order((grid::created_at.desc(), grid::id.asc())),
+    };
+    let Ok(page_rows) = ordered.offset(offset).limit(PAGE_SIZE).load::<XrmAccount>(&mut conn) else {
+        return Html(r#"<tr><td colspan="8" data-i18n="app-service-unavailable">Service unavailable</td></tr>"#.into());
+    };
 
     // Deal counts for the accounts rendered on this page, in one round trip.
     let page_ids: Vec<Uuid> = page_rows.iter().map(|a| a.id).collect();

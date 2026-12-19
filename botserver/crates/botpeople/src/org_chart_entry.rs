@@ -100,6 +100,7 @@ pub struct CreatePersonRequest {
 }
 #[derive(Debug, Deserialize)]
 pub struct UpdatePersonRequest {
+    pub expected_updated_at: Option<DateTime<Utc>>,
     pub first_name: Option<String>,
     pub last_name: Option<String>,
     pub email: Option<String>,
@@ -165,6 +166,7 @@ pub struct ApproveTimeOffRequest {
 }
 #[derive(Debug, Deserialize)]
 pub struct ListQuery {
+    pub recent: Option<bool>,
     pub search: Option<String>,
     pub department: Option<String>,
     pub team_id: Option<Uuid>,
@@ -203,12 +205,6 @@ pub struct OrgChartNode {
     pub position_level: i32,
     pub reports: Vec<OrgChartNode>,
 }
-pub(super) fn get_bot_context(state: &PeopleState) -> Uuid {
-    let Ok(mut conn) = state.pool.get() else {
-        return Uuid::nil();
-    };
-    (state.get_default_bot)(&mut conn)
-}
 pub(super) fn org_and_bot(conn: &mut diesel::PgConnection, branch_id: Uuid) -> (Uuid, Uuid) {
     botschema::bots::table
         .filter(botschema::bots::branch_id.eq(branch_id))
@@ -231,8 +227,15 @@ pub async fn create_person(
         .get()
         .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
 
-    let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
-        .unwrap_or_else(|| get_bot_context(&state));
+    let branch_id = tenant_branch(&headers, &mut conn)?;
+    if let Some(link) = req.manager_id {
+        if scoped_person(link, branch_id).select(people::id)
+            .first::<Uuid>(&mut conn).optional()
+            .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?.is_none()
+        {
+            return Err(api_error(&locale, StatusCode::FORBIDDEN, "auth-error-unauthorized"));
+        }
+    }
     let id = Uuid::new_v4();
     let now = Utc::now();
 

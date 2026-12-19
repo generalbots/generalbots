@@ -1,214 +1,122 @@
 (function (window) {
   "use strict";
-  var S = window.__GBSettingsMain;
-  var UG = S._ugCommon;
-  var t = UG.t;
-  var byId = UG.byId;
-  var setStatus = UG.setStatus;
-  var fieldValue = UG.fieldValue;
-  var openDialog = UG.openDialog;
-  var closeDialog = UG.closeDialog;
-  var parseResponse = UG.parseResponse;
-  var askConfirm = UG.askConfirm;
-  var bindConfirmDialog = UG.bindConfirmDialog;
-  var loadingMarkup = UG.loadingMarkup;
-  var errorMarkup = UG.errorMarkup;
-  var resetForm = UG.resetForm;
-  var withSubmitState = UG.withSubmitState;
-  var showToast = UG.showToast;
-  var escapeHtml = UG.escapeHtml;
-  var apiUrl = UG.apiUrl;
-  var getAuthToken = UG.getAuthToken;
-  var API_ENDPOINTS = UG.API_ENDPOINTS;
-  var debounce = S.debounce;
-  var groupsData = [];
-
-  /* #SSO — only emit Authorization for a real token; the HttpOnly cookie
-   * authenticates same-origin requests when the page has none. */
-  function authHeaders(extra) {
-    var headers = extra ? Object.assign({}, extra) : {};
-    var token = getAuthToken();
-    if (token) headers.Authorization = "Bearer " + token;
-    return headers;
-  }
+  const S = window.__GBSettingsMain;
+  const { t, byId, button, request, confirmAction, editor, directory, bindCreate, add,
+    editLabel, deleteLabel, message } = S._ugCommon;
+  const path = id => "/groups/" + encodeURIComponent(id);
+  let groups, rows = [], members;
 
   function initGroupManagement() {
-    bindConfirmDialog();
-    var addGroupBtn = byId("add-group-btn");
-    if (addGroupBtn) addGroupBtn.addEventListener("click", openAddGroupDialog);
-    var groupSearchInput = byId("group-search");
-    if (groupSearchInput) {
-      groupSearchInput.addEventListener(
-        "input",
-        debounce(function () { loadGroups(this.value); }, 300),
-      );
+    const list = byId("groups-list");
+    if (!list || list.dataset.bound) return;
+    list.dataset.bound = "1";
+    const search = byId("group-search");
+    groups = directory("groups", list, () => ({ q: search.value.trim() }),
+      renderGroups, t("admin-no-groups", "No groups found"));
+    search.oninput = S.debounce(() => groups.load(1), 220);
+    bindCreate("groups", () => { search.value = ""; groups.load(1); });
+  }
+
+  function renderGroups(list, records) {
+    rows = records;
+    const grid = add(list, "div", null, "ad-grid");
+    for (const group of records) {
+      const item = add(grid, "article", null, "ad-card");
+      add(item, "h3", group.display_name || group.name);
+      if (group.description) add(item, "p", group.description);
+      add(item, "small", group.member_count + " " + t("admin-members-suffix", "members"));
+      const actions = add(item, "div", null, "ad-actions");
+      button(actions, t("admin-view-members", "View Members"), () => viewGroupMembers(group.id));
+      button(actions, editLabel(), () => editGroup(group.id));
+      button(actions, deleteLabel(), () => deleteGroup(group.id), "btn-secondary btn-sm ad-danger");
     }
-    var addGroupForm = byId("add-group-form");
-    if (addGroupForm) addGroupForm.addEventListener("submit", handleAddGroup);
-    loadGroups();
   }
 
-  function loadGroups(search) {
-    var container = byId("groups-list");
-    if (!container) return;
-    container.setAttribute("aria-busy", "true");
-    container.innerHTML = loadingMarkup();
-    var params = new URLSearchParams();
-    params.append("per_page", "50");
-    if (search) params.append("search", search);
-    fetch(apiUrl(API_ENDPOINTS.GROUPS_LIST) + "?" + params.toString(), {
-      headers: authHeaders(),
-    })
-      .then(function (r) { return parseResponse(r); })
-      .then(function (data) {
-        groupsData = data && Array.isArray(data.groups) ? data.groups : [];
-        renderGroups(container);
-        container.setAttribute("aria-busy", "false");
-      })
-      .catch(function () {
-        container.setAttribute("aria-busy", "false");
-        container.innerHTML = errorMarkup(
-          t("admin-failed-load-groups", "Failed to load groups."),
-        );
-      });
-  }
-
-  function renderGroups(container) {
-    if (!container) return;
-    if (groupsData.length === 0) {
-      container.innerHTML = '<div class="empty-state"><p>' +
-        escapeHtml(t("admin-no-groups", "No groups found")) + "</p></div>";
-      return;
-    }
-    var members = escapeHtml(t("admin-members-suffix", "members"));
-    var view = escapeHtml(t("admin-view-members", "View Members"));
-    var edit = escapeHtml(t("admin-action-edit", "Edit"));
-    var del = escapeHtml(t("admin-action-delete", "Delete"));
-    var html = '<div class="groups-grid">';
-    groupsData.forEach(function (group) {
-      if (!group) return;
-      var id = escapeHtml(group.id || "");
-      html += '<div class="group-card" data-group-id="' + id + '">';
-      html += '<div class="group-header"><h3 class="group-name">' +
-        escapeHtml(group.name || "") + '</h3><span class="member-count">' +
-        escapeHtml(String(group.member_count || 0)) + " " + members + "</span></div>";
-      if (group.description) {
-        html += '<p class="group-description">' +
-          escapeHtml(group.description) + "</p>";
-      }
-      html += '<div class="group-actions">';
-      html += '<button class="btn-secondary btn-sm" title="' + view +
-        '" onclick="SettingsModule.viewGroupMembers(\'' + id + '\')">' + view + "</button>";
-      html += '<button class="btn-icon" title="' + edit +
-        '" onclick="SettingsModule.editGroup(\'' + id +
-        '\')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg></button>';
-      html += '<button class="btn-icon btn-danger" title="' + del +
-        '" onclick="SettingsModule.deleteGroup(\'' + id +
-        '\')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg></button>';
-      html += "</div></div>";
-    });
-    html += "</div>";
-    container.innerHTML = html;
-  }
-
-  function openAddGroupDialog() {
-    resetForm("add-group-form");
-    setStatus("add-group-status", "");
-    openDialog("create-group-modal");
-  }
-
-  function closeAddGroupDialog() {
-    closeDialog("create-group-modal");
-    resetForm("add-group-form");
-    setStatus("add-group-status", "");
-  }
-
-  function handleAddGroup(event) {
-    if (event && typeof event.preventDefault === "function") event.preventDefault();
-    var form = event ? event.target : null;
-    if (!form) return;
-    var submit = form.querySelector('button[type="submit"]');
-    var original = submit ? submit.textContent : "";
-    withSubmitState(form, true, original);
-    setStatus("add-group-status", "");
-    var payload = {
-      name: fieldValue(form, "name"),
-      description: fieldValue(form, "description") || "",
-    };
-    fetch(apiUrl(API_ENDPOINTS.GROUPS_CREATE), {
-      method: "POST",
-      headers: authHeaders({ "Content-Type": "application/json" }),
-      body: JSON.stringify(payload),
-    })
-      .then(function (r) { return parseResponse(r); })
-      .then(function () {
-        var ok = t("admin-group-created", "Group created successfully");
-        setStatus("add-group-status", ok);
-        showToast(ok, "success");
-        closeAddGroupDialog();
-        loadGroups();
-      })
-      .catch(function (error) {
-        var message = error && error.message
-          ? error.message
-          : t("admin-failed-create-group", "Failed to create group.");
-        setStatus("add-group-status", message, true);
-      })
-      .finally(function () { withSubmitState(form, false, original); });
-  }
-
-  function editGroup(groupId) {
-    var group = groupsData.find(function (g) { return g && g.id === groupId; });
+  function editGroup(id) {
+    const group = rows.find(row => row.id === id);
     if (!group) return;
-    openDialog("edit-group-dialog");
+    editor(t("admin-groups-edit", "Edit Group"), [
+      ["display_name", t("settings-display-name", "Display Name"), group.display_name || group.name, true],
+      ["description", t("label-description", "Description"), group.description]
+    ], async data => {
+      await request(path(id) + "/update", "PUT", data);
+      groups.load();
+    }, t("admin-groups-saved", "Group saved successfully"), group.name);
   }
 
-  function deleteGroup(groupId) {
-    askConfirm(t("admin-confirm-delete-group", "Delete this group?"), function () {
-      fetch(apiUrl(API_ENDPOINTS.GROUPS_DELETE.replace(":group_id", groupId)), {
-        method: "DELETE",
-        headers: authHeaders(),
-      })
-        .then(function (r) { return parseResponse(r); })
-        .then(function () {
-          showToast(t("admin-group-deleted", "Group deleted"), "success");
-          loadGroups();
-        })
-        .catch(function (error) { showToast(error.message, "error"); });
+  function deleteGroup(id) {
+    const group = rows.find(row => row.id === id);
+    if (!group) return;
+    confirmAction(t("admin-confirm-delete-group", "Delete this group?") + " " + group.name, async () => {
+      await request(path(id) + "/delete", "DELETE");
+      S.showToast(t("admin-group-deleted", "Group deleted"), "success");
+      groups.load();
     });
   }
 
-  function viewGroupMembers(groupId) {
-    if (!groupId) return;
-    openDialog("group-members-dialog");
+  function viewGroupMembers(id) {
+    const group = rows.find(row => row.id === id);
+    const dialog = byId("ad-members");
+    if (!group || dialog.open) return;
+    byId("ad-members-title").textContent = group.display_name || group.name;
+    const list = byId("ad-members-list");
+    const search = byId("ad-member-search");
+    const form = dialog.querySelector("form");
+    const notice = form.querySelector('[role="status"]');
+    const submit = form.querySelector('[type="submit"]');
+    if (submit.disabled) return;
+    notice.textContent = search.value = "";
+    form.reset();
+    list.nextElementSibling.replaceChildren();
+    const current = directory("users", list, () => ({ group: id, q: search.value.trim() }),
+      (container, users) => {
+        for (const user of users) {
+          const line = add(container, "div", null, "ad-member");
+          const profile = add(line, "div");
+          add(profile, "strong", user.username);
+          add(profile, "small", user.email);
+          button(line, t("action-remove", "Remove"), () => removeGroupMember(id, user.id, user.email));
+        }
+      }, t("admin-no-users", "No users found"));
+    members = current;
+    search.oninput = S.debounce(() => { if (members === current && dialog.open) current.load(1); }, 220);
+    form.onsubmit = async event => {
+      event.preventDefault();
+      if (submit.disabled) return;
+      submit.disabled = true;
+      notice.textContent = t("admin-loading", "Loading…");
+      try {
+        await request(path(id) + "/members/add", "POST", { email: form.elements.email.value.trim() });
+        notice.textContent = t("admin-workspace-added", "Member added");
+        form.reset();
+        search.value = "";
+        current.load(1);
+        groups.load();
+      } catch (error) { notice.textContent = message(error); }
+      finally { submit.disabled = false; }
+    };
+    dialog.onclose = () => {
+      current.invalidate();
+      form.reset();
+      list.replaceChildren();
+    };
+    dialog.showModal();
+    current.load();
   }
 
-  function removeGroupMember(groupId, userId) {
-    askConfirm(t("admin-confirm-remove-member", "Remove member?"), function () {
-      fetch(
-        apiUrl(API_ENDPOINTS.GROUPS_REMOVE_MEMBER.replace(":group_id", groupId)),
-        {
-          method: "POST",
-          headers: authHeaders({ "Content-Type": "application/json" }),
-          body: JSON.stringify({ user_id: userId }),
-        },
-      )
-        .then(function (r) { return parseResponse(r); })
-        .then(function () {
-          showToast(t("admin-member-removed", "Member removed"), "success");
-          loadGroups();
-        })
-        .catch(function (error) { showToast(error.message, "error"); });
+  function removeGroupMember(groupId, userId, email) {
+    confirmAction(t("admin-confirm-remove-member", "Remove member?") + " " + (email || ""), async () => {
+      await request(path(groupId) + "/members/remove", "POST", { user_id: userId });
+      S.showToast(t("admin-member-removed", "Member removed"), "success");
+      groups.load();
+      members?.load();
     });
   }
 
   S.initGroupManagement = initGroupManagement;
-  S.loadGroups = loadGroups;
+  S.loadGroups = () => groups?.load(1);
   S.editGroup = editGroup;
   S.deleteGroup = deleteGroup;
   S.viewGroupMembers = viewGroupMembers;
   S.removeGroupMember = removeGroupMember;
-  S.openAddGroupDialog = openAddGroupDialog;
-  S.closeAddGroupDialog = closeAddGroupDialog;
-  S.handleAddGroup = handleAddGroup;
 })(window);

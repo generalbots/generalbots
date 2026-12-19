@@ -71,7 +71,7 @@ pub async fn list_items(
            AND ($6 OR v.owner_user_id = $7 \
                 OR EXISTS (SELECT 1 FROM vault_item_shares s \
                            WHERE s.item_id = v.id AND s.user_id = $7)) \
-         ORDER BY v.updated_at DESC LIMIT $8 OFFSET $9"
+         ORDER BY v.updated_at DESC, v.id ASC LIMIT $8 OFFSET $9"
     );
     let rows: Vec<VaultItem> = diesel::sql_query(sql)
         .bind::<SqlUuid, _>(org)
@@ -88,11 +88,18 @@ pub async fn list_items(
 
     let mut items = Vec::with_capacity(rows.len());
     for row in rows {
-        let access = access_for(&mut conn, &row, &user)?;
-        items.push(row.to_response(access.can_reveal, access.can_manage));
+        // Only shared rows need an extra share-role lookup.
+        let access = if admin || row.owner_user_id == user_id {
+            super::acl::evaluate(&row, &user, None)
+        } else {
+            access_for(&mut conn, &row, &user)?
+        };
+        if access.can_view {
+            items.push(row.to_response(access.can_reveal, access.can_manage));
+        }
     }
     Ok(Json(
-        json!({ "items": items, "limit": limit, "offset": offset }),
+        json!({ "items": items, "limit": limit, "offset": offset, "can_import": admin }),
     ))
 }
 
@@ -261,16 +268,7 @@ pub async fn update_item(
     if req.status.as_deref().is_some_and(|s| !valid_status(s)) {
         return Err(error(StatusCode::BAD_REQUEST, "invalid_request"));
     }
-    let tags = req
-        .tags
-        .map(|values| normalize_tags(Some(values)))
-        .and_then(|values| {
-            if values.is_empty() {
-                None
-            } else {
-                Some(values)
-            }
-        });
+    let tags = req.tags.map(|values| normalize_tags(Some(values)));
     let metadata = req.metadata.map(|value| normalize_metadata(Some(value)));
 
     diesel::sql_query(
@@ -278,11 +276,11 @@ pub async fn update_item(
            name = COALESCE($2, name), \
            category = COALESCE($3, category), \
            environment = COALESCE($4, environment), \
-           username = COALESCE($5, username), \
-           url = COALESCE($6, url), \
-           notes = COALESCE($7, notes), \
+           username = NULLIF(COALESCE($5, username), ''), \
+           url = NULLIF(COALESCE($6, url), ''), \
+           notes = NULLIF(COALESCE($7, notes), ''), \
            status = COALESCE($8, status), \
-           expires_at = COALESCE($9, expires_at), \
+           expires_at = CASE WHEN $13 THEN NULL ELSE COALESCE($9, expires_at) END, \
            tags = COALESCE($10, tags), \
            metadata = COALESCE($11, metadata), \
            updated_at = now() \
@@ -292,14 +290,15 @@ pub async fn update_item(
     .bind::<Nullable<Text>, _>(req.name.map(|v| v.trim().to_string()))
     .bind::<Nullable<Text>, _>(req.category)
     .bind::<Nullable<Text>, _>(normalize_optional(req.environment))
-    .bind::<Nullable<Text>, _>(normalize_optional(req.username))
-    .bind::<Nullable<Text>, _>(normalize_optional(req.url))
-    .bind::<Nullable<Text>, _>(normalize_optional(req.notes))
+    .bind::<Nullable<Text>, _>(req.username.map(|value| value.trim().to_string()))
+    .bind::<Nullable<Text>, _>(req.url.map(|value| value.trim().to_string()))
+    .bind::<Nullable<Text>, _>(req.notes.map(|value| value.trim().to_string()))
     .bind::<Nullable<Text>, _>(req.status)
     .bind::<Nullable<Timestamptz>, _>(req.expires_at)
     .bind::<Nullable<Array<Nullable<Text>>>, _>(tags)
     .bind::<Nullable<Jsonb>, _>(metadata)
     .bind::<SqlUuid, _>(org)
+    .bind::<Bool, _>(req.clear_expiry)
     .execute(&mut conn)
     .map_err(db_error)?;
 

@@ -157,6 +157,17 @@ fn a_valid_token_resolves_to_the_expected_user() {
 }
 
 #[test]
+fn cookie_only_sessions_verify_the_signature() {
+    let payload = format!(r#"{{"sub":"123456789","email":"a@b.c","exp":{}}}"#, in_an_hour());
+    let cookie = |key| headers_with("cookie", &format!("theme=light; gb-access-token={}", token(&payload, key)));
+    assert_eq!(
+        extract_user_with_secret(&cookie(SECRET), SECRET),
+        Ok(stable_user_uuid("123456789"))
+    );
+    assert!(extract_user_with_secret(&cookie(OTHER_SECRET), SECRET).is_err());
+}
+
+#[test]
 fn the_legacy_user_id_claim_still_resolves() {
     let payload = format!(r#"{{"user_id":"42","exp":{}}}"#, in_an_hour());
     let headers = bearer(&token(&payload, SECRET));

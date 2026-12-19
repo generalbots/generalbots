@@ -215,7 +215,7 @@ window.GBVirtualDesktops = window.GBVirtualDesktops || {};
         '<span class="gb-desktop-chip-x" title="' +
           esc(T("action-remove", "Remove")) + '">\u00d7</span>';
       item.querySelector(".gb-desktop-chip-name").textContent = d.name;
-      item.querySelector(".gb-desktop-chip-name").addEventListener("dblclick", function () {
+      item.querySelector(".gb-desktop-chip-name").addEventListener("dblclick", async function () {
         var doRename = function (name) {
           if (name) renameDesktop(i, name);
           renderStrip();
@@ -228,7 +228,7 @@ window.GBVirtualDesktops = window.GBVirtualDesktops || {};
             doRename
           );
         } else {
-          doRename((window.GBModal || { prompt: prompt }).prompt(
+          doRename(await (window.GBModal || { prompt: prompt }).prompt(
             T("vdesk-name-prompt", "Desktop name:"), d.name));
         }
       });
@@ -284,7 +284,7 @@ window.GBVirtualDesktops = window.GBVirtualDesktops || {};
   }
 
 
-  function restoreSessionWindows() {
+  async function restoreSessionWindows() {
     var d = state.desktops[state.current];
     var ids = (d && d.windows) || [];
     if (!ids.length) return;
@@ -306,7 +306,7 @@ window.GBVirtualDesktops = window.GBVirtualDesktops || {};
         null,
         T("action-restore", "Restore")
       );
-    } else if ((window.GBModal || { confirm: confirm }).confirm(T("vdesk-restore-body-short",
+    } else if (await (window.GBModal || { confirm: confirm }).confirm(T("vdesk-restore-body-short",
       "Restore your last session (" + ids.length + " window(s))?", { count: ids.length }))) {
       doRestore();
     }

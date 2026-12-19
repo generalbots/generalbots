@@ -287,15 +287,50 @@ impl PackageManager {
                     .values()
                     .any(|value| value.contains(ZITADEL_PASSWORD_PLACEHOLDER))
             {
-                crate::db_utils::zitadel_db_password().map_err(|error| {
-                    anyhow::anyhow!(
-                        "Cannot resolve Zitadel DB password for '{}' (Vault failure is fatal): {error}",
-                        component.name
-                    )
-                })?
+                match vault_credentials.get("DIRECTORY_PASSWORD") {
+                    Some(password) if crate::db_utils::is_strong_zitadel_password(password) => {
+                        password.clone()
+                    }
+                    _ => crate::db_utils::zitadel_db_password().map_err(|error| {
+                        anyhow::anyhow!(
+                            "Cannot resolve Zitadel DB password for '{}' (Vault failure is fatal): {error}",
+                            component.name
+                        )
+                    })?,
+                }
             } else {
                 String::new()
             };
+            // Reconcile the database role on every directory start. This is
+            // required when a Vault password was rotated after the role was
+            // initially created; otherwise Zitadel loops forever on 28P01.
+            if component.name == "directory" {
+                let db_password = crate::db_utils::get_secret_value_strict_sync(
+                    "gbo/tables",
+                    "password",
+                )?;
+                let psql = self.base_path.join("bin/tables/bin/psql");
+                let statement = format!(
+                    "ALTER ROLE zitadel WITH LOGIN PASSWORD '{}';",
+                    zitadel_password
+                );
+                let output = SafeCommand::new(psql.to_string_lossy().as_ref())
+                    .and_then(|c| c.env("PGPASSWORD", &db_password))
+                    .and_then(|c| {
+                        c.args(&[
+                            "-h", "localhost", "-p", "5432", "-U", "gbuser", "-d",
+                            "postgres", "-v", "ON_ERROR_STOP=1", "-c", &statement,
+                        ])
+                    })
+                    .and_then(|c| c.execute())
+                    .map_err(|error| anyhow::anyhow!("cannot synchronize Zitadel DB role: {error}"))?;
+                if !output.status.success() {
+                    return Err(anyhow::anyhow!(
+                        "cannot synchronize Zitadel DB role: psql exited with {}",
+                        output.status
+                    ));
+                }
+            }
             let rendered_cmd = component
                 .effective_exec_cmd()
                 .replace(crate::secrets_engine::CLI_PLACEHOLDER, crate::secrets_engine::active_engine(&self.base_path).binary_name())

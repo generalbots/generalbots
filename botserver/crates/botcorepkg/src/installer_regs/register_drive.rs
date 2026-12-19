@@ -36,8 +36,28 @@ pub fn register_drive(components: &mut HashMap<String, ComponentConfig>) {
             // Keep OtterIO's config and certificates inside the rootless stack.
             // Without --config-dir it derives /home/agent/.otterio, which is
             // unavailable in managed and other non-root installations.
-            exec_cmd: "nohup {{BIN_PATH}}/otterio server {{DATA_PATH}} --address 127.0.0.1:9100 --console-address 127.0.0.1:9101 --config-dir {{CONF_PATH}}/drive/config --certs-dir {{CONF_PATH}}/drive/certs > {{LOGS_PATH}}/otterio.log 2>&1 &".to_string(),
-            check_cmd: "curl -sf --cacert {{CONF_PATH}}/drive/certs/CAs/ca.crt https://127.0.0.1:9100/otterio/health/live >/dev/null 2>&1".to_string(),
+            exec_cmd: if std::env::var("GB_ROOTLESS_WEB").as_deref() == Ok("1") {
+                concat!(
+                    "if [ -x '{{CONF_PATH}}/dev-runtime/otterio' ]; then ",
+                    "drive='{{CONF_PATH}}/dev-runtime/otterio'; export OTTERIO_LOOPBACK_ONLY=1; ",
+                    "else drive='{{BIN_PATH}}/otterio'; fi; ",
+                    "nohup \"$drive\" server {{DATA_PATH}} --address 127.0.0.1:9100 ",
+                    "--console-address 127.0.0.1:9101 --config-dir {{CONF_PATH}}/drive/config ",
+                    "--certs-dir {{CONF_PATH}}/drive/certs > {{LOGS_PATH}}/otterio.log 2>&1 &",
+                ).to_string()
+            } else {
+                "nohup {{BIN_PATH}}/otterio server {{DATA_PATH}} --address 127.0.0.1:9100 --console-address 127.0.0.1:9101 --config-dir {{CONF_PATH}}/drive/config --certs-dir {{CONF_PATH}}/drive/certs > {{LOGS_PATH}}/otterio.log 2>&1 &".to_string()
+            },
+            // The local installer seeds a loopback HTTP endpoint. Keep TLS
+            // verification mandatory whenever Drive certificate files exist.
+            check_cmd: concat!(
+                "if [ -e '{{CONF_PATH}}/drive/certs/public.crt' ] || ",
+                "[ -e '{{CONF_PATH}}/drive/certs/private.key' ] || ",
+                "[ -e '{{CONF_PATH}}/drive/certs/CAs/ca.crt' ]; then ",
+                "curl -fsS -m 5 --cacert '{{CONF_PATH}}/drive/certs/CAs/ca.crt' ",
+                "https://127.0.0.1:9100/otterio/health/live; else ",
+                "curl -fsS -m 5 http://127.0.0.1:9100/otterio/health/live; fi",
+            ).to_string(),
             exec_cmd_windows: Some("start /B {{BIN_PATH}}\\otterio.exe server {{DATA_PATH}} --address 127.0.0.1:9100 --console-address 127.0.0.1:9101 --config-dir {{CONF_PATH}}\\drive\\config --certs-dir {{CONF_PATH}}\\drive\\certs > {{LOGS_PATH}}\\otterio.log 2>&1".to_string()),
             check_cmd_windows: Some("curl -sf --connect-timeout 2 -m 5 http://127.0.0.1:9100/otterio/health/live >NUL 2>&1".to_string()),
             container: None,
@@ -92,6 +112,13 @@ pub fn register_tables(components: &mut HashMap<String, ComponentConfig>) {
                 "echo \"ssl_ca_file = '{{CONF_PATH}}/system/certificates/ca/ca.crt'\" >> {{CONF_PATH}}/postgresql.conf".to_string(),
                 "echo \"log_directory = '{{LOGS_PATH}}'\" >> {{CONF_PATH}}/postgresql.conf".to_string(),
                 "echo \"logging_collector = on\" >> {{CONF_PATH}}/postgresql.conf".to_string(),
+                // pg_ctl -D reads the cluster's config, including on later restarts.
+                // Resolve the option here because SafeCommand clears inherited env.
+                if std::env::var("GB_ROOTLESS_WEB").as_deref() == Ok("1") {
+                    "if ! grep -Fxq \"unix_socket_directories = ''\" \"{{DATA_PATH}}/pgdata/postgresql.conf\"; then echo \"unix_socket_directories = ''\" >> \"{{DATA_PATH}}/pgdata/postgresql.conf\"; fi".to_string()
+                } else {
+                    "true".to_string()
+                },
                 "echo \"hostssl all all all scram-sha-256\" > {{CONF_PATH}}/pg_hba.conf".to_string(),
                 "touch {{CONF_PATH}}/pg_ident.conf".to_string(),
                 "{{BIN_PATH}}/pgwrap.sh \"cd {{BIN_PATH}} && ./bin/pg_ctl -D {{DATA_PATH}}/pgdata -l {{LOGS_PATH}}/postgres.log start -w -t 30\"".to_string(),
@@ -275,11 +302,12 @@ pub fn register_email(components: &mut HashMap<String, ComponentConfig>) {
     );
 }
 pub fn register_proxy(components: &mut HashMap<String, ComponentConfig>) {
+    let (http_port, https_port) = crate::proxy_config::proxy_listener_ports();
     components.insert(
         "proxy".to_string(),
         ComponentConfig {
             name: "proxy".to_string(),
-            ports: vec![80, 443],
+            ports: vec![http_port, https_port],
             // #3113 — the tenant host names (and the upstream resolution of
             // them) come from the generated Corefile/zone, so DNS is installed
             // first; the dependency is declared here, not in the plan order, so
@@ -291,9 +319,11 @@ pub fn register_proxy(components: &mut HashMap<String, ComponentConfig>) {
             download_url: get_component_url("proxy"),
             binary_name: Some("caddy".to_string()),
             pre_install_cmds_linux: Vec::new(),
-            post_install_cmds_linux: vec![
-                "setcap 'cap_net_bind_service=+ep' {{BIN_PATH}}/caddy".to_string(),
-            ],
+            post_install_cmds_linux: if http_port < 1024 || https_port < 1024 {
+                vec!["setcap 'cap_net_bind_service=+ep' {{BIN_PATH}}/caddy".to_string()]
+            } else {
+                Vec::new()
+            },
             pre_install_cmds_macos: Vec::new(),
             post_install_cmds_macos: Vec::new(),
             pre_install_cmds_windows: Vec::new(),
@@ -304,10 +334,9 @@ pub fn register_proxy(components: &mut HashMap<String, ComponentConfig>) {
             )]),
             data_download_list: Vec::new(),
             exec_cmd: "{{BIN_PATH}}/caddy run --config {{CONF_PATH}}/Caddyfile".to_string(),
-            check_cmd: "curl -f --connect-timeout 2 -m 5 http://localhost >/dev/null 2>&1"
-                .to_string(),
+            check_cmd: format!("curl -f --connect-timeout 2 -m 5 http://localhost:{http_port} >/dev/null 2>&1"),
             exec_cmd_windows: Some("start /B {{BIN_PATH}}\\caddy.exe run --config {{CONF_PATH}}\\Caddyfile".to_string()),
-            check_cmd_windows: Some("curl -f --connect-timeout 2 -m 5 http://localhost >NUL 2>&1".to_string()),
+            check_cmd_windows: Some(format!("curl -f --connect-timeout 2 -m 5 http://localhost:{http_port} >NUL 2>&1")),
             container: None,
         },
     );

@@ -19,17 +19,18 @@ pub fn configure_people_ui_routes() -> Router<Arc<PeopleState>> {
         .route("/api/ui/people/time-off", get(handle_time_off_list))
         .route("/api/ui/people/stats", get(handle_people_stats))
         .route("/api/ui/people/new", get(handle_new_person_form))
+        .route_layer(axum::middleware::from_fn(crate::access::people_access))
 }
 pub(super) async fn handle_people_list(
     State(state): State<Arc<PeopleState>>,
+    headers: HeaderMap,
     Query(query): Query<PeopleQuery>,
 ) -> Html<String> {
     let pool = state.pool.clone();
-    let get_default_bot = state.get_default_bot.clone();
 
     let result: Option<Vec<PersonListRow>> = tokio::task::spawn_blocking(move || -> Option<Vec<PersonListRow>> {
         let mut conn = pool.get().ok()?;
-        let branch_id = get_default_bot(&mut conn);
+        let branch_id = tenant_branch(&headers, &mut conn).ok()?;
 
         let mut db_query = people::table
             .filter(people::branch_id.eq(branch_id))
@@ -146,14 +147,14 @@ pub(super) async fn handle_people_list(
 }
 pub(super) async fn handle_people_cards(
     State(state): State<Arc<PeopleState>>,
+    headers: HeaderMap,
     Query(query): Query<PeopleQuery>,
 ) -> Html<String> {
     let pool = state.pool.clone();
-    let get_default_bot = state.get_default_bot.clone();
 
     let result: Option<Vec<PersonCardRow>> = tokio::task::spawn_blocking(move || -> Option<Vec<PersonCardRow>> {
         let mut conn = pool.get().ok()?;
-        let branch_id = get_default_bot(&mut conn);
+        let branch_id = tenant_branch(&headers, &mut conn).ok()?;
 
         let mut db_query = people::table
             .filter(people::branch_id.eq(branch_id))
@@ -237,13 +238,12 @@ pub(super) async fn handle_people_cards(
         ),
     }
 }
-pub(super) async fn handle_people_count(State(state): State<Arc<PeopleState>>) -> Html<String> {
+pub(super) async fn handle_people_count(State(state): State<Arc<PeopleState>>, headers: HeaderMap) -> Html<String> {
     let pool = state.pool.clone();
-    let get_default_bot = state.get_default_bot.clone();
 
     let result: Option<i64> = tokio::task::spawn_blocking(move || -> Option<i64> {
         let mut conn = pool.get().ok()?;
-        let branch_id = get_default_bot(&mut conn);
+        let branch_id = tenant_branch(&headers, &mut conn).ok()?;
 
         people::table
             .filter(people::branch_id.eq(branch_id))
@@ -257,13 +257,12 @@ pub(super) async fn handle_people_count(State(state): State<Arc<PeopleState>>) -
 
     Html(format!("{}", result.unwrap_or(0)))
 }
-pub(super) async fn handle_active_count(State(state): State<Arc<PeopleState>>) -> Html<String> {
+pub(super) async fn handle_active_count(State(state): State<Arc<PeopleState>>, headers: HeaderMap) -> Html<String> {
     let pool = state.pool.clone();
-    let get_default_bot = state.get_default_bot.clone();
 
     let result: Option<i64> = tokio::task::spawn_blocking(move || -> Option<i64> {
         let mut conn = pool.get().ok()?;
-        let branch_id = get_default_bot(&mut conn);
+        let branch_id = tenant_branch(&headers, &mut conn).ok()?;
 
         people::table
             .filter(people::branch_id.eq(branch_id))

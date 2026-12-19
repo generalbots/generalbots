@@ -29,6 +29,7 @@ mod get_team;
 mod list_time_off;
 mod errors;
 mod request_scope;
+mod access;
 mod audit;
 mod directory;
 mod export;

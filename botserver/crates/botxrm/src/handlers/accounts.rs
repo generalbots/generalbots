@@ -18,12 +18,7 @@ use crate::custom_fields::merge_custom_fields;
 use crate::models::*;
 use crate::requests::*;
 use crate::schema::{xrm_accounts, xrm_deals};
-use crate::scope::branch_from_jwt;
 use crate::CrateState;
-
-fn get_bot_context(state: &CrateState) -> Uuid {
-    state.get_bot_context()
-}
 
 fn db_err<E: std::fmt::Display>(e: E) -> (StatusCode, String) {
     (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}"))
@@ -52,6 +47,7 @@ fn not_found_or_500(
 pub async fn create_account(
     State(state): State<Arc<CrateState>>,
     headers: HeaderMap,
+    principal: crate::authz::Principal,
     Json(req): Json<CreateAccountRequest>,
 ) -> Result<Json<XrmAccount>, (StatusCode, String)> {
     let name = req.name.trim();
@@ -59,7 +55,8 @@ pub async fn create_account(
         return Err((StatusCode::BAD_REQUEST, "name is required".to_string()));
     }
     let mut conn = state.db_pool.get().map_err(db_err)?;
-    let branch_id = branch_from_jwt(&headers, &mut conn).unwrap_or_else(|| get_bot_context(&state));
+    let workspace = crate::authz::workspace(&state, &mut conn, &headers, &principal)?;
+    let branch_id = workspace.branch_id;
 
     if let Some(existing) = find_by_name(&mut conn, branch_id, name).await {
         audit::record(
@@ -102,7 +99,7 @@ pub async fn create_account(
 
     // #3328 — a category is validated against the catalogue and the record
     // inherits its default pipeline/stage.
-    let category_slug = crate::categories::resolve_category(&mut conn, req.category.as_deref())?;
+    let category_slug = crate::categories::resolve_category(&mut conn, branch_id, req.category.as_deref())?;
     let (pipeline_id, stage_key) =
         crate::categories::inherit_pipeline(&mut conn, category_slug.as_deref(), branch_id);
     let id = Uuid::new_v4();
@@ -117,7 +114,7 @@ pub async fn create_account(
     }
     let account = XrmAccount {
         id,
-        org_id: branch_id,
+        org_id: workspace.org_id,
         bot_id: state.bot_for_branch(branch_id),
         branch_id,
         name: name.to_string(),
@@ -170,7 +167,7 @@ async fn find_by_name(
 ) -> Option<XrmAccount> {
     xrm_accounts::table
         .filter(xrm_accounts::branch_id.eq(branch_id))
-        .filter(xrm_accounts::name.ilike(name))
+        .filter(xrm_accounts::name.ilike(super::portfolio::escaped(name)))
         .first::<XrmAccount>(conn)
         .ok()
 }
@@ -206,7 +203,7 @@ async fn find_by_website_domain(
     let domain = normalize_domain(website?)?;
     xrm_accounts::table
         .filter(xrm_accounts::branch_id.eq(branch_id))
-        .filter(xrm_accounts::website.is_not_null())
+        .filter(xrm_accounts::website.ilike(format!("%{}%", super::portfolio::escaped(&domain))))
         .load::<XrmAccount>(conn)
         .ok()?
         .into_iter()
@@ -223,54 +220,53 @@ async fn find_by_website_domain(
 pub async fn list_accounts(
     State(state): State<Arc<CrateState>>,
     headers: HeaderMap,
+    principal: crate::authz::Principal,
     Query(query): Query<ListQuery>,
 ) -> Result<axum::response::Response, (StatusCode, String)> {
-    use axum::response::IntoResponse;
     let mut conn = state.db_pool.get().map_err(db_err)?;
-    let branch_id = branch_from_jwt(&headers, &mut conn).unwrap_or_else(|| get_bot_context(&state));
-    let limit = query.limit.unwrap_or(50);
-    let offset = query.offset.unwrap_or(0);
+    let workspace = crate::authz::workspace(&state, &mut conn, &headers, &principal)?;
+    let branch_id = workspace.branch_id;
+    let limit = query.limit.unwrap_or(50).clamp(1, 1000);
+    let offset = query.offset.unwrap_or(0).max(0);
 
-    // Built twice (count + page) because boxed diesel queries are consumed
-    // on execution; the closure keeps the filter list in one place (#1441 P2).
-    let make_q = || {
-        let mut q = xrm_accounts::table
-            .filter(xrm_accounts::branch_id.eq(branch_id))
-            .into_boxed();
-        if let Some(search) = &query.search {
-            let pattern = format!("%{search}%");
-            q = q.filter(
-                xrm_accounts::name
-                    .ilike(pattern.clone())
-                    .or(xrm_accounts::industry.ilike(pattern)),
-            );
-        }
-        if let Some(category) = query.category.as_deref().filter(|c| !c.is_empty()) {
-            q = q.filter(xrm_accounts::category_slug.eq(category.to_string()));
-        }
-        q
-    };
-
-    // #1441 P2 — X-Total-Count lets the UI paginate without a second probe.
-    let total: i64 = make_q().count().get_result(&mut conn).map_err(db_err)?;
-
-    let accounts: Vec<XrmAccount> = make_q()
-        .order(xrm_accounts::created_at.desc())
+    macro_rules! matching {
+        ($source:expr) => {{
+            let mut q = $source.filter(xrm_accounts::branch_id.eq(branch_id)).into_boxed();
+            if let Some(value) = query.search.as_deref().map(str::trim).filter(|v| !v.is_empty()) {
+                let pattern = format!("%{}%", super::portfolio::escaped(value));
+                q = q.filter(
+                    xrm_accounts::name.ilike(pattern.clone())
+                        .or(xrm_accounts::industry.ilike(pattern.clone()))
+                        .or(xrm_accounts::phone.ilike(pattern.clone()))
+                        .or(xrm_accounts::email.ilike(pattern.clone()))
+                        .or(xrm_accounts::website.ilike(pattern)),
+                );
+            }
+            if let Some(category) = query.category.as_deref().map(str::trim).filter(|c| !c.is_empty()) {
+                q = q.filter(xrm_accounts::category_slug.eq(category.to_string()));
+            }
+            q
+        }};
+    }
+    let (groups, total) = super::portfolio::board_totals!(xrm_accounts, matching, headers, conn);
+    let accounts = matching!(xrm_accounts::table)
+        .order((xrm_accounts::created_at.desc(), xrm_accounts::id.desc()))
         .limit(limit)
         .offset(offset)
-        .load(&mut conn)
+        .load::<XrmAccount>(&mut conn)
         .map_err(db_err)?;
-
-    Ok(([("X-Total-Count", total.to_string())], Json(accounts)).into_response())
+    Ok(super::portfolio::page(accounts, groups, total))
 }
 
 pub async fn get_account(
     State(state): State<Arc<CrateState>>,
     headers: HeaderMap,
+    principal: crate::authz::Principal,
     Path(id): Path<Uuid>,
 ) -> Result<Json<XrmAccount>, (StatusCode, String)> {
     let mut conn = state.db_pool.get().map_err(db_err)?;
-    let branch_id = branch_from_jwt(&headers, &mut conn).unwrap_or_else(|| get_bot_context(&state));
+    let workspace = crate::authz::workspace(&state, &mut conn, &headers, &principal)?;
+    let branch_id = workspace.branch_id;
 
     let account = not_found_or_500(
         xrm_accounts::table
@@ -287,11 +283,13 @@ pub async fn get_account(
 pub async fn update_account(
     State(state): State<Arc<CrateState>>,
     headers: HeaderMap,
+    principal: crate::authz::Principal,
     Path(id): Path<Uuid>,
     Json(req): Json<UpdateAccountRequest>,
 ) -> Result<Json<XrmAccount>, (StatusCode, String)> {
     let mut conn = state.db_pool.get().map_err(db_err)?;
-    let branch_id = branch_from_jwt(&headers, &mut conn).unwrap_or_else(|| get_bot_context(&state));
+    let workspace = crate::authz::workspace(&state, &mut conn, &headers, &principal)?;
+    let branch_id = workspace.branch_id;
 
     let before = not_found_or_500(
         xrm_accounts::table
@@ -300,6 +298,8 @@ pub async fn update_account(
             .first(&mut conn),
     )?;
 
+    workspace.modify(before.owner_id)?;
+    super::portfolio::check_revision(&headers, before.updated_at)?;
     let custom_fields = merge_custom_fields(
         "account",
         before.custom_fields.as_ref(),
@@ -307,10 +307,11 @@ pub async fn update_account(
     )
     .map_err(|body| (StatusCode::UNPROCESSABLE_ENTITY, body))?;
 
-    diesel::update(
+    let changed = diesel::update(
         xrm_accounts::table
             .filter(xrm_accounts::id.eq(id))
-            .filter(xrm_accounts::branch_id.eq(branch_id)),
+            .filter(xrm_accounts::branch_id.eq(branch_id))
+            .filter(xrm_accounts::updated_at.eq(before.updated_at)),
     )
     .set((
         req.name
@@ -339,7 +340,7 @@ pub async fn update_account(
             .as_deref()
             .map(str::trim)
             .filter(|c| !c.is_empty())
-            .map(|c| crate::categories::validate_category(&mut conn, c))
+            .map(|c| crate::categories::validate_category(&mut conn, branch_id, c))
             .transpose()?
             .map(|c| xrm_accounts::category_slug.eq(c)),
         xrm_accounts::custom_fields.eq(Some(custom_fields)),
@@ -347,6 +348,9 @@ pub async fn update_account(
     ))
     .execute(&mut conn)
     .map_err(db_err)?;
+    if changed == 0 {
+        return Err(super::portfolio::conflict());
+    }
 
     let after = not_found_or_500(
         xrm_accounts::table
@@ -374,10 +378,12 @@ pub async fn update_account(
 pub async fn delete_account(
     State(state): State<Arc<CrateState>>,
     headers: HeaderMap,
+    principal: crate::authz::Principal,
     Path(id): Path<Uuid>,
 ) -> Result<StatusCode, (StatusCode, String)> {
     let mut conn = state.db_pool.get().map_err(db_err)?;
-    let branch_id = branch_from_jwt(&headers, &mut conn).unwrap_or_else(|| get_bot_context(&state));
+    let workspace = crate::authz::workspace(&state, &mut conn, &headers, &principal)?;
+    let branch_id = workspace.branch_id;
 
     let before: Option<XrmAccount> = xrm_accounts::table
         .filter(xrm_accounts::id.eq(id))
@@ -402,11 +408,7 @@ pub async fn delete_account(
     }
 
     // #1441 C5 — destructive action restricted to the record owner or an admin.
-    crate::authz::ensure_can_modify(
-        &mut conn,
-        &headers,
-        before.as_ref().and_then(|a| a.owner_id),
-    )?;
+    workspace.modify(before.as_ref().and_then(|a| a.owner_id))?;
 
     diesel::delete(
         xrm_accounts::table

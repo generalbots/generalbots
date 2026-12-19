@@ -31,6 +31,12 @@
     return document.getElementById("window-" + id);
   }
 
+  function hasEditorGuard(id) {
+    var el = windowEl(id);
+    var app = el && el.querySelector("[data-gb-app]");
+    return !!app && typeof app.gbBeforeClose === "function";
+  }
+
   function domDirty(w) {
     var el = windowEl(w.id);
     if (!el) return false;
@@ -90,7 +96,8 @@
 
     _runCloseGuard(id, opts) {
       var self = this;
-      if (!this.getWindow(id)) return Promise.resolve(false);
+      var original = this.getWindow(id);
+      if (!original) return Promise.resolve(false);
       if (opts && (opts.force || opts.skipGuard)) return Promise.resolve(true);
       var guard = this._closeGuardFor(id);
       var allowed = Promise.resolve(true);
@@ -103,7 +110,8 @@
         }
       }
       return allowed.then(function (result) {
-        if (result === false) return false;
+        if (result === false || self.getWindow(id) !== original) return false;
+        if (hasEditorGuard(id)) return self._prepareEditorClose(id);
         if (opts && opts.confirmed) return true;
         if (!self.isWindowDirty(id)) return true;
         return self._confirmClose([id]);
@@ -161,9 +169,10 @@
       }
       this._closing = this._closing || {};
       if (this._closing[id]) return this._closing[id];
+      var original = this.getWindow(id);
       var task = this._runCloseGuard(id, opts).then(function (allowed) {
         delete self._closing[id];
-        if (!allowed) {
+        if (!allowed || self.getWindow(id) !== original) {
           if (self.getWindow(id)) self.focus(id);
           if (typeof self._refreshCloseAll === "function") self._refreshCloseAll();
           return false;
@@ -195,7 +204,7 @@
       if (!snapshot.length) return Promise.resolve(0);
       var previousFocus = document.activeElement;
       var dirty = snapshot
-        .filter(function (entry) { return self.isWindowDirty(entry.id); })
+        .filter(function (entry) { return !hasEditorGuard(entry.id) && self.isWindowDirty(entry.id); })
         .map(function (entry) { return entry.id; });
       this._setCloseAllBusy(true);
       var ask = dirty.length ? this._confirmClose(dirty) : Promise.resolve(true);

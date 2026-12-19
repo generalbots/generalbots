@@ -262,18 +262,16 @@ fn persist(
     Ok(())
 }
 
-fn branch_id(state: &CrateState, headers: &HeaderMap, conn: &mut PgConnection) -> Uuid {
-    crate::scope::branch_from_jwt(headers, conn).unwrap_or_else(|| state.get_bot_context())
-}
-
 /// `GET /api/xrm/integrity` — read-only audit of the caller's branch.
 pub async fn get_integrity(
     State(state): State<Arc<CrateState>>,
     headers: HeaderMap,
+    principal: crate::authz::Principal,
 ) -> Result<Json<IntegrityReport>, (StatusCode, String)> {
     let mut conn = state.db_pool.get().map_err(db_err)?;
-    crate::authz::require_admin(&mut conn, &headers)?;
-    let branch = branch_id(&state, &headers, &mut conn);
+    let workspace = crate::authz::workspace(&state, &mut conn, &headers, &principal)?;
+    workspace.require_admin()?;
+    let branch = workspace.branch_id;
     let snapshot = load_snapshot(&mut conn, branch).map_err(db_err)?;
     Ok(Json(IntegrityReport {
         branch_id: branch,
@@ -288,10 +286,12 @@ pub async fn get_integrity(
 pub async fn repair_integrity(
     State(state): State<Arc<CrateState>>,
     headers: HeaderMap,
+    principal: crate::authz::Principal,
 ) -> Result<Json<RepairReport>, (StatusCode, String)> {
     let mut conn = state.db_pool.get().map_err(db_err)?;
-    crate::authz::require_admin(&mut conn, &headers)?;
-    let branch = branch_id(&state, &headers, &mut conn);
+    let workspace = crate::authz::workspace(&state, &mut conn, &headers, &principal)?;
+    workspace.require_admin()?;
+    let branch = workspace.branch_id;
     let before = load_snapshot(&mut conn, branch).map_err(db_err)?;
     let mut after = before.clone();
     let RepairPlan { actions, skipped } = repair(&mut after);

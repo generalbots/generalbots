@@ -386,6 +386,10 @@ pub fn render_caddyfile(
 ) -> String {
     let mut out = String::new();
     out.push_str("{\n");
+    let (http_port, https_port) = proxy_listener_ports();
+    if (http_port, https_port) != (80, 443) {
+        out.push_str(&format!("\thttp_port {http_port}\n\thttps_port {https_port}\n"));
+    }
     if !defaults.acme_email.trim().is_empty() {
         out.push_str(&format!("\temail {}\n", defaults.acme_email.trim()));
     }
@@ -418,6 +422,10 @@ pub fn render_caddyfile(
         out.push_str("}\n\n");
     }
     out
+}
+
+pub(crate) fn proxy_listener_ports() -> (u16, u16) {
+    (port_setting("GB_PROXY_HTTP_PORT", 80), port_setting("GB_PROXY_HTTPS_PORT", 443))
 }
 
 fn port_setting(name: &str, fallback: u16) -> u16 {

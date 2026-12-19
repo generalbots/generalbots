@@ -275,6 +275,19 @@ pub async fn revoke_invite(
         .map_err(|error| error_response(&error))
 }
 
+#[derive(Deserialize)]
+pub struct RedeemInvite {
+    token: String,
+}
+
+pub async fn redeem_invite(
+    state: State<Arc<AppState>>,
+    user: Extension<AuthenticatedUser>,
+    Json(invite): Json<RedeemInvite>,
+) -> Result<Json<room_store::AcceptedInvite>, ApiError> {
+    accept_invite(state, user, Path(invite.token)).await
+}
+
 pub async fn accept_invite(
     State(state): State<Arc<AppState>>,
     Extension(user): Extension<AuthenticatedUser>,

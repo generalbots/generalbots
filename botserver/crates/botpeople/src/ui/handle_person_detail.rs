@@ -9,7 +9,7 @@ pub(super) async fn handle_person_detail(
 
     let result: Option<PersonDetailRow> = tokio::task::spawn_blocking(move || -> Option<PersonDetailRow> {
         let mut conn = pool.get().ok()?;
-        let branch_id = tenant_branch(&state, &headers, &mut conn);
+        let branch_id = tenant_branch(&headers, &mut conn).ok()?;
 
         people::table
             .filter(people::id.eq(id))
@@ -141,13 +141,12 @@ pub(super) async fn handle_person_detail(
         ),
     }
 }
-pub(super) async fn handle_departments_list(State(state): State<Arc<PeopleState>>) -> Html<String> {
+pub(super) async fn handle_departments_list(State(state): State<Arc<PeopleState>>, headers: HeaderMap) -> Html<String> {
     let pool = state.pool.clone();
-    let get_default_bot = state.get_default_bot.clone();
 
     let result = tokio::task::spawn_blocking(move || {
         let mut conn = pool.get().ok()?;
-        let branch_id = get_default_bot(&mut conn);
+        let branch_id = tenant_branch(&headers, &mut conn).ok()?;
 
         people_departments::table
             .filter(people_departments::branch_id.eq(branch_id))
@@ -201,13 +200,12 @@ pub(super) async fn handle_departments_list(State(state): State<Arc<PeopleState>
         ),
     }
 }
-pub(super) async fn handle_teams_list(State(state): State<Arc<PeopleState>>) -> Html<String> {
+pub(super) async fn handle_teams_list(State(state): State<Arc<PeopleState>>, headers: HeaderMap) -> Html<String> {
     let pool = state.pool.clone();
-    let get_default_bot = state.get_default_bot.clone();
 
     let result = tokio::task::spawn_blocking(move || {
         let mut conn = pool.get().ok()?;
-        let branch_id = get_default_bot(&mut conn);
+        let branch_id = tenant_branch(&headers, &mut conn).ok()?;
 
         people_teams::table
             .filter(people_teams::branch_id.eq(branch_id))

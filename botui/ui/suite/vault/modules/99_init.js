@@ -6,10 +6,6 @@
 
   function boot() {
     Vault.fillFilters();
-    if (!Vault.isAdmin()) {
-      var importButton = document.getElementById("vault-import-open");
-      if (importButton) importButton.hidden = true;
-    }
     Vault.bind();
     Vault.refresh();
   }

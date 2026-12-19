@@ -1,10 +1,9 @@
 use axum::extract::Path;
 use axum::http::{HeaderMap, StatusCode};
-use diesel::OptionalExtension;
+use diesel::{OptionalExtension, RunQueryDsl};
 
 use super::{api_error, events_for, queue_conn, transcript_json, TranscriptRow};
 use crate::auth::require_actor;
-use diesel::RunQueryDsl;
 
 const TRANSCRIPT_COLUMNS: &str = "id, session_id, handoff_id, customer, agent, channel, \
     duration_seconds, first_response_seconds, messages, outcome, notes, messages_json, created_at";

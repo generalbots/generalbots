@@ -67,6 +67,8 @@ var autoGrow = function () {
 };
 input.addEventListener("input", autoGrow);
 input.addEventListener("gb-chat-viewport", autoGrow);
+input.dataset.entityChatReady = "true";
+window.GBEntityChat?.ready(input);
 var mentionInputHandler = window.handleMentionInput;
 var mentionKeydownHandler = window.handleMentionKeydown;
 if (mentionInputHandler) {

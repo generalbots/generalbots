@@ -1,0 +1,9 @@
+entity-chat-open = Открыть в чате
+entity-chat-outreach = Подготовить ответ
+entity-chat-change = Изменить в чате
+entity-chat-followup = Составь сообщение для проверки. Не отправляй его.
+entity-chat-update = Помоги обновить запись. Спроси, какие поля изменить перед сохранением.
+hr-queue-applications = Заявки кандидатов
+hr-queue-review = Импорт на проверку
+hr-queue-description = Показаны только явные заявки. Проверьте неклассифицированные записи отдельно.
+hr-queue-restricted = Требуются права администратора отдела кадров

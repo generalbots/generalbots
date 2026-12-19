@@ -211,11 +211,10 @@ pub fn parse_scim_user_id(raw: &str) -> Result<String, String> {
     if id.is_empty() || id.len() > 128 {
         return Err("Invalid SCIM user id: expected 1..=128 characters".to_string());
     }
-    if !id
-        .bytes()
-        .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
-    {
-        return Err("Invalid SCIM user id: expected alphanumeric, '-' or '_'".to_string());
+    let numeric = id.bytes().all(|b| b.is_ascii_digit());
+    let uuid = id.len() == 36 && uuid::Uuid::parse_str(id).is_ok();
+    if !numeric && !uuid {
+        return Err("Invalid SCIM user id: expected numeric ID or UUID".to_string());
     }
     Ok(id.to_string())
 }

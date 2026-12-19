@@ -42,7 +42,7 @@ macro_rules! load_pres {
 /// a caller with no grant keeps the old caller-namespace behaviour (#3059).
 macro_rules! write_scope {
     ($state:expr, $deck_id:expr, $user:expr) => {{
-        let scope = $crate::access::resolve_deck_scope($state, $deck_id, $user);
+        let scope = $crate::access::resolve_deck_scope_with_own($state, $deck_id, $user).await;
         if !scope.can_write() {
             return Err($crate::handlers::slides_acl_denied());
         }

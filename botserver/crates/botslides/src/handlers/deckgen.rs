@@ -145,7 +145,7 @@ pub async fn handle_refine_deck<D: DriveOps>(
 
     // A collaborator with an editor grant may refine the owner's deck; a
     // viewer is refused with the same typed code the other handlers use.
-    let scope = crate::access::resolve_deck_scope(&state, &deck_id, &user);
+    let scope = crate::access::resolve_deck_scope_with_own(&state, &deck_id, &user).await;
     if !scope.can_write() {
         return Err(crate::handlers::slides_acl_denied());
     }
@@ -222,7 +222,7 @@ pub async fn handle_deck_history<D: DriveOps>(
         )
     })?;
     // Reading the history of a shared deck follows the deck's own read gate.
-    let scope = crate::access::resolve_deck_scope(&state, &deck_id, &user);
+    let scope = crate::access::resolve_deck_scope_with_own(&state, &deck_id, &user).await;
     if !scope.can_read() {
         return Err(crate::handlers::slides_acl_denied());
     }

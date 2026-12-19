@@ -228,6 +228,10 @@ meet-msg-mod-remove-confirm = Retirer pour tout le monde ?
 meet-msg-mod-removed-ok = Message supprimé
 meet-error-mod-refused = Seul le propriétaire du salon ou un modérateur peut retirer le message de quelqu'un d'autre
 
+meet-invitation = Invitation
+meet-link-copied = Lien copié
+meet-copy-manually = Copiez manuellement le lien sélectionné.
+meet-msg-revoke = Révoquer
 # #3362 — audit fixes
 meet-msg-mod-op-mute = Mettre en sourdine ou suspendre un membre
 meet-msg-mod-op-slow = Mode lent pour tous
