@@ -13,6 +13,7 @@ path = "src/main.rs"
 [dependencies]
 botcontracts = { workspace = true }
 botscale = { workspace = true }
+botscale-pg = { workspace = true }
 
 [lints]
 workspace = true

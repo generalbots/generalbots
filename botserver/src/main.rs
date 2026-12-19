@@ -7,6 +7,7 @@ use uuid::Uuid;
 // Module declarations
 pub mod main_module; // ci-timing
 pub mod scale_runtime;
+pub mod scale_wiring;
 pub mod session_pool;
 #[cfg(test)]
 pub mod test_log_capture;

@@ -182,6 +182,7 @@ botcontracts-storage = { path = "botserver/crates/botcontracts-storage" }
 botcontracts-events = { path = "botserver/crates/botcontracts-events" }
 botcontracts-ai = { path = "botserver/crates/botcontracts-ai" }
 botscale = { path = "botserver/crates/botscale" }
+botscale-pg = { path = "botserver/crates/botscale-pg" }
 botlib = { path = "botlib" }
 botlog = { path = "botserver/crates/botlog" }
 http = "1.0"

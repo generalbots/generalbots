@@ -499,6 +499,7 @@ pub(super) async fn main() -> std::io::Result<()> {
 
     if crate::scale_runtime::role().runs_background_loops() {
         start_background_services(app_state.clone(), &app_state.conn).await;
+        crate::scale_wiring::spawn_outbox_relay(app_state.clone());
     }
 
     if crate::scale_runtime::role().runs_schedulers() {

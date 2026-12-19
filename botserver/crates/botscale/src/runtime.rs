@@ -34,6 +34,23 @@ pub fn parse_role_args(role: ExecutionRole, args: &[String]) -> Result<RuntimeCo
     Ok(config)
 }
 
+/// Machine-readable role/listener/loop matrix shared by role binaries and
+/// the compatibility `botserver --role` parser.
+#[must_use]
+pub fn role_spec(role: ExecutionRole, config: &RuntimeConfig) -> serde_json::Value {
+    json!({
+        "role": role.as_str(),
+        "binary": role.default_binary(),
+        "workers": config.workers,
+        "replica_id": config.replica_id,
+        "serves_public_http": role.serves_public_http(),
+        "runs_schedulers": role.runs_schedulers(),
+        "runs_background_loops": role.runs_background_loops(),
+        "owns_migrations": role.owns_migrations(),
+        "capabilities": role.capabilities().iter().map(|c| c.as_str()).collect::<Vec<_>>(),
+    })
+}
+
 /// Run a role executable's startup contract. `--print-role-spec` emits the
 /// role/listener/loop matrix for CI/process tests; normal execution reports
 /// the role and waits for termination.
@@ -48,17 +65,7 @@ pub fn run_process(role: ExecutionRole, args: &[String]) -> Result<(), String> {
         return Ok(());
     }
     let config = parse_role_args(role, args)?;
-    let spec = json!({
-        "role": role.as_str(),
-        "binary": binary,
-        "workers": config.workers,
-        "replica_id": config.replica_id,
-        "serves_public_http": role.serves_public_http(),
-        "runs_schedulers": role.runs_schedulers(),
-        "runs_background_loops": role.runs_background_loops(),
-        "owns_migrations": role.owns_migrations(),
-        "capabilities": role.capabilities().iter().map(|c| c.as_str()).collect::<Vec<_>>(),
-    });
+    let spec = role_spec(role, &config);
     if args.iter().any(|arg| arg == "--print-role-spec" || arg == "--once") {
         println!("{spec}");
         return Ok(());

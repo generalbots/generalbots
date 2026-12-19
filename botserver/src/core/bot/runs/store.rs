@@ -43,29 +43,63 @@ pub fn append(
     org_id: Option<Uuid>,
 ) -> Result<(), String> {
     let seq = i64::try_from(envelope.seq).map_err(|_| "sequence does not fit i64".to_string())?;
-    diesel::insert_into(run_events::table)
-        .values((
-            run_events::id.eq(Uuid::new_v4()),
-            run_events::v.eq(i16::from(envelope.v)),
-            run_events::thread_id.eq(&envelope.thread_id),
-            run_events::run_id.eq(&envelope.run_id),
-            run_events::parent_run_id.eq(envelope.parent_run_id.as_deref()),
-            run_events::seq.eq(seq),
-            run_events::event_type.eq(envelope.event_type.as_str()),
-            run_events::event_id.eq(&envelope.event_id),
-            run_events::source.eq(envelope.source.as_str()),
-            run_events::ts.eq(envelope.ts),
-            run_events::payload.eq(&envelope.data),
-            run_events::bot_id.eq(bot_id),
-            run_events::user_id.eq(user_id),
-            run_events::org_id.eq(org_id),
-            run_events::created_at.eq(Utc::now()),
-        ))
-        .on_conflict(run_events::event_id)
-        .do_nothing()
+    diesel::sql_query("BEGIN")
         .execute(conn)
-        .map(|_| ())
-        .map_err(|error| format!("run_events insert failed: {error}"))
+        .map_err(|error| format!("run_events begin failed: {error}"))?;
+    let result = (|| -> Result<(), String> {
+        diesel::insert_into(run_events::table)
+            .values((
+                run_events::id.eq(Uuid::new_v4()),
+                run_events::v.eq(i16::from(envelope.v)),
+                run_events::thread_id.eq(&envelope.thread_id),
+                run_events::run_id.eq(&envelope.run_id),
+                run_events::parent_run_id.eq(envelope.parent_run_id.as_deref()),
+                run_events::seq.eq(seq),
+                run_events::event_type.eq(envelope.event_type.as_str()),
+                run_events::event_id.eq(&envelope.event_id),
+                run_events::source.eq(envelope.source.as_str()),
+                run_events::ts.eq(envelope.ts),
+                run_events::payload.eq(&envelope.data),
+                run_events::bot_id.eq(bot_id),
+                run_events::user_id.eq(user_id),
+                run_events::org_id.eq(org_id),
+                run_events::created_at.eq(Utc::now()),
+            ))
+            .on_conflict(run_events::event_id)
+            .do_nothing()
+            .execute(conn)
+            .map_err(|error| format!("run_events insert failed: {error}"))?;
+        // #4559: persist the recoverable event in the same transaction as the
+        // durable run frame so another replica can replay it after a crash.
+        let tenant_id = org_id
+            .as_ref()
+            .map(|id| id.to_string())
+            .unwrap_or_else(|| bot_id.to_string());
+        let event = botcontracts::events::EventEnvelope {
+            event_id: envelope.event_id.clone(),
+            event_type: envelope.event_type.as_str().to_string(),
+            schema_version: botcontracts::events::EVENT_SCHEMA_VERSION,
+            tenant_id,
+            stream_id: envelope.thread_id.clone(),
+            sequence: envelope.seq,
+            occurred_at_ms: envelope.ts.timestamp_millis(),
+            causation_id: envelope.parent_run_id.clone(),
+            correlation_id: Some(envelope.run_id.clone()),
+            idempotency_key: Some(envelope.event_id.clone()),
+            payload: envelope.data.clone(),
+        };
+        botscale_pg::outbox::append_on_connection(conn, &event).map(|_| ())
+    })();
+    match result {
+        Ok(()) => diesel::sql_query("COMMIT")
+            .execute(conn)
+            .map(|_| ())
+            .map_err(|error| format!("run_events commit failed: {error}")),
+        Err(error) => {
+            let _ = diesel::sql_query("ROLLBACK").execute(conn);
+            Err(error)
+        }
+    }
 }
 
 /// Highest sequence persisted for a thread, 0 when the log is empty.

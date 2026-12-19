@@ -1,0 +1,17 @@
+[package]
+name = "botscale-pg"
+version.workspace = true
+edition = "2021"
+license = "MIT"
+authors = ["General Bots"]
+description = "PostgreSQL durable adapters for General Bots scale coordination"
+
+[dependencies]
+botcontracts = { workspace = true }
+botscale = { workspace = true }
+diesel = { workspace = true, features = ["postgres", "r2d2", "chrono", "serde_json", "uuid"] }
+log = { workspace = true }
+serde_json = { workspace = true }
+
+[lints]
+workspace = true
