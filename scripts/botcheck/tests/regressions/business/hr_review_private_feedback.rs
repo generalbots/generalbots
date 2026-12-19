@@ -1,5 +1,5 @@
 //! Offline Rust botcheck regression/contract for #4307 — HR review progress
-//! and private feedback. Source-only: no Node, Python, server or browser.
+//! and private feedback. Uses QuickJS without a server or browser.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -12,6 +12,29 @@ fn root() -> PathBuf {
 fn read(relative: &str) -> String {
     let path = root().join(relative);
     fs::read_to_string(&path).unwrap_or_else(|error| panic!("read {}: {error}", path.display()))
+}
+
+#[test]
+fn review_labels_resolve_without_the_shell_and_keep_localized_argument_order() {
+    let runtime = rquickjs::Runtime::new().expect("QuickJS runtime");
+    let context = rquickjs::Context::full(&runtime).expect("QuickJS context");
+    let source = read("botui/ui/suite/hr/modules/08_review_progress.js");
+    context.with(|ctx| {
+        ctx.eval::<(), _>("var window = {__gbHr: {}};").expect("HR root");
+        ctx.eval::<(), _>(source).expect("load review module");
+        let labels = ctx.eval::<String, _>(r#"
+            const translate = window.__gbHr.reviewProgress.t;
+            const counts = {done: 0, total: 2};
+            const direct = translate('hr-review-count', '{done} of {total} reviews complete', counts);
+            const owner = translate('hr-review-followup-owned-by', 'Owner: {owner}', {owner:'A$&B'});
+            const date = translate('hr-review-followup-due-on', 'Due: {date}', {date:'2026-12-12'});
+            globalThis.gbT = () => '{total} 件中 {done} 件の評価が完了';
+            const translated = translate('hr-review-count', '', counts);
+            globalThis.gbT = () => '2 of 2 reviews complete';
+            [direct, owner, date, translated, translate('hr-review-count', '', counts)].join('|')
+        "#).expect("render labels");
+        assert_eq!(labels, "0 of 2 reviews complete|Owner: A$&B|Due: 2026-12-12|2 件中 0 件の評価が完了|2 of 2 reviews complete");
+    });
 }
 
 fn require(haystack: &str, needle: &str, label: &str) {
