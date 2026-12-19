@@ -401,6 +401,7 @@ fn css_and_chart_render_fallbacks_reject_invalid_values() {
         }),
         image_url: None,
         image_fit: None,
+        inherited_elements: Vec::new(),
     };
     let css = slide_background_css(&gradient_slide, "#ffffff");
     assert!(!css.contains("NaN"));

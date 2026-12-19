@@ -129,6 +129,24 @@ fn preview_attachment_group_navigation_contract() {
 }
 
 #[test]
+fn chat_image_open_in_window_uses_the_attachment_groups_preview() {
+    let bind = suite("chat/modules/vm_attachments/04_bind.js");
+    let preview = suite("chat/modules/vm_attachments/03_preview.js");
+    let launch = section(&preview, "function vmOpenImageInPreview(", "function vmToggleInlinePreview(");
+
+    contains(&bind, "explicitConv || (image && vmConversationIdForElement(card))",
+        "the attachment reference or its own chat pane supplies the conversation");
+    contains(&preview, "kind === \"image\" && vmOpenImageInPreview(card, convId, path)",
+        "the existing image action opens the internal viewer");
+    contains(launch, "card.closest(\".gb-attachment-folder\") || card.closest(\".gb-attachments\") || card.closest(\".message\")",
+        "siblings are taken from the clicked attachment group");
+    contains(launch, "return !owner || owner === conversationId;",
+        "a different conversation cannot contribute a sibling");
+    contains(launch, "manager.openDeepLink(\"preview\", { conversation: conversationId, path: path, files: files });",
+        "selected file and siblings are passed together to Preview");
+}
+
+#[test]
 fn preview_zoom_fit_download_and_stale_response_contract() {
     let render = suite("js/preview-window/01_render.js");
     let open = suite("js/preview-window/99_open.js");

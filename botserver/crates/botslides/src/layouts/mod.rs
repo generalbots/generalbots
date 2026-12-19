@@ -46,6 +46,7 @@ fn solid_background(theme: &PresentationTheme) -> SlideBackground {
         gradient: None,
         image_url: None,
         image_fit: None,
+        inherited_elements: Vec::new(),
     }
 }
 

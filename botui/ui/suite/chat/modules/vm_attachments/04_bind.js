@@ -71,15 +71,20 @@ function vmBindAttachment(card) {
   if (!card || card.dataset.bound === "1") return;
   card.dataset.bound = "1";
   var path = card.dataset.path;
+  var image = vmInlineKind(path) === "image";
   var explicitConv = card.dataset.conversationId || "";
   var resolvedConvId = explicitConv;
   var resolve = function () {
-    return explicitConv
-      ? Promise.resolve(explicitConv)
-      : vmActiveConversationId().then(function (convId) {
-          resolvedConvId = convId || "";
-          return convId;
-        });
+    var owner = explicitConv || (image && vmConversationIdForElement(card));
+    if (owner) {
+      resolvedConvId = owner;
+      return Promise.resolve(owner);
+    }
+    var conversation = image ? vmCurrentConversationId() : vmActiveConversationId();
+    return conversation.then(function (convId) {
+      resolvedConvId = convId || "";
+      return convId;
+    });
   };
   var nameLink = card.querySelector(".gb-attachment-name");
   var fileName = String(path || "").split("/").pop() || "file";
