@@ -9,10 +9,10 @@ GOAL: Process all github issues off-line first codeing, let github ci do the wor
 |------|-----------|
 | **Language** | 🌐 ALWAYS respond in English regardless of the user's language — answer directly and concisely |
 | **Design System** | 🎨 `DESIGN-SYSTEM.md` at the repo root is the **mandatory standard for every UI in General Bots** (suite, cloud, login, assistant, splash, desktop). Use the `--id-*` identity tokens, local fonts and the accent-only theming contract. The default theme equals the design system exactly; other themes may vary **only the accent color**. Never introduce ad-hoc colors, fonts, radii or shadows. |
-| **Temp files** | Stop saving `.png`/files on repo root — use `/tmp/`. NEVER create new files on root — **exception:** `DESIGN-SYSTEM.md`, the mandatory UI standard, is committed at the root by explicit decision |
-| **Backups** | NEVER create `.bak`/`.old`/backup dirs in the repo — use `/tmp/` only; never commit them |
+| **Temp files** | Stop saving `.png`/files on repo root — use `~/.cache/vibe/tmp/` (or `~/.cache/vibe/opencode/` for logs/screenshots; create dirs if missing). NEVER create new files on root — **exception:** `DESIGN-SYSTEM.md`, the mandatory UI standard, is committed at the root by explicit decision |
+| **Backups** | NEVER create `.bak`/`.old`/backup dirs in the repo — use `~/.cache/vibe/tmp/` only; never commit them |
 | **Boteval cost** | ✅ Boteval runs on **CI only** (`ci.yml` → `evaluate` / `boteval-run`). ❌ NEVER run `boteval` / `boteval-run` locally or in dev — every task spends paid model calls. Results live in the CI run report only — do not re-run locally for verification, and do not store e2e run history in the repo. |
-| **Secrets** | ❌ NEVER include sensitive data (IPs, tokens, passwords, keys) in AGENTS.md or any documentation. Never hardcode credentials in source — use `generate_random_string()` or env vars. Secret files go in `/tmp/` only |
+| **Secrets** | ❌ NEVER include sensitive data (IPs, tokens, passwords, keys) in AGENTS.md or any documentation. Never hardcode credentials in source — use `generate_random_string()` or env vars. Secret files go in `~/.cache/vibe/tmp/` only |
 | **Bot restarts** | ❌ NEVER restart botserver for `config.csv` changes — DriveMonitor auto-reloads on ETag change (~10s) |
 | **Branching** | ❌ NEVER change git branches without explicit user approval |
 | **Todos** | 📋 Update the todo list REGULARLY — after every completed step, when starting a new phase, and whenever priorities change. Long stretches without todo updates are forbidden |
@@ -41,7 +41,7 @@ source /workspace/work/local-auth/webenv
 bash /workspace/work/local-auth/boot
 ```
 
-The helper uses `/tmp/gb-uat-local/web-stack`, Zitadel on `8300`, and the suite/login
+The helper uses `~/.cache/vibe/gb-uat-local/web-stack`, Zitadel on `8300`, and the suite/login
 hosts on `3000`/`5000`. If Zitadel was restarted independently, resume it first with
 `bash /workspace/work/local-auth/resume-directory`, then restart botserver from the
 same sourced environment. Check that only one process owns the API port before
@@ -50,7 +50,7 @@ starting another instance.
 For authenticated local browser UAT, create the two disposable test accounts with
 `/workspace/work/local-auth/accounts.py rodriguez create` and
 `accounts.py eric create`, then run each command with `check`. Generated passwords
-are stored only under `/tmp/gb-uat-local/*.local`; never copy them to the repository
+are stored only under `~/.cache/vibe/gb-uat-local/*.local`; never copy them to the repository
 or an issue. If the helper reports `AUTH-7fs1e`, the local Zitadel bootstrap PAT is
 stale and the directory stack must be resumed or reprovisioned before testing.
 
@@ -69,7 +69,7 @@ to that directory. Never put installer artifacts, credentials or generated
 backups in the repository.
 
 If a retry has already created a partial local database, stop PostgreSQL
-through the helper, move its data directory to `/tmp` with a timestamp (do not
+through the helper, move its data directory to `~/.cache/vibe/tmp/` with a timestamp (do not
 delete it), initialize a fresh database through the helper, and rerun
 provisioning. Confirm Vault with its bundled CLI (`status -format=json`) and
 require both `initialized: true` and `sealed: false` before UAT.
@@ -89,13 +89,13 @@ while migrations are failing.
 ### Mandatory Browser Testing
 - 🚨 **ALL bot tests MUST be done via Chrome or Firefox, driven by Python over the CDP/DevTools port.** ❌ **Playwright/Puppeteer/Selenium FORBIDDEN** (no dependency, import, script or CI install). ❌ FORBIDDEN to use direct WebSocket scripts — only the browser reflects the real state of chat, suggestions, buttons, network errors.
 - 🚨 EVERY web-facing task (login, dashboard, settings, etc.) MUST be browser-tested before marking complete. **At most 4 tabs open at once (4–6 windows max), one per active issue; recycle a finished issue's tab immediately; NEVER close the browser itself.**
-- 🔧 No browser on PATH? Use the provisioned Chrome for Testing headless shell: `~/.cache/vibe/chrome/chrome-headless-shell-linux64/chrome-headless-shell --no-sandbox --remote-debugging-port=9222 --user-data-dir=/tmp/<name>-profile about:blank`. Probe with `http://127.0.0.1:9222/json/version`, drive with a raw WebSocket (Python stdlib or `websocket-client`); see `/tmp/cdp_raw_test.py` for a working 100-line client.
+- 🔧 No browser on PATH? Use the provisioned Chrome for Testing headless shell: `~/.cache/vibe/chrome/chrome-headless-shell-linux64/chrome-headless-shell --no-sandbox --remote-debugging-port=9222 --user-data-dir=~/.cache/vibe/tmp/<name>-profile about:blank`. Probe with `http://127.0.0.1:9222/json/version`, drive with a raw WebSocket (Python stdlib or `websocket-client`); see `~/.cache/vibe/tmp/cdp_raw_test.py` for a working 100-line client.
 - Tool trouble? Go to the official website for proper install/instructions.
 
 ### Secrets & IPs
-- ❌ NEVER create files with secrets in the repository root. Secret files go in `/tmp/` only (cleared on reboot, not git-tracked, standard Unix practice, prevents accidental commits):
-  - ✅ `/tmp/vault-token-gb` — Vault root token
-  - ✅ `/tmp/vault-unseal-key-gb` — Vault unseal key
+- ❌ NEVER create files with secrets in the repository root. Secret files go in `~/.cache/vibe/tmp/` only (persists across reboot, not git-tracked, prevents accidental commits):
+  - ✅ `~/.cache/vibe/tmp/vault-token-gb` — Vault root token
+  - ✅ `~/.cache/vibe/tmp/vault-unseal-key-gb` — Vault unseal key
   - ❌ `vault-unseal-keys` — FORBIDDEN (tracked by git)
   - ❌ `start-and-unseal.sh` — FORBIDDEN (contains secrets)
 - ❌ NEVER write internal IPs to logs or output. Mask IPs when debugging (e.g. "10.x.x.x" not "10.0.0.1"). Use hostnames instead of IPs in configs and documentation.
@@ -117,7 +117,7 @@ while migrations are failing.
 
 ```
 1. Pick the next OPEN issue(s)                          → gh issue list --state open
-2. Start any build in the background (never block)       → nohup cargo build -p botserver > /tmp/opencode/build.log 2>&1 &
+2. Start any build in the background (never block)       → nohup cargo build -p botserver > ~/.cache/vibe/opencode/build.log 2>&1 &
 3. Fan out up to 8 agents, ONE ISSUE EACH                → subagent(background=true)
 4. While they run: continue with non-overlapping work    → never poll, never sleep
 5. Agent result arrives → driver checks the evidence
@@ -145,7 +145,7 @@ while migrations are failing.
 | **Server** | ❌ Agents never restart, rebuild or kill `botserver` — only the driver does, after a build completes |
 | **Browser** | Chrome or Firefox driven by Python over CDP. At most **4 tabs** open at once (4–6 windows max), one per active issue; recycle a finished issue's tab immediately. ❌ No Playwright/Puppeteer/Selenium. Never navigate or close a tab another **active** agent owns; close the browser only on explicit request |
 | **Shared worktree** | A colleague commits to the same `dev2` worktree. ❌ Never `git add -A` or stage a whole directory; stage **explicit file paths** from the lane report only. Check `git log -3` and `git diff --cached --name-only` before each commit, `git pull --rebase --autostash` before each push, never force-push, and never touch files outside your issue (vibe, store, notepad, monitoring, clock, recycle) |
-| **Screenshots** | `/tmp/opencode/uat<issue>_<case>.png` — never in the repo |
+| **Screenshots** | `~/.cache/vibe/opencode/uat<issue>_<case>.png` — never in the repo |
 | **Closure** | Only the driver closes an issue, and only when the comment body shows per-criterion evidence (screenshot paths, command output, file:line) |
 
 ### UAT agent prompt template
@@ -155,7 +155,7 @@ Read AGENTS.md. You own issue #<N> "<title>". Run its UAT in the live app:
 - Firefox CDP http://127.0.0.1:9224 (Python, no Playwright); open your OWN new tab at http://localhost:3000/default
   (authenticated). Keep at most 4 tabs; NEVER close or navigate other tabs.
 - One message at a time: send, wait, read the reply, decide the next message.
-- Screenshots → /tmp/opencode/uat<N>_case<k>.png
+- Screenshots → ~/.cache/vibe/opencode/uat<N>_case<k>.png
 - Never restart/rebuild botserver, never run cargo, never commit or push.
 - Finish with ONE issue comment: per-criterion table (criterion | observed | PASS/FAIL),
   screenshot paths, broken behaviour. Close ONLY if every criterion passes with evidence.
@@ -380,28 +380,28 @@ result = DETECT "folha_salarios"   ' Analyze table for anomalies (requires table
 source <(grep -E '^VAULT_' ${WORKSPACE}/.env)   # ONLY VAULT_* variables
 export VAULT_ADDR=$VAULT_ADDR
 export VAULT_CACERT=${WORKSPACE}/botserver-stack/conf/system/certificates/ca/ca.crt
-export VAULT_TOKEN=$(cat /tmp/vault-token-gb 2>/dev/null || echo $VAULT_TOKEN)
+export VAULT_TOKEN=$(cat ~/.cache/vibe/tmp/vault-token-gb 2>/dev/null || echo $VAULT_TOKEN)
 VAULT_BIN=${WORKSPACE}/botserver-stack/bin/vault/vault
 DRIVE_ACCESSKEY=$($VAULT_BIN kv get -field=accesskey secret/gbo/drive)
 DRIVE_SECRET=$($VAULT_BIN kv get -field=secret secret/gbo/drive)
 DRIVE_PORT=$($VAULT_BIN kv get -field=port secret/gbo/drive)
-/tmp/oc alias set local http://127.0.0.1:${DRIVE_PORT} ${DRIVE_ACCESSKEY} ${DRIVE_SECRET} --api s3v4
+~/.cache/vibe/tmp/oc alias set local http://127.0.0.1:${DRIVE_PORT} ${DRIVE_ACCESSKEY} ${DRIVE_SECRET} --api s3v4
 ```
 
 ### Workflow for ANY bot file operation
-1. Get credentials from Vault (above) → 2. Configure oc → 3. Pull the file to `/tmp/` for INSPECTION.
-   - `.gbkb` / `.gbdrive` content (Drive-owned): edit locally in `/tmp/`, push back with `oc` → drive_monitor reloads.
+1. Get credentials from Vault (above) → 2. Configure oc → 3. Pull the file to `~/.cache/vibe/tmp/` for INSPECTION.
+   - `.gbkb` / `.gbdrive` content (Drive-owned): edit locally in `~/.cache/vibe/tmp/`, push back with `oc` → drive_monitor reloads.
    - `.gbdialog/` scripts and `.gbot/` prompts of a git-owned bot: make the change in the bot's ALM repo and push — NEVER write script edits back to Drive.
 
 ### Common oc operations
 ```bash
-/tmp/oc ls local/                                          # List all bots (each bucket = {bot}.gbai)
-/tmp/oc ls local/{bot}.gbai/{bot}.gbdialog/                # Inspect dialog files (read-only for git-owned bots)
-/tmp/oc cp local/{bot}.gbai/{bot}.gbdialog/start.bas /tmp/ # Read a bot's start.bas (inspection only)
-/tmp/oc ls local/{bot}.gbai/{bot}.gbkb/docs/               # List KB documents
-/tmp/oc cp /tmp/document.pdf local/{bot}.gbai/{bot}.gbkb/docs/        # Upload KB doc (Drive-owned content)
-/tmp/oc ls local/{bot}.gbai/{bot}.gbdrive/                 # Inspect user files/media (Drive-owned)
-/tmp/oc mb local/{bot}.gbai && /tmp/oc cp --recursive botserver-stack/data/system/work/{bot}.gbai/ local/{bot}.gbai/  # Upload bot
+~/.cache/vibe/tmp/oc ls local/                                          # List all bots (each bucket = {bot}.gbai)
+~/.cache/vibe/tmp/oc ls local/{bot}.gbai/{bot}.gbdialog/                # Inspect dialog files (read-only for git-owned bots)
+~/.cache/vibe/tmp/oc cp local/{bot}.gbai/{bot}.gbdialog/start.bas ~/.cache/vibe/tmp/ # Read a bot's start.bas (inspection only)
+~/.cache/vibe/tmp/oc ls local/{bot}.gbai/{bot}.gbkb/docs/               # List KB documents
+~/.cache/vibe/tmp/oc cp ~/.cache/vibe/tmp/document.pdf local/{bot}.gbai/{bot}.gbkb/docs/        # Upload KB doc (Drive-owned content)
+~/.cache/vibe/tmp/oc ls local/{bot}.gbai/{bot}.gbdrive/                 # Inspect user files/media (Drive-owned)
+~/.cache/vibe/tmp/oc mb local/{bot}.gbai && ~/.cache/vibe/tmp/oc cp --recursive botserver-stack/data/system/work/{bot}.gbai/ local/{bot}.gbai/  # Upload bot
 ```
 
 ### LLM Configuration — Vault (single source of truth)
@@ -441,10 +441,10 @@ vault kv put secret/gbo/llm url=<chat-completions-url> model=<model> openai_key=
 ### Start Chrome (reuse profile for persistent sessions)
 ```bash
 # If not running:
-cp -a ~/.config/google-chrome /tmp/chrome-persistent-profile   # preserves WhatsApp/cookies/logins
+cp -a ~/.config/google-chrome ~/.cache/vibe/tmp/chrome-persistent-profile   # preserves WhatsApp/cookies/logins
 export DISPLAY=:1
 google-chrome --no-sandbox --disable-gpu --remote-debugging-port=9222 \
-  --remote-allow-origins=* --user-data-dir=/tmp/chrome-persistent-profile --start-maximized &
+  --remote-allow-origins=* --user-data-dir=~/.cache/vibe/tmp/chrome-persistent-profile --start-maximized &
 ```
 Check first: `ps aux | grep "chrome.*remote-debugging-port=9222" | grep -v grep`
 
@@ -454,7 +454,7 @@ Check first: `ps aux | grep "chrome.*remote-debugging-port=9222" | grep -v grep`
 2. Navigate: `http://localhost:3000/{bot}` (bot chat) or `http://localhost:4000/cloud` (SaaS cloud).
 3. Interact: type messages, click suggestion buttons, execute tools.
 4. 🚨 **NEVER close the browser itself** — it must stay running for the session. Individual tabs belonging to finished issues may be closed/recycled; keep the active batch's tabs as trace evidence until their issue is closed.
-5. Screenshots at `/tmp/{bot}_case{N}_{desc}.png`.
+5. Screenshots at `~/.cache/vibe/tmp/{bot}_case{N}_{desc}.png`.
 
 ### Fragmented CDP Control (MANDATORY)
 ❌ NEVER generate long, all-in-one automation scripts that batch navigation + login + clicks + assertions in a single run. They hide progress, fail opaquely mid-way, and orphan state (e.g. a crashed step closed a tab and every later step died silently).
@@ -466,12 +466,12 @@ Check first: `ps aux | grep "chrome.*remote-debugging-port=9222" | grep -v grep`
 
 ```python
 # ❌ WRONG — 200-line script: goto → login → SSO → click folder → assert → screenshot
-# ✅ RIGHT — /tmp/step1_open.py opens the tab and prints the landing state; DONE.
-#           Then inspect output, decide next single step, write /tmp/step2_*.py
+# ✅ RIGHT — ~/.cache/vibe/tmp/step1_open.py opens the tab and prints the landing state; DONE.
+#           Then inspect output, decide next single step, write ~/.cache/vibe/tmp/step2_*.py
 ```
 
 Conventions:
-- Scripts live in `/tmp/` named `{topic}_step{N}_{action}.py` (e.g. `beiner_drive_step4_sso.py`)
+- Scripts live in `~/.cache/vibe/tmp/` named `{topic}_step{N}_{action}.py` (e.g. `beiner_drive_step4_sso.py`)
 - Re-locate tabs/pages at the START of each script (never cache page handles across steps — a previous step may have closed or crashed the tab)
 - If a step fails, diagnose from its printed state before writing the next step; never retry a batch blindly
 - Between steps, keep the todo list current (see Non-Negotiable Rules → Todos)
@@ -719,7 +719,7 @@ caught in review; if you find one, move it and re-export.
 
 - NEVER search the `/target` folder — it is binary compiled
 - ❌ NEVER build in release mode for local development / server work — use debug builds. The **only** exception is the desktop packaging pipeline (`.github/workflows/release.yml`, version tags), which builds `--release` for the installers.
-- ❌ NEVER run `cargo check` synchronously — always `nohup cargo check > /tmp/<crate>_check.log 2>&1 &`
+- ❌ NEVER run `cargo check` synchronously — always `nohup cargo check > ~/.cache/vibe/tmp/<crate>_check.log 2>&1 &`
 - ❌ NEVER compile directly for production / copy binaries manually — ALWAYS push + CI/CD
 - ❌ NEVER SSH into bot container to deploy binaries — CI workflow handles build, transfer, restart via alm-ci SSH
 - ✅ ALWAYS push code to ALM → CI builds → CI deploys to bot container via SSH from alm-ci
@@ -797,21 +797,21 @@ Do NOT wait for `cargo` to finish. As soon as the first errors appear, cancel th
 6. **NEVER STOP THE LOOP** — drive autonomously until 0 warnings/0 errors or a genuine blocker
 
 ```bash
-nohup cargo check -p botcore > /tmp/botcore_check.log 2>&1 &
-nohup cargo check -p botserver > /tmp/botserver_check.log 2>&1 &
-nohup cargo check -p botlib > /tmp/botlib_check.log 2>&1 &
+nohup cargo check -p botcore > ~/.cache/vibe/tmp/botcore_check.log 2>&1 &
+nohup cargo check -p botserver > ~/.cache/vibe/tmp/botserver_check.log 2>&1 &
+nohup cargo check -p botlib > ~/.cache/vibe/tmp/botlib_check.log 2>&1 &
 # ... keep analyzing; later:
-tail -50 /tmp/botcore_check.log
+tail -50 ~/.cache/vibe/tmp/botcore_check.log
 ps aux | grep 'cargo check' | grep -v grep
 ```
 - ❌ Never run `cargo check` synchronously · ❌ never run only one check when several crates need verification
 - ❌ never idle-wait · ❌ never stop mid-loop to ask "should I continue?"
 - ❌ never fix errors one-by-one when a Python script can batch-fix (5+ same-pattern errors)
-- ✅ logs to `/tmp/` only · ✅ check running procs before launching (`ps aux | grep cargo`)
+- ✅ logs to `~/.cache/vibe/tmp/` only · ✅ check running procs before launching (`ps aux | grep cargo`)
 - ✅ kill stale procs before re-launching (`pkill -f "cargo check -p <crate>"`) · ✅ continue analysis while running
 
 ### Python Batch-Fix Scripts (5+ errors sharing a pattern)
-Script: reads `/tmp/<crate>_check.log` → parses file:line:col → applies regex fixes per file → writes all at once → reports. Save to `/tmp/fix_*.py`, run `python3 /tmp/fix_*.py`.
+Script: reads `~/.cache/vibe/tmp/<crate>_check.log` → parses file:line:col → applies regex fixes per file → writes all at once → reports. Save to `~/.cache/vibe/tmp/fix_*.py`, run `python3 ~/.cache/vibe/tmp/fix_*.py`.
 
 **LLM-enabled scripts:** for semantic fixes use `openai` package with `DEV_LLM_URL`/`DEV_LLM_KEY` from `.env` (DEV-only keys, never committed). Script sends error + code context, LLM returns fixed code.
 
@@ -822,7 +822,7 @@ Compilation is allowed while fixing issues. Never block on a build.
 - **Always stop all services before compiling** to free RAM; restart with
   `./restart.sh` before browser testing.
 - **Default:** `cargo build`, launched in the background with output to
-  `/tmp/`; keep working on other issues while it runs and read the log later.
+  `~/.cache/vibe/tmp/`; keep working on other issues while it runs and read the log later.
   Parallelism comes from the single source of truth, `.cargo/config.toml`
   (`jobs = 3`); do not override it with `-j` or `CARGO_BUILD_JOBS` unless the
   host cannot fit it.
@@ -837,9 +837,9 @@ Compilation is allowed while fixing issues. Never block on a build.
 **When user says "test bot" — do this autonomously:**
 1. **Ask** "What bot would you like to test today?" (do NOT assume a bot name)
 2. **Get Drive credentials from Vault** (see [Drive & Vault Operations](#-drive--vault-operations--mandatory))
-3. **Run restart.sh** — `nohup ./restart.sh > /tmp/restart.log 2>&1 &`
+3. **Run restart.sh** — `nohup ./restart.sh > ~/.cache/vibe/tmp/restart.log 2>&1 &`
 4. **Wait for bootstrap** — poll `curl -s http://localhost:8080/health` until 200 (up to 5 min)
-5. **Find the bot** — `/tmp/oc ls local/` (each bucket = `{bot}.gbai`)
+5. **Find the bot** — `~/.cache/vibe/tmp/oc ls local/` (each bucket = `{bot}.gbai`)
 6. **If bot not in drive, ask user** — do NOT copy from work dir. Ask: "Where can I get a copy of the .gbai to work on?"
 7. **Verify bot loaded** — check botserver logs for `[drive_monitor]` confirming bot sync
 8. **Start Firefox with remote debugging** if not running (see [Firefox CDP Testing](#-chrome-cdp-testing-9222))
@@ -858,7 +858,7 @@ Compilation is allowed while fixing issues. Never block on a build.
     - Case 2 (Main service): message about main service, check data collection flow
     - Case 3 (Second service or pending items): second service or list pending items
 12. **Verify responses** — `page.evaluate()` to capture last `.message.bot .bot-message`
-13. **Screenshots** → `/tmp/{bot}_case{N}_{before|after}.png`
+13. **Screenshots** → `~/.cache/vibe/tmp/{bot}_case{N}_{before|after}.png`
 14. **Report** — visual evidence + summary per case: messages sent, responses, suggestions
 
 ### Interactive Chat Testing — ONE STEP AT A TIME
@@ -1134,9 +1134,9 @@ Error-handling debt (`unwrap`/`expect` in production), performance debt (excessi
 
 ```
 Continue on gb/ workspace. Follow AGENTS.md strictly:
-1. Launch background checks: nohup cargo check -p <crate> > /tmp/<crate>_check.log 2>&1 &
+1. Launch background checks: nohup cargo check -p <crate> > ~/.cache/vibe/tmp/<crate>_check.log 2>&1 &
 2. While compiling: read files, analyze code, plan fixes
-3. Poll results when convenient: tail /tmp/<crate>_check.log
+3. Poll results when convenient: tail ~/.cache/vibe/tmp/<crate>_check.log
 4. Fix ALL warnings and errors - NO #[allow()] attributes
 5. Delete unused code, don't suppress warnings
 6. Remove unused parameters, don't prefix with _
@@ -1258,7 +1258,7 @@ sshpass -p "$PASS" ssh root@<SRV1_HOST> "sudo incus exec bot -- systemctl stop b
 ### CRITICAL SAFETY RULES
 1. **NEVER modify iptables rules without explicit confirmation** — always confirm exact rules, source IPs, ports, destinations before applying
 2. **NEVER touch the PROD project without asking first** — no changes to production services/configs/containers without user approval
-3. **ALWAYS backup files to `/tmp` before editing** — `cp /path/to/file /tmp/$(basename /path/to/file).bak-$(date +%Y%m%d%H%M%S)`
+3. **ALWAYS backup files to `~/.cache/vibe/tmp/` before editing** — `cp /path/to/file ~/.cache/vibe/tmp/$(basename /path/to/file).bak-$(date +%Y%m%d%H%M%S)`
 
 ### Infrastructure Overview
 Ubuntu LTS host · **Incus** containers (never LXC/LXD directly) · Base `/opt/gbo/` · Data `/opt/gbo/data` · Bin `/opt/gbo/bin` · Conf `/opt/gbo/conf` · Logs `/opt/gbo/logs`
@@ -1316,7 +1316,7 @@ nc -zv <container-ip> <port>                      # port connectivity
 | Service | Config | Key facts |
 |---------|--------|-----------|
 | **DNS (CoreDNS)** | `/opt/gbo/conf/Corefile` | Zones `/opt/gbo/data/<domain>.zone`; test `dig @<dns-container-ip> <domain>` |
-| **Database (PostgreSQL)** | `/opt/gbo/data` | Backup `pg_dump -U postgres -F c -f /tmp/backup.dump <dbname>`; Restore `pg_restore -U postgres -d <dbname> /tmp/backup.dump` |
+| **Database (PostgreSQL)** | `/opt/gbo/data` | Backup `pg_dump -U postgres -F c -f ~/.cache/vibe/tmp/backup.dump <dbname>`; Restore `pg_restore -U postgres -d <dbname> ~/.cache/vibe/tmp/backup.dump` |
 | **Email (Stalwart)** | `/opt/gbo/conf/config.toml` | DKIM: TXT records `selector._domainkey.<domain>` |
 | **Proxy (Caddy)** | `/opt/gbo/conf/config` | Backup before edit; `caddy validate --config`; `caddy reload --config` |
 | **Storage (OtterIO/Drive)** | `/opt/gbo/data` | Console behind proxy; internal API `http://127.0.0.1:9100` (dev stack); buckets `{botname}.gbai`; creds in Vault `secret/gbo/drive` |
@@ -1329,29 +1329,29 @@ sudo incus exec email -- cat /opt/gbo/logs/stderr.log                           
 # restore from snapshot if config corrupted:
 sudo incus snapshot list email && sudo incus copy email/<snapshot> email-temp
 sudo incus start email-temp
-sudo incus file pull email-temp/opt/gbo/conf/config.toml /tmp/config.toml
-sudo incus file push /tmp/config.toml email/opt/gbo/conf/config.toml
+sudo incus file pull email-temp/opt/gbo/conf/config.toml ~/.cache/vibe/tmp/config.toml
+sudo incus file push ~/.cache/vibe/tmp/config.toml email/opt/gbo/conf/config.toml
 ```
 
 **Drive credentials from Vault (prod variant):**
 ```bash
 export VAULT_ADDR=https://localhost:8200
 export VAULT_CACERT=${WORKSPACE}/botserver-stack/conf/system/certificates/ca/ca.crt
-export VAULT_TOKEN=$(cat /tmp/vault-token-gb 2>/dev/null || grep VAULT_TOKEN ${WORKSPACE}/.env | cut -d= -f2)
+export VAULT_TOKEN=$(cat ~/.cache/vibe/tmp/vault-token-gb 2>/dev/null || grep VAULT_TOKEN ${WORKSPACE}/.env | cut -d= -f2)
 VAULT_BIN=${WORKSPACE}/botserver-stack/bin/vault/vault
 DRIVE_ACCESSKEY=$($VAULT_BIN kv get -field=accesskey secret/gbo/drive)
 DRIVE_SECRET=$($VAULT_BIN kv get -field=secret secret/gbo/drive)
 DRIVE_PORT=$($VAULT_BIN kv get -field=port secret/gbo/drive)
 ```
 
-**oc usage (install to /tmp, never repo root):**
+**oc usage (install to `~/.cache/vibe/tmp/`, never repo root):**
 ```bash
-curl -sL https://github.com/soulteary/oc/releases/download/RELEASE.2026-11-25T20-30-01Z/oc-RELEASE.2026-11-25T20-30-01Z-linux-amd64.tar.gz -o /tmp/oc.tar.gz && tar -xzf /tmp/oc.tar.gz -C /tmp oc && chmod +x /tmp/oc
-/tmp/oc alias set local http://127.0.0.1:${DRIVE_PORT} ${DRIVE_ACCESSKEY} ${DRIVE_SECRET} --api s3v4
-/tmp/oc ls local/                                     # list bot buckets
-/tmp/oc ls local/{botname}.gbai/{botname}.gbkb/docs/  # list KB files
-/tmp/oc cp /path/to/file.xlsx local/{botname}.gbai/{botname}.gbkb/docs/   # upload KB
-/tmp/oc mb local/testbot.gbai && /tmp/oc cp start.bas local/testbot.gbai/testbot.gbdialog/start.bas  # new bot
+curl -sL https://github.com/soulteary/oc/releases/download/RELEASE.2026-11-25T20-30-01Z/oc-RELEASE.2026-11-25T20-30-01Z-linux-amd64.tar.gz -o ~/.cache/vibe/tmp/oc.tar.gz && tar -xzf ~/.cache/vibe/tmp/oc.tar.gz -C ~/.cache/vibe/tmp oc && chmod +x ~/.cache/vibe/tmp/oc
+~/.cache/vibe/tmp/oc alias set local http://127.0.0.1:${DRIVE_PORT} ${DRIVE_ACCESSKEY} ${DRIVE_SECRET} --api s3v4
+~/.cache/vibe/tmp/oc ls local/                                     # list bot buckets
+~/.cache/vibe/tmp/oc ls local/{botname}.gbai/{botname}.gbkb/docs/  # list KB files
+~/.cache/vibe/tmp/oc cp /path/to/file.xlsx local/{botname}.gbai/{botname}.gbkb/docs/   # upload KB
+~/.cache/vibe/tmp/oc mb local/testbot.gbai && ~/.cache/vibe/tmp/oc cp start.bas local/testbot.gbai/testbot.gbdialog/start.bas  # new bot
 ```
 
 **Vault secret paths:** `secret/gbo/drive` (accesskey, secret, host, port) · `secret/gbo/tables` · `secret/gbo/cache` · `secret/gbo/directory` · `secret/gbo/llm` · `secret/gbo/vectordb` · `secret/gbo/alm` · `secret/gbo/email` · `secret/gbo/meet` · `secret/gbo/encryption`
@@ -1620,7 +1620,7 @@ When a turn runs as a guest, every per-user lookup does too: subscription accoun
 
 **Subscription agents (`sub:<provider>[/<model>]`).**
 - Accounts live in `user_llm_accounts` (status `linked`, per-user `metadata.enabled_models`).
-- The CLI's real sign-in lives in the user's Incus container (`/home/claude/.claude/.credentials.json` for Claude Code; `/tmp/gb-<agent>-login.status` is cleared on container restart).
+- The CLI's real sign-in lives in the user's Incus container (`/home/claude/.claude/.credentials.json` for Claude Code; `~/.cache/vibe/tmp/gb-<agent>-login.status` is cleared on container restart).
 - Disconnecting Claude Code deletes `/home/claude/.claude` entirely.
 - A turn re-checks the VM (`relink_from_vm`, 5 s budget) before it refuses.
 - Incus calls have deadlines (`botagent/src/vm/incus_run.rs`). A stuck call is killed with its process tree.
@@ -1639,7 +1639,7 @@ When a turn runs as a guest, every per-user lookup does too: subscription accoun
 - One gate: `pipeline/vm_consent/` (`ask(identity, VmAction) -> VmDecision`, `report(...)`). VM exec functions require the ticket only the gate issues (`agent_vm_hook/ticketed.rs`). Grants live in `app_permissions` as `vm:<agent>:<thread>` with a conversation scope; "Permitir tudo" is VM-only and never covers protected paths (agent credentials).
 - Card in the waiting answer (`08_consent.js`, `08b_consent_vm.js`, bar `08c_consent_vm_bar.js`, send-confirm `08d_consent_vm_wait.js`), steps in `12d_block_vm.js`. Only the owner may resolve a card (`botconsent/src/enforce/resolve.rs`); a card lives as long as its turn; a new message while a card waits replaces the turn (`runs/bus/admit.rs`). Texts for the model go through `native_tools::tell_model` / `ModelOnly`, never the visible answer.
 - CLI bridges over a two-way session in the container (`botagent/src/duplex`, `vm::exec_in_vm_duplex`; sessions are tagged and reaped on close): Codex = `codex app-server` with `approvalPolicy:"untrusted"` (`botagent/src/codex/{bridge,turn_loop,app_server}.rs`, `src/llm/subscription/codex_bridge.rs`, pinned `@openai/codex@0.171.0` + bubblewrap, web search disabled); Claude Code = stream-json with `--permission-prompt-tool stdio`, restricted tools + settings so every tool asks (`botagent/src/claude/bridge/`, `src/llm/subscription/claude_bridge.rs`, pinned 2.1.330). Both run a self-check that the CLI really asks; otherwise turns refuse with `agent_unsafe_version`. Antigravity has no bridge yet.
-- WSL stops the distro ~15 s after the last client, wiping `/tmp` and `/run` in every container: nothing a bridge needs may live in tmpfs.
+- WSL stops the distro ~15 s after the last client, wiping tmpfs paths like `/tmp` and `/run` in every container. Keep persistent state under `~/.cache/vibe/` instead of tmpfs.
 - Rig: `GB_RIG_FAKE_VM=1` (rig server only) fakes VM execution behind the ticket check.
 
 **Accounts and passwords (desktop).** The wizard's administrator record (`admin-credentials.json` in the stack) is checked first and the directory admin is synced to it; the desktop edition writes no plain-text `~/.gb-setup-credentials`. `POST /api/auth/password` changes it (Settings › Conta). "Esqueci minha senha" works only inside the desktop app: a 127.0.0.1-only listener with a secret file in `<stack>\conf\directory\local-recovery.json` and the Tauri command `local_password_reset`. Never log any part of a token or a query string.
