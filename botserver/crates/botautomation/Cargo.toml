@@ -8,6 +8,8 @@ repository = "https://github.com/generalbots/generalbots"
 description = "NL scheduled adaptive agents, planner-executor-verifier engine and progress dashboard API (#1170, #1171)."
 
 [dependencies]
+botcontracts = { workspace = true }
+botscale-pg = { workspace = true }
 botschema = { workspace = true, features = ["agents"] }
 botlib = { workspace = true, features = ["database"] }
 async-stream = { workspace = true }

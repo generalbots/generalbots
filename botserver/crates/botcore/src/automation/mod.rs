@@ -176,6 +176,63 @@ impl AutomationService {
                                         continue;
                                     }
                                 }
+                                // Distributed scheduler coordination (#4562): one replica
+                                // owns each due occurrence through a fenced durable job.
+                                let due_ms = now.timestamp_millis();
+                                let bucket_ms = due_ms.div_euclid(60_000) * 60_000;
+                                let occurrence_key = format!(
+                                    "legacy-automation:{}:{}",
+                                    automation.id, bucket_ms
+                                );
+                                let job = botcontracts::jobs::JobRecord::queued(
+                                    format!("legacy-automation-job-{}", Uuid::new_v4()),
+                                    automation.branch_id.to_string(),
+                                    "scheduler",
+                                    occurrence_key.clone(),
+                                    occurrence_key.clone(),
+                                );
+                                let store = botscale_pg::scheduler::PgSchedulerStore::new(
+                                    self.state.conn.clone(),
+                                );
+                                let payload = serde_json::json!({
+                                    "kind": "legacy_automation",
+                                    "automation_id": automation.id.to_string(),
+                                    "bot_id": automation.bot_id.to_string(),
+                                    "branch_id": automation.branch_id.to_string(),
+                                    "due_at_ms": due_ms,
+                                });
+                                if let Err(e) = store.enqueue(&job, payload) {
+                                    log::error!(
+                                        "Error enqueueing automation {} occurrence: {}",
+                                        automation.id,
+                                        e
+                                    );
+                                    continue;
+                                }
+                                let owner = format!(
+                                    "local-{}-{}",
+                                    std::process::id(),
+                                    automation.id
+                                );
+                                let claimed = match store.claim_occurrence(
+                                    &occurrence_key,
+                                    &owner,
+                                    "scheduler",
+                                    due_ms,
+                                    30_000,
+                                ) {
+                                    Ok(Some(claimed)) => claimed,
+                                    Ok(None) => continue,
+                                    Err(e) => {
+                                        log::error!(
+                                            "Error claiming automation {} occurrence: {}",
+                                            automation.id,
+                                            e
+                                        );
+                                        continue;
+                                    }
+                                };
+                                let generation = claimed.job.generation;
                                 if let Err(e) = self.execute_automation(&automation).await {
                                     log::error!(
                                         "Error executing automation {}: {}",
@@ -184,6 +241,14 @@ impl AutomationService {
                                     );
                                     // Fail closed: an automation that could not be
                                     // scoped to a tenant must not be marked as run.
+                                    let _ = store.fail(
+                                        &claimed.job.job_id,
+                                        &owner,
+                                        generation,
+                                        true,
+                                        now.timestamp_millis(),
+                                        5_000,
+                                    );
                                     continue;
                                 }
                                 if let Err(e) =
@@ -196,6 +261,12 @@ impl AutomationService {
                                         automation.id, e
                                     );
                                 }
+                                let _ = store.complete(
+                                    &claimed.job.job_id,
+                                    &owner,
+                                    generation,
+                                    Some(format!("automation:{}", automation.id)),
+                                );
                             }
                         }
                     }
