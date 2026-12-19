@@ -176,6 +176,12 @@ panic = "warn"
 [workspace.dependencies]
 # ─── INTERNAL CRATES ───
 botautotask = { path = "botserver/crates/botautotask" }
+botcontracts = { path = "botserver/crates/botcontracts" }
+botcontracts-auth = { path = "botserver/crates/botcontracts-auth" }
+botcontracts-storage = { path = "botserver/crates/botcontracts-storage" }
+botcontracts-events = { path = "botserver/crates/botcontracts-events" }
+botcontracts-ai = { path = "botserver/crates/botcontracts-ai" }
+botscale = { path = "botserver/crates/botscale" }
 botlib = { path = "botlib" }
 botlog = { path = "botserver/crates/botlog" }
 http = "1.0"
@@ -541,7 +547,9 @@ opt-level = 3
 
 [profile.dev]
 debug = false
-incremental = false
+# #4573: warm targeted checks rebuild faster with incremental compilation on.
+# Release/ci/fast keep their intentional non-incremental optimized profiles.
+incremental = true
 codegen-units = 128
 opt-level = 0
 

@@ -1,0 +1,18 @@
+[package]
+name = "botinference"
+version.workspace = true
+edition = "2021"
+license = "MIT"
+authors = ["General Bots"]
+description = "General Bots inference worker executable"
+
+[[bin]]
+name = "botinference"
+path = "src/main.rs"
+
+[dependencies]
+botcontracts = { workspace = true }
+botscale = { workspace = true }
+
+[lints]
+workspace = true

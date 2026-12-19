@@ -1,0 +1,15 @@
+[package]
+name = "botscale"
+version.workspace = true
+edition = "2021"
+license = "MIT"
+authors = ["General Bots"]
+description = "Local and distributed coordination adapters for General Bots scale roles"
+
+[dependencies]
+botcontracts = { workspace = true }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+
+[lints]
+workspace = true

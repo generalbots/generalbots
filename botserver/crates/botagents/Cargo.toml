@@ -1,0 +1,18 @@
+[package]
+name = "botagents"
+version.workspace = true
+edition = "2021"
+license = "MIT"
+authors = ["General Bots"]
+description = "General Bots agents/automation worker executable"
+
+[[bin]]
+name = "botagents"
+path = "src/main.rs"
+
+[dependencies]
+botcontracts = { workspace = true }
+botscale = { workspace = true }
+
+[lints]
+workspace = true

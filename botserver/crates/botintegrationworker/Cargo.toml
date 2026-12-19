@@ -1,0 +1,18 @@
+[package]
+name = "botintegrationworker"
+version.workspace = true
+edition = "2021"
+license = "MIT"
+authors = ["General Bots"]
+description = "General Bots integrations worker executable"
+
+[[bin]]
+name = "botintegrationworker"
+path = "src/main.rs"
+
+[dependencies]
+botcontracts = { workspace = true }
+botscale = { workspace = true }
+
+[lints]
+workspace = true

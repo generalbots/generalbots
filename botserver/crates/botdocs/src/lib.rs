@@ -7,6 +7,7 @@ mod approval_tests;
 pub mod auth;
 pub mod collab_state;
 pub mod collaboration;
+pub mod contract;
 pub mod doc_format_gate;
 pub mod docx_fidelity;
 pub mod docx_patch;

@@ -1,0 +1,18 @@
+[package]
+name = "botoffice"
+version.workspace = true
+edition = "2021"
+license = "MIT"
+authors = ["General Bots"]
+description = "General Bots Office worker executable"
+
+[[bin]]
+name = "botoffice"
+path = "src/main.rs"
+
+[dependencies]
+botcontracts = { workspace = true }
+botscale = { workspace = true }
+
+[lints]
+workspace = true

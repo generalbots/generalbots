@@ -1,0 +1,18 @@
+[package]
+name = "botrealtime-role"
+version.workspace = true
+edition = "2021"
+license = "MIT"
+authors = ["General Bots"]
+description = "General Bots realtime role executable"
+
+[[bin]]
+name = "botrealtime"
+path = "src/main.rs"
+
+[dependencies]
+botcontracts = { workspace = true }
+botscale = { workspace = true }
+
+[lints]
+workspace = true

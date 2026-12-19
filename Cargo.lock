@@ -1139,6 +1139,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "botagents"
+version = "7.1.3"
+dependencies = [
+ "botcontracts",
+ "botscale",
+]
+
+[[package]]
 name = "botanalytics"
 version = "7.1.3"
 dependencies = [
@@ -1864,6 +1872,49 @@ dependencies = [
 ]
 
 [[package]]
+name = "botcontracts"
+version = "7.1.3"
+dependencies = [
+ "botcontracts-ai",
+ "botcontracts-auth",
+ "botcontracts-events",
+ "botcontracts-storage",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "botcontracts-ai"
+version = "7.1.3"
+dependencies = [
+ "serde",
+]
+
+[[package]]
+name = "botcontracts-auth"
+version = "7.1.3"
+dependencies = [
+ "serde",
+]
+
+[[package]]
+name = "botcontracts-events"
+version = "7.1.3"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "botcontracts-storage"
+version = "7.1.3"
+dependencies = [
+ "botcontracts-events",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "botcore"
 version = "7.1.3"
 dependencies = [
@@ -2190,6 +2241,7 @@ version = "7.1.3"
 dependencies = [
  "axum 0.7.9",
  "base64 0.23.1",
+ "botcontracts-storage",
  "botcore",
  "botdrive",
  "botlib",
@@ -2402,6 +2454,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "botgateway"
+version = "7.1.3"
+dependencies = [
+ "botcontracts",
+ "botscale",
+]
+
+[[package]]
 name = "botgit"
 version = "7.1.3"
 dependencies = [
@@ -2467,6 +2527,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "botinference"
+version = "7.1.3"
+dependencies = [
+ "botcontracts",
+ "botscale",
+]
+
+[[package]]
 name = "botinstagram"
 version = "7.1.3"
 dependencies = [
@@ -2520,6 +2588,14 @@ dependencies = [
  "tokio",
  "urlencoding",
  "uuid",
+]
+
+[[package]]
+name = "botintegrationworker"
+version = "7.1.3"
+dependencies = [
+ "botcontracts",
+ "botscale",
 ]
 
 [[package]]
@@ -2687,6 +2763,14 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.21",
  "uuid",
+]
+
+[[package]]
+name = "botmail"
+version = "7.1.3"
+dependencies = [
+ "botcontracts",
+ "botscale",
 ]
 
 [[package]]
@@ -2907,6 +2991,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "botoffice"
+version = "7.1.3"
+dependencies = [
+ "botcontracts",
+ "botscale",
+]
+
+[[package]]
 name = "botpaper"
 version = "7.1.3"
 dependencies = [
@@ -3089,6 +3181,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "botrealtime-role"
+version = "7.1.3"
+dependencies = [
+ "botcontracts",
+ "botscale",
+]
+
+[[package]]
 name = "botresearch"
 version = "7.1.3"
 dependencies = [
@@ -3163,6 +3263,23 @@ dependencies = [
  "serde_json",
  "tokio",
  "uuid",
+]
+
+[[package]]
+name = "botscale"
+version = "7.1.3"
+dependencies = [
+ "botcontracts",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "botscheduler"
+version = "7.1.3"
+dependencies = [
+ "botcontracts",
+ "botscale",
 ]
 
 [[package]]
@@ -3378,6 +3495,7 @@ dependencies = [
  "botcompliance",
  "botconnectors",
  "botconsent",
+ "botcontracts",
  "botcore",
  "botcorebot",
  "botcoredirectory",
@@ -3896,7 +4014,9 @@ version = "7.1.3"
 dependencies = [
  "anyhow",
  "axum 0.7.9",
+ "botcontracts",
  "botlib",
+ "botscale",
  "botsecurity-core",
  "futures-util",
  "http",
@@ -3967,6 +4087,22 @@ dependencies = [
  "tokio",
  "tokio-tungstenite",
  "uuid",
+]
+
+[[package]]
+name = "botvibe-control"
+version = "7.1.3"
+dependencies = [
+ "botcontracts",
+ "botscale",
+]
+
+[[package]]
+name = "botvibe-host"
+version = "7.1.3"
+dependencies = [
+ "botcontracts",
+ "botscale",
 ]
 
 [[package]]

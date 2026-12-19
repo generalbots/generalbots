@@ -1,0 +1,18 @@
+[package]
+name = "botcontracts"
+version.workspace = true
+edition = "2021"
+license = "MIT"
+authors = ["General Bots"]
+description = "Stable contracts shared by General Bots execution roles and applications"
+
+[dependencies]
+botcontracts-auth = { workspace = true }
+botcontracts-storage = { workspace = true }
+botcontracts-events = { workspace = true }
+botcontracts-ai = { workspace = true }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+
+[lints]
+workspace = true

@@ -319,6 +319,7 @@ allbutooxmlsdk = [
 ]
 
 [dependencies]
+botcontracts = { workspace = true }
 botlog = { workspace = true }
 botevents = { workspace = true }
 botschema = { workspace = true, features = ["workspaces"] }
