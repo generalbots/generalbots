@@ -3,7 +3,31 @@
 
 use crate::state::DbPool;
 use botcontracts::events::{EventEnvelope, EVENT_SCHEMA_VERSION};
+use botcontracts_storage::EventPublisher;
 use botscale_pg::outbox::PgOutboxLog;
+
+/// Contract adapter for Docs business writes: validates the envelope before
+/// appending it to the shared transactional outbox.
+#[derive(Clone)]
+pub struct PgOutboxPublisher {
+    pool: DbPool,
+}
+
+impl PgOutboxPublisher {
+    #[must_use]
+    pub fn new(pool: DbPool) -> Self {
+        Self { pool }
+    }
+}
+
+impl EventPublisher for PgOutboxPublisher {
+    fn publish(&self, event: &EventEnvelope) -> Result<(), String> {
+        event.validate()?;
+        PgOutboxLog::new(self.pool.clone())
+            .append(event)
+            .map(|_| ())
+    }
+}
 
 fn now_ms() -> i64 {
     std::time::SystemTime::now()
@@ -41,7 +65,7 @@ pub fn publish_document_saved(
             "tenant_id": tenant_id,
         }),
     };
-    if let Err(error) = PgOutboxLog::new(pool.clone()).append(&event) {
+    if let Err(error) = PgOutboxPublisher::new(pool.clone()).publish(&event) {
         log::warn!("Docs outbox publish failed for {doc_id}: {error}");
     }
 }

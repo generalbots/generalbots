@@ -86,7 +86,13 @@
         '<label>Replicas <input name="desired_replicas" type="number" min="0" value="1"></label> ' +
         '<label>Generation <input name="expected_generation" type="number" min="1" value="1"></label> ' +
         '<button type="submit" class="btn btn-sm">' + escapeHtml(t("scale-infra-assign", "Apply assignment")) + '</button></form>' +
-        '<p id="infra-status" aria-live="polite"></p></section>';
+        '<p id="infra-status" aria-live="polite"></p></section>' +
+        '<section><h2>' + escapeHtml(t("scale-infra-edge-title", "Caddy edge topology")) + '</h2>' +
+        '<p>' + escapeHtml(t("scale-infra-edge-help", "Render a drain-aware Caddyfile from the active role assignments. It uses round-robin upstreams without sticky sessions and probes readiness endpoints.")) + '</p>' +
+        '<form id="infra-edge-form"><label>Domain <input name="domain" value="example.com" required></label> ' +
+        '<button type="submit" class="btn btn-sm">' + escapeHtml(t("scale-infra-edge-render", "Render Caddyfile")) + '</button></form>' +
+        '<pre id="infra-edge-output" aria-live="polite"></pre>' +
+        '<p id="infra-edge-status" aria-live="polite"></p></section>';
       wire(root);
     } catch (error) {
       root.innerHTML = '<p role="alert">' + escapeHtml(t("scale-infra-error", "Could not load infrastructure status")) + ' (' + escapeHtml(error.message) + ')</p>';
@@ -132,6 +138,31 @@
         }
       });
     });
+    const edgeForm = root.querySelector("#infra-edge-form");
+    if (edgeForm) {
+      edgeForm.addEventListener("submit", async function (event) {
+        event.preventDefault();
+        const data = new FormData(edgeForm);
+        const domain = String(data.get("domain") || "").trim();
+        const output = root.querySelector("#infra-edge-output");
+        const status = root.querySelector("#infra-edge-status");
+        try {
+          const result = await fetchJson(
+            "/api/scale/edge/caddyfile?domain=" + encodeURIComponent(domain)
+          );
+          if (output) output.textContent = result.caddyfile || "";
+          if (status) {
+            status.textContent =
+              t("scale-infra-edge-ready", "Edge topology rendered") +
+              (result.failover_headroom
+                ? " — " + t("scale-infra-edge-ha", "multi-replica failover headroom available")
+                : " — " + t("scale-infra-edge-single", "single replica: add another gateway/realtime machine for failover"));
+          }
+        } catch (error) {
+          if (status) status.textContent = error.message;
+        }
+      });
+    }
     const form = root.querySelector("#infra-assign-form");
     if (form) {
       form.addEventListener("submit", async function (event) {

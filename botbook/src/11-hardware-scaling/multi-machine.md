@@ -86,3 +86,26 @@ PostgreSQL and Redis; production separates failure domains above.
 Failure rules: a stale host/executor fence rejects completion, a missing worker
 stays visible as `pending`/`unavailable`, and ambiguous non-idempotent effects
 become `outcome_unknown` until reconciled. No blind retry of submitted writes.
+
+## Host-agent channel and edge rendering
+
+`botvibe-host` prefers the authenticated outbound control-plane channel when
+`GB_CONTROL_PLANE_URL` and `GB_HOST_AUTH_TOKEN` are configured (with
+`GB_ENROLLMENT_TOKEN` for first registration). The control plane verifies the
+SHA-256 host-token hash stored in `scale_hosts`, fences every command by
+placement generation, and exposes `/api/scale/hosts/register`,
+`/heartbeat`, `/commands/claim`, `/commands/:id/complete` and
+`/commands/:id/fail`. When no control-plane URL is configured, direct
+PostgreSQL polling remains the local compatibility fallback. Host commands
+execute the real Vibe lifecycle and require `GB_VIBE_SHARED_STORAGE_POOL` for
+failover/move so the shared Incus workspace volume is attached rather than
+recreating an empty VM.
+
+Administrators can render the deployed edge Caddyfile from Cloud →
+Infrastructure or `GET /api/scale/edge/caddyfile?domain=<domain>` (admin
+session required). The generated file uses round-robin upstreams with no
+sticky sessions, probes `/ready` on UI surfaces and `/api/scale/edge/ready` on
+botserver surfaces (both answer `503` while draining), keeps `/health` as the
+public liveness probe, and splits `chat.<domain>` API/WebSocket traffic from
+the Suite UI catch-all. Set `GB_SCALE_DOMAIN` as the default domain. Validate
+with `caddy validate --config <file>` before reloading Caddy in production.

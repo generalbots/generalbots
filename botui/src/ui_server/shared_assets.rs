@@ -67,25 +67,37 @@ pub async fn serve_shared_asset(Path(path): Path<String>) -> Response {
     }
 }
 
-fn ready_payload(surface: &str) -> Value {
-    json!({
-        "status": "ok",
-        "surface": surface,
-        "version": env!("CARGO_PKG_VERSION"),
-        "draining": std::env::var("GB_DRAINING")
-            .map(|value| value == "1" || value.eq_ignore_ascii_case("true"))
-            .unwrap_or(false),
-    })
+fn ready_payload(surface: &str) -> (StatusCode, Value) {
+    let draining = std::env::var("GB_DRAINING")
+        .map(|value| value == "1" || value.eq_ignore_ascii_case("true"))
+        .unwrap_or(false);
+    let status = if draining {
+        StatusCode::SERVICE_UNAVAILABLE
+    } else {
+        StatusCode::OK
+    };
+    (
+        status,
+        json!({
+            "status": if draining { "draining" } else { "ok" },
+            "surface": surface,
+            "version": env!("CARGO_PKG_VERSION"),
+            "draining": draining,
+        }),
+    )
 }
 
-pub async fn suite_ready() -> Json<Value> {
-    Json(ready_payload("suite"))
+pub async fn suite_ready() -> (StatusCode, Json<Value>) {
+    let (status, payload) = ready_payload("suite");
+    (status, Json(payload))
 }
 
-pub async fn cloud_ready() -> Json<Value> {
-    Json(ready_payload("cloud"))
+pub async fn cloud_ready() -> (StatusCode, Json<Value>) {
+    let (status, payload) = ready_payload("cloud");
+    (status, Json(payload))
 }
 
-pub async fn login_ready() -> Json<Value> {
-    Json(ready_payload("login"))
+pub async fn login_ready() -> (StatusCode, Json<Value>) {
+    let (status, payload) = ready_payload("login");
+    (status, Json(payload))
 }

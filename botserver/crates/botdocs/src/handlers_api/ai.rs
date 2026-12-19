@@ -91,6 +91,24 @@ async fn llm_complete(system_prompt: &str, user_prompt: &str) -> Result<String, 
         llm_model
     };
 
+    let contract_request = botcontracts::ai::InferenceRequest {
+        operation_id: uuid::Uuid::new_v4().to_string(),
+        tenant_id: "docs".to_string(),
+        actor_id: "docs-ai".to_string(),
+        model_hint: model.clone(),
+        prompt_ref: "inline://docs-ai-prompt".to_string(),
+        budget: botcontracts::ai::TokenBudget {
+            max_input_tokens: 128_000,
+            max_output_tokens: 4_096,
+            deadline_ms: 60_000,
+        },
+        idempotency_key: uuid::Uuid::new_v4().to_string(),
+        correlation_id: None,
+    };
+    contract_request
+        .validate()
+        .map_err(|error| Some(format!("Docs AI contract rejected request: {error}")))?;
+
     let body = serde_json::json!({
         "model": model,
         "messages": [
