@@ -1,7 +1,7 @@
 //! Rust port of bottest/tools/perf/{check_perf_budgets.py,perf_selftest.py}
 //! and scripts/load/k6_to_snapshot.py (#2459 / #2115).
 
-#[path = "bottest_support/mod.rs"]
+#[path = "office_support/mod.rs"]
 mod support;
 
 use serde_json::{Map, Value};

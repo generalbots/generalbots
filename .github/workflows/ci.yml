@@ -776,7 +776,7 @@ jobs:
           set -euo pipefail
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin perf-tools -- check_perf_budgets --validate-config
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin perf-tools -- check_perf_budgets --self-test
-          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin bottest-interop -- --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin office-interop -- --self-test
           if [ -f bottest/tools/perf/reports/latest.json ]; then
             cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin perf-tools -- check_perf_budgets \
               --report bottest/tools/perf/reports/latest.json
@@ -1352,10 +1352,7 @@ jobs:
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-suite-infrastructure -- --check-reference-apps
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin suite-tools -- app-404-smoke --self-test
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-suite-assets -- js-size
-          mapfile -t ui_bins < <(find scripts/botcheck/src/bin -maxdepth 1 -name 'ui-tests-batch-*.rs' -printf '%f\n' | sed 's/\.rs$//' | sort)
-          ui_args=()
-          for ui_bin in "${ui_bins[@]}"; do ui_args+=(--bin "$ui_bin"); done
-          cargo test --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools "${ui_args[@]}"
+          cargo test --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --test office --test business --test apps-ui --test vibe
           # #3664 — the suite data scope inventory, resolver precedence and the
           # isolated branch/organization/personal fixture contract.
           # #3622/#3623/#3624 — credential/session/logging source guards: no JWT

@@ -29,7 +29,7 @@ const REL_POLICY: &str = "botserver/crates/botcore/src/shared/memory_admission/p
 const REL_ERROR: &str = "botserver/crates/botcore/src/shared/memory_admission/error.rs";
 const REL_GB_BUDGET: &str = "botserver/crates/botcore/src/shared/memory_admission/budget.rs";
 const REL_OFFICE_MEMORY: &str = "scripts/botcheck/src/bin/check-office-memory.rs";
-const REL_MOBILE_RUST_DIR: &str = "scripts/botcheck/src/bin/ui_tests_batch_138";
+const REL_MOBILE_RUST_DIR: &str = "scripts/botcheck/tests/regressions/apps-ui/batch_138";
 const MOBILE_RUST_MODULES: [&str; 5] = [
     "docs_runtime.rs",
     "slides_runtime.rs",
@@ -598,7 +598,7 @@ fn audit(root: &Path) -> Result<Vec<Check>, String> {
         "office_largefile_corpus",
         "check-office-memory --self-test",
         "check-office-memory --check",
-        "ui-tests-batch-*.rs",
+        "--test apps-ui",
     ];
     let missing_ci: Vec<&str> = ci_commands
         .iter()
@@ -683,8 +683,8 @@ fn audit(root: &Path) -> Result<Vec<Check>, String> {
         let path = root.join(REL_MOBILE_RUST_DIR).join(*module);
         fs::metadata(&path).map(|meta| meta.len() > 0).unwrap_or(false)
     });
-    let mobile_entry_ok = read(root, "scripts/botcheck/src/bin/ui-tests-batch-137.rs").is_ok()
-        && read(root, "scripts/botcheck/src/bin/ui-tests-batch-138.rs").is_ok();
+    let mobile_entry_ok = read(root, "scripts/botcheck/tests/regressions/apps-ui/batch_137/folder_root.rs").is_ok()
+        && read(root, "scripts/botcheck/tests/regressions/apps-ui/batch_138/folder_root.rs").is_ok();
     checks.push(Check::new(
         "ci.mobile_office_source_intact",
         mobile_modules_ok && mobile_entry_ok,

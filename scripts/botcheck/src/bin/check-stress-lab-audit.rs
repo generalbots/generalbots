@@ -38,13 +38,13 @@ const REL_RUNNER: &str = "scripts/botcheck/src/bin/officestress_tools/runner.rs"
 const REL_MEASURE: &str = "scripts/botcheck/src/bin/officestress_tools/measure.rs";
 const REL_SELFTEST: &str = "scripts/botcheck/src/bin/officestress_tools/selftest.rs";
 const REL_OFFICE_CORPUS: &str = "scripts/botcheck/src/bin/office_tools/largefile.rs";
-const REL_DOCS_RUST: &str = "scripts/botcheck/src/bin/ui-tests-batch-95.rs";
+const REL_DOCS_RUST: &str = "scripts/botcheck/tests/regressions/apps-ui/batch_95/folder_root.rs";
 const REL_DOCS_DEGRADATION: &str =
-    "scripts/botcheck/src/bin/ui_tests_batch_95/docs_large_degradation_baseline.rs";
-const REL_OFFICE_RUST: &str = "scripts/botcheck/src/bin/ui-tests-batch-113.rs";
-const REL_OFFICE_HARNESS_RUST: &str = "scripts/botcheck/src/bin/ui_tests_batch_114/office_large_sheet.rs";
-const REL_OFFICE_MATRIX_RUST: &str = "scripts/botcheck/src/bin/ui_tests_batch_114/office_large_slides.rs";
-const REL_OFFICE_GATE_RUST: &str = "scripts/botcheck/src/bin/ui-tests-batch-87.rs";
+    "scripts/botcheck/tests/regressions/apps-ui/batch_95/docs_large_degradation_baseline.rs";
+const REL_OFFICE_RUST: &str = "scripts/botcheck/tests/regressions/office/batch_113/folder_root.rs";
+const REL_OFFICE_HARNESS_RUST: &str = "scripts/botcheck/tests/regressions/office/batch_114/office_large_sheet.rs";
+const REL_OFFICE_MATRIX_RUST: &str = "scripts/botcheck/tests/regressions/office/batch_114/office_large_slides.rs";
+const REL_OFFICE_GATE_RUST: &str = "scripts/botcheck/tests/regressions/office/batch_87/folder_root.rs";
 const REL_CI: &str = ".github/workflows/ci.yml";
 
 const SOURCES: [&str; 15] = [
@@ -596,12 +596,12 @@ fn audit(root: &Path) -> Result<(Vec<Check>, Vec<String>), String> {
 
     // 4. Suite: large-document degradation cases, ported to Rust. -------------
     let port_checks = [
-        (REL_DOCS_RUST, docs_rust, "ui_tests_batch_95"),
+        (REL_DOCS_RUST, docs_rust, "#[test]"),
         (REL_DOCS_DEGRADATION, docs_deg, "#[test]"),
-        (REL_OFFICE_RUST, office_rust, "ui_tests_batch_113"),
+        (REL_OFFICE_RUST, office_rust, "#[test]"),
         (REL_OFFICE_HARNESS_RUST, office_harness, "#[test]"),
         (REL_OFFICE_MATRIX_RUST, office_matrix, "#[test]"),
-        (REL_OFFICE_GATE_RUST, office_gate, "ui_tests_batch_87"),
+        (REL_OFFICE_GATE_RUST, office_gate, "#[test]"),
     ];
     let missing_ports: Vec<&str> = port_checks
         .iter()
@@ -641,7 +641,7 @@ fn audit(root: &Path) -> Result<(Vec<Check>, Vec<String>), String> {
         .collect();
     let stress_title = ci.contains("Guard: Office large-file load-stress harness (#2531)");
     let corpus_title = ci.contains("Guard: Office large-file corpus and memory ceilings (#2530)");
-    let rust_ports_ci = ci.contains("ui-tests-batch-*.rs") && ci.contains("cargo test");
+    let rust_ports_ci = ci.contains("--test apps-ui") && ci.contains("cargo test");
     checks.push(Check {
         name: "ci.stress_guard_invoked",
         ok: missing.is_empty() && stress_title && corpus_title && rust_ports_ci,
