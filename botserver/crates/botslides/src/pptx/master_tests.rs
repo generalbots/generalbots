@@ -393,7 +393,7 @@ fn imported_master_art_is_carried_as_read_only_background_and_rendered() {
     assert_eq!(reopened.slides[0].background.inherited_elements, *inherited);
 
     let html = crate::ui_fragments::sidebars::render_presentation_view(&reopened, 0);
-    let logo = html.find("data-source-id=\"4\"").expect("master logo layer rendered");
+    let logo = html.find("data-source-id=\"2\"").expect("master logo layer rendered");
     let footer = html.find("Confidential footer").expect("master footer rendered");
     let rule = html.find("data-origin=\"layout\"").expect("layout artwork rendered");
     let editable = html.find("class=\"sl-element\"").expect("editable slide element rendered");

@@ -792,10 +792,18 @@ fn render_slide_mode(slide: &Slide, interactive: bool) -> String {
         ));
     }
     for e in &slide.elements {
+        let editable_z = e.z_index.saturating_add(
+            (slide
+                .background
+                .inherited_elements
+                .len()
+                .min(i32::MAX as usize) as i32)
+                .saturating_add(1),
+        );
         let style = format!(
             "position:absolute;left:{x}px;top:{y}px;width:{w}px;height:{h}px;transform:rotate({r}deg);transform-origin:center center;z-index:{z};",
             x = e.x, y = e.y, w = e.width, h = e.height,
-            r = e.rotation, z = e.z_index
+            r = e.rotation, z = editable_z
         );
         let fill = e
             .style
