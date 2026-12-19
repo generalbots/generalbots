@@ -14,16 +14,21 @@ pub(crate) fn lock<T>(
 }
 
 pub mod auth;
+pub mod cell;
+pub mod cell_auth;
 pub mod capacity;
 pub mod cluster;
 pub mod compat;
+pub mod connection_tier;
 pub mod delivery;
 pub mod dispatch;
 pub mod edge;
 pub mod outbox;
+pub mod partitioned_outbox;
 pub mod placement;
 pub mod runs;
 pub mod runtime;
 pub mod scheduler;
+pub mod sharded_placement;
 pub mod schema;
 pub mod surfaces;

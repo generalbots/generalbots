@@ -13,6 +13,7 @@ pub use botcontracts_storage as storage;
 
 pub mod build;
 pub mod capacity;
+pub mod cell;
 pub mod cluster;
 pub mod compat;
 pub mod dispatch;

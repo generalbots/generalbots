@@ -193,6 +193,66 @@ impl OutboxLog {
         claimed
     }
 
+    /// Claim a bounded batch while capping how many events one tenant may
+    /// take in a single batch. This prevents a noisy tenant from filling a
+    /// partition relay's whole batch while other tenants still progress.
+    pub fn claim_batch_with_tenant_limit(
+        &self,
+        owner: &str,
+        limit: usize,
+        now_ms: i64,
+        claim_ttl_ms: i64,
+        max_per_tenant: usize,
+    ) -> Vec<EventEnvelope> {
+        let per_tenant = max_per_tenant.max(1);
+        let mut state = lock(&self.state);
+        let mut claimed = Vec::new();
+        let mut candidates = Vec::new();
+        let mut tenant_counts: HashMap<String, usize> = HashMap::new();
+        {
+            for event in &state.events {
+                if candidates.len() >= limit.max(1) {
+                    break;
+                }
+                if state.published.contains(&event.event_id) {
+                    continue;
+                }
+                if state.claims.get(&event.event_id).is_some_and(|claim| {
+                    claim.expires_at_ms > now_ms || claim.owner.as_str() == owner
+                }) {
+                    continue;
+                }
+                if state
+                    .next_attempt_at
+                    .get(&event.event_id)
+                    .is_some_and(|next| *next > now_ms)
+                {
+                    continue;
+                }
+                let count = tenant_counts.get(&event.tenant_id).copied().unwrap_or(0);
+                if count >= per_tenant {
+                    continue;
+                }
+                *tenant_counts.entry(event.tenant_id.clone()).or_insert(0) += 1;
+                candidates.push(event.clone());
+            }
+        }
+        for event in candidates {
+            state.claims.insert(
+                event.event_id.clone(),
+                Claim {
+                    owner: owner.to_string(),
+                    expires_at_ms: now_ms.saturating_add(claim_ttl_ms.max(1)),
+                },
+            );
+            let mut attempts_total = lock(&self.attempts_total);
+            *attempts_total = attempts_total.saturating_add(1);
+            *state.failed_attempts.entry(event.event_id.clone()).or_insert(0) += 1;
+            claimed.push(event);
+        }
+        claimed
+    }
+
     pub fn acknowledge(&self, event_id: &str) -> bool {
         let mut state = lock(&self.state);
         state.claims.remove(event_id);
