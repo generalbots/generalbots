@@ -73,7 +73,7 @@ impl RunCoordinator {
         let existing = state
             .events
             .get(run_id)
-            .and_then(|events| events.iter().find(|event| event.event_id == event_id).cloned());
+            .and_then(|events| events.iter().find(|event| event.event_id.as_str() == event_id).cloned());
         if let Some(event) = existing {
             return Ok(event);
         }
@@ -118,7 +118,7 @@ impl RunCoordinator {
             .runs
             .get(run_id)
             .ok_or_else(|| "unknown run".to_string())?;
-        if run.tenant_id != tenant_id {
+        if run.tenant_id.as_str() != tenant_id {
             return Err("forbidden".to_string());
         }
         Ok(state

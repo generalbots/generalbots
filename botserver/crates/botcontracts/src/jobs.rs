@@ -39,7 +39,7 @@ impl Lease {
     }
 
     pub fn renew(&mut self, owner: &str, generation: u64, new_expiry_ms: i64) -> Result<(), String> {
-        if self.owner != owner || self.generation != generation {
+        if self.owner.as_str() != owner || self.generation != generation {
             return Err("stale lease owner or generation".to_string());
         }
         if new_expiry_ms <= self.expires_at_ms {
@@ -96,7 +96,7 @@ impl JobRecord {
     pub fn fence_matches(&self, owner: &str, generation: u64) -> bool {
         self.lease
             .as_ref()
-            .is_some_and(|lease| lease.owner == owner && lease.generation == generation)
+            .is_some_and(|lease| lease.owner.as_str() == owner && lease.generation == generation)
     }
 
     /// Completion/cancellation must be fenced: a former owner cannot finish or

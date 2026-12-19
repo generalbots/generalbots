@@ -135,7 +135,7 @@ impl ConnectionRegistry {
             .connections
             .iter()
             .filter(|(_, connection)| {
-                connection.lease.thread_id == thread_id
+                connection.lease.thread_id.as_str() == thread_id
                     && connection.lease.expires_at_ms > now_ms
                     && !connection.lease.requires_resync
             })

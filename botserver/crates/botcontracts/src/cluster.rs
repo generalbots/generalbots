@@ -32,7 +32,7 @@ impl ClusterActor {
 
     #[must_use]
     pub fn can_view_machine(&self, machine_org: &str) -> bool {
-        self.kind == ActorKind::PlatformOperator || self.tenant_id == machine_org
+        self.kind == ActorKind::PlatformOperator || self.tenant_id.as_str() == machine_org
     }
 }
 
@@ -90,7 +90,7 @@ impl MachineRecord {
         if !self.heartbeat_fresh(now_ms, ttl_ms) {
             return MachineState::Stale;
         }
-        if self.software_version != required_version {
+        if self.software_version.as_str() != required_version {
             return MachineState::Unavailable;
         }
         if self.drain {
@@ -106,7 +106,7 @@ impl MachineRecord {
             && self
                 .capabilities
                 .iter()
-                .any(|capability| capability == required_capability)
+                .any(|capability| capability.as_str() == required_capability)
     }
 }
 

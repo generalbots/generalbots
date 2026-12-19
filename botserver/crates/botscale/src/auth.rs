@@ -91,7 +91,7 @@ impl SharedAuthCoordinator {
         let Some(session) = state.sessions.get(session_id) else {
             return Err("unknown session".to_string());
         };
-        if session.tenant_id != tenant_id {
+        if session.tenant_id.as_str() != tenant_id {
             return Err("session tenant mismatch".to_string());
         }
         if session.is_expired(now_ms) {
@@ -120,7 +120,7 @@ impl SharedAuthCoordinator {
             },
         );
         state.sessions.remove(session_id);
-        state.csrf.retain(|_, record| record.session_id != session_id);
+        state.csrf.retain(|_, record| record.session_id.as_str() != session_id);
     }
 
     pub fn issue_csrf(

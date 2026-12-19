@@ -49,7 +49,7 @@ impl ClusterManager {
         if !actor.can_manage_infrastructure() {
             return Err("forbidden: infrastructure management requires operator role".to_string());
         }
-        if actor.tenant_id != organization_id && actor.kind != botcontracts::cluster::ActorKind::PlatformOperator {
+        if actor.tenant_id.as_str() != organization_id && actor.kind != botcontracts::cluster::ActorKind::PlatformOperator {
             return Err("forbidden: cross-tenant enrollment token".to_string());
         }
         if token_id.trim().is_empty() {
@@ -93,7 +93,7 @@ impl ClusterManager {
         if !token.usable(now_ms) {
             return Err("enrollment token expired, revoked or already used".to_string());
         }
-        if token.organization_id != organization_id {
+        if token.organization_id.as_str() != organization_id {
             return Err("enrollment token belongs to another organization".to_string());
         }
         token.used_at_ms = Some(now_ms);

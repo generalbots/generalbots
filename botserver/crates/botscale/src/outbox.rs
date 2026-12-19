@@ -163,7 +163,7 @@ impl OutboxLog {
                     continue;
                 }
                 if let Some(claim) = state.claims.get(&event.event_id) {
-                    if claim.expires_at_ms > now_ms || claim.owner == owner {
+                    if claim.expires_at_ms > now_ms || claim.owner.as_str() == owner {
                         continue;
                     }
                 }

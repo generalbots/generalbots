@@ -90,9 +90,9 @@ impl VmPlacement {
     /// generation and its lease has not expired.
     #[must_use]
     pub fn accepts_command(&self, host_id: &str, generation: u64, now_ms: i64) -> bool {
-        self.host_id == host_id
+        self.host_id.as_str() == host_id
             && self.placement_generation == generation
-            && self.lease_owner == host_id
+            && self.lease_owner.as_str() == host_id
             && now_ms < self.lease_expiration_ms
     }
 
@@ -198,7 +198,7 @@ pub fn choose_host(
     if let Some(preferred) = preferred_host {
         if let Some(host) = hosts
             .iter()
-            .find(|host| host.host_id == preferred && host.eligible(required_labels, now_ms, heartbeat_ttl_ms))
+            .find(|host| host.host_id.as_str() == preferred && host.eligible(required_labels, now_ms, heartbeat_ttl_ms))
         {
             return Some(PlacementDecision {
                 workload: workload.clone(),

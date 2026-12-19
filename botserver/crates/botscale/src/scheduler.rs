@@ -85,7 +85,7 @@ impl SchedulerStore {
             .jobs
             .values()
             .filter(|job| {
-                job.role == role
+                job.role.as_str() == role
                     && job.state.is_claimable()
                     && job.next_attempt_at_ms <= now_ms
                     && job.attempts < job.max_attempts
@@ -143,7 +143,7 @@ impl SchedulerStore {
             .get_mut(job_id)
             .ok_or_else(|| "unknown job".to_string())?;
         let lease = job.lease.as_mut().ok_or_else(|| "job has no lease".to_string())?;
-        if lease.owner != owner || lease.generation != generation {
+        if lease.owner.as_str() != owner || lease.generation != generation {
             return Err("stale fence on renew".to_string());
         }
         lease.renew(owner, generation, new_deadline_ms)
@@ -170,7 +170,7 @@ impl SchedulerStore {
             .attempts
             .iter_mut()
             .rev()
-            .find(|attempt| attempt.job_id == job_id && attempt.generation == generation_for_attempt)
+            .find(|attempt| attempt.job_id.as_str() == job_id && attempt.generation == generation_for_attempt)
         {
             attempt.finished_at_ms = Some(now_ms);
             attempt.status = "completed".to_string();
@@ -212,7 +212,7 @@ impl SchedulerStore {
             .attempts
             .iter_mut()
             .rev()
-            .find(|attempt| attempt.job_id == job_id && attempt.generation == generation)
+            .find(|attempt| attempt.job_id.as_str() == job_id && attempt.generation == generation)
         {
             attempt.finished_at_ms = Some(now_ms);
             attempt.status = if can_retry { "retryable" } else { "failed" }.to_string();
@@ -240,7 +240,7 @@ impl SchedulerStore {
             .attempts
             .iter_mut()
             .rev()
-            .find(|attempt| attempt.job_id == job_id && attempt.generation == generation)
+            .find(|attempt| attempt.job_id.as_str() == job_id && attempt.generation == generation)
         {
             attempt.finished_at_ms = Some(now_ms);
             attempt.status = "outcome_unknown".to_string();
@@ -271,7 +271,7 @@ impl SchedulerStore {
         lock(&self.state)
             .attempts
             .iter()
-            .filter(|attempt| attempt.job_id == job_id)
+            .filter(|attempt| attempt.job_id.as_str() == job_id)
             .cloned()
             .collect()
     }
@@ -282,7 +282,7 @@ impl SchedulerStore {
         state
             .jobs
             .values()
-            .filter(|job| job.role == role && job.state.is_claimable())
+            .filter(|job| job.role.as_str() == role && job.state.is_claimable())
             .map(|job| now_ms.saturating_sub(job.next_attempt_at_ms).max(0))
             .max()
     }

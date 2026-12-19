@@ -172,7 +172,7 @@ impl Dispatcher {
             .cancelled
             .insert(operation_id.to_string(), actor_id.to_string());
         for queue in state.queues.values_mut() {
-            queue.retain(|request| request.operation_id != operation_id);
+            queue.retain(|request| request.operation_id.as_str() != operation_id);
         }
         let outcome = WorkOutcome::Cancelled {
             operation_id: operation_id.to_string(),
