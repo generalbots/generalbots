@@ -13,6 +13,13 @@ use super::super::{TerminalEvent, TerminalExit, TerminalSession};
 use super::authz;
 use super::{CreateTerminalRequest, KillTerminalRequest, TerminalRouterState};
 
+fn terminal_now_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|duration| i64::try_from(duration.as_millis()).unwrap_or(i64::MAX))
+        .unwrap_or(0)
+}
+
 pub(super) async fn create_terminal(
     State(state): State<Arc<TerminalRouterState>>,
     Extension(user): Extension<AuthenticatedUser>,
@@ -251,8 +258,11 @@ pub(super) async fn terminal_ws(
         .as_ref()
         .map(|Extension(u)| u)
         .filter(|u| u.is_authenticated());
+    let resume_offset = query.get("offset").and_then(|value| value.parse::<u64>().ok());
     match state.manager.get_session_scoped(&id, principal, &capability) {
-        Ok(session) => ws.on_upgrade(move |socket| terminal_ws_loop(socket, session, state)),
+        Ok(session) => {
+            ws.on_upgrade(move |socket| terminal_ws_loop(socket, session, state, resume_offset))
+        }
         Err(_) => {
             botlog::safe_warn!(
                 "terminal ws handshake rejected (user {}): bad capability or scope",
@@ -287,6 +297,7 @@ async fn terminal_ws_loop(
     mut socket: WebSocket,
     session: Arc<TerminalSession>,
     state: Arc<TerminalRouterState>,
+    resume_offset: Option<u64>,
 ) {
     // Reconnect reconciles the stored row with the provider before attaching.
     #[cfg(not(feature = "vibe"))]
@@ -343,7 +354,41 @@ async fn terminal_ws_loop(
     if !send_state_frame(&mut socket, ready).await {
         return;
     }
-    authz::send_history(&session, &mut socket).await;
+    let requested_offset = resume_offset.unwrap_or(0);
+    let resume_pool = state.pool.clone();
+    let resume_session_id = session.id.clone();
+    let resume_result = tokio::task::spawn_blocking(move || {
+        botscale_pg::runs::PgRunStore::new(resume_pool)
+            .resume_terminal(&resume_session_id, requested_offset)
+    })
+    .await;
+    let mut terminal_offset = requested_offset;
+    match resume_result {
+        Ok(Ok(resume)) => {
+            terminal_offset = resume.next_offset;
+            if resume_offset.is_some() || session.history().is_empty() {
+                for chunk in resume.chunks {
+                    let payload = serde_json::json!({
+                        "type": "output",
+                        "data": chunk.data,
+                    });
+                    if !send_state_frame(&mut socket, payload).await {
+                        return;
+                    }
+                }
+            } else {
+                authz::send_history(&session, &mut socket).await;
+            }
+        }
+        Ok(Err(error)) => {
+            log::warn!("terminal durable resume failed: {error}");
+            authz::send_history(&session, &mut socket).await;
+        }
+        Err(error) => {
+            log::warn!("terminal durable resume task failed: {error}");
+            authz::send_history(&session, &mut socket).await;
+        }
+    }
     loop {
         tokio::select! {
             incoming = socket.next() => {
@@ -381,6 +426,32 @@ async fn terminal_ws_loop(
             event = events_rx.recv() => {
                 match event {
                     Ok(TerminalEvent::Output(data)) => {
+                        let offset = terminal_offset;
+                        let chunk_len = data.len() as u64;
+                        let persist_pool = state.pool.clone();
+                        let persist_id = session.id.clone();
+                        let chunk_data = data.clone();
+                        match tokio::task::spawn_blocking(move || {
+                            botscale_pg::runs::PgRunStore::new(persist_pool)
+                                .append_terminal_chunk(
+                                    &persist_id,
+                                    offset,
+                                    &chunk_data,
+                                    terminal_now_ms(),
+                                )
+                        })
+                        .await
+                        {
+                            Ok(Ok(_)) => {
+                                terminal_offset = terminal_offset.saturating_add(chunk_len);
+                            }
+                            Ok(Err(error)) => {
+                                log::warn!("terminal chunk persist failed: {error}");
+                            }
+                            Err(error) => {
+                                log::warn!("terminal chunk persist task failed: {error}");
+                            }
+                        }
                         let payload = serde_json::json!({ "type": "output", "data": data });
                         if !send_state_frame(&mut socket, payload).await {
                             break;
