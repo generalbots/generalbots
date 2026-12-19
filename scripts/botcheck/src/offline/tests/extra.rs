@@ -409,6 +409,6 @@ fn replacement_manifest_fails_closed_on_stale_or_missing_ports() {
     fixture.write(port, "#[test]\nfn retired_case_42() {}\n");
     fixture.write(".github/workflows/ci.yml", "steps:\n  - run: node botui/x.js\n");
     let error = validate(fixture.root(), &[retired])
-        .expect_err("CI without batch runner must fail");
-    assert!(error.contains("does not run ui-tests-batch"));
+        .expect_err("CI without feature test targets must fail");
+    assert!(error.contains("does not run the feature test targets"));
 }

@@ -84,7 +84,7 @@ fn run() -> Result<ExitCode, Box<dyn std::error::Error>> {
         }
     }
     println!("utility app Rust port budget (#2418/#4175)");
-    println!("  port dir: scripts/botcheck/src/bin/ui_tests_batch_89|90");
+    println!("  port dir: scripts/botcheck/tests/regressions/apps-ui/batch_89|batch_90");
     println!("  required: {}", REQUIRED_APPS.len());
     println!("  present : {}", present.len());
     for (app, port) in &present {

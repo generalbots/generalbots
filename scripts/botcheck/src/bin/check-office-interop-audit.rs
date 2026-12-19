@@ -23,7 +23,7 @@ const REL_IMPORT_HANDLER: &str = "botserver/crates/botsheet/src/handlers/export_
 
 const REL_SHEET_UI: &str = "botui/ui/suite/sheet/sheet.html";
 const REL_FIDELITY_RUST: &str = "scripts/botcheck/tests/regressions/office/batch_106/folder_root.rs";
-const REL_FIDELITY_RUST_DIR: &str = "scripts/botcheck/src/bin/ui_tests_batch_106";
+const REL_FIDELITY_RUST_DIR: &str = "scripts/botcheck/tests/regressions/office/batch_106";
 
 const ODF_REGRESSION_TESTS: [&str; 7] = [
     "refuses_a_package_with_too_many_entries",
