@@ -1,6 +1,6 @@
 //! Port of `issue_4149_player_text_offline.js`.
 
-use crate::apps_ui::batch_80::batch_common::common::Checks;
+use crate::batch_80::common::Checks;
 
 struct PlayerModel {
     document_text: String,
@@ -42,7 +42,7 @@ impl PlayerModel {
 }
 
 pub fn run(checks: &mut Checks) {
-    let root = crate::apps_ui::batch_80::batch_common::common::repo_root();
+    let root = crate::batch_80::common::repo_root();
     let playback = checks.read(&root, "botui/ui/suite/player/modules/03_playback.js");
     let queue = checks.read(&root, "botui/ui/suite/player/modules/04_queue.js");
     checks.contains_in(

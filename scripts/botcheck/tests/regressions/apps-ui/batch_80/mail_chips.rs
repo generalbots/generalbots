@@ -1,7 +1,7 @@
 //! Port of `issue_4146_people_address_offline.js` (Mail chips and suggestions).
 
-use crate::apps_ui::batch_80::batch_common::common::Checks;
-use crate::apps_ui::batch_80::batch_common::people_address::AddressConfig;
+use crate::batch_80::common::Checks;
+use crate::batch_80::people_address::AddressConfig;
 use regex::Regex;
 use std::collections::BTreeMap;
 
@@ -304,12 +304,12 @@ pub fn run(checks: &mut Checks) {
 
     let mut config = AddressConfig::default();
     config.accounts = vec![
-        crate::apps_ui::batch_80::batch_common::people_address::MailAccount {
+        crate::batch_80::people_address::MailAccount {
             id: "a1".to_string(),
             email: "first@other.example".to_string(),
             is_primary: true,
         },
-        crate::apps_ui::batch_80::batch_common::people_address::MailAccount {
+        crate::batch_80::people_address::MailAccount {
             id: "a2".to_string(),
             email: "rep@pragmatismo.com.br".to_string(),
             is_primary: false,

@@ -1,6 +1,6 @@
 //! Port of `issue_4147_dialog_theme_offline.js`.
 
-use crate::apps_ui::batch_80::batch_common::common::{regex, Checks};
+use crate::batch_80::common::{regex, Checks};
 use regex::Regex;
 use std::collections::BTreeSet;
 
@@ -124,7 +124,7 @@ fn literal_color_decl(line: &str) -> bool {
 }
 
 fn read_suite(checks: &mut Checks, root: &std::path::Path, rel: &str) -> Option<String> {
-    match crate::apps_ui::batch_80::batch_common::common::read_text(root, &format!("botui/ui/suite/{rel}")) {
+    match crate::batch_80::common::read_text(root, &format!("botui/ui/suite/{rel}")) {
         Ok(text) => Some(text),
         Err(error) => {
             checks.check(false, format!("missing file: {error}"));
@@ -134,7 +134,7 @@ fn read_suite(checks: &mut Checks, root: &std::path::Path, rel: &str) -> Option<
 }
 
 pub fn run(checks: &mut Checks) {
-    let root = crate::apps_ui::batch_80::batch_common::common::repo_root();
+    let root = crate::batch_80::common::repo_root();
 
     let navy_pattern = format!("(?i)#(?:{})\\b", NAVY_HEX.join("|"));
     let navy_re = regex(&navy_pattern);

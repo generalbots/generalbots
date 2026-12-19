@@ -1,5 +1,5 @@
-use crate::apps_ui::batch_55::folder_root::recipients_model::RecipientsModel;
-use crate::apps_ui::batch_55::folder_root::support::json_str;
+use crate::batch_55::recipients_model::RecipientsModel;
+use crate::batch_55::support::json_str;
 use serde_json::{json, Value};
 use std::cell::RefCell;
 use std::collections::BTreeMap;

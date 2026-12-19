@@ -1,5 +1,5 @@
-use crate::apps_ui::batch_55::folder_root::insert_world::World;
-use crate::apps_ui::batch_55::folder_root::support::{
+use crate::batch_55::insert_world::World;
+use crate::batch_55::support::{
     locale_catalog, regex, require_text, suite, LOCALES,
 };
 use std::collections::{BTreeMap, BTreeSet};

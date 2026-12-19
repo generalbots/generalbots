@@ -7,4 +7,5 @@
 //! botcheck unit-test harness once this binary is registered.
 
 #[cfg(test)]
-
+#[path = "mod.rs"]
+mod folder_impl_src;

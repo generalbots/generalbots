@@ -1,4 +1,4 @@
-use crate::business::batch_30::batch_common::common::esc_html;
+use crate::batch_30::common::esc_html;
 use serde_json::{Map, Value};
 
 fn status_entry(status: Option<&str>) -> (&'static str, &'static str, &'static str, &'static str) {

@@ -1,6 +1,6 @@
-use crate::apps_ui::batch_55::folder_root::insert_hit::assert_hit;
-use crate::apps_ui::batch_55::folder_root::insert_world::World;
-use crate::apps_ui::batch_55::folder_root::support::{read, require_absent, require_match, require_text, suite};
+use crate::batch_55::insert_hit::assert_hit;
+use crate::batch_55::insert_world::World;
+use crate::batch_55::support::{read, require_absent, require_match, require_text, suite};
 
 const FORM: &str = "mail/modules/02f_insert_dialog_form.js";
 const MODULE: &str = "mail/modules/02e_insert_dialog.js";

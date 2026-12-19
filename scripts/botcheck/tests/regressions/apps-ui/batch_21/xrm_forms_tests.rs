@@ -1,4 +1,4 @@
-use crate::apps_ui::batch_21::batch_common::common::{read_rel, require};
+use crate::batch_21::common::{read_rel, require};
 use super::{plan, task, ExecOptions, Harness};
 use regex::Regex;
 

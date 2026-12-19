@@ -1,4 +1,4 @@
-use crate::business::batch_22::folder_root::helpers::{format_rate, has, matches, suite};
+use crate::batch_22::helpers::{format_rate, has, matches, suite};
 
 #[derive(Clone, Debug)]
 struct PricingRule {

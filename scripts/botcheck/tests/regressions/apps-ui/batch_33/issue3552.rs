@@ -1,6 +1,6 @@
 //! Port of `botui/ui/suite/tests/issue_3552_offline.js`.
 
-use crate::apps_ui::batch_33::batch_common::common::{
+use crate::batch_33::common::{
     all_re_captures, has_re, normalize_path, read_repo, read_suite, strip_css_comments,
     suite_root,
 };

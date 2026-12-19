@@ -1,6 +1,6 @@
 //! Port of `issue_4146_people_address_offline.js` (shared helper and wiring).
 
-use crate::apps_ui::batch_80::batch_common::common::{Checks, LOCALES};
+use crate::batch_80::common::{Checks, LOCALES};
 use regex::Regex;
 use std::collections::BTreeMap;
 
@@ -277,7 +277,7 @@ impl PlainField {
 }
 
 pub fn run(checks: &mut Checks) {
-    let root = crate::apps_ui::batch_80::batch_common::common::repo_root();
+    let root = crate::batch_80::common::repo_root();
 
     let mut config = AddressConfig::default();
     config.gb_org_domain = Some("@Pragmatismo.COM.BR".to_string());

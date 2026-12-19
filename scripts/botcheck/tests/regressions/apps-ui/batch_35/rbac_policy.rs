@@ -150,7 +150,7 @@ fn quoted_values(text: &str) -> Vec<String> {
 }
 
 pub(crate) fn registry_ids_from_source() -> Vec<String> {
-    let source = crate::apps_ui::batch_35::folder_root::support::read("botui/ui/suite/js/window-manager/01_registry.js");
+    let source = crate::batch_35::support::read("botui/ui/suite/js/window-manager/01_registry.js");
     let re = regex(r#"\{ id: "([a-z0-9-]+)""#);
     re.captures_iter(&source)
         .filter_map(|capture| capture.get(1).map(|found| found.as_str().to_string()))
@@ -163,7 +163,7 @@ fn parse_policy_registry_ids(source: &str) -> Vec<String> {
 }
 
 fn parse_capabilities() -> BTreeMap<String, Capability> {
-    let source = crate::apps_ui::batch_35::folder_root::support::read("botui/ui/suite/js/app-capabilities.js");
+    let source = crate::batch_35::support::read("botui/ui/suite/js/app-capabilities.js");
     let block = between(&source, "window.APP_CAPABILITIES = {", "\n};");
     let entry_re = regex(r#"(?m)^\s*([a-z0-9_]+)\s*:\s*\{([^\n]*)\}"#);
     let ops_re = regex(r#"ops\s*:\s*\[([^\]]*)\]"#);

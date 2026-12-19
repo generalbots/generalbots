@@ -1,7 +1,7 @@
 //! Port of `botui/tests/data_export_import.test.js`: allowlist/size validation
 //! of backup bundles from `botui/ui/suite/js/data-export.js`.
 
-use crate::apps_ui::batch_03::folder_root::util::{read_or_record, Checks};
+use crate::batch_03::util::{read_or_record, Checks};
 use serde_json::{json, Map, Value};
 use std::path::Path;
 
@@ -340,7 +340,7 @@ pub fn run(root: &Path) -> Result<(), String> {
 mod tests {
     #[test]
     fn data_export_import_ports_all_assertions() -> Result<(), String> {
-        let root = crate::apps_ui::batch_03::folder_root::util::find_root();
+        let root = crate::batch_03::util::find_root();
         super::run(&root)
     }
 }

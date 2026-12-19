@@ -1,4 +1,4 @@
-use crate::apps_ui::batch_10::batch_common::apps_dom::*;
+use crate::batch_10::apps_dom::*;
     use std::cell::RefCell;
     use std::rc::Rc;
 

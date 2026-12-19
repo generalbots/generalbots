@@ -1,6 +1,6 @@
 //! Minimal URL parser and token-stripping helper for login handoff tests.
 
-use crate::apps_ui::batch_03::folder_root::util::{parse_query_pairs, serialize_query_pairs};
+use crate::batch_03::util::{parse_query_pairs, serialize_query_pairs};
 
 // ── minimal URL ─────────────────────────────────────────────────────────────
 

@@ -356,8 +356,8 @@ impl Hub {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::apps_ui::batch_38::folder_root::issue_3705_harness::fixture;
-    use crate::apps_ui::batch_38::folder_root::issue_3705_model::{Server, Store};
+    use crate::batch_38::issue_3705_harness::fixture;
+    use crate::batch_38::issue_3705_model::{Server, Store};
 
     #[test]
     fn hub_routes_hello_presence_edits_and_blocked_attach() {

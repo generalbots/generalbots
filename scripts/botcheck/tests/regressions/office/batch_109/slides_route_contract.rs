@@ -68,7 +68,7 @@ fn required_slides_paths_registered_with_documented_methods() {
     require_text(&layers, "pub(super)fnadd_slides_routes", "add_slides_routes");
     require_text(
         &layers,
-        "crate::apps_ui::batch_11::folder_impl_src::slides::routes::configure_slides_routes()",
+        "crate::slides::routes::configure_slides_routes()",
         "host merges slides router",
     );
     require_text(&layers, "slides_user_middleware", "authorization middleware");

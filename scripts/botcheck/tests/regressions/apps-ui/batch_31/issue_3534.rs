@@ -1,4 +1,4 @@
-use crate::apps_ui::batch_31::folder_root::support::read_repo;
+use crate::batch_31::support::read_repo;
 
 const LOCALES: [&str; 10] = ["en", "it", "ru", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN"];
 const TIME_KEYS: [&str; 10] = [

@@ -1,4 +1,4 @@
-use crate::business::batch_32::batch_common::common::{
+use crate::batch_32::common::{
     ensure, locale_text, read_repo, read_suite, re_match, require_absent, require_match, LOCALES,
 };
 

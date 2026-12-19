@@ -1,4 +1,4 @@
-use crate::business::batch_22::folder_root::helpers::{has, has_ci, server, suite};
+use crate::batch_22::helpers::{has, has_ci, server, suite};
 
 #[derive(Clone, Debug, PartialEq)]
 struct Proposal {

@@ -1,13 +1,13 @@
 //! Port of botui/tests/lib/browser_contract_selftest.cjs — offline fake DevTools
 //! HTTP + WebSocket server proving detection, CDP, page API and classification.
 
-use crate::apps_ui::batch_10::batch_common::browser_contract::{
+use crate::batch_10::browser_contract::{
     classify_failure, detect_browser, format_failure, is_no_browser, open_page_with_env,
     run_contract, ContractError, EXIT_OK, EXIT_SKIP,
 };
-use crate::apps_ui::batch_10::batch_common::cdp_page::OpenOptions;
-use crate::apps_ui::batch_10::batch_common::cdp_ws::{accept_key, encode_frame, parse_frame, OPCODE_CLOSE, OPCODE_PONG, OPCODE_TEXT};
-use crate::apps_ui::batch_10::batch_common::common::{self, TestServer};
+use crate::batch_10::cdp_page::OpenOptions;
+use crate::batch_10::cdp_ws::{accept_key, encode_frame, parse_frame, OPCODE_CLOSE, OPCODE_PONG, OPCODE_TEXT};
+use crate::batch_10::common::{self, TestServer};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::io::{Read, Write};
@@ -275,7 +275,7 @@ fn offline_fake_cdp_selftest_matches_browser_contract() {
     let outcome = run_contract(
         "offline fake contract",
         || open_page_with_env(OpenOptions::default(), &env),
-        |contract_page: &mut crate::apps_ui::batch_10::batch_common::cdp_page::CdpPage| match contract_page.evaluate("document.title") {
+        |contract_page: &mut crate::batch_10::cdp_page::CdpPage| match contract_page.evaluate("document.title") {
             Ok(value) if value == Value::String("fake-eval".to_string()) => Ok(()),
             Ok(value) => Err(ContractError::assertion(format!("unexpected title: {value}"))),
             Err(error) => {
@@ -287,10 +287,10 @@ fn offline_fake_cdp_selftest_matches_browser_contract() {
     assert_eq!(outcome.status, "passed");
     assert_eq!(outcome.exit_code, EXIT_OK);
 
-    let outcome_skip = run_contract::<crate::apps_ui::batch_10::batch_common::cdp_page::CdpPage, _, _>(
+    let outcome_skip = run_contract::<crate::batch_10::cdp_page::CdpPage, _, _>(
         "missing browser contract",
         || open_page_with_env(OpenOptions::default(), &env_for(&format!("http://127.0.0.1:{}", common::dead_port().unwrap_or(1)))),
-        |_page: &mut crate::apps_ui::batch_10::batch_common::cdp_page::CdpPage| -> Result<(), ContractError> {
+        |_page: &mut crate::batch_10::cdp_page::CdpPage| -> Result<(), ContractError> {
             Err(ContractError::assertion(
                 "the contract body must not run without a browser",
             ))

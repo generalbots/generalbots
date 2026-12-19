@@ -61,7 +61,7 @@ pub mod theme_fixtures;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::apps_ui::batch_34::folder_root::support::{find_root, is_match, read_rel, LOCALES};
+    use crate::batch_34::support::{find_root, is_match, read_rel, LOCALES};
 
     fn expect_ok(result: Result<(), String>) {
         if let Err(error) = result {

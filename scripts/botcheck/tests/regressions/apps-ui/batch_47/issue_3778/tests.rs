@@ -1,8 +1,8 @@
-use crate::apps_ui::batch_47::folder_impl_src::batch::common::OrAssert;
-#[path = "part1.rs"]
+use crate::batch_47::batch::common::OrAssert;
+#[path = "tests/part1.rs"]
 mod part1;
 
-    use crate::apps_ui::batch_47::folder_impl_src::batch::common::{read_repo, LOCALES};
+    use crate::batch_47::batch::common::{read_repo, LOCALES};
     use regex::Regex;
     use std::collections::BTreeMap;
 

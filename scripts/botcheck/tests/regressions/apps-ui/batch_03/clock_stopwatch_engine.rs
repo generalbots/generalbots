@@ -1,7 +1,7 @@
 //! Stopwatch engine port of `botui/ui/suite/clock/clock-modes.js` (#3532).
 
-use crate::apps_ui::batch_03::folder_root::isolation::{apply_identity, current_scope, write_allowed, User};
-use crate::apps_ui::batch_03::folder_root::util::{storage_get, storage_remove, storage_set, SharedStorage};
+use crate::batch_03::isolation::{apply_identity, current_scope, write_allowed, User};
+use crate::batch_03::util::{storage_get, storage_remove, storage_set, SharedStorage};
 use serde_json::{Map, Number, Value};
 use std::cell::Cell;
 use std::rc::Rc;

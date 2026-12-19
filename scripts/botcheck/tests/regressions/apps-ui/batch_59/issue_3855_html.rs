@@ -1,5 +1,5 @@
-use crate::apps_ui::batch_59::folder_root::docs_model::{blocks_joined, blocks_text, replay_html, CollabEdit, DocsRun};
-use crate::apps_ui::batch_59::folder_root::support::{js_len, plain_text, require_text, suite};
+use crate::batch_59::docs_model::{blocks_joined, blocks_text, replay_html, CollabEdit, DocsRun};
+use crate::batch_59::support::{js_len, plain_text, require_text, suite};
 
 struct Peer {
     article: String,

@@ -1,6 +1,6 @@
 //! Retail metrics, slides and vision checks for `issue_3554_offline.js`.
 
-use crate::apps_ui::batch_33::batch_common::common::{read_repo, read_suite};
+use crate::batch_33::common::{read_repo, read_suite};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 

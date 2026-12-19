@@ -1,7 +1,7 @@
 //! Editor/tab/server/locale tests for `issue3614_flows.rs`.
 
 use super::{BackRow, EditorModel, TabsDraft, TabsModel, TemplateFields};
-use crate::apps_ui::batch_33::batch_common::common::{has_re, read_repo, read_suite};
+use crate::batch_33::common::{has_re, read_repo, read_suite};
 use regex::Regex;
 use std::collections::BTreeSet;
 

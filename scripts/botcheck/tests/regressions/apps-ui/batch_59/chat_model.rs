@@ -1,4 +1,4 @@
-use crate::apps_ui::batch_59::folder_root::support::regex;
+use crate::batch_59::support::regex;
 
 pub fn strip_think_tags(content: &str) -> String {
     regex(r"(?i)\x3cthink[\s\S]*?(?:\x3c/think\x3e|$)")

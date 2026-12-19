@@ -11,17 +11,11 @@
 
 use serde_json::Value;
 
-#[path = "../../../../../botserver/crates/botbanking/src/feed_model.rs"]
-mod feed_model;
-#[path = "../../../../../botserver/crates/botbanking/src/feed_core.rs"]
-mod feed_core;
-#[path = "../../../../../botserver/crates/botbilling/src/receipt_core.rs"]
-mod receipt_core;
 #[path = "../business/billing_review_support/mod.rs"]
 mod support;
 
-use feed_core::FeedLedger;
-use receipt_core::{
+use crate::feed_core::FeedLedger;
+use crate::receipt_core::{
     decide, preview_allocation, suggest_credits, AllocationKind, ConfirmationEffect,
     DecisionOutcome, Invoice, ReviewAction, ReviewRequest, ReviewState,
 };

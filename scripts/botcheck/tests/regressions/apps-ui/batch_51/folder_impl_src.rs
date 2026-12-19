@@ -17,7 +17,7 @@
 //! The VM/DOM fixtures are reimplemented as small Rust state machines under
 //! `ui_tests_batch_51/`; no Node, Python or browser process is spawned.
 use std::process::ExitCode;
-use crate::apps_ui::batch_51::folder_impl_src::{
+use crate::batch_51::folder_impl_src::{
     docs_compare, mail_schedule, sheet_actions, sheet_advanced_inspector, sheet_between,
     sheet_sidebar, slides_bulk_rail, slides_reorder,
 };
@@ -82,3 +82,7 @@ mod tests {
         slides_reorder::check()
     }
 }
+
+#[cfg(test)]
+#[path = "mod.rs"]
+mod folder_impl_src;

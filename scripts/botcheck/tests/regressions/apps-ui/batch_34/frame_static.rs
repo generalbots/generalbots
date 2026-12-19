@@ -1,5 +1,5 @@
-use crate::apps_ui::batch_34::folder_root::frame::{contract, is_compact_width, AdoptOptions, FrameEnv};
-use crate::apps_ui::batch_34::folder_root::support::{read_rel, regex, require};
+use crate::batch_34::frame::{contract, is_compact_width, AdoptOptions, FrameEnv};
+use crate::batch_34::support::{read_rel, regex, require};
 use std::path::Path;
 
 pub struct FrameAppSpec {
@@ -376,7 +376,7 @@ pub fn run_3658_static(root: &Path) -> Result<(), String> {
     require(regex(r"\.settings-layout\.gb-frame \.mobile-menu-toggle")?.is_match(&css), "Settings drawer toggle inside frame")?;
     require(read_rel(root, "botui/ui/suite/settings/settings-nav.js")?.contains("frameActive()"), "settings-nav never opens second nav")?;
 
-    for locale in crate::apps_ui::batch_34::folder_root::support::LOCALES {
+    for locale in crate::batch_34::support::LOCALES {
         let file = format!("botlib/locales/{locale}/desktop.ftl");
         let text = read_rel(root, &file)?;
         require(regex(r"(?m)^gb-frame-nav-label = .+$")?.is_match(&text), format!("{locale} carries gb-frame-nav-label"))?;

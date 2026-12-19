@@ -2,7 +2,7 @@
 
 #[cfg(test)]
 mod tests {
-    use crate::batch::{compile_regex, read_repo};
+    use crate::batch_27::batch::{compile_regex, read_repo};
 
     #[test]
     fn approvals_offline_contract() {

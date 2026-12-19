@@ -1,7 +1,7 @@
 //! Session-isolation port used by the Clock stopwatch persistence test
 //! (`botui/ui/suite/js/session-isolation.js`, #3572/#3665).
 
-use crate::apps_ui::batch_03::folder_root::util::{storage_get, storage_remove, storage_set, SharedStorage};
+use crate::batch_03::util::{storage_get, storage_remove, storage_set, SharedStorage};
 
 const IDENTITY_KEY: &str = "gb-local-identity";
 

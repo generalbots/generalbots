@@ -1,5 +1,5 @@
 //! Port of `issue_4145_login_mobile_offline.js`.
-use crate::apps_ui::batch_80::batch_common::common::{regex, Checks, LOCALES};
+use crate::batch_80::common::{regex, Checks, LOCALES};
 fn block_after(css: &str, needle: &str) -> String {
     let start = match css.find(needle) {
         Some(index) => index,
@@ -247,7 +247,7 @@ impl SuitePage {
     }
 }
 pub fn run(checks: &mut Checks) {
-    let root = crate::apps_ui::batch_80::batch_common::common::repo_root();
+    let root = crate::batch_80::common::repo_root();
     let cloud_html = checks.read(&root, "botui/ui/login/index.html");
     let suite_html = checks.read(&root, "botui/ui/suite/login.html");
     let suite_css = checks.read(&root, "botui/ui/suite/login-page.css");

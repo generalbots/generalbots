@@ -17,4 +17,5 @@
 //! serde_json; no node or python process is spawned.
 
 #[cfg(test)]
-
+#[path = "mod.rs"]
+mod folder_impl_src;

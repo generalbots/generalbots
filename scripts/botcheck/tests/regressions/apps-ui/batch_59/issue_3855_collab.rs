@@ -1,5 +1,5 @@
-use crate::apps_ui::batch_59::folder_root::docs_model::{replay_html, DocsRun};
-use crate::apps_ui::batch_59::folder_root::support::{plain_text, require_match, require_text, suite, between};
+use crate::batch_59::docs_model::{replay_html, DocsRun};
+use crate::batch_59::support::{plain_text, require_match, require_text, suite, between};
 
 fn assert_complete_replace(run: &DocsRun, original_html: &str, label: &str) {
     assert_eq!(run.edits.len(), 1, "{label}: exactly one collaboration edit");
@@ -7,14 +7,14 @@ fn assert_complete_replace(run: &DocsRun, original_html: &str, label: &str) {
     assert_eq!(edit.position, 0, "{label}: replacement starts at position 0");
     assert_eq!(
         edit.remove_length,
-        crate::apps_ui::batch_59::folder_root::support::js_len(&plain_text(original_html)),
+        crate::batch_59::support::js_len(&plain_text(original_html)),
         "{label}: removeLength covers complete pre-image"
     );
     assert_eq!(edit.format.as_deref(), Some("html"), "{label}: formatted-body replacement");
     assert_eq!(edit.content, run.article, "{label}: content is complete translated body");
     assert_eq!(
         edit.length,
-        crate::apps_ui::batch_59::folder_root::support::js_len(&edit.content),
+        crate::batch_59::support::js_len(&edit.content),
         "{label}: length is complete content length"
     );
     assert_eq!(
@@ -179,7 +179,7 @@ fn ordinary_input_after_translation_uses_caret_length_fallback() {
     assert_eq!(run.edits.len(), 1, "translation emits one edit");
     let new_html = "<p>Price 42 extra</p>";
     run.article = new_html.to_string();
-    let caret = crate::apps_ui::batch_59::folder_root::support::js_len(&plain_text(&run.article));
+    let caret = crate::batch_59::support::js_len(&plain_text(&run.article));
     run.set_caret(caret);
     run.ordinary_input(new_html);
     assert_eq!(run.edits.len(), 2, "ordinary input emits its own edit");

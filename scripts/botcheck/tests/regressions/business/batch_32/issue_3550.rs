@@ -1,4 +1,4 @@
-use crate::business::batch_32::batch_common::common::{ensure, read_suite};
+use crate::batch_32::common::{ensure, read_suite};
 use serde_json::{json, Value};
 
 #[derive(Clone, Debug)]

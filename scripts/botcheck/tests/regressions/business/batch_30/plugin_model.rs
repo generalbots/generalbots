@@ -1,4 +1,4 @@
-use crate::business::batch_30::batch_common::common::{attr, esc_html};
+use crate::batch_30::common::{attr, esc_html};
 use regex::Regex;
 use serde_json::Value;
 use std::collections::HashMap;

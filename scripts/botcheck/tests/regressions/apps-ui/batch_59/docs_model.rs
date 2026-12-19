@@ -1,4 +1,4 @@
-use crate::apps_ui::batch_59::folder_root::support::{js_len, plain_text, regex};
+use crate::batch_59::support::{js_len, plain_text, regex};
 
 #[derive(Clone, Debug)]
 pub struct CollabEdit {

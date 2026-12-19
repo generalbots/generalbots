@@ -2,8 +2,8 @@
 
 #[cfg(test)]
 mod tests {
-    use crate::batch::chips_model::{is_valid, split_address, split_tokens};
-    use crate::batch::{read_repo, LOCALES};
+    use crate::batch_27::batch::chips_model::{is_valid, split_address, split_tokens};
+    use crate::batch_27::batch::{read_repo, LOCALES};
 
     #[test]
     fn address_helpers_runtime() {

@@ -1,5 +1,5 @@
-use crate::business::batch_22::folder_root::helpers::{has, has_ci, suite};
-use crate::business::batch_22::folder_root::models::{PluginWorkflow, PosModel, VaultModel};
+use crate::batch_22::helpers::{has, has_ci, suite};
+use crate::batch_22::models::{PluginWorkflow, PosModel, VaultModel};
 use serde_json::Value;
 
 #[test]

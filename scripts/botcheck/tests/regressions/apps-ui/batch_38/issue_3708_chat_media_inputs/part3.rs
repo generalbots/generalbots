@@ -170,14 +170,14 @@ fn dictation_and_camera_stage_attachments_and_release_devices() {
     require_match(&voice, r#"addEventListener\("visibilitychange""#, "voice watches visibility");
     require_match(&voice, r#"addEventListener\("pagehide""#, "voice releases on page hide");
     assert!(
-        crate::apps_ui::batch_38::folder_root::support::matches(&voice, r"stopForPrivacy")
-            && crate::apps_ui::batch_38::folder_root::support::matches(&voice, r"stop\(true\)"),
+        crate::batch_38::support::matches(&voice, r"stopForPrivacy")
+            && crate::batch_38::support::matches(&voice, r"stop\(true\)"),
         "privacy stop discards unfinished take"
     );
     require_match(&voice, r"setDuplex\(false\)", "privacy stop ends live voice");
     assert!(
-        crate::apps_ui::batch_38::folder_root::support::matches(&voice, r"getTracks\(\)\.forEach")
-            && crate::apps_ui::batch_38::folder_root::support::matches(&voice, r"track\.stop\(\)"),
+        crate::batch_38::support::matches(&voice, r"getTracks\(\)\.forEach")
+            && crate::batch_38::support::matches(&voice, r"track\.stop\(\)"),
         "microphone tracks are stopped"
     );
     let camera = suite("chat/modules/77_camera.js");
@@ -186,8 +186,8 @@ fn dictation_and_camera_stage_attachments_and_release_devices() {
     require_match(&camera, r"chat-camera-attached", "camera tells person to review and Send");
     require_match(&camera, r#"addEventListener\("visibilitychange""#, "camera watches visibility");
     assert!(
-        crate::apps_ui::batch_38::folder_root::support::matches(&camera, r"getTracks\(\)\.forEach")
-            && crate::apps_ui::batch_38::folder_root::support::matches(&camera, r"track\.stop\(\)"),
+        crate::batch_38::support::matches(&camera, r"getTracks\(\)\.forEach")
+            && crate::batch_38::support::matches(&camera, r"track\.stop\(\)"),
         "camera tracks are stopped"
     );
 }

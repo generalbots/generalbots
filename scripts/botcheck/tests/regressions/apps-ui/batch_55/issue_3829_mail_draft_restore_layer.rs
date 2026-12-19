@@ -1,4 +1,4 @@
-use crate::apps_ui::batch_55::folder_root::support::{require_match, require_text, suite};
+use crate::batch_55::support::{require_match, require_text, suite};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Rect {

@@ -1,8 +1,8 @@
-use crate::apps_ui::batch_10::batch_common::browser_contract::*;
-use crate::apps_ui::batch_10::batch_common::cdp_client::BrowserInfo;
-use crate::apps_ui::batch_10::batch_common::cdp_page::OpenOptions;
-use crate::apps_ui::batch_10::batch_common::cdp_ws::CdpError;
-use crate::apps_ui::batch_10::common;
+use crate::batch_10::browser_contract::*;
+use crate::batch_10::cdp_client::BrowserInfo;
+use crate::batch_10::cdp_page::OpenOptions;
+use crate::batch_10::cdp_ws::CdpError;
+use crate::batch_10::common;
 use serde_json::json;
 use std::cell::Cell;
 use std::collections::HashMap;

@@ -1,4 +1,4 @@
-use crate::apps_ui::batch_55::folder_root::support::regex;
+use crate::batch_55::support::regex;
 
 pub fn normalize_url(raw: &str, kind: &str) -> Option<String> {
     let mut value = raw.trim().to_string();

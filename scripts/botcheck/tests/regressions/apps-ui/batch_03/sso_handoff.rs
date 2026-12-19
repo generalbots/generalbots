@@ -1,11 +1,11 @@
 //! Port of `botui/tests/cloud_auth_handoff.test.js` using `sso_core.rs`.
 
-use crate::apps_ui::batch_03::folder_root::sso_core::{
+use crate::batch_03::sso_core::{
     consume, cookie_domain, create, direct_destination, destination, trusted_origin, under_domain,
     valid, FakeDoc, Handoff, Identity, SelfTestResult, KEY,
 };
-use crate::apps_ui::batch_03::folder_root::util::{parse_query_pairs, read_or_record, Checks};
-use crate::apps_ui::batch_03::folder_root::util_url::Url;
+use crate::batch_03::util::{parse_query_pairs, read_or_record, Checks};
+use crate::batch_03::util_url::Url;
 use std::path::Path;
 
 pub fn self_test() -> SelfTestResult {
@@ -291,7 +291,7 @@ pub fn run(root: &Path) -> Result<(), String> {
 mod tests {
     #[test]
     fn cloud_auth_handoff_ports_all_assertions() -> Result<(), String> {
-        let root = crate::apps_ui::batch_03::folder_root::util::find_root();
+        let root = crate::batch_03::util::find_root();
         super::run(&root)
     }
 }

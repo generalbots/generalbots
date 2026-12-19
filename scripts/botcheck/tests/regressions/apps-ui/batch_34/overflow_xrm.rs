@@ -1,7 +1,7 @@
-use crate::apps_ui::batch_34::folder_root::dom::Rect;
-use crate::apps_ui::batch_34::folder_root::overflow::{shortcut_text, OverflowEnv, OverflowOptions};
-use crate::apps_ui::batch_34::folder_root::overflow_fixtures::{attr, entry_labels, find_by_label, eq_labels};
-use crate::apps_ui::batch_34::folder_root::support::require;
+use crate::batch_34::dom::Rect;
+use crate::batch_34::overflow::{shortcut_text, OverflowEnv, OverflowOptions};
+use crate::batch_34::overflow_fixtures::{attr, entry_labels, find_by_label, eq_labels};
+use crate::batch_34::support::require;
 
 const XRM_LONG: &str = "Comando muito longo para confirmar que o menu não corta o texto";
 

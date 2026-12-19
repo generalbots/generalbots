@@ -9,7 +9,7 @@ const EXPORT_HANDLERS: &str = "botserver/crates/botdocs/src/handlers_api/export.
 const LIB: &str = "botserver/crates/botdocs/src/lib.rs";
 
 const SHARED_HOOK: &str =
-    "crate::office::batch_105::folder_root::access_audit::record_shared_view_with_ip(&state, &link.resource_id, ip.as_deref());";
+    "crate::access_audit::record_shared_view_with_ip(&state, &link.resource_id, ip.as_deref());";
 const SHARED_IP_ASSIGN: &str = "let ip = client_ip(Some(&addr));";
 const EXPORT_FN: &str =
     "pub fn export(actor_id: &str, actor_name: &str, resource_id: &str, format: &str) -> Self {";
@@ -217,7 +217,7 @@ fn every_export_handler_appends_owner_format_client_ip_event() {
         let span = handler_span(&src, index);
         require_text(
             &span,
-            "crate::office::batch_105::folder_root::access_audit::record_export_access_with_ip(",
+            "crate::access_audit::record_export_access_with_ip(",
             &format!("handle_export_{fmt} must append the IP-aware export audit hook"),
         );
         require_text(
@@ -271,7 +271,7 @@ fn audit_hooks_are_fail_closed_and_ip_unit_tests_exist() {
     for (index, fmt) in FORMATS.iter().enumerate() {
         let span = handler_span(&src, index);
         let analytics = format!(r#"record_export(&state, "{fmt}", started).await;"#);
-        let hook = "crate::office::batch_105::folder_root::access_audit::record_export_access_with_ip(";
+        let hook = "crate::access_audit::record_export_access_with_ip(";
         let analytics_at = span.find(&analytics);
         let hook_at = span.find(hook);
         assert!(

@@ -1,4 +1,4 @@
-use crate::business::batch_22::folder_root::helpers::format_rate;
+use crate::batch_22::helpers::format_rate;
 use serde_json::{json, Value};
 
 #[derive(Clone, Debug, PartialEq)]

@@ -216,7 +216,7 @@ fn six_export_handlers_thread_ip_and_dto_ip_serialization_tests_ship() {
         "all six export handlers must resolve the client IP"
     );
     assert_eq!(
-        count_matches(&src, "crate::office::batch_105::folder_root::access_audit::record_export_access_with_ip("),
+        count_matches(&src, "crate::access_audit::record_export_access_with_ip("),
         6,
         "all six export handlers must record IP-aware access"
     );
@@ -250,7 +250,7 @@ fn six_export_handlers_thread_ip_and_dto_ip_serialization_tests_ship() {
         );
         require_text(
             &handler,
-            "crate::office::batch_105::folder_root::access_audit::record_export_access_with_ip(",
+            "crate::access_audit::record_export_access_with_ip(",
             &format!("{fmt} audits access"),
         );
         require_text(

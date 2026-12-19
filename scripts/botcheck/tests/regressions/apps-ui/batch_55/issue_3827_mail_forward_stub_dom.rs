@@ -1,4 +1,4 @@
-use crate::apps_ui::batch_55::folder_root::support::{require_absent, require_match, suite};
+use crate::batch_55::support::{require_absent, require_match, suite};
 
 fn forward_modules_bind_one_submit_handler(source: &str) -> usize {
     let mut handlers = 0;

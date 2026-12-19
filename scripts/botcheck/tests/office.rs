@@ -105,3 +105,6 @@ mod xlsx_rename;
 mod xlsx_rules;
 #[path = "regressions/office/xlsx_shared_formulas.rs"]
 mod xlsx_shared_formulas;
+
+#[path = "regressions/office/office_toolbar_usability/office_toolbar_usability.rs"]
+mod office_toolbar_usability;

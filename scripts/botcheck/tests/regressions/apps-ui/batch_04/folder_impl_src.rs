@@ -79,3 +79,7 @@ mod tests {
         i18n_ui_audit_checks(&root).assert_clean("i18n_ui_audit");
     }
 }
+
+#[cfg(test)]
+#[path = "mod.rs"]
+mod folder_impl_src;

@@ -22,41 +22,45 @@
 mod tests {
     #[test]
     fn compose_close_4141() {
-        crate::apps_ui::batch_19::folder_impl_src::mail_compose_close::run();
+        crate::batch_19::folder_impl_src::mail_compose_close::run();
     }
 
     #[test]
     fn template_compose_3890() {
-        crate::apps_ui::batch_19::folder_impl_src::mail_template_compose::run();
+        crate::batch_19::folder_impl_src::mail_template_compose::run();
     }
 
     #[test]
     fn people_dedupe_3388() {
-        crate::apps_ui::batch_19::folder_impl_src::people_dedupe::run();
+        crate::batch_19::folder_impl_src::people_dedupe::run();
     }
 
     #[test]
     fn fidelity_notice_3270() {
-        crate::apps_ui::batch_19::folder_impl_src::office_tests::run_3270();
+        crate::batch_19::folder_impl_src::office_tests::run_3270();
     }
 
     #[test]
     fn docs_refusal_notice_3301() {
-        crate::apps_ui::batch_19::folder_impl_src::office_tests::run_3301();
+        crate::batch_19::folder_impl_src::office_tests::run_3301();
     }
 
     #[test]
     fn edition_precedence_3314() {
-        crate::apps_ui::batch_19::folder_impl_src::edition_tests::run();
+        crate::batch_19::folder_impl_src::edition_tests::run();
     }
 
     #[test]
     fn business_areas_3357() {
-        crate::apps_ui::batch_19::folder_impl_src::business_areas::run();
+        crate::batch_19::folder_impl_src::business_areas::run();
     }
 
     #[test]
     fn close_all_windows_3379() {
-        crate::apps_ui::batch_19::folder_impl_src::close_all::run();
+        crate::batch_19::folder_impl_src::close_all::run();
     }
 }
+
+#[cfg(test)]
+#[path = "mod.rs"]
+mod folder_impl_src;

@@ -7,7 +7,7 @@ const GATES: &str = "botserver/crates/botdocs/src/shared_link_gates.rs";
 const AUDIT: &str = "botserver/crates/botdocs/src/access_audit.rs";
 
 const HOOK: &str =
-    "crate::office::batch_105::folder_root::access_audit::record_shared_view_with_ip(&state, &link.resource_id, ip.as_deref());";
+    "crate::access_audit::record_shared_view_with_ip(&state, &link.resource_id, ip.as_deref());";
 const IP_ASSIGN: &str = "let ip = client_ip(Some(&addr));";
 const CONNECT: &str = "ConnectInfo(addr): ConnectInfo<SocketAddr>,";
 const TEST_IP_DECL: &str = "const TEST_IP: &str = \"203.0.113.7\";";

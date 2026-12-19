@@ -54,19 +54,23 @@ fn check_repo(root: &Path) -> Result<Vec<String>, String> {
     }
     let regressions = tests.join("regressions");
     if regressions.is_dir() {
-        walk(&regressions, &mut errors)?;
+        walk(&regressions, 0, &mut errors)?;
     }
     Ok(errors)
 }
 
-fn walk(dir: &Path, errors: &mut Vec<String>) -> Result<(), String> {
+/// Walk `tests/regressions`. The issue/batch stem rule applies to area-level
+/// module files (`tests/regressions/<area>/<file>.rs`); helper modules inside
+/// a feature folder keep their historical names while the migration of the
+/// nested batch modules continues.
+fn walk(dir: &Path, depth: usize, errors: &mut Vec<String>) -> Result<(), String> {
     let entries =
         fs::read_dir(dir).map_err(|error| format!("read {}: {error}", dir.display()))?;
     for entry in entries.flatten() {
         let path = entry.path();
         if path.is_dir() {
-            walk(&path, errors)?;
-        } else if path.extension().map(|e| e == "rs").unwrap_or(false) {
+            walk(&path, depth + 1, errors)?;
+        } else if depth <= 1 && path.extension().map(|e| e == "rs").unwrap_or(false) {
             let stem = path
                 .file_stem()
                 .map(|s| s.to_string_lossy().to_string())

@@ -1,6 +1,6 @@
 #[path = "issue_3535/model.rs"]
 mod model;
-use crate::apps_ui::batch_31::folder_root::support::read_repo;
+use crate::batch_31::support::read_repo;
 use model::*;
 use serde_json::json;
 

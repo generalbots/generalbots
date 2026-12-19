@@ -1,5 +1,5 @@
-use crate::apps_ui::batch_10::batch_common::cdp_ws::*;
-use crate::apps_ui::batch_10::common;
+use crate::batch_10::cdp_ws::*;
+use crate::batch_10::common;
     use std::io::{Read, Write};
     use std::net::{TcpListener, TcpStream};
     use std::sync::{Arc, Mutex};

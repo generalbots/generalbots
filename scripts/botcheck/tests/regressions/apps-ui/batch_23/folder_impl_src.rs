@@ -6,4 +6,5 @@
 //! relevant DOM/VM state machines in Rust; no node/python process is spawned.
 
 #[cfg(test)]
-
+#[path = "mod.rs"]
+mod folder_impl_src;

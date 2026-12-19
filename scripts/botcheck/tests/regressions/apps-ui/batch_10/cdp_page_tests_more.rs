@@ -1,7 +1,7 @@
-use crate::apps_ui::batch_10::batch_common::cdp_page::*;
-use crate::apps_ui::batch_10::batch_common::cdp_page_tests::*;
-use crate::apps_ui::batch_10::batch_common::cdp_ws::CdpError;
-use crate::apps_ui::batch_10::batch_common::common::TestServer;
+use crate::batch_10::cdp_page::*;
+use crate::batch_10::cdp_page_tests::*;
+use crate::batch_10::cdp_ws::CdpError;
+use crate::batch_10::common::TestServer;
 use serde_json::{json, Value};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;

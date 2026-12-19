@@ -2,8 +2,8 @@
 
 #[cfg(test)]
 mod tests {
-    use crate::batch::chat_model::{handoff, Access, ChatEnv};
-    use crate::batch::{compile_regex, read_repo, LOCALES};
+    use crate::batch_27::batch::chat_model::{handoff, Access, ChatEnv};
+    use crate::batch_27::batch::{compile_regex, read_repo, LOCALES};
 
     #[test]
     fn ask_about_source_contract() {

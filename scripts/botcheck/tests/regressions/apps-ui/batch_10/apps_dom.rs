@@ -358,6 +358,6 @@ pub fn matches_selector(element: &Element, selector: &str) -> bool {
     element.tag_name() == value.to_uppercase()
 }
 
-pub use crate::apps_ui::batch_10::batch_common::apps_dom_doc::{
+pub use crate::batch_10::apps_dom_doc::{
     flush, flush_rounds, memory_storage, read_suite, Document, MemoryStorage, TextNode,
 };

@@ -5,7 +5,7 @@
 //! so this port embeds the tested zones' 2026 offset rules (including the
 //! London/LA DST transitions) and pins the local reader to Sao Paulo (-180).
 
-use crate::apps_ui::batch_03::folder_root::util::{read_or_record, Checks};
+use crate::batch_03::util::{read_or_record, Checks};
 use std::path::Path;
 
 fn civil_from_days(days: i64) -> (i64, u32, u32) {
@@ -214,7 +214,7 @@ pub fn run(root: &Path) -> Result<(), String> {
 mod tests {
     #[test]
     fn clock_timezone_diff_ports_all_assertions() -> Result<(), String> {
-        let root = crate::apps_ui::batch_03::folder_root::util::find_root();
+        let root = crate::batch_03::util::find_root();
         super::run(&root)
     }
 

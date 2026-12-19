@@ -1,4 +1,4 @@
-use crate::apps_ui::batch_55::folder_root::support::{json_bool, json_str, matches as pattern_matches};
+use crate::batch_55::support::{json_bool, json_str, matches as pattern_matches};
 use serde_json::{json, Value};
 
 pub const FIELDS: [&str; 3] = ["to", "cc", "bcc"];

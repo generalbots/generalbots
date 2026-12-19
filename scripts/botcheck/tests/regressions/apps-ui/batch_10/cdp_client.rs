@@ -4,8 +4,8 @@ use regex::Regex;
 use serde_json::{json, Value};
 use std::collections::HashMap;
 
-use crate::apps_ui::batch_10::batch_common::cdp_ws::{CdpError, CdpSocket};
-use crate::apps_ui::batch_10::common;
+use crate::batch_10::cdp_ws::{CdpError, CdpSocket};
+use crate::batch_10::common;
 
 #[derive(Debug, Clone)]
 pub struct BrowserInfo {

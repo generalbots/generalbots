@@ -1,7 +1,7 @@
 //! Window-manager contract tests for `issue3552.rs`.
 
 use super::{LinkState, MiniBody, MiniWindow};
-use crate::apps_ui::batch_33::batch_common::common::{read_repo, read_suite};
+use crate::batch_33::common::{read_repo, read_suite};
 
 #[test]
 fn cold_launch_reports_loading_then_ready_before_revealing_content() {

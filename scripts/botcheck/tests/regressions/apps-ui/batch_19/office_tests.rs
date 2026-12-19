@@ -2,7 +2,7 @@ use super::office_notice::NoticeStore;
 use super::office_outcome::{is_degraded, normalize, Options};
 use super::read;
 use super::repo_root;
-use crate::apps_ui::batch_19::folder_impl_src::check;
+use crate::batch_19::folder_impl_src::check;
 use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
 

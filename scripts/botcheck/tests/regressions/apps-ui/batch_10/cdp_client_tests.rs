@@ -1,5 +1,5 @@
-use crate::apps_ui::batch_10::batch_common::cdp_client::*;
-use crate::apps_ui::batch_10::batch_common::common::{self, TestServer};
+use crate::batch_10::cdp_client::*;
+use crate::batch_10::common::{self, TestServer};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};

@@ -2,7 +2,7 @@
 //! source contracts for connector workspace/owner binding, credential vaulting,
 //! OAuth callback binding, status UI, and DB-free lifecycle fixtures.
 
-use crate::apps_ui::batch_03::folder_root::util::{between, ordered, read_or_record, Checks};
+use crate::batch_03::util::{between, ordered, read_or_record, Checks};
 use std::path::Path;
 
 const API: &str = "botserver/crates/botconnectors/src/api.rs";
@@ -354,7 +354,7 @@ pub fn run(root: &Path) -> Result<(), String> {
 mod tests {
     #[test]
     fn connector_grant_workspace_ports_all_assertions() -> Result<(), String> {
-        let root = crate::apps_ui::batch_03::folder_root::util::find_root();
+        let root = crate::batch_03::util::find_root();
         super::run(&root)
     }
 }

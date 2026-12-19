@@ -1,11 +1,11 @@
 //! Port of `botui/tests/cloud_auth_redirect.test.js` using `cloud_auth_core.rs`.
 
-use crate::apps_ui::batch_03::folder_root::cloud_auth_core::{
+use crate::batch_03::cloud_auth_core::{
     build_auth_destination, resolve_redirect, validate_redirect, CloudContext, RedirectSelfTest,
 };
-use crate::apps_ui::batch_03::folder_root::sso_core::{Handoff, Identity};
-use crate::apps_ui::batch_03::folder_root::util::{read_or_record, Checks};
-use crate::apps_ui::batch_03::folder_root::util_url::Url;
+use crate::batch_03::sso_core::{Handoff, Identity};
+use crate::batch_03::util::{read_or_record, Checks};
+use crate::batch_03::util_url::Url;
 use std::path::Path;
 
 pub fn run_redirect_self_test() -> RedirectSelfTest {
@@ -159,7 +159,7 @@ pub fn run_redirect_self_test() -> RedirectSelfTest {
         direct_pass,
     ));
 
-    let sso = crate::apps_ui::batch_03::folder_root::sso_handoff::self_test();
+    let sso = crate::batch_03::sso_handoff::self_test();
     for (input, pass) in sso.results {
         checks.check(pass, &format!("sso selfTest: {input}"));
         results.push((input, format!("sso pass={pass}"), pass));
@@ -374,7 +374,7 @@ pub fn run(root: &Path) -> Result<(), String> {
 mod tests {
     #[test]
     fn cloud_auth_redirect_ports_all_assertions() -> Result<(), String> {
-        let root = crate::apps_ui::batch_03::folder_root::util::find_root();
+        let root = crate::batch_03::util::find_root();
         super::run(&root)
     }
 }

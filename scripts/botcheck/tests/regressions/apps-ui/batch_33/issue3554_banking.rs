@@ -1,6 +1,6 @@
 //! Banking checks for `issue_3554_offline.js`.
 
-use crate::apps_ui::batch_33::batch_common::common::read_suite;
+use crate::batch_33::common::read_suite;
 use serde_json::{json, Value};
 
 const DASH: &str = "—";

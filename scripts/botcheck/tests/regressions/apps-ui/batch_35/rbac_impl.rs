@@ -1,7 +1,7 @@
 use super::*;
 impl Policy {
     pub(crate) fn load() -> Self {
-        let source = crate::apps_ui::batch_35::folder_root::support::read("botui/ui/suite/js/app-permissions.js");
+        let source = crate::batch_35::support::read("botui/ui/suite/js/app-permissions.js");
         Self {
             registry_ids: parse_policy_registry_ids(&source),
             capabilities: parse_capabilities(),

@@ -346,5 +346,5 @@ pub fn has_token(output: &str, token: &str) -> bool {
 }
 
 #[cfg(test)]
-#[path = "tests.rs"]
+#[path = "sanitize/tests.rs"]
 mod tests;

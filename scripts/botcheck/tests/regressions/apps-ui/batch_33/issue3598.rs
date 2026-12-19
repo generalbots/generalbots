@@ -1,6 +1,6 @@
 //! Port of `botui/ui/suite/tests/issue_3598_offline.js`.
 
-use crate::apps_ui::batch_33::batch_common::common::{has_re, read_suite};
+use crate::batch_33::common::{has_re, read_suite};
 use regex::Regex;
 use serde_json::{json, Value};
 

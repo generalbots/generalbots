@@ -7,8 +7,8 @@
 
 use serde_json::{json, Value};
 
-use crate::apps_ui::batch_10::batch_common::apps_dom::{same_node, Document, Element};
-use crate::apps_ui::batch_10::common;
+use crate::batch_10::apps_dom::{same_node, Document, Element};
+use crate::batch_10::common;
 
 pub const MODULE_FILES: &[&str] = &[
     "js/campaigns/01_state.js",

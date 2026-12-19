@@ -1,4 +1,4 @@
-use crate::apps_ui::batch_34::folder_root::support::{has_ftl_key, is_match, line_count, read_locale_catalog, read_rel, require, LOCALES};
+use crate::batch_34::support::{has_ftl_key, is_match, line_count, read_locale_catalog, read_rel, require, LOCALES};
 use std::path::Path;
 
 fn require_no_cdn_or_colors(label: &str, source: &str) -> Result<(), String> {

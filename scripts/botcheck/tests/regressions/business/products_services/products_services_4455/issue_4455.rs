@@ -63,15 +63,15 @@ fn vibe_run_logger_reconciles_events_and_marks_failures() {
         }
     };
     let loaded = context.with(|ctx| -> Result<(), String> {
-        ctx.eval::<(), _>(crate::business::products_services::dom_harness::DOM_HARNESS)
+        ctx.eval::<(), _>(crate::products_services_4455::dom_harness::DOM_HARNESS)
             .map_err(|error| format!("load DOM harness: {error}"))?;
         for (name, source) in &sources {
             ctx.eval::<(), _>(source.as_str())
                 .map_err(|error| format!("load {name}: {error}"))?;
         }
-        ctx.eval::<(), _>(crate::business::products_services::scenarios_sync::SCENARIOS_SYNC)
+        ctx.eval::<(), _>(crate::products_services_4455::scenarios_sync::SCENARIOS_SYNC)
             .map_err(|error| format!("load sync scenarios: {error}"))?;
-        ctx.eval::<(), _>(crate::business::products_services::scenarios_polling::SCENARIOS_POLLING)
+        ctx.eval::<(), _>(crate::products_services_4455::scenarios_polling::SCENARIOS_POLLING)
             .map_err(|error| format!("load polling scenarios: {error}"))?;
         Ok(())
     });

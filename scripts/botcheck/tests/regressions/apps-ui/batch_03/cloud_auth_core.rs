@@ -2,9 +2,9 @@
 //! (`validateRedirect`, `defaultDestination`, `resolveRedirect`,
 //! `buildAuthDestination`), used by `cloud_auth_redirect.test.js`.
 
-use crate::apps_ui::batch_03::folder_root::sso_core::{direct_destination, destination, under_domain, Handoff, Identity};
-use crate::apps_ui::batch_03::folder_root::util::parse_query_pairs;
-use crate::apps_ui::batch_03::folder_root::util_url::Url;
+use crate::batch_03::sso_core::{direct_destination, destination, under_domain, Handoff, Identity};
+use crate::batch_03::util::parse_query_pairs;
+use crate::batch_03::util_url::Url;
 
 #[derive(Clone, Debug)]
 pub struct CloudContext {

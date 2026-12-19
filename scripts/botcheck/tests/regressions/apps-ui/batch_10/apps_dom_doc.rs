@@ -4,8 +4,8 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use crate::apps_ui::batch_10::batch_common::apps_dom::{make_element, Element, Event, Listener};
-use crate::apps_ui::batch_10::common;
+use crate::batch_10::apps_dom::{make_element, Element, Event, Listener};
+use crate::batch_10::common;
 
 pub struct TextNode {
     pub node_type: u32,

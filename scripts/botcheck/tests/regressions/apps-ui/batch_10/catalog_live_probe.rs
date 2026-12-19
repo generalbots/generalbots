@@ -4,7 +4,7 @@ use regex::Regex;
 use serde_json::Value;
 use std::collections::HashMap;
 
-use crate::apps_ui::batch_10::common;
+use crate::batch_10::common;
 
 pub struct CatalogResponse {
     pub status: u16,

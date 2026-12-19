@@ -1,8 +1,8 @@
-use crate::apps_ui::batch_59::folder_root::css_model::{
+use crate::batch_59::css_model::{
     border_px, box_sides, collect_rules, computed_style, css_px, declarations_of, task_geometry,
     token_map, Elem,
 };
-use crate::apps_ui::batch_59::folder_root::support::{between, regex, require_text, strip_comments, suite};
+use crate::batch_59::support::{between, regex, require_text, strip_comments, suite};
 
 #[test]
 fn status_panel_css_defines_phone_targets_and_keeps_desktop_compact() {

@@ -1,7 +1,7 @@
 //! Core port of `botui/ui/login/js/sso-handoff.js`.
 
-use crate::apps_ui::batch_03::folder_root::util::{decode_uri_component, encode_uri_component, serialize_query_pairs};
-use crate::apps_ui::batch_03::folder_root::util_url::{strip_token_params, Url};
+use crate::batch_03::util::{decode_uri_component, encode_uri_component, serialize_query_pairs};
+use crate::batch_03::util_url::{strip_token_params, Url};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 pub const KEY: &str = "gb_sso_state";

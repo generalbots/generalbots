@@ -1,6 +1,6 @@
 use super::logic::*;
 use super::types::*;
-use crate::apps_ui::batch_31::folder_root::support::read_repo;
+use crate::batch_31::support::read_repo;
 use regex::Regex;
 
 fn course_fixture() -> Course {

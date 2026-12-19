@@ -1,5 +1,5 @@
-use crate::apps_ui::batch_34::folder_root::support::require;
-use crate::apps_ui::batch_34::folder_root::theme::{object, Op, ThemeRun};
+use crate::batch_34::support::require;
+use crate::batch_34::theme::{object, Op, ThemeRun};
 
 fn require_visible(run: &ThemeRun, accent: &str, scheme: &str) -> Result<(), String> {
     run.visible(accent, scheme)

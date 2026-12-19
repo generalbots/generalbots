@@ -241,8 +241,8 @@ mod editor_save;
 mod editor_save_4507;
 #[path = "regressions/apps-ui/event_replay_refresh.rs"]
 mod event_replay_refresh;
-#[path = "regressions/apps-ui/issue_4166.rs"]
-mod issue_4166;
+#[path = "regressions/apps-ui/release_evidence_4166.rs"]
+mod release_evidence_4166;
 #[path = "regressions/apps-ui/keyboard_focus.rs"]
 mod keyboard_focus;
 #[path = "regressions/apps-ui/mail_compose_4283_4284.rs"]
@@ -307,3 +307,6 @@ mod virtual_desktop;
 mod wave1_truthfulness;
 #[path = "regressions/apps-ui/workspace_page_delete_atomic.rs"]
 mod workspace_page_delete_atomic;
+
+#[path = "regressions/apps-ui/lists_detail/lists_detail.rs"]
+mod lists_detail;

@@ -13,7 +13,7 @@
 //!
 //! Uses std + regex + serde_json + toml. No node/python subprocess is spawned.
 use std::process::ExitCode;
-use crate::apps_ui::batch_08::folder_impl_src::{
+use crate::batch_08::folder_impl_src::{
     command_catalog, drive_page, linkifier, mobile_audit, pane_container, theme_state,
     toolbar_registry, vibe_markdown, xrm_mobile_4448,
 };
@@ -108,3 +108,7 @@ mod tests {
         xrm_mobile_4448::check()
     }
 }
+
+#[cfg(test)]
+#[path = "mod.rs"]
+mod folder_impl_src;

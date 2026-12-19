@@ -1,7 +1,7 @@
 //! Deep-link, public catalog and discovery tests for `issue3555.rs`.
 
 use super::Compat;
-use crate::apps_ui::batch_33::batch_common::common::{has_re, read_repo, read_suite, suite_root};
+use crate::batch_33::common::{has_re, read_repo, read_suite, suite_root};
 use std::collections::BTreeMap;
 use std::fs;
 

@@ -246,9 +246,9 @@ fn targets_44px_and_sheet_styling_are_shipped_in_css() {
 fn controller_uses_overlay_owner_and_avoids_inline_display_fighting_hidden() {
     let source = suite("chat/modules/46_chat_controls.js");
     assert!(
-        crate::apps_ui::batch_38::folder_root::support::matches(&source, r"GBKeyboard")
-            && crate::apps_ui::batch_38::folder_root::support::matches(&source, r"registerOverlay")
-            && crate::apps_ui::batch_38::folder_root::support::matches(&source, r"unregisterOverlay"),
+        crate::batch_38::support::matches(&source, r"GBKeyboard")
+            && crate::batch_38::support::matches(&source, r"registerOverlay")
+            && crate::batch_38::support::matches(&source, r"unregisterOverlay"),
         "existing overlay owner is used"
     );
     require_absent(&source, r"panel\.style\.display\s*=\s*open", "visibility is hidden attribute");

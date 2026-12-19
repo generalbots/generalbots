@@ -1,6 +1,6 @@
 //! Port of `issue_4144_mobile_window_chrome_offline.js`.
 
-use crate::apps_ui::batch_80::batch_common::common::{regex, Checks};
+use crate::batch_80::common::{regex, Checks};
 
 const COMPACT_HEADER: &str =
     "html[data-shell-mode=\"compact\"] :is(.window-header, .window-header-glass)";
@@ -142,7 +142,7 @@ fn apply_compact_sheet(bounds: &Bounds) -> SheetStyle {
 }
 
 pub fn run(checks: &mut Checks) {
-    let root = crate::apps_ui::batch_80::batch_common::common::repo_root();
+    let root = crate::batch_80::common::repo_root();
     let bbsia = checks.read(&root, "botui/ui/suite/desktop-inline/03_bbsia_mobile.css");
     let touch =
         checks.read(&root, "botui/ui/suite/css/desktop/windows-partials/03_window_touch.css");

@@ -1,7 +1,7 @@
-use crate::apps_ui::batch_55::folder_root::mail_draft_app::{
+use crate::batch_55::mail_draft_app::{
     make_failing_store, make_store, store_set, App, SharedStore, ACCOUNT, DRAFT_KEY,
 };
-use crate::apps_ui::batch_55::folder_root::support::{json_str, require_match, require_text, suite};
+use crate::batch_55::support::{json_str, require_match, require_text, suite};
 use serde_json::{json, Value};
 
 fn seeded_draft(store: &SharedStore, value: Value) {

@@ -88,7 +88,7 @@ macro_rules! ported_checks {
         mod tests {
             $(#[test]
             fn $test_name() -> Result<(), String> {
-                let root = crate::apps_ui::batch_03::folder_root::util::find_root();
+                let root = crate::batch_03::util::find_root();
                 super::$check(&root)
             })*
         }

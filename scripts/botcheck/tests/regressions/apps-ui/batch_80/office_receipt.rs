@@ -1,7 +1,7 @@
 //! Port of `issue_4137_office_save_receipt_scope_offline.js`.
 
-use crate::apps_ui::batch_80::batch_common::common::Checks;
-use crate::apps_ui::batch_80::batch_common::office_outcome::{body_from_headers, normalize, Outcome};
+use crate::batch_80::common::Checks;
+use crate::batch_80::office_outcome::{body_from_headers, normalize, Outcome};
 use serde_json::{Map, Value};
 
 struct Host {
@@ -204,7 +204,7 @@ impl NoticeModel {
 }
 
 pub fn run(checks: &mut Checks) {
-    let root = crate::apps_ui::batch_80::batch_common::common::repo_root();
+    let root = crate::batch_80::common::repo_root();
     let notice_js = checks.read(&root, "botui/ui/suite/js/office-save-notice.js");
     checks.contains_in(&notice_js, "var HOST_ATTR = \"data-office-save-status\"", "scoped host marker");
     checks.contains_in(&notice_js, "var APP_ATTR = \"data-gb-office-app\"", "scoped app marker");

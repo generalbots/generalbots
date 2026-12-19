@@ -1,12 +1,12 @@
 //! #4247 regression checks: pinned workday negative controls, solo/full-corpus
 //! runs, permitted edits with dependent updates and before/after results.
 
-use crate::office_fidelity::{apply_allowed_deltas, compare_packages, load_package_bytes, Package};
+use super::office_fidelity::{apply_allowed_deltas, compare_packages, load_package_bytes, Package};
 use serde_json::{json, Value};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
-use crate::support::{
+use super::support::{
     sha256_hex, zip_entries, zip_read_entry, zip_stored, ZipBuildEntry,
 };
 

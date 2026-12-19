@@ -1,6 +1,6 @@
 //! Port of `botui/ui/suite/tests/issue_3612_offline.js`.
 
-use crate::apps_ui::batch_33::batch_common::common::read_suite;
+use crate::batch_33::common::read_suite;
 
 fn audience_text(kind: &str) -> String {
     match kind {

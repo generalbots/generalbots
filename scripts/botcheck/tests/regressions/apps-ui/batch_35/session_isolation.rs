@@ -346,7 +346,7 @@ fn branch_equal_to_workspace_is_not_duplicated() {
 
 #[test]
 fn source_exports_the_isolation_contract() {
-    let source = crate::apps_ui::batch_35::folder_root::support::read("botui/ui/suite/js/session-isolation.js");
+    let source = crate::batch_35::support::read("botui/ui/suite/js/session-isolation.js");
     assert!(source.contains("window.GBSessionIsolation = {"));
     assert!(source.contains("var IDENTITY_KEY = \"gb-local-identity\";"));
     assert!(source.contains("if (branch && String(branch) !== String(scope))"));

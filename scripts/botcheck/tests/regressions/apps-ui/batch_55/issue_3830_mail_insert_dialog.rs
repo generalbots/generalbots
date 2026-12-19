@@ -1,5 +1,5 @@
-use crate::apps_ui::batch_55::folder_root::insert_world::World;
-use crate::apps_ui::batch_55::folder_root::support::{regex, require_absent, require_before, require_match, require_text, suite};
+use crate::batch_55::insert_world::World;
+use crate::batch_55::support::{regex, require_absent, require_before, require_match, require_text, suite};
 
 const MODULES: [&str; 2] = [
     "mail/modules/02e_insert_dialog.js",

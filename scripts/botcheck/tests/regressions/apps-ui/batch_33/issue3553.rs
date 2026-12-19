@@ -4,7 +4,7 @@
 //! been retired in favour of the Rust guard, so the guard logic is reimplemented
 //! here and exercised against both the fixture tree and generated snippets.
 
-use crate::apps_ui::batch_33::batch_common::common::{read_suite, suite_root, TempDir};
+use crate::batch_33::common::{read_suite, suite_root, TempDir};
 use regex::Regex;
 use std::fs;
 use std::path::{Path, PathBuf};

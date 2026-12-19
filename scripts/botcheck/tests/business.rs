@@ -229,3 +229,38 @@ mod xrm_lead_conversion;
 mod xrm_terminal_transition;
 #[path = "regressions/business/zero_duration_milestone.rs"]
 mod zero_duration_milestone;
+
+#[path = "regressions/business/products_services/products_services.rs"]
+mod products_services;
+
+#[path = "regressions/business/products_services/products_services_error_contracts.rs"]
+mod products_services_error_contracts;
+
+#[path = "regressions/business/products_services/products_services_extra.rs"]
+mod products_services_extra;
+
+#[path = "regressions/business/products_services/products_services_4455.rs"]
+mod products_services_4455;
+
+#[path = "regressions/business/products_services/products_services_4461.rs"]
+mod products_services_4461;
+
+#[path = "regressions/business/products_services/products_services_4468.rs"]
+mod products_services_4468;
+
+#[path = "regressions/business/products_services/products_services_4485.rs"]
+mod products_services_4485;
+
+#[path = "regressions/business/public_vacancies/public_vacancies.rs"]
+mod public_vacancies;
+
+#[path = "../../../botserver/crates/botbanking/src/feed_model.rs"]
+pub mod feed_model;
+#[path = "../../../botserver/crates/botbanking/src/feed_core.rs"]
+pub mod feed_core;
+#[path = "../../../botserver/crates/botbanking/src/feed_provider.rs"]
+pub mod feed_provider;
+#[path = "../../../botserver/crates/botbanking/src/feed_runtime.rs"]
+pub mod feed_runtime;
+#[path = "../../../botserver/crates/botbilling/src/receipt_core.rs"]
+pub mod receipt_core;

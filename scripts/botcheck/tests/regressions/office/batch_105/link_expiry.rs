@@ -104,7 +104,7 @@ fn expired_links_return_generic_404_before_owner_and_document_load() {
             "if link_is_expired(link.expires_at, chrono::Utc::now()) {",
             "resolve_owner(&state, &link)",
             "load_document_from_drive(&state, &owner_id, &link.resource_id)",
-            "crate::office::batch_105::folder_root::access_audit::record_shared_view_with_ip(&state, &link.resource_id, ip.as_deref());",
+            "crate::access_audit::record_shared_view_with_ip(&state, &link.resource_id, ip.as_deref());",
         ],
         "redemption order",
     );
@@ -113,7 +113,7 @@ fn expired_links_return_generic_404_before_owner_and_document_load() {
         &[
             "ConnectInfo(addr): ConnectInfo<SocketAddr>,",
             "let ip = client_ip(Some(&addr));",
-            "crate::office::batch_105::folder_root::access_audit::record_shared_view_with_ip(&state, &link.resource_id, ip.as_deref());",
+            "crate::access_audit::record_shared_view_with_ip(&state, &link.resource_id, ip.as_deref());",
         ],
         "socket-derived view IP",
     );

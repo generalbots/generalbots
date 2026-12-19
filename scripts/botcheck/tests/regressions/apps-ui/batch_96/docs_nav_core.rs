@@ -86,13 +86,13 @@ impl NavStore {
 pub fn validate_html(html: &str, original: &str) -> bool {
     let source = html;
     let blocked = r"(?i)<\s*(script|iframe|object|embed|link|meta|style|form)\b";
-    if crate::apps_ui::batch_96::folder_root::support::regex_is_match(source, blocked) {
+    if crate::batch_96::support::regex_is_match(source, blocked) {
         return false;
     }
-    if crate::apps_ui::batch_96::folder_root::support::regex_is_match(source, r"(?i)\son[a-z]+\s*=") {
+    if crate::batch_96::support::regex_is_match(source, r"(?i)\son[a-z]+\s*=") {
         return false;
     }
-    if crate::apps_ui::batch_96::folder_root::support::regex_is_match(source, r"(?i)javascript\s*:") {
+    if crate::batch_96::support::regex_is_match(source, r"(?i)javascript\s*:") {
         return false;
     }
     if !original.trim().is_empty() && source.trim().is_empty() {

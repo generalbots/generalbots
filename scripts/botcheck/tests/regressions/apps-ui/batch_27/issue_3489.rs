@@ -2,7 +2,7 @@
 
 #[cfg(test)]
 mod tests {
-    use crate::batch::{compile_regex, read_repo};
+    use crate::batch_27::batch::{compile_regex, read_repo};
 
     fn between<'a>(source: &'a str, start: &str, end: &str) -> &'a str {
         let Some(start_at) = source.find(start) else {

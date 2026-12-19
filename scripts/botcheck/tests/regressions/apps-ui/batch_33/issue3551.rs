@@ -1,6 +1,6 @@
 //! Port of `botui/ui/suite/tests/issue_3551_offline.js`.
 
-use crate::apps_ui::batch_33::batch_common::common::{has_re, read_monitoring, read_suite, slice_chars};
+use crate::batch_33::common::{has_re, read_monitoring, read_suite, slice_chars};
 
 #[test]
 fn tiles_are_accessible_controls_that_open_history() {

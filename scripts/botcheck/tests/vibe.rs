@@ -59,3 +59,9 @@ mod vibe_vm_delete_ui;
 mod vm_lifecycle;
 #[path = "regressions/vibe/vm_preview.rs"]
 mod vm_preview;
+
+#[path = "regressions/vibe/vibe_pipeline/vibe_pipeline.rs"]
+mod vibe_pipeline;
+
+#[path = "regressions/vibe/vibe_chat_consent/vibe_chat_consent.rs"]
+mod vibe_chat_consent;

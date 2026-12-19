@@ -1,7 +1,7 @@
-use crate::apps_ui::batch_59::folder_root::chat_model::{
+use crate::batch_59::chat_model::{
     assert_line_break_between, line_break_between, render_chat_html, split_blocks, StreamView,
 };
-use crate::apps_ui::batch_59::folder_root::support::{plain_text, regex, require_match, require_text, suite};
+use crate::batch_59::support::{plain_text, regex, require_match, require_text, suite};
 
 struct CompletedView {
     original_content: String,
@@ -53,7 +53,7 @@ fn source_preserves_inline_hard_breaks_and_drops_block_boundary_breaks() {
         r#"var blocks = "p|h[1-6]|li|ul|ol|blockquote|table|thead|tbody|tfoot|tr|td|th|div|pre|hr|section|details|summary|figure|figcaption|dl|dt|dd";"#,
         "block boundary list",
     );
-    let normalize = crate::apps_ui::batch_59::folder_root::support::between(
+    let normalize = crate::batch_59::support::between(
         &render,
         "function normalizeHardBreaks(html) {",
         "function renderInlineMarkdown",

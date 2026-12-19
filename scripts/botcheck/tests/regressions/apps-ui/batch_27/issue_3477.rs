@@ -2,18 +2,18 @@
 
 #[cfg(test)]
 mod tests {
-    use crate::batch::brush_history::{
+    use crate::batch_27::batch::brush_history::{
         clamp_selection, merge_history_state, merge_history_state_raw, read_history_filter,
         read_history_metrics, read_history_state, selection_state,
     };
-    use crate::batch::brush_model::{
+    use crate::batch_27::batch::brush_model::{
         aggregate, baseline, bucket_value, fmt, slice, BrushRange, Bucket, SelectionState, Series,
     };
-    use crate::batch::brush_render::{
+    use crate::batch_27::batch::brush_render::{
         describe, export_csv, parse_iso_ms, parse_series, records_url, render_table_text,
         DescribeOptions,
     };
-    use crate::batch::compile_regex;
+    use crate::batch_27::batch::compile_regex;
     use serde_json::{json, Value};
 
     fn matches(source: &str, pattern: &str) -> bool {

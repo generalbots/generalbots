@@ -1,4 +1,4 @@
-use crate::business::batch_22::folder_root::helpers::{has, matches, server, suite};
+use crate::batch_22::helpers::{has, matches, server, suite};
 
 #[test]
 fn issue_3343_offline_contract() {

@@ -2,8 +2,8 @@
 
 #[cfg(test)]
 mod tests {
-    use crate::batch::preview_model::{escape, render, sample, tokens};
-    use crate::batch::{compile_regex, count_occurrences, read_repo, LOCALES};
+    use crate::batch_27::batch::preview_model::{escape, render, sample, tokens};
+    use crate::batch_27::batch::{compile_regex, count_occurrences, read_repo, LOCALES};
 
     const VARIABLES: [&str; 6] = [
         "contact.name",

@@ -5,15 +5,15 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use crate::apps_ui::batch_10::batch_common::cdp_client::{
+use crate::batch_10::cdp_client::{
     close_target, create_target, list_targets, BrowserInfo, CdpConnection,
 };
-use crate::apps_ui::batch_10::batch_common::cdp_ws::CdpError;
+use crate::batch_10::cdp_ws::CdpError;
 
 pub const MAX_TABS: usize = 4;
 pub const DEFAULT_TIMEOUT: u64 = 5000;
 
-pub use crate::apps_ui::batch_10::batch_common::cdp_page_scripts::{
+pub use crate::batch_10::cdp_page_scripts::{
     visible_state, VisibleElement, CLICK_FN, FILL_FN, INPUT_VALUE_FN, SET_CONTENT_FN, STYLE_FN,
     VISIBLE_PREDICATE_FN,
 };

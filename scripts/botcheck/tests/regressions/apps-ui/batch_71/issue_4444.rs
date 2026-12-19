@@ -1,4 +1,4 @@
-use crate::apps_ui::batch_71::folder_root::support::{require_absent, require_locale_key_line, require_text, suite};
+use crate::batch_71::support::{require_absent, require_locale_key_line, require_text, suite};
 use regex::escape;
 
 const COMPACT_WIDTH: i32 = 720;

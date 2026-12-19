@@ -4,23 +4,23 @@ use regex::Regex;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-pub use super::folder_impl_src::batch::issue_3476;
-pub use super::folder_impl_src::batch::issue_3477;
-pub use super::folder_impl_src::batch::issue_3477_source;
-pub use super::folder_impl_src::batch::issue_3480;
-pub use super::folder_impl_src::batch::issue_3483;
-pub use super::folder_impl_src::batch::issue_3487;
-pub use super::folder_impl_src::batch::issue_3488;
-pub use super::folder_impl_src::batch::issue_3489;
-pub use super::folder_impl_src::batch::issue_3490;
+pub mod issue_3476;
+pub mod issue_3477;
+pub mod issue_3477_source;
+pub mod issue_3480;
+pub mod issue_3483;
+pub mod issue_3487;
+pub mod issue_3488;
+pub mod issue_3489;
+pub mod issue_3490;
 
-pub use super::folder_impl_src::batch::brush_history;
-pub use super::folder_impl_src::batch::brush_model;
-pub use super::folder_impl_src::batch::brush_render;
-pub use super::folder_impl_src::batch::chat_model;
-pub use super::folder_impl_src::batch::chips_model;
-pub use super::folder_impl_src::batch::preview_model;
-pub use super::folder_impl_src::batch::timeline_model;
+pub mod brush_history;
+pub mod brush_model;
+pub mod brush_render;
+pub mod chat_model;
+pub mod chips_model;
+pub mod preview_model;
+pub mod timeline_model;
 
 pub fn repo_root() -> PathBuf {
     let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");

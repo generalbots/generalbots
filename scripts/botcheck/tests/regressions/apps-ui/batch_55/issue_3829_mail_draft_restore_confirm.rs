@@ -1,5 +1,5 @@
-use crate::apps_ui::batch_55::folder_root::draft_restore_app::{make_store, open_offer, seed_draft, DraftApp};
-use crate::apps_ui::batch_55::folder_root::support::{
+use crate::batch_55::draft_restore_app::{make_store, open_offer, seed_draft, DraftApp};
+use crate::batch_55::support::{
     json_str, locale_catalog, read, require_absent, require_before, require_match, require_text,
     suite, LOCALES,
 };

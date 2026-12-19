@@ -1,7 +1,7 @@
 //! Port of `botui/tests/connector_consent.test.js` (#3580): shared-scope cells
 //! and connected-row rendering from `botui/ui/suite/integrations/modules/`.
 
-use crate::apps_ui::batch_03::folder_root::util::{read_or_record, Checks};
+use crate::batch_03::util::{read_or_record, Checks};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::path::Path;
@@ -358,7 +358,7 @@ pub fn run(root: &Path) -> Result<(), String> {
 mod tests {
     #[test]
     fn connector_consent_ports_all_assertions() -> Result<(), String> {
-        let root = crate::apps_ui::batch_03::folder_root::util::find_root();
+        let root = crate::batch_03::util::find_root();
         super::run(&root)
     }
 }

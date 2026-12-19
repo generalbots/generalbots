@@ -1,7 +1,7 @@
-use crate::apps_ui::batch_59::folder_root::chat_model::{
+use crate::batch_59::chat_model::{
     has_strong, render_chat_html, split_blocks, strip_markdown_blocks, strip_think_tags, StreamView,
 };
-use crate::apps_ui::batch_59::folder_root::support::{between, plain_text, require_absent, require_match, require_text, suite};
+use crate::batch_59::support::{between, plain_text, require_absent, require_match, require_text, suite};
 
 const WARNING: &str = "Não aprove o pagamento.";
 const FULL_HTML: &str = "Não aprove o pagamento.\n\nMotivo: <strong>falta o recibo</strong>.";

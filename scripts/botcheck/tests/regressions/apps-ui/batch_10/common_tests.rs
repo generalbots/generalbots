@@ -1,4 +1,4 @@
-use crate::apps_ui::batch_10::batch_common::common::*;
+use crate::batch_10::common::*;
 
     #[test]
     fn sha1_and_base64_match_rfc_6455_example() {

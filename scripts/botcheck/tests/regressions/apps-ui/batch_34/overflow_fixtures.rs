@@ -1,6 +1,6 @@
-use crate::apps_ui::batch_34::folder_root::dom::Rect;
-use crate::apps_ui::batch_34::folder_root::overflow::{OverflowEnv, OverflowOptions};
-use crate::apps_ui::batch_34::folder_root::support::require;
+use crate::batch_34::dom::Rect;
+use crate::batch_34::overflow::{OverflowEnv, OverflowOptions};
+use crate::batch_34::support::require;
 
 const SHEET_LONG: &str = "Comando extremamente longo para confirmar que nenhum texto fica cortado";
 

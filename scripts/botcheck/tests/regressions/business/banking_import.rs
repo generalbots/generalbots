@@ -8,19 +8,11 @@
 use std::fs;
 use std::path::PathBuf;
 
-#[path = "../../../../../botserver/crates/botbanking/src/feed_model.rs"]
-mod feed_model;
-#[path = "../../../../../botserver/crates/botbanking/src/feed_core.rs"]
-mod feed_core;
-#[path = "../../../../../botserver/crates/botbanking/src/feed_provider.rs"]
-mod feed_provider;
-#[path = "../../../../../botserver/crates/botbanking/src/feed_runtime.rs"]
-mod feed_runtime;
 
-use feed_core::{FeedError, FeedLedger, StagedImport};
-use feed_model::{FeedBalance, FeedStatus, FeedTransaction, QuarantinedRow, SourceKey};
-use feed_provider::{parse_exact_minor_units, DateWindow, ProviderContext, ProviderFetchError};
-use feed_runtime::{
+use crate::feed_core::{FeedError, FeedLedger, StagedImport};
+use crate::feed_model::{FeedBalance, FeedStatus, FeedTransaction, QuarantinedRow, SourceKey};
+use crate::feed_provider::{parse_exact_minor_units, DateWindow, ProviderContext, ProviderFetchError};
+use crate::feed_runtime::{
     checkpoint_advance_allowed, retry_delay_after, AccountJobRegistry, EventCoalescer,
     EventDecision, EventError, FeedEvent, JobError, RetryPolicy,
 };
@@ -360,7 +352,7 @@ fn provider_normalization_windows_retries_and_exact_units_are_bounded() {
         environment: " Production ".to_string(),
         credential_envelope: None,
     };
-    let normalized = feed_provider::bind_transaction_to_context(
+    let normalized = crate::feed_provider::bind_transaction_to_context(
         &context,
         "acc-1",
         tx("other", "other", Some("ext-1"), FeedStatus::Posted, 60_000, "BRL", 1),

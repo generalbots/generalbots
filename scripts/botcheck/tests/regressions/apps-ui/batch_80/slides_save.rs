@@ -1,7 +1,7 @@
 //! Port of `issue_4140_slides_save_identity_offline.js`.
 
-use crate::apps_ui::batch_80::batch_common::common::{Checks, LOCALES};
-use crate::apps_ui::batch_80::batch_common::office_outcome::normalize;
+use crate::batch_80::common::{Checks, LOCALES};
+use crate::batch_80::office_outcome::normalize;
 use serde_json::json;
 
 fn receipt_for(body: &serde_json::Value, app: &str) -> (String, String) {
@@ -10,7 +10,7 @@ fn receipt_for(body: &serde_json::Value, app: &str) -> (String, String) {
 }
 
 pub fn run(checks: &mut Checks) {
-    let root = crate::apps_ui::batch_80::batch_common::common::repo_root();
+    let root = crate::batch_80::common::repo_root();
     let module = "botui/ui/suite/slides/modules/01b_save_close.js";
     checks.file_contains(
         &root,
@@ -128,7 +128,7 @@ pub fn run(checks: &mut Checks) {
         "Sheet keeps its green Saved receipt for a model-only copy without a target",
     );
 
-    crate::apps_ui::batch_80::batch_common::slides_close::run(checks);
+    crate::batch_80::slides_close::run(checks);
 
     let save = checks.read(
         &root,

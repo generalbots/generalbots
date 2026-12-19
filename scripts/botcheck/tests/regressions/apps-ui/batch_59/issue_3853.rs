@@ -1,5 +1,5 @@
-use crate::apps_ui::batch_59::folder_root::chat_model::{render_markdown, strip_markdown_blocks};
-use crate::apps_ui::batch_59::folder_root::support::{between, require_absent, require_match, require_text, suite};
+use crate::batch_59::chat_model::{render_markdown, strip_markdown_blocks};
+use crate::batch_59::support::{between, require_absent, require_match, require_text, suite};
 
 const FIXTURE: &str = "Resumo.\n\n- Departamento financeiro deve reter o pagamento.\n- Cargo responsável: gerente.";
 

@@ -1,7 +1,7 @@
 //! Catalog and resolver tests for `issue3555.rs`.
 
 use super::{ids_in, product_list, registry_block, Compat};
-use crate::apps_ui::batch_33::batch_common::common::repo_root;
+use crate::batch_33::common::repo_root;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -10,8 +10,8 @@ fn client_and_server_catalogs_carry_the_same_stable_id_set() {
     let client = ids_in(&registry_block());
     let server_text = format!(
         "{}\n{}",
-        crate::apps_ui::batch_33::batch_common::common::read_repo("botserver/src/apps/registry/entries.rs"),
-        crate::apps_ui::batch_33::batch_common::common::read_repo("botserver/src/apps/registry/entries_extra.rs")
+        crate::batch_33::common::read_repo("botserver/src/apps/registry/entries.rs"),
+        crate::batch_33::common::read_repo("botserver/src/apps/registry/entries_extra.rs")
     );
     let server = ids_in(&server_text);
     let client_set: BTreeSet<String> = client.iter().cloned().collect();
@@ -29,7 +29,7 @@ fn client_and_server_catalogs_carry_the_same_stable_id_set() {
 fn product_profiles_classify_same_surviving_ids_exactly_once() {
     let client: BTreeSet<String> = ids_in(&registry_block()).into_iter().collect();
     for file in ["botserver/.product", "botserver/.product.desktop-local"] {
-        let text = crate::apps_ui::batch_33::batch_common::common::read_repo(file);
+        let text = crate::batch_33::common::read_repo(file);
         let mut all = product_list(&text, "apps");
         all.extend(product_list(&text, "preview_apps"));
         all.extend(product_list(&text, "hidden_apps"));

@@ -1,5 +1,5 @@
-use crate::apps_ui::batch_55::folder_root::insert_url::normalize_url;
-use crate::apps_ui::batch_55::folder_root::insert_world::{CancelOutcome, KeyOutcome, NodeId, World};
+use crate::batch_55::insert_url::normalize_url;
+use crate::batch_55::insert_world::{CancelOutcome, KeyOutcome, NodeId, World};
 
 impl World {
     pub fn open(&mut self, kind: &str) -> bool {

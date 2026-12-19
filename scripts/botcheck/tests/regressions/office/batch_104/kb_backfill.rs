@@ -162,7 +162,7 @@ fn kb_backfill_runs_once_at_router_merge_boot_not_per_request() {
     let call = find_index(&src, "reindex_persisted_documents().await", "backfill call");
     let docs_merge = find_index(
         &src,
-        "crate::apps_ui::batch_11::folder_impl_src::docs::configure_docs_routes()",
+        "crate::docs::configure_docs_routes()",
         "docs router registration",
     );
     assert!(

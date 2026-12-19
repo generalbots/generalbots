@@ -213,14 +213,14 @@ fn clamp_keeps_valid_user_rectangle() {
 
 #[test]
 fn source_contract_uses_workspace_client_box_and_transform_free_metrics() {
-    let chrome = crate::apps_ui::batch_35::folder_root::support::read("botui/ui/suite/js/window-manager/03_window_chrome.js");
-    let core = crate::apps_ui::batch_35::folder_root::support::read("botui/ui/suite/js/window-manager/02_class_core.js");
+    let chrome = crate::batch_35::support::read("botui/ui/suite/js/window-manager/03_window_chrome.js");
+    let core = crate::batch_35::support::read("botui/ui/suite/js/window-manager/02_class_core.js");
     assert!(core.contains("workspace.clientWidth || wRect.width"));
     assert!(core.contains("workspace.clientHeight || wRect.height"));
     assert!(chrome.contains("win.offsetWidth || rect.width"));
     assert!(chrome.contains("win.offsetHeight || rect.height"));
     assert!(chrome.contains("if (win.classList.contains(\"window-maximized-target\")) return;"));
-    let snap = crate::apps_ui::batch_35::folder_root::support::read("botui/ui/suite/js/window-manager/03b_snap_geometry.js");
+    let snap = crate::batch_35::support::read("botui/ui/suite/js/window-manager/03b_snap_geometry.js");
     assert!(snap.contains("var SNAP_GUTTER = 4;"));
     assert!(snap.contains("resolveSnapRect(layout, id)"));
 }

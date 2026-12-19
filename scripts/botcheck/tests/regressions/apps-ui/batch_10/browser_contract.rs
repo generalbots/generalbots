@@ -3,9 +3,9 @@
 use serde_json::Value;
 use std::collections::HashMap;
 
-use crate::apps_ui::batch_10::batch_common::cdp_client::BrowserInfo;
-use crate::apps_ui::batch_10::batch_common::cdp_page::{CdpPage, OpenOptions};
-use crate::apps_ui::batch_10::batch_common::cdp_ws::CdpError;
+use crate::batch_10::cdp_client::BrowserInfo;
+use crate::batch_10::cdp_page::{CdpPage, OpenOptions};
+use crate::batch_10::cdp_ws::CdpError;
 
 pub const EXIT_OK: i32 = 0;
 pub const EXIT_ASSERTION: i32 = 1;
@@ -72,7 +72,7 @@ where
 pub fn detect_browser(
     env: &HashMap<String, String>,
 ) -> Result<BrowserInfo, ContractError> {
-    detect_browser_with(env, crate::apps_ui::batch_10::batch_common::cdp_client::detect_browser)
+    detect_browser_with(env, crate::batch_10::cdp_client::detect_browser)
 }
 
 pub fn open_page_with_env(

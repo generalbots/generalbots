@@ -1,7 +1,7 @@
 //! Analytics brush rendering, CSV and URL helpers (#3477), reimplemented from
 //! `analytics-brush-chart.js`.
 
-use crate::batch::brush_model::{
+use crate::batch_27::batch::brush_model::{
     aggregate, baseline, bucket_value, fmt, format_js_number, is_rate, no_denominator,
     previous_buckets, slice, unit_label, Bucket, Series, CSV_NO_DENOMINATOR,
 };

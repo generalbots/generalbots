@@ -165,7 +165,7 @@ impl Client {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::apps_ui::batch_38::folder_root::issue_3705_harness::fixture;
+    use crate::batch_38::issue_3705_harness::fixture;
 
     #[test]
     fn client_grid_formula_and_anchor_primitives_work() {

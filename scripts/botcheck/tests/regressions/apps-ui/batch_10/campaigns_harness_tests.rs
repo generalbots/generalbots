@@ -1,4 +1,4 @@
-use crate::apps_ui::batch_10::batch_common::campaigns_harness::*;
+use crate::batch_10::campaigns_harness::*;
 use serde_json::json;
 use std::cell::Cell;
 use std::rc::Rc;

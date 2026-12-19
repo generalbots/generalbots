@@ -1,5 +1,5 @@
-use crate::apps_ui::batch_59::folder_root::sheet_model::{plan, Mode, PlanResult, SheetEnv};
-use crate::apps_ui::batch_59::folder_root::support::{between, require_absent, require_match, require_text, suite};
+use crate::batch_59::sheet_model::{plan, Mode, PlanResult, SheetEnv};
+use crate::batch_59::support::{between, require_absent, require_match, require_text, suite};
 
 #[test]
 fn source_exposes_awaitable_cell_commit_and_honest_failures() {

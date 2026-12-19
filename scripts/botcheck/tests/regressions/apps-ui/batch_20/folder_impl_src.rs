@@ -12,4 +12,5 @@
 //! JavaScript tests; live/browser-only gaps are noted in the module docs.
 
 #[cfg(test)]
-
+#[path = "mod.rs"]
+mod folder_impl_src;

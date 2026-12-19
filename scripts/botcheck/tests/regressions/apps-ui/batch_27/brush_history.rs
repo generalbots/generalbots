@@ -1,7 +1,7 @@
 //! Analytics brush Back/history state (#3477), reimplemented from
 //! `analytics-brush-history.js`.
 
-use crate::batch::brush_model::{BrushRange, HISTORY_KEY, SelectionState, Series};
+use crate::batch_27::batch::brush_model::{BrushRange, HISTORY_KEY, SelectionState, Series};
 use serde_json::{json, Map, Value};
 
 pub fn clamp_selection(series: &Series, selection: Option<BrushRange>) -> BrushRange {

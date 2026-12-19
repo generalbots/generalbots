@@ -2,9 +2,9 @@
 
 #[cfg(test)]
 mod tests {
-    use crate::batch::compile_regex;
-    use crate::batch::read_repo;
-    use crate::batch::timeline_model::{collect_steps, first_blocked, is_blocked, snapshot};
+    use crate::batch_27::batch::compile_regex;
+    use crate::batch_27::batch::read_repo;
+    use crate::batch_27::batch::timeline_model::{collect_steps, first_blocked, is_blocked, snapshot};
     use serde_json::json;
 
     fn between<'a>(source: &'a str, start: &str, end: &str) -> &'a str {

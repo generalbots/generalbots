@@ -1,6 +1,6 @@
 //! Slides close/retry state machine for the #4140 port.
 
-use crate::apps_ui::batch_80::batch_common::common::Checks;
+use crate::batch_80::common::Checks;
 use serde_json::{json, Value};
 
 fn is_durable_save(body: &Value) -> bool {

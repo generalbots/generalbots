@@ -1,6 +1,6 @@
-use crate::apps_ui::batch_10::batch_common::cdp_client::BrowserInfo;
-use crate::apps_ui::batch_10::batch_common::cdp_page::*;
-use crate::apps_ui::batch_10::batch_common::cdp_ws::CdpError;
+use crate::batch_10::cdp_client::BrowserInfo;
+use crate::batch_10::cdp_page::*;
+use crate::batch_10::cdp_ws::CdpError;
 use serde_json::{json, Value};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -337,7 +337,7 @@ fn page_helpers_send_expected_dom_expressions_and_wrap_script_errors() {
         Ok(_) => assert!(false, "missing script path must fail"),
         Err(error) => assert_eq!(error.code, "FILE"),
     }
-    let fixture_path = crate::apps_ui::batch_10::batch_common::common::root()
+    let fixture_path = crate::batch_10::common::root()
         .join("scripts/botcheck/tests/regressions/apps-ui/batch_10/common_tests.rs")
         .to_string_lossy()
         .into_owned();
@@ -348,7 +348,7 @@ fn page_helpers_send_expected_dom_expressions_and_wrap_script_errors() {
         Ok(_) => {}
         Err(error) => assert!(false, "style path read failed: {} {}", error.code, error.message),
     }
-    assert!(sent_expressions(&sent).iter().any(|value| value.contains("use crate::apps_ui::batch_10::common")));
+    assert!(sent_expressions(&sent).iter().any(|value| value.contains("use crate::common")));
 }
 
 #[test]

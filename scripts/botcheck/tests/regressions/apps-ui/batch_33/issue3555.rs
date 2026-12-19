@@ -1,7 +1,7 @@
 //! Port of the catalog/compatibility half of
 //! `botui/ui/suite/tests/issue_3555_offline.js`.
 
-use crate::apps_ui::batch_33::batch_common::common::read_suite;
+use crate::batch_33::common::read_suite;
 use regex::Regex;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};

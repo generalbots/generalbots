@@ -1,9 +1,9 @@
 //! Port of `botui/tests/clock_stopwatch_persist.test.js` (#3532/#3572):
 //! stopwatch persistence keyed by the session-isolation identity scope.
 
-use crate::apps_ui::batch_03::folder_root::clock_stopwatch_engine::open_clock;
-use crate::apps_ui::batch_03::folder_root::isolation::User;
-use crate::apps_ui::batch_03::folder_root::util::{read_or_record, shared_storage, storage_get, storage_set, Checks};
+use crate::batch_03::clock_stopwatch_engine::open_clock;
+use crate::batch_03::isolation::User;
+use crate::batch_03::util::{read_or_record, shared_storage, storage_get, storage_set, Checks};
 use std::cell::Cell;
 use std::path::Path;
 use std::rc::Rc;
@@ -246,13 +246,13 @@ pub fn run(root: &Path) -> Result<(), String> {
 mod tests {
     #[test]
     fn clock_stopwatch_persist_ports_all_assertions() -> Result<(), String> {
-        let root = crate::apps_ui::batch_03::folder_root::util::find_root();
+        let root = crate::batch_03::util::find_root();
         super::run(&root)
     }
 
     #[test]
     fn format_stopwatch_tenths_and_minutes() {
-        use crate::apps_ui::batch_03::folder_root::clock_stopwatch_engine::format_stopwatch;
+        use crate::batch_03::clock_stopwatch_engine::format_stopwatch;
         assert_eq!(format_stopwatch(0.0), "00:00.0");
         assert_eq!(format_stopwatch(1600.0), "00:01.6");
         assert_eq!(format_stopwatch(6000.0), "00:06.0");

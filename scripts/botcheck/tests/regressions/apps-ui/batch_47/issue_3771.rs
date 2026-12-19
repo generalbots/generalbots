@@ -2,7 +2,7 @@
 
 #[cfg(test)]
 mod tests {
-    use crate::apps_ui::batch_47::folder_impl_src::batch::common::read_repo;
+    use crate::batch_47::batch::common::read_repo;
 
     #[derive(Clone, Copy, PartialEq, Eq)]
     enum ProgressMode {

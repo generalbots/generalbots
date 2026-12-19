@@ -7,8 +7,6 @@ mod support;
 mod office_fidelity;
 #[path = "office_fidelity_controls_support/mod.rs"]
 mod issue_4247_controls;
-#[path = "office_fidelity_controls_mod.rs"]
-mod support_mod;
 
 use issue_4247_controls::*;
 use serde_json::{json, Value};

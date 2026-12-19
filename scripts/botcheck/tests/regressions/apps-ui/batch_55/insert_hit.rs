@@ -1,4 +1,4 @@
-use crate::apps_ui::batch_55::folder_root::insert_world::{NodeId, World};
+use crate::batch_55::insert_world::{NodeId, World};
 
 impl World {
     fn visible(&self, node: NodeId) -> bool {

@@ -1,4 +1,4 @@
-use crate::apps_ui::batch_35::folder_root::rbac_policy::{
+use crate::batch_35::rbac_policy::{
     revalidate_registry_access, registry_ids_from_source, signed_out, user_session, AccessPolicy,
     CatalogApp, CatalogCommand, GrantOptions, Manager, Policy, RevalidateState, RouteRule, Storage,
     WindowRecord, DISPOSITIONS, OPERATIONS, VERSION,
@@ -321,11 +321,11 @@ fn fresh_sign_in_releases_signed_out_gate_without_closing_live_windows() {
 
 #[test]
 fn source_contract_declares_version_rules_and_revalidation() {
-    let source = crate::apps_ui::batch_35::folder_root::support::read("botui/ui/suite/js/app-permissions.js");
+    let source = crate::batch_35::support::read("botui/ui/suite/js/app-permissions.js");
     assert!(source.contains("var VERSION = 1;"));
     assert!(source.contains("var REGISTRY_IDS = ["));
     assert!(source.contains("app-permissions") || source.contains("GBAppPermissions"));
-    let session = crate::apps_ui::batch_35::folder_root::support::read("botui/ui/suite/js/app-permissions-session.js");
+    let session = crate::batch_35::support::read("botui/ui/suite/js/app-permissions-session.js");
     assert!(session.contains("function revalidateRegistryAccess(wm, options)"));
     assert!(session.contains("gb-pinned-launcher"));
     assert!(session.contains("app-admin-only-title"));

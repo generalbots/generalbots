@@ -1,4 +1,4 @@
-use crate::apps_ui::batch_47::folder_impl_src::batch::common::OrAssert;
+use crate::batch_47::batch::common::OrAssert;
 use super::*;
 
     #[test]

@@ -2,9 +2,9 @@
 
 #[cfg(test)]
 mod tests {
-    use crate::apps_ui::batch_47::folder_impl_src::batch::common::OrAssert;
-    use crate::apps_ui::batch_47::folder_impl_src::batch::common::read_repo;
-    use crate::apps_ui::batch_47::folder_impl_src::batch::find_replace_model::FindModel;
+    use crate::batch_47::batch::common::OrAssert;
+    use crate::batch_47::batch::common::read_repo;
+    use crate::batch_47::batch::find_replace_model::FindModel;
     use std::collections::BTreeMap;
 
     fn catalog() -> BTreeMap<&'static str, &'static str> {

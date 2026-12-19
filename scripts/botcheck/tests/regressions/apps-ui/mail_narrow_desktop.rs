@@ -8,6 +8,7 @@
 //! for `.mail-layout`, and records the computed tracks and rendered widths
 //! at 360, 550, 560, 719, 720 and 721 CSS px.
 
+#[path = "mail_narrow_desktop_support/mod.rs"]
 mod mail_narrow_4502;
 
 use mail_narrow_4502::{

@@ -1,6 +1,6 @@
-use crate::apps_ui::batch_10::batch_common::cdp_client::*;
-use crate::apps_ui::batch_10::batch_common::cdp_ws::{accept_key, encode_frame, parse_frame, OPCODE_CLOSE, OPCODE_PONG, OPCODE_TEXT};
-use crate::apps_ui::batch_10::common;
+use crate::batch_10::cdp_client::*;
+use crate::batch_10::cdp_ws::{accept_key, encode_frame, parse_frame, OPCODE_CLOSE, OPCODE_PONG, OPCODE_TEXT};
+use crate::batch_10::common;
 use serde_json::{json, Value};
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};

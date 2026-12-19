@@ -1,7 +1,7 @@
 //! Impact-card fixtures and tests (child of `issue3614.rs`).
 
 use super::*;
-use crate::apps_ui::batch_33::batch_common::common::read_suite;
+use crate::batch_33::common::read_suite;
 
 fn fixtures() -> (Vec<Row>, TemplateDef, Proposed, Vec<String>) {
     let rows = vec![

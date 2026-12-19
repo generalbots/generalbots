@@ -1,7 +1,7 @@
-#[path = "part1.rs"]
+#[path = "tests/part1.rs"]
 mod part1;
 
-    use crate::apps_ui::batch_47::folder_impl_src::batch::common::read_repo;
+    use crate::batch_47::batch::common::read_repo;
 
     #[derive(Clone)]
     struct Deck {

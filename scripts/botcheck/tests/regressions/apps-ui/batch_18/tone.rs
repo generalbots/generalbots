@@ -371,5 +371,5 @@ fn diff_html(ops: &[Value], side: &str) -> String {
 }
 
 #[cfg(test)]
-#[path = "tests.rs"]
+#[path = "tone/tests.rs"]
 mod tests;
