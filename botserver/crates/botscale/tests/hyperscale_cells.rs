@@ -80,6 +80,9 @@ fn connection_tier_sizes_millions_with_bounded_memory_and_queues() {
 fn cell_partitions_isolate_noisy_tenant_and_support_cross_cell_audit_events() {
     let outbox = PartitionedOutbox::new("cell-a", 16);
     let noisy_partition = outbox.partition_for("noisy", "thread-noisy");
+    let quiet_stream = "thread-2";
+    let quiet_partition = outbox.partition_for("quiet", quiet_stream);
+    assert_ne!(noisy_partition, quiet_partition);
     for index in 0..50 {
         outbox
             .append(
@@ -98,7 +101,7 @@ fn cell_partitions_isolate_noisy_tenant_and_support_cross_cell_audit_events() {
     let quiet_event = outbox
         .append(
             "quiet",
-            "thread-quiet",
+            quiet_stream,
             "chat.done",
             1,
             json!({"ok": true}),
@@ -112,6 +115,7 @@ fn cell_partitions_isolate_noisy_tenant_and_support_cross_cell_audit_events() {
         .claim_partition_batch(quiet_event.partition_id, "relay-q", 8, 200, 1_000, 8)
         .unwrap_or_else(|error| panic!("{error}"));
     assert_eq!(quiet_batch.len(), 1);
+    assert_eq!(quiet_event.partition_id, quiet_partition);
     let noisy_batch = outbox
         .claim_partition_batch(noisy_partition, "relay-n", 50, 200, 1_000, 4)
         .unwrap_or_else(|error| panic!("{error}"));

@@ -67,8 +67,9 @@ Migration is generation-fenced and reversible:
    old-generation commands and cached sessions are rejected by the old fence.
 
 Draining a cell (`POST /api/scale/cells/<cell_id>/drain` or `drain=true`) stops
-new tenant placement while existing tenants finish or migrate. A drained cell
-keeps its local health endpoint live but is removed from edge rotation.
+new tenant placement and directory routing while active connections finish and
+tenants migrate. A drained cell keeps its local health endpoint live but is
+removed from edge rotation.
 
 ## Event streams and outbox
 
@@ -119,14 +120,17 @@ for millions of simultaneous WebSocket/SSE/HTTP connections:
   cell's connection nodes separately from registered accounts and concurrent
   active operations, including one-node failure headroom and bounded memory.
 
-Example target (provider scale, 20,000,000 persistent connections,
-5,000,000 concurrent operations, 1,000,000 active tenants) with 500,000
-connections/node, 80,000 operations/node and 20% headroom:
+Example demand (20,000,000 persistent connections, 5,000,000 concurrent
+operations, 1,000,000 active tenants) with 500,000 connections/node, 80,000
+operations/node and 20% headroom:
 
 - effective capacity per node: 400,000 connections / 64,000 operations;
-- required nodes = max(ceil(20M/400k), ceil(5M/64k), ceil(1M/50k)) = 50;
-- with one-node failure headroom = **51 connection nodes** (plus cell-level
-  gateway/worker/Vibe nodes).
+- required nodes = max(ceil(20M/400k), ceil(5M/64k), ceil(1M/50k)) =
+  max(50, 79, 20) = **79**;
+- with one-node failure headroom = **80 connection nodes** (plus cell-level
+  gateway/worker/Vibe nodes). The active-operation current-vs-connection
+  dimension is the binding limit in this example; split the demand across cells
+  when planning per cell.
 
 ## Vibe placement at high density
 

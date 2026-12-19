@@ -52,7 +52,7 @@ impl CellState {
 
     #[must_use]
     pub fn serves_existing_tenants(self) -> bool {
-        matches!(self, Self::Active | Self::Draining | Self::ReadOnly)
+        matches!(self, Self::Active | Self::ReadOnly)
     }
 }
 
@@ -169,6 +169,9 @@ impl CellRecord {
 
     #[must_use]
     pub fn effective_state(&self, now_ms: i64, heartbeat_ttl_ms: i64) -> CellState {
+        if self.state == CellState::Retired {
+            return CellState::Retired;
+        }
         if self.drain {
             return CellState::Draining;
         }
@@ -457,8 +460,9 @@ pub struct ConnectionTierPlan {
     pub notes: Vec<String>,
 }
 
-/// Plan the connection-gateway tier for one cell. Persistent connections and
-/// concurrent active operations are sized independently from registered users.
+/// Plan the connection-gateway tier for a cell or deployment demand.
+/// Persistent connections, concurrent active operations and active tenants are
+/// sized independently from registered accounts.
 pub fn plan_connection_tier(
     demand: &ConnectionDemand,
     spec: &ConnectionTierSpec,

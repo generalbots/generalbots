@@ -263,7 +263,7 @@ mod tests {
     fn partitions_keep_sequences_and_noisy_tenant_share_bounded() {
         let outbox = PartitionedOutbox::new("cell-a", 8);
         let noisy_partition = outbox.partition_for("noisy", "thread-noisy");
-        let quiet_partition = outbox.partition_for("quiet", "thread-quiet");
+        let quiet_partition = outbox.partition_for("quiet", "thread-2");
         for index in 0..20 {
             outbox
                 .append(
@@ -314,6 +314,51 @@ mod tests {
         assert!(noisy_metrics
             .iter()
             .any(|metric| metric.partition_id == quiet_partition && metric.pending_tenants == 1));
+    }
+
+    #[test]
+    fn per_tenant_share_still_admits_other_tenants_in_same_partition() {
+        let outbox = PartitionedOutbox::new("cell-a", 1);
+        for index in 0..10 {
+            outbox
+                .append(
+                    "noisy",
+                    "thread",
+                    "chat.delta",
+                    1,
+                    json!({"n": index}),
+                    index as i64,
+                    None,
+                    None,
+                    Some(format!("noisy-{index}")),
+                )
+                .unwrap_or_else(|error| panic!("{error}"));
+        }
+        outbox
+            .append(
+                "quiet",
+                "thread",
+                "chat.done",
+                1,
+                json!({"ok": true}),
+                5,
+                None,
+                None,
+                Some("quiet-1".into()),
+            )
+            .unwrap_or_else(|error| panic!("{error}"));
+        let batch = outbox
+            .claim_partition_batch(0, "relay", 4, 100, 50, 2)
+            .unwrap_or_else(|error| panic!("{error}"));
+        assert_eq!(batch.len(), 3);
+        assert!(batch.iter().any(|event| event.event.tenant_id == "quiet"));
+        assert_eq!(
+            batch
+                .iter()
+                .filter(|event| event.event.tenant_id == "noisy")
+                .count(),
+            2
+        );
     }
 
     #[test]
