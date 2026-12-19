@@ -148,6 +148,7 @@ members = [
   "botserver/crates/botcontracts-ai",
   "botserver/crates/botscale",
   "botserver/crates/botscale-pg",
+  "botserver/crates/botroleengines",
   "botserver/crates/botgateway",
   "botserver/crates/botrealtime-role",
   "botserver/crates/botoffice",
@@ -200,6 +201,7 @@ botcontracts-events = { path = "botserver/crates/botcontracts-events" }
 botcontracts-ai = { path = "botserver/crates/botcontracts-ai" }
 botscale = { path = "botserver/crates/botscale" }
 botscale-pg = { path = "botserver/crates/botscale-pg" }
+botroleengines = { path = "botserver/crates/botroleengines" }
 botlib = { path = "botlib" }
 botlog = { path = "botserver/crates/botlog" }
 http = "1.0"

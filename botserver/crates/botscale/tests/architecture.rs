@@ -90,6 +90,7 @@ fn new_scale_crates_are_workspace_members() {
         "botserver/crates/botcontracts-ai",
         "botserver/crates/botscale",
         "botserver/crates/botscale-pg",
+        "botserver/crates/botroleengines",
         "botserver/crates/botgateway",
         "botserver/crates/botrealtime-role",
         "botserver/crates/botoffice",
@@ -105,5 +106,29 @@ fn new_scale_crates_are_workspace_members() {
             manifest.contains(&format!("\"{member}\"")),
             "{member} must be listed in workspace members"
         );
+    }
+}
+
+#[test]
+fn role_engine_adapters_isolate_heavy_application_dependencies() {
+    let manifest = crate_manifest("botroleengines");
+    for required in [
+        "botdocs = { workspace = true }",
+        "botllm = { workspace = true }",
+        "botemail = { workspace = true",
+        "botautomation = { workspace = true }",
+        "botintegrations = { workspace = true }",
+    ] {
+        assert!(
+            manifest.contains(required),
+            "botroleengines must assemble the real engine {required}"
+        );
+    }
+    for crate_dir in ["botoffice", "botinference", "botmail", "botagents", "botintegrationworker"] {
+        let role = crate_manifest(crate_dir);
+        assert!(role.contains("botroleengines = { workspace = true }"));
+        for forbidden in ["botdocs =", "botcore =", "diesel", "axum"] {
+            assert!(!role.contains(forbidden), "{crate_dir} must keep {forbidden} out");
+        }
     }
 }

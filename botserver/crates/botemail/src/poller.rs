@@ -52,6 +52,11 @@ pub(crate) struct SyncAccount {
     pub(crate) username: String,
 }
 
+/// One-shot mailbox synchronization for the standalone Mail role / retry path.
+pub async fn sync_accounts_once(pool: &DbPool) -> Result<(), String> {
+    sync_all_accounts(pool).await
+}
+
 async fn sync_all_accounts(pool: &DbPool) -> Result<(), String> {
     let closure_pool = pool.clone();
     let accounts = tokio::task::spawn_blocking(move || {

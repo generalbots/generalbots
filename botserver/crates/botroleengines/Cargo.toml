@@ -1,0 +1,26 @@
+[package]
+name = "botroleengines"
+version.workspace = true
+edition = "2021"
+license = "MIT"
+authors = ["General Bots"]
+description = "Concrete application-engine adapters assembled by distributed role executables"
+
+[dependencies]
+base64 = { workspace = true }
+botautomation = { workspace = true }
+botcontracts = { workspace = true }
+botcoresecrets = { workspace = true }
+botdocs = { workspace = true }
+botemail = { workspace = true, features = ["mail"] }
+botintegrations = { workspace = true }
+botllm = { workspace = true }
+botscale-pg = { workspace = true }
+hex = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+tokio = { workspace = true, features = ["rt", "time", "net"] }
+uuid = { workspace = true }
+
+[lints]
+workspace = true
