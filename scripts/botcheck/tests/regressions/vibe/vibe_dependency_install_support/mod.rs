@@ -1,6 +1,6 @@
 //! Recording provider and fixture helpers for issue #4511 botcheck tests.
 
-use crate::run_deps::{
+use super::run_deps::{
     plan_dependencies, CommandResult, DependencyFailure, DependencyFile, DependencyPlan,
     DependencyProvider, DependencyReport,
 };

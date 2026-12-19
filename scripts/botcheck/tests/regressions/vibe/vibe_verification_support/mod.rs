@@ -1,7 +1,7 @@
 //! Deterministic provider/tool fixture for issue #4467. It uses the
 //! production verification decision rules from `agent_loop/verification.rs`.
 
-use crate::verification::{
+use super::verification::{
     evaluate_verification, last_verdict, review_action, ModelReviewOutcome, ReviewAction,
     VerificationCheck, VerificationReport,
 };

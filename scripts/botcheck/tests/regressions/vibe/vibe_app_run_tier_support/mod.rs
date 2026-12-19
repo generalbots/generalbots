@@ -1,6 +1,6 @@
 //! Recording provisioner and fixture helpers for issue #4472 botcheck tests.
 
-use crate::workspace_run_tier_plan::{
+use super::workspace_run_tier_plan::{
     check_vm_reuse_fields, prepare_run_vm, DevVmProvisioner, RunVmFailure, RunVmSpec,
 };
 

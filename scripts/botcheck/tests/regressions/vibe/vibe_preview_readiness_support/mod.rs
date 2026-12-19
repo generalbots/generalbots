@@ -1,10 +1,10 @@
 //! Deterministic provider doubles and disposable Node/Python app helpers for
 //! the issue #4466 fixture. No Incus call or browser is used.
 
-use crate::run_readiness::{
+use super::run_readiness::{
     evaluate_launch, EntryKind, LaunchChecks, LaunchDecision, ProbeOutcome,
 };
-use crate::web_entry::resolve_web_entry;
+use super::web_entry::resolve_web_entry;
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::io::{Read, Write};
