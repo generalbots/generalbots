@@ -33,8 +33,15 @@
     on("trTranslate", "click", function () {
       run("translate");
     });
-    on("trNextUnreviewed", "click", function () {
+    function activateNextUnreviewed() {
       if (A.render && typeof A.render.nextUnreviewed === "function") A.render.nextUnreviewed();
+    }
+    on("trNextUnreviewed", "click", activateNextUnreviewed);
+    on("trNextUnreviewed", "keydown", function (event) {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      if (event.repeat) return;
+      event.preventDefault();
+      activateNextUnreviewed();
     });
     on("trCancel", "click", function () {
       run("cancelRun");

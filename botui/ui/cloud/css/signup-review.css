@@ -1,0 +1,596 @@
+/* #4229 — Guided signup review (offline CSS, identity tokens only).
+ * Loaded on the login signup page as /cloud/css/signup-review.css.
+ * No fixed/sticky action bar: the main action stays in normal flow so a
+ * phone keyboard never covers the field being edited. */
+
+.signup-review-page .middle {
+  align-items: flex-start;
+  padding: var(--id-space-4, 16px);
+}
+
+.signup-review-page .card.signup-review-card {
+  width: 100%;
+  max-width: 42rem;
+  min-inline-size: 0;
+}
+
+.signup-review {
+  display: grid;
+  inline-size: 100%;
+  min-inline-size: 0;
+  gap: var(--id-space-4, 16px);
+  text-align: start;
+  color: var(--fg, var(--id-ink));
+}
+
+.signup-review *,
+.signup-review *::before,
+.signup-review *::after {
+  min-inline-size: 0;
+}
+
+.signup-review [hidden] {
+  display: none !important;
+}
+
+.signup-review-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--id-space-2, 8px);
+  padding: 0;
+  margin: 0 0 var(--id-space-2, 8px);
+  list-style: none;
+  font: 500 var(--id-text-xs, 0.75rem)/1.3 var(--id-font-sans);
+  color: var(--muted, var(--id-muted));
+}
+
+.signup-review-step-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--id-space-2, 8px);
+  padding: 4px var(--id-space-3, 12px);
+  border: 1px solid var(--card-border, var(--id-line));
+  border-radius: var(--id-radius-pill, 999px);
+  background: var(--card-bg, var(--id-surface-solid));
+}
+
+.signup-review-step-item.is-current {
+  border-color: var(--id-accent);
+  background: var(--id-selected-bg, var(--id-accent-soft));
+  color: var(--id-selected-text, var(--id-accent-text));
+  font-weight: 700;
+}
+
+.signup-review-step-item.is-done {
+  color: var(--fg, var(--id-ink));
+  border-color: var(--id-line);
+}
+
+.signup-review-step {
+  display: grid;
+  inline-size: 100%;
+  gap: var(--id-space-4, 16px);
+}
+
+.signup-review-step[hidden],
+.signup-review-step.is-hidden {
+  display: none;
+}
+
+.signup-review-heading {
+  margin: 0;
+  font: 700 var(--id-text-2xl, 1.25rem)/1.25 var(--id-font-heading);
+  color: var(--fg, var(--id-ink));
+  letter-spacing: -0.01em;
+}
+
+.signup-review-heading:focus-visible,
+.signup-review-subheading:focus-visible {
+  box-shadow: var(--id-focus);
+  border-radius: var(--id-radius-sm);
+}
+
+.signup-review-subheading {
+  margin: 0;
+  font: 700 var(--id-text-md, 0.9375rem)/1.3 var(--id-font-heading);
+  color: var(--fg, var(--id-ink));
+}
+
+.signup-review-field-label,
+.signup-review .form-label {
+  display: block;
+  font: 600 var(--id-text-xs, 0.75rem)/1.4 var(--id-font-sans);
+  color: var(--label, var(--id-text));
+  letter-spacing: 0.02em;
+}
+
+.signup-review .form-help {
+  margin: 0;
+  font-size: var(--id-text-xs, 0.75rem);
+  line-height: 1.45;
+  color: var(--muted, var(--id-muted));
+}
+
+.signup-review .form-help.is-error,
+.signup-bot-address.is-error .signup-bot-address-status,
+.signup-bot-address.is-error .signup-bot-address-value {
+  color: var(--id-danger-text);
+}
+
+/* ── Offer cards and compact summary ─────────────────────────────────── */
+.signup-review .plan-chooser,
+.signup-offer-grid {
+  display: grid;
+  inline-size: 100%;
+  gap: var(--id-space-3, 12px);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  margin: 0;
+}
+
+.signup-review .plan-option,
+.signup-offer-summary {
+  display: grid;
+  align-content: start;
+  gap: var(--id-space-2, 8px);
+  min-block-size: 44px;
+  padding: var(--id-space-4, 16px);
+  background: var(--id-surface-solid);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-card);
+  color: var(--fg, var(--id-ink));
+  overflow-wrap: anywhere;
+}
+
+.signup-review .plan-option {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.signup-review .plan-option.selected,
+.signup-review .plan-option:has(:checked) {
+  border-color: var(--id-accent);
+  background: var(--id-selected-bg, var(--id-accent-soft));
+}
+
+.signup-review .plan-option:focus-within,
+.signup-offer-summary:focus-within {
+  box-shadow: var(--id-focus);
+}
+
+.signup-review .plan-option input[type="radio"] {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  opacity: 0;
+}
+
+.signup-review .plan-option-name {
+  font: 700 var(--id-text-md, 0.9375rem)/1.3 var(--id-font-heading);
+  color: var(--fg, var(--id-ink));
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.signup-review .plan-option-price {
+  font: 800 var(--id-text-lg, 1rem)/1.3 var(--id-font-sans);
+  color: var(--fg, var(--id-ink));
+}
+
+.signup-review .plan-option-desc {
+  font-size: var(--id-text-xs, 0.75rem);
+  line-height: 1.4;
+  color: var(--muted, var(--id-muted));
+}
+
+.signup-offer-detail {
+  display: grid;
+  gap: var(--id-space-1, 4px);
+  padding-block-start: var(--id-space-2, 8px);
+  border-block-start: 1px solid var(--id-line);
+  font-size: var(--id-text-xs, 0.75rem);
+}
+
+.signup-offer-row {
+  display: grid;
+  grid-template-columns: minmax(5.5rem, 34%) minmax(0, 1fr);
+  gap: var(--id-space-2, 8px);
+  align-items: start;
+  line-height: 1.4;
+}
+
+.signup-offer-label {
+  color: var(--muted, var(--id-muted));
+  font-weight: 600;
+}
+
+.signup-offer-value {
+  color: var(--fg, var(--id-ink));
+  overflow-wrap: anywhere;
+}
+
+.signup-offer-row.is-unavailable .signup-offer-value,
+.signup-review-errors,
+.signup-offer-help.is-error {
+  color: var(--id-danger-text);
+}
+
+.signup-offer-included {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding-inline-start: 1.1rem;
+}
+
+.signup-offer-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--id-space-2, 8px);
+  margin-block-start: var(--id-space-2, 8px);
+}
+
+.signup-offer-mode {
+  min-block-size: 44px;
+  padding: 0 var(--id-space-3, 12px);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-pill, 999px);
+  background: var(--card-bg, var(--id-surface-solid));
+  color: var(--fg, var(--id-ink));
+  font: 600 var(--id-text-xs, 0.75rem)/1.2 var(--id-font-sans);
+  cursor: pointer;
+  touch-action: manipulation;
+  overflow-wrap: anywhere;
+}
+
+.signup-offer-mode[aria-checked="true"] {
+  border-color: var(--id-accent);
+  background: var(--id-selected-bg, var(--id-accent-soft));
+  color: var(--id-selected-text, var(--id-accent-text));
+}
+
+.signup-offer-mode:focus-visible,
+.signup-template-card:focus-visible,
+.signup-password-toggle:focus-visible,
+.signup-review button:focus-visible,
+.signup-review a:focus-visible,
+.signup-review input:focus-visible {
+  box-shadow: var(--id-focus);
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+}
+
+.signup-offer-summary {
+  gap: var(--id-space-3, 12px);
+  background: var(--card-bg, var(--id-surface-solid));
+}
+
+.signup-offer-summary-actions,
+.signup-review-summary-header,
+.signup-review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--id-space-3, 12px);
+}
+
+.signup-offer-summary-actions,
+.signup-review-summary-header {
+  justify-content: space-between;
+}
+
+/* ── Template chooser ────────────────────────────────────────────────── */
+.signup-options {
+  display: grid;
+  inline-size: 100%;
+  max-inline-size: 42rem;
+  gap: var(--id-space-4, 16px);
+}
+
+.signup-options input[type="search"] {
+  inline-size: 100%;
+  font: 400 var(--id-text-lg, 1rem)/1.5 var(--id-font-sans);
+  min-block-size: 44px;
+  padding: 10px 12px;
+  border: 1.5px solid var(--input-border, var(--id-line));
+  border-radius: var(--id-radius-sm);
+  background: var(--input-bg, var(--id-surface-solid));
+  color: var(--fg, var(--id-ink));
+}
+
+.signup-template-grid,
+#template-results {
+  display: grid;
+  gap: var(--id-space-3, 12px);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+}
+
+.signup-template-card,
+#template-results label {
+  display: grid;
+  gap: var(--id-space-1, 4px);
+  min-block-size: 44px;
+  padding: var(--id-space-4, 16px);
+  background: var(--id-surface-solid);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-card);
+  color: var(--fg, var(--id-ink));
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  touch-action: manipulation;
+  overflow-wrap: anywhere;
+}
+
+.signup-template-card:hover,
+#template-results label:hover {
+  border-color: var(--muted, var(--id-muted));
+}
+
+.signup-template-card[aria-checked="true"],
+#template-results label:has(:checked) {
+  border-color: var(--id-accent);
+  background: var(--id-selected-bg, var(--id-accent-soft));
+}
+
+.signup-template-card:focus-visible,
+#template-results label:focus-within {
+  box-shadow: var(--id-focus);
+}
+
+.signup-template-title {
+  font: 700 var(--id-text-base, 0.875rem)/1.3 var(--id-font-heading);
+  color: var(--fg, var(--id-ink));
+}
+
+.signup-template-example,
+.signup-template-original {
+  font-size: var(--id-text-xs, 0.75rem);
+  line-height: 1.4;
+  color: var(--muted, var(--id-muted));
+}
+
+.signup-template-count,
+.signup-template-none {
+  margin: 0;
+  font-size: var(--id-text-xs, 0.75rem);
+  color: var(--muted, var(--id-muted));
+}
+
+.signup-review-native-template {
+  display: none !important;
+}
+
+.signup-bot-address {
+  display: grid;
+  gap: var(--id-space-1, 4px);
+  padding: var(--id-space-3, 12px);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--plan-selected-bg, var(--id-accent-soft));
+}
+
+.signup-bot-address-value {
+  font: 700 var(--id-text-base, 0.875rem)/1.3 var(--id-font-mono, monospace);
+  color: var(--fg, var(--id-ink));
+  overflow-wrap: anywhere;
+}
+
+.signup-bot-address.is-error {
+  border-color: var(--id-danger-line);
+  background: var(--id-danger-soft);
+}
+
+.signup-review-bot-fields,
+.signup-review-account-fields {
+  display: grid;
+  inline-size: 100%;
+  gap: var(--id-space-3, 12px);
+}
+
+.signup-review .signup-review-account-fields .form-row {
+  grid-template-columns: 1fr;
+}
+
+.signup-password-wrap {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: var(--id-space-2, 8px);
+}
+
+.signup-password-wrap .form-input {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+.signup-password-toggle {
+  flex: 0 0 auto;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  padding: 0 var(--id-space-3, 12px);
+  border: 1.5px solid var(--input-border, var(--id-line));
+  border-radius: var(--id-radius-sm);
+  background: var(--input-bg, var(--id-surface-solid));
+  color: var(--fg, var(--id-ink));
+  font: 600 var(--id-text-xs, 0.75rem)/1.2 var(--id-font-sans);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.signup-review-note {
+  margin: 0;
+  padding: var(--id-space-3, 12px);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-surface-solid);
+  font-size: var(--id-text-xs, 0.75rem);
+  color: var(--muted, var(--id-muted));
+}
+
+/* ── Error summary, review, actions ──────────────────────────────────── */
+.signup-review-errors {
+  display: grid;
+  gap: var(--id-space-2, 8px);
+  inline-size: 100%;
+  padding: var(--id-space-3, 12px);
+  border: 1px solid var(--id-danger-line, var(--id-line));
+  border-radius: var(--id-radius-sm);
+  background: var(--id-danger-soft);
+  color: var(--id-danger-text);
+  font-size: var(--id-text-sm, 0.875rem);
+}
+
+.signup-review-errors[hidden] {
+  display: none;
+}
+
+.signup-review-errors-title {
+  margin: 0;
+  font-weight: 700;
+}
+
+.signup-review-error-list {
+  display: grid;
+  gap: var(--id-space-1, 4px);
+  margin: 0;
+  padding-inline-start: 1.2rem;
+}
+
+.signup-review-error-link {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+  color: var(--id-danger-text);
+  font-weight: 600;
+}
+
+.signup-review-summary {
+  display: grid;
+  inline-size: 100%;
+  gap: var(--id-space-4, 16px);
+}
+
+.signup-review-summary-section {
+  display: grid;
+  gap: var(--id-space-3, 12px);
+  padding: var(--id-space-4, 16px);
+  border: 1px solid var(--card-border, var(--id-line));
+  border-radius: var(--id-radius-card);
+  background: var(--card-bg, var(--id-surface-solid));
+}
+
+.signup-review-intent-help {
+  margin: 0;
+  font-size: var(--id-text-xs, 0.75rem);
+  line-height: 1.5;
+  color: var(--muted, var(--id-muted));
+}
+
+.signup-review-actions {
+  justify-content: flex-end;
+  margin-block-start: var(--id-space-2, 8px);
+}
+
+.signup-review-actions .btn,
+.signup-review-actions .btn-secondary,
+.signup-offer-summary-actions .btn-secondary,
+.signup-review-summary-header .btn-secondary {
+  width: auto;
+  min-block-size: 44px;
+  min-inline-size: 44px;
+  padding: 10px 16px;
+  margin: 0;
+  border-radius: var(--id-radius-sm);
+  font: 700 var(--id-text-base, 0.875rem)/1.2 var(--id-font-sans);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.signup-review .btn-secondary {
+  border: 1.5px solid var(--card-border, var(--id-line));
+  background: var(--card-bg, var(--id-surface-solid));
+  color: var(--fg, var(--id-ink));
+}
+
+.signup-review .btn-secondary:hover {
+  border-color: var(--muted, var(--id-muted));
+}
+
+.signup-change {
+  min-block-size: 44px;
+  padding-inline: var(--id-space-3, 12px);
+  font-size: var(--id-text-xs, 0.75rem);
+}
+
+#private-server-info {
+  display: none !important;
+}
+
+@media (max-width: 560px) {
+  .signup-review-page .middle {
+    padding: var(--id-space-3, 12px);
+  }
+
+  .signup-review-page .card.signup-review-card {
+    max-width: 100%;
+  }
+
+  .signup-offer-row {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+
+  .signup-review-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .signup-review-actions .btn,
+  .signup-review-actions .btn-secondary {
+    inline-size: 100%;
+  }
+
+  .signup-offer-summary-actions,
+  .signup-review-summary-header {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .signup-review-summary-header .btn-secondary,
+  .signup-offer-summary-actions .btn-secondary {
+    inline-size: 100%;
+  }
+}
+
+@media (max-width: 390px) {
+  .signup-review-page .middle {
+    padding: var(--id-space-2, 8px);
+  }
+
+  .signup-review .plan-chooser,
+  .signup-offer-grid,
+  .signup-template-grid,
+  #template-results {
+    grid-template-columns: 1fr;
+  }
+
+  .signup-review .plan-option,
+  .signup-offer-summary,
+  .signup-template-card,
+  .signup-review-summary-section {
+    padding: var(--id-space-3, 12px);
+  }
+
+  .signup-review .form-input,
+  .signup-options input[type="search"] {
+    font-size: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .signup-review *,
+  .signup-review *::before,
+  .signup-review *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}

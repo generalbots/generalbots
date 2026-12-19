@@ -5,60 +5,79 @@ use super::*;
 impl VmLifecycle {
     /// Run the project's own app inside the dev container as a REAL process
     /// (visible in the project terminal's `ps`), exposed through a host proxy
-    /// device. This is the Linux equivalent of the Windows `deploy_node_files`
-    /// flow: workspace files are pushed into `/opt/vibe/app`, node is
+    /// device. Workspace files are pushed into `/opt/vibe/app`, the runtime is
     /// installed when missing, the app is started as a systemd service, and a
     /// `vibe-http` proxy device maps `host_port` → 127.0.0.1:3000.
     ///
-    /// The entry point is `index.js` when present; otherwise a minimal node
-    /// static file server is generated so a node process always runs (the
-    /// user's `ps` complaint: the browser showed the app but nothing was
-    /// running on the VM).
-    #[cfg(not(target_os = "windows"))]
+    /// Static workspaces use a generated server outside the app directory.
+    /// A runtime entry must pass readiness as that runtime.
     pub(crate) fn run_dev_app(
         &self,
         name: &str,
         files: &[serde_json::Value],
         host_port: u16,
         database_url: Option<&str>,
+        config: &RunConfig,
     ) -> Result<String, String> {
+        self.run_dev_app_phased(name, files, host_port, database_url, config)
+            .map(|success| success.url)
+            .map_err(|failure| failure.reason)
+    }
+
+    pub(crate) fn run_dev_app_phased(
+        &self,
+        name: &str,
+        files: &[serde_json::Value],
+        host_port: u16,
+        database_url: Option<&str>,
+        config: &RunConfig,
+    ) -> Result<DevRunSuccess, RunFailure> {
         // #2655 — refuse a hostile package.json entry BEFORE provisioning:
         // never write an unvalidated value into the systemd unit.
-        validate_manifest_entries(files)?;
-        self.skip_if_unavailable()?;
-        if !self.linux_running(name)? {
-            self.linux_start(name)?;
+        validate_manifest_entries_for(files, config)
+            .map_err(|error| RunFailure::new("workspace", error))?;
+        validate_run_config(config).map_err(|error| RunFailure::new("workspace", error))?;
+        self.skip_if_unavailable()
+            .map_err(|error| RunFailure::new("provision", error))?;
+        if !self
+            .linux_running(name)
+            .map_err(|error| RunFailure::new("start", error))?
+        {
+            self.linux_start(name)
+                .map_err(|error| RunFailure::new("start", error))?;
         }
         let temp = std::env::temp_dir().join(format!("vibe-run-{}", uuid::Uuid::new_v4()));
-        std::fs::create_dir_all(&temp).map_err(|e| format!("create run temp dir: {e}"))?;
+        std::fs::create_dir_all(&temp).map_err(|error| {
+            RunFailure::new("file_transfer", format!("create run temp dir: {error}"))
+        })?;
 
-        let result = (|| -> Result<String, String> {
-            self.incus_run(
-                &[
-                    "exec".to_string(),
-                    name.to_string(),
-                    "--".to_string(),
-                    "mkdir".to_string(),
-                    "-p".to_string(),
-                    "/opt/vibe/app".to_string(),
-                ],
-                30,
-            )
-            .map_err(|e| format!("prepare app directory: {e}"))?;
-
+        let mut deps = RunDependencies::default();
+        let mut previous = ActiveRevision::Missing;
+        let mut attempted = String::new();
+        let mut stopped_previous = false;
+        let mut start_attempted = false;
+        let result = (|| -> Result<DevRunSuccess, RunFailure> {
             // #1276 — entry resolution (node/python/static precedence) is
             // extracted into `resolve_web_entry` so the clobber rules stay
             // unit-tested without a container.
             // #2655 — refuse a project manifest whose entry could inject
             // directives into the generated systemd unit.
-            super::web_entry::validate_manifest_entries(files)?;
-            let resolved = resolve_web_entry(files);
-            let has_node_entry = !resolved.is_python && !resolved.needs_static_fallback;
-            let has_python_entry = resolved.is_python;
-            // Static fallback server: a node process that serves the workspace
-            // files over HTTP. Used when the project has no index.js AND when
-            // the real entry is not a web server (a CLI that exits, or a crash)
-            // so the browser never opens against a dead port.
+            super::web_entry::validate_manifest_entries_for(files, config)
+                .map_err(|error| RunFailure::new("workspace", error))?;
+            let resolved = resolve_web_entry_with_config(files, config);
+            if let Some(reason) = &resolved.unsupported_reason {
+                return Err(RunFailure::new("workspace", reason.clone()));
+            }
+            if !resolved.needs_static_fallback
+                && !resolved.is_rust
+                && !workspace_file_present(files, &resolved.entry)
+            {
+                return Err(RunFailure::new(
+                    "workspace",
+                    super::run_readiness::ENTRY_MISSING_REASON,
+                ));
+            }
+            // Only a static workspace uses the generated HTTP server.
             let server_js = concat!(
                 "const http=require('http'),fs=require('fs'),path=require('path');\n",
                 "const root='/opt/vibe/app';\n",
@@ -79,209 +98,228 @@ impl VmLifecycle {
                 // the authoritative guard for user apps that bind 0.0.0.0.
                 "}).listen(3000, '127.0.0.1');\n",
             );
-            self.push_run_files(name, files, &temp)?;
+            self.ensure_run_dirs(name)
+                .map_err(|error| RunFailure::new("file_transfer", error))?;
+            previous = self
+                .current_run_revision(name)
+                .map_err(|error| RunFailure::new("file_transfer", error))?;
+            log::info!(
+                "Vibe Run {name} revision pending: phase=workspace previous={:?}",
+                previous.serving_id()
+            );
+            self.prune_orphan_revisions(name, &previous);
+            let prepared = prepare_run_files(files, &temp)
+                .map_err(|error| RunFailure::new("file_transfer", error))?;
+            attempted = prepared.revision.clone();
+            log::info!(
+                "Vibe Run {name} revision {attempted}: phase=file_transfer push"
+            );
+            self.push_run_files(name, &prepared)
+                .map_err(|error| RunFailure::new("file_transfer", error))?;
 
             // Static apps (pure htmx/html) with no node entrypoint get a
             // generated node server so a node process is what shows up in the
             // terminal's `ps`. When the project ships its own server.js (node)
             // or a python entry it is honored (has_node_entry /
             // has_python_entry), not overwritten.
-            if !has_node_entry && !has_python_entry {
-                self.push_run_static_server(name, &temp, server_js)?;
+            if resolved.needs_static_fallback {
+                self.push_run_static_server(name, &temp, server_js)
+                    .map_err(|error| RunFailure::new("file_transfer", error))?;
+            }
+            if !resolved.is_rust {
+                log::info!(
+                    "Vibe Run {name} revision {attempted}: phase=provision staged dependencies"
+                );
+                deps = self
+                    .install_staged_run_dependencies(name, &resolved, &prepared, &temp)
+                    .map_err(|error| RunFailure::new("provision", error))?;
             }
 
             // Pick the web entry + runtime (extracted + unit-tested — #1276).
             // This drives the systemd ExecStart and the runtime bootstrap
             // below.
-            let is_python = resolved.is_python;
-            let entry = resolved.entry;
             // #1386 — the project's own database URL is injected into the
             // unit so app code reaches its per-environment database through
             // the standard `DATABASE_URL` convention.
             let db_line = database_url
                 .map(|url| format!("\nEnvironment=DATABASE_URL={url}"))
                 .unwrap_or_else(String::new);
-            let exec_start = exec_start_line(
-                if is_python {
-                    "/usr/bin/python3"
+            let python_line = deps
+                .python_path
+                .as_ref()
+                .map(|path| format!("\nEnvironment=PYTHONPATH={path}"))
+                .unwrap_or_else(String::new);
+            let rust_line = if resolved.is_rust {
+                "\nEnvironment=CARGO_TARGET_DIR=/opt/vibe/app/target"
+            } else {
+                ""
+            };
+            let working_dir = resolved
+                .working_dir
+                .as_deref()
+                .filter(|dir| !dir.is_empty() && *dir != ".")
+                .map(|dir| format!("/opt/vibe/app/{dir}"))
+                .unwrap_or_else(|| "/opt/vibe/app".to_string());
+            let start_override = resolved.start_command.as_deref();
+            let exec_start = if resolved.needs_static_fallback {
+                "ExecStart=/usr/bin/node /opt/vibe/generated-static.cjs".to_string()
+            } else if resolved.is_rust {
+                if let Some(command) = start_override {
+                    start_command_exec_line(command, resolved.working_dir.as_deref())
+                        .map_err(|error| RunFailure::new("workspace", error))?
                 } else {
-                    "/usr/bin/node"
-                },
-                &entry,
-            )?;
-            let unit = format!(
-                "[Unit]\nDescription=Vibe application\nAfter=network.target\n\n[Service]\nType=simple\nWorkingDirectory=/opt/vibe/app\nEnvironment=PORT=3000{db_line}\n{exec_start}\nRestart=always\nRestartSec=2\n\n[Install]\nWantedBy=multi-user.target\n"
-            );
-            self.push_run_unit(name, &temp, &unit)?;
-
-            // Bootstrap the project runtime and install dependencies.
-            self.install_run_dependencies(name, files, is_python)?;
-
-            let start: &[&[&str]] = &[
-                &["systemctl", "daemon-reload"],
-                &["systemctl", "enable", "vibe-app.service"],
-                &["systemctl", "restart", "vibe-app.service"],
-            ];
-            self.run_systemctl(name, "start Vibe application", start)?;
-
-            // Health check: if the project entry is not a web server (a CLI
-            // that prints usage and exits, a crash, or a long build step)
-            // nothing listens on :3000 and the browser would open against a
-            // dead port. Fall back to the generated static server so the
-            // browser always shows the workspace and `ps` shows a live node
-            // process instead of a crash-loop.
-            // The probe must live in a FILE: the command guard rejects shell
-            // metacharacters in arguments, so `incus exec -- bash -c "..."`
-            // (with `$`, `;`, `>`) is refused and the probe always fails,
-            // which wrongly swapped every custom/node app to the static
-            // server. A pushed probe script runs with clean arguments.
-            let probe_dest = self.push_run_health_probe(name, &temp, is_python)?;
-            let probe_interp = if is_python { "python3" } else { "node" };
-            if !self.run_is_listening(name, probe_interp, &probe_dest, 20) && has_node_entry {
-                log::info!(
-                    "Vibe: {name} entry is not a web server (nothing on :3000) — serving workspace statically"
-                );
-                self.push_run_static_server(name, &temp, server_js)?;
-                let db_line = database_url
-                    .map(|url| format!("\nEnvironment=DATABASE_URL={url}"))
-                    .unwrap_or_else(String::new);
-                let unit = format!(
-                    "[Unit]\nDescription=Vibe application (static)\nAfter=network.target\n\n[Service]\nType=simple\nWorkingDirectory=/opt/vibe/app\nEnvironment=PORT=3000{db_line}\nExecStart=/usr/bin/node /opt/vibe/app/server.js\nRestart=always\nRestartSec=2\n\n[Install]\nWantedBy=multi-user.target\n"
-                );
-                self.push_run_unit(name, &temp, &unit)?;
-                let restart: &[&[&str]] = &[
-                    &["systemctl", "daemon-reload"],
-                    &["systemctl", "restart", "vibe-app.service"],
-                ];
-                self.run_systemctl(name, "start static fallback", restart)?;
-                if !self.run_is_listening(name, probe_interp, &probe_dest, 15) {
-                    log::warn!("Vibe: {name} static fallback is not serving on :3000");
+                    exec_start_program_line(&format!("/opt/vibe/app/{}", resolved.entry))
+                        .map_err(|error| RunFailure::new("workspace", error))?
                 }
+            } else if let Some(command) = start_override {
+                start_command_exec_line(command, resolved.working_dir.as_deref())
+                    .map_err(|error| RunFailure::new("workspace", error))?
+            } else {
+                exec_start_line(
+                    if resolved.is_python {
+                        "/usr/bin/python3"
+                    } else {
+                        "/usr/bin/node"
+                    },
+                    &resolved.entry,
+                )
+                .map_err(|error| RunFailure::new("workspace", error))?
+            };
+            let unit = format!(
+                "[Unit]\nDescription=Vibe application\nAfter=network.target\n\n[Service]\nType=simple\nWorkingDirectory={working_dir}\nEnvironment=PORT=3000{db_line}{python_line}{rust_line}\n{exec_start}\nRestart=always\nRestartSec=2\nStandardOutput=journal\nStandardError=journal\n\n[Install]\nWantedBy=multi-user.target\n"
+            );
+            self.push_run_unit(name, &temp, &unit)
+                .map_err(|error| RunFailure::new("file_transfer", error))?;
+            self.push_run_manifest(name, &prepared)
+                .map_err(|error| RunFailure::new("file_transfer", error))?;
+
+            let probe = self
+                .push_run_health_probe(name, &temp, &resolved)
+                .map_err(|error| RunFailure::new("readiness", error))?;
+            let interpreter = resolved.probe_interpreter();
+            self.backup_previous_run_unit(name, &previous)
+                .map_err(|error| RunFailure::new("file_transfer", error))?;
+            log::info!("Vibe Run {name} revision {attempted}: phase=app_process switch");
+            self.run_systemctl(
+                name,
+                "stop previous Vibe application",
+                &[&["systemctl", "stop", "vibe-app.service"]],
+            )
+            .map_err(|error| RunFailure::new("app_process", error))?;
+            stopped_previous = true;
+            self.carry_runtime_data(name, &previous, &prepared)
+                .map_err(|error| RunFailure::new("file_transfer", error))?;
+            self.install_staged_run_unit(name, &previous)
+                .map_err(|error| RunFailure::new("file_transfer", error))?;
+            self.run_health_probe(name, interpreter, &probe, "port-free")
+                .map_err(|_| RunFailure::new("readiness", super::run_readiness::PORT_BUSY_REASON))?;
+            self.activate_run_revision(name, &previous, &attempted)
+                .map_err(|error| RunFailure::new("file_transfer", error))?;
+            if resolved.is_rust {
+                log::info!(
+                    "Vibe Run {name} revision {attempted}: phase=provision Rust build"
+                );
+                self.install_run_dependencies(name, files, &resolved)
+                    .map_err(|error| RunFailure::new("provision", error))?;
             }
+            start_attempted = true;
+            self.run_systemctl(name, "start Vibe application", &[&["systemctl", "start", "vibe-app.service"]])
+                .map_err(|_| RunFailure::new("app_process", super::run_readiness::SERVICE_START_REASON))?;
+            self.run_health_probe(name, interpreter, &probe, "20")
+                .map_err(|_| RunFailure::new("readiness", super::run_readiness::HTTP_DEADLINE_REASON))?;
+            self.run_systemctl(name, "check Vibe application", &[&["systemctl", "is-active", "vibe-app.service"]])
+                .map_err(|_| RunFailure::new("app_process", super::run_readiness::SERVICE_EXIT_REASON))?;
+            self.run_systemctl(name, "enable Vibe application", &[&["systemctl", "enable", "vibe-app.service"]])
+                .map_err(|error| RunFailure::new("app_process", error))?;
 
             // host_port == 0: prod publish path — no proxy device is attached
             // (the app is served through the Caddy domain route → container
             // IP:3000). Attaching a device with the previous default of 80
             // failed with `bind: address already in use` on prod.
-            self.attach_run_proxy_device(name, host_port)?;
+            self.attach_run_proxy_device(name, host_port)
+                .map_err(|error| RunFailure::new("preview", error))?;
+            // #4466 — attaching the proxy device is not readiness. Re-check
+            // the managed service and probe the actual preview URL before
+            // returning success, so Browser and Vibe never open a dead URL.
+            self.run_systemctl(name, "recheck Vibe application", &[&["systemctl", "is-active", "vibe-app.service"]])
+                .map_err(|_| RunFailure::new("app_process", super::run_readiness::SERVICE_EXIT_REASON))?;
+            if host_port != 0 {
+                if let Err(error) = Self::probe_host_preview(host_port) {
+                    log::warn!("Vibe Run {name} preview probe failed: {error}");
+                    return Err(RunFailure::new(
+                        "preview",
+                        super::run_readiness::PREVIEW_UNREACHABLE_REASON,
+                    ));
+                }
+            }
             // host_port == 0 (prod publish) skips the device and returns the
             // in-container URL; every other value is allowlisted by the
             // bind-site guard before a proxy device is attached.
-            if host_port == 0 {
-                Ok("http://localhost:3000".to_string())
+            let url = if host_port == 0 {
+                "http://localhost:3000".to_string()
             } else {
-                Ok(format!("http://localhost:{host_port}"))
-            }
+                format!("http://localhost:{host_port}")
+            };
+            log::info!(
+                "Vibe Run {name} revision {attempted}: phase=preview serving {url}"
+            );
+            Ok(DevRunSuccess {
+                url,
+                revision: attempted.clone(),
+            })
         })();
 
+        let result = match result {
+            Ok(success) => {
+                self.commit_run_revision(name, &attempted, &deps, &temp);
+                Ok(success)
+            }
+            Err(error) => {
+                let serving = if stopped_previous {
+                    self.rollback_run_revision(name, &previous, &attempted, start_attempted)
+                } else {
+                    previous.serving_id()
+                };
+                if !attempted.is_empty() {
+                    self.cleanup_run_attempt(name, &attempted, &deps);
+                }
+                let attempted = if attempted.is_empty() {
+                    None
+                } else {
+                    Some(attempted)
+                };
+                Err(attach_run_failure_revisions(error, serving, attempted))
+            }
+        };
         if let Err(e) = std::fs::remove_dir_all(&temp) {
             log::warn!("Vibe: failed to remove run temp dir: {e}");
         }
         result
     }
 
-    /// Push the project's files into `/opt/vibe/app` inside the dev
-    /// container. Relative paths are validated so a crafted name cannot
-    /// escape the app directory.
-    #[cfg(not(target_os = "windows"))]
+    /// Push the prepared workspace snapshot into its own revision directory
+    /// under `/opt/vibe/revisions/<id>`; `/opt/vibe/app` only starts pointing
+    /// at it after every file has arrived (#4510).
     pub(crate) fn push_run_files(
         &self,
         name: &str,
-        files: &[serde_json::Value],
-        temp: &std::path::Path,
+        prepared: &PreparedRunFiles,
     ) -> Result<(), String> {
-        for file in files {
-            let rel = file
-                .get("path")
-                .and_then(|v| v.as_str())
-                .ok_or_else(|| "run file is missing path".to_string())?;
-            let rel_path = std::path::Path::new(rel);
-            if rel_path.is_absolute()
-                || rel_path
-                    .components()
-                    .any(|part| matches!(part, std::path::Component::ParentDir))
-            {
-                return Err(format!("invalid run path '{rel}'"));
-            }
-            let bytes = file
-                .get("content")
-                .and_then(|v| v.as_array())
-                .ok_or_else(|| format!("run file '{rel}' has invalid content"))?
-                .iter()
-                .map(|v| {
-                    v.as_u64()
-                        .filter(|n| *n <= u8::MAX as u64)
-                        .map(|n| n as u8)
-                        .ok_or_else(|| format!("run file '{rel}' has invalid byte"))
-                })
-                .collect::<Result<Vec<_>, _>>()?;
-            let source = temp.join(rel_path);
-            if let Some(parent) = source.parent() {
-                std::fs::create_dir_all(parent)
-                    .map_err(|e| format!("create run path for '{rel}': {e}"))?;
-            }
-            std::fs::write(&source, bytes).map_err(|e| format!("write run file '{rel}': {e}"))?;
-            let destination = format!("{name}/opt/vibe/app/{}", rel.replace('\\', "/"));
+        let root = format!("{name}/opt/vibe/revisions/{}/", prepared.revision);
+        for entry in &prepared.entries {
+            let destination = format!("{root}{}", entry.rel);
             self.incus_run(
                 &[
                     "file".to_string(),
                     "push".to_string(),
-                    source.to_string_lossy().into_owned(),
+                    incus_source_path(&entry.source)?,
                     destination,
                     "--create-dirs".to_string(),
                 ],
                 60,
             )
-            .map_err(|e| format!("push run file '{rel}': {e}"))?;
+            .map_err(|error| format!("push run file '{}': {error}", entry.rel))?;
         }
-        Ok(())
-    }
-
-    /// Push the generated static file server as `/opt/vibe/app/server.js`.
-    #[cfg(not(target_os = "windows"))]
-    pub(crate) fn push_run_static_server(
-        &self,
-        name: &str,
-        temp: &std::path::Path,
-        server_js: &str,
-    ) -> Result<(), String> {
-        let server_path = temp.join("server.js");
-        std::fs::write(&server_path, server_js).map_err(|e| format!("write static server: {e}"))?;
-        self.incus_run(
-            &[
-                "file".to_string(),
-                "push".to_string(),
-                server_path.to_string_lossy().into_owned(),
-                format!("{name}/opt/vibe/app/server.js"),
-                "--create-dirs".to_string(),
-            ],
-            60,
-        )
-        .map_err(|e| format!("push static server: {e}"))?;
-        Ok(())
-    }
-
-    /// Write a systemd unit locally and push it as `vibe-app.service`.
-    #[cfg(not(target_os = "windows"))]
-    pub(crate) fn push_run_unit(
-        &self,
-        name: &str,
-        temp: &std::path::Path,
-        unit: &str,
-    ) -> Result<(), String> {
-        let unit_path = temp.join("vibe-app.service");
-        std::fs::write(&unit_path, unit).map_err(|e| format!("write service unit: {e}"))?;
-        self.incus_run(
-            &[
-                "file".to_string(),
-                "push".to_string(),
-                unit_path.to_string_lossy().into_owned(),
-                format!("{name}/etc/systemd/system/vibe-app.service"),
-                "--create-dirs".to_string(),
-            ],
-            60,
-        )
-        .map_err(|e| format!("push service unit: {e}"))?;
         Ok(())
     }
 
@@ -289,8 +327,13 @@ impl VmLifecycle {
     /// `host_port` → 127.0.0.1:3000. `host_port == 0` is the prod publish
     /// path, where the app is reached through the Caddy domain route and no
     /// device is attached.
-    #[cfg(not(target_os = "windows"))]
     pub(crate) fn attach_run_proxy_device(&self, name: &str, host_port: u16) -> Result<(), String> {
+        if host_port != 0 && !(crate::projects_api::DEV_VM_PORT_MIN..crate::projects_api::DEV_VM_PORT_MAX)
+            .contains(&host_port)
+        {
+            return Err(format!("refusing to bind dev-vm host port {host_port}"));
+        }
+        let expected_listen = format!("tcp:0.0.0.0:{host_port}");
         let devices = self
             .incus_run(
                 &[
@@ -303,6 +346,19 @@ impl VmLifecycle {
             )
             .map_err(|e| format!("inspect proxy device: {e}"))?;
         if devices.stdout.contains("vibe-http:") {
+            if host_port != 0 {
+                let read_setting = |key: &str| self.incus_run(
+                    &["config".into(), "device".into(), "get".into(), name.into(), "vibe-http".into(), key.into()],
+                    30,
+                ).map(|result| result.stdout.trim().to_string())
+                    .map_err(|error| format!("inspect existing preview proxy: {error}"));
+                if read_setting("listen")? == expected_listen
+                    && read_setting("connect")? == "tcp:127.0.0.1:3000"
+                {
+                    return Ok(());
+                }
+                return Err("The project's existing preview proxy uses different settings. Ask an administrator to reconcile it.".to_string());
+            }
             self.incus_run(
                 &[
                     "config".to_string(),
@@ -318,14 +374,6 @@ impl VmLifecycle {
         if host_port == 0 {
             return Ok(());
         }
-        // #2651 — fail closed at the bind site: a caller that bypasses the
-        // Run API must never make Incus expose a privileged or arbitrary host
-        // port on 0.0.0.0.
-        if !(crate::projects_api::DEV_VM_PORT_MIN..crate::projects_api::DEV_VM_PORT_MAX)
-            .contains(&host_port)
-        {
-            return Err(format!("refusing to bind dev-vm host port {host_port}"));
-        }
         self.incus_run(
             &[
                 "config".to_string(),
@@ -334,7 +382,7 @@ impl VmLifecycle {
                 name.to_string(),
                 "vibe-http".to_string(),
                 "proxy".to_string(),
-                format!("listen=tcp:0.0.0.0:{host_port}"),
+                format!("listen={expected_listen}"),
                 "connect=tcp:127.0.0.1:3000".to_string(),
             ],
             60,
@@ -342,4 +390,17 @@ impl VmLifecycle {
         .map_err(|e| format!("expose application port: {e}"))?;
         Ok(())
     }
+}
+
+fn attach_run_failure_revisions(
+    mut failure: RunFailure,
+    serving: Option<String>,
+    attempted: Option<String>,
+) -> RunFailure {
+    let note = match serving.as_deref() {
+        Some(revision) => format!("Revision '{revision}' is serving."),
+        None => "No healthy revision is serving.".to_string(),
+    };
+    failure.reason = format!("{} {note}", failure.reason);
+    failure.with_revisions(serving, attempted)
 }

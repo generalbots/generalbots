@@ -19,6 +19,7 @@ canvas-chat-group-q = Объясни эту группу и как она был
 canvas-drag-cancelled = Перемещение отменено
 canvas-selection-locked = Слой или элемент заблокирован. Разблокируйте, чтобы переместить или удалить.
 canvas-selection-hint = Стрелки перемещают · Shift — на 10 px
+canvas-text-prompt = Текст:
 
 # Missing keys restored from the UI fallbacks (#i18n gate)
 outline-title = Outline

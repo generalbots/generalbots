@@ -218,3 +218,77 @@ fn a_discount_larger_than_the_subtotal_never_makes_the_total_negative() {
     assert_eq!(inv.total, 0);
     assert_eq!(inv.amount_due, 0);
 }
+
+#[tokio::test]
+async fn partial_refunds_accumulate_without_rewriting_invoice_history() {
+    let svc = service();
+    let mut inv = invoice(vec![line_item(1.0, 800, 800)]);
+    inv.taxes = vec![tax(25.0)];
+    svc.recalculate_totals(&mut inv);
+    assert_eq!(inv.total_tax, 200);
+    svc.mark_as_paid(&mut inv, PaymentMethod::Card)
+        .await
+        .expect("paid");
+    let original_total = inv.total;
+    let original_tax = inv.taxes[0].clone();
+    let original_lines = inv.line_items.clone();
+    let original_number = inv.number.clone();
+
+    let first = svc
+        .refund_invoice(&mut inv, Some(400), Some("partial".to_string()))
+        .await
+        .expect("partial refund");
+    assert_eq!(first.amount, 400);
+    assert_eq!(inv.status, InvoiceStatus::PartiallyRefunded);
+    assert_eq!(inv.amount_paid, 600);
+    assert_eq!(inv.total, original_total);
+    assert_eq!(inv.line_items.len(), original_lines.len());
+    assert_eq!(inv.line_items[0].amount, original_lines[0].amount);
+    assert_eq!(inv.line_items[0].description, original_lines[0].description);
+    assert_eq!(inv.number, original_number);
+
+    let second = svc
+        .refund_invoice(&mut inv, Some(600), Some("rest".to_string()))
+        .await
+        .expect("remaining refund");
+    assert_eq!(second.amount, 600);
+    assert_eq!(inv.status, InvoiceStatus::Refunded);
+    assert_eq!(inv.amount_paid, 0);
+    assert_eq!(inv.total, original_total);
+    assert_eq!(inv.taxes.len(), 1);
+    assert_eq!(inv.taxes[0].rate, original_tax.rate);
+    assert_eq!(inv.taxes[0].amount, original_tax.amount);
+    assert_eq!(inv.total_tax, original_tax.amount);
+    assert!(svc.refund_invoice(&mut inv, Some(1), None).await.is_err());
+}
+
+#[tokio::test]
+async fn failed_attempts_do_not_mutate_settled_invoices() {
+    let svc = service();
+    let mut open = invoice(vec![line_item(1.0, 1000, 1000)]);
+    svc.recalculate_totals(&mut open);
+    let attempt = svc
+        .record_failed_payment(
+            &mut open,
+            1000,
+            Some("card_declined".to_string()),
+            PaymentMethod::Card,
+        )
+        .await
+        .expect("failure recorded");
+    assert_eq!(attempt.status, "failed");
+    assert_eq!(open.status, InvoiceStatus::PastDue);
+    assert_eq!(open.payment_attempts.len(), 1);
+
+    let mut paid = invoice(vec![line_item(1.0, 1000, 1000)]);
+    svc.recalculate_totals(&mut paid);
+    svc.mark_as_paid(&mut paid, PaymentMethod::Card)
+        .await
+        .expect("paid");
+    assert!(svc
+        .record_failed_payment(&mut paid, 1000, None, PaymentMethod::Card)
+        .await
+        .is_err());
+    assert_eq!(paid.status, InvoiceStatus::Paid);
+    assert!(paid.payment_attempts.iter().all(|a| a.status != "failed"));
+}

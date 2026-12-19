@@ -1,7 +1,8 @@
 use super::auth_steps::{
-    API_KEY_STEPS, AWS_STEPS, BASIC_STEPS, GOOGLE_OAUTH2_STEPS, IMAP_STEPS, KEYLESS_STEPS,
-    MICROSOFT_OAUTH2_STEPS, OAUTH2_STEPS, OPENAI_COMPATIBLE_STEPS, TOKEN_STEPS,
-    TRELLO_KEY_TOKEN_STEPS, UNKNOWN_STEPS, UNSUPPORTED_STEPS, ZENDESK_TOKEN_STEPS,
+    API_KEY_STEPS, AWS_STEPS, BANKING_CONSENT_STEPS, BANKING_READ_STEPS, BASIC_STEPS,
+    GOOGLE_OAUTH2_STEPS, IMAP_STEPS, KEYLESS_STEPS, MICROSOFT_OAUTH2_STEPS, OAUTH2_STEPS,
+    OPENAI_COMPATIBLE_STEPS, PLUGGY_CONSENT_STEPS, TOKEN_STEPS, TRELLO_KEY_TOKEN_STEPS,
+    UNKNOWN_STEPS, UNSUPPORTED_STEPS, ZENDESK_TOKEN_STEPS,
 };
 use super::types::{AuthField, AuthMethod, AuthProfile, InputType};
 
@@ -61,6 +62,61 @@ const TOKEN_FIELDS: &[AuthField] = &[field(
     true,
     "Stored in the secrets vault",
 )];
+
+const BANKING_TOKEN_FIELD: AuthField = field(
+    "token",
+    "Read-Only Banking Token",
+    InputType::Password,
+    true,
+    true,
+    "Stored in the secrets vault",
+);
+
+const BANKING_CONSENT_FIELDS: &[AuthField] = &[
+    field(
+        "client_id",
+        "Provider Application Client ID",
+        InputType::Text,
+        false,
+        false,
+        "Managed application or provider client ID",
+    ),
+    field(
+        "client_secret",
+        "Provider Application Secret",
+        InputType::Password,
+        true,
+        false,
+        "Stored in the secrets vault",
+    ),
+];
+
+const PLUGGY_CONSENT_FIELDS: &[AuthField] = &[
+    field(
+        "client_id",
+        "Pluggy Application Client ID",
+        InputType::Text,
+        true,
+        true,
+        "Pluggy dashboard application client ID",
+    ),
+    field(
+        "client_secret",
+        "Pluggy Application Client Secret",
+        InputType::Password,
+        true,
+        true,
+        "Stored in the secrets vault",
+    ),
+    field(
+        "environment",
+        "Pluggy Environment",
+        InputType::Text,
+        false,
+        false,
+        "sandbox (production is pending verification)",
+    ),
+];
 
 const ZENDESK_TOKEN_FIELDS: &[AuthField] = &[
     field(
@@ -254,6 +310,30 @@ pub(crate) static TRELLO_KEY_TOKEN: AuthProfile = AuthProfile {
     instructions: "Create a Power-Up (or use your developer API key) on trello.com and generate a member token for it. Both the key and the token are stored in the secrets vault.",
     setup_steps: TRELLO_KEY_TOKEN_STEPS,
     least_privilege: "Scope the token to read or write only the boards used by the enabled actions.",
+};
+
+pub(crate) static BANKING_READ_TOKEN: AuthProfile = AuthProfile {
+    method: AuthMethod::Token,
+    fields: &[BANKING_TOKEN_FIELD],
+    instructions: "Store a dedicated read-only banking feed token. Online banking usernames or passwords are never collected by the suite; statement and transaction reads use the provider's read-only API only.",
+    setup_steps: BANKING_READ_STEPS,
+    least_privilege: "Allow account, balance, statement and transaction reads for the selected accounts only. Never grant transfers, payment initiation, Pix sending or profile writes.",
+};
+
+pub(crate) static BANKING_CONSENT: AuthProfile = AuthProfile {
+    method: AuthMethod::OAuth2,
+    fields: &BANKING_CONSENT_FIELDS,
+    instructions: "Authorization happens on the provider's hosted consent screen. The bank or authorized provider handles sign-in; General Bots never asks for online banking passwords and stores only the read-only grant tokens in the server-side vault.",
+    setup_steps: BANKING_CONSENT_STEPS,
+    least_privilege: "Request account, balance and transaction read access for selected accounts only. Never request payment initiation, transfers, mandates or credential sharing.",
+};
+
+pub(crate) static PLUGGY_CONSENT: AuthProfile = AuthProfile {
+    method: AuthMethod::OAuth2,
+    fields: &PLUGGY_CONSENT_FIELDS,
+    instructions: "Connect a Pluggy application created in the Pluggy dashboard. Credentials stay in the server-side vault and are exchanged only for short-lived read-only API keys; General Bots never asks for online banking passwords.",
+    setup_steps: PLUGGY_CONSENT_STEPS,
+    least_privilege: "Request account, balance and transaction read access for selected Brazilian business accounts only. Never request payment initiation, transfers, Pix sending or credential sharing.",
 };
 
 pub(crate) static BASIC: AuthProfile = AuthProfile {

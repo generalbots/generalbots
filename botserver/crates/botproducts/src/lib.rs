@@ -1,5 +1,9 @@
 
 
+pub mod cloud_offers;
+pub mod commercial_scope;
+mod cloud_offers_api;
+pub use cloud_offers_api::*;
 pub mod inventory;
 pub mod scope;
 pub mod pos;
@@ -206,33 +210,41 @@ pub struct CreateProductRequest {
     pub stock_quantity: Option<i32>,
     pub low_stock_threshold: Option<i32>,
     pub images: Option<Vec<String>>,
-}
-
-#[derive(Debug, Deserialize)]
-pub struct UpdateProductRequest {
-    pub name: Option<String>,
-    pub description: Option<String>,
-    pub sku: Option<String>,
-    pub category: Option<String>,
-    pub price: Option<f64>,
-    pub cost: Option<f64>,
-    pub tax_rate: Option<f64>,
-    pub unit: Option<String>,
-    pub stock_quantity: Option<i32>,
-    pub low_stock_threshold: Option<i32>,
+    pub status: Option<String>,
     pub is_active: Option<bool>,
 }
+
+/// Partial product update. Omitted fields are preserved; nullable fields accept
+/// an explicit `null`/blank value to clear, while numeric zero is a real value.
+pub use update_product::UpdateProductRequest;
 
 #[derive(Debug, Deserialize)]
 pub struct CreateServiceRequest {
     pub name: String,
     pub description: Option<String>,
     pub category: Option<String>,
+    #[serde(default, alias = "billing_type")]
     pub service_type: Option<String>,
+    #[serde(default, deserialize_with = "service_rules::deserialize_optional_amount")]
     pub hourly_rate: Option<f64>,
+    #[serde(default, deserialize_with = "service_rules::deserialize_optional_amount")]
     pub fixed_price: Option<f64>,
+    #[serde(default, deserialize_with = "service_rules::deserialize_optional_amount")]
+    pub price: Option<f64>,
     pub currency: Option<String>,
+    #[serde(default, deserialize_with = "service_rules::deserialize_optional_integer")]
     pub duration_minutes: Option<i32>,
+    pub unit: Option<String>,
+    pub status: Option<String>,
+    pub is_active: Option<bool>,
+    pub billing_cycle: Option<String>,
+    #[serde(default, deserialize_with = "service_rules::deserialize_optional_integer")]
+    pub trial_days: Option<i32>,
+    #[serde(default, deserialize_with = "service_rules::deserialize_optional_amount")]
+    pub min_hours: Option<f64>,
+    #[serde(default, deserialize_with = "service_rules::deserialize_optional_amount")]
+    pub max_hours: Option<f64>,
+    pub taxable: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -240,10 +252,28 @@ pub struct UpdateServiceRequest {
     pub name: Option<String>,
     pub description: Option<String>,
     pub category: Option<String>,
+    #[serde(default, alias = "billing_type")]
+    pub service_type: Option<String>,
+    #[serde(default, deserialize_with = "service_rules::deserialize_optional_amount")]
     pub hourly_rate: Option<f64>,
+    #[serde(default, deserialize_with = "service_rules::deserialize_optional_amount")]
     pub fixed_price: Option<f64>,
+    #[serde(default, deserialize_with = "service_rules::deserialize_optional_amount")]
+    pub price: Option<f64>,
+    pub currency: Option<String>,
+    #[serde(default, deserialize_with = "service_rules::deserialize_optional_integer")]
     pub duration_minutes: Option<i32>,
+    pub unit: Option<String>,
     pub is_active: Option<bool>,
+    pub status: Option<String>,
+    pub billing_cycle: Option<String>,
+    #[serde(default, deserialize_with = "service_rules::deserialize_optional_integer")]
+    pub trial_days: Option<i32>,
+    #[serde(default, deserialize_with = "service_rules::deserialize_optional_amount")]
+    pub min_hours: Option<f64>,
+    #[serde(default, deserialize_with = "service_rules::deserialize_optional_amount")]
+    pub max_hours: Option<f64>,
+    pub taxable: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -255,6 +285,7 @@ pub struct CreateCategoryRequest {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct CreatePriceListRequest {
     pub name: String,
     pub description: Option<String>,
@@ -282,6 +313,15 @@ pub struct ListQuery {
     pub low_stock: Option<bool>,
     pub limit: Option<i64>,
     pub offset: Option<i64>,
+    #[serde(rename = "type", alias = "service_type")]
+    pub service_type: Option<String>,
+    pub currency: Option<String>,
+    /// Explicit commercial scope selectors (#4225). Never inferred from email.
+    pub installation_id: Option<Uuid>,
+    pub provider_id: Option<Uuid>,
+    pub customer_account_id: Option<Uuid>,
+    pub customer_branch_id: Option<Uuid>,
+    pub service_scope: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -289,6 +329,9 @@ pub struct ProductQuery {
     pub category: Option<String>,
     pub status: Option<String>,
     pub limit: Option<i64>,
+    #[serde(rename = "type", alias = "service_type")]
+    pub service_type: Option<String>,
+    pub currency: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -314,10 +357,62 @@ pub struct ProductWithVariants {
     pub variants: Vec<ProductVariant>,
 }
 
+/// Parse the `status` values used by the Products forms (`active`/`inactive`,
+/// also legacy yes/no and boolean spellings) into `is_active`.
+pub(crate) fn parse_active_status(status: &str) -> Option<bool> {
+    match status.trim().to_ascii_lowercase().as_str() {
+        "active" | "yes" | "true" | "1" | "enabled" => Some(true),
+        "inactive" | "no" | "false" | "0" | "disabled" => Some(false),
+        _ => None,
+    }
+}
+
+pub(crate) fn status_is_active(
+    is_active: Option<bool>,
+    status: Option<&str>,
+    fallback: bool,
+) -> bool {
+    match is_active {
+        Some(value) => value,
+        None => status
+            .and_then(parse_active_status)
+            .unwrap_or(fallback),
+    }
+}
+
+/// Normalize a 3-letter ISO currency code submitted by the form (`usd` -> `USD`).
+pub(crate) fn normalize_currency(raw: Option<&str>, default: &str) -> Result<String, ()> {
+    let value = raw
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .unwrap_or(default)
+        .to_ascii_uppercase();
+    if value.len() == 3 && value.bytes().all(|byte| byte.is_ascii_uppercase()) {
+        Ok(value)
+    } else {
+        Err(())
+    }
+}
+
+/// The negative sentinel is unlimited. Zero is a finite stock quantity.
+fn finite_stock() -> diesel::dsl::Ge<products::stock_quantity, i32> {
+    products::stock_quantity.ge(0)
+}
+
+fn low_stock() -> diesel::dsl::And<
+    diesel::dsl::Ge<products::stock_quantity, i32>,
+    diesel::dsl::Le<products::stock_quantity, products::low_stock_threshold>,
+> {
+    finite_stock().and(products::stock_quantity.le(products::low_stock_threshold))
+}
+
 mod get_bot_context;
 mod bd;
 mod create_product;
+mod update_product;
 mod adjust_stock;
+mod service_handlers;
+mod service_rules;
 mod list_price_lists;
 mod handle_products_items;
 mod handle_products_pricelists;
@@ -328,7 +423,9 @@ mod write_scope;
 pub use get_bot_context::*;
 use bd::*;
 pub use create_product::*;
+pub use update_product::update_product;
 pub use adjust_stock::*;
+pub use service_handlers::*;
 pub use list_price_lists::*;
 use handle_products_items::*;
 use handle_products_pricelists::*;

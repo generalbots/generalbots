@@ -1,0 +1,221 @@
+{
+  "schema_version": 1,
+  "tool": "office-fidelity-corpus-results",
+  "corpus": "botsampledocs",
+  "revision": "2026-12-17.1",
+  "issue": 4245,
+  "case_id": "DOCX-AGREEMENT-01",
+  "format": "docx",
+  "role": "combined-complex-case",
+  "issues": [
+    4245,
+    4246,
+    4247,
+    4248,
+    4255,
+    4256,
+    4257,
+    4258
+  ],
+  "required_checks": [
+    {
+      "issue": 4246,
+      "check": "combined fixture is pinned by SHA-256 with required parts, relationships and structural counts"
+    },
+    {
+      "issue": 4247,
+      "check": "negative controls reject damaged copies and no semantic delta is hidden by similarity"
+    },
+    {
+      "issue": 4248,
+      "check": "underline/significant spaces survive no-edit and TERM-12 -> TERM-18 edits"
+    },
+    {
+      "issue": 4255,
+      "check": "failed reads and restarts keep pristine original bytes and corpus revision intact"
+    },
+    {
+      "issue": 4256,
+      "check": "revisions, comments and comment anchors stay attached across save"
+    },
+    {
+      "issue": 4257,
+      "check": "live fields, bookmarks and footnote references remain intact"
+    },
+    {
+      "issue": 4258,
+      "check": "section layout, page fields, headers, inherited footer, lists and anchors remain intact"
+    }
+  ],
+  "source": {
+    "path": "botsampledocs/cases/DOCX-AGREEMENT-01.docx",
+    "sha256": "a0d12d7f4cca997726c382decd05ae6a5ae8c1b2ea0aec2e18c41c161a73ff1e",
+    "bytes": 16139
+  },
+  "edit": {
+    "applied": true,
+    "description": "Replace the unique plain clause token TERM-12 with TERM-18.",
+    "allowed_deltas": [
+      {
+        "kind": "text_token_replacement",
+        "part": "word/document.xml",
+        "from": "TERM-12",
+        "to": "TERM-18",
+        "count": 1
+      }
+    ],
+    "native_checks": [
+      "Reopen in Word and update fields/references.",
+      "Resolve an isolated copy with Accept All and compare with native branch.",
+      "Resolve a second isolated copy with Reject All and compare with native branch."
+    ]
+  },
+  "unmodified": {
+    "input_path": "botsampledocs/cases/DOCX-AGREEMENT-01.docx",
+    "input_sha256": "a0d12d7f4cca997726c382decd05ae6a5ae8c1b2ea0aec2e18c41c161a73ff1e",
+    "output_path": "botsampledocs/results/2026-12-17.1/unmodified/DOCX-AGREEMENT-01.docx",
+    "output_sha256": "a0d12d7f4cca997726c382decd05ae6a5ae8c1b2ea0aec2e18c41c161a73ff1e",
+    "output_bytes": 16139,
+    "semantic_compare": {
+      "status": "pass",
+      "comparison": "bittest-fidelity semantic package compare original vs no-edit copy",
+      "expected_delta_count": 0,
+      "deltas_count": 0,
+      "deltas": [],
+      "minimal_diff": {
+        "observed": [],
+        "description": "no-edit control must produce zero semantic deltas"
+      }
+    },
+    "render_evidence": {
+      "status": "pass",
+      "tool": "LibreOffice 26.8.2.2 680(Build:2)",
+      "os": "Linux 6.12.113+deb13-amd64 x86_64",
+      "mode": "headless PDF export and pdftotext extraction",
+      "limitations": "Environment-specific LibreOffice render evidence only; not Microsoft Office and not a reviewed pixel baseline.",
+      "unmodified": {
+        "pdf_pages": 3,
+        "pdf_sha256": "28d9019c2a1410f3451841b91873800103debea7f9925050ce25ad670031421e",
+        "text_sha256": "93a8d2cdb37d8aeae648bfbbd877a4afecccb45a3e0ddb9074884701ca1a7abd",
+        "expected_token_visible": true,
+        "command": "soffice --headless -env:UserInstallation=file:///tmp/vibe1/wave2/lo_profile --convert-to pdf --outdir /tmp/vibe1/wave2/render_evidence/DOCX-AGREEMENT-01/unmodified /home/rodriguez/.cache/vibe/vibe1-wave2/botsampledocs/cases/DOCX-AGREEMENT-01.docx"
+      },
+      "edited": {
+        "pdf_pages": 3,
+        "pdf_sha256": "930c55ced28c97932672fbe6ed48e0795a807c73f289cfa99419ce49e56daaa7",
+        "text_sha256": "b3c14990a6df3ea6d344a228ef2404ca4a372a1d874e79f7d2e51abc6611fde6",
+        "expected_token_visible": true,
+        "command": "soffice --headless -env:UserInstallation=file:///tmp/vibe1/wave2/lo_profile --convert-to pdf --outdir /tmp/vibe1/wave2/render_evidence/DOCX-AGREEMENT-01/edited /home/rodriguez/.cache/vibe/vibe1-wave2/botsampledocs/results/2026-12-17.1/edited/DOCX-AGREEMENT-01.docx"
+      },
+      "checks": {
+        "pdf_export_succeeded": true,
+        "page_count_positive_and_stable": true,
+        "original_token_visible": true,
+        "edited_token_visible": true
+      }
+    },
+    "native_reopen": {
+      "status": "not run",
+      "application": "Microsoft Word desktop",
+      "reason": "Microsoft Office desktop is not installed in the offline Linux harness; no native reopen outcome is claimed."
+    },
+    "product_path": {
+      "status": "not run",
+      "reason": "No built botserver/editor route is available in this offline fixture harness; product open -> edit -> save results remain pending."
+    },
+    "stage_status": {
+      "open_verified": "not run",
+      "round_trip_verified": "not run",
+      "protected_read_only": "not run",
+      "failed": false
+    }
+  },
+  "edited": {
+    "input_path": "botsampledocs/cases/DOCX-AGREEMENT-01.docx",
+    "input_sha256": "a0d12d7f4cca997726c382decd05ae6a5ae8c1b2ea0aec2e18c41c161a73ff1e",
+    "output_path": "botsampledocs/results/2026-12-17.1/edited/DOCX-AGREEMENT-01.docx",
+    "output_sha256": "36dddd709f27ac855987f50d5391e6e25c147abdcdde74a14a0f1e1b45abb451",
+    "output_bytes": 16139,
+    "semantic_compare": {
+      "status": "pass",
+      "comparison": "allowed_delta applied to pristine clone before semantic compare",
+      "allowed_deltas": [
+        {
+          "kind": "text_token_replacement",
+          "part": "word/document.xml",
+          "from": "TERM-12",
+          "to": "TERM-18",
+          "count": 1
+        }
+      ],
+      "expected_delta_count": 1,
+      "deltas_count": 0,
+      "result_deltas_count": 0,
+      "deltas": [],
+      "minimal_diff": {
+        "description": "only manifest-declared deterministic edit is permitted",
+        "expected_allowed_deltas": [
+          {
+            "kind": "text_token_replacement",
+            "part": "word/document.xml",
+            "from": "TERM-12",
+            "to": "TERM-18",
+            "count": 1
+          }
+        ],
+        "observed_unexpected_deltas": []
+      }
+    },
+    "render_evidence": {
+      "status": "pass",
+      "tool": "LibreOffice 26.8.2.2 680(Build:2)",
+      "os": "Linux 6.12.113+deb13-amd64 x86_64",
+      "mode": "headless PDF export and pdftotext extraction",
+      "limitations": "Environment-specific LibreOffice render evidence only; not Microsoft Office and not a reviewed pixel baseline.",
+      "unmodified": {
+        "pdf_pages": 3,
+        "pdf_sha256": "28d9019c2a1410f3451841b91873800103debea7f9925050ce25ad670031421e",
+        "text_sha256": "93a8d2cdb37d8aeae648bfbbd877a4afecccb45a3e0ddb9074884701ca1a7abd",
+        "expected_token_visible": true,
+        "command": "soffice --headless -env:UserInstallation=file:///tmp/vibe1/wave2/lo_profile --convert-to pdf --outdir /tmp/vibe1/wave2/render_evidence/DOCX-AGREEMENT-01/unmodified /home/rodriguez/.cache/vibe/vibe1-wave2/botsampledocs/cases/DOCX-AGREEMENT-01.docx"
+      },
+      "edited": {
+        "pdf_pages": 3,
+        "pdf_sha256": "930c55ced28c97932672fbe6ed48e0795a807c73f289cfa99419ce49e56daaa7",
+        "text_sha256": "b3c14990a6df3ea6d344a228ef2404ca4a372a1d874e79f7d2e51abc6611fde6",
+        "expected_token_visible": true,
+        "command": "soffice --headless -env:UserInstallation=file:///tmp/vibe1/wave2/lo_profile --convert-to pdf --outdir /tmp/vibe1/wave2/render_evidence/DOCX-AGREEMENT-01/edited /home/rodriguez/.cache/vibe/vibe1-wave2/botsampledocs/results/2026-12-17.1/edited/DOCX-AGREEMENT-01.docx"
+      },
+      "checks": {
+        "pdf_export_succeeded": true,
+        "page_count_positive_and_stable": true,
+        "original_token_visible": true,
+        "edited_token_visible": true
+      }
+    },
+    "native_reopen": {
+      "status": "not run",
+      "application": "Microsoft Word desktop",
+      "reason": "Microsoft Office desktop is not installed in the offline Linux harness; no native reopen outcome is claimed."
+    },
+    "product_path": {
+      "status": "not run",
+      "reason": "No built botserver/editor route is available in this offline fixture harness; product open -> edit -> save results remain pending."
+    },
+    "stage_status": {
+      "open_verified": "not run",
+      "round_trip_verified": "not run",
+      "protected_read_only": "not run",
+      "failed": false
+    }
+  },
+  "offline_checks": {
+    "structure_verification": "pass",
+    "unmodified_semantic_compare": "pass",
+    "edited_semantic_compare": "pass",
+    "libreoffice_render": "pass",
+    "native_desktop_reopen": "not run",
+    "product_open_edit_save": "not run"
+  },
+  "known_failures": []
+}

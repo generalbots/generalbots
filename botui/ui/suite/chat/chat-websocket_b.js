@@ -127,6 +127,10 @@ function dialChatSocket(seq) {
           (data.message_type === MessageType.USER ||
            data.message_type === MessageType.BOT_RESPONSE ||
            data.message_type === MessageType.UI_ACTION)) {
+        if (data.message_type === MessageType.UI_ACTION) return;
+        if (typeof GBMultiChat.onDefaultTabFrame === "function") {
+          GBMultiChat.onDefaultTabFrame(data);
+        }
         return;
       }
 
@@ -210,13 +214,16 @@ function dialChatSocket(seq) {
     ChatState.offlineQueue = [];
     queued.forEach(function (payload) {
       try {
-        payload.bot_id = ChatState.currentBotId;
-        payload.user_id = ChatState.currentUserId;
-        payload.session_id = ChatState.currentSessionId;
-        payload.active_switchers = Array.from(ChatState.activeSwitchers || []);
+        if (!payload.bot_id) payload.bot_id = ChatState.currentBotId;
+        if (!payload.user_id) payload.user_id = ChatState.currentUserId;
+        if (!payload.session_id) payload.session_id = ChatState.currentSessionId;
+        if (!payload.client_id) payload.client_id = ChatState.clientId;
+        if (!Array.isArray(payload.active_switchers)) {
+          payload.active_switchers = Array.from(ChatState.activeSwitchers || []);
+        }
         ChatState.ws.send(JSON.stringify(payload));
         window.dispatchEvent(new CustomEvent("gb-chat-message-sent", {
-          detail: { session_id: ChatState.currentSessionId, queued: true },
+          detail: { session_id: payload.session_id || ChatState.currentSessionId, queued: true },
         }));
       } catch (e) {
         ChatState.offlineQueue = [payload].concat(queued.slice(queued.indexOf(payload) + 1));

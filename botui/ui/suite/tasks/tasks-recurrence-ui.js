@@ -293,14 +293,35 @@
       return;
     }
     var assignee = value("task-create-assignee");
+    var due = value("task-create-due");
+    var allDayField = byId("task-create-all-day");
+    var deadlineFields = null;
+    if (due) {
+      deadlineFields = root.GBTasksDeadline && typeof root.GBTasksDeadline.payload === "function"
+        ? root.GBTasksDeadline.payload(due, !!(allDayField && allDayField.checked))
+        : null;
+      if (!deadlineFields) {
+        var dueHint = byId("task-create-due-hint");
+        if (dueHint) dueHint.textContent = T("tasks-due-date-invalid", "Enter a valid due date.");
+        var dueInput = byId("task-create-due");
+        if (dueInput) {
+          dueInput.setAttribute("aria-invalid", "true");
+          dueInput.focus();
+        }
+        return;
+      }
+    }
     if (button) button.disabled = true;
     hint("");
+    var dueHintEl = byId("task-create-due-hint");
+    if (dueHintEl) dueHintEl.textContent = "";
     R.submitCreate({
       title: title,
       assigneeId: assignee,
       schedule: schedule,
       exceptions: exceptions,
       horizonDays: 90,
+      deadlineFields: deadlineFields,
     })
       .then(function (result) {
         if (typeof root.closeTaskCreate === "function") root.closeTaskCreate();

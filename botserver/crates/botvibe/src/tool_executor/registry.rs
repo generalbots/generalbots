@@ -1,6 +1,7 @@
 //! `tool_executor::registry` — split per #1443 (AGENTS.md 450-line rule).
 
 use super::*;
+use super::registry_schema::{harness_parameters, validate_schema_value};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ToolSchema {
@@ -9,6 +10,8 @@ pub struct ToolSchema {
     pub parameters: serde_json::Value,
     pub requires_approval: bool,
     pub allowed_use_cases: Vec<VibeUseCase>,
+    #[serde(default)]
+    pub source: ToolSource,
 }
 
 impl ToolSchema {
@@ -19,6 +22,7 @@ impl ToolSchema {
             parameters: serde_json::json!({"type": "object", "properties": {}}),
             requires_approval: false,
             allowed_use_cases: Vec::new(),
+            source: ToolSource::Local,
         }
     }
 
@@ -37,6 +41,12 @@ impl ToolSchema {
     #[must_use]
     pub fn with_use_cases(mut self, cases: Vec<VibeUseCase>) -> Self {
         self.allowed_use_cases = cases;
+        self
+    }
+
+    #[must_use]
+    pub fn with_source(mut self, source: ToolSource) -> Self {
+        self.source = source;
         self
     }
 }
@@ -59,6 +69,22 @@ pub enum ToolCategory {
     /// #1486 — code intelligence over the project's pre-built code graph
     /// (CodeGraph): symbol lookup, call paths and blast radius.
     Code,
+    /// #4345 — tools discovered from an enabled external MCP server.
+    Mcp,
+}
+
+/// Where a tool comes from. Local tools live in the built-in Vibe registry;
+/// external tools are scoped to the selected project's linked bot and are
+/// never allowed to overwrite a local command (#4345).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum ToolSource {
+    #[default]
+    Local,
+    Mcp {
+        server: String,
+        tool: String,
+    },
 }
 
 pub type ToolFuture = std::pin::Pin<Box<dyn std::future::Future<Output = VibeToolResult> + Send>>;
@@ -176,7 +202,7 @@ impl ToolRegistry {
             ),
             (
                 "git/init".into(),
-                "Initialize or clone the project repository into the workspace".into(),
+                "Initialize a local Git repository in the project workspace".into(),
                 true,
                 harness::git_tools::git_init_tool(),
             ),
@@ -213,33 +239,8 @@ impl ToolRegistry {
         ];
 
         for (name, description, requires_approval, handler) in entries {
-            let required = match name.as_str() {
-                "file/read" | "file/delete" | "file/exists" => vec!["project", "path"],
-                "file/write" => vec!["project", "path", "content"],
-                "file/replace" => vec!["project", "path", "old", "new"],
-                "shell/run" => vec!["project", "command"],
-                "git/commit" => vec!["project", "message"],
-                _ => vec!["project"],
-            };
             let tool_schema = ToolSchema::new(name.clone(), description)
-                .with_parameters(serde_json::json!({
-                    "type": "object",
-                    "properties": {
-                        "project": {"type": "string", "minLength": 1, "description": "Vibe project id (name)"},
-                        "project_id": {"type": "string", "description": "Vibe project UUID (injected by the deploy pipeline)"},
-                        "path": {"type": "string", "minLength": 1, "description": "Required project-relative path such as index.js; never use an absolute path or placeholder such as ..."},
-                        "content": {"type": "string", "description": "Complete replacement file content, not a patch or isolated value"},
-                        "old": {"type": "string", "minLength": 1, "description": "Exact existing text to replace"},
-                        "new": {"type": "string", "description": "Replacement text; may be empty to remove old text"},
-                        "all": {"type": "boolean", "description": "Replace every occurrence when true; defaults to false"},
-                        "command": {"type": "string", "description": "Allowlisted command to run"},
-                        "args": {"type": "array", "items": {"type": "string"}, "description": "Command arguments"},
-                        "message": {"type": "string", "description": "Commit message"},
-                        "limit": {"type": "integer", "description": "Line/commit limit"},
-                        "timeout_secs": {"type": "integer", "description": "Command timeout in seconds"}
-                    },
-                    "required": required
-                }))
+                .with_parameters(harness_parameters(&name))
                 .with_approval_if(requires_approval)
                 .with_use_cases(vec![VibeUseCase::SoftwareDevelopment]);
             tools.insert(
@@ -287,6 +288,9 @@ impl ToolRegistry {
             .get(tool_name)
             .ok_or_else(|| format!("Ferramenta '{tool_name}' não encontrada"))?;
 
+        if !arguments.is_object() {
+            return Err("Argument 'arguments' must be an object".to_string());
+        }
         if tool
             .descriptor
             .schema
@@ -332,6 +336,7 @@ impl ToolRegistry {
                 let Some(spec) = props.get(key) else {
                     continue;
                 };
+                validate_schema_value(key, value, spec)?;
                 if spec.get("type").and_then(|value| value.as_str()) == Some("string") {
                     let Some(text) = value.as_str() else {
                         return Err(format!("Argument '{key}' must be a string"));
@@ -355,6 +360,10 @@ impl ToolRegistry {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "contract_tests.rs"]
+mod contract_tests;
 
 impl Default for ToolRegistry {
     fn default() -> Self {

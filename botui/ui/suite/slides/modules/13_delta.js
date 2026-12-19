@@ -90,11 +90,45 @@
     return error;
   }
 
+  function ensureDeckSaved() {
+    var local = false;
+    try {
+      if (typeof window.gbSlidesDeckIsLocal === "function") local = !!window.gbSlidesDeckIsLocal();
+    } catch (error) { local = false; }
+    var meta = typeof window.gbSlidesDeckMeta === "function" ? window.gbSlidesDeckMeta() : null;
+    if (meta && meta.persisted === false) local = true;
+    if (!local) return Promise.resolve();
+    var ensure = (window.GBSlidesClose && typeof window.GBSlidesClose.ensurePersisted === "function")
+      ? window.GBSlidesClose.ensurePersisted
+      : (typeof window.gbSlidesEnsurePersisted === "function" ? window.gbSlidesEnsurePersisted : null);
+    if (typeof ensure !== "function") return Promise.resolve();
+    return Promise.resolve(ensure({ purpose: "generate" })).then(function (result) {
+      if (!result || !result.ok) {
+        var reason = result && result.reason;
+        var message = (result && result.message) || (reason === "cancelled"
+          ? t("slides-insert-save-first", "Save the presentation to insert items.")
+          : t("slides-insert-save-failed", "Could not save the presentation before inserting."));
+        var error = new Error(message);
+        error.code = (result && result.reason) || "slides_save_required";
+        throw error;
+      }
+      return result;
+    });
+  }
+
   function request(url, body) {
-    return fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body)
+    return ensureDeckSaved().then(function () {
+      if (body && Object.prototype.hasOwnProperty.call(body, "presentation_id")) {
+        var live = window.__SLIDES_PRESENTATION_ID;
+        if (live && live !== "current" && live !== "new") body.presentation_id = live;
+      }
+      var headers = { "Content-Type": "application/json" };
+      if (typeof slidesCsrfHeaders === "function") headers = slidesCsrfHeaders(headers);
+      return fetch(url, {
+        method: "POST",
+        headers: headers,
+        body: JSON.stringify(body)
+      });
     }).then(function (response) {
       // A non-2xx answer is a refusal, so throw before reading the body; an
       // accepted `200` may still answer `success: false` and is parsed below.
@@ -147,6 +181,10 @@
       ctx.staleRevision = true;
       // `halted`, not `cancelled`: the batch still has to report the refusal
       // once, while no further insert may leave for the stale snapshot.
+      ctx.halted = true;
+    } else if (error && error.code === "cancelled") {
+      // The user cancelled saving the local deck: stop the batch instead of
+      // opening the destination prompt once per queued slide.
       ctx.halted = true;
     }
     if (window.console && window.console.error) {

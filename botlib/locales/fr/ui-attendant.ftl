@@ -394,6 +394,7 @@ attendant-select-attendant = Sélectionnez d'abord un agent.
 attendant-select-first = Sélectionnez d'abord une conversation.
 attendant-toast-joined = Vous êtes en ligne comme agent.
 attendant-toast-message-sent = Message envoyé
+attendant-toast-message-accepted = Message accepté pour l'envoi
 attendant-toast-new-conversation = Nouvelle conversation en file
 attendant-toast-new-message = Nouveau message de {name}
 attendant-toast-transfer-in = Une conversation vous a été transférée

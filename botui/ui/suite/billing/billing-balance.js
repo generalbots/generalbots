@@ -3,23 +3,23 @@
    Nothing is written before the preview; a repeated click cannot allocate twice. */
 (function () {
     "use strict";
-
     const state = {
         invoice: null,
+        items: [],
         payments: [],
         revision: "",
+        operationKey: null,
+        operationFingerprint: null,
         busy: false,
         trigger: null,
         filter: "all",
         chatPanel: null
     };
-
     function t(key, fallback, params) {
         const text = window.gbT?.(key, fallback, params) || fallback;
         return Object.keys(params || {}).reduce(
             (out, name) => out.split("{" + name + "}").join(String(params[name])), text);
     }
-
     function money(value, currency) {
         const amount = Number(value || 0);
         try {
@@ -33,25 +33,21 @@
             return (currency || "USD") + " " + amount.toFixed(2);
         }
     }
-
     function el(tag, className, text) {
         const node = document.createElement(tag);
         if (className) node.className = className;
         if (text !== undefined) node.textContent = text;
         return node;
     }
-
     function panel() {
         return document.getElementById("billing-balance-panel");
     }
-
     function setStatus(message, tone) {
         const node = document.getElementById("billing-balance-status");
         if (!node) return;
         node.textContent = message || "";
         node.dataset.tone = tone || "";
     }
-
     function ensurePanel() {
         const view = document.getElementById("billing-invoices-view");
         if (!view) return null;
@@ -142,13 +138,16 @@
         chatHost.id = "billing-chat-host";
         chatHost.hidden = true;
         allocation.append(form, chatHost);
-
+        const credits = el("div", "billing-credit-review");
+        credits.id = "billing-credit-review";
+        credits.hidden = true;
+        const lines = el("div", "billing-balance-lines");
+        lines.id = "billing-balance-lines";
         const status = el("p", "billing-balance-status");
         status.id = "billing-balance-status";
         status.setAttribute("role", "status");
         status.setAttribute("aria-live", "polite");
-
-        host.append(header, grid, allocation, status);
+        host.append(header, grid, lines, credits, allocation, status);
         view.append(host);
         amount.addEventListener("input", renderPreview);
         method.addEventListener("change", renderPreview);
@@ -161,7 +160,6 @@
         row.append(el("span", "billing-balance-fact-value", value));
         return row;
     }
-
     function renderFacts() {
         const host = document.getElementById("billing-balance-facts");
         if (!host || !state.invoice) return;
@@ -171,9 +169,16 @@
         host.append(factsRow(t("billing-customer", "Customer"), invoice.customer_name || "—"));
         host.append(factsRow(t("billing-col-status", "Status"), invoice.status || "—", "billing-balance-status-fact"));
         host.append(factsRow(t("billing-total", "Total"), money(invoice.total, invoice.currency)));
+        host.append(factsRow(t("billing-receipt-received", "Received"), money(invoice.amount_paid, invoice.currency)));
         host.append(factsRow(t("billing-applied", "Applied"), money(invoice.amount_paid, invoice.currency)));
+        host.append(factsRow(t("billing-receipt-outstanding", "Outstanding"), money(invoice.amount_due, invoice.currency)));
         host.append(factsRow(t("billing-balance", "Balance"), money(invoice.amount_due, invoice.currency), "is-balance"));
         host.append(factsRow(t("billing-currency", "Currency"), invoice.currency || ""));
+    }
+    function renderLines() {
+        const host = document.getElementById("billing-balance-lines");
+        if (!host || !window.GBBillingInvoiceLines) return;
+        window.GBBillingInvoiceLines.render(host, state.invoice, state.items);
     }
 
     function renderHistory() {
@@ -182,7 +187,8 @@
         list.replaceChildren();
         const rows = state.payments.filter((payment) => {
             if (!state.invoice || payment.invoice_id !== state.invoice.id) return false;
-            return state.filter === "all" || payment.status === state.filter;
+            return state.filter === "all" || payment.status === state.filter ||
+                (state.filter === "refunded" && payment.status === "reversed");
         });
         if (!rows.length) {
             list.append(el("li", "billing-balance-empty", t("billing-payment-history-empty", "No payments match this invoice yet.")));
@@ -194,19 +200,30 @@
             head.append(el("span", "billing-balance-payment-number", payment.payment_number || "—"));
             head.append(el("span", "billing-balance-payment-status", payment.status || ""));
             const amount = money(payment.amount, payment.currency);
+            const receivedLabel = t("billing-receipt-received", "Received");
+            const reversedLabel = t("billing-receipt-reversed", "Reversed");
             const refunded = payment.refunded_at
                 ? " · " + t("billing-reversed-amount", "Reversed {amount}", {
                     amount: money(payment.refund_amount || payment.amount, payment.currency)
                 })
                 : "";
-            item.append(head, el("span", "billing-balance-payment-amount", amount + refunded));
+            item.append(head, el("span", "billing-balance-payment-amount", receivedLabel + " " + amount + refunded));
+            if (payment.refunded_at) {
+                item.append(el("span", "billing-balance-payment-reversed", reversedLabel + " " + amount));
+            }
             const meta = [payment.payment_method, payment.paid_at ? String(payment.paid_at).slice(0, 16).replace("T", " ") : ""]
                 .filter(Boolean).join(" · ");
             if (meta) item.append(el("span", "billing-balance-payment-meta", meta));
+            if (payment.status === "completed") {
+                const reverse = el("button", "btn-sm billing-reverse-payment", t("billing-reverse-payment", "Reverse payment"));
+                reverse.type = "button";
+                reverse.dataset.paymentId = payment.id;
+                reverse.dataset.invoiceId = state.invoice.id;
+                item.append(reverse);
+            }
             list.append(item);
         });
     }
-
     function renderPreview() {
         if (!state.invoice) return;
         const preview = document.getElementById("billing-balance-preview");
@@ -239,14 +256,13 @@
         });
         confirm.disabled = state.busy;
     }
-
     function renderAll() {
         if (!state.invoice) return;
         renderFacts();
+        renderLines();
         renderHistory();
         renderPreview();
     }
-
     async function loadInvoice(id) {
         const [invoiceBody, payments] = await Promise.all([
             fetch("/api/billing/invoices/" + encodeURIComponent(id), { credentials: "same-origin" }),
@@ -256,6 +272,7 @@
         if (!payments.ok) throw new Error("payments " + payments.status);
         const body = await invoiceBody.json();
         state.invoice = body.invoice || body;
+        state.items = Array.isArray(body.items) ? body.items : [];
         state.revision = state.invoice.updated_at || "";
         state.payments = await payments.json();
     }
@@ -265,6 +282,8 @@
         if (!host) return;
         state.trigger = trigger || document.activeElement;
         state.busy = false;
+        state.operationKey = null;
+        state.operationFingerprint = null;
         try {
             await loadInvoice(id);
         } catch (error) {
@@ -280,16 +299,47 @@
         host.hidden = false;
         renderAll();
         setStatus("");
+        notifyCredits("onInvoiceOpened", { invoice: state.invoice, revision: state.revision });
         host.scrollIntoView({ block: "nearest" });
         const close = host.querySelector(".billing-balance-close");
         if (close) close.focus({ preventScroll: true });
+    }
+
+    function notifyCredits(hook, detail) {
+        const api = window.BillingCredits;
+        if (api && typeof api[hook] === "function") {
+            try { api[hook](detail); } catch (error) { window.console.error("credit review hook failed", error); }
+        }
+    }
+
+    async function refreshBalance() {
+        if (!state.invoice) return;
+        try {
+            await loadInvoice(state.invoice.id);
+            renderAll();
+            notifyCredits("onBalanceUpdated", { invoice: state.invoice, revision: state.revision });
+        } catch (error) {
+            window.console.error("balance refresh failed", error);
+        }
     }
 
     function closePanel() {
         const host = panel();
         if (host) host.hidden = true;
         if (state.trigger && state.trigger.isConnected) state.trigger.focus({ preventScroll: true });
+        notifyCredits("onPanelClosed", {});
         setStatus("");
+    }
+
+    function newKey(prefix) {
+        try { if (window.crypto?.randomUUID) return prefix + "-" + window.crypto.randomUUID(); } catch (error) {}
+        return prefix + "-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
+    }
+
+    function staleMessage() {
+        return t("billing-allocate-stale", "The invoice changed. Refreshed balance: {balance}. Review the refreshed balance before allocating.", {
+            balance: money(state.invoice.amount_due, state.invoice.currency)
+        });
     }
 
     async function submitAllocation(event) {
@@ -305,6 +355,11 @@
             renderPreview();
             return;
         }
+        const fingerprint = [state.invoice.id, value.toFixed(2), methodInput.value].join("|");
+        if (state.operationFingerprint !== fingerprint) {
+            state.operationKey = newKey("payment");
+            state.operationFingerprint = fingerprint;
+        }
         state.busy = true;
         confirm.disabled = true;
         setStatus(t("billing-allocate-checking", "Checking the latest invoice…"));
@@ -317,8 +372,10 @@
             if ((fresh.updated_at || "") !== state.revision) {
                 state.invoice = fresh;
                 state.revision = fresh.updated_at || "";
+                state.operationKey = null;
+                state.operationFingerprint = null;
                 renderAll();
-                setStatus(t("billing-allocate-stale", "The invoice changed. Review the refreshed balance before allocating."), "warn");
+                setStatus(staleMessage(), "warn");
                 return;
             }
             const response = await fetch("/api/billing/payments", {
@@ -328,13 +385,28 @@
                 body: JSON.stringify({
                     invoice_id: state.invoice.id,
                     amount: value,
-                    payment_method: methodInput.value
+                    payment_method: methodInput.value,
+                    currency: state.invoice.currency,
+                    expected_invoice_revision: state.revision,
+                    operation_key: state.operationKey
                 })
             });
+            if (response.status === 409) {
+                state.operationKey = null;
+                state.operationFingerprint = null;
+                await loadInvoice(state.invoice.id);
+                renderAll();
+                notifyCredits("onBalanceUpdated", { invoice: state.invoice, revision: state.revision });
+                setStatus(staleMessage(), "warn");
+                return;
+            }
             if (!response.ok) throw new Error("payment " + response.status);
+            state.operationKey = null;
+            state.operationFingerprint = null;
             await loadInvoice(state.invoice.id);
             amountInput.value = "";
             renderAll();
+            notifyCredits("onBalanceUpdated", { invoice: state.invoice, revision: state.revision });
             setStatus(t("billing-allocate-done", "Allocation recorded. The refreshed balance is shown above."), "success");
             refreshInvoiceTable();
         } catch (error) {
@@ -348,47 +420,11 @@
     }
 
     function refreshInvoiceTable() {
-        if (!window.htmx || typeof window.htmx.ajax !== "function") return;
-        const target = document.getElementById("invoices-table-body");
-        if (!target) return;
-        window.htmx.ajax("GET", "/api/ui/billing/invoices", {
-            target: "#invoices-table-body",
-            swap: "innerHTML"
-        });
+        window.GBBillingBalanceChat?.refreshInvoiceTable();
     }
 
     function openChat() {
-        const host = document.getElementById("billing-chat-host");
-        if (!host || !state.invoice) return;
-        if (!window.GBEntityChat || typeof window.GBEntityChat.attach !== "function") {
-            setStatus(t("entity-chat-chat-unavailable", "Chat is not available here."), "error");
-            return;
-        }
-        const invoice = state.invoice;
-        host.hidden = false;
-        state.chatPanel = window.GBEntityChat.attach(host, {
-            entity: {
-                type: "invoice",
-                id: invoice.id,
-                name: invoice.invoice_number || t("billing-invoice", "Invoice")
-            },
-            context: t("billing-chat-context",
-                "Invoice {number}; status {status}; original {total}; applied {applied}; balance {balance}; {currency}. Use only approved invoice status and field definitions; do not include payment details or customer information.", {
-                    number: invoice.invoice_number || "",
-                    status: invoice.status || "",
-                    total: money(invoice.total, invoice.currency),
-                    applied: money(invoice.amount_paid, invoice.currency),
-                    balance: money(invoice.amount_due, invoice.currency),
-                    currency: invoice.currency || ""
-                }),
-            question: t("billing-chat-question", "Explain how this balance is calculated."),
-            recheck: function () {
-                return { allowed: !!(state.invoice && state.invoice.id === invoice.id) };
-            },
-            id: invoice.id
-        });
-        const textarea = host.querySelector("textarea");
-        if (textarea) textarea.focus();
+        window.GBBillingBalanceChat?.openChat(state, setStatus, t, money);
     }
 
     document.addEventListener("click", function (event) {
@@ -399,6 +435,11 @@
         event.preventDefault();
         openReview(row.dataset.id, button);
     });
+
+    window.BillingBalance = {
+        refresh: refreshBalance,
+        close: closePanel
+    };
 
     if (document.readyState === "loading") {
         document.addEventListener("DOMContentLoaded", ensurePanel, { once: true });

@@ -74,6 +74,10 @@
     white-space: nowrap;
 }
 
+.vibe-run-item .meta.vibe-run-error {
+    color: var(--id-danger-text);
+}
+
 .vibe-session-item button,
 .vibe-run-item button,
 .vibe-team-new button {
@@ -184,6 +188,9 @@
 
 .vibe-todo-item.active { border-color: var(--id-accent); color: var(--text); }
 .vibe-todo-item.done { color: var(--id-success-text); }
+.vibe-todo-item.failed { color: var(--id-danger-text); }
+.vibe-todo-item.waiting { border-color: var(--id-warn, var(--border)); color: var(--text); }
+.vibe-todo-item.skipped { border-style: dashed; color: var(--id-muted); }
 
 .vibe-rd-empty {
     font-size: var(--text-2xs);

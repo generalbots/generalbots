@@ -200,8 +200,38 @@
     background: transparent;
 }
 
-.vibe-stage-chip.active { border-color: var(--id-accent); color: var(--id-accent-text); }
-.vibe-stage-chip.done { background: rgba(132, 214, 105, 0.18); border-color: var(--id-accent); color: var(--id-success-text); }
+.vibe-stage-chip.active,
+.vibe-stage-chip.running { border-color: var(--id-accent); color: var(--id-accent-text); }
+.vibe-stage-chip.done,
+.vibe-stage-chip.completed { background: rgba(132, 214, 105, 0.18); border-color: var(--id-accent); color: var(--id-success-text); }
+.vibe-stage-chip.failed,
+.vibe-stage-chip.timed_out { border-color: var(--id-danger-icon); color: var(--id-danger-text); }
+.vibe-stage-chip.skipped { border-style: dashed; color: var(--id-muted); }
+.vibe-rc-detail { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; font-size: var(--id-text-xs); color: var(--id-muted); }
+.vibe-run-current-operation { color: var(--id-ink); font-weight: 600; }
+.vibe-run-last-result { color: var(--id-muted); }
+
+.vibe-run-stop-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 28px;
+    padding: 4px 9px;
+    border: 1px solid var(--id-danger-line);
+    border-radius: var(--id-radius-sm);
+    background: transparent;
+    color: var(--id-danger-text);
+    font-size: var(--text-2xs);
+    font-weight: 700;
+    cursor: pointer;
+}
+.vibe-run-stop-btn[hidden] { display: none; }
+.vibe-run-stop-btn:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--id-danger) 12%, transparent);
+}
+.vibe-run-stop-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.vibe-run-stop-btn.is-pending { opacity: 0.85; }
+.vibe-busy-overlay .vibe-run-stop-btn { margin-top: 14px; }
 
 .vibe-approval-card {
     border: 1px solid var(--id-warn);

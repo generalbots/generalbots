@@ -19,8 +19,16 @@ pub struct BankAccount {
     pub account_type: String,
     pub balance: String,
     pub currency: String,
+    /// Historical column kept for audit; only a verified import sets it on new writes.
     pub last_sync: Option<chrono::DateTime<Utc>>,
     pub status: String,
+    pub provider_id: Option<String>,
+    pub timezone: String,
+    pub last_attempt: Option<chrono::DateTime<Utc>>,
+    pub last_verified_success: Option<chrono::DateTime<Utc>>,
+    pub sync_outcome: String,
+    pub sync_error: Option<String>,
+    pub last_imported_rows: i64,
 }
 
 #[derive(Debug, Deserialize)]
@@ -36,6 +44,14 @@ pub struct NewAccount {
     pub balance: String,
     #[serde(default = "default_currency")]
     pub currency: String,
+    #[serde(default)]
+    pub provider_id: Option<String>,
+    #[serde(default = "default_timezone")]
+    pub timezone: String,
+}
+
+fn default_timezone() -> String {
+    "UTC".to_string()
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -134,6 +150,7 @@ pub struct GenerateReport {
 
 mod resolve_branch;
 mod default_account_type;
+mod sync_accounts;
 mod gen_end_to_end;
 mod pix_receive;
 mod default_statement_format;
@@ -143,6 +160,7 @@ mod generate_report;
 
 use resolve_branch::*;
 pub use default_account_type::*;
+pub use sync_accounts::*;
 pub use gen_end_to_end::*;
 pub use pix_receive::*;
 pub use default_statement_format::*;

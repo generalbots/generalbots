@@ -227,7 +227,8 @@ function hideAllDetailSections() {
     "goal-progress-section",
     "pending-fill-section",
     "scheduler-info-section",
-    "monitor-info-section"
+    "monitor-info-section",
+    "task-deadline-section"
   ];
   ids.forEach(function (id) {
     var el = document.getElementById(id);
@@ -237,7 +238,12 @@ function hideAllDetailSections() {
 
 
 function updateFilterCounts() {
-  fetch("/api/ui/tasks/stats")
+  // #4306 — the legacy stat refresher must follow the same owner/priority/
+  // stage scope as the list so a late response cannot widen the badges.
+  var statsUrl = window.GBTasksFilterState
+    ? window.GBTasksFilterState.buildUrl("/api/ui/tasks/stats", false)
+    : "/api/ui/tasks/stats";
+  fetch(statsUrl)
     .then((response) => {
       if (!response.ok) throw new Error("Failed to fetch stats");
       return response.text();

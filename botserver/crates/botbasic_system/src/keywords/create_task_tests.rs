@@ -2,6 +2,7 @@
 // `create_task.rs` to keep that file under the AGENTS.md size limit.
 
 use super::*;
+use chrono::Duration;
 
 #[test]
 fn a_null_or_blank_due_date_means_no_deadline() {

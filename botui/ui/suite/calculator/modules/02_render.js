@@ -52,6 +52,11 @@
     if (!preview) return;
     preview.innerHTML = "&nbsp;";
     if (!app.state.expr || !engine) return;
+    if (app.state.justEvaluated) {
+      // The displayed result is rounded. Keep the evaluated value for chaining.
+      preview.textContent = "= " + app.state.expr;
+      return;
+    }
     try {
       var value = engine.evaluate(normalizeDecimal(app.state.expr), { angle: app.state.angle });
       preview.textContent = "= " + engine.format(value);
@@ -165,8 +170,16 @@
     var panel = box.querySelector("#gb-calc-history");
     var list = box.querySelector("#gb-calc-history-list");
     var toggle = box.querySelector("#gb-calc-history-btn");
+    var active = typeof document !== "undefined" ? document.activeElement : null;
+    var focusInside = panel && active && typeof panel.contains === "function" && panel.contains(active);
     if (panel) panel.hidden = !app.state.historyOpen;
-    if (toggle) toggle.classList.toggle("active", app.state.historyOpen);
+    if (focusInside && !app.state.historyOpen && toggle && typeof toggle.focus === "function") {
+      toggle.focus();
+    }
+    if (toggle) {
+      toggle.classList.toggle("active", app.state.historyOpen);
+      toggle.setAttribute("aria-expanded", app.state.historyOpen ? "true" : "false");
+    }
     if (!list) return;
     list.innerHTML = "";
     if (!app.history.length) {

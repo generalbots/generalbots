@@ -6,7 +6,7 @@
 //! gives nested calls, `&`, `^`, `$`-anchored and cross-sheet (`Sheet2!A1`)
 //! references real behaviour without rewriting the large legacy library.
 
-use crate::formulas::evaluate_function_call;
+use crate::formulas::{evaluate_function_call, MAX_RANGE_CELLS};
 use crate::types::Worksheet;
 
 use super::ast::Expr;
@@ -33,7 +33,93 @@ pub fn eval_expr_in(expr: &Expr, worksheets: &[Worksheet], current: usize) -> Ce
             let r = eval_expr_in(right, worksheets, current);
             apply_binary(op, l, r)
         }
-        Expr::Call { name, raw, .. } => {
+        Expr::Call { name, args, raw } => {
+            // IFERROR/TEXT must evaluate nested arguments through the whole
+            // workbook. Passing their raw text to the single-worksheet legacy
+            // dispatcher eagerly flattened cross-sheet SUMIFS ranges and turned
+            // every IFERROR KPI into the fallback 0 (#4252).
+            if name.eq_ignore_ascii_case("IFERROR") && args.len() == 2 {
+                let value = eval_expr_in(&args[0], worksheets, current);
+                return match value {
+                    CellValue::Error(_) => eval_expr_in(&args[1], worksheets, current),
+                    other => other,
+                };
+            }
+            if name.eq_ignore_ascii_case("TEXT") && args.len() == 2 {
+                let value = eval_expr_in(&args[0], worksheets, current);
+                let code = eval_expr_in(&args[1], worksheets, current).display();
+                return CellValue::Text(super::formats::apply_format(&value, &code));
+            }
+            // Logical wrappers must evaluate their nested arguments through
+            // the typed evaluator. Passing the raw condition to the legacy
+            // string condition parser left nested COUNT/ISNUMBER/AND calls
+            // undescribed, so IF(COUNT(D7:E7)=2,...) and
+            // IF(AND(D7>0,ISNUMBER(E7)),...) both returned the false branch
+            // (#4249/#4252).
+            if name.eq_ignore_ascii_case("IF") && args.len() >= 2 {
+                let condition = eval_expr_in(&args[0], worksheets, current);
+                if condition.is_error() {
+                    return condition;
+                }
+                if condition.truthy() {
+                    return eval_expr_in(&args[1], worksheets, current);
+                }
+                return match args.get(2) {
+                    Some(otherwise) => eval_expr_in(otherwise, worksheets, current),
+                    None => CellValue::Bool(false),
+                };
+            }
+            if name.eq_ignore_ascii_case("AND") || name.eq_ignore_ascii_case("OR") {
+                let and = name.eq_ignore_ascii_case("AND");
+                if args.is_empty() {
+                    return CellValue::Bool(and);
+                }
+                let mut result = and;
+                for arg in args {
+                    match eval_expr_in(arg, worksheets, current) {
+                        CellValue::Error(code) => return CellValue::Error(code),
+                        value => {
+                            let truth = value.truthy();
+                            if and {
+                                result = result && truth;
+                            } else {
+                                result = result || truth;
+                            }
+                        }
+                    }
+                }
+                return CellValue::Bool(result);
+            }
+            if name.eq_ignore_ascii_case("NOT") && !args.is_empty() {
+                return match eval_expr_in(&args[0], worksheets, current) {
+                    CellValue::Error(code) => CellValue::Error(code),
+                    value => CellValue::Bool(!value.truthy()),
+                };
+            }
+            if name.eq_ignore_ascii_case("ISNUMBER") && !args.is_empty() {
+                return CellValue::Bool(matches!(
+                    eval_expr_in(&args[0], worksheets, current),
+                    CellValue::Number(_)
+                ));
+            }
+            if name.eq_ignore_ascii_case("ISBLANK") && !args.is_empty() {
+                return CellValue::Bool(matches!(
+                    eval_expr_in(&args[0], worksheets, current),
+                    CellValue::Empty
+                ));
+            }
+            if name.eq_ignore_ascii_case("ISTEXT") && !args.is_empty() {
+                return CellValue::Bool(matches!(
+                    eval_expr_in(&args[0], worksheets, current),
+                    CellValue::Text(_)
+                ));
+            }
+            if name.eq_ignore_ascii_case("COUNT") {
+                return match count_numeric_values(args, worksheets, current) {
+                    Ok(count) => CellValue::Number(count),
+                    Err(error) => error,
+                };
+            }
             // Criteria functions take ranges, not single values: resolve each
             // range against the worksheet it names before the legacy
             // single-worksheet dispatcher can flatten them (#2152).
@@ -99,6 +185,63 @@ fn cell_value_at(worksheet: &Worksheet, key: &str) -> CellValue {
         }
         None => CellValue::Empty,
     }
+}
+
+fn cell_is_number(cell: &crate::types::CellData) -> bool {
+    if let Some(typed) = cell.typed.as_ref() {
+        return matches!(typed, CellValue::Number(_));
+    }
+    cell.value
+        .as_deref()
+        .is_some_and(|value| value.trim().parse::<f64>().is_ok())
+}
+
+fn count_numeric_values(
+    args: &[Expr],
+    worksheets: &[Worksheet],
+    current: usize,
+) -> Result<f64, CellValue> {
+    let mut count = 0u64;
+    for arg in args {
+        if let Expr::Range(first, second) = arg {
+            let sheet_name = first.sheet.as_deref().or(second.sheet.as_deref());
+            let target = match sheet_name {
+                Some(name) => worksheets
+                    .iter()
+                    .find(|worksheet| worksheet.name.eq_ignore_ascii_case(name)),
+                None => worksheets.get(current),
+            };
+            let Some(target) = target else {
+                continue;
+            };
+            let start_row = first.row.min(second.row);
+            let end_row = first.row.max(second.row);
+            let start_col = first.col.min(second.col);
+            let end_col = first.col.max(second.col);
+            let rows = u64::from(end_row.saturating_sub(start_row)).saturating_add(1);
+            let cols = u64::from(end_col.saturating_sub(start_col)).saturating_add(1);
+            if rows.saturating_mul(cols) > MAX_RANGE_CELLS {
+                continue;
+            }
+            for row in start_row..=end_row {
+                for col in start_col..=end_col {
+                    let key = format!("{row},{col}");
+                    if let Some(cell) = target.data.get(&key) {
+                        if cell_is_number(cell) {
+                            count += 1;
+                        }
+                    }
+                }
+            }
+        } else {
+            match eval_expr_in(arg, worksheets, current) {
+                CellValue::Error(code) => return Err(CellValue::Error(code)),
+                CellValue::Number(_) => count += 1,
+                _ => {}
+            }
+        }
+    }
+    Ok(count as f64)
 }
 
 fn apply_unary(op: &str, v: CellValue) -> CellValue {
@@ -296,6 +439,19 @@ mod tests {
         assert_eq!(
             ev("=A1+B1", &ws_with(&[("0,0", "10"), ("0,1", "5")])),
             CellValue::Number(15.0)
+        );
+    }
+
+    #[test]
+    fn if_with_nested_count_and_isnumber_evaluates_typed_arguments() {
+        let ws = ws_with(&[("6,3", "24"), ("6,4", "18")]);
+        assert_eq!(
+            ev("=IF(COUNT(D7:E7)=2,D7-E7,\"\")", &ws),
+            CellValue::Number(6.0)
+        );
+        assert_eq!(
+            ev("=IF(AND(D7>0,ISNUMBER(E7)),E7/D7,\"\")", &ws),
+            CellValue::Number(0.75)
         );
     }
 

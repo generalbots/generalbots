@@ -276,7 +276,7 @@
 
     function workspaceIdentity() {
         const session = window.__GB_SESSION__ || {};
-        return JSON.stringify([session.user_id, session.session_id, session.organization_id, session.bot_id]);
+        return JSON.stringify([session.user_id || '', session.session_id || '', session.organization_id || session.org_id || '', session.organization || '', session.workspace_id || session.workspace || '', session.branch_id || '', session.bot_id || '', session.bot_name || '']);
     }
 
     function captureTransfer(id) {
@@ -298,6 +298,8 @@
         transferDrafts.clear();
         transferPending.clear();
         transferEvents.clear();
+        app.state.lastTransfer = null;
+        if ((app.state.current || app.state.conversationSelection) && typeof app.closeConversation === 'function') app.closeConversation();
         for (const field of ['transferAgentSelect', 'transferReasonSelect', 'transferNote']) {
             const control = document.getElementById(field);
             if (control) control.value = '';
@@ -317,9 +319,9 @@
         const notes = document.getElementById('transferNote');
         const select = document.getElementById('transferAgentSelect');
         const confirm = document.getElementById('handoff-transfer-confirm');
-        if (reason) reason.value = draft?.reason || reason.options[0]?.value || '';
-        if (notes) notes.value = draft?.notes || '';
-        if (select) select.value = draft?.agent || '';
+        if (reason) reason.value = draft ? draft.reason : (reason.options[0]?.value || '');
+        if (notes) notes.value = draft ? draft.notes : '';
+        if (select) select.value = draft ? draft.agent : '';
         if (confirm) confirm.disabled = transferPending.has(activeTransfer.id);
         const status = document.getElementById('transfer-preview-status');
         if (status) status.textContent = '';
@@ -413,6 +415,7 @@
             }
             if (updated) adoptQueueEntry(updated);
             const ownsDialog = activeTransfer === dialog;
+            if (ownsDialog) captureTransfer(id); // keep edits typed while the transfer was pending
             if (transferDrafts.get(id) === sent) transferDrafts.delete(id);
             if (ownsDialog) {
                 setTransferState('accepted');
@@ -442,6 +445,5 @@
             }
         }
     };
-
 
 })(window.HandoffApp = window.HandoffApp || {});

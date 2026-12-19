@@ -14,9 +14,67 @@ const SKILLS_FOCUS_PARAM: DeepLinkParam = DeepLinkParam {
     example: "close-monthly-books",
 };
 
+/// The growth-plan deep link opens the exact draft revision and period.
+const GROWTH_PLAN_ID_PARAM: DeepLinkParam = DeepLinkParam {
+    key: "plan_id",
+    description: "growth plan draft id returned by goals.plan.draft",
+    example: "plan-1",
+};
+
+const GROWTH_PLAN_REVISION_PARAM: DeepLinkParam = DeepLinkParam {
+    key: "revision",
+    description: "growth plan draft revision",
+    example: "1",
+};
+
+const GROWTH_PLAN_PERIOD_PARAM: DeepLinkParam = DeepLinkParam {
+    key: "period",
+    description: "growth plan period key",
+    example: "annual-2026",
+};
+
+const GROWTH_PLAN_BRANCH_PARAM: DeepLinkParam = DeepLinkParam {
+    key: "branch_id",
+    description: "growth plan branch scope kept stable across reloads",
+    example: "123e4567-e89b-12d3-a456-426614174000",
+};
+
+const GROWTH_PLAN_DETAIL_UNIT_PARAM: DeepLinkParam = DeepLinkParam {
+    key: "detail_unit",
+    description: "optional department or unit used to filter the growth plan",
+    example: "Marketing",
+};
+
+const GROWTH_PLAN_MODE_PARAM: DeepLinkParam = DeepLinkParam {
+    key: "mode",
+    description: "growth plan entry mode: manual or read-only",
+    example: "manual",
+};
+
+/// The project planning deep link opens the exact editable schedule draft.
+const PROJECT_DRAFT_ID_PARAM: DeepLinkParam = DeepLinkParam {
+    key: "draft_id",
+    description: "project planning draft id returned by project.planning.draft",
+    example: "planning-draft-1",
+};
+
 /// Apps whose declared deep-link params are extended by this module, as
 /// `(app_id, extra params)`. One entry today; the loop keeps the shape.
-const EXTRA_DEEP_LINK_PARAMS: &[(&str, &[DeepLinkParam])] = &[("settings", &[SKILLS_FOCUS_PARAM])];
+const EXTRA_DEEP_LINK_PARAMS: &[(&str, &[DeepLinkParam])] = &[
+    ("settings", &[SKILLS_FOCUS_PARAM]),
+    (
+        "goals",
+        &[
+            GROWTH_PLAN_ID_PARAM,
+            GROWTH_PLAN_REVISION_PARAM,
+            GROWTH_PLAN_PERIOD_PARAM,
+            GROWTH_PLAN_BRANCH_PARAM,
+            GROWTH_PLAN_DETAIL_UNIT_PARAM,
+            GROWTH_PLAN_MODE_PARAM,
+        ],
+    ),
+    ("project", &[PROJECT_DRAFT_ID_PARAM]),
+];
 
 /// Deep-link params for an app id (empty when none are declared).
 ///
@@ -81,12 +139,13 @@ pub static ALL_COMMANDS_CORE: &[AppCommand] = &[
     cmd("docs", "docs.search", "Search documents", "Search documents by title or topic and return matching document ids.", &[("query", "search text, e.g. Q3 report")], Some("app://docs?id={id?}"), false),
     cmd("docs", "docs.open", "Open document", "Open a document by id in the Docs app.", &[("id", "document id")], Some("app://docs?id={id}"), false),
     cmd("sheet", "sheet.open", "Open spreadsheet", "Open a spreadsheet and read cells.", &[("file_id", "spreadsheet id"), ("cell", "optional A1 cell")], Some("app://sheet?file_id={file_id}&cell={cell?}"), false),
-    cmd("tasks", "tasks.list", "List tasks", "List tasks and their status.", &[("filter", "all/active/completed")], Some("app://tasks?task_id={task_id?}"), false),
-    cmd("tasks", "tasks.autotask.create", "Create automated task", "Turn a plain-language request into an automated task and run it (classify, plan, generate BASIC script, execute).", &[("intent", "what should be automated")], Some("app://tasks"), true),
-    cmd("tasks", "tasks.autotask.list", "List automated tasks", "List AutoTask runs, their status and pending approvals.", &[("filter", "all/active/completed")], Some("app://tasks?task_id={task_id?}"), false),
-    cmd("tasks", "tasks.autotask.approve", "Approve automated task", "Approve a pending automated task for execution.", &[("task_id", "task id")], Some("app://tasks?task_id={task_id}"), true),
-    cmd("tasks", "tasks.autotask.cancel", "Cancel automated task", "Cancel a queued or running automated task.", &[("task_id", "task id")], Some("app://tasks?task_id={task_id}"), true),
-    cmd("tasks", "tasks.autotask.stats", "AutoTask statistics", "Automation statistics: runs, success rate, pending approvals.", &[], Some("app://tasks"), false),
+    // #4302 — human tasks are not AutoTask runs and deadline questions are not follow-ups/transfers.
+    cmd("tasks", "tasks.list", "List tasks", "List human Tasks in the current branch (not AutoTask automation runs), optionally narrowed to an assignee; read-only, zero writes/sends. For due-date risk questions call tasks.deadlines.overdue or tasks.deadlines.due_soon with an explicit scope.", &[("assigned_to", "me or owner user id"), ("assignee_id", "optional owner user id")], Some("app://tasks?task_id={task_id?}"), false),
+    cmd("tasks", "tasks.autotask.create", "Create automated task", "AutoTask automation only (never for human-task reminders, follow-ups, replies or transfers): turn a plain-language request into an automated task and run it (classify, plan, generate BASIC script, execute).", &[("intent", "what should be automated")], Some("app://tasks"), true),
+    cmd("tasks", "tasks.autotask.list", "List automated tasks", "List AutoTask automation runs (not human tasks), their status and pending approvals.", &[("filter", "all/active/completed")], Some("app://tasks?task_id={task_id?}"), false),
+    cmd("tasks", "tasks.autotask.approve", "Approve automated task", "Approve a pending AutoTask automation run for execution (never a human-task transfer).", &[("task_id", "task id")], Some("app://tasks?task_id={task_id}"), true),
+    cmd("tasks", "tasks.autotask.cancel", "Cancel automated task", "Cancel a queued or running AutoTask automation run.", &[("task_id", "task id")], Some("app://tasks?task_id={task_id}"), true),
+    cmd("tasks", "tasks.autotask.stats", "AutoTask statistics", "AutoTask automation statistics: runs, success rate, pending approvals (not human-task deadlines).", &[], Some("app://tasks"), false),
     cmd("project", "project.tasks.list", "List project tasks", "List project phases, tasks and deliverables.", &[("project_id", "optional project")], Some("app://project?project_id={project_id?}"), false),
     cmd("plan", "plan.okrs.list", "List OKRs", "List strategic objectives and key results.", &[], None, false),
     cmd("goals", "goals.okrs.list", "List goals", "List objectives and key results with progress.", &[], Some("app://goals?okr_id={okr_id?}"), false),
@@ -276,8 +335,8 @@ pub static UI_SEQUENCE_HINTS: &[(&str, &str)] = &[
     ("products", "open → items grid auto-loads → filter by category/status → click a row to edit; to ADD a product call products.items.create (name, price) and to change one call products.items.update (product_id|name, price)"),
     ("tickets", "open → ticket list auto-loads → select a ticket → use status/assign actions"),
     ("banking", "open → transactions auto-load → use search → click a transaction to view details"),
-    ("tasks", "open → task list auto-loads → use filter chips (all/active/completed) → click to edit"),
-    ("project", "open → project list auto-loads → select a project → timeline/gantt renders"),
+    ("tasks", "open → task list auto-loads → use filter chips (all/complete/completed/active/awaiting/paused/blocked/overdue/due-soon/assigned-to-me) and owner/priority/stage filters → select a task to edit deadline/owner → click Redistribute to preview affected people, excluded candidates and capacity, then Move task only after explicit review; deadline status questions are read-only and use tasks.deadlines.overdue / tasks.deadlines.due_soon, never an edit or AutoTask plan"),
+    ("project", "open → project list auto-loads → create or select a project → timeline/gantt renders; for a plain-language schedule use project.planning.draft (one structured operation, no click per task) and open the returned draft_id, then edit the known constraints in the AI schedule draft before verifying missing questions or publishing"),
     ("mail", "open → unified inbox auto-loads → click a message → reply/compose actions; to SEND an e-mail call mail.send (to, subject, body, optional using) — never click Send in a plan"),
     ("calendar", "open → events load → click a day/event to open it"),
     ("meet", "open → join a room or list recordings"),
@@ -325,7 +384,7 @@ pub static UI_SEQUENCE_HINTS: &[(&str, &str)] = &[
     ("designer", "open → flow canvas loads → drag nodes or describe the flow → Save → Deploy"),
     ("desktop", "open → launcher shows apps → click a tile to open its window"),
     ("fraud", "open → cases list loads → select a case → review the assessment"),
-    ("goals", "open → pick a period → New Objective → fill title/period → OK; the list refreshes"),
+    ("goals", "open → Plan from a goal (goals.plan.draft) creates one editable cross-department growth-plan draft and opens the Growth plan tab by plan_id/revision/period/branch_id; use goals.plan.draft for growth goals, 'detalhe apenas Marketing' detail requests (same plan_id) and cancellation (pass plan_id) — never simulate a chain of form submissions; use goals.plan.revenue.query for read-only questions like 'quanto faturamos?'; keep goals.objective.create + New Objective for a simple single objective"),
     ("handoff", "open → queue loads → take a conversation or assign it"),
     ("jukebox", "open → describe the song → Generate → the track appears in the list"),
     ("lists", "open → lists load → open one → add or edit items"),

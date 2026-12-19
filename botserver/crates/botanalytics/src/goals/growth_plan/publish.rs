@@ -1,0 +1,1136 @@
+//! Idempotent publication across Goals, Project and Tasks (#4297).
+//!
+//! Every item has a stable plan item key and deterministic id. The durable
+//! publication record is saved after each item, so a double click, lost
+//! response or crash after objectives/projects and before tasks resumes only
+//! the missing items. Pre-existing, shared or edited work is never deleted.
+
+use super::activity::ActivityContext;
+use super::cascade::{reconcile_contributions, stable_item_id};
+use super::review::{
+    build_notifications, draft_plan_hash, is_observer_role, plan_hash, revalidate_approval,
+};
+use super::store;
+use super::types::*;
+use super::*;
+use chrono::{DateTime, NaiveDate, Utc};
+use diesel::sql_types::{Nullable, Text, Timestamptz, Uuid as SqlUuid};
+use diesel::PgConnection;
+
+fn date_to_utc(date: NaiveDate) -> Option<DateTime<Utc>> {
+    date.and_hms_opt(0, 0, 0)
+        .map(|naive| DateTime::<Utc>::from_naive_utc_and_offset(naive, Utc))
+}
+
+pub fn publication_idempotency_key(
+    draft_id: Uuid,
+    revision: u32,
+    subset_keys: Option<&[String]>,
+) -> String {
+    let mut keys: Vec<String> = subset_keys
+        .map(|values| values.iter().cloned().collect())
+        .unwrap_or_default();
+    keys.sort();
+    keys.dedup();
+    let subset_hash = if keys.is_empty() {
+        "full".to_string()
+    } else {
+        plan_hash(&keys)
+    };
+    format!("growth-plan:{draft_id}:rev{revision}:{subset_hash}")
+}
+
+pub fn prepare_publication_items(
+    draft: &GrowthPlanDraft,
+    subset_keys: Option<&[String]>,
+) -> Vec<PublishedItem> {
+    let wanted: Option<std::collections::HashSet<&str>> =
+        subset_keys.map(|keys| keys.iter().map(String::as_str).collect());
+    let includes = |keys: &[String]| -> bool {
+        match &wanted {
+            None => true,
+            Some(wanted) => keys.iter().any(|key| wanted.contains(key.as_str())),
+        }
+    };
+    let initiative_included = |key: &str| -> bool {
+        draft
+            .initiatives
+            .iter()
+            .any(|item| item.item_key == key && item.included && item.excluded_reason.is_none())
+    };
+    let mut items = Vec::new();
+    for objective in &draft.objectives {
+        if objective.state == "excluded" {
+            continue;
+        }
+        let objective_keys = std::iter::once(objective.item_key.clone())
+            .chain(objective.key_results.iter().map(|kr| kr.item_key.clone()))
+            .collect::<Vec<_>>();
+        let selected = includes(&objective_keys) || objective.level == "company" && wanted.is_none();
+        if !selected {
+            continue;
+        }
+        let reused = objective.state == "reuse";
+        items.push(PublishedItem {
+            item_key: format!("goal:{}", objective.item_key),
+            app: "goals".to_string(),
+            stable_id: objective.id,
+            title: objective.title.clone(),
+            status: if reused { "reused".to_string() } else { "pending".to_string() },
+            created_id: if reused { objective.reused_objective_id.or(Some(objective.id)) } else { None },
+            error: None,
+            attempts: 0,
+            owner_id: objective.owner_id,
+            linked_keys: objective_keys,
+            pre_existing: reused,
+            skipped: false,
+        });
+    }
+    for initiative in &draft.initiatives {
+        if !initiative.included || initiative.excluded_reason.is_some() {
+            continue;
+        }
+        if wanted.is_some() && !includes(&[initiative.item_key.clone()]) {
+            continue;
+        }
+        if initiative.kind == "simple_task" {
+            continue;
+        }
+        let reused = matches!(initiative.kind.as_str(), "reuse_existing" | "extend_existing")
+            || initiative.existing_project_id.is_some();
+        items.push(PublishedItem {
+            item_key: format!("project:{}", initiative.item_key),
+            app: "project".to_string(),
+            stable_id: initiative.initiative_id,
+            title: initiative.title.clone(),
+            status: if reused { "reused".to_string() } else { "pending".to_string() },
+            created_id: if reused { initiative.existing_project_id.or(Some(initiative.initiative_id)) } else { None },
+            error: None,
+            attempts: 0,
+            owner_id: initiative.accountable_sponsor_id,
+            linked_keys: initiative.key_result_keys.clone(),
+            pre_existing: reused,
+            skipped: false,
+        });
+    }
+    for item in &draft.work_items {
+        let selected = match &item.initiative_key {
+            Some(key) => initiative_included(key) && (wanted.is_none() || includes(&[key.clone()]) || includes(&[item.item_key.clone()])),
+            None => true,
+        };
+        if !selected {
+            continue;
+        }
+        if wanted.is_some() && !includes(&[item.item_key.clone()]) {
+            // A subset may name an initiative key; keep its child tasks.
+            let via_initiative = item
+                .initiative_key
+                .as_deref()
+                .map(|key| includes(&[key.to_string()]))
+                .unwrap_or(false);
+            if !via_initiative {
+                continue;
+            }
+        }
+        let goal_id = item.key_result_key.as_ref().and_then(|key| {
+            draft.objectives.iter().find_map(|objective| {
+                if objective
+                    .key_results
+                    .iter()
+                    .any(|kr| &kr.item_key == key)
+                {
+                    Some(objective.id)
+                } else {
+                    None
+                }
+            })
+        });
+        let reused = item.linked_task_id.is_some();
+        items.push(PublishedItem {
+            item_key: format!("task:{}", item.item_key),
+            app: "tasks".to_string(),
+            stable_id: item.stable_task_id,
+            title: item.title.clone(),
+            status: if reused { "reused".to_string() } else { "pending".to_string() },
+            created_id: item.linked_task_id.or(if reused { Some(item.stable_task_id) } else { None }),
+            error: None,
+            attempts: 0,
+            owner_id: item
+                .assignment
+                .as_ref()
+                .map(|assignment| assignment.user_id)
+                .or(item.accountable_owner_id),
+            linked_keys: item
+                .initiative_key
+                .clone()
+                .into_iter()
+                .chain(item.key_result_key.clone())
+                .chain(goal_id.map(|id| format!("goal:{id}")))
+                .collect(),
+            pre_existing: reused,
+            skipped: false,
+        });
+    }
+    items
+}
+
+/// Keeps only contribution components that are still attributable to an
+/// included initiative, then recomputes every uncovered/duplicate gap.
+fn recompute_contributions_for_included(draft: &mut GrowthPlanDraft) {
+    let included: Vec<&InitiativeProposal> = draft
+        .initiatives
+        .iter()
+        .filter(|initiative| initiative.included && initiative.excluded_reason.is_none())
+        .collect();
+    let linked_keys: std::collections::HashSet<&str> = included
+        .iter()
+        .filter_map(|initiative| initiative.financial_attribution_key.as_deref())
+        .collect();
+    let has_explicit_links = !linked_keys.is_empty();
+    let contributions_match_links = has_explicit_links
+        && draft
+            .contributions
+            .iter()
+            .any(|component| linked_keys.contains(component.item_key.as_str()));
+    let active_components: Vec<ContributionComponent> = draft
+        .contributions
+        .iter()
+        .filter(|component| {
+            if contributions_match_links {
+                linked_keys.contains(component.item_key.as_str())
+            } else {
+                included
+                    .iter()
+                    .any(|initiative| initiative.team_ids.contains(&component.unit_id))
+            }
+        })
+        .cloned()
+        .collect();
+    let effective = if active_components.is_empty() && included.is_empty() {
+        Vec::new()
+    } else if active_components.is_empty() {
+        draft.contributions.clone()
+    } else {
+        active_components
+    };
+    draft.contribution_reconciliation = reconcile_contributions(
+        Some(
+            draft
+                .revenue
+                .incremental_delta
+                .as_ref()
+                .map(|delta| delta.amount.as_str())
+                .unwrap_or("0.00"),
+        ),
+        &effective,
+        &draft.currency,
+    );
+}
+
+pub fn apply_subset_selection(
+    draft: &mut GrowthPlanDraft,
+    subset_keys: &[String],
+) -> Vec<String> {
+    let wanted: std::collections::HashSet<&str> =
+        subset_keys.iter().map(String::as_str).collect();
+    let mut excluded = Vec::new();
+    for initiative in draft.initiatives.iter_mut() {
+        if initiative.pinned {
+            initiative.included = true;
+            initiative.excluded_reason = None;
+            continue;
+        }
+        if wanted.contains(initiative.item_key.as_str()) {
+            initiative.included = true;
+            initiative.excluded_reason = None;
+        } else {
+            initiative.included = false;
+            initiative.excluded_reason = Some("not_in_published_subset".to_string());
+            excluded.push(initiative.item_key.clone());
+        }
+    }
+    recompute_contributions_for_included(draft);
+    excluded
+}
+
+/// Rejects one branch by key/title, excludes its dependent initiatives and
+/// work, and recomputes the uncovered financial gap.
+pub fn reject_branch(
+    draft: &mut GrowthPlanDraft,
+    branch_key: &str,
+    reason: Option<&str>,
+) -> Vec<String> {
+    let key = branch_key.trim();
+    let mut rejected = Vec::new();
+    if key.is_empty() {
+        return rejected;
+    }
+    let reason_text = reason
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .unwrap_or("rejected_branch")
+        .to_string();
+    for initiative in draft.initiatives.iter_mut() {
+        if initiative.item_key == key
+            || initiative.title.eq_ignore_ascii_case(key)
+            || initiative.initiative_id.to_string() == key
+        {
+            initiative.included = false;
+            initiative.excluded_reason = Some(reason_text.clone());
+            rejected.push(initiative.item_key.clone());
+        }
+    }
+    for work in draft.work_items.iter_mut() {
+        if let Some(initiative_key) = work.initiative_key.as_deref() {
+            if rejected.iter().any(|key| key == initiative_key) {
+                work.unassigned_reason = Some(reason_text.clone());
+            }
+        }
+    }
+    for objective in draft.objectives.iter_mut() {
+        if objective.item_key == key || objective.title.eq_ignore_ascii_case(key) {
+            objective.state = "excluded".to_string();
+            rejected.push(objective.item_key.clone());
+        }
+    }
+    recompute_contributions_for_included(draft);
+    rejected
+}
+
+fn membership_still_valid(draft: &GrowthPlanDraft) -> bool {
+    if draft.org_units.is_empty() {
+        return true;
+    }
+    draft.work_items.iter().all(|item| match item.unit_id {
+        Some(unit_id) => draft
+            .org_units
+            .iter()
+            .any(|unit| unit.id == unit_id && unit.included && !unit.restricted),
+        None => true,
+    })
+}
+
+fn project_dates_valid(draft: &GrowthPlanDraft) -> bool {
+    draft
+        .initiatives
+        .iter()
+        .filter(|initiative| initiative.included && initiative.excluded_reason.is_none())
+        .all(|initiative| match (initiative.start_date, initiative.finish_date) {
+            (Some(start), Some(finish)) => start <= finish,
+            _ => true,
+        })
+}
+
+fn availability_still_valid(draft: &GrowthPlanDraft) -> bool {
+    if draft.assignment_preview.people.is_empty() {
+        return true;
+    }
+    draft
+        .assignment_preview
+        .assignments
+        .iter()
+        .all(|assignment| {
+            draft
+                .assignment_preview
+                .people
+                .iter()
+                .find(|person| person.user_id == assignment.user_id)
+                .map(|person| person.eligible && person.active && person.in_scope)
+                .unwrap_or(false)
+        })
+}
+
+fn validate_approval_for_publish(
+    draft: &mut GrowthPlanDraft,
+    request: &PublishRequest,
+    actor_role: &str,
+) -> Result<(), GrowthPlanError> {
+    let Some(approval) = draft.approval.as_ref() else {
+        return Err(GrowthPlanError::conflict(
+            "approval_required",
+            draft.draft_id,
+        ));
+    };
+    let mut checked = approval.clone();
+    let current_hash = draft_plan_hash(draft);
+    let current_diff_hash = review::diff_hash(&draft.review.diff);
+    if checked.bound_revision != draft.revision {
+        checked.valid = false;
+        checked.invalidated_reason = Some("approval_bound_to_stale_revision".to_string());
+    } else if !checked.valid {
+        if checked.invalidated_reason.is_none() {
+            checked.invalidated_reason = Some("approval_invalidated".to_string());
+        }
+    } else if checked.plan_hash != current_hash || checked.diff_hash != current_diff_hash {
+        checked.valid = false;
+        checked.invalidated_reason = Some("approval_invalidated_plan_changed".to_string());
+    }
+    if !checked.valid {
+        let reason = checked
+            .invalidated_reason
+            .clone()
+            .unwrap_or_else(|| "approval_invalidated".to_string());
+        draft.approval = Some(checked);
+        return Err(GrowthPlanError::conflict(&reason, draft.draft_id));
+    }
+    let input = request.revalidate.as_ref();
+    let current_source_revision = input
+        .and_then(|value| value.financial_source_revision.clone())
+        .or_else(|| draft.revenue.source_revision.clone());
+    let approved_source_revision = checked
+        .financial_source_revision
+        .clone()
+        .or_else(|| draft.revenue.source_revision.clone());
+    let roles_ok = input
+        .and_then(|value| value.role_valid)
+        .unwrap_or_else(|| !is_observer_role(actor_role));
+    let membership_ok = input
+        .and_then(|value| value.unit_membership_valid)
+        .unwrap_or_else(|| membership_still_valid(draft));
+    let dates_ok = input
+        .and_then(|value| value.project_dates_valid)
+        .unwrap_or_else(|| project_dates_valid(draft));
+    let availability_ok = input
+        .and_then(|value| value.availability_valid)
+        .unwrap_or_else(|| availability_still_valid(draft));
+    let valid = revalidate_approval(
+        &mut checked,
+        draft.revision,
+        &current_hash,
+        current_source_revision.as_deref(),
+        approved_source_revision.as_deref(),
+        roles_ok,
+        membership_ok,
+        dates_ok,
+        availability_ok,
+    );
+    if !valid {
+        let reason = checked
+            .invalidated_reason
+            .clone()
+            .unwrap_or_else(|| "approval_invalidated".to_string());
+        draft.approval = Some(checked);
+        return Err(GrowthPlanError::conflict(&reason, draft.draft_id));
+    }
+    // A valid approval is also re-bound to the verified current input state.
+    checked.valid = true;
+    checked.invalidated_reason = None;
+    draft.approval = Some(checked);
+    Ok(())
+}
+
+fn apply_goal_item(
+    conn: &mut PgConnection,
+    context: ActivityContext,
+    draft: &GrowthPlanDraft,
+    item: &PublishedItem,
+    created_ids: &std::collections::BTreeMap<String, Uuid>,
+) -> Result<(Uuid, bool), GoalsError> {
+    let objective_key = item
+        .item_key
+        .strip_prefix("goal:")
+        .unwrap_or(&item.item_key);
+    let Some(objective) = draft
+        .objectives
+        .iter()
+        .find(|objective| objective.item_key == objective_key)
+    else {
+        return Ok((item.stable_id, true));
+    };
+    if objective.state == "reuse" {
+        return Ok((
+            objective.reused_objective_id.unwrap_or(objective.id),
+            true,
+        ));
+    }
+    let parent_id = objective.parent_key.as_ref().and_then(|parent_key| {
+        created_ids
+            .get(&format!("goal:{parent_key}"))
+            .copied()
+            .or_else(|| {
+                draft
+                    .objectives
+                    .iter()
+                    .find(|candidate| &candidate.item_key == parent_key)
+                    .map(|candidate| candidate.id)
+            })
+    });
+    let now = Utc::now();
+    let (department_id, team_id) = match objective.level.as_str() {
+        "department" => (objective.unit_id, None),
+        "team" => (
+            objective.unit_id.and_then(|team_id| {
+                draft
+                    .org_units
+                    .iter()
+                    .find(|unit| unit.id == team_id)
+                    .and_then(|unit| unit.parent_id)
+            }),
+            objective.unit_id,
+        ),
+        _ => (None, None),
+    };
+    let record = ObjectiveRecord {
+        id: objective.id,
+        org_id: context.org_id,
+        bot_id: context.bot_id,
+        owner_id: objective.owner_id.unwrap_or(context.user_id),
+        parent_id,
+        title: objective.title.clone(),
+        description: Some(objective.rationale.clone()),
+        period: objective.period.clone(),
+        period_start: draft.revenue.target_window_start,
+        period_end: draft.revenue.target_window_end,
+        status: "draft".to_string(),
+        progress: BigDecimal::from(0),
+        visibility: objective.visibility.clone(),
+        weight: BigDecimal::from(1),
+        tags: vec![Some(format!("growth-plan:{}", draft.draft_id))],
+        created_at: now,
+        updated_at: now,
+        branch_id: context.branch_id,
+        archived_at: None,
+        level: objective.level.clone(),
+        department_id,
+        team_id,
+    };
+    let inserted = diesel::insert_into(okr_objectives::table)
+        .values(&record)
+        .on_conflict_do_nothing()
+        .execute(conn)?;
+    let _ = inserted;
+    let objective_id = objective.id;
+    for key_result in &objective.key_results {
+            let kr_id = stable_item_id(draft.draft_id, &key_result.item_key);
+            let start_value = key_result
+                .baseline
+                .as_deref()
+                .and_then(|raw| raw.parse::<BigDecimal>().ok())
+                .unwrap_or_else(|| BigDecimal::from(0));
+            let target_value = key_result
+                .target
+                .as_deref()
+                .and_then(|raw| raw.parse::<BigDecimal>().ok())
+                .unwrap_or_else(|| start_value.clone());
+            let kr = KeyResultRecord {
+                id: kr_id,
+                org_id: context.org_id,
+                bot_id: context.bot_id,
+                objective_id,
+                owner_id: key_result.owner_id.unwrap_or(record.owner_id),
+                title: key_result.title.clone(),
+                description: Some(key_result.rationale.clone()),
+                metric_type: key_result.metric_type.clone(),
+                start_value: start_value.clone(),
+                target_value,
+                current_value: start_value,
+                unit: key_result.unit.clone(),
+                weight: BigDecimal::from(1),
+                status: "not_started".to_string(),
+                due_date: draft.revenue.target_window_end,
+                scoring_type: "linear".to_string(),
+                created_at: now,
+                updated_at: now,
+                branch_id: context.branch_id,
+            };
+            diesel::insert_into(okr_key_results::table)
+                .values(&kr)
+                .on_conflict_do_nothing()
+                .execute(conn)?;
+    }
+    Ok((objective_id, false))
+}
+
+fn apply_project_item(
+    conn: &mut PgConnection,
+    context: ActivityContext,
+    draft: &GrowthPlanDraft,
+    item: &PublishedItem,
+) -> Result<(Uuid, bool), GoalsError> {
+    let key = item
+        .item_key
+        .strip_prefix("project:")
+        .unwrap_or(&item.item_key);
+    let Some(initiative) = draft
+        .initiatives
+        .iter()
+        .find(|initiative| initiative.item_key == key)
+    else {
+        return Ok((item.stable_id, false));
+    };
+    if initiative.existing_project_id.is_some()
+        || matches!(initiative.kind.as_str(), "reuse_existing" | "extend_existing")
+    {
+        return Ok((
+            initiative.existing_project_id.unwrap_or(item.stable_id),
+            true,
+        ));
+    }
+    let start = initiative
+        .start_date
+        .or(draft.revenue.target_window_start)
+        .map(|date| date.to_string())
+        .unwrap_or_else(|| Utc::now().date_naive().to_string());
+    let end = initiative.finish_date.map(|date| date.to_string());
+    let description = format!(
+        "{} | why: {} | scope: {} | assumptions: {} | attribution: {}",
+        initiative.match_explanation,
+        initiative.why_needed,
+        initiative.scope,
+        initiative.assumptions.join("; "),
+        initiative
+            .financial_attribution_key
+            .clone()
+            .unwrap_or_else(|| "unattributed".to_string())
+    );
+    let sql = "INSERT INTO projects \
+         (id, organization_id, name, description, start_date, end_date, status, owner_id, settings, created_at, updated_at) \
+         VALUES ($1, $2, $3, $4, $5, $6, 'planning', $7, $8, NOW(), NOW()) \
+         ON CONFLICT DO NOTHING";
+    let owner = initiative
+        .accountable_sponsor_id
+        .unwrap_or(context.user_id);
+    let settings = serde_json::json!({
+        "currency": draft.currency,
+        "growth_plan_id": draft.draft_id,
+        "growth_plan_revision": draft.revision,
+        "initiative_key": initiative.item_key,
+        "financial_attribution_key": initiative.financial_attribution_key,
+        "wbs": initiative.wbs,
+    });
+    diesel::sql_query(sql)
+        .bind::<SqlUuid, _>(initiative.initiative_id)
+        .bind::<SqlUuid, _>(context.org_id)
+        .bind::<Text, _>(&initiative.title)
+        .bind::<Text, _>(&description)
+        .bind::<Text, _>(&start)
+        .bind::<Nullable<Text>, _>(&end)
+        .bind::<SqlUuid, _>(owner)
+        .bind::<diesel::sql_types::Jsonb, _>(&settings)
+        .execute(conn)?;
+    Ok((initiative.initiative_id, false))
+}
+
+fn insert_entity_link(
+    conn: &mut PgConnection,
+    org_id: Uuid,
+    source_kind: &str,
+    source_id: &str,
+    source_title: &str,
+    target_kind: &str,
+    target_id: &str,
+    target_title: &str,
+    created_by: Uuid,
+) -> Result<(), GoalsError> {
+    let sql = "INSERT INTO entity_links \
+         (org_id, source_kind, source_id, source_title, target_kind, target_id, target_title, created_by) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) \
+         ON CONFLICT (org_id, source_kind, source_id, target_kind, target_id) DO NOTHING";
+    diesel::sql_query(sql)
+        .bind::<SqlUuid, _>(org_id)
+        .bind::<Text, _>(source_kind)
+        .bind::<Text, _>(source_id)
+        .bind::<Text, _>(source_title)
+        .bind::<Text, _>(target_kind)
+        .bind::<Text, _>(target_id)
+        .bind::<Text, _>(target_title)
+        .bind::<SqlUuid, _>(created_by)
+        .execute(conn)?;
+    Ok(())
+}
+
+fn apply_task_item(
+    conn: &mut PgConnection,
+    context: ActivityContext,
+    draft: &GrowthPlanDraft,
+    item: &PublishedItem,
+    created_ids: &std::collections::BTreeMap<String, Uuid>,
+    approver_id: Option<Uuid>,
+) -> Result<(Uuid, bool), GoalsError> {
+    let key = item
+        .item_key
+        .strip_prefix("task:")
+        .unwrap_or(&item.item_key);
+    let Some(work) = draft
+        .work_items
+        .iter()
+        .find(|work| work.item_key == key)
+    else {
+        return Ok((item.stable_id, false));
+    };
+    let clone = work.clone();
+    let initiative = clone
+        .initiative_key
+        .as_ref()
+        .and_then(|initiative_key| {
+            draft
+                .initiatives
+                .iter()
+                .find(|initiative| &initiative.item_key == initiative_key)
+        });
+    let project_item_key = initiative.map(|value| format!("project:{}", value.item_key));
+    let project_id: Option<Uuid> = if clone.standalone_allowed {
+        None
+    } else {
+        project_item_key
+            .as_ref()
+            .and_then(|key| created_ids.get(key).copied())
+            .or_else(|| initiative.map(|value| value.initiative_id))
+    };
+    let goal_id = clone.key_result_key.as_ref().and_then(|kr_key| {
+        draft.objectives.iter().find_map(|objective| {
+            if objective.key_results.iter().any(|kr| &kr.item_key == kr_key) {
+                Some(objective.id)
+            } else {
+                None
+            }
+        })
+    });
+    let assignee_id = clone
+        .assignment
+        .as_ref()
+        .map(|assignment| assignment.user_id);
+    let reporter_id = approver_id.or(Some(draft.created_by));
+    let due_date = clone.due_date.and_then(date_to_utc);
+    let description = format!(
+        "{}\nExpected output: {}\nAcceptance criteria: {}\nGoals link: {}\nProject activity: {}\nCompletion does not credit revenue; Tasks owns assignment, due date and completion.",
+        clone.expected_output,
+        clone.expected_output,
+        clone.acceptance_criteria.join("; "),
+        goal_id
+            .map(|id| id.to_string())
+            .unwrap_or_else(|| "none".to_string()),
+        clone
+            .project_activity_key
+            .clone()
+            .unwrap_or_else(|| "standalone".to_string())
+    );
+    let sql = "INSERT INTO tasks \
+         (id, title, description, status, priority, assignee_id, reporter_id, project_id, due_date, estimated_hours, progress, created_at, updated_at, branch_id, stage) \
+         VALUES ($1, $2, $3, 'todo', 'medium', $4, $5, $6, $7, $8, 0, NOW(), NOW(), $9, 'plan') \
+         ON CONFLICT (id) DO NOTHING";
+    diesel::sql_query(sql)
+        .bind::<SqlUuid, _>(clone.stable_task_id)
+        .bind::<Text, _>(&clone.title)
+        .bind::<Text, _>(&description)
+        .bind::<Nullable<SqlUuid>, _>(&assignee_id)
+        .bind::<Nullable<SqlUuid>, _>(&reporter_id)
+        .bind::<Nullable<SqlUuid>, _>(&project_id)
+        .bind::<Nullable<Timestamptz>, _>(&due_date)
+        .bind::<diesel::sql_types::Double, _>(clone.effort_hours)
+        .bind::<SqlUuid, _>(context.branch_id)
+        .execute(conn)?;
+    if let (Some(project_id), Some(project_task_id)) = (project_id, clone.linked_project_task_id) {
+        let start = clone
+            .due_date
+            .map(|date| date.to_string())
+            .unwrap_or_else(|| Utc::now().date_naive().to_string());
+        let end = start.clone();
+        let assigned_to = clone
+            .contributor_ids
+            .iter()
+            .map(Uuid::to_string)
+            .collect::<Vec<_>>()
+            .join(",");
+        let project_task_sql = "INSERT INTO project_tasks \
+             (id, project_id, name, description, task_type, start_date, end_date, duration_days, percent_complete, status, priority, assigned_to, estimated_hours, notes, wbs, outline_level, is_milestone, is_summary, is_critical, created_at, updated_at) \
+             VALUES ($1, $2, $3, $4, 'task', $5, $6, 1, 0, 'not_started', 'medium', $7, $8, $9, $10, 1, false, false, false, NOW(), NOW()) \
+             ON CONFLICT (id) DO NOTHING";
+        diesel::sql_query(project_task_sql)
+            .bind::<SqlUuid, _>(project_task_id)
+            .bind::<SqlUuid, _>(project_id)
+            .bind::<Text, _>(&clone.title)
+            .bind::<Text, _>(&description)
+            .bind::<Text, _>(&start)
+            .bind::<Text, _>(&end)
+            .bind::<Text, _>(&assigned_to)
+            .bind::<Text, _>(&format!("{:.1}", clone.effort_hours))
+            .bind::<Text, _>(&description)
+            .bind::<Text, _>(&format!("1.{}", clone.item_key))
+            .execute(conn)?;
+    }
+    if let Some(project_id) = project_id {
+        insert_entity_link(
+            conn,
+            context.org_id,
+            "task",
+            &clone.stable_task_id.to_string(),
+            &clone.title,
+            "project",
+            &project_id.to_string(),
+            initiative.map(|value| value.title.as_str()).unwrap_or("project"),
+            context.user_id,
+        )?;
+    }
+    if let Some(goal_id) = goal_id {
+        insert_entity_link(
+            conn,
+            context.org_id,
+            "task",
+            &clone.stable_task_id.to_string(),
+            &clone.title,
+            "goal",
+            &goal_id.to_string(),
+            clone.key_result_key.as_deref().unwrap_or("goal"),
+            context.user_id,
+        )?;
+    }
+    if let (Some(project_id), Some(goal_id)) = (project_id, goal_id) {
+        if let Some(initiative) = initiative {
+            insert_entity_link(
+                conn,
+                context.org_id,
+                "project",
+                &project_id.to_string(),
+                &initiative.title,
+                "goal",
+                &goal_id.to_string(),
+                &initiative
+                    .key_result_keys
+                    .first()
+                    .cloned()
+                    .unwrap_or_else(|| "goal".to_string()),
+                context.user_id,
+            )?;
+        }
+    }
+    Ok((clone.stable_task_id, false))
+}
+
+fn apply_item(
+    conn: &mut PgConnection,
+    context: ActivityContext,
+    draft: &GrowthPlanDraft,
+    item: &mut PublishedItem,
+    created_ids: &std::collections::BTreeMap<String, Uuid>,
+    approver_id: Option<Uuid>,
+) -> Result<(), GrowthPlanError> {
+    if item.status == "created" || item.status == "reused" || item.skipped {
+        return Ok(());
+    }
+    if item.pre_existing {
+        item.status = "reused".to_string();
+        item.created_id = Some(item.created_id.unwrap_or(item.stable_id));
+        return Ok(());
+    }
+    item.attempts = item.attempts.saturating_add(1);
+    let outcome = match item.app.as_str() {
+        "goals" => apply_goal_item(conn, context, draft, item, created_ids),
+        "project" => apply_project_item(conn, context, draft, item),
+        "tasks" => apply_task_item(conn, context, draft, item, created_ids, approver_id),
+        _ => Ok((item.stable_id, false)),
+    };
+    match outcome {
+        Ok((id, reused)) => {
+            item.created_id = Some(id);
+            item.status = if reused { "reused".to_string() } else { "created".to_string() };
+            item.error = None;
+            Ok(())
+        }
+        Err(error) => {
+            item.status = "failed".to_string();
+            item.error = Some("apply_failed".to_string());
+            log::warn!(
+                "growth plan publication item {} ({}) failed: {error}",
+                item.item_key,
+                item.app
+            );
+            Ok(())
+        }
+    }
+}
+
+fn advisory_lock_publication(conn: &mut PgConnection, key: &str) -> Result<(), GoalsError> {
+    diesel::sql_query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))")
+        .bind::<Text, _>(key)
+        .execute(conn)
+        .map(|_| ())
+        .map_err(|error| GoalsError::Database(error.to_string()))
+}
+
+fn publication_status(
+    items: &[PublishedItem],
+    reconciliation: &ContributionReconciliation,
+) -> &'static str {
+    let incomplete = items
+        .iter()
+        .any(|entry| !matches!(entry.status.as_str(), "created" | "reused" | "skipped"));
+    if incomplete {
+        "incomplete"
+    } else if reconciliation.has_gap || reconciliation.has_over_allocation {
+        "partial"
+    } else {
+        "complete"
+    }
+}
+
+fn resumable_action(draft_id: Uuid, revision: u32) -> String {
+    format!(
+        "POST /api/goals/growth-plan/{draft_id}/publish with resume=true and expected_revision={revision}"
+    )
+}
+
+pub fn publish_plan(
+    conn: &mut PgConnection,
+    context: ActivityContext,
+    draft: &mut GrowthPlanDraft,
+    request: &PublishRequest,
+    actor_role: &str,
+) -> Result<PublishResponse, GrowthPlanError> {
+    if request.expected_revision != draft.revision {
+        return Err(GrowthPlanError::conflict(
+            "stale_revision",
+            draft.draft_id,
+        ));
+    }
+    if draft.status == "cancelled" || draft.status == "rejected" {
+        return Err(GrowthPlanError::conflict(
+            "plan_not_publishable",
+            draft.draft_id,
+        ));
+    }
+    if is_observer_role(actor_role) {
+        return Err(GrowthPlanError::forbidden("observer_cannot_publish"));
+    }
+    let existing = store::load_publication(conn, context.org_id, context.branch_id, draft.draft_id)?;
+    let subset_keys = request.subset_keys.clone();
+    let idempotency_key =
+        publication_idempotency_key(draft.draft_id, draft.revision, subset_keys.as_deref());
+    if let Some(record) = existing.as_ref() {
+        if record.idempotency_key == idempotency_key
+            && matches!(record.status.as_str(), "complete" | "partial")
+            && !record.cancelled
+        {
+            return Ok(PublishResponse {
+                publication: record.clone(),
+                draft_id: draft.draft_id,
+                revision: draft.revision,
+                created_ids: record.created_ids.clone(),
+                incomplete: record.incomplete,
+                resumable_action: record.resumable_action.clone(),
+                duplicate_notifications: 0,
+                live_records_before_consent: 0,
+            });
+        }
+    }
+    let resume_record = existing.as_ref().filter(|record| {
+        request.resume.unwrap_or(false)
+            && record.idempotency_key == idempotency_key
+            && record.status == "incomplete"
+            && !record.cancelled
+    });
+    let is_resume = resume_record.is_some();
+    if !is_resume && request.consent != Some(true) {
+        return Err(GrowthPlanError::forbidden("publish_consent_required"));
+    }
+    if let Err(error) = validate_approval_for_publish(draft, request, actor_role) {
+        if draft
+            .approval
+            .as_ref()
+            .map(|approval| !approval.valid)
+            .unwrap_or(false)
+        {
+            store::save_draft(conn, context, draft).map_err(GrowthPlanError::from)?;
+        }
+        return Err(error);
+    }
+    let approver_id = request
+        .approver_id
+        .or_else(|| draft.approval.as_ref().map(|approval| approval.approver_id));
+    if is_resume {
+        let mut record = resume_record.cloned().unwrap_or_default();
+        if let Some(key) = request
+            .reject_branch_key
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+        {
+            for item in record.items.iter_mut() {
+                if item.linked_keys.iter().any(|linked| linked == key)
+                    || item.item_key.contains(key)
+                {
+                    item.skipped = true;
+                    item.status = "skipped".to_string();
+                }
+            }
+        }
+        record.notifications_sent = 0;
+        return finish_publication(conn, context, draft, record);
+    }
+    if let Some(subset) = subset_keys.as_deref() {
+        let _excluded = apply_subset_selection(draft, subset);
+    }
+    if let Some(key) = request
+        .reject_branch_key
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+    {
+        let _rejected = reject_branch(draft, key, None);
+    }
+    let approval_hash = draft
+        .approval
+        .as_ref()
+        .map(|approval| approval.plan_hash.clone())
+        .unwrap_or_else(|| draft_plan_hash(draft));
+    let consent = review::consent_record(
+        draft.draft_id,
+        draft.revision,
+        context.user_id,
+        actor_role,
+        "publish",
+        request.notification_preview.as_deref(),
+        true,
+        Some(&approval_hash),
+    );
+    draft.consent_history.push(consent.clone());
+    store::save_consent(conn, context, draft.draft_id, &consent).map_err(GrowthPlanError::from)?;
+    let recipient_names: std::collections::BTreeMap<Uuid, String> = draft
+        .org_units
+        .iter()
+        .filter_map(|unit| {
+            unit.lead_user_id
+                .map(|id| (id, unit.lead_name.clone().unwrap_or_else(|| id.to_string())))
+        })
+        .collect();
+    draft.notifications = build_notifications(
+        draft.draft_id,
+        draft.revision,
+        approver_id,
+        &request.notification_recipients,
+        &recipient_names,
+        request.notification_preview.as_deref(),
+        request.autotask_consent.unwrap_or(false),
+        request.outreach_consent.unwrap_or(false),
+    );
+    let mut record = PublicationRecord {
+        publication_id: stable_item_id(draft.draft_id, &idempotency_key),
+        draft_id: draft.draft_id,
+        revision: draft.revision,
+        status: "in_progress".to_string(),
+        idempotency_key: idempotency_key.clone(),
+        approver_id,
+        started_at: Some(Utc::now()),
+        completed_at: None,
+        items: prepare_publication_items(draft, subset_keys.as_deref()),
+        created_ids: Default::default(),
+        incomplete: true,
+        resumable_action: Some(resumable_action(draft.draft_id, draft.revision)),
+        notifications_sent: 0,
+        subset_keys: subset_keys.clone(),
+        consent_kind: Some("publish".to_string()),
+        cancelled: false,
+    };
+    // Persist the initial publication intent before touching live apps so a
+    // crash after this line resumes instead of creating a second copy.
+    {
+        use diesel::Connection;
+        conn.transaction::<(), GrowthPlanError, _>(|conn| {
+            advisory_lock_publication(conn, &idempotency_key).map_err(GrowthPlanError::from)?;
+            store::save_publication(conn, context, &record).map_err(GrowthPlanError::from)?;
+            Ok(())
+        })?;
+    }
+    record.status = publication_status(&record.items, &draft.contribution_reconciliation).to_string();
+    finish_publication(conn, context, draft, record)
+}
+
+fn finish_publication(
+    conn: &mut PgConnection,
+    context: ActivityContext,
+    draft: &mut GrowthPlanDraft,
+    mut record: PublicationRecord,
+) -> Result<PublishResponse, GrowthPlanError> {
+    let approver_id = record.approver_id;
+    let mut live_created: std::collections::BTreeMap<String, Uuid> =
+        record.created_ids.clone();
+    for index in 0..record.items.len() {
+        let mut item = record.items[index].clone();
+        if item.status == "created" || item.status == "reused" || item.skipped {
+            if let Some(id) = item.created_id {
+                live_created.entry(item.item_key.clone()).or_insert(id);
+            }
+            continue;
+        }
+        if item.attempts >= MAX_PUBLICATION_ATTEMPTS {
+            item.status = "failed".to_string();
+            item.error = Some("max_attempts_exhausted".to_string());
+            record.items[index] = item;
+            continue;
+        }
+        let item_result = {
+            use diesel::Connection;
+            conn.transaction::<(), GrowthPlanError, _>(|conn| {
+                apply_item(
+                    conn,
+                    context,
+                    draft,
+                    &mut item,
+                    &live_created,
+                    approver_id,
+                )?;
+                if let Some(id) = item.created_id {
+                    live_created.insert(item.item_key.clone(), id);
+                }
+                Ok(())
+            })
+        };
+        if let Err(error) = item_result {
+            item.status = "failed".to_string();
+            item.error = Some(error.code.to_string());
+            item.attempts = item.attempts.saturating_add(1);
+        }
+        record.items[index] = item.clone();
+        record.created_ids = live_created.clone();
+        record.status =
+            publication_status(&record.items, &draft.contribution_reconciliation).to_string();
+        record.incomplete = record.status == "incomplete";
+        record.resumable_action = if record.incomplete {
+            Some(resumable_action(draft.draft_id, draft.revision))
+        } else {
+            None
+        };
+        store::save_publication(conn, context, &record).map_err(GrowthPlanError::from)?;
+    }
+    record.status = publication_status(&record.items, &draft.contribution_reconciliation).to_string();
+    record.incomplete = record.status == "incomplete";
+    if !record.incomplete {
+        record.completed_at = Some(Utc::now());
+    } else {
+        record.completed_at = None;
+    }
+    record.resumable_action = if record.incomplete {
+        Some(resumable_action(draft.draft_id, draft.revision))
+    } else {
+        None
+    };
+    // Notification preview is separate from consent; nothing is sent here.
+    record.notifications_sent = 0;
+    store::save_publication(conn, context, &record).map_err(GrowthPlanError::from)?;
+    draft.publication = record.clone();
+    draft.status = match record.status.as_str() {
+        "complete" => "published".to_string(),
+        "partial" => "partially_published".to_string(),
+        _ => "publication_incomplete".to_string(),
+    };
+    draft.updated_at = Utc::now();
+    store::save_draft(conn, context, draft).map_err(GrowthPlanError::from)?;
+    Ok(PublishResponse {
+        publication: record.clone(),
+        draft_id: draft.draft_id,
+        revision: draft.revision,
+        created_ids: record.created_ids,
+        incomplete: record.incomplete,
+        resumable_action: record.resumable_action,
+        duplicate_notifications: 0,
+        live_records_before_consent: 0,
+    })
+}
+
+/// Recomputes the uncovered gap after rejecting/publishing a subset.
+pub fn recompute_after_subset(
+    draft: &mut GrowthPlanDraft,
+    subset_keys: &[String],
+) -> Vec<String> {
+    apply_subset_selection(draft, subset_keys)
+}

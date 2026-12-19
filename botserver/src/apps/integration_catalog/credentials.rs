@@ -141,6 +141,9 @@ pub(crate) fn credential_page(id: &str) -> Option<&'static str> {
         "paypal" => Some("https://developer.paypal.com/dashboard/applications"),
         "coinbase" => Some("https://portal.cdp.coinbase.com/access/api"),
         "wise" => Some("https://wise.com/settings/api-tokens"),
+        "pluggy" => Some("https://dashboard.pluggy.ai/apps"),
+        "plaid" => Some("https://dashboard.plaid.com/team/keys"),
+        "truelayer" => Some("https://console.truelayer.com/"),
         "ynab" => Some("https://app.ynab.com/settings/developer"),
         "moonpay" => Some("https://dashboard.moonpay.com/"),
 

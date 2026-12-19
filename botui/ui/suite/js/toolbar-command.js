@@ -42,6 +42,31 @@
     return window.GBCommands.command(id) || null;
   }
 
+  function stableIdOf(el) {
+    var direct = attr(el, "data-gb-command") || attr(el, "data-command-id");
+    if (direct) return direct;
+    if (el && el.id) return textOf(el.id);
+    var attrs = [
+      ["data-action", "action"],
+      ["data-group-action", "group-action"],
+      ["data-gb-color-for", "color-for"],
+      ["data-view", "view"],
+      ["data-verb", "verb"],
+      ["name", "name"]
+    ];
+    for (var i = 0; i < attrs.length; i += 1) {
+      var value = attr(el, attrs[i][0]);
+      if (value) return attrs[i][1] + ":" + value;
+    }
+    var keys = ["data-i18n-aria-label", "data-i18n-title", "data-i18n"];
+    for (var j = 0; j < keys.length; j += 1) {
+      var key = attr(el, keys[j]);
+      if (key) return "i18n:" + key;
+    }
+    var inherited = attr(el, "onclick");
+    return inherited ? "onclick:" + inherited : "";
+  }
+
   function labelFor(el) {
     var label = attr(el, "aria-label") || attr(el, "title") || attr(el, "data-gb-field");
     if (label) return label;
@@ -53,7 +78,30 @@
         if (translated && translated !== keys[i]) return translated;
       }
     }
+    var registration = registryFor(stableIdOf(el));
+    if (registration) {
+      var fallback = registration.tooltip || registration.fallback || registration.labelKey || "";
+      var registered = textOf(t(registration.labelKey, fallback));
+      if (registered && registered !== registration.labelKey) return registered;
+    }
     return textOf(el.textContent);
+  }
+
+  function sourceIdOf(el) {
+    if (!el) return "";
+    var direct = el.id || attr(el, "data-gb-color-for");
+    if (direct) return direct;
+    var attrs = ["data-action", "data-group-action", "data-view", "data-verb", "name"];
+    for (var i = 0; i < attrs.length; i += 1) {
+      var value = attr(el, attrs[i]);
+      if (value) return value;
+    }
+    var keys = ["data-i18n-aria-label", "data-i18n-title", "data-i18n"];
+    for (var j = 0; j < keys.length; j += 1) {
+      var key = attr(el, keys[j]);
+      if (key) return key;
+    }
+    return attr(el, "onclick");
   }
 
   function isStorageField(el) {
@@ -95,7 +143,7 @@
   }
 
   function metaOf(el, index, options) {
-    var id = attr(el, "data-gb-command") || attr(el, "data-command-id") || el.id || "";
+    var id = stableIdOf(el);
     var registration = registryFor(id);
     var declared = attr(el, "data-command-priority");
     var priority = declared === "" ? 100 + index : Number(declared);
@@ -170,6 +218,8 @@
     tagName: tagName,
     hasClass: hasClass,
     labelFor: labelFor,
+    stableIdOf: stableIdOf,
+    sourceIdOf: sourceIdOf,
     isStorageField: isStorageField,
     insideSearch: insideSearch,
     groupOf: groupOf,

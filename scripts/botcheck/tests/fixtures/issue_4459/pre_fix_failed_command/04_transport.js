@@ -1,0 +1,252 @@
+
+
+    function runFocus(runId) {
+        if (!runId) return;
+        if (state.runId && String(state.runId) !== String(runId) && typeof snapshotOutput === "function") {
+            snapshotOutput(activeProjectId());
+        }
+        state.viewRevision += 1;
+        state.runId = String(runId);
+        state.run = null;
+        state.metrics = null;
+        state.events = [];
+        state.loadedPipeline = false;
+        state.pipelineMode = "";
+        state.pipelineKey = "";
+        state.pipeline = null;
+        state.progress = 0;
+        state.phase = "planning";
+        state.stageDone = {};
+        state.stageStates = {};
+        state.stageActive = null;
+        state.currentOperation = "";
+        state.runWaitCondition = "";
+        var card = q("vibeRunCard");
+        if (card) card.classList.remove("visible");
+        var sources = q("vibeSourcesSection");
+        if (sources) sources.style.display = "none";
+        setText("vibeRunId", "RUN " + shortRunId(state.runId));
+        renderRunCard();
+        startPolling();
+        startTicker();
+        loadRuns();
+        loadSessions();
+    }
+
+
+    function start(intent, opts) {
+        opts = opts || {};
+        uiMsg("🔄 Starting Vibe run: " + intent.substring(0, 80) + "…");
+        var pid = null;
+        if (typeof currentProjectId !== "undefined" && currentProjectId) pid = currentProjectId;
+        var pname = null;
+        if (typeof currentProject !== "undefined" && currentProject) pname = currentProject;
+        var activeBotName =
+            (typeof vibeBotName !== "undefined" && vibeBotName) ||
+            window.__INITIAL_BOT_NAME__ ||
+            "default";
+        var body = {
+            intent: intent,
+            bot_id: activeBotName !== "default" && typeof vibeBotId !== "undefined" && vibeBotId
+                ? vibeBotId
+                : null,
+            use_case: state.useCase,
+            auto_approve: true,
+            pipeline_mode: opts.pipeline_mode || null,
+            project_id: pid,
+            project_name: pname,
+        };
+        return api("/api/vibe/run", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+        }).then(function (data) {
+            if (data.success && data.run_id) {
+                var dockState = q("vibeRunDockState");
+                if (dockState) {
+                    dockState.textContent = "ACTIVE";
+                    dockState.className = "vibe-chip state-running";
+                }
+                runFocus(data.run_id);
+                return { ok: true, run_id: data.run_id };
+            }
+            var err = data.error || ("HTTP " + (data.http_status || "?"));
+            uiMsg("⚠️ Vibe run API unavailable (" + err + ") — falling back to autotask flow.");
+            var dockIdle = q("vibeRunDockState");
+            if (dockIdle) {
+                dockIdle.textContent = "IDLE";
+                dockIdle.className = "vibe-chip state-pending";
+            }
+            throw new Error(err);
+        });
+    }
+
+    function retry(fn, key) {
+        var n = (retry.count[key] = (retry.count[key] || 0) + 1);
+        if (n < 30) setTimeout(fn, 1000);
+    }
+    retry.count = {};
+
+
+    function runWorkspaceServeUrl(projectId) {
+        if (!projectId) return Promise.resolve(null);
+        return api("/api/vibe/projects/" + encodeURIComponent(projectId) + "/files")
+            .then(function (data) {
+                var files = (data && data.files) || [];
+                var hasIndex = files.some(function (f) { return f === "index.html"; });
+                if (!hasIndex) return null;
+                /* #3622 — same-origin serve route: the HttpOnly session cookie
+                 * authenticates the iframe, so the JWT never goes in the URL. */
+                return window.location.origin + "/api/vibe/projects/" + encodeURIComponent(projectId) + "/serve/index.html";
+            })
+            .catch(function () { return null; });
+    }
+
+    function probeSandboxStatus(url) {
+        var path = sandboxStatusPath(url);
+        if (!path) return Promise.resolve(null);
+        return api(path).then(function (data) {
+            return vibeStaleReason(data);
+        }).catch(function (error) {
+            window.gbLogError ? gbLogError(error, "probeSandboxStatus") : console.error("probeSandboxStatus", error);
+            return null;
+        });
+    }
+
+    var previewTab = null;
+    var previewRequest = 0;
+
+    function runClosePreview() {
+        var tab = previewTab;
+        previewTab = null;
+        if (tab && !tab.window.closed) {
+            tab.window.close();
+            uiMsg("⛔ Preview closed.");
+        }
+    }
+
+    function previewProject() {
+        var projectId = typeof currentProjectId !== "undefined" ? currentProjectId : null;
+        if (!projectId) {
+            uiMsg("⚠️ Select a project before opening Preview App.");
+            return;
+        }
+        if (!previewTab || previewTab.window.closed) {
+            var previewWindow = window.GBOpen.popup("about:blank");
+            if (!previewWindow) {
+                uiMsg("⚠️ Allow pop-ups to open the project preview.");
+                return;
+            }
+            previewWindow.opener = null;
+            previewWindow.document.body.innerHTML = "<p style='font-family:system-ui;padding:24px'>Resolving project preview…</p>";
+            previewTab = { window: previewWindow, hasPreview: false };
+        } else {
+            previewTab.window.focus();
+        }
+        var tab = previewTab;
+        var request = ++previewRequest;
+        function isCurrent() {
+            return previewTab === tab && request === previewRequest && !tab.window.closed;
+        }
+        runWorkspaceServeUrl(projectId).then(function (url) {
+            if (url) return url;
+            return api("/api/vibe/projects/" + encodeURIComponent(projectId)).then(function (projectData) {
+                var project = projectData && projectData.project;
+                var env = (project && project.environment) || "development";
+                return api("/api/vibe/projects/" + encodeURIComponent(projectId) + "/preview?env=" + encodeURIComponent(env));
+            }).then(function (data) {
+                if (typeof data === "string") return data;
+                var payload = data && data.data ? data.data : data;
+                var url = payload && payload.preview_url;
+                if (!url || (String(url).indexOf("http://") !== 0 && String(url).indexOf("https://") !== 0)) {
+                    var stale = vibeStaleLabel(vibeStaleReason(payload || data));
+                    throw new Error(stale || "No live preview is available yet. Deploy the project first.");
+                }
+                return url;
+            });
+        }).then(function (url) {
+            return probeSandboxStatus(url).then(function (reason) {
+                if (reason) throw new Error(vibeStaleLabel(reason));
+                return url;
+            });
+        }).then(function (url) {
+            if (!isCurrent()) return;
+            tab.window.location.href = url;
+            tab.hasPreview = true;
+            uiMsg("🌐 Preview opened: " + url);
+            return null;
+        }).catch(function (err) {
+            if (!isCurrent()) return;
+            if (!tab.hasPreview) {
+                tab.window.close();
+                previewTab = null;
+            }
+            uiMsg("⚠️ Preview unavailable: " + err);
+        });
+    }
+
+    function showDoneDeeplink(data, isDeploy, runId) {
+        if (typeof vibeSafeMsg !== "function") return;
+        var guardKey = "vibeDoneLink:" + (runId || state.runId || "anon");
+        if (window.sessionStorage && sessionStorage.getItem(guardKey)) return;
+        if (window.sessionStorage) sessionStorage.setItem(guardKey, "1");
+        var pid = String(data.project_id || "");
+        var name = String(data.project_name || "");
+        var label = name ? "@" + name : "the app";
+        var attr = vibeRunEsc(pid).replace(/"/g, "&quot;");
+        var nameAttr = vibeRunEsc(name).replace(/"/g, "&quot;");
+        var msg;
+        if (isDeploy) {
+            msg = "✅ Run completed — <a href=\"#\" data-vibe-open-prod=\"" + attr +
+                "\" data-vibe-open-prod-name=\"" + nameAttr +
+                "\" style=\"color:var(--id-accent-text,#84d669);text-decoration:underline\">open " + vibeRunEsc(label) +
+                "</a> in a new tab (production).";
+        } else {
+            msg = "✅ Run completed — <a href=\"#\" data-vibe-open-app=\"" + attr +
+                "\" style=\"color:var(--id-accent-text,#84d669);text-decoration:underline\">open " + vibeRunEsc(label) +
+                "</a> in the Browser window (click to refresh).";
+        }
+        vibeSafeMsg("system", msg);
+    }
+
+    function openProdTab(projectName, projectId, runId) {
+        var guardKey = "vibeDeployTabOpened:" + (runId || "anon");
+        if (window.sessionStorage && sessionStorage.getItem(guardKey)) return;
+        var slug = String(projectName || "").toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "");
+        var host = (window.location.hostname || "").split(".").slice(-2).join(".");
+        var direct = slug ? "https://" + slug + "." + host + "/" : null;
+        var w = window.GBOpen.popup("about:blank");
+        if (w) { try { w.opener = null; } catch (e) { window.gbLogError ? gbLogError(e, "openProdTab") : console.error("openProdTab", e); } }
+        if (!w) {
+            if (typeof vibeSafeMsg === "function") {
+                vibeSafeMsg("system", "⚠️ Deploy finished — allow pop-ups to open " + (direct || "your app") + ".");
+            }
+            return;
+        }
+        if (window.sessionStorage) sessionStorage.setItem(guardKey, "1");
+        w.document.body.innerHTML = "<p style='font-family:system-ui;padding:24px'>Opening deployed app…</p>";
+        if (direct) { w.location.href = direct; return; }
+        if (!projectId) {
+            w.close();
+            if (typeof vibeSafeMsg === "function") {
+                vibeSafeMsg("system", "✅ Deploy finished — open your app at its public URL.");
+            }
+            return;
+        }
+        api("/api/vibe/projects/" + encodeURIComponent(projectId) + "/preview?env=production")
+            .then(function (data) {
+                var payload = data && data.data ? data.data : data;
+                var url = payload && payload.preview_url;
+                if (url && /^https?:/i.test(String(url))) { w.location.href = url; return; }
+                w.close();
+                if (typeof vibeSafeMsg === "function") {
+                    vibeSafeMsg("system", "✅ Deploy finished — no public URL reported for the app.");
+                }
+            })
+            .catch(function () {
+                w.close();
+                if (typeof vibeSafeMsg === "function") {
+                    vibeSafeMsg("system", "✅ Deploy finished — could not resolve the public URL.");
+                }
+            });
+    }

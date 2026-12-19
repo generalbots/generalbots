@@ -178,6 +178,31 @@
     });
   }
 
+  function showFailure(error) {
+    var message = String((error && error.message) || "");
+    var missingRecent = !!(N.recents && N.recents.markMissing(state, error));
+    var unavailable = String(
+      label(
+        "preview-recent-unavailable",
+        "This recent file is no longer available. Remove it from Recent previews or choose another item."
+      )
+    );
+    var failed = missingRecent
+      ? unavailable
+      : String(label("preview-failed", "Preview failed: {error}"))
+          .split("{error}").join(message)
+          .split("{$error}").join(message);
+    status(failed, "error");
+    var body = byId("gbPreviewBody");
+    if (!body) return missingRecent;
+    body.innerHTML = '<div class="gb-preview-empty" role="alert">' +
+      (missingRecent
+        ? unavailable
+        : String(label("preview-load-failed", "Could not load this file. Nothing from the previous file is shown."))) +
+      "</div>";
+    return missingRecent;
+  }
+
   function render(bytes, mime) {
     var body = byId("gbPreviewBody");
     if (!body) return;
@@ -320,4 +345,5 @@
   N.render = render;
   N.applyView = applyView;
   N.setZoom = setZoom;
+  N.showFailure = showFailure;
 })(window, document);

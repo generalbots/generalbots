@@ -207,7 +207,8 @@
     color: var(--id-danger-text);
 }
 
-.as-workspace-actions .as-ws-info:hover {
+.as-workspace-actions .as-ws-info:hover,
+.as-workspace-actions .as-ws-retry:hover {
     background: color-mix(in srgb, var(--id-accent) 15%, transparent);
     color: var(--id-accent-text);
 }

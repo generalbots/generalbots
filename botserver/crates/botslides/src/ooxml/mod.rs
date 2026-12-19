@@ -18,6 +18,10 @@ pub mod plan;
 pub mod scan;
 mod structure;
 pub mod table;
+mod timing_index;
+mod timing_model;
+pub(crate) mod timing;
+pub(crate) mod xml;
 
 pub use package::{
     part_names, read_part_bytes, read_part_text, rewrite_package, rewrite_package_editing,
@@ -29,7 +33,10 @@ pub use plan::{
     SlidePatch, SlideStructure, TableCellPlan, TableColumnPlan, TableGridPatch, TableGridPlan,
     TablePatch, TableRowPlan, TextFormat, EMU_PER_PX, MIN_EXTENT_PX,
 };
-pub use scan::{paragraph_texts, scan_shapes, shape_blocks};
+pub use scan::{
+    paragraph_texts, scan_chart_rotations, scan_picture_frames, scan_picture_rotations,
+    scan_shapes, shape_blocks,
+};
 
 #[cfg(test)]
 #[path = "patch_tests.rs"]
@@ -53,7 +60,7 @@ mod package_tests;
 
 use std::io::{Cursor, Read};
 
-use crate::pptx::order::slide_part_names;
+use crate::pptx::order::slide_order;
 use zip::ZipArchive;
 
 pub struct OoxmlPresentation {
@@ -66,6 +73,10 @@ pub struct SlideInfo {
     /// Part name inside the package (`ppt/slides/slide7.xml`), in presentation
     /// order — the address a patch must use.
     pub part_name: String,
+    /// Stable source identity (persistent presentation id + resolved part).
+    pub source_id: String,
+    /// Persistent presentation id (`p:sldId/@id`), when the manifest names one.
+    pub presentation_id: Option<String>,
     /// Visible shape text of the slide, one entry per paragraph.
     pub texts: Vec<String>,
     /// The slide's shapes, in document order, with paragraphs and geometry.
@@ -74,19 +85,31 @@ pub struct SlideInfo {
     pub tables: Vec<table::TableFrame>,
     /// Pictures of the slide — content the patch path does not model.
     pub pictures: usize,
+    /// Authored picture frames in document order, for change detection.
+    pub picture_frames: Vec<GeometryPx>,
+    /// Authored picture rotations in degrees, in document order.
+    pub picture_rotations: Vec<f64>,
     /// Chart references of the slide — content the patch path does not model.
     pub charts: usize,
+    /// Authored chart frame rotations in degrees, in document order.
+    pub chart_rotations: Vec<f64>,
+    /// Non-table graphic frames (charts, diagrams, OLE placeholders) present
+    /// in the package.
+    pub graphic_frames: usize,
+    /// Animation timing/build dependencies of the slide (#4260).
+    pub timing: timing::TimingInfo,
     /// The slide's notes page, when it has one (#3268).
     pub notes: Option<notes::NotesPart>,
 }
 
 /// Reads the original package, every slide's shapes and their visible text.
 pub fn load_pptx_preserving(bytes: &[u8]) -> Result<OoxmlPresentation, String> {
-    let parts = slide_part_names(bytes)?;
+    let order = slide_order(bytes)?;
     let mut archive = ZipArchive::new(Cursor::new(bytes)).map_err(|e| format!("open pptx: {e}"))?;
 
     let mut slides = Vec::new();
-    for (index, part_name) in parts.iter().enumerate() {
+    for (index, slide_ref) in order.iter().enumerate() {
+        let part_name = &slide_ref.part;
         let mut file = archive
             .by_name(part_name)
             .map_err(|e| format!("open {part_name}: {e}"))?;
@@ -98,11 +121,18 @@ pub fn load_pptx_preserving(bytes: &[u8]) -> Result<OoxmlPresentation, String> {
         slides.push(SlideInfo {
             index,
             part_name: part_name.clone(),
+            source_id: slide_ref.key(),
+            presentation_id: slide_ref.presentation_id.clone(),
             texts: paragraph_texts(&xml),
             shapes: scan_shapes(&xml),
             tables: table::scan_tables(&xml),
             pictures: scan::count_pictures(&xml),
+            picture_frames: scan_picture_frames(&xml),
+            picture_rotations: scan_picture_rotations(&xml),
             charts: scan::count_charts(&xml),
+            chart_rotations: scan_chart_rotations(&xml),
+            graphic_frames: timing::count_non_table_graphic_frames(&xml),
+            timing: timing::scan_timing(&xml),
             notes: slide_notes(&mut archive, part_name),
         });
     }

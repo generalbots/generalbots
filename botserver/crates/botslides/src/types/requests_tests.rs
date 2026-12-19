@@ -39,6 +39,23 @@ fn a_missing_or_invalid_slide_index_defaults_to_the_first_slide() {
 }
 
 #[test]
+fn slide_notes_request_carries_an_optional_stable_slide_id() {
+    let request: UpdateSlideNotesRequest = serde_json::from_str(
+        r#"{"presentation_id":"p","slide_index":2,"slide_id":"slide-abc","notes":"x"}"#,
+    )
+    .expect("stable id form");
+    assert_eq!(request.slide_id.as_deref(), Some("slide-abc"));
+    for body in [
+        r#"{"presentation_id":"p","slide_index":2,"notes":"x"}"#,
+        r#"{"presentation_id":"p","slide_index":2,"slide_id":null,"notes":"x"}"#,
+    ] {
+        let request: UpdateSlideNotesRequest =
+            serde_json::from_str(body).expect("legacy form");
+        assert_eq!(request.slide_id, None, "{body}");
+    }
+}
+
+#[test]
 fn a_flat_transition_duration_accepts_both_shapes() {
     let numeric: SetTransitionRequest =
         serde_json::from_str(r#"{"presentation_id":"p","slide_index":1,"duration":1.5}"#)
@@ -144,4 +161,27 @@ fn the_add_slide_reply_reports_the_revision_and_a_replay() {
     assert_eq!(json["revision"], 42);
     assert_eq!(json["replayed"], true);
     assert_eq!(json["success"], true);
+}
+
+#[test]
+fn a_save_request_revision_accepts_numbers_strings_and_treats_invalid_as_absent() {
+    let numeric: SavePresentationRequest =
+        serde_json::from_str(r#"{"id":"p","revision":1725000000123}"#).expect("numeric");
+    assert_eq!(numeric.revision, Some(1_725_000_000_123));
+
+    let textual: SavePresentationRequest =
+        serde_json::from_str(r#"{"id":"p","revision":" 1725000000123 "}"#).expect("string");
+    assert_eq!(textual.revision, Some(1_725_000_000_123));
+
+    for body in [
+        r#"{"id":"p"}"#,
+        r#"{"id":"p","revision":null}"#,
+        r#"{"id":"p","revision":""}"#,
+        r#"{"id":"p","revision":"stale"}"#,
+        r#"{"id":"p","revision":-1}"#,
+    ] {
+        let request: SavePresentationRequest =
+            serde_json::from_str(body).expect("must not reject the save");
+        assert_eq!(request.revision, None, "{body}");
+    }
 }

@@ -19,6 +19,7 @@
     var target = cells[(index + cells.length) % cells.length];
     if (!target || !window.getSelection || !document.createRange) return false;
     try {
+      focusEditor();
       var range = document.createRange();
       range.selectNodeContents(target);
       range.collapse(true);
@@ -37,9 +38,27 @@
     var sel = window.getSelection();
     if (!sel || !sel.isCollapsed || !sel.rangeCount) return false;
     var range = sel.getRangeAt(0);
+    try {
+      if (document.createRange && cell.contains(range.startContainer)) {
+        var probe = document.createRange();
+        probe.selectNodeContents(cell);
+        if (atStart) {
+          if (typeof probe.setEnd === "function") probe.setEnd(range.startContainer, range.startOffset);
+        } else if (typeof probe.setStart === "function") {
+          probe.setStart(range.endContainer, range.endOffset);
+        }
+        if (typeof probe.toString === "function") return probe.toString().length === 0;
+      }
+    } catch (error) { /* fall through to offset comparison */ }
     var start = cell.textContent ? cell.textContent.length : 0;
     if (atStart) return range.startOffset === 0;
     return range.endOffset >= start;
+  }
+
+  function focusEditor() {
+    var article = NS.getArticle ? NS.getArticle() : null;
+    if (!article || typeof article.focus !== "function") return;
+    try { article.focus({ preventScroll: true }); } catch (error) { article.focus(); }
   }
 
   NAV.handleTab = function (event) {
@@ -82,19 +101,38 @@
   };
 
   function dialogOpen() {
-    return !!document.querySelector(".gb-dtbl-backdrop");
+    if (UI.modalOpen) return !!UI.modalOpen();
+    return !!document.querySelector(".gb-dtbl-backdrop, .docs-modal, .gb-forms-backdrop, .gb-layout-backdrop, .gb-model-backdrop, [aria-modal='true']");
+  }
+
+  function toolbarStartButton(toolbar) {
+    if (!toolbar || !toolbar.querySelectorAll) return null;
+    var buttons = Array.prototype.slice.call(toolbar.querySelectorAll("button"));
+    var enabled = buttons.filter(function (node) {
+      return !node.disabled && node.getAttribute("aria-disabled") !== "true";
+    });
+    for (var i = 0; i < enabled.length; i++) {
+      if (enabled[i].getAttribute("tabindex") === "0") return enabled[i];
+    }
+    return enabled[0] || null;
   }
 
   function onKeyDown(event) {
+    if (event.defaultPrevented) return;
     if (event.ctrlKey && event.altKey && (event.key === "t" || event.key === "T")) {
       event.preventDefault();
-      if (dialogOpen()) return;
+      if (event.repeat || dialogOpen()) return;
       UI.toggle();
-      var first = document.querySelector("#gb-docs-tbl-toolbar button");
+      var optionsToolbar = document.getElementById ? document.getElementById("gb-docs-tbl-toolbar") : null;
+      if (!optionsToolbar || !optionsToolbar.classList.contains("gb-dtbl-open")) return;
+      var first = toolbarStartButton(optionsToolbar);
       if (first && first.focus) first.focus();
       return;
     }
     if (dialogOpen() || event.ctrlKey || event.metaKey || event.altKey) return;
+    var optionsToolbar = document.getElementById ? document.getElementById("gb-docs-tbl-toolbar") : null;
+    var target = event.target;
+    if (optionsToolbar && target && (target === optionsToolbar || optionsToolbar.contains(target))) return;
     if (event.key === "Tab" && NS.activeTable()) { NAV.handleTab(event); return; }
     if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].indexOf(event.key) >= 0) {
       NAV.handleArrow(event);

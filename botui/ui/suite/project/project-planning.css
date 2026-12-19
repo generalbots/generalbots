@@ -1,0 +1,89 @@
+/* #4287 — manual and AI creation sit side by side in the empty state. */
+.project-empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--id-space-2, 0.5rem);
+}
+
+/* #4287 — plain-language Project planning draft panel. Design-system tokens only. */
+#project-intake-root[hidden] { display: none; }
+.project-intake-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-dropdown);
+  background: color-mix(in srgb, var(--id-ink) 40%, transparent);
+  backdrop-filter: blur(2px);
+}
+.project-intake-dialog {
+  position: fixed;
+  z-index: calc(var(--z-dropdown) + 1);
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(760px, calc(100vw - 2rem));
+  max-height: calc(100vh - 2rem);
+  overflow: auto;
+  padding: var(--id-space-5, 1.25rem);
+  background: var(--id-surface-solid);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--id-radius-panel);
+  box-shadow: var(--id-shadow-float);
+}
+.project-intake-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--id-space-3, 0.75rem);
+}
+.project-intake-header h2 { margin: 0; font-size: var(--id-text-lg, 1.125rem); }
+.project-intake-hint,
+.project-intake-note,
+.project-intake-empty {
+  color: var(--text-secondary);
+  font-size: var(--id-text-sm);
+}
+.project-intake-suggestions,
+.project-intake-actions,
+.project-intake-inline,
+.project-intake-draft-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--id-space-2, 0.5rem);
+}
+.project-intake-suggestions { margin: var(--id-space-3, 0.75rem) 0; }
+.project-intake-actions { margin-top: var(--id-space-3, 0.75rem); }
+.project-intake-inline .form-input { flex: 1 1 14rem; }
+.project-intake-status {
+  min-height: 1.25rem;
+  margin-top: var(--id-space-3, 0.75rem);
+  font-size: var(--id-text-sm);
+}
+.project-intake-status.error { color: var(--text-primary); }
+.project-intake-section { margin-top: var(--id-space-4, 1rem); }
+.project-intake-section h3 { margin: 0 0 var(--id-space-2, 0.5rem); font-size: var(--id-text-md, 1rem); }
+.project-intake-draft-row {
+  justify-content: space-between;
+  padding: var(--id-space-1, 0.25rem) 0;
+  border-bottom: 1px solid var(--border-color);
+}
+.project-intake-draft { margin-top: var(--id-space-4, 1rem); }
+.project-intake-summary { font-size: var(--id-text-sm); }
+.project-intake-summary-status,
+.project-intake-text { color: var(--text-secondary); font-size: var(--id-text-sm); }
+.project-intake-list {
+  margin: 0;
+  padding-left: 1.25rem;
+  font-size: var(--id-text-sm);
+}
+.project-intake-answer {
+  margin-top: var(--id-space-3, 0.75rem);
+  font-size: var(--id-text-sm);
+}
+@media (max-width: 600px) {
+  .project-intake-dialog { width: calc(100vw - 1rem); max-height: calc(100vh - 1rem); padding: var(--id-space-3, 0.75rem); }
+  .project-intake-actions .btn-primary,
+  .project-intake-actions .btn-secondary { width: 100%; justify-content: center; }
+}

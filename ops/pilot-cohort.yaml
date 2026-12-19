@@ -6,12 +6,12 @@
 # while `status` is `proposed`, no admission is open and no feature gate is on.
 #
 # Consumers:
-#   scripts/pilot_cohort.py validate
-#   scripts/pilot_cohort.py admit --build <sha> --fresh --within-limits
-#   scripts/pilot_cohort.py gate --feature docs --build <sha>
-#   scripts/pilot_cohort.py rollback --dry-run --state <state.json>
+#   pilot-tools pilot_cohort validate
+#   pilot-tools pilot_cohort admit --build <sha> --fresh --within-limits
+#   pilot-tools pilot_cohort gate --feature docs --build <sha>
+#   pilot-tools pilot_cohort rollback --dry-run --state <state.json>
 #
-# Shape: flat dotted keys parsed by scripts/slo_common.py, so the gate has no
+# Shape: flat dotted keys parsed by `pilot-tools pilot_cohort`, so the gate has no
 # YAML dependency. Proof lane names follow the January 1 pilot lanes; a feature
 # stays off until its lane proof is PASS on the exact build. Evidence
 # references are opaque and must start with `private:` or `restricted:`.
@@ -128,7 +128,7 @@ feature.xrm.lane: enterprise_ops
 rollback.last_known_good_sha: 56987d2a916fe6b47a4daec35232d304d91d2a2a
 rollback.runbook: botbook/src/10-configuration-deployment/operations/runbook-deploy-rollback.md
 rollback.drain_runbook: botbook/src/10-configuration-deployment/operations/runbook-disable-tenant.md
-rollback.rehearsal_command: python3 scripts/pilot_cohort.py rollback --dry-run --json --state ops/pilot-state.example.json
+rollback.rehearsal_command: cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin pilot-tools -- pilot_cohort rollback --dry-run --json --state ops/pilot-state.example.json
 rollback.rehearsed_at: 2026-12-14T20:00:00Z
 rollback.rehearsal_window_days: 30
 rollback.rehearsal_state: pass

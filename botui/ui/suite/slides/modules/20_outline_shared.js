@@ -67,6 +67,15 @@ function soSave(name, value) {
   } catch (error) { return false; }
 }
 
+function soCanvas() {
+  if (typeof window !== "undefined" && window.SlideCanvas &&
+      typeof window.SlideCanvas.activeCanvas === "function") {
+    var active = window.SlideCanvas.activeCanvas();
+    if (active) return active;
+  }
+  return so$("#slide-canvas") || document.getElementById("slide-canvas");
+}
+
 function soSlides() {
   var host = so$("#sidebar-thumbs");
   var thumbs = [];
@@ -91,13 +100,13 @@ function soSlides() {
     list.push({ index: index, thumb: resolved, elements: so$$(".sl-element", resolved), canvasElements: [] });
   });
   if (!list.length) {
-    var fallbackCanvas = so$("#slide-canvas") || document.getElementById("slide-canvas");
+    var fallbackCanvas = soCanvas();
     if (fallbackCanvas) {
       var fallbackIndex = parseInt(fallbackCanvas.getAttribute("data-slide-id") || "0", 10) || 0;
       list.push({ index: fallbackIndex, thumb: null, elements: so$$(".sl-element", fallbackCanvas), canvasElements: [] });
     }
   }
-  var canvas = so$("#slide-canvas") || document.getElementById("slide-canvas");
+  var canvas = soCanvas();
   if (canvas) {
     var current = parseInt(canvas.getAttribute("data-slide-id") || "0", 10) || 0;
     list.forEach(function (slide) {
@@ -131,7 +140,7 @@ function soElementRefs() {
       soTextFields(element).forEach(function (field) {
         refs.push({
           kind: "element", slideIndex: slide.index,
-          elementId: element.getAttribute("data-id") || "", elementIndex: position,
+          elementId: element.getAttribute("data-id") || element.getAttribute("data-preview-id") || "", elementIndex: position,
           elementType: element.getAttribute("data-type") || "", field: field.field,
           node: field.node, text: field.text
         });
@@ -167,7 +176,8 @@ function soWriteText(ref, value) {
   soSlides().forEach(function (slide) {
     if (slide.index !== ref.slideIndex) return;
     slide.elements.concat(slide.canvasElements).forEach(function (element, position) {
-      if (ref.elementId && element.getAttribute("data-id") !== ref.elementId) return;
+      if (ref.elementId && element.getAttribute("data-id") !== ref.elementId &&
+          element.getAttribute("data-preview-id") !== ref.elementId) return;
       if (!ref.elementId && position !== ref.elementIndex) return;
       soTextFields(element).forEach(function (field) {
         if (field.field === ref.field && field.node.textContent === ref.before) {

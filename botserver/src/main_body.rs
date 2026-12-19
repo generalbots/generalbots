@@ -11,6 +11,11 @@ pub(super) async fn main() -> std::io::Result<()> {
 
     set_global_panic_hook();
 
+    // The provisioner also makes TLS requests during the first install.
+    if let Err(e) = rustls::crypto::ring::default_provider().install_default() {
+        warn!("rustls provider install failed: {e:?}");
+    }
+
     let args: Vec<String> = std::env::args().collect();
     let no_ui = args.contains(&"--noui".to_string());
 
@@ -44,10 +49,6 @@ pub(super) async fn main() -> std::io::Result<()> {
     #[cfg(not(feature = "console"))]
     let no_console = true;
 
-    if let Err(e) = rustls::crypto::ring::default_provider().install_default() {
-        warn!("rustls provider install failed: {e:?}");
-    }
-
     if std::env::var("GBO_NO_DOTENV").as_deref() != Ok("1") {
         if let Ok(stack) = std::env::var("BOTSERVER_STACK_PATH") {
             let path = std::path::PathBuf::from(stack).join(".env");
@@ -77,7 +78,6 @@ pub(super) async fn main() -> std::io::Result<()> {
         warn!("Could not load the scoped Vault token: {e}");
     }
 
-    let env_path_early = std::path::Path::new("./.env");
     let stack = botcore::shared::utils::get_stack_path();
     let vault_init_path_early = std::path::PathBuf::from(format!("{}/conf/vault/init.json", stack));
     let vault_addr = std::env::var("VAULT_ADDR").unwrap_or(Default::default());
@@ -86,12 +86,7 @@ pub(super) async fn main() -> std::io::Result<()> {
         && !vault_addr.contains("127.0.0.1");
 
     let bootstrap_ready = is_remote_vault
-        || (env_path_early.exists() && vault_init_path_early.exists() && {
-            std::fs::read_to_string(env_path_early)
-                .map(|content| content.contains("VAULT_TOKEN="))
-                .unwrap_or(false)
-                || (cfg!(windows) && botcoresecrets::vault_token().is_some())
-        });
+        || (vault_init_path_early.is_file() && botcoresecrets::vault_token().is_some());
 
     if bootstrap_ready {
         if let Err(e) = botcore::shared::utils::init_secrets_manager().await {

@@ -57,11 +57,24 @@ vibe-git-branch-switch-failed = 分支切换失败:{ $reason }
 vibe-git-commit-error = 提交错误:{ $reason }
 vibe-git-commit-failed = 提交失败:{ $reason }
 vibe-git-committing = 正在提交…
+vibe-git-diff-binary = 二进制文件 — 没有可显示的文本差异。
+vibe-git-diff-empty = 此文件为空 — 没有可审阅的内容。
+vibe-git-diff-git-error = Git 错误:{ $reason }
+vibe-git-diff-oversized = 文件过大，无法预览。
+vibe-git-diff-request-error = 无法加载差异:{ $reason }
+vibe-git-diff-unavailable = 文件不可用 — 可能已被移动或删除。
+vibe-git-diff-unchanged = 无文本更改。
 vibe-git-pull-error = 拉取错误:{ $reason }
 vibe-git-pull-failed = 拉取失败:{ $reason }
 vibe-git-push-error = 推送错误:{ $reason }
 vibe-git-push-failed = 推送失败:{ $reason }
 vibe-git-pushing = 正在推送…
+vibe-git-no-project = 使用源代码管理前请先选择项目。
+vibe-git-repository-unavailable = 仓库不可用：{ $reason }
+vibe-git-status-error = 状态错误：{ $reason }
+vibe-git-tree-load-failed = 无法加载文件树：{ $reason }
+vibe-git-branch-unavailable = 分支不可用
+vibe-git-unavailable = 不可用
 vibe-graph-directives = AGENTS.md 指令
 vibe-graph-loading = 正在加载图谱…
 vibe-graph-loading-asks = 正在加载请求…
@@ -92,6 +105,13 @@ vibe-project-delete-confirm = 删除项目 '{ $name }'?这将移除其 VM 和工
 vibe-project-delete-default-confirm = 删除默认机器人项目:{ $message }
 vibe-project-delete-failed = 无法删除项目:{ $reason }
 vibe-project-deleting = 正在删除项目…
+vibe-project-delete-vm-pending = 项目“{ $name }”未被删除，因为在 { $phase } 步骤无法确认虚拟机已移除。请在 VM 提供程序可用后重试。
+vibe-project-delete-phase-check = 提供程序检查
+vibe-project-delete-phase-stop = 停止 VM
+vibe-project-delete-phase-delete = 移除 VM
+vibe-project-delete-phase-confirm = 移除确认
+vibe-project-delete-phase-record = 清理记录
+vibe-project-delete-phase-ownership = 所有权检查
 vibe-unknown-error = 未知
 
 # semantic i18n key (#2542)
@@ -151,6 +171,10 @@ vibe-np-runtime-summary = 已选运行时：{ $runtime }
 vibe-np-runtime-summary-plain = 已选运行时：{ $runtime }
 vibe-np-runtime-changed = { $kind } 不支持 { $from }；运行时已设为 { $to }。返回 { $previous } 将恢复 { $from }。
 vibe-np-runtime-required = 请为此项目选择一个受支持的运行时。
+vibe-np-dir-label = Crate/包目录（可选）
+vibe-np-dir-placeholder = 例如 apps/rust-starter
+vibe-np-start-label = 启动命令覆盖（可选）
+vibe-np-start-placeholder = 例如 cargo run --release
 
 # #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
 vibe-mobile-actions = 项目操作
@@ -169,6 +193,7 @@ vibe-projects-none = 无项目
 vibe-projects-info = 项目信息
 vibe-projects-delete = 删除项目
 vibe-projects-unnamed = 未命名项目
+vibe-project-transition = 请等待所选项目加载完成。
 vibe-graph-outline-title = 大纲
 vibe-graph-outline-toggle = 显示或隐藏大纲
 
@@ -179,5 +204,103 @@ vibe-project-name-required = Please enter a project name
 # Hardcoded UI strings moved to the catalogue (#i18n gate)
 vibe-run-empty = Run events appear here — use the Chat button to talk to the agent.
 vibe-run-state-idle = IDLE
+vibe-run-no-tests = 未运行测试
+vibe-run-stage-pending = 等待中
+vibe-run-stage-running = 运行中
+vibe-run-stage-completed = 已完成
+vibe-run-stage-failed = 失败
+vibe-run-stage-timed-out = 已超时
+vibe-run-stage-skipped = 已跳过
+vibe-new-app-runtime = 在开发虚拟机中运行的 Node、Python 或 Rust 应用
 vibe-deploy-projects-unavailable = projects unavailable
 vibe-deploy-signin = sign in to list projects
+
+# #4462 — development Run progress, failure phase and retry path.
+vibe-run-select-project = 请先选择一个项目
+vibe-run-starting = 正在启动 { $project }…
+vibe-run-provisioning = 正在启动 { $project } — 正在配置开发 VM…
+vibe-run-opening-bot = 正在打开机器人窗口 (TEST)…
+vibe-run-bot-running = { $project } 正在运行 — 正在打开 TEST 会话…
+vibe-run-bot-hint = 机器人 { $project } (TEST) 正在运行
+vibe-run-opening-browser = 正在浏览器中打开应用…
+vibe-run-running-status = 正在开发 VM 上运行 { $project }
+vibe-run-running-hint = 正在开发 VM 上运行 { $project }
+vibe-run-running-dev-vm = 正在开发 VM 上运行 — 正在打开浏览器
+vibe-run-bot-unavailable = 已打开 TEST 会话（开发 VM 不可用）
+vibe-run-bot-no-vm-hint = 无开发 VM — 已打开 TEST 会话
+vibe-run-failed-status = { $project } 在 { $phase } 阶段失败 — { $reason }。按 Run 重试。
+vibe-run-failed-generic = 开发运行失败
+vibe-run-phase-provision = VM 配置
+vibe-run-phase-start = VM 启动
+vibe-run-phase-file-transfer = 文件传输
+vibe-run-phase-app-process = 应用进程
+vibe-run-phase-readiness = 就绪检查
+vibe-run-phase-preview = 预览代理
+vibe-run-phase-workspace = 工作区文件
+vibe-run-phase-unknown = 开发运行
+
+# #4346 — Run Logger project-scoped history state.
+vibe-run-history-select-project = 选择一个项目以查看其运行历史。
+
+# #4342 — Run Logger tool-call accounting and waiting state.
+vibe-run-tool-calls = 工具调用
+vibe-run-tool-calls-unknown = 工具调用 —
+vibe-run-tool-calls-stale = 工具调用已过期
+vibe-run-failed-calls = 失败
+vibe-run-skipped-calls = 已跳过
+vibe-run-retried-calls = 已重试
+vibe-run-waiting-model = 等待模型响应
+vibe-run-waiting-approval = 等待批准
+vibe-run-queued = 排队中 — 等待开始
+vibe-run-count-stale = 状态已过期 — 正在重试
+vibe-run-calls = 调用
+vibe-run-calls-unknown = 调用 —
+vibe-run-todo-empty = 尚无任务 — 开始运行以查看其计划阶段。
+vibe-run-history-loading = 正在加载运行…
+vibe-run-history-unavailable = 无法加载运行历史。
+vibe-run-history-empty = 此项目尚无运行。
+
+# #4514 — Project Properties run totals cover all runs, while the list is bounded.
+vibe-project-run-count = 运行次数
+vibe-project-history-limited = 显示最近 { $shown } 次运行，共 { $total } 次。总计包含全部运行。
+
+# #4464 — automatic development workspace cleanup never targets non-development VMs.
+vibe-dev-workspace-stop-failed = 无法停止开发工作区“{ $workspace }”（最后已知状态：{ $state }）。{ $reason }
+vibe-dev-vm-lookup-invalid = VM 查询响应无效
+vibe-dev-vm-lookup-failed = VM 查询失败
+vibe-dev-vm-stop-invalid = VM 停止响应无效
+vibe-dev-vm-stop-failed = VM 停止失败
+vibe-dev-vm-stop-mismatch = VM 停止响应指向了另一个实例
+vibe-dev-vm-stop-unconfirmed = VM 提供商未确认实例已停止
+
+# #4471 — agent run stop control and cancellation states.
+vibe-run-stopping = 正在停止…
+vibe-run-stop-agent = 停止代理
+vibe-run-stop-failed = 无法停止运行
+vibe-run-stop-timeout = 停止请求超时——运行仍处于活动状态
+vibe-run-stop-confirm-timeout = 已请求取消，但运行仍处于活动状态
+vibe-run-pause-unavailable = 不支持暂停——请使用停止代理
+vibe-run-no-run-stop = 没有可停止的运行
+vibe-run-already-finished = 运行已结束
+vibe-run-preview-closed = 预览已关闭
+vibe-run-status-running = 运行中
+vibe-run-status-start-failed = 启动失败
+vibe-run-status-deploying = 正在部署
+vibe-run-deploy-failed = 部署失败
+vibe-run-run-in-progress = 已有运行处于活动状态——请先停止再部署。
+
+# #4518 — 适用于 index.html 位于子目录中的导入站点的发布根目录。
+vibe-publish-root-label = 发布目录
+vibe-publish-root-placeholder = 例如 site
+vibe-publish-root-hint = 包含 index.html（或 app.py）的文件夹。留空则从仓库根目录发布。
+vibe-publish-root-save = 保存发布目录
+vibe-publish-root-saved = 发布目录已保存。
+vibe-publish-root-save-failed = 无法保存发布目录
+vibe-projects-checkout-failed = 检出失败
+vibe-projects-checkout-error = 检出错误
+vibe-projects-retry-checkout = 重试检出
+vibe-np-checkout-failed-kept = 项目已保留，但源仓库检出失败：{ $reason }
+vibe-np-shallow-label = 浅克隆（深度 1 — 更大仓库更快）
+vibe-deploy-app-security = 🔐 应用安全
+vibe-run-last-check = 最后检查
+vibe-run-failed-chat = 运行失败：{ $reason }

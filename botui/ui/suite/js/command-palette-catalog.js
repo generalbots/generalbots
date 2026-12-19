@@ -55,7 +55,7 @@
 
   function canOffer(appId, command) {
     var WM = window.__GBWindowManager || {};
-    var canonical = WM.APP_ALIASES && WM.APP_ALIASES[appId] || appId;
+    var canonical = appId;
     if (WM.appAccessReason && WM.appAccessReason(canonical)) return false;
     var catalogEntry = (cache || []).find(function (entry) { return entry.id === canonical; });
     var registryEntry = (window.APPS_REGISTRY || []).find(function (entry) { return entry.id === canonical; });

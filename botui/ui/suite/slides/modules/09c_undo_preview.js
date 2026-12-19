@@ -21,10 +21,12 @@
   function findElement(action) {
     var id = action && action.elementId;
     if (!id) return null;
+    if (window.SlideCanvas && typeof window.SlideCanvas.elementById === "function") {
+      return window.SlideCanvas.elementById(id);
+    }
     var escaped = window.CSS && typeof window.CSS.escape === "function"
-      ? window.CSS.escape(String(id)) : String(id).replace(/"/g, '\\"');
-    return document.querySelector('#slide-canvas [data-id="' + escaped + '"]') ||
-      document.querySelector('#slide-canvas [data-id="' + String(id).replace(/"/g, '\\"') + '"]');
+      ? window.CSS.escape(String(id)) : String(id).replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+    return document.querySelector('#slide-canvas [data-id="' + escaped + '"]');
   }
 
   function rgbToHex(rgb) {

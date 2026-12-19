@@ -1,7 +1,9 @@
 //! `pipeline::runner` — split per #1443 (AGENTS.md 450-line rule).
 
 use super::*;
+use crate::types::{VibeProgressEvent, VibeRunState, VibeTelemetryEvent, VibeTelemetryEventType};
 use crate::workspace_run::{BudgetLimits, BudgetOutcome, TraceRecorder, TraceStatus};
+use std::collections::HashMap;
 
 /// A single runnable stage of a pipeline.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -68,6 +70,8 @@ pub(crate) fn stage_approval(
 pub enum StageStatus {
     Completed,
     Failed,
+    /// The test tool found no configured suite to run.
+    NoTests,
     /// vibe33 #812 — stage not executed because a previous fail-fast stage
     /// aborted the pipeline (e.g. publish skipped when tests failed).
     Skipped,
@@ -153,9 +157,27 @@ impl PipelineEngine {
             user_id,
         } = *ctx;
         let mut reports = Vec::new();
-        for stage in &pipeline.stages {
+        let total_stages = pipeline.stages.len().max(1);
+        for (stage_index, stage) in pipeline.stages.iter().enumerate() {
             let start = std::time::Instant::now();
             let tool_name = stage.kind.tool_name();
+            let stage_sequence = stage_index as u64;
+            let cancelled = {
+                let runs = state.active_runs().read().await;
+                runs.get(&run_id)
+                    .is_some_and(|run| run.state == VibeRunState::Cancelled)
+            };
+            if cancelled {
+                reports.push(PipelineStageReport {
+                    stage_id: stage.id.clone(),
+                    stage_name: stage.name.clone(),
+                    tool_name: tool_name.to_string(),
+                    status: StageStatus::Skipped,
+                    took_ms: 0,
+                    error: Some("Run cancelled".to_string()),
+                });
+                continue;
+            }
             // vibe33 #811/#812 — stage tool args are injected from the run
             // intent for the intent-dependent stages; the project-scoped
             // stages (test/run, git/commit, publish/project, domain/bind)
@@ -201,12 +223,12 @@ impl PipelineEngine {
                             "domain": format!("{}.{domain}", project_name.unwrap_or("app"), domain = crate::publish::published_domain()),
                         })
                     }
-                    PipelineStageKind::BuildTest
-                    | PipelineStageKind::SnapshotPrevious
-                    | PipelineStageKind::CommitPush => {
+                    PipelineStageKind::BuildTest | PipelineStageKind::SnapshotPrevious => {
+                        serde_json::json!({ "project": project_name.unwrap_or("") })
+                    }
+                    PipelineStageKind::CommitPush => {
                         serde_json::json!({
                             "project": project_name.unwrap_or(""),
-                            "project_id": project_id.unwrap_or(""),
                             // git/commit declares 'message' as required; the
                             // stage derives one from the project name so the
                             // deploy pipeline no longer dies with
@@ -241,12 +263,36 @@ impl PipelineEngine {
             // its row (and every finished row) instead of collapsing into a
             // bare error with no partial progress.
             let budget = limits.resolve(Some(stage.timeout_secs.saturating_mul(1_000)));
-            let mut trace = TraceRecorder::new(format!("{run_id}:{}", stage.id), budget);
+            let mut trace = TraceRecorder::new(run_id.to_string(), budget);
             trace.begin(&stage.name, &budget.describe());
-            state.broadcast_progress(trace.progress_event(
-                &stage.id,
-                &format!("{} · {}", stage.name, budget.describe()),
-            ));
+            let running_progress = ((stage_index * 100) / total_stages) as u8;
+            let running_message = format!("{} · running · {}", stage.name, budget.describe());
+            broadcast_stage(
+                state,
+                run_id,
+                StageBroadcast {
+                    stage,
+                    status: "running",
+                    sequence: stage_sequence,
+                    total_stages,
+                    progress: running_progress,
+                    message: &running_message,
+                    error: None,
+                },
+            );
+            record_stage_event(
+                &self.telemetry,
+                StageEvent {
+                    run_id,
+                    use_case,
+                    stage,
+                    status: "running",
+                    sequence: stage_sequence,
+                    took_ms: 0,
+                    error: None,
+                },
+            )
+            .await;
             let outcome = trace
                 .run(executor.execute(&mut tool_call, use_case, state))
                 .await;
@@ -256,32 +302,84 @@ impl PipelineEngine {
                     StageStatus::TimedOut,
                     Some(budget.timeout_message(&stage.name, trace.artifacts())),
                 ),
+                BudgetOutcome::Completed { .. }
+                    if stage.kind == PipelineStageKind::BuildTest
+                        && tool_call.result.as_ref().is_some_and(|result| {
+                            result.success && result.data["skipped"].as_bool() == Some(true)
+                        }) =>
+                {
+                    let reason = tool_call.result.as_ref()
+                        .and_then(|result| result.data["message"].as_str())
+                        .unwrap_or("No tests were run")
+                        .to_string();
+                    (StageStatus::NoTests, Some(reason))
+                }
                 BudgetOutcome::Completed { .. } => stage_outcome(
                     &Ok(()),
                     tool_call.result.as_ref().map(|r| r.success),
-                    tool_call.result.as_ref().and_then(|r| r.error.clone()),
+                    tool_call.recorded_failure(),
                 ),
                 BudgetOutcome::Failed { error, .. } => (StageStatus::Failed, Some(error.clone())),
             };
             let trace_status = match status {
                 StageStatus::Completed => TraceStatus::Ok,
                 StageStatus::TimedOut => TraceStatus::TimedOut,
+                StageStatus::NoTests => TraceStatus::Skipped,
                 StageStatus::Failed | StageStatus::Skipped => TraceStatus::Error,
             };
             let finish_detail = error.clone().unwrap_or_else(String::new);
             let _ = trace.finish(&stage.name, trace_status, &finish_detail);
-            state.broadcast_progress(trace.progress_event(
-                &stage.id,
-                &format!(
-                    "{} · {} · {took_ms} ms · {} ms of budget left",
-                    stage.name,
-                    trace_status.as_str(),
-                    trace.remaining_ms()
-                ),
-            ));
+            let status_word = stage_status_word(status);
+            let finished_progress = if matches!(status, StageStatus::Completed | StageStatus::NoTests) {
+                (((stage_index + 1) * 100) / total_stages) as u8
+            } else {
+                ((stage_index * 100) / total_stages) as u8
+            };
+            let finished_message = format!(
+                "{} · {} · {} · {took_ms} ms · {} ms of budget left{}",
+                stage.name,
+                status_word,
+                trace_status.as_str(),
+                trace.remaining_ms(),
+                error
+                    .as_deref()
+                    .map(|e| format!(" · {e}"))
+                    .unwrap_or_default()
+            );
+            broadcast_stage(
+                state,
+                run_id,
+                StageBroadcast {
+                    stage,
+                    status: status_word,
+                    sequence: stage_sequence,
+                    total_stages,
+                    progress: finished_progress,
+                    message: &finished_message,
+                    error: error.as_deref(),
+                },
+            );
+            record_stage_event(
+                &self.telemetry,
+                StageEvent {
+                    run_id,
+                    use_case,
+                    stage,
+                    status: status_word,
+                    sequence: stage_sequence,
+                    took_ms,
+                    error: error.clone(),
+                },
+            )
+            .await;
             if matches!(status, StageStatus::Failed | StageStatus::TimedOut)
                 && !stage.continue_on_failure
             {
+                let mut failed_metadata = HashMap::new();
+                failed_metadata.insert("pipeline_stage_id".to_string(), stage.id.clone());
+                failed_metadata.insert("pipeline_stage_name".to_string(), stage.name.clone());
+                failed_metadata.insert("pipeline_stage_status".to_string(), status_word.to_string());
+                failed_metadata.insert("pipeline_stage_sequence".to_string(), stage_sequence.to_string());
                 reports.push(PipelineStageReport {
                     stage_id: stage.id.clone(),
                     stage_name: stage.name.clone(),
@@ -300,17 +398,46 @@ impl PipelineEngine {
                         cost: 0.0,
                         success: false,
                         error,
-                        metadata: std::collections::HashMap::new(),
+                        metadata: failed_metadata,
                     })
                     .await;
-                for rest in &pipeline.stages[reports.len()..] {
+                for (rest_index, rest) in pipeline.stages[reports.len()..].iter().enumerate() {
+                    let skip_sequence = (stage_index + 1 + rest_index) as u64;
+                    let skip_reason = format!("skipped because {} did not complete", stage.name);
+                    let skipped_message = format!("{} · skipped · {skip_reason}", rest.name);
+                    broadcast_stage(
+                        state,
+                        run_id,
+                        StageBroadcast {
+                            stage: rest,
+                            status: "skipped",
+                            sequence: skip_sequence,
+                            total_stages,
+                            progress: finished_progress,
+                            message: &skipped_message,
+                            error: Some(skip_reason.as_str()),
+                        },
+                    );
+                    record_stage_event(
+                        &self.telemetry,
+                        StageEvent {
+                            run_id,
+                            use_case,
+                            stage: rest,
+                            status: "skipped",
+                            sequence: skip_sequence,
+                            took_ms: 0,
+                            error: Some(skip_reason.clone()),
+                        },
+                    )
+                    .await;
                     reports.push(PipelineStageReport {
                         stage_id: rest.id.clone(),
                         stage_name: rest.name.clone(),
                         tool_name: rest.kind.tool_name().to_string(),
                         status: StageStatus::Skipped,
                         took_ms: 0,
-                        error: None,
+                        error: Some(skip_reason),
                     });
                 }
                 break;
@@ -323,6 +450,16 @@ impl PipelineEngine {
                 took_ms,
                 error: error.clone(),
             });
+            if status == StageStatus::NoTests {
+                // The stage event above already carries this outcome. A tool
+                // success or error record would distort execution counters.
+                continue;
+            }
+            let mut metadata = HashMap::new();
+            metadata.insert("pipeline_stage_id".to_string(), stage.id.clone());
+            metadata.insert("pipeline_stage_name".to_string(), stage.name.clone());
+            metadata.insert("pipeline_stage_status".to_string(), status_word.to_string());
+            metadata.insert("pipeline_stage_sequence".to_string(), stage_sequence.to_string());
             self.telemetry
                 .record_tool_call(ToolCallRecord {
                     run_id,
@@ -333,7 +470,7 @@ impl PipelineEngine {
                     cost: 0.0,
                     success: status == StageStatus::Completed,
                     error,
-                    metadata: std::collections::HashMap::new(),
+                    metadata,
                 })
                 .await;
         }
@@ -344,6 +481,98 @@ impl PipelineEngine {
             stages: reports,
         }
     }
+}
+
+struct StageEvent<'a> {
+    run_id: Uuid,
+    use_case: VibeUseCase,
+    stage: &'a PipelineStage,
+    status: &'a str,
+    sequence: u64,
+    took_ms: u64,
+    error: Option<String>,
+}
+
+fn stage_status_word(status: StageStatus) -> &'static str {
+    match status {
+        StageStatus::Completed => "completed",
+        StageStatus::Failed => "failed",
+        StageStatus::NoTests => "no_tests",
+        StageStatus::Skipped => "skipped",
+        StageStatus::TimedOut => "timed_out",
+    }
+}
+
+struct StageBroadcast<'a> {
+    stage: &'a PipelineStage,
+    status: &'a str,
+    sequence: u64,
+    total_stages: usize,
+    progress: u8,
+    message: &'a str,
+    error: Option<&'a str>,
+}
+
+/// Broadcasts a stage lifecycle event under the stable parent run id. The
+/// step keeps the stage identity (`pipeline:<id>`) and the structured fields
+/// carry the stage identity, outcome and order; `progress` is overall pipeline
+/// progress so a finished first stage can never report the whole run as
+/// complete.
+fn broadcast_stage(state: &dyn VibeState, run_id: Uuid, event: StageBroadcast<'_>) {
+    state.broadcast_progress(VibeProgressEvent {
+        event_type: "pipeline_stage".to_string(),
+        run_id: run_id.to_string(),
+        step: format!("pipeline:{}", event.stage.id),
+        message: format!("{} · {} · {}", event.stage.id, event.status, event.message),
+        progress: event.progress.min(100),
+        total_steps: event.total_stages.min(u8::MAX as usize) as u8,
+        current_step: event.sequence.min(u8::MAX as u64) as u8,
+        timestamp: chrono::Utc::now().to_rfc3339(),
+        stage_id: Some(event.stage.id.clone()),
+        stage_name: Some(event.stage.name.clone()),
+        stage_status: Some(event.status.to_string()),
+        stage_sequence: Some(event.sequence),
+        stage_error: event.error.map(str::to_string),
+    });
+}
+
+async fn record_stage_event(telemetry: &VibeTelemetry, event: StageEvent<'_>) {
+    let stage_status = event.status;
+    let event_type = match stage_status {
+        "running" => VibeTelemetryEventType::ToolCallStarted,
+        "completed" => VibeTelemetryEventType::ToolCallCompleted,
+        "no_tests" | "skipped" => VibeTelemetryEventType::ToolCallSkipped,
+        _ => VibeTelemetryEventType::ToolCallFailed,
+    };
+    let mut metadata = HashMap::new();
+    metadata.insert("pipeline_stage_id".to_string(), event.stage.id.clone());
+    metadata.insert("pipeline_stage_name".to_string(), event.stage.name.clone());
+    metadata.insert(
+        "pipeline_stage_status".to_string(),
+        stage_status.to_string(),
+    );
+    metadata.insert("pipeline_stage_sequence".to_string(), event.sequence.to_string());
+    metadata.insert("pipeline_stage_tool".to_string(), event.stage.kind.tool_name().to_string());
+    metadata.insert("pipeline_stage_took_ms".to_string(), event.took_ms.to_string());
+    if let Some(error) = event.error.as_ref() {
+        metadata.insert("pipeline_stage_error".to_string(), error.clone());
+    }
+    telemetry
+        .record(VibeTelemetryEvent {
+            event_id: Uuid::new_v4(),
+            run_id: event.run_id,
+            event_type,
+            tool_name: Some(format!("pipeline/{}", event.stage.id)),
+            use_case: event.use_case,
+            latency_ms: event.took_ms,
+            tokens_used: None,
+            estimated_cost: 0.0,
+            success: stage_status == "completed",
+            error: event.error,
+            timestamp: chrono::Utc::now(),
+            metadata,
+        })
+        .await;
 }
 
 /// Maps the executor outcome plus the handler result into a stage status.

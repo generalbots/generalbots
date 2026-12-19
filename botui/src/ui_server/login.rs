@@ -9,8 +9,11 @@ use crate::ui_server::constants::Assets;
 use crate::ui_server::js_escape::js_window_script;
 use crate::ui_server::safe_path::{is_safe_relative_path, resolve_static_path};
 
-fn get_cloud_url() -> String {
-    std::env::var("CLOUD_URL").unwrap_or_else(|_| "http://localhost:4000".to_string())
+fn get_cloud_url() -> Option<String> {
+    std::env::var("CLOUD_URL")
+        .ok()
+        .map(|value| value.trim().trim_end_matches('/').to_string())
+        .filter(|value| !value.is_empty())
 }
 
 /// Parent domain the platform's `gb-access-token` cookie is scoped to.
@@ -31,6 +34,10 @@ fn get_sso_cookie_domain() -> String {
 /// `CLOUD_URL` and SSO cookie domain are escaped by the shared helper before
 /// they reach the HTML.
 fn build_cloud_script(cloud_url: &str, sso_cookie_domain: &str) -> String {
+    let cloud_url = cloud_url.trim();
+    if cloud_url.is_empty() {
+        return js_window_script(&[("GB_SSO_COOKIE_DOMAIN", sso_cookie_domain)]);
+    }
     js_window_script(&[
         ("GB_CLOUD_URL", cloud_url),
         ("GB_SSO_COOKIE_DOMAIN", sso_cookie_domain),
@@ -58,7 +65,8 @@ fn login_response(mime: &str, data: Vec<u8>) -> Response {
 }
 
 async fn serve_login_file(file_path: std::path::PathBuf) -> Response {
-    let injection = build_cloud_script(&get_cloud_url(), &get_sso_cookie_domain());
+    let cloud_url = get_cloud_url().unwrap_or_default();
+    let injection = build_cloud_script(&cloud_url, &get_sso_cookie_domain());
 
     let ui_root = get_ui_root();
     // #2700: every wildcard capture is attacker-controlled. Reject `..`,
@@ -206,7 +214,11 @@ pub async fn serve_login_cloud(axum::extract::Path(path): axum::extract::Path<St
 pub async fn serve_login_suite(
     axum::extract::Path((dir, path)): axum::extract::Path<(String, String)>,
 ) -> Response {
-    if !matches!(dir.as_str(), "css" | "assets" | "identity") || !is_safe_relative_path(&path) {
+    // #4241 — only the bundled HTMX runtime and the shared identity/icon
+    // assets are exposed; no wildcard access to unrelated Suite files.
+    let allowed = matches!(dir.as_str(), "css" | "assets" | "identity")
+        || (dir == "js" && path == "vendor/htmx.min.js");
+    if !allowed || !is_safe_relative_path(&path) {
         return StatusCode::NOT_FOUND.into_response();
     }
     let suite_root = get_ui_root().join("suite");
@@ -258,6 +270,13 @@ mod tests {
             script.contains("window.GB_SSO_COOKIE_DOMAIN = \".generalbots.org\";"),
             "{script}"
         );
+    }
+
+    #[test]
+    fn cloud_url_is_only_injected_when_configured() {
+        let script = build_cloud_script("", ".generalbots.org");
+        assert!(!script.contains("GB_CLOUD_URL"), "{script}");
+        assert!(!script.contains("localhost"), "{script}");
     }
 
     // #2700: exercise the real handlers, not only the string gate. Axum

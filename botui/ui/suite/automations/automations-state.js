@@ -8,7 +8,9 @@ const AutoState = {
     expandedRun: null,
     eventSources: {},
     editingId: null,
-    pollTimer: null
+    pollTimer: null,
+    saveInFlight: false,
+    toggleInFlight: {}
 };
 
 async function autoApi(endpoint, options = {}) {
@@ -462,12 +464,17 @@ function closeScheduleModal() {
 
 async function saveSchedule(event) {
     event.preventDefault();
+    const saveBtn = document.getElementById("auto-save");
+    if (AutoState.saveInFlight || (saveBtn && saveBtn.disabled)) return;
     const preset = document.getElementById("auto-f-preset").value;
     const cron = autoBuildCron();
     const runtimeSelect = document.getElementById("auto-f-runtime-preset").value;
     const runtime = runtimeSelect === "custom"
         ? parseInt(document.getElementById("auto-f-runtime").value, 10)
         : parseInt(runtimeSelect, 10);
+    const existing = AutoState.editingId
+        ? AutoState.schedules.find(s => s.id === AutoState.editingId)
+        : null;
     const payload = {
         title: document.getElementById("auto-f-title").value.trim(),
         goal: document.getElementById("auto-f-goal").value.trim(),
@@ -478,7 +485,7 @@ async function saveSchedule(event) {
             email: document.getElementById("auto-f-email").checked,
             sms: document.getElementById("auto-f-sms").checked
         },
-        enabled: true
+        enabled: existing ? existing.enabled !== false : true
     };
     const message = autoValidationMessage(preset, cron);
     document.getElementById("auto-cron-error").textContent = message;
@@ -486,8 +493,8 @@ async function saveSchedule(event) {
         autoSetState(autoT("ann-error-fix", "Fix the highlighted fields before saving."), true);
         return;
     }
-    const saveBtn = document.getElementById("auto-save");
-    saveBtn.disabled = true;
+    AutoState.saveInFlight = true;
+    if (saveBtn) saveBtn.disabled = true;
     try {
         if (AutoState.editingId) {
             await autoApi("/api/automations/schedules/" + encodeURIComponent(AutoState.editingId), {
@@ -506,7 +513,8 @@ async function saveSchedule(event) {
         document.getElementById("auto-cron-error").textContent = err.message || autoT("ann-save-failed", "Save failed");
         autoSetState(autoT("ann-save-failed-detail", "Save failed: {error}", { error: err.message }), true);
     } finally {
-        saveBtn.disabled = false;
+        AutoState.saveInFlight = false;
+        if (saveBtn) saveBtn.disabled = false;
     }
 }
 

@@ -263,6 +263,8 @@ async fn exec_endpoint_gated(
         }
         match v {
             Value::String(s) if method_upper == "GET" => query.push((k.clone(), s.clone())),
+            Value::Number(n) if method_upper == "GET" => query.push((k.clone(), n.to_string())),
+            Value::Bool(b) if method_upper == "GET" => query.push((k.clone(), b.to_string())),
             _ => {
                 body_obj.insert(k.clone(), v.clone());
             }

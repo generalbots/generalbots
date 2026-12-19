@@ -4,19 +4,14 @@ use std::collections::HashMap;
 use std::io::{Cursor, Read};
 use zip::ZipArchive;
 
-use crate::ooxml::{paragraph_texts, shape_blocks};
+use crate::ooxml::plan::EMU_PER_PX;
+use crate::ooxml::paragraph_texts;
 use crate::types::{
     ElementContent, ElementStyle, Presentation, Slide, SlideBackground, SlideElement,
 };
 
 use super::geometry::shape_type_from_preset;
-use super::paint::{attr_value, frame, shape_fill, FillColor, ThemeColors};
-
-/// Default room for a text frame whose authored extent cannot hold type. These
-/// are defaults for text only: every other shape keeps the size the package
-/// states (#3812).
-pub(super) const TEXT_MIN_WIDTH_PX: f64 = 100.0;
-pub(super) const TEXT_MIN_HEIGHT_PX: f64 = 40.0;
+use super::paint::{attr_value, frame, shape_fill, FillColor, Frame, ThemeColors};
 
 /// The fill of a shape whose fill cannot be resolved (#3812). Only data the
 /// importer cannot express (a gradient, or a scheme colour with no theme part)
@@ -33,7 +28,7 @@ pub fn load_pptx(bytes: &[u8]) -> Result<Presentation, String> {
     let reader = Cursor::new(bytes);
     let mut archive = ZipArchive::new(reader).map_err(|e| format!("open pptx: {e}"))?;
 
-    let slide_names = super::order::slide_part_names(bytes)?;
+    let slide_order = crate::pptx::order::slide_order(bytes)?;
 
     // #2530 — shared pure budget gate, applied before any slide part is read
     // into a String. The slide count is available cheaply from the presentation
@@ -41,30 +36,47 @@ pub fn load_pptx(bytes: &[u8]) -> Result<Presentation, String> {
     let budget = crate::handlers::admission::import_budget(WorkClass::SlidesImport);
     if let Err(error) = budget.check(ImportSize {
         bytes: bytes.len() as u64,
-        pages: slide_names.len() as u64,
+        pages: slide_order.len() as u64,
         ..ImportSize::default()
     }) {
         return Err(error.message());
     }
 
-    let theme = crate::utils::create_default_theme();
+    // #4198 — the package's own theme and inheritance chain (layout/master)
+    // drive imported page colours, placeholder geometry and typography.
+    let master_chain = super::master::MasterChain::load(bytes).ok();
+    let theme = master_chain
+        .as_ref()
+        .and_then(super::master::MasterChain::presentation_theme)
+        .unwrap_or_else(crate::utils::create_default_theme);
     // #3812 — a themed fill (`a:schemeClr`) is only a slot name; the colour
     // lives in the deck's own theme part, so read it once for every slide.
     let source_theme = ThemeColors::load(&mut archive);
     let mut slides = Vec::new();
-    for name in slide_names {
+    for slide_ref in slide_order {
+        let name = slide_ref.part.as_str();
         let mut content = String::new();
         {
             let mut file = archive
-                .by_name(&name)
+                .by_name(name)
                 .map_err(|e| format!("open {name}: {e}"))?;
             file.read_to_string(&mut content)
                 .map_err(|e| format!("read {name}: {e}"))?;
         }
-        let rels = slide_rels(&mut archive, &name);
-        slides.push(parse_slide_xml(&content, &mut archive, &rels, &source_theme));
+        let rels = slide_rels(&mut archive, name);
+        slides.push(parse_slide_xml(
+            name,
+            slide_ref.key(),
+            &content,
+            &mut archive,
+            &rels,
+            &source_theme,
+            master_chain.as_ref(),
+        ));
+
     }
 
+    let slide_size = read_slide_size(&mut archive);
     Ok(Presentation {
         id: uuid::Uuid::new_v4().to_string(),
         name: "Imported Presentation".to_string(),
@@ -75,6 +87,7 @@ pub fn load_pptx(bytes: &[u8]) -> Result<Presentation, String> {
         updated_at: chrono::Utc::now(),
         source_bucket: None,
         source_path: None,
+        slide_size,
         // #3718 — keep the source package label with the model.
         classification: botsecurity_core::artifact_classification::read_ooxml_classification(bytes)
             .ok()
@@ -82,46 +95,564 @@ pub fn load_pptx(bytes: &[u8]) -> Result<Presentation, String> {
     })
 }
 
+/// #4192 — authored page size (`p:sldSz`) in editor pixels. A package with no
+/// readable size keeps the default 16:9 model dimensions (None).
+pub fn read_pptx_slide_size(bytes: &[u8]) -> Option<(f64, f64)> {
+    let reader = Cursor::new(bytes);
+    let mut archive = ZipArchive::new(reader).ok()?;
+    read_slide_size(&mut archive).map(|size| (size.width, size.height))
+}
+
+fn read_slide_size(archive: &mut ZipArchive<Cursor<&[u8]>>) -> Option<crate::types::SlideSize> {
+    let mut xml = String::new();
+    archive
+        .by_name("ppt/presentation.xml")
+        .ok()?
+        .read_to_string(&mut xml)
+        .ok()?;
+    let document = crate::ooxml::xml::Document::parse(&xml).ok()?;
+    let (root_id, _) = document.root_in_ns(
+        "presentation",
+        crate::ooxml::xml::PRESENTATION_NS,
+    )?;
+    let (_, size) = document.child_in_ns(
+        root_id,
+        "sldSz",
+        crate::ooxml::xml::PRESENTATION_NS,
+    )?;
+    let cx = crate::ooxml::xml::attr_unprefixed(size, "cx")?
+        .trim()
+        .parse::<f64>()
+        .ok()?;
+    let cy = crate::ooxml::xml::attr_unprefixed(size, "cy")?
+        .trim()
+        .parse::<f64>()
+        .ok()?;
+    let (width, height) = (cx / EMU_PER_PX, cy / EMU_PER_PX);
+    if width.is_finite() && height.is_finite() && width > 0.0 && height > 0.0 {
+        Some(crate::types::SlideSize::new(width, height))
+    } else {
+        None
+    }
+}
+
+/// A 2D affine transform `p' = A * p + t` mapping group child coordinates
+/// into slide coordinates (#4189). A child inside nested `p:grpSp` elements
+/// accumulates every enclosing `a:xfrm` (off/ext/chOff/chExt, rotation and
+/// flips) instead of being flattened to the origin.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Affine {
+    a: f64,
+    b: f64,
+    c: f64,
+    d: f64,
+    tx: f64,
+    ty: f64,
+}
+
+impl Affine {
+    fn identity() -> Self {
+        Self {
+            a: 1.0,
+            b: 0.0,
+            c: 0.0,
+            d: 1.0,
+            tx: 0.0,
+            ty: 0.0,
+        }
+    }
+
+    fn is_identity(&self) -> bool {
+        (self.a - 1.0).abs() < 1e-9
+            && self.b.abs() < 1e-9
+            && self.c.abs() < 1e-9
+            && (self.d - 1.0).abs() < 1e-9
+            && self.tx.abs() < 1e-9
+            && self.ty.abs() < 1e-9
+    }
+
+    fn map_point(&self, x: f64, y: f64) -> (f64, f64) {
+        (
+            self.a * x + self.b * y + self.tx,
+            self.c * x + self.d * y + self.ty,
+        )
+    }
+
+    /// Compose `self` (parent -> slide) with `child` (child -> parent).
+    fn compose(&self, child: &Self) -> Self {
+        Self {
+            a: self.a * child.a + self.b * child.c,
+            b: self.a * child.b + self.b * child.d,
+            c: self.c * child.a + self.d * child.c,
+            d: self.c * child.b + self.d * child.d,
+            tx: self.a * child.tx + self.b * child.ty + self.tx,
+            ty: self.c * child.tx + self.d * child.ty + self.ty,
+        }
+    }
+}
+
+/// The affine mapping of one `p:grpSp` from its child coordinate space into
+/// its parent coordinate space, read from its own `p:grpSpPr/a:xfrm`.
+fn group_affine(group_xml: &str) -> Affine {
+    let Some(props_start) = find_tag(group_xml, "<p:grpSpPr") else {
+        return Affine::identity();
+    };
+    let rest = &group_xml[props_start..];
+    let Some(open_end) = rest.find('>') else {
+        return Affine::identity();
+    };
+    if rest[..=open_end].trim_end().ends_with("/>") {
+        return Affine::identity();
+    }
+    let body = &rest[open_end + 1..];
+    let end = body.find("</p:grpSpPr>").unwrap_or(body.len());
+    let properties = &body[..end];
+    let Some(xfrm_start) = find_tag(properties, "<a:xfrm") else {
+        return Affine::identity();
+    };
+    let xfrm_rest = &properties[xfrm_start..];
+    let Some(xfrm_open_end) = xfrm_rest.find('>') else {
+        return Affine::identity();
+    };
+    let xfrm_tag = &xfrm_rest[..=xfrm_open_end];
+    let xfrm_body = &xfrm_rest[xfrm_open_end + 1..];
+    let attr_px = |tag: &str, name: &str| -> Option<f64> {
+        let start = find_tag(xfrm_body, tag)?;
+        let rest = &xfrm_body[start..];
+        let open_end = rest.find('>')?;
+        attr_value(&rest[..=open_end], name).and_then(|value| parse_emu_px(&value))
+    };
+    let (Some(off_x), Some(off_y), Some(ext_w), Some(ext_h), Some(ch_off_x), Some(ch_off_y), Some(ch_ext_w), Some(ch_ext_h)) = (
+        attr_px("<a:off", "x"),
+        attr_px("<a:off", "y"),
+        attr_px("<a:ext", "cx"),
+        attr_px("<a:ext", "cy"),
+        attr_px("<a:chOff", "x"),
+        attr_px("<a:chOff", "y"),
+        attr_px("<a:chExt", "cx"),
+        attr_px("<a:chExt", "cy"),
+    ) else {
+        return Affine::identity();
+    };
+    if !(ch_ext_w > 0.0
+        && ch_ext_h > 0.0
+        && ext_w.is_finite()
+        && ext_h.is_finite()
+        && ch_ext_w.is_finite()
+        && ch_ext_h.is_finite())
+    {
+        return Affine::identity();
+    }
+    let flip_h = attr_value(xfrm_tag, "flipH")
+        .is_some_and(|value| value.trim() == "1" || value.trim().eq_ignore_ascii_case("true"));
+    let flip_v = attr_value(xfrm_tag, "flipV")
+        .is_some_and(|value| value.trim() == "1" || value.trim().eq_ignore_ascii_case("true"));
+    let rotation = attr_value(xfrm_tag, "rot")
+        .and_then(|value| value.trim().parse::<f64>().ok())
+        .filter(|value| value.is_finite())
+        .map(|value| value / 60_000.0)
+        .unwrap_or(0.0);
+    let scale_x = ext_w / ch_ext_w;
+    let scale_y = ext_h / ch_ext_h;
+    let signed_x = if flip_h { -scale_x } else { scale_x };
+    let signed_y = if flip_v { -scale_y } else { scale_y };
+    let pre_tx = if flip_h {
+        off_x + ext_w + scale_x * ch_off_x
+    } else {
+        off_x - scale_x * ch_off_x
+    };
+    let pre_ty = if flip_v {
+        off_y + ext_h + scale_y * ch_off_y
+    } else {
+        off_y - scale_y * ch_off_y
+    };
+    let radians = rotation.to_radians();
+    let (sin, cos) = radians.sin_cos();
+    let center_x = off_x + ext_w / 2.0;
+    let center_y = off_y + ext_h / 2.0;
+    let rot_tx = center_x - (cos * center_x - sin * center_y);
+    let rot_ty = center_y - (sin * center_x + cos * center_y);
+    Affine {
+        a: cos * signed_x,
+        b: -sin * signed_y,
+        c: sin * signed_x,
+        d: cos * signed_y,
+        tx: cos * pre_tx - sin * pre_ty + rot_tx,
+        ty: sin * pre_tx + cos * pre_ty + rot_ty,
+    }
+}
+
+fn normalize_rotation(angle: f64) -> f64 {
+    let mut value = angle % 360.0;
+    if value > 180.0 {
+        value -= 360.0;
+    }
+    if value <= -180.0 {
+        value += 360.0;
+    }
+    value
+}
+
+/// Compose the accumulated enclosing group transform into an element frame.
+/// The element's center moves through the affine map, its extents scale by
+/// the map's axis lengths, and its rotation adds the map's rotation angle.
+fn apply_group_transform(element: &mut SlideElement, transform: &Affine) {
+    if transform.is_identity() {
+        return;
+    }
+    let center_x = element.x + element.width / 2.0;
+    let center_y = element.y + element.height / 2.0;
+    let (new_center_x, new_center_y) = transform.map_point(center_x, center_y);
+    let scale_x = transform.a.hypot(transform.c);
+    let scale_y = transform.b.hypot(transform.d);
+    let new_width = element.width * scale_x;
+    let new_height = element.height * scale_y;
+    if !(new_center_x.is_finite()
+        && new_center_y.is_finite()
+        && new_width.is_finite()
+        && new_height.is_finite()
+        && new_width >= 0.0
+        && new_height >= 0.0)
+    {
+        return;
+    }
+    let angle = transform.c.atan2(transform.a).to_degrees();
+    element.x = new_center_x - new_width / 2.0;
+    element.y = new_center_y - new_height / 2.0;
+    element.width = new_width;
+    element.height = new_height;
+    element.rotation = normalize_rotation(element.rotation + angle);
+}
+
+/// One drawing object of a slide, in authored paint order, together with the
+/// enclosing group transform that places it on the slide.
+enum SlideBlock<'a> {
+    Shape(&'a str),
+    Picture(&'a str),
+    GraphicFrame(&'a str),
+}
+
+/// Find the end of a `p:grpSp` whose opening tag finishes at `from`, honouring
+/// nested groups. Returns `(inner_end, after_close)`.
+fn matching_group_end(xml: &str, from: usize) -> Option<(usize, usize)> {
+    let mut depth: usize = 1;
+    let mut cursor = from;
+    loop {
+        let next_open = crate::ooxml::scan::find_open(xml, cursor, "<p:grpSp");
+        let next_close = xml[cursor..]
+            .find("</p:grpSp>")
+            .map(|offset| cursor + offset);
+        match (next_open, next_close) {
+            (Some(open), Some(close)) if close < open => {
+                depth = depth.saturating_sub(1);
+                if depth == 0 {
+                    return Some((close, close + "</p:grpSp>".len()));
+                }
+                cursor = close + "</p:grpSp>".len();
+            }
+            (Some(open), _) => {
+                let after_open = open + "<p:grpSp".len();
+                let Some(end) = xml[after_open..].find('>').map(|end| after_open + end) else {
+                    return None;
+                };
+                if !xml[open..=end].trim_end().ends_with("/>") {
+                    depth = depth.saturating_add(1);
+                }
+                cursor = end + 1;
+            }
+            (None, Some(close)) => {
+                depth = depth.saturating_sub(1);
+                if depth == 0 {
+                    return Some((close, close + "</p:grpSp>".len()));
+                }
+                cursor = close + "</p:grpSp>".len();
+            }
+            (None, None) => return None,
+        }
+    }
+}
+
+fn collect_slide_blocks<'a>(
+    xml: &'a str,
+    transform: Affine,
+    found: &mut Vec<(SlideBlock<'a>, Affine)>,
+) {
+    let mut cursor = 0;
+    loop {
+        let mut next: Option<(usize, &'static str)> = None;
+        for (tag, kind) in [
+            ("<p:sp", "shape"),
+            ("<p:pic", "pic"),
+            ("<p:graphicFrame", "frame"),
+            ("<p:grpSp", "group"),
+        ] {
+            if let Some(position) = crate::ooxml::scan::find_open(xml, cursor, tag) {
+                match next {
+                    None => next = Some((position, kind)),
+                    Some((best, _)) if position < best => next = Some((position, kind)),
+                    _ => {}
+                }
+            }
+        }
+        let Some((start, kind)) = next else {
+            break;
+        };
+        if kind == "group" {
+            let Some(open_end) = xml[start..].find('>').map(|end| start + end) else {
+                break;
+            };
+            if xml[start..=open_end].trim_end().ends_with("/>") {
+                cursor = open_end + 1;
+                continue;
+            }
+            let inner_start = open_end + 1;
+            let Some((inner_end, after_close)) = matching_group_end(xml, inner_start) else {
+                break;
+            };
+            let group_xml = &xml[start..after_close];
+            let combined = transform.compose(&group_affine(group_xml));
+            collect_slide_blocks(&xml[inner_start..inner_end], combined, found);
+            cursor = after_close;
+            continue;
+        }
+        let close = match kind {
+            "shape" => "</p:sp>",
+            "pic" => "</p:pic>",
+            _ => "</p:graphicFrame>",
+        };
+        let Some(offset) = xml[start..].find(close) else {
+            break;
+        };
+        let end = start + offset + close.len();
+        let fragment = &xml[start..end];
+        let block = match kind {
+            "shape" => SlideBlock::Shape(fragment),
+            "pic" => SlideBlock::Picture(fragment),
+            _ => SlideBlock::GraphicFrame(fragment),
+        };
+        found.push((block, transform));
+        cursor = end;
+    }
+}
+
+fn slide_blocks(xml: &str) -> Vec<(SlideBlock<'_>, Affine)> {
+    let mut found = Vec::new();
+    collect_slide_blocks(xml, Affine::identity(), &mut found);
+    found
+}
+
+fn apply_placeholder_inheritance(
+    element: &mut SlideElement,
+    shape_xml: &str,
+    resolved: &super::master::ResolvedSlide,
+) {
+    let Some(placeholder) = resolved.placeholder_for_shape_xml(shape_xml) else {
+        return;
+    };
+    if !shape_xml.contains("<a:xfrm") {
+        if let Some(frame) = placeholder.frame {
+            element.x = frame.x;
+            element.y = frame.y;
+            element.width = frame.width;
+            element.height = frame.height;
+            if frame.rotation != 0.0 {
+                element.rotation = frame.rotation;
+            }
+        }
+    }
+    let background = resolved.background.effective_color();
+    let level = shape_xml
+        .find("lvl=\"")
+        .and_then(|start| {
+            let rest = &shape_xml[start + 5..];
+            let end = rest.find('"')?;
+            rest[..end].trim().parse::<u8>().ok()
+        })
+        .map(|raw| raw.saturating_add(1).clamp(1, 9))
+        .unwrap_or(1);
+    if let Some(style) = placeholder.style_for_level_on_background(level, &background) {
+        super::master::apply_inherited_text_style(&style, &mut element.style, &background);
+    } else if element.style.color.as_deref().map(str::trim).unwrap_or("").is_empty() {
+        let (color, _) = super::master::resolve_text_color(None, &background);
+        element.style.color = Some(color);
+    }
+    super::master::apply_inherited_body(&placeholder.body, &mut element.style);
+}
+
 fn parse_slide_xml(
+    slide_part: &str,
+    slide_id: String,
     xml: &str,
     archive: &mut ZipArchive<Cursor<&[u8]>>,
     rels: &HashMap<String, String>,
-    theme: &ThemeColors,
+    fallback_theme: &ThemeColors,
+    master_chain: Option<&super::master::MasterChain>,
 ) -> Slide {
-    // One fragment per shape, from the same scan the preserving save uses, so
-    // element order and paragraph order agree with the package (#2041).
-    let mut elements: Vec<SlideElement> = shape_blocks(xml)
-        .into_iter()
-        .filter_map(|(start, end)| parse_shape_element(&xml[start..end], theme))
-        .collect();
-    // Pictures are a separate element type in OOXML (`p:pic`) and used to be
-    // dropped entirely, so every imported photo became a grey rectangle
-    // (#2151). Resolve each one against the slide rels and embed the bytes as
-    // a data URL so the Slides app can render it without a Drive round-trip.
-    let mut cursor = 0;
-    while let Some(start) = crate::ooxml::scan::find_open(xml, cursor, "<p:pic") {
-        let Some(close) = xml[start..].find("</p:pic>") else {
-            break;
+    let resolved = master_chain.map(|chain| chain.resolve_slide(slide_part, xml));
+    // #4263 — a mixed-template deck resolves each slide with the theme part
+    // reached through its own layout and master, never a deck-wide theme1.
+    let resolved_theme = master_chain
+        .zip(resolved.as_ref())
+        .and_then(|(chain, resolved)| chain.theme_colors_for_resolved(resolved));
+    let theme = resolved_theme.as_ref().unwrap_or(fallback_theme);
+    // #4189 — walk the drawing tree once in authored paint order so a picture
+    // placed before a shape or page number keeps its stacking order.
+    let mut elements: Vec<SlideElement> = Vec::new();
+    for (block, transform) in slide_blocks(xml) {
+        let element = match block {
+            SlideBlock::Shape(sp_xml) => parse_shape_element(sp_xml, theme).map(|mut element| {
+                if let Some(resolved) = resolved.as_ref() {
+                    apply_placeholder_inheritance(&mut element, sp_xml, resolved);
+                }
+                element
+            }),
+            SlideBlock::Picture(pic_xml) => parse_pic_element(pic_xml, rels, archive),
+            SlideBlock::GraphicFrame(frame_xml) => {
+                parse_table_element(frame_xml)
+                    .or_else(|| parse_chart_element(frame_xml, rels, archive, theme))
+                    .or_else(|| parse_unsupported_graphic(frame_xml))
+            }
         };
-        let end = start + close + "</p:pic>".len();
-        if let Some(element) = parse_pic_element(&xml[start..end], rels, archive) {
+        if let Some(mut element) = element {
+            apply_group_transform(&mut element, &transform);
+            // Paint order is the order of the elements the reader emitted, so a
+            // picture with a missing media part leaves no gap in the stack.
+            element.z_index = elements.len() as i32;
             elements.push(element);
         }
-        cursor = end;
     }
     // #3268 — the speaker notes are part of the deck the user sees, so the
     // model must carry them: a notes edit is patched back into the notes part.
     let notes = slide_notes(archive, rels);
+    let background = resolved
+        .as_ref()
+        .map(|resolved| resolved.background.to_slide_background())
+        .unwrap_or_else(|| inherited_slide_background(xml, archive, rels, theme));
     Slide {
-        id: uuid::Uuid::new_v4().to_string(),
+        id: slide_id,
         layout: "blank".to_string(),
         elements,
-        background: SlideBackground::default(),
+        background,
         notes,
         transition: None,
         transition_config: None,
         media: None,
+        }
+}
+
+fn background_color_from_xml(xml: &str, theme: &ThemeColors) -> Option<String> {
+    let start = find_tag(xml, "<p:bg")?;
+    let rest = &xml[start..];
+    let open_end = rest.find('>')?;
+    if rest[..=open_end].trim_end().ends_with("/>") {
+        return None;
     }
+    let body = &rest[open_end + 1..];
+    let end = body.find("</p:bg>")?;
+    let bg = &body[..end];
+    if let Some(pos) = find_tag(bg, "<a:srgbClr") {
+        let tag = &bg[pos..];
+        let tag = tag.find('>').map_or(tag, |end| &tag[..=end]);
+        return attr_value(tag, "val")
+            .and_then(|value| crate::ooxml::format::normalize_color(&value))
+            .map(|hex| format!("#{hex}"));
+    }
+    if let Some(pos) = find_tag(bg, "<a:schemeClr") {
+        let tag = &bg[pos..];
+        let tag = tag.find('>').map_or(tag, |end| &tag[..=end]);
+        return attr_value(tag, "val").and_then(|name| theme.resolve(&name));
+    }
+    None
+}
+
+fn read_part_string(archive: &mut ZipArchive<Cursor<&[u8]>>, name: &str) -> Option<String> {
+    let mut file = archive.by_name(name).ok()?;
+    let mut content = String::new();
+    file.read_to_string(&mut content).ok()?;
+    Some(content)
+}
+
+fn rels_for_part(archive: &mut ZipArchive<Cursor<&[u8]>>, part_name: &str) -> Vec<String> {
+    let Some((dir, file)) = part_name.rsplit_once('/') else {
+        return Vec::new();
+    };
+    let rels_name = format!("{dir}/_rels/{file}.rels");
+    let Some(content) = read_part_string(archive, &rels_name) else {
+        return Vec::new();
+    };
+    parse_rels(content.as_str(), part_name)
+}
+
+fn parse_rels(content: &str, owner_part: &str) -> Vec<String> {
+    let Ok(document) = crate::ooxml::xml::Document::parse(content) else {
+        return Vec::new();
+    };
+    let mut targets = Vec::new();
+    for element in &document.elements {
+        if !crate::ooxml::xml::element_matches(
+            element,
+            "Relationship",
+            crate::ooxml::xml::PACKAGE_REL_NS,
+        ) {
+            continue;
+        }
+        if crate::ooxml::xml::attr_unprefixed(element, "TargetMode")
+            .is_some_and(|mode| mode.eq_ignore_ascii_case("External"))
+        {
+            continue;
+        }
+        let Some(target) = crate::ooxml::xml::attr_unprefixed(element, "Target")
+            .or_else(|| crate::ooxml::xml::attr_any_local(element, "Target"))
+        else {
+            continue;
+        };
+        targets.push(crate::ooxml::xml::resolve_part_target(owner_part, target));
+    }
+    targets
+}
+
+/// #4198 — resolve the slide -> layout -> master background chain so imported
+/// decks do not render a dark authored page as white.
+fn inherited_slide_background(
+    slide_xml: &str,
+    archive: &mut ZipArchive<Cursor<&[u8]>>,
+    slide_rels: &HashMap<String, String>,
+    theme: &ThemeColors,
+) -> SlideBackground {
+    if let Some(color) = background_color_from_xml(slide_xml, theme) {
+        return SlideBackground {
+            color: Some(color),
+            ..SlideBackground::default()
+        };
+    }
+    let layout = slide_rels
+        .values()
+        .find(|target| target.starts_with("ppt/slideLayouts/"))
+        .cloned();
+    if let Some(layout_name) = layout {
+        if let Some(layout_xml) = read_part_string(archive, &layout_name) {
+            if let Some(color) = background_color_from_xml(&layout_xml, theme) {
+                return SlideBackground {
+                    color: Some(color),
+                    ..SlideBackground::default()
+                };
+            }
+        }
+        if let Some(master_name) = rels_for_part(archive, &layout_name)
+            .into_iter()
+            .find(|target| target.starts_with("ppt/slideMasters/"))
+        {
+            if let Some(master_xml) = read_part_string(archive, &master_name) {
+                if let Some(color) = background_color_from_xml(&master_xml, theme) {
+                    return SlideBackground {
+                        color: Some(color),
+                        ..SlideBackground::default()
+                    };
+                }
+            }
+        }
+    }
+    SlideBackground::default()
 }
 
 /// Speaker notes of a slide, read from the notes part its relationship names.
@@ -156,15 +687,17 @@ fn parse_shape_element(sp_xml: &str, theme: &ThemeColors) -> Option<SlideElement
             element_type: "text".to_string(),
             x: frame.x,
             y: frame.y,
-            width: frame.width.max(TEXT_MIN_WIDTH_PX),
-            height: frame.height.max(TEXT_MIN_HEIGHT_PX),
+            // #4187 — keep the authored frame bounds; the old minimum inflated
+            // 93 of 131 real text frames and made them overflow.
+            width: frame.width,
+            height: frame.height,
             // #3812 — a rotated text box keeps its authored angle too.
             rotation: frame.rotation,
             content: ElementContent {
                 text: Some(text),
                 ..Default::default()
             },
-            style: text_style(sp_xml),
+            style: text_style(sp_xml, theme),
             animations: Vec::new(),
             z_index: 0,
             locked: false,
@@ -175,7 +708,7 @@ fn parse_shape_element(sp_xml: &str, theme: &ThemeColors) -> Option<SlideElement
     // formatting is still mirrored from the package: the preserve path compares
     // every `p:sp` with a model shape, so an empty placeholder must carry the
     // alignment its source paragraph has or an untouched save would patch it.
-    let mut style = text_style(sp_xml);
+    let mut style = text_style(sp_xml, theme);
     // #3812 — paint with the colour the deck authored: an explicit `a:srgbClr`,
     // a theme `a:schemeClr` resolved through the theme part, or a `p:style`
     // `a:fillRef`. Gray is only for a fill the package states but this model
@@ -187,6 +720,10 @@ fn parse_shape_element(sp_xml: &str, theme: &ThemeColors) -> Option<SlideElement
         FillColor::Unresolved => Some(FALLBACK_FILL.to_string()),
     };
     style.opacity = paint.opacity;
+    if let Some((color, width)) = shape_stroke(sp_xml, theme) {
+        style.stroke = Some(color);
+        style.stroke_width = Some(width);
+    }
     // #3812 — a `roundRect` accent is not a rectangle: keep the authored preset
     // so the canvas and a rebuild draw the shape the author chose.
     let shape_type = sp_xml
@@ -216,20 +753,624 @@ fn parse_shape_element(sp_xml: &str, theme: &ThemeColors) -> Option<SlideElement
     })
 }
 
+/// Geometry of a `p:graphicFrame` (table/chart/SmartArt frame).
+fn graphic_frame_bounds(block: &str) -> Frame {
+    let mut frame = Frame::default();
+    let Some(start) = block.find("<p:xfrm") else {
+        return frame;
+    };
+    let xfrm = &block[start..];
+    if let Some(open_end) = xfrm.find('>') {
+        if let Some(rot) = attr_value(&xfrm[..=open_end], "rot")
+            .and_then(|value| value.trim().parse::<f64>().ok())
+            .filter(|value| value.is_finite())
+        {
+            frame.rotation = rot / 60_000.0;
+        }
+    }
+    if let Some(off_start) = find_tag(xfrm, "<a:off") {
+        let off = &xfrm[off_start..];
+        let off = off.find('>').map_or(off, |end| &off[..=end]);
+        if let Some(value) = attr_value(off, "x") {
+            if let Some(px) = parse_emu_px(&value) {
+                frame.x = px;
+            }
+        }
+        if let Some(value) = attr_value(off, "y") {
+            if let Some(px) = parse_emu_px(&value) {
+                frame.y = px;
+            }
+        }
+    }
+    if let Some(ext_start) = find_tag(xfrm, "<a:ext") {
+        let ext = &xfrm[ext_start..];
+        let ext = ext.find('>').map_or(ext, |end| &ext[..=end]);
+        if let Some(value) = attr_value(ext, "cx") {
+            if let Some(px) = parse_emu_px(&value) {
+                frame.width = px.max(0.5);
+            }
+        }
+        if let Some(value) = attr_value(ext, "cy") {
+            if let Some(px) = parse_emu_px(&value) {
+                frame.height = px.max(0.5);
+            }
+        }
+    }
+    frame
+}
+
+fn parse_emu_px(value: &str) -> Option<f64> {
+    value
+        .trim()
+        .parse::<f64>()
+        .ok()
+        .filter(|value| value.is_finite())
+        .map(|value| value / EMU_PER_PX)
+}
+
+fn find_tag(xml: &str, tag: &str) -> Option<usize> {
+    let mut cursor = 0;
+    while let Some(offset) = xml[cursor..].find(tag) {
+        let start = cursor + offset;
+        let next = xml[start + tag.len()..].chars().next();
+        if matches!(
+            next,
+            Some(' ') | Some('\t') | Some('\n') | Some('\r') | Some('>') | Some('/') | Some('=') | None
+        ) {
+            return Some(start);
+        }
+        cursor = start + tag.len();
+    }
+    None
+}
+
+fn block_ranges<'a>(xml: &'a str, open: &str, close: &str) -> Vec<&'a str> {
+    let mut out = Vec::new();
+    let mut cursor = 0;
+    while let Some(start) = crate::ooxml::scan::find_open(xml, cursor, open) {
+        let Some(offset) = xml[start..].find(close) else {
+            break;
+        };
+        let end = start + offset + close.len();
+        out.push(&xml[start..end]);
+        cursor = end;
+    }
+    out
+}
+
+fn drawing_paragraphs(xml: &str) -> Vec<String> {
+    let mut paragraphs = Vec::new();
+    for paragraph in block_ranges(xml, "<a:p", "</a:p>") {
+        let mut text = String::new();
+        let mut cursor = 0;
+        while let Some(start) = crate::ooxml::scan::find_open(paragraph, cursor, "<a:t") {
+            let Some(open_end) = paragraph[start..].find('>') else {
+                break;
+            };
+            let body_start = start + open_end + 1;
+            let Some(close) = paragraph[body_start..].find("</a:t>") else {
+                break;
+            };
+            let end = body_start + close;
+            text.push_str(&crate::ooxml::scan::unescape_xml(&paragraph[body_start..end]));
+            cursor = end + "</a:t>".len();
+        }
+        if !text.trim().is_empty() {
+            paragraphs.push(text.trim().to_string());
+        }
+    }
+    paragraphs
+}
+
+fn parse_table_element(block: &str) -> Option<SlideElement> {
+    if !block.contains("<a:tbl") {
+        return None;
+    }
+    let frame = graphic_frame_bounds(block);
+    let mut col_widths = Vec::new();
+    if let Some(grid_start) = find_tag(block, "<a:tblGrid") {
+        let grid = &block[grid_start..];
+        let grid_end = grid.find("</a:tblGrid>").unwrap_or(grid.len());
+        let grid = &grid[..grid_end];
+        let mut offset = 0;
+        while let Some(relative) = grid[offset..].find("<a:gridCol") {
+            let start = offset + relative;
+            let rest = &grid[start..];
+            let Some(end) = rest.find('>') else {
+                break;
+            };
+            let tag = &rest[..=end];
+            let width = attr_value(tag, "w")
+                .and_then(|value| value.trim().parse::<f64>().ok())
+                .filter(|value| value.is_finite() && *value > 0.0)
+                .map(|value| value / EMU_PER_PX);
+            // A column without a readable width still occupies its grid slot.
+            col_widths.push(width.unwrap_or(0.0));
+            offset = start + end + 1;
+            if offset >= grid.len() {
+                break;
+            }
+        }
+    }
+    let mut rows: Vec<Vec<crate::types::TableCell>> = Vec::new();
+    let mut row_heights = Vec::new();
+    for row in block_ranges(block, "<a:tr", "</a:tr>") {
+        let open_end = row.find('>').unwrap_or(0);
+        let height = attr_value(&row[..=open_end], "h")
+            .and_then(|value| value.trim().parse::<f64>().ok())
+            .filter(|value| value.is_finite() && *value > 0.0)
+            .map(|value| value / EMU_PER_PX);
+        let mut cells = Vec::new();
+        for cell in block_ranges(row, "<a:tc", "</a:tc>") {
+            let cell_open_end = cell.find('>').unwrap_or(0);
+            let open_tag = &cell[..=cell_open_end.min(cell.len().saturating_sub(1))];
+            let colspan = attr_value(open_tag, "gridSpan")
+                .and_then(|value| value.trim().parse::<usize>().ok())
+                .unwrap_or(1)
+                .max(1);
+            let rowspan = attr_value(open_tag, "rowSpan")
+                .and_then(|value| value.trim().parse::<usize>().ok())
+                .unwrap_or(1)
+                .max(1);
+            let text = drawing_paragraphs(cell).join("\n");
+            cells.push(crate::types::TableCell {
+                content: text,
+                colspan: if colspan > 1 { colspan } else { 0 },
+                rowspan: if rowspan > 1 { rowspan } else { 0 },
+                style: None,
+            });
+        }
+        if !cells.is_empty() {
+            // Keep the height positional with the row that was actually kept.
+            row_heights.push(height.unwrap_or(0.0));
+            rows.push(cells);
+        }
+    }
+    if rows.is_empty() {
+        return None;
+    }
+    let cols = rows
+        .iter()
+        .map(Vec::len)
+        .max()
+        .unwrap_or(0)
+        .max(col_widths.len());
+    let row_count = rows.len();
+    // Clamp spans to the parsed grid so a hostile span cannot paint past it.
+    for (row_index, row) in rows.iter_mut().enumerate() {
+        for (col_index, cell) in row.iter_mut().enumerate() {
+            if cell.colspan > 1 {
+                let clamped = cell
+                    .colspan
+                    .min(cols.saturating_sub(col_index).max(1));
+                cell.colspan = if clamped > 1 { clamped } else { 0 };
+            }
+            if cell.rowspan > 1 {
+                let clamped = cell
+                    .rowspan
+                    .min(row_count.saturating_sub(row_index).max(1));
+                cell.rowspan = if clamped > 1 { clamped } else { 0 };
+            }
+        }
+    }
+    Some(SlideElement {
+        id: uuid::Uuid::new_v4().to_string(),
+        element_type: "table".to_string(),
+        x: frame.x,
+        y: frame.y,
+        width: frame.width,
+        height: frame.height,
+        rotation: frame.rotation,
+        content: ElementContent {
+            table_data: Some(crate::types::TableData {
+                rows: rows.len(),
+                cols,
+                cells: rows,
+                col_widths,
+                row_heights,
+            }),
+            ..Default::default()
+        },
+        style: ElementStyle::default(),
+        animations: Vec::new(),
+        z_index: 0,
+        locked: false,
+    })
+}
+
+fn find_tag_attr(xml: &str, tag: &str, attr: &str) -> Option<String> {
+    let start = find_tag(xml, tag)?;
+    let rest = &xml[start..];
+    let open_end = rest.find('>')?;
+    attr_value(&rest[..=open_end], attr)
+}
+
+fn cached_values(fragment: &str) -> Vec<String> {
+    let mut points: Vec<(usize, usize, String)> = Vec::new();
+    let mut cursor = 0;
+    let mut ordinal = 0usize;
+    while let Some(start) = crate::ooxml::scan::find_open(fragment, cursor, "<c:pt") {
+        let Some(open_end) = fragment[start..].find('>') else {
+            break;
+        };
+        let tag_end = start + open_end;
+        let open_tag = &fragment[start..=tag_end];
+        if open_tag.trim_end().ends_with("/>") {
+            cursor = tag_end + 1;
+            continue;
+        }
+        let body_start = tag_end + 1;
+        let Some(close) = fragment[body_start..].find("</c:pt>") else {
+            break;
+        };
+        let body_end = body_start + close;
+        if let Some(value) = first_v_text(&fragment[body_start..body_end]) {
+            let index = attr_value(open_tag, "idx")
+                .and_then(|value| value.trim().parse::<usize>().ok())
+                .unwrap_or(ordinal);
+            points.push((index, ordinal, value.trim().to_string()));
+            ordinal = ordinal.saturating_add(1);
+        }
+        cursor = body_end + "</c:pt>".len();
+    }
+    if !points.is_empty() {
+        points.sort_by_key(|(index, ordinal, _)| (*index, *ordinal));
+        return points.into_iter().map(|(_, _, value)| value).collect();
+    }
+    let mut values = Vec::new();
+    let mut cursor = 0;
+    while let Some(start) = crate::ooxml::scan::find_open(fragment, cursor, "<c:v") {
+        let Some(open_end) = fragment[start..].find('>') else {
+            break;
+        };
+        let body_start = start + open_end + 1;
+        let Some(close) = fragment[body_start..].find("</c:v>") else {
+            break;
+        };
+        let end = body_start + close;
+        values.push(
+            crate::ooxml::scan::unescape_xml(&fragment[body_start..end])
+                .trim()
+                .to_string(),
+        );
+        cursor = end + "</c:v>".len();
+    }
+    values
+}
+
+fn first_v_text(fragment: &str) -> Option<String> {
+    let start = find_tag(fragment, "<c:v")?;
+    let open_end = fragment[start..].find('>')?;
+    let body_start = start + open_end + 1;
+    let close = fragment[body_start..].find("</c:v>")?;
+    Some(
+        crate::ooxml::scan::unescape_xml(&fragment[body_start..body_start + close])
+            .trim()
+            .to_string(),
+    )
+}
+
+fn category_labels(fragment: &str) -> Vec<String> {
+    let Some(start) = find_tag(fragment, "<c:cat") else {
+        return Vec::new();
+    };
+    let cat = &fragment[start..];
+    let end = cat.find("</c:cat>").unwrap_or(cat.len());
+    cached_values(&cat[..end])
+}
+
+fn default_chart_labels(count: usize) -> Vec<String> {
+    (0..count)
+        .map(|index| {
+            if index < 26 {
+                char::from(b'A'.saturating_add(index as u8)).to_string()
+            } else {
+                (index + 1).to_string()
+            }
+        })
+        .collect()
+}
+
+fn chart_title(chart_xml: &str) -> String {
+    let scope_end = find_tag(chart_xml, "<c:plotArea").unwrap_or(chart_xml.len());
+    let scope = &chart_xml[..scope_end];
+    let Some(start) = find_tag(scope, "<c:title") else {
+        return String::new();
+    };
+    let rest = &scope[start..];
+    let Some(open_end) = rest.find('>') else {
+        return String::new();
+    };
+    if rest[..=open_end].trim_end().ends_with("/>") {
+        return String::new();
+    }
+    let body = &rest[open_end + 1..];
+    let Some(end) = body.find("</c:title>") else {
+        return String::new();
+    };
+    let fragment = &body[..end];
+    let rich = drawing_paragraphs(fragment).join(" ");
+    if !rich.trim().is_empty() {
+        return rich.trim().to_string();
+    }
+    cached_values(fragment)
+        .into_iter()
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn color_open_attr<'a>(xml: &'a str, start: usize) -> &'a str {
+    let tag = &xml[start..];
+    tag.find('>').map_or(tag, |end| &tag[..=end])
+}
+
+fn chart_series_color(series: &str, theme: &ThemeColors) -> String {
+    let scope = find_tag(series, "<c:spPr")
+        .map(|start| {
+            let rest = &series[start..];
+            let end = rest.find("</c:spPr>").unwrap_or(rest.len());
+            &rest[..end]
+        })
+        .unwrap_or(series);
+    fragment_color(scope, theme).unwrap_or_else(|| crate::identity::DEFAULT_ACCENT.to_string())
+}
+
+fn fragment_color(fragment: &str, theme: &ThemeColors) -> Option<String> {
+    if let Some(start) = find_tag(fragment, "<a:srgbClr") {
+        attr_value(color_open_attr(fragment, start), "val")
+            .and_then(|value| crate::ooxml::format::normalize_color(&value))
+            .map(|hex| format!("#{hex}"))
+    } else if let Some(start) = find_tag(fragment, "<a:schemeClr") {
+        attr_value(color_open_attr(fragment, start), "val")
+            .and_then(|name| theme.resolve(&name))
+    } else {
+        None
+    }
+}
+
+fn parse_chart_element(
+    block: &str,
+    rels: &HashMap<String, String>,
+    archive: &mut ZipArchive<Cursor<&[u8]>>,
+    theme: &ThemeColors,
+) -> Option<SlideElement> {
+    let chart_start = find_tag(block, "<c:chart")?;
+    let rest = &block[chart_start..];
+    let tag_end = rest.find('>')?;
+    let r_id = attr_value(&rest[..=tag_end], "r:id")
+        .or_else(|| attr_value(&rest[..=tag_end], "id"))?;
+    let path = rels.get(&r_id)?;
+    let mut chart_xml = String::new();
+    {
+        let mut file = archive.by_name(path).ok()?;
+        file.read_to_string(&mut chart_xml).ok()?;
+    }
+    let frame = graphic_frame_bounds(block);
+    let chart_type = if chart_xml.contains("<c:doughnutChart") {
+        "doughnut"
+    } else if chart_xml.contains("<c:pieChart") || chart_xml.contains("<c:pie3DChart") {
+        "pie"
+    } else if chart_xml.contains("<c:lineChart") || chart_xml.contains("<c:line3DChart") {
+        "line"
+    } else if chart_xml.contains("<c:areaChart") || chart_xml.contains("<c:area3DChart") {
+        "area"
+    } else if find_tag_attr(&chart_xml, "<c:barDir", "val")
+        .is_some_and(|value| value.trim() == "bar")
+    {
+        "horizontal"
+    } else {
+        "bar"
+    };
+    let mut labels = Vec::new();
+    let mut datasets = Vec::new();
+    for series in block_ranges(&chart_xml, "<c:ser", "</c:ser>") {
+        let label = find_tag(series, "<c:tx")
+            .and_then(|start| {
+                let tx = &series[start..];
+                let end = tx.find("</c:tx").unwrap_or(tx.len());
+                first_v_text(&tx[..end])
+            })
+            .unwrap_or_default();
+        let values_fragment = find_tag(series, "<c:val")
+            .or_else(|| find_tag(series, "<c:yVal"))
+            .map(|start| {
+                let val = &series[start..];
+                let end = val
+                    .find("</c:val>")
+                    .or_else(|| val.find("</c:yVal>"))
+                    .unwrap_or(val.len());
+                &val[..end]
+            })
+            .unwrap_or(series);
+        let data: Vec<f64> = cached_values(values_fragment)
+            .into_iter()
+            .filter_map(|value| value.trim().parse::<f64>().ok())
+            .filter(|value| value.is_finite())
+            .collect();
+        if data.is_empty() {
+            continue;
+        }
+        if labels.is_empty() {
+            labels = category_labels(series);
+        }
+        let color = chart_series_color(series, theme);
+        datasets.push(crate::types::ChartDataset {
+            label,
+            data,
+            color,
+        });
+    }
+    if datasets.is_empty() {
+        return parse_unsupported_graphic(block);
+    }
+    if labels.is_empty() {
+        labels = default_chart_labels(datasets[0].data.len());
+    }
+    let title = chart_title(&chart_xml);
+    Some(SlideElement {
+        id: uuid::Uuid::new_v4().to_string(),
+        element_type: "chart".to_string(),
+        x: frame.x,
+        y: frame.y,
+        width: frame.width,
+        height: frame.height,
+        rotation: frame.rotation,
+        content: ElementContent {
+            text: if title.is_empty() { None } else { Some(title) },
+            chart_data: Some(crate::types::ChartData {
+                chart_type: chart_type.to_string(),
+                labels,
+                datasets,
+            }),
+            ..Default::default()
+        },
+        style: ElementStyle::default(),
+        animations: Vec::new(),
+        z_index: 0,
+        locked: false,
+    })
+}
+
+/// #4188 — a diagram, embedded object or unsupported chart stays visible as a
+/// named placeholder instead of being silently dropped.
+fn parse_unsupported_graphic(block: &str) -> Option<SlideElement> {
+    if !block.contains("<a:graphicData") && !block.contains("<p:graphicFrame") {
+        return None;
+    }
+    let frame = graphic_frame_bounds(block);
+    let label = if block.contains("<dgm:") || block.contains("diagram") {
+        "SmartArt diagram (preserved, read-only)"
+    } else if block.contains("oleObj")
+        || block.contains("oleObject")
+        || block.contains("/ole")
+        || block.contains(":ole")
+    {
+        "Embedded object (preserved, read-only)"
+    } else {
+        "Unsupported object (preserved, read-only)"
+    };
+    Some(SlideElement {
+        id: uuid::Uuid::new_v4().to_string(),
+        element_type: "unsupported".to_string(),
+        x: frame.x,
+        y: frame.y,
+        width: frame.width,
+        height: frame.height,
+        rotation: frame.rotation,
+        content: ElementContent {
+            text: Some(label.to_string()),
+            ..Default::default()
+        },
+        style: ElementStyle {
+            fill: Some("#f1f5f9".to_string()),
+            color: Some("#475569".to_string()),
+            font_size: Some(14.0),
+            text_align: Some("center".to_string()),
+            ..Default::default()
+        },
+        animations: Vec::new(),
+        z_index: 0,
+        locked: true,
+    })
+}
+
+/// The `<p:spPr>` body, so a shape outline is never read from a text run's
+/// outline or from a following sibling element.
+fn shape_properties_body(xml: &str) -> Option<&str> {
+    let start = find_tag(xml, "<p:spPr")?;
+    let rest = &xml[start..];
+    let open_end = rest.find('>')?;
+    if rest[..=open_end].trim_end().ends_with("/>") {
+        return None;
+    }
+    let body = &rest[open_end + 1..];
+    let end = body.find("</p:spPr>")?;
+    Some(&body[..end])
+}
+
+/// Authored outline (`a:ln`) colour and width in editor pixels (#4189).
+fn shape_stroke(xml: &str, theme: &ThemeColors) -> Option<(String, f64)> {
+    if let Some(properties) = shape_properties_body(xml) {
+        if let Some(start) = find_tag(properties, "<a:ln") {
+            let rest = &properties[start..];
+            let open_end = rest.find('>')?;
+            let open_tag = &rest[..=open_end];
+            if open_tag.trim_end().ends_with("/>") {
+                return None;
+            }
+            let width = attr_value(open_tag, "w")
+                .and_then(|value| value.trim().parse::<f64>().ok())
+                .filter(|value| value.is_finite())
+                .map(|emu| (emu / EMU_PER_PX).clamp(0.25, 1000.0))
+                .unwrap_or(1.0);
+            let body_rest = &rest[open_end + 1..];
+            let body_end = body_rest.find("</a:ln>").unwrap_or(body_rest.len());
+            let body = &body_rest[..body_end];
+            if find_tag(body, "<a:noFill").is_some() {
+                return None;
+            }
+            return fragment_color(body, theme).map(|color| (color, width));
+        }
+    }
+    // A shape without an explicit `a:ln` can still take its outline from the
+    // theme line reference PowerPoint writes under `p:style`.
+    let start = find_tag(xml, "<a:lnRef")?;
+    let rest = &xml[start..];
+    let open_end = rest.find('>')?;
+    let open_tag = &rest[..=open_end];
+    let index = attr_value(open_tag, "idx")
+        .and_then(|value| value.trim().parse::<i64>().ok())
+        .unwrap_or(1);
+    if index == 0 || open_tag.trim_end().ends_with("/>") {
+        return None;
+    }
+    let body_rest = &rest[open_end + 1..];
+    let body_end = body_rest.find("</a:lnRef>").unwrap_or(body_rest.len());
+    fragment_color(&body_rest[..body_end], theme).map(|color| (color, 1.0))
+}
+
 /// The formatting the source shape already carries, so an untouched deck hands
 /// the package back byte-identical (#3268). Sizes are stored in editor pixels
 /// (`a:rPr/@sz` hundredths of a point = px * 75).
-fn text_style(sp_xml: &str) -> ElementStyle {
+fn text_style(sp_xml: &str, theme: &ThemeColors) -> ElementStyle {
     let format = crate::ooxml::format::scan_format(sp_xml, 0, sp_xml.len()).baseline();
+    // A locally overridden run can state its colour as `a:schemeClr`; resolve
+    // it with this slide's own master theme so the explicit override is not
+    // replaced by the inherited colour (#4263).
+    let color = format
+        .color
+        .or_else(|| first_run_scheme_color(sp_xml, theme));
     ElementStyle {
         font_size: format.size_px,
         font_weight: format.bold.map(weight_name),
         font_style: format.italic.map(style_name),
-        color: format.color,
+        color,
         font_family: format.font,
         text_align: format.align,
         ..Default::default()
     }
+}
+
+fn first_run_scheme_color(sp_xml: &str, theme: &ThemeColors) -> Option<String> {
+    let start = find_tag(sp_xml, "<a:rPr")?;
+    let rest = &sp_xml[start..];
+    let open_end = rest.find('>')?;
+    if rest[..=open_end].trim_end().ends_with("/>") {
+        return None;
+    }
+    let body = &rest[open_end + 1..];
+    let end = body.find("</a:rPr>").unwrap_or(body.len());
+    let rpr = &body[..end];
+    let fill_start = find_tag(rpr, "<a:solidFill")?;
+    let fill = &rpr[fill_start..];
+    let fill_end = fill
+        .find("</a:solidFill>")
+        .map(|offset| offset + "</a:solidFill>".len())
+        .unwrap_or(fill.len());
+    let hex = fragment_color(&fill[..fill_end], theme)?;
+    crate::ooxml::format::normalize_color(&hex)
 }
 
 fn weight_name(bold: bool) -> String {
@@ -254,7 +1395,7 @@ fn extract_drawing_text(xml: &str) -> String {
     paragraph_texts(xml).join("\n")
 }
 
-/// Map `rId` -> `ppt/media/...` for one slide.
+/// Map `rId` -> package part name for one slide.
 fn slide_rels(
     archive: &mut ZipArchive<Cursor<&[u8]>>,
     slide_name: &str,
@@ -269,28 +1410,59 @@ fn slide_rels(
     if file.read_to_string(&mut content).is_err() {
         return map;
     }
-    let mut cursor = 0;
-    while let Some(pos) = content[cursor..].find("<Relationship ") {
-        let start = cursor + pos;
-        let Some(tag_end) = content[start..].find('>') else {
-            break;
-        };
-        let tag = &content[start..start + tag_end + 1];
-        let id = attr_value(tag, "Id");
-        let target = attr_value(tag, "Target");
-        if let (Some(id), Some(target)) = (id, target) {
-            let normalised = if target.starts_with("../") {
-                format!("ppt/{}", target.trim_start_matches("../"))
-            } else if target.starts_with('/') {
-                target.trim_start_matches('/').to_string()
-            } else {
-                format!("ppt/slides/{target}")
-            };
-            map.insert(id, normalised);
+    let Ok(document) = crate::ooxml::xml::Document::parse(&content) else {
+        return map;
+    };
+    for element in &document.elements {
+        if !crate::ooxml::xml::element_matches(
+            element,
+            "Relationship",
+            crate::ooxml::xml::PACKAGE_REL_NS,
+        ) {
+            continue;
         }
-        cursor = start + tag_end + 1;
+        if crate::ooxml::xml::attr_unprefixed(element, "TargetMode")
+            .is_some_and(|mode| mode.eq_ignore_ascii_case("External"))
+        {
+            continue;
+        }
+        let id = crate::ooxml::xml::attr_unprefixed(element, "Id")
+            .or_else(|| crate::ooxml::xml::attr_any_local(element, "Id"));
+        let target = crate::ooxml::xml::attr_unprefixed(element, "Target")
+            .or_else(|| crate::ooxml::xml::attr_any_local(element, "Target"));
+        if let (Some(id), Some(target)) = (id, target) {
+            map.insert(
+                id.to_string(),
+                crate::ooxml::xml::resolve_part_target(slide_name, target),
+            );
+        }
     }
     map
+}
+
+/// Authored picture crop (`a:srcRect`), normalised to edge fractions (#4193).
+/// The OOXML attributes are in 1/1000 percent (100_000 = the whole image), so
+/// slide 6's independent `t="25758" b="25758"` and `t="37090" b="37090"` crops
+/// stay distinct on their own pictures.
+fn picture_crop(pic_xml: &str) -> Option<crate::types::ImageCrop> {
+    let start = find_tag(pic_xml, "<a:srcRect")?;
+    let rest = &pic_xml[start..];
+    let open_end = rest.find('>')?;
+    let tag = &rest[..=open_end];
+    let fraction = |name: &str| {
+        attr_value(tag, name)
+            .and_then(|value| value.trim().parse::<f64>().ok())
+            .filter(|value| value.is_finite())
+            .map(|value| (value / 100_000.0).clamp(0.0, 1.0))
+            .unwrap_or(0.0)
+    };
+    let crop = crate::types::ImageCrop {
+        left: fraction("l"),
+        top: fraction("t"),
+        right: fraction("r"),
+        bottom: fraction("b"),
+    };
+    (crop.is_visible() && !crop.is_identity()).then_some(crop)
 }
 
 fn parse_pic_element(
@@ -338,6 +1510,7 @@ fn parse_pic_element(
         rotation: frame.rotation,
         content: ElementContent {
             src: Some(src),
+            crop: picture_crop(pic_xml),
             ..Default::default()
         },
         style: ElementStyle::default(),

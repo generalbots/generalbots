@@ -3,8 +3,11 @@
 use crate::storage_core::decode_html_entities;
 
 /// Lower-cased tag name of a raw tag body (`h1 id="x"` → `h1`).
-pub(crate) fn tag_name(tag: &str) -> &str {
-    tag.split_whitespace().next().unwrap_or("")
+pub(crate) fn tag_name(tag: &str) -> String {
+    tag.split_whitespace()
+        .next()
+        .unwrap_or("")
+        .to_ascii_lowercase()
 }
 
 /// Reads `name="value"` (or `name='value'`) from a raw tag body.
@@ -44,8 +47,16 @@ pub(crate) fn attribute_value(tag: &str, name: &str) -> Option<String> {
 /// (Ctrl+Enter in the editor) both mean "start a new page".
 pub(crate) fn is_page_break(tag: &str) -> bool {
     let lower = tag.to_ascii_lowercase();
-    let name = tag_name(&lower);
-    matches!(name, "div" | "hr" | "p") && lower.contains("page-break")
+    let name = tag_name(tag);
+    matches!(name.as_str(), "div" | "hr" | "p") && lower.contains("page-break")
+}
+
+/// `colspan`/`rowspan` value clamped to a sane positive span.
+pub(crate) fn parse_span(tag: &str, name: &str) -> usize {
+    attribute_value(tag, name)
+        .and_then(|value| value.trim().parse::<usize>().ok())
+        .unwrap_or(1)
+        .clamp(1, 64)
 }
 
 /// `<ol start="3">` continues numbering from three.

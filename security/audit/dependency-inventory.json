@@ -1,0 +1,600 @@
+{
+  "schema": "https://generalbots.org/security/schema/dependency-inventory-1.0.json",
+  "issue": 4164,
+  "reviewed_revision": "0ab7e8e9e0f1657e3f42f82ef148f78257259bfc",
+  "reviewed_at": "2026-12-16",
+  "profiles": [
+    {
+      "id": "base",
+      "requirements": ["botmodels/requirements.txt"],
+      "optional": false,
+      "default": true,
+      "platforms": ["linux", "windows"]
+    },
+    {
+      "id": "barcode",
+      "requirements": ["botmodels/requirements-barcode.txt"],
+      "optional": true,
+      "extends": "base",
+      "platforms": ["linux", "windows"]
+    },
+    {
+      "id": "jupyter",
+      "requirements": ["botmodels/requirements-jupyter.txt"],
+      "optional": true,
+      "extends": "base",
+      "platforms": ["linux", "windows"]
+    }
+  ],
+  "wheelhouse": {
+    "planner": "botmodels/scripts/wheelhouse.py",
+    "profile": ["base", "barcode"],
+    "platforms": {
+      "linux": [
+        "manylinux2014_x86_64",
+        "manylinux_2_17_x86_64",
+        "manylinux_2_27_x86_64",
+        "manylinux_2_28_x86_64"
+      ],
+      "windows": ["win_amd64"]
+    },
+    "optional_profiles_excluded": ["jupyter"]
+  },
+  "inputs": [
+    {
+      "path": "Cargo.toml",
+      "ecosystem": "cargo",
+      "kind": "workspace",
+      "purpose": "runtime",
+      "product": "platform",
+      "owner": "@rodrigorodriguez",
+      "audit_policy": ["cargo-deny", "osv-rust"],
+      "update_policy": "dependabot",
+      "dependabot_directory": "/",
+      "review_reference": "https://github.com/generalbots/generalbots/issues/4164",
+      "consumers": [
+        ".github/workflows/security.yml",
+        ".forgejo/workflows/security.yml",
+        ".github/workflows/advisory-draft.yml",
+        ".forgejo/workflows/advisory-draft.yml"
+      ],
+      "resolved_by": "Cargo.lock",
+      "notes": "Root workspace; workspace members are grouped under the lockfile that resolves them."
+    },
+    {
+      "path": "Cargo.lock",
+      "ecosystem": "cargo",
+      "kind": "lockfile",
+      "purpose": "runtime",
+      "product": "platform",
+      "owner": "@rodrigorodriguez",
+      "audit_policy": ["cargo-deny", "osv-rust"],
+      "update_policy": "dependabot",
+      "dependabot_directory": "/",
+      "review_reference": "https://github.com/generalbots/generalbots/issues/4164",
+      "consumers": [
+        ".github/workflows/security.yml",
+        ".forgejo/workflows/security.yml",
+        ".github/workflows/advisory-draft.yml",
+        ".forgejo/workflows/advisory-draft.yml"
+      ],
+      "notes": "Resolves botserver, botui, botapp, botlib, botschema, bottest, workspace crates and path vendored office crates."
+    },
+    {
+      "path": "3rdparty/docx-rs/Cargo.toml",
+      "ecosystem": "cargo",
+      "kind": "manifest",
+      "purpose": "vendored",
+      "product": "vendored",
+      "owner": "@rodrigorodriguez",
+      "audit_policy": ["cargo-deny", "osv-rust"],
+      "update_policy": "excluded",
+      "rationale": "Vendored MIT crate with a local zip-9 patch; removal condition is documented in the manifest and it is resolved by root Cargo.lock.",
+      "review_reference": "https://github.com/generalbots/generalbots/issues/4164",
+      "consumers": [
+        "Cargo.toml",
+        "Cargo.lock",
+        ".github/workflows/security.yml",
+        ".forgejo/workflows/security.yml"
+      ],
+      "resolved_by": "Cargo.lock"
+    },
+    {
+      "path": "3rdparty/umya-spreadsheet/Cargo.toml",
+      "ecosystem": "cargo",
+      "kind": "manifest",
+      "purpose": "vendored",
+      "product": "vendored",
+      "owner": "@rodrigorodriguez",
+      "audit_policy": ["cargo-deny", "osv-rust"],
+      "update_policy": "excluded",
+      "rationale": "Vendored MIT crate with a local zip-9 patch; removal condition is documented in the manifest and it is resolved by root Cargo.lock.",
+      "review_reference": "https://github.com/generalbots/generalbots/issues/4164",
+      "consumers": [
+        "Cargo.toml",
+        "Cargo.lock",
+        ".github/workflows/security.yml",
+        ".forgejo/workflows/security.yml"
+      ],
+      "resolved_by": "Cargo.lock"
+    },
+    {
+      "path": "3rdparty/pdf-extract/Cargo.toml",
+      "ecosystem": "cargo",
+      "kind": "manifest",
+      "purpose": "vendored",
+      "product": "vendored",
+      "owner": "@rodrigorodriguez",
+      "audit_policy": ["cargo-deny", "osv-rust"],
+      "update_policy": "excluded",
+      "rationale": "Vendored upstream crate; the shipping graph resolves it as a path dependency through root Cargo.lock.",
+      "review_reference": "https://github.com/generalbots/generalbots/issues/4164",
+      "consumers": [
+        "Cargo.toml",
+        "Cargo.lock",
+        ".github/workflows/security.yml",
+        ".forgejo/workflows/security.yml"
+      ],
+      "resolved_by": "Cargo.lock"
+    },
+    {
+      "path": "3rdparty/pdf-extract/Cargo.lock",
+      "ecosystem": "cargo",
+      "kind": "lockfile",
+      "purpose": "vendored",
+      "product": "vendored",
+      "owner": "@rodrigorodriguez",
+      "audit_policy": [],
+      "update_policy": "excluded",
+      "rationale": "Upstream crate lockfile kept with the vendored source; it is not used by the shipping workspace build, which resolves pdf-extract through root Cargo.lock.",
+      "review_reference": "https://github.com/generalbots/generalbots/issues/4164",
+      "consumers": ["3rdparty/pdf-extract (upstream vendored source)"]
+    },
+    {
+      "path": "botdevice/Cargo.toml",
+      "ecosystem": "cargo",
+      "kind": "manifest",
+      "purpose": "runtime",
+      "product": "desktop-mobile",
+      "owner": "@rodrigorodriguez",
+      "audit_policy": [],
+      "update_policy": "excluded",
+      "rationale": "Standalone Tauri Android/HarmonyOS app excluded from the root workspace; it has no tracked lockfile (ignored by botdevice/.gitignore) and is built on the separate mobile track. Changes to its dependency profile still require review.",
+      "review_reference": "https://github.com/generalbots/generalbots/issues/4164",
+      "consumers": ["botdevice/README.md", "botapp/Cargo.toml (kept in step manually)"],
+      "expected_external_dependencies": [
+        "android_logger",
+        "env_logger",
+        "log",
+        "reqwest",
+        "serde_json",
+        "tauri",
+        "tauri-build",
+        "tauri-plugin-dialog",
+        "tauri-plugin-geolocation",
+        "tauri-plugin-http",
+        "tauri-plugin-notification"
+      ]
+    },
+    {
+      "path": "desktop/windows/incus-wsl/Cargo.toml",
+      "ecosystem": "cargo",
+      "kind": "manifest",
+      "purpose": "build",
+      "product": "desktop-windows-helper",
+      "owner": "@rodrigorodriguez",
+      "audit_policy": [],
+      "update_policy": "excluded",
+      "rationale": "Standalone Windows WSL helper workspace with no external dependencies; gaining the first external dependency requires a new reviewed disposition.",
+      "review_reference": "https://github.com/generalbots/generalbots/issues/4164",
+      "consumers": ["desktop/windows/incus-wsl/Cargo.lock"],
+      "expected_external_dependencies": []
+    },
+    {
+      "path": "desktop/windows/incus-wsl/Cargo.lock",
+      "ecosystem": "cargo",
+      "kind": "lockfile",
+      "purpose": "build",
+      "product": "desktop-windows-helper",
+      "owner": "@rodrigorodriguez",
+      "audit_policy": [],
+      "update_policy": "excluded",
+      "rationale": "Standalone helper lockfile currently contains only its own package; no registry dependency graph exists to audit until the manifest review adds one.",
+      "review_reference": "https://github.com/generalbots/generalbots/issues/4164",
+      "consumers": ["desktop/windows/incus-wsl/Cargo.toml"]
+    },
+    {
+      "path": "fuzz/Cargo.toml",
+      "ecosystem": "cargo",
+      "kind": "manifest",
+      "purpose": "test",
+      "product": "fuzz",
+      "owner": "@rodrigorodriguez",
+      "audit_policy": [],
+      "update_policy": "excluded",
+      "rationale": "Detached cargo-fuzz workspace run only on nightly; its path dependencies resolve from the reviewed workspace and it is not part of the deployed product.",
+      "review_reference": "https://github.com/generalbots/generalbots/issues/4164",
+      "consumers": ["fuzz/fuzz_targets", "bottest/tests/fuzz_regressions.rs"],
+      "expected_external_dependencies": ["libfuzzer-sys", "serde_json"]
+    },
+    {
+      "path": "botmodels/requirements.txt",
+      "ecosystem": "pip",
+      "kind": "requirements",
+      "purpose": "runtime",
+      "product": "botmodels",
+      "owner": "@rodrigorodriguez",
+      "audit_policy": ["pip-audit"],
+      "update_policy": "dependabot",
+      "dependabot_directory": "/botmodels",
+      "review_reference": "https://github.com/generalbots/generalbots/issues/4164",
+      "consumers": [
+        ".github/workflows/security.yml",
+        ".forgejo/workflows/security.yml",
+        ".github/workflows/advisory-draft.yml",
+        ".forgejo/workflows/advisory-draft.yml",
+        "botmodels/scripts/wheelhouse.py",
+        "botmodels/packaging/windows/install.ps1"
+      ],
+      "profile": "base",
+      "notes": "Whole-file pip-audit semantics from #2675 apply: no grep for ==, no --no-deps/--disable-pip."
+    },
+    {
+      "path": "botmodels/requirements-barcode.txt",
+      "ecosystem": "pip",
+      "kind": "requirements",
+      "purpose": "optional",
+      "product": "botmodels",
+      "owner": "@rodrigorodriguez",
+      "audit_policy": ["pip-audit"],
+      "update_policy": "dependabot",
+      "dependabot_directory": "/botmodels",
+      "review_reference": "https://github.com/generalbots/generalbots/issues/4164",
+      "consumers": [
+        ".github/workflows/security.yml",
+        ".forgejo/workflows/security.yml",
+        ".github/workflows/advisory-draft.yml",
+        ".forgejo/workflows/advisory-draft.yml",
+        "botmodels/scripts/wheelhouse.py",
+        ".github/workflows/release.yml (install.sh selects it only when libzbar is present)"
+      ],
+      "profile": "barcode",
+      "optional_of": "base",
+      "expected_external_dependencies": ["pyzbar"]
+    },
+    {
+      "path": "botmodels/requirements-jupyter.txt",
+      "ecosystem": "pip",
+      "kind": "requirements",
+      "purpose": "optional",
+      "product": "botmodels",
+      "owner": "@rodrigorodriguez",
+      "audit_policy": ["pip-audit"],
+      "update_policy": "dependabot",
+      "dependabot_directory": "/botmodels",
+      "review_reference": "https://github.com/generalbots/generalbots/issues/4164",
+      "consumers": [
+        ".github/workflows/security.yml",
+        ".forgejo/workflows/security.yml",
+        ".github/workflows/advisory-draft.yml",
+        ".forgejo/workflows/advisory-draft.yml",
+        ".github/workflows/release.yml (Linux and Windows optional --with jupyter copy)"
+      ],
+      "profile": "jupyter",
+      "optional_of": "base",
+      "expected_external_dependencies": ["ipykernel", "jupyterlab", "notebook"]
+    },
+    {
+      "path": "botmodels/requirements-test.txt",
+      "ecosystem": "pip",
+      "kind": "requirements",
+      "purpose": "test",
+      "product": "botmodels",
+      "owner": "@rodrigorodriguez",
+      "audit_policy": [],
+      "update_policy": "excluded",
+      "rationale": "Test-only CPU profile for the offline BotModels test environment (#4168); never installed into the shipped pythonbox or wheelhouse and guarded by check-botmodels-tests.",
+      "review_reference": "https://github.com/generalbots/generalbots/issues/4168",
+      "consumers": [
+        "botmodels/scripts/prepare_test_env.sh",
+        "botmodels/tests/offline-profile.json",
+        "scripts/botcheck/src/bin/check-botmodels-tests.rs"
+      ]
+    },
+    {
+      "path": "botui/package.json",
+      "ecosystem": "npm",
+      "kind": "manifest",
+      "purpose": "runtime",
+      "product": "botui",
+      "owner": "@rodrigorodriguez",
+      "audit_policy": ["osv-npm"],
+      "update_policy": "dependabot",
+      "dependabot_directory": "/botui",
+      "review_reference": "https://github.com/generalbots/generalbots/issues/4164",
+      "consumers": [
+        "botui/package-lock.json",
+        ".github/workflows/ci.yml",
+        ".github/workflows/security.yml",
+        ".forgejo/workflows/security.yml",
+        ".github/workflows/advisory-draft.yml",
+        ".forgejo/workflows/advisory-draft.yml"
+      ]
+    },
+    {
+      "path": "botui/package-lock.json",
+      "ecosystem": "npm",
+      "kind": "lockfile",
+      "purpose": "runtime",
+      "product": "botui",
+      "owner": "@rodrigorodriguez",
+      "audit_policy": ["osv-npm"],
+      "update_policy": "dependabot",
+      "dependabot_directory": "/botui",
+      "review_reference": "https://github.com/generalbots/generalbots/issues/4164",
+      "consumers": [
+        ".github/workflows/security.yml",
+        ".forgejo/workflows/security.yml",
+        ".github/workflows/advisory-draft.yml",
+        ".forgejo/workflows/advisory-draft.yml"
+      ]
+    },
+    {
+      "path": "botui/ui/suite/js/vendor/package.json",
+      "ecosystem": "npm",
+      "kind": "manifest",
+      "purpose": "vendored",
+      "product": "botui",
+      "owner": "@rodrigorodriguez",
+      "audit_policy": ["osv-npm"],
+      "update_policy": "dependabot",
+      "dependabot_directory": "/botui/ui/suite/js/vendor",
+      "review_reference": "https://github.com/generalbots/generalbots/issues/4164",
+      "consumers": [
+        "botui/ui/suite/js/vendor/package-lock.json",
+        ".github/workflows/security.yml",
+        ".forgejo/workflows/security.yml",
+        ".github/workflows/advisory-draft.yml",
+        ".forgejo/workflows/advisory-draft.yml"
+      ]
+    },
+    {
+      "path": "botui/ui/suite/js/vendor/package-lock.json",
+      "ecosystem": "npm",
+      "kind": "lockfile",
+      "purpose": "vendored",
+      "product": "botui",
+      "owner": "@rodrigorodriguez",
+      "audit_policy": ["osv-npm"],
+      "update_policy": "dependabot",
+      "dependabot_directory": "/botui/ui/suite/js/vendor",
+      "review_reference": "https://github.com/generalbots/generalbots/issues/4164",
+      "consumers": [
+        ".github/workflows/security.yml",
+        ".forgejo/workflows/security.yml",
+        ".github/workflows/advisory-draft.yml",
+        ".forgejo/workflows/advisory-draft.yml",
+        ".github/workflows/security.yml (vendored JS checksum step)"
+      ],
+      "integrity_manifest": "botui/ui/suite/js/vendor/vendored-js.toml"
+    },
+    {
+      "path": "botbook/site/package.json",
+      "ecosystem": "npm",
+      "kind": "manifest",
+      "purpose": "build",
+      "product": "botbook",
+      "owner": "@rodrigorodriguez",
+      "audit_policy": ["osv-npm"],
+      "update_policy": "dependabot",
+      "dependabot_directory": "/botbook/site",
+      "review_reference": "https://github.com/generalbots/generalbots/issues/4164",
+      "consumers": [
+        ".github/workflows/ci.yml (docs-publish npm ci)",
+        "botbook/site/package-lock.json",
+        ".github/workflows/security.yml",
+        ".forgejo/workflows/security.yml",
+        ".github/workflows/advisory-draft.yml",
+        ".forgejo/workflows/advisory-draft.yml"
+      ]
+    },
+    {
+      "path": "botbook/site/package-lock.json",
+      "ecosystem": "npm",
+      "kind": "lockfile",
+      "purpose": "build",
+      "product": "botbook",
+      "owner": "@rodrigorodriguez",
+      "audit_policy": ["osv-npm"],
+      "update_policy": "dependabot",
+      "dependabot_directory": "/botbook/site",
+      "review_reference": "https://github.com/generalbots/generalbots/issues/4164",
+      "consumers": [
+        ".github/workflows/ci.yml (docs-publish npm ci)",
+        ".github/workflows/security.yml",
+        ".forgejo/workflows/security.yml",
+        ".github/workflows/advisory-draft.yml",
+        ".forgejo/workflows/advisory-draft.yml"
+      ]
+    },
+    {
+      "path": "bottemplates/apps/node-starter/package.json",
+      "ecosystem": "npm",
+      "kind": "manifest",
+      "purpose": "template",
+      "product": "templates",
+      "owner": "@rodrigorodriguez",
+      "audit_policy": [],
+      "update_policy": "excluded",
+      "rationale": "Scaffolding template for generated apps; not installed by the product packaging and counted as a template context, not a deployed service.",
+      "review_reference": "https://github.com/generalbots/generalbots/issues/4164",
+      "consumers": ["bottemplates/apps/node-starter (template only)"],
+      "expected_external_dependencies": ["express"]
+    },
+    {
+      "path": "bottemplates/apps/node-starter/package-lock.json",
+      "ecosystem": "npm",
+      "kind": "lockfile",
+      "purpose": "template",
+      "product": "templates",
+      "owner": "@rodrigorodriguez",
+      "audit_policy": [],
+      "update_policy": "excluded",
+      "rationale": "Lockfile belonging to the Node scaffolding template; reviewed as example context, not a deployed product dependency graph.",
+      "review_reference": "https://github.com/generalbots/generalbots/issues/4164",
+      "consumers": ["bottemplates/apps/node-starter/package.json"]
+    },
+    {
+      "path": "bottemplates/apps/python-starter/requirements.txt",
+      "ecosystem": "pip",
+      "kind": "requirements",
+      "purpose": "template",
+      "product": "templates",
+      "owner": "@rodrigorodriguez",
+      "audit_policy": [],
+      "update_policy": "excluded",
+      "rationale": "Scaffolding template for generated Python apps; not part of the BotModels pythonbox or runtime audit.",
+      "review_reference": "https://github.com/generalbots/generalbots/issues/4164",
+      "consumers": ["bottemplates/apps/python-starter (template only)"],
+      "expected_external_dependencies": ["fastapi", "requests", "uvicorn"]
+    },
+    {
+      "path": "bottemplates/apps/rust-starter/Cargo.toml",
+      "ecosystem": "cargo",
+      "kind": "manifest",
+      "purpose": "template",
+      "product": "templates",
+      "owner": "@rodrigorodriguez",
+      "audit_policy": [],
+      "update_policy": "excluded",
+      "rationale": "Standalone Rust scaffolding template without a tracked lockfile; not a workspace member or deployed service.",
+      "review_reference": "https://github.com/generalbots/generalbots/issues/4164",
+      "consumers": ["bottemplates/apps/rust-starter (template only)"],
+      "expected_external_dependencies": ["anyhow", "tokio"]
+    },
+    {
+      "path": "bottemplates/bots/ai/customer-support-workflow.gbai/package.json",
+      "ecosystem": "npm",
+      "kind": "manifest",
+      "purpose": "template",
+      "product": "templates",
+      "owner": "@rodrigorodriguez",
+      "audit_policy": [],
+      "update_policy": "excluded",
+      "rationale": "Example .gbai workflow metadata, not a Node dependency manifest; counted separately as an approved fixture-only manifest.",
+      "review_reference": "https://github.com/generalbots/generalbots/issues/4164",
+      "consumers": ["bottemplates/bots/ai/customer-support-workflow.gbai (example only)"],
+      "fixture_only": true,
+      "expected_external_dependencies": []
+    },
+    {
+      "path": "bottemplates/bots/ai/marketing-campaign.gbai/package.json",
+      "ecosystem": "npm",
+      "kind": "manifest",
+      "purpose": "template",
+      "product": "templates",
+      "owner": "@rodrigorodriguez",
+      "audit_policy": [],
+      "update_policy": "excluded",
+      "rationale": "Example .gbai workflow metadata, not a Node dependency manifest; counted separately as an approved fixture-only manifest.",
+      "review_reference": "https://github.com/generalbots/generalbots/issues/4164",
+      "consumers": ["bottemplates/bots/ai/marketing-campaign.gbai (example only)"],
+      "fixture_only": true,
+      "expected_external_dependencies": []
+    },
+    {
+      "path": "botskills/integration/mcp-builder/scripts/requirements.txt",
+      "ecosystem": "pip",
+      "kind": "requirements",
+      "purpose": "template",
+      "product": "skills",
+      "owner": "@rodrigorodriguez",
+      "audit_policy": [],
+      "update_policy": "excluded",
+      "rationale": "Example script dependencies shipped inside a skill guide; not installed by BotModels or any release packaging path.",
+      "review_reference": "https://github.com/generalbots/generalbots/issues/4164",
+      "consumers": ["botskills/integration/mcp-builder (skill example only)"],
+      "expected_external_dependencies": ["anthropic", "mcp"]
+    },
+    {
+      "path": "botskills/research/last30days/scripts/lib/vendor/bird-search/package.json",
+      "ecosystem": "npm",
+      "kind": "manifest",
+      "purpose": "vendored",
+      "product": "skills",
+      "owner": "@rodrigorodriguez",
+      "audit_policy": [],
+      "update_policy": "excluded",
+      "rationale": "Vendored Bird CLI subset declaration with no Node dependencies and no lockfile; attribution and source are recorded in the file.",
+      "review_reference": "https://github.com/generalbots/generalbots/issues/4164",
+      "consumers": ["botskills/research/last30days/scripts/lib/vendor/bird-search (vendored source)"],
+      "expected_external_dependencies": []
+    },
+    {
+      "path": "scripts/botcheck/Cargo.toml",
+      "ecosystem": "cargo",
+      "kind": "manifest",
+      "purpose": "build",
+      "product": "botcheck",
+      "owner": "@rodrigorodriguez",
+      "audit_policy": [],
+      "update_policy": "dependabot",
+      "dependabot_directory": "/scripts/botcheck",
+      "rationale": "Offline developer checker workspace independent of the shipped server; built locked in botcheck CI and not part of the runtime product audit graph.",
+      "review_reference": "https://github.com/generalbots/generalbots/issues/4164",
+      "consumers": [
+        "scripts/botcheck/Cargo.lock",
+        ".github/workflows/botcheck.yml",
+        ".forgejo/workflows/botcheck.yml"
+      ]
+    },
+    {
+      "path": "scripts/botcheck/Cargo.lock",
+      "ecosystem": "cargo",
+      "kind": "lockfile",
+      "purpose": "build",
+      "product": "botcheck",
+      "owner": "@rodrigorodriguez",
+      "audit_policy": [],
+      "update_policy": "dependabot",
+      "dependabot_directory": "/scripts/botcheck",
+      "rationale": "Pinned lockfile for the offline checker tools; reviewed by Dependabot and tested locked in botcheck CI, outside the runtime product audit graph.",
+      "review_reference": "https://github.com/generalbots/generalbots/issues/4164",
+      "consumers": [
+        "scripts/botcheck/Cargo.toml",
+        ".github/workflows/botcheck.yml",
+        ".forgejo/workflows/botcheck.yml"
+      ]
+    },
+    {
+      "path": "scripts/botcheck/static-server/Cargo.toml",
+      "ecosystem": "cargo",
+      "kind": "manifest",
+      "purpose": "build",
+      "product": "botcheck-static-server",
+      "owner": "@rodrigorodriguez",
+      "audit_policy": [],
+      "update_policy": "excluded",
+      "rationale": "Loopback-only test static server with no external dependencies; gaining the first external dependency requires review.",
+      "review_reference": "https://github.com/generalbots/generalbots/issues/4164",
+      "consumers": [
+        "scripts/botcheck/static-server/Cargo.lock",
+        "scripts/botcheck/ci.sh"
+      ],
+      "expected_external_dependencies": []
+    },
+    {
+      "path": "scripts/botcheck/static-server/Cargo.lock",
+      "ecosystem": "cargo",
+      "kind": "lockfile",
+      "purpose": "build",
+      "product": "botcheck-static-server",
+      "owner": "@rodrigorodriguez",
+      "audit_policy": [],
+      "update_policy": "excluded",
+      "rationale": "Lockfile currently contains only its own package; no external dependency graph exists to audit until review adds one.",
+      "review_reference": "https://github.com/generalbots/generalbots/issues/4164",
+      "consumers": ["scripts/botcheck/static-server/Cargo.toml"]
+    }
+  ]
+}

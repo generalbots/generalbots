@@ -227,7 +227,7 @@ pub(crate) fn make_marketing_router(app_state: &Arc<AppState>) -> Router<()> {
         }),
         send_email: Arc::new(
             |_: &str, _: &str, _: &str, _: uuid::Uuid, _: Option<&str>| -> Result<String, String> {
-                Ok("stub".to_string())
+                Err(botmarketing::state::EMAIL_TRANSPORT_UNAVAILABLE.to_string())
             },
         ),
         send_whatsapp: Arc::new(
@@ -236,16 +236,21 @@ pub(crate) fn make_marketing_router(app_state: &Arc<AppState>) -> Router<()> {
              _: &str,
              _: Option<&str>,
              _: Option<&str>|
-             -> Result<String, String> { Ok("stub".to_string()) },
-        ),
-        get_config: Arc::new(
-            |_: &uuid::Uuid, _: &str, _: Option<&str>| -> Result<String, String> {
-                Ok("stub".to_string())
+             -> Result<String, String> {
+                Err(botmarketing::state::WHATSAPP_TRANSPORT_UNAVAILABLE.to_string())
             },
         ),
+        get_config: {
+            let manager = botcore::config::ConfigManager::new(app_state.conn.clone());
+            Arc::new(move |bot_id: &uuid::Uuid, key: &str, default: Option<&str>| {
+                manager
+                    .get_config(bot_id, key, default)
+                    .map_err(|error| format!("config read failed: {error}"))
+            })
+        },
         llm_generate: Arc::new(
             |_: &str, _: &serde_json::Value, _: &str, _: &str| -> Result<String, String> {
-                Ok("stub".to_string())
+                Err("marketing LLM provider is not configured".to_string())
             },
         ),
         worker: None,

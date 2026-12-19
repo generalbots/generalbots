@@ -117,11 +117,24 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("minutes");
         }
     }
 
+    function minText(key, fallback, params) {
+        return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
+    }
+
+    function minFailure(error, resp) {
+        var detail = (resp && (resp.error || resp.message))
+            || (error && error.message)
+            || minText("minutes-error-fallback", "failed");
+        return minText("minutes-save-error", "Error: {message}", { message: detail });
+    }
+
     function showMinuteResult(ok, msg) {
         var el = document.getElementById("min-content");
         if (el) {
             var note = document.createElement("div");
             note.className = "min-toast " + (ok ? "min-toast-ok" : "min-toast-err");
+            note.setAttribute("role", "status");
+            note.setAttribute("aria-live", "polite");
             note.textContent = msg;
             el.parentNode.insertBefore(note, el);
             setTimeout(function() { note.remove(); }, 4000);
@@ -152,17 +165,17 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("minutes");
             })
             .then(function(resp) {
                 if (resp && resp.ok) {
-                    showMinuteResult(true, "Salvo com sucesso.");
+                    showMinuteResult(true, minText("minutes-save-success", "Saved successfully."));
                     form.closest(".min-modal").hidden = true;
                     form.reset();
                     refreshAfterSave(endpoint, null);
                 } else {
-                    showMinuteResult(false, "Erro: " + ((resp && resp.error) || "falha"));
+                    showMinuteResult(false, minFailure(null, resp));
                 }
             })
             .catch(function(err) {
                 console.error(err);
-                showMinuteResult(false, "Erro: " + (err && err.message ? err.message : "falha"));
+                showMinuteResult(false, minFailure(err, null));
             });
         return false;
     };
@@ -171,7 +184,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("minutes");
         event.preventDefault();
         var form = event.target;
         var idVal = document.getElementById(idFieldId).value.trim();
-        if (!idVal) { showMinuteResult(false, "Informe o ID."); return false; }
+        if (!idVal) { showMinuteResult(false, minText("minutes-error-id-required", "Enter the ID.")); return false; }
         var data = collectForm(form);
         delete data.meeting_id;
         delete data.document_id;
@@ -195,17 +208,17 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("minutes");
             })
             .then(function(resp) {
                 if (resp && resp.ok) {
-                    showMinuteResult(true, "Salvo com sucesso.");
+                    showMinuteResult(true, minText("minutes-save-success", "Saved successfully."));
                     form.closest(".min-modal").hidden = true;
                     form.reset();
                     refreshAfterSave(endpointPrefix, idVal);
                 } else {
-                    showMinuteResult(false, "Erro: " + ((resp && resp.error) || "falha"));
+                    showMinuteResult(false, minFailure(null, resp));
                 }
             })
             .catch(function(err) {
                 console.error(err);
-                showMinuteResult(false, "Erro: " + (err && err.message ? err.message : "falha"));
+                showMinuteResult(false, minFailure(err, null));
             });
         return false;
     };

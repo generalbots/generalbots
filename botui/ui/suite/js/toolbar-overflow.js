@@ -174,7 +174,7 @@
     if (meta.group.id) entry.setAttribute("data-command-group", meta.group.id);
     if (meta.shortcut) entry.setAttribute("aria-keyshortcuts", meta.shortcut);
     entry.setAttribute("data-source-tag", tagName(meta.el));
-    entry.setAttribute("data-source-id", meta.el.id || attr(meta.el, "data-gb-color-for") || "");
+    entry.setAttribute("data-source-id", TC.sourceIdOf ? TC.sourceIdOf(meta.el) : (meta.el.id || attr(meta.el, "data-gb-color-for") || ""));
     if (meta.checked) entry.setAttribute("aria-checked", "true");
     if (meta.icon) {
       var icon = document.createElement("span");
@@ -317,7 +317,8 @@
       var eligible = sources.some(function (source) {
         return actionableElements(source, options).length > 0;
       });
-      var overflow = eligible && (container.scrollWidth > container.clientWidth + 1 || sources.length > 1);
+      var collapsed = container.querySelector('.tb-overflow-collapsed');
+      var overflow = eligible && (container.scrollWidth > container.clientWidth + 1 || !!collapsed || sources.length > 1);
       btn.classList.toggle("visible", overflow);
       if (!overflow) closeMenu(menu, false);
     }

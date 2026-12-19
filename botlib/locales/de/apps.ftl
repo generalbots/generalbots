@@ -126,6 +126,7 @@ timer-custom-minutes = Minuten
 timer-custom-seconds = Sekunden
 timer-custom-name = Routinenname (optional)
 timer-custom-apply = Countdown verwenden
+timer-custom-invalid-duration = Gib nur ganze Zahlen für Minuten und Sekunden ein (0–59 Sekunden); Dezimalzahlen und Exponenten werden nicht akzeptiert.
 timer-routine-save = Routine speichern
 timer-routines-title = Gespeicherte Fokusroutinen
 timer-routines-empty = Speichere eine benannte Routine zur Offline-Wiederverwendung.
@@ -279,6 +280,34 @@ vibe-mcp-servers = 🔌 MCP-Server
 
 # semantic i18n key (#2542)
 vibe-loading-servers = Server werden geladen...
+
+vibe-mcp-toolbar = MCP
+vibe-mcp-check-all = Alle prüfen
+vibe-mcp-check = Prüfen
+vibe-mcp-select-project = Wählen Sie ein Projekt aus, um MCP-Server zu verwalten.
+vibe-mcp-no-bot-mapping = Diesem Projekt ist kein Bot zugeordnet.
+vibe-mcp-project-map-failed = Der dem Projekt zugeordnete Bot konnte nicht ermittelt werden.
+vibe-mcp-load-failed = MCP-Server nicht verfügbar
+vibe-mcp-toggle-failed = Aktualisierung des MCP-Servers fehlgeschlagen
+vibe-mcp-check-failed = MCP-Prüfung fehlgeschlagen
+vibe-mcp-status-disabled = Deaktiviert
+vibe-mcp-status-connected = Verbunden
+vibe-mcp-status-unavailable = Nicht erreichbar
+vibe-mcp-status-stale = Veraltet
+vibe-mcp-status-unchecked = Nicht geprüft
+vibe-mcp-tools-unknown = Tools unbekannt — nicht geprüft
+vibe-mcp-tools-unavailable = Tools nicht verfügbar
+vibe-mcp-tools-stale = Frühere Erkennung ist veraltet; zur Bestätigung erneut prüfen
+vibe-mcp-tools-zero = 0 Tools
+vibe-mcp-tools-count = {count} Tools
+vibe-mcp-empty = Keine MCP-Server für den ausgewählten Bot konfiguriert.
+vibe-mcp-last-checked = Zuletzt geprüft {time}
+vibe-mcp-response-time = {ms} ms
+vibe-mcp-disabled-no-probe = Der MCP-Server ist deaktiviert; es wurde keine Prüfung gesendet
+vibe-mcp-invalid-response = Der Server hat eine ungültige Antwort zurückgegeben
+vibe-mcp-request-failed = Anfrage fehlgeschlagen
+vibe-mcp-http-error = Anfrage fehlgeschlagen (HTTP {status})
+vibe-mcp-bot = Bot: {bot}
 
 # semantic i18n key (#2542)
 pos-title = Kassensystem
@@ -866,6 +895,7 @@ banking-tab-statements = Kontoauszüge
 
 # semantic i18n key (#2542)
 banking-tab-reports = Berichte
+banking-report-generation-unavailable = Die Berichtserstellung ist in dieser Version nicht verfügbar
 
 # semantic i18n key (#2542)
 banking-transfer-title = Neue PIX-Überweisung
@@ -1175,6 +1205,7 @@ o365-integration-managed = o365-Integration wird von Ihrem Arbeitsbereich verwal
 
 # semantic i18n key (#2542)
 o365-create-meeting = Besprechung erstellen
+o365-calendar-create-unavailable = Das Erstellen von Kalenderereignissen ist derzeit nicht verfügbar.
 
 # semantic i18n key (#2542)
 retail-management-title = Einzelhandelsverwaltung
@@ -1330,6 +1361,17 @@ retail-replenish-past = bereits erhalten
 retail-replenish-undated = ohne Datum
 retail-replenish-invalid = ungültige Menge
 
+# #4443 mobile layout: table regions and stock columns
+retail-table-region-branches = Tabelle der Filialen
+retail-table-region-stock = Tabelle des Bestands
+retail-table-region-promotions = Tabelle der Aktionen
+retail-table-region-suppliers = Tabelle der Lieferanten
+retail-table-region-replenishment = Tabelle der Nachbestellung
+retail-col-on-hand = Bestand
+retail-col-reserved = Reserviert
+retail-col-available = Verfügbar
+retail-col-min = Min.
+
 # semantic i18n key (#2542)
 
 # semantic i18n key (#2542)
@@ -1472,7 +1514,7 @@ goals-link-empty-search = Kein Ziel entspricht dieser Suche.
 goals-link-detach = Ziel entkoppeln
 goals-link-load-failed = Ziele sind derzeit nicht verfügbar.
 goals-link-saved = Ziel verknüpft.
-goals-link-removed = Ziel entkoppelt.
+goals-link-unlinked = Ziel entkoppelt.
 goals-link-attach-failed = Das Ziel konnte nicht verknüpft werden.
 goals-link-detach-failed = Das Ziel konnte nicht entkoppelt werden.
 chat-link-goal = Mit Ziel verknüpfen
@@ -1665,7 +1707,7 @@ timeclock-employees-failed = Mitarbeiter konnten nicht geladen werden. Geben Sie
 timeclock-request-failed = Anfrage konnte nicht gesendet werden: {error}
 
 # #3362 — audit fixes
-plan-status-sync-failed = Synchronisierung fehlgeschlagen — nur auf diesem Gerät gespeichert
+plan-status-sync-failed = Nicht gespeichert — Änderungen bleiben hier erhalten. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.
 o365-connect = Verbinden
 o365-connecting = Verbindung mit o365…
 o365-redirecting = Weiterleitung zu Microsoft zur Autorisierung…
@@ -1690,8 +1732,6 @@ canvas-retry = Erneut versuchen
 
 # --- #3424/#3430/#3432/#3436 launcher cleanup ---
 app-removed-title = App entfernt
-app-removed-concierge = Concierge wurde entfernt. Bitte den Assistenten im Chat, ein Ziel zu planen.
-app-removed-compliance = Compliance wurde entfernt. Auditdaten bleiben für die Serverfunktionen verfügbar, die sie nutzen.
 app-admin-only-title = Nur für Administratoren
 app-admin-only-body = Diese Konsole ist nur für Administratorkonten verfügbar.
 
@@ -1889,6 +1929,10 @@ store-action-request = Zugriff anfordern
 store-action-unavailable = Nicht verfügbar
 store-action-details = Details
 store-installs = {count} Installationen
+store-action-enabling = Wird aktiviert…
+store-action-removing = Wird entfernt…
+store-enable-failed = Der Store konnte diese App nicht aktivieren. Versuche es erneut.
+store-remove-failed = Der Store konnte diese App nicht entfernen. Versuche es erneut.
 store-request-hint = Diese App ist auf Anfrage verfügbar. Bitten Sie einen Administrator, sie für dieses Konto zu aktivieren.
 store-unavailable-hint = Diese App kann in der aktuellen Bereitstellung nicht ausgeführt werden.
 store-detail-category = Kategorie
@@ -2023,7 +2067,6 @@ notes-find-hidden = Zeigen Sie die Pinnwand an, um Treffer zu sehen.
 # ---------------------------------------------------------------------------
 # #3533-#3547 utility app interaction improvements
 # ---------------------------------------------------------------------------
-concierge-planning-prompt = Helfen Sie mir, ein Ziel in konkrete Schritte zu zerlegen.
 
 # #3536 — resume at the exact lesson and trustworthy progress
 learn-app-ai-apply = Vorschlag übernehmen
@@ -2172,3 +2215,12 @@ plan-empty-unreadable-body = Der auf diesem Gerät gespeicherte Plan konnte nich
 plan-empty-retry = Erneut versuchen
 plan-empty-reset = Neuen Plan starten
 plan-empty-reset-confirm = Neuen Plan starten? Der auf diesem Gerät gespeicherte Plan wird ersetzt.
+plan-empty-saved-body = Dieser gespeicherte Plan enthält keine Aufgaben. Fügen Sie eine Aufgabe hinzu oder laden Sie Beispielaufgaben.
+plan-server-unavailable = Der Server ist nicht erreichbar. Ihr Plan bleibt auf diesem Gerät gespeichert.
+plan-server-retry = Verbindung erneut versuchen
+
+learn-app-status-unavailable = Nicht verfügbar
+
+retail-replenish-unlimited = Unbegrenzter Bestand: kein Einkauf vorgeschlagen.
+retail-replenish-supply-unavailable = Die Bestandsversorgung ist nicht verfügbar, daher wird kein Einkauf vorgeschlagen.
+retail-replenish-stock-unavailable = Die Bestandsdaten sind derzeit nicht verfügbar, daher kann keine Nachbestückung geplant werden.

@@ -294,10 +294,12 @@
     overflow-x: auto;
     flex-wrap: nowrap;
   }
-  [data-gb-app="social"] .social-tab span { display: none; }
+  /* Keep tab names visible in compact app windows. The tab row can scroll,
+     but icon-only controls hide the destination from keyboard and touch users. */
+  [data-gb-app="social"] .social-tab span { display: inline; }
   [data-gb-app="social"] .social-actions { width: 100%; }
   [data-gb-app="social"] .btn-new-post { width: 100%; justify-content: center; }
-  [data-gb-app="social"] .btn-new-post span { display: none; }
+  [data-gb-app="social"] .btn-new-post span { display: inline; }
   [data-gb-app="social"] .modal-content {
     margin: var(--id-space-4);
     max-height: calc(100vh - var(--id-space-8));

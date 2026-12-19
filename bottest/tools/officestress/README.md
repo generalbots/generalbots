@@ -58,20 +58,20 @@ SHA-256. Default seed is `2531`.
 
 ```bash
 # Offline self-check (determinism, exact size, policy, feature counts).
-python3 bottest/tools/officestress/officestress.py --self-test
+cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin officestress-tools -- officestress --self-test
 
 # One file with a chosen feature mix, plus its manifest.
-python3 bottest/tools/officestress/officestress.py \
+cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin officestress-tools -- officestress \
   --kind xlsx --size-mb 25 --seed 2531 \
   --features cells,formulas,shared_strings,tables,charts \
   --out /tmp/opencode/officestress --manifest
 
 # Full acceptance matrix: DOCX/XLSX/PPTX at 5/10/25/50/100 MB.
-python3 bottest/tools/officestress/officestress.py --all \
+cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin officestress-tools -- officestress --all \
   --out /tmp/opencode/officestress --manifest
 
 # Reproducibility gate: regenerate every manifest case and compare SHA/size/counts.
-python3 bottest/tools/officestress/officestress.py --verify \
+cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin officestress-tools -- officestress --verify \
   --out /tmp/opencode/officestress
 ```
 
@@ -99,7 +99,7 @@ sizes. Each case carries:
 * OOXML/ODS members are `ZIP_STORED`; deflate is avoided because its bytes are
   zlib-version dependent. A seeded `corpus/filler.bin` member inflates the
   archive to the exact target size.
-* Each `ZipInfo` uses the DOS epoch (1980-01-01), `create_system=0` and fixed
+* Each ZIP entry uses the DOS epoch (1980-01-01), `create_system=0` and fixed
   creator fields, so no host OS, clock, umask or locale leaks into the bytes.
 * All synthetic text comes from a fixed vocabulary via one seeded `Random`;
   the filler uses a separately salted `Random`, so changing features does not
@@ -112,40 +112,40 @@ sizes. Each case carries:
 
 | File | Role |
 |------|------|
-| `officestress.py` | CLI, manifest, `--verify`, `--self-test` |
-| `os_matrix.py` | policy constants, feature matrix, config resolution |
-| `os_builders.py` | content builders + feature-marker verification |
-| `os_zip.py` | deterministic ZIP writer, sizing, SHA-256 |
+| `scripts/botcheck/src/bin/officestress_tools/generator.rs` | CLI, manifest, `--verify`, `--self-test` |
+| `scripts/botcheck/src/bin/officestress_tools/matrix.rs` | policy constants, feature matrix, config resolution |
+| `scripts/botcheck/src/bin/officestress_tools/builders.rs` | content builders + feature-marker verification |
+| `scripts/botcheck/src/bin/officestress_tools/zip.rs` | deterministic ZIP writer, sizing, SHA-256 |
 
-## Measurement harness (`os_measure.py`)
+## Measurement harness (`officestress-tools measure`)
 
 ```bash
-# Offline logic checks (47 checks, no server/binary/network).
-python3 bottest/tools/officestress/os_measure.py --self-test
+# Offline logic checks (no server/binary/network).
+cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin officestress-tools -- measure --self-test
 
 # No runtime: emits an explicit SKIP report (exit 0, never PASS).
-python3 bottest/tools/officestress/os_measure.py --run \
+cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin officestress-tools -- measure --run \
   --report /tmp/opencode/officestress-measure/report.json
 
 # Hardware job: drive a real import/export and measure the server process.
-python3 bottest/tools/officestress/os_measure.py --run --server-pid 1234 \
+cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin officestress-tools -- measure --run --server-pid 1234 \
   --workload-cmd 'curl -s -X POST http://localhost:8080/api/import -F file={file}' \
   --profile laptop-4gb --report /tmp/opencode/officestress-measure/report.json
 
 # Bounded leak soak (20 open/edit/save/close cycles by policy).
-python3 bottest/tools/officestress/os_measure.py --run --soak --cycles 20 \
+cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin officestress-tools -- measure --run --soak --cycles 20 \
   --workload-cmd '<path to your workload script> {file}'
 
 # Re-evaluate a stored report; fails closed (exit 1) on any breach.
-python3 bottest/tools/officestress/os_measure.py --gate \
+cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin officestress-tools -- measure --gate \
   --report /tmp/opencode/officestress-measure/report.json \
   --baseline /tmp/opencode/officestress-measure/baseline.json
 ```
 
 `--workload-cmd` is a shell-free command template with `{file}`, `{id}`,
-`{kind}`, `{size_mb}`, `{mode}` and `{iteration}` fields (parsed with `shlex`,
-never a shell). Peak RSS is read from `/proc/<pid>/status` `VmHWM` when
-`--server-pid` is given, otherwise from `/usr/bin/time -v` or `os.wait4`'s
+`{kind}`, `{size_mb}`, `{mode}` and `{iteration}` fields (shell-like word
+splitting, never a shell). Peak RSS is read from `/proc/<pid>/status` `VmHWM` when
+`--server-pid` is given, otherwise from `/usr/bin/time -v` or `wait4`'s
 `ru_maxrss`. The report records server RSS, browser heap and wire bytes in
 separate fields; browser figures are only merged from a validated
 `--observations` JSON (`{"cases": {"docs-large": {"browser_heap_mb": 1.5,

@@ -86,6 +86,13 @@ pub async fn handle_data_validation(
                     value1: req.value1.clone(),
                     value2: req.value2.clone(),
                     allowed_values: allowed_values.clone(),
+                    list_source: if validation_type == "list" {
+                        Some("literal".to_string())
+                    } else {
+                        None
+                    },
+                    list_expression: None,
+                    allow_blank: false,
                     error_title: None,
                     error_message: req.error_message.clone(),
                     input_title: None,
@@ -153,6 +160,12 @@ pub async fn handle_validate_cell(
 }
 
 fn validate_value(value: &str, rule: &ValidationRule) -> ValidationResult {
+    if value.is_empty() && rule.allow_blank {
+        return ValidationResult {
+            valid: true,
+            error_message: None,
+        };
+    }
     let valid = match rule.validation_type.as_str() {
         "number" => value
             .parse::<f64>()

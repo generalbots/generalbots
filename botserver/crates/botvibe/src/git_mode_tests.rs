@@ -1,6 +1,6 @@
 //! #2861 regression tests for token-free git argv / remote config in `git_mode`.
 
-use super::{git_auth_env, plain_clone_url};
+use botlib::security::git_auth::{git_auth_env, plain_clone_url};
 
 const TOKEN: &str = "alm-token-do-not-leak-0123456789";
 

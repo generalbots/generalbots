@@ -44,17 +44,40 @@
     td.setAttribute("role", "status");
     td.setAttribute("aria-live", "polite");
     td.textContent = label;
-    if (options && options.retry && typeof retryHandler === "function") {
+    var handler = options && options.handler ? options.handler : retryHandler;
+    if (options && options.retry && typeof handler === "function") {
       var button = document.createElement("button");
       button.type = "button";
       button.className = "events-btn";
       button.style.marginLeft = "8px";
-      setButton(button, "refresh", contract.tr("action-retry", "Try again"));
-      button.addEventListener("click", retryHandler);
+      setButton(button, "refresh", options.retryKey
+        ? contract.tr(options.retryKey, options.retryFallback || "Try again")
+        : contract.tr("action-retry", "Try again"));
+      button.addEventListener("click", handler);
       td.appendChild(button);
     }
     row.appendChild(td);
     tbody.appendChild(row);
+  }
+
+  function staleText() {
+    var status = NS.delivery && NS.delivery.refreshErrorStatus;
+    if (status === 401 || status === 403) {
+      return contract.tr("events-list-stale-denied",
+        "The queue list could not be refreshed: administrator access is required. The last confirmed outcome is kept.");
+    }
+    return contract.tr("events-list-stale",
+      "The queue list could not be refreshed. The last confirmed outcome is kept; retry the read without replaying.");
+  }
+
+  function retryRead() {
+    if (!NS.delivery || typeof NS.delivery.refresh !== "function") return;
+    Promise.resolve(NS.delivery.refresh()).then(function () {
+      render();
+      if (NS.stream && typeof NS.stream.render === "function") NS.stream.render();
+    }).catch(function () {
+      render();
+    });
   }
 
   function render() {
@@ -82,9 +105,19 @@
       return;
     }
 
+    var stale = !!(NS.delivery && typeof NS.delivery.isStale === "function" &&
+      NS.delivery.isStale());
+    if (stale) {
+      stateRow(staleText(), {
+        retry: true,
+        handler: retryRead,
+        retryKey: "events-list-retry",
+        retryFallback: "Retry read"
+      });
+    }
     var letters = NS.delivery ? NS.delivery.list() : [];
     if (!letters.length) {
-      stateRow(contract.tr("events-empty", "No dead letters."));
+      if (!stale) stateRow(contract.tr("events-empty", "No dead letters."));
       return;
     }
     letters.forEach(function (letter) {
@@ -114,12 +147,16 @@
     if (!status) return;
     var out;
     if (result.status === "delivered") {
-      out = contract.tr("events-replay-delivered", "Delivered once for {key} (total {count}).",
-        { key: result.key, count: result.count });
+      out = contract.tr("events-replay-delivered", "Delivered once for {key}.",
+        { key: result.key });
     } else if (result.status === "idempotent") {
       out = contract.tr("events-replay-idempotent",
-        "Already delivered for {key} — no second delivery (total {count}).",
-        { key: result.key, count: result.count });
+        "Already delivered for {key} — no second delivery.",
+        { key: result.key });
+    } else if (result.status === "uncertain") {
+      out = contract.tr("events-replay-uncertain",
+        "The replay acknowledgment was lost for {key}. Delivery may have occurred — refresh the queue before trying again.",
+        { key: result.key });
     } else if (result.status === "empty") {
       out = contract.tr("events-replay-empty", "No dead letters to replay.");
     } else if (result.status === "denied") {
@@ -127,24 +164,37 @@
         "Not authorized to replay events. Ask an administrator.");
     } else if (result.status === "unavailable") {
       out = contract.tr("events-replay-unavailable",
-        "The replay service did not answer. Nothing was delivered — try again.");
+        "The replay service is unavailable. Delivery was not confirmed — refresh the queue before trying again.");
     } else {
-      out = contract.tr("events-replay-not-found", "No dead letter for that key.",
+      out = contract.tr("events-replay-not-found", "No dead letter found for {key}",
         { key: result.key });
     }
     status.textContent = out;
   }
 
-  function updateCount(key) {
+  function updateReceipt() {
     var el = document.getElementById("events-delivery-count");
     if (!el) return;
-    el.textContent = contract.tr("events-delivery-count", "Deliveries for this key: {count}",
-      { count: NS.delivery.countFor(key) });
+    var outcome = NS.delivery && NS.delivery.lastOutcome;
+    if (!outcome || (outcome.status !== "delivered" && outcome.status !== "idempotent")) {
+      el.textContent = "";
+      return;
+    }
+    el.textContent = contract.tr("events-delivery-receipt",
+      "Server receipt recorded for {key}", { key: outcome.key });
+  }
+
+  function failureKind(error) {
+    var status = error && error.status;
+    if (status === 404) return "not_found";
+    if (status === 0) return "uncertain";
+    return status === 401 || status === 403 ? "denied" : "unavailable";
   }
 
   function keyToReplay() {
     var letters = NS.delivery ? NS.delivery.list() : [];
     if (letters.length) return letters[0].idempotency_key;
+    if (NS.delivery && NS.delivery.lastKey) return NS.delivery.lastKey;
     return "";
   }
 
@@ -162,11 +212,18 @@
       button.disabled = true;
       Promise.resolve(NS.delivery.replay(key)).then(function (result) {
         message(result);
-        updateCount(key);
+        updateReceipt();
         render();
+        if (NS.stream && typeof NS.stream.render === "function") NS.stream.render();
       }).catch(function (error) {
-        var status = error && error.status;
-        message({ status: status === 401 || status === 403 ? "denied" : "unavailable", key: key });
+        var kind = failureKind(error);
+        if (kind === "denied") {
+          NS.admin.setState("denied", contract.tr("events-state-denied",
+            "Replay requires an administrator account. Nothing can be delivered from here."));
+          return;
+        }
+        button.disabled = false;
+        message({ status: kind, key: key });
         render();
       });
     });
@@ -177,6 +234,8 @@
     bind: bind,
     setState: setState,
     message: message,
+    updateReceipt: updateReceipt,
+    retryRead: retryRead,
     retry: function () { return typeof retryHandler === "function" ? retryHandler() : null; }
   };
 })(window);

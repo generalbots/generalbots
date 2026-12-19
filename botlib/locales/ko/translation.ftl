@@ -131,3 +131,5 @@ translation-next-unreviewed = 다음 미검토
 translation-direction = {source} → {target}
 translation-estimate-done = 대기 중인 유료 작업이 없습니다.
 translation-estimate-usage = 예상 사용량: {count}개 세그먼트에 약 {tokens} 토큰
+translation-review-complete = 검토 완료. 검토하지 않은 세그먼트가 남아 있지 않습니다.
+translation-review-wrap = 검토 끝에 도달했습니다. 첫 번째 미검토 세그먼트로 돌아갑니다.

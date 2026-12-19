@@ -145,6 +145,42 @@ pub struct PivotRequest {
     pub values: Vec<PivotFieldAgg>,
     #[serde(default)]
     pub filter: Option<serde_json::Value>,
+    /// Explicit commit operation: `preview`, `insert`, `update`, `refresh` or
+    /// `delete` (#4216). Omitted keeps the legacy insert behaviour.
+    #[serde(default)]
+    pub mode: String,
+    #[serde(default)]
+    pub action: Option<String>,
+    #[serde(default)]
+    pub pivot_id: String,
+    #[serde(default)]
+    pub name: Option<String>,
+    #[serde(default)]
+    pub preview: bool,
+    #[serde(default)]
+    pub commit: bool,
+    #[serde(default)]
+    pub destination: Option<serde_json::Value>,
+    #[serde(default)]
+    pub target: Option<serde_json::Value>,
+    #[serde(default)]
+    pub start_cell: Option<String>,
+    #[serde(default)]
+    pub overwrite: bool,
+    #[serde(default)]
+    pub preserve_formatting: Option<bool>,
+    #[serde(default)]
+    pub source: Option<serde_json::Value>,
+    #[serde(default)]
+    pub definition: Option<serde_json::Value>,
+    #[serde(default)]
+    pub row_fields: Vec<serde_json::Value>,
+    #[serde(default)]
+    pub col_fields: Vec<serde_json::Value>,
+    #[serde(default)]
+    pub filters: Option<serde_json::Value>,
+    #[serde(default)]
+    pub source_version: Option<serde_json::Value>,
 }
 
 #[derive(Debug, Clone, Serialize)]

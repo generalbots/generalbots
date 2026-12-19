@@ -7,9 +7,13 @@
 
   function elById(id) {
     if (!id) return null;
-    const inCanvas = document.querySelector('#slide-canvas [data-id="' + id + '"]');
+    if (window.SlideCanvas && typeof window.SlideCanvas.elementById === "function") {
+      return window.SlideCanvas.elementById(id);
+    }
+    const escaped = String(id).replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+    const inCanvas = document.querySelector('#slide-canvas [data-id="' + escaped + '"]');
     if (inCanvas) return inCanvas;
-    return document.querySelector('#slides-content [data-id="' + id + '"]');
+    return document.querySelector('#slides-content [data-id="' + escaped + '"]');
   }
 
   function removeCursor(userId) {

@@ -57,12 +57,13 @@ const APPS_REGISTRY = [
   // manager is an administrator console, not an everyday launcher tile.
   { id: "plugins", title: "Plugins", category: "dev", color: "#8b5cf6", hxGet: "/suite/plugins/plugins.html", admin: true, icon: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>' },
   { id: "hr", title: "HR", category: "business", color: "#ec4899", hxGet: "/suite/hr/hr.html", icon: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>' },
-  { id: "banking", title: "Banking", category: "business", color: "#22c55e", hxGet: "/suite/banking/banking.html", icon: '<line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>' },
+  // #4385 — legacy record deep links still reach the reconciliation view;
+  // general Banking entry points resolve to Integrations -> Banking instead.
+  { id: "banking", title: "Banking", category: "business", color: "#22c55e", internal: true, hxGet: "/suite/banking/banking.html", icon: '<line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>' },
   { id: "pos", title: "POS", category: "business", color: "#f59e0b", hxGet: "/suite/pos/pos.html", icon: '<circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>' },
   { id: "retail", title: "Retail", category: "business", color: "#ec4899", hxGet: "/suite/retail/retail.html", icon: '<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>' },
   { id: "handoff", title: "Handoff", category: "business", color: "#06b6d4", hxGet: "/suite/handoff/handoff.html", icon: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>' },
   { id: "kyc", title: "KYC", category: "business", color: "#64748b", hxGet: "/suite/kyc/kyc.html", icon: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M7 20l1-4h8l1 4"/>' },
-  // #3424 — one Clock app and widget; `clock-widget` is only an alias.
   { id: "clock", title: "Clock", category: "office", color: "#06b6d4", hxGet: "/suite/clock/clock.html", icon: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>' },
   { id: "timeclock", title: "Time Clock", category: "office", color: "#f59e0b", hxGet: "/suite/timeclock/timeclock.html", icon: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>' },
   { id: "o365", title: "o365", category: "office", color: "#3b82f6", hxGet: "/suite/o365/o365.html", icon: '<rect x="2" y="2" width="9" height="9"/><rect x="13" y="2" width="9" height="9"/><rect x="2" y="13" width="9" height="9"/><rect x="13" y="13" width="9" height="9"/>' },
@@ -85,43 +86,6 @@ const APPS_REGISTRY = [
   { id: "workspace", title: "Workspaces", category: "system", color: "#64748b", hxGet: "/suite/workspace/workspace.html", icon: '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>' },
   { id: "monitoring", title: "Monitoring", category: "system", color: "#ef4444", hxGet: "/suite/monitoring/monitoring.html", icon: '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>' },
 ];
-// Registry ids removed from the product keep working as aliases (#3377,
-// #3378, #3424, #3430, #3432). `APP_ALIASES` maps an old id to the surface
-// that replaced it; `REMOVED_APPS` lists ids with no replacement, so a deep
-// link explains the removal instead of opening a broken window.
-var APP_ALIASES = {
-  clockapp: "clock",
-  "clock-widget": "clock",
-  // #3327 — the pre-#3329 CRM id (stored launcher ids and `app://crm` links).
-  crm: "xrm",
-  sales: "xrm",
-  admin: "settings",
-  // #3376 — Message Templates live in Campaigns now. Both legacy spellings
-  // resolve to that tab, including the `/templates-app` route from old links.
-  templates: "campaigns",
-  "templates-app": "campaigns",
-};
-var APP_ALIAS_PARAMS = {
-  crm: { view: "pipeline" },
-  sales: { view: "quotes" },
-  admin: { view: "admin" },
-  templates: { tab: "templates" },
-  "templates-app": { tab: "templates" },
-};
-// Old launcher/id → the surface that now owns it (pin migration).
-var PIN_ALIASES = {
-  "clock-widget": "clock",
-  crm: "xrm",
-  minutes: "meet",
-  templates: "campaigns",
-};
-var REMOVED_APPS = {
-  // #3555/#3542 — a removed app offers its authorized destination next to the
-  // dismissible explanation. Concierge's destination is the reviewed goal
-  // handoff in Chat, never the retired planner endpoint.
-  concierge: { key: "app-removed-concierge", fallback: "Concierge was removed. Ask the assistant in Chat to plan a goal.", destination: { app: "chat", params: {}, titleKey: "app-chat-name", handoff: "goal", actionKey: "chat-plan-goal-open" } },
-  compliance: { key: "app-removed-compliance", fallback: "Compliance was removed. Audit data is still available to the server features that use it.", destination: { app: "settings", params: { view: "admin" }, titleKey: "app-settings-name" } },
-};
 
 var PREVIEW_KEY = "gb-preview-mode";
 var PREVIEW_ALL_KEY = "gb-preview-all";
@@ -163,7 +127,7 @@ if (WM.previewAll) {
   try { localStorage.setItem(PREVIEW_KEY, "1"); } catch (e) {   }
 }
 var embeddedApps = APPS_REGISTRY.slice();
-var AUTH_GATED_IDS = ["drive", "terminal", "editor", "browser", "integrations", "admin", "migration"];
+var AUTH_GATED_IDS = ["drive", "terminal", "editor", "browser", "integrations", "migration"];
 var anonymousGate = true;
 var catalogApps = null;
 var catalogLoaded = false;
@@ -197,7 +161,7 @@ function isPreviewId(id) {
       if (catalogApps[i].launcher_visibility === "always") return false;
       if (catalogApps[i].launcher_visibility === "preview") return true;
       // #3377/#3378/#3436 — internal and admin entries are never Preview-mode
-      // discoveries, whatever the compatibility list says.
+      // discoveries.
       if (catalogApps[i].launcher_visibility === "internal" ||
           catalogApps[i].launcher_visibility === "admin") return false;
       if (catalogApps[i].preview) return true;
@@ -246,7 +210,6 @@ function canSeeAdminApps() {
 function appAccessReason(id) {
   if (window.GBAppPermissions && typeof window.GBAppPermissions.reasonForRegistry === "function") {
     var viaPolicy = window.GBAppPermissions.reasonForRegistry(id, {
-      aliases: APP_ALIASES,
       embedded: embeddedApps,
       catalog: catalogApps,
       session: window.__GB_SESSION__,
@@ -255,7 +218,7 @@ function appAccessReason(id) {
     });
     if (viaPolicy !== null) return viaPolicy;
   }
-  var canonical = APP_ALIASES[id] || id;
+  var canonical = id;
   if (isAdminAppId(canonical) && !canSeeAdminApps()) return "admin";
   var localOwner = window.productConfig && window.productConfig.no_security === true;
   var signedIn = window.GBSession && typeof window.GBSession.isAuthenticated === "function"
@@ -274,7 +237,6 @@ function revalidateAppAccess() {
     lastSessionRole = window.GBAppPermissions.revalidateRegistryAccess(wm, {
       priorRole: lastSessionRole,
       role: role,
-      aliases: APP_ALIASES,
       embedded: embeddedApps,
       catalog: catalogApps,
       session: window.__GB_SESSION__,
@@ -464,7 +426,6 @@ const CATEGORY_LABELS = {
       drive: { width: 360, height: 360 },
       sheet: { width: 420, height: 360 },
       settings: { width: 480, height: 420 },
-      admin: { width: 480, height: 420 },
     },
   };
   WM.APPS_REGISTRY = APPS_REGISTRY;
@@ -477,10 +438,6 @@ const CATEGORY_LABELS = {
   WM.appAccessReason = appAccessReason;
   WM.revalidateAppAccess = revalidateAppAccess;
   // #3377/#3378/#3424/#3430/#3432/#3436 — shared launcher contracts.
-  WM.APP_ALIASES = APP_ALIASES;
-  WM.APP_ALIAS_PARAMS = APP_ALIAS_PARAMS;
-  WM.PIN_ALIASES = PIN_ALIASES;
-  WM.REMOVED_APPS = REMOVED_APPS;
   WM.canSeeAdminApps = canSeeAdminApps;
   WM.isInternalAppId = isInternalAppId;
   WM.isAdminAppId = isAdminAppId;

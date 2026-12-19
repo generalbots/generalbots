@@ -1,0 +1,74 @@
+/* #4225 — Ownership check report. Uses only --id-* identity tokens from
+ * DESIGN-SYSTEM.md; responsive at 360px and desktop, light/dark via tokens. */
+.scope-report {
+  padding: var(--id-space-4);
+  background: var(--id-surface-solid);
+  border: var(--id-stroke) solid var(--id-line);
+  border-radius: var(--id-radius-panel);
+  margin-block-end: var(--id-space-6);
+  color: var(--id-text);
+}
+.scope-report h2 {
+  margin: 0 0 var(--id-space-3);
+  font: inherit;
+  font-size: var(--id-text-3xl);
+  color: var(--id-text);
+}
+.scope-report button {
+  min-block-size: 44px;
+  min-inline-size: 44px;
+  padding: var(--id-space-2) var(--id-space-4);
+  font: inherit;
+  color: var(--id-text);
+  background: var(--id-surface-solid);
+  border: var(--id-stroke) solid var(--id-line);
+  border-radius: var(--id-radius-control);
+  cursor: pointer;
+  margin-block-end: var(--id-space-3);
+}
+.scope-report button:hover {
+  background: var(--id-hover-bg);
+}
+.scope-report button:focus-visible,
+.scope-report button:focus {
+  box-shadow: var(--id-focus);
+  outline: none;
+}
+#scope-counts {
+  display: grid;
+  gap: var(--id-space-3);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+}
+.scope-count {
+  display: grid;
+  gap: var(--id-space-1, 4px);
+  padding: var(--id-space-3);
+  background: var(--id-surface-solid);
+  border: var(--id-stroke) solid var(--id-line);
+  border-radius: var(--id-radius-card);
+  min-inline-size: 0;
+}
+.scope-count-label,
+.scope-count-updated {
+  color: var(--id-text-muted);
+  font-size: var(--id-text-sm, .875rem);
+  overflow-wrap: anywhere;
+}
+.scope-count-value {
+  color: var(--id-text);
+  font-size: var(--id-text-xl, 1.25rem);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.scope-count-updated {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+@media (max-width: 22.5rem) {
+  .scope-report { padding: var(--id-space-3); }
+  .scope-report button { inline-size: 100%; }
+  #scope-counts { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scope-report * { transition: none; animation: none; }
+}

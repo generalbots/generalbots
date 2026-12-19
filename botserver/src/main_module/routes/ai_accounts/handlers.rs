@@ -22,7 +22,18 @@ pub async fn list(
     State(state): State<Arc<AppState>>,
     Extension(user): Extension<AuthenticatedUser>,
 ) -> Json<Value> {
-    let accounts = ai_accounts::list_accounts(&state.conn, user.user_id);
+    let mut accounts = ai_accounts::list_accounts(&state.conn, user.user_id);
+    if !crate::llm::free_relay::is_connected(user.user_id) {
+        if let Some(code) = super::free::active_pairing_code(user.user_id) {
+            for account in accounts.iter_mut() {
+                if account.get("provider").and_then(Value::as_str) == Some(ai_accounts::FREE) {
+                    if let Some(fields) = account.as_object_mut() {
+                        fields.insert("pairing_code".into(), json!(code));
+                    }
+                }
+            }
+        }
+    }
     Json(json!({
         "accounts": accounts,
         "providers": [
@@ -33,7 +44,9 @@ pub async fn list(
             { "id": "codex-cli", "label": "Codex", "kind": "subscription",
               "description": "Connect your Codex/CLI subscription (flow in progress)." },
             { "id": "antigravity", "label": "Antigravity", "kind": "subscription",
-              "description": "Connect your Antigravity account (flow in progress)." }
+              "description": "Connect your Antigravity account (flow in progress)." },
+            { "id": "free", "label": "Free AI", "kind": "subscription",
+              "description": "Use free AI providers through the General Bots browser extension; credentials stay in your browser." }
         ]
     }))
 }
@@ -53,6 +66,7 @@ pub async fn connect(
         ai_accounts::CHATGPT_PLAN => connect_chatgpt(&state, user.user_id).await,
         ai_accounts::CODEX_CLI => connect_codex(locale, &state, user.user_id).await,
         ai_accounts::ANTIGRAVITY => connect_antigravity(locale, &state, user.user_id).await,
+        ai_accounts::FREE => connect_free(&state, user.user_id),
         _ => Err(err(
             locale,
             StatusCode::BAD_REQUEST,
@@ -65,6 +79,40 @@ async fn connect_chatgpt(state: &Arc<AppState>, user_id: Uuid) -> Result<Json<Va
     ai_accounts_chatgpt::start_connect(&state.conn, user_id)
         .await
         .map_err(|(code, message)| err_upstream(code, &message))
+}
+
+fn connect_free(state: &Arc<AppState>, user_id: Uuid) -> Result<Json<Value>, ApiError> {
+    if crate::llm::free_relay::is_connected(user_id) {
+        let info = crate::llm::free_relay::info(user_id).unwrap_or_default();
+        if let Err(error) = ai_accounts::mark_linked(
+            &state.conn,
+            user_id,
+            ai_accounts::FREE,
+            info.email.as_deref(),
+            info.plan.as_deref().or(Some("free")),
+            None,
+            None,
+        ) {
+            log::warn!("free connect: mark_linked failed: {error}");
+        }
+        Ok(Json(json!({
+            "provider": ai_accounts::FREE,
+            "state": "linked",
+            "status": "linked",
+            "plan": info.plan,
+            "account_email": info.email,
+            "message": "The free AI router is connected through the General Bots browser extension."
+        })))
+    } else {
+        let code = super::free::create_pairing_code(user_id);
+        Ok(Json(json!({
+            "provider": ai_accounts::FREE,
+            "state": "waiting",
+            "status": "connecting",
+            "pairing_code": code,
+            "message": "Enter this pairing code in the General Bots browser extension → Free AI Router."
+        })))
+    }
 }
 
 /// POST /api/ai-accounts/:provider/reconnect
@@ -269,6 +317,48 @@ pub async fn status(
                 .find(|a| a.get("provider").and_then(Value::as_str) == Some(provider))
                 .unwrap_or_else(|| json!({"provider": provider, "status": "unlinked"})),
         }
+    } else if provider == ai_accounts::FREE {
+        let connected = crate::llm::free_relay::is_connected(user.user_id);
+        let info = crate::llm::free_relay::info(user.user_id).unwrap_or_default();
+        if connected {
+            if let Err(error) = ai_accounts::mark_linked(
+                &state.conn,
+                user.user_id,
+                ai_accounts::FREE,
+                info.email.as_deref(),
+                info.plan.as_deref().or(Some("free")),
+                None,
+                None,
+            ) {
+                log::warn!("free status: mark_linked failed: {error}");
+            }
+        }
+        let mut account = ai_accounts::list_accounts(&state.conn, user.user_id)
+            .into_iter()
+            .find(|a| a.get("provider").and_then(Value::as_str) == Some(ai_accounts::FREE))
+            .unwrap_or_else(|| json!({"provider": ai_accounts::FREE, "status": "unlinked"}));
+        if let Some(fields) = account.as_object_mut() {
+            fields.insert("online".into(), json!(connected));
+            if !connected {
+                if let Some(code) = super::free::active_pairing_code(user.user_id) {
+                    fields.insert("pairing_code".into(), json!(code));
+                }
+            }
+            if connected {
+                if let Some(email) = info.email {
+                    fields.insert("account_email".into(), json!(email));
+                }
+                if let Some(plan) = info.plan {
+                    fields.insert("plan".into(), json!(plan));
+                }
+            }
+        }
+        return Ok(Json(json!({
+            "account": account,
+            "online": connected,
+            "checked_at": chrono::Utc::now().to_rfc3339(),
+            "note": "Free AI providers run in the General Bots browser extension; enable one there to link this account."
+        })));
     } else {
         ai_accounts::list_accounts(&state.conn, user.user_id)
             .into_iter()
@@ -344,6 +434,23 @@ pub async fn disconnect(
                     }
                 }
             }
+            ai_accounts::update_status(
+                &state.conn,
+                user.user_id,
+                provider,
+                "unlinked",
+                None,
+                None,
+                None,
+            )
+            .map_err(|error| err_db(locale, StatusCode::INTERNAL_SERVER_ERROR, error))?;
+        }
+        ai_accounts::FREE => {
+            let _ = crate::llm::free_relay::send_control(
+                user.user_id,
+                json!({ "type": "unlink", "provider": ai_accounts::FREE }),
+            );
+            super::free::clear_pairing_for_user(user.user_id);
             ai_accounts::update_status(
                 &state.conn,
                 user.user_id,

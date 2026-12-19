@@ -32,9 +32,10 @@ fn activity_matches(a: &XrmActivity, entity: &str, id: Uuid) -> bool {
     }
 }
 
-fn field(label: &str, value: &str) -> String {
+fn field(key: &str, label: &str, value: &str) -> String {
     format!(
-        r#"<div class="detail-field"><label>{label}</label><span>{value}</span></div>"#,
+        r#"<div class="detail-field"><label data-i18n="{key}">{label}</label><span>{value}</span></div>"#,
+        key = html_escape(key),
         label = html_escape(label),
         value = value
     )
@@ -92,11 +93,11 @@ fn shell(
     };
     Html(format!(
         r#"<div class="record-detail" data-entity="{entity}" data-id="{id}">
-<div class="record-detail-head"><strong>{title}</strong><span class="text-muted">{subtitle}</span>{email_action}<button class="record-detail-close" title="Close">×</button></div>
+<div class="record-detail-head"><strong>{title}</strong><span class="text-muted">{subtitle}</span>{email_action}<button type="button" class="record-detail-close" title="Close" data-i18n-title="action-close" aria-label="Close" data-i18n-aria-label="action-close">×</button></div>
 <div class="record-detail-body">
 <div class="record-detail-fields">{fields}</div>
 {related}
-<div class="record-timeline"><h4 class="lead-detail-subtitle">Activity timeline</h4><form class="activity-form" data-entity="{entity}" data-id="{id}"><select name="activity_type" class="xrm-form-select"><option value="note">Note</option><option value="call">Call</option><option value="email">Email</option><option value="meeting">Meeting</option><option value="task">Task</option></select><input type="text" name="subject" class="xrm-form-input" placeholder="What happened?" required><button type="submit" class="btn-primary">Log</button></form>{timeline}</div>
+<div class="record-timeline"><h4 class="lead-detail-subtitle" data-i18n="xrm-activity-timeline">Activity timeline</h4><form class="activity-form" data-entity="{entity}" data-id="{id}"><select name="activity_type" class="xrm-form-select" aria-label="Activity type" data-i18n-aria-label="xrm-activity-type"><option value="note" data-i18n="contacts-activity-note">Note</option><option value="call" data-i18n="contacts-activity-call">Call</option><option value="email" data-i18n="contacts-activity-email">Email</option><option value="meeting" data-i18n="contacts-activity-meeting">Meeting</option><option value="task" data-i18n="contacts-activity-task">Task</option></select><input type="text" name="subject" class="xrm-form-input" placeholder="What happened?" data-i18n-placeholder="xrm-activity-placeholder" aria-label="What happened?" data-i18n-aria-label="xrm-activity-placeholder" required><button type="submit" class="btn-primary" data-i18n="xrm-activity-log">Log</button><p class="xrm-activity-status" role="status" aria-live="polite" aria-atomic="true" hidden></p></form>{timeline}</div>
 </div>
 </div>"#,
         entity = entity,
@@ -112,7 +113,7 @@ fn shell(
 
 fn timeline_html(rows: Vec<XrmActivity>) -> String {
     if rows.is_empty() {
-        return r#"<div class="lead-detail-empty-timeline">No activities recorded yet</div>"#
+        return r#"<div class="lead-detail-empty-timeline" data-i18n="xrm-activity-empty">No activities recorded yet</div>"#
             .to_string();
     }
     let mut html = String::from(r#"<ul class="lead-timeline-list">"#);
@@ -140,9 +141,29 @@ fn timeline_html(rows: Vec<XrmActivity>) -> String {
         } else {
             String::new()
         };
+        let kind_key = match a.activity_type.as_str() {
+            "note" => "contacts-activity-note",
+            "call" => "contacts-activity-call",
+            "email" => "contacts-activity-email",
+            "meeting" => "contacts-activity-meeting",
+            "task" => "contacts-activity-task",
+            _ => "",
+        };
+        let kind_label = if kind_key.is_empty() {
+            format!(
+                r#"<span class="lead-timeline-type">{}</span>"#,
+                html_escape(&a.activity_type)
+            )
+        } else {
+            format!(
+                r#"<span class="lead-timeline-type" data-i18n="{kind_key}">{kind}</span>"#,
+                kind_key = kind_key,
+                kind = html_escape(&a.activity_type),
+            )
+        };
         html.push_str(&format!(
-            r#"<li class="lead-timeline-item"><span class="lead-timeline-type">{kind}</span><span class="lead-timeline-subject">{subject}</span>{detail}<span class="lead-timeline-date">{when}</span></li>"#,
-            kind = html_escape(&a.activity_type),
+            r#"<li class="lead-timeline-item">{kind_label}<span class="lead-timeline-subject">{subject}</span>{detail}<span class="lead-timeline-date">{when}</span></li>"#,
+            kind_label = kind_label,
             subject = html_escape(a.subject.as_deref().unwrap_or("")),
             detail = detail,
             when = html_escape(&when),
@@ -194,39 +215,52 @@ fn contact_detail(conn: &mut diesel::PgConnection, branch_id: Uuid, id: Uuid) ->
 
     let mut fields = String::new();
     fields.push_str(&field(
+        "contacts-field-email",
         "Email",
         &html_escape(contact.email.as_deref().unwrap_or("-")),
     ));
     fields.push_str(&field(
+        "contacts-field-phone",
         "Phone",
         &html_escape(contact.phone.as_deref().unwrap_or("-")),
     ));
     fields.push_str(&field(
+        "contacts-field-mobile",
         "Mobile",
         &html_escape(contact.mobile.as_deref().unwrap_or("-")),
     ));
     fields.push_str(&field(
+        "contacts-field-company",
         "Company",
         &html_escape(contact.company.as_deref().unwrap_or("-")),
     ));
     fields.push_str(&field(
+        "contacts-field-job-title",
         "Job title",
         &html_escape(contact.job_title.as_deref().unwrap_or("-")),
     ));
     fields.push_str(&field(
+        "contacts-field-city",
         "City",
         &html_escape(contact.city.as_deref().unwrap_or("-")),
     ));
     fields.push_str(&field(
+        "contacts-field-country",
         "Country",
         &html_escape(contact.country.as_deref().unwrap_or("-")),
     ));
-    fields.push_str(&field("Status", &html_escape(&contact.status)));
     fields.push_str(&field(
+        "contacts-field-status",
+        "Status",
+        &html_escape(&contact.status),
+    ));
+    fields.push_str(&field(
+        "contacts-field-source",
         "Source",
         &html_escape(contact.source.as_deref().unwrap_or("-")),
     ));
     fields.push_str(&field(
+        "contacts-field-notes",
         "Notes",
         &html_escape(contact.notes.as_deref().unwrap_or("-")),
     ));
@@ -237,10 +271,13 @@ fn contact_detail(conn: &mut diesel::PgConnection, branch_id: Uuid, id: Uuid) ->
         contact.category_slug.as_deref(),
     ));
 
-    let mut related =
-        String::from(r#"<div class="record-related"><h4 class="lead-detail-subtitle">Deals</h4>"#);
+    let mut related = String::from(
+        r#"<div class="record-related"><h4 class="lead-detail-subtitle" data-i18n="xrm-deals">Deals</h4>"#,
+    );
     if deals.is_empty() {
-        related.push_str(r#"<div class="lead-detail-empty-timeline">No deals linked yet</div>"#);
+        related.push_str(
+            r#"<div class="lead-detail-empty-timeline" data-i18n="xrm-no-deals-linked">No deals linked yet</div>"#,
+        );
     } else {
         related.push_str(r#"<ul class="lead-timeline-list">"#);
         for d in deals {
@@ -302,22 +339,27 @@ fn account_detail(conn: &mut diesel::PgConnection, branch_id: Uuid, id: Uuid) ->
 
     let mut fields = String::new();
     fields.push_str(&field(
+        "xrm-col-industry",
         "Industry",
         &html_escape(account.industry.as_deref().unwrap_or("-")),
     ));
     fields.push_str(&field(
+        "contacts-field-website",
         "Website",
         &html_escape(account.website.as_deref().unwrap_or("-")),
     ));
     fields.push_str(&field(
+        "contacts-field-phone",
         "Phone",
         &html_escape(account.phone.as_deref().unwrap_or("-")),
     ));
     fields.push_str(&field(
+        "contacts-field-email",
         "Email",
         &html_escape(account.email.as_deref().unwrap_or("-")),
     ));
     fields.push_str(&field(
+        "xrm-account-employees",
         "Employees",
         &account
             .employees_count
@@ -325,6 +367,7 @@ fn account_detail(conn: &mut diesel::PgConnection, branch_id: Uuid, id: Uuid) ->
             .unwrap_or_else(|| "-".to_string()),
     ));
     fields.push_str(&field(
+        "xrm-field-revenue",
         "Revenue",
         &account
             .annual_revenue
@@ -332,14 +375,17 @@ fn account_detail(conn: &mut diesel::PgConnection, branch_id: Uuid, id: Uuid) ->
             .unwrap_or_else(|| "-".to_string()),
     ));
     fields.push_str(&field(
+        "contacts-field-city",
         "City",
         &html_escape(account.city.as_deref().unwrap_or("-")),
     ));
     fields.push_str(&field(
+        "contacts-field-country",
         "Country",
         &html_escape(account.country.as_deref().unwrap_or("-")),
     ));
     fields.push_str(&field(
+        "xrm-field-description",
         "Description",
         &html_escape(account.description.as_deref().unwrap_or("-")),
     ));
@@ -351,7 +397,7 @@ fn account_detail(conn: &mut diesel::PgConnection, branch_id: Uuid, id: Uuid) ->
     ));
 
     let mut related = String::from(
-        r#"<div class="record-related"><h4 class="lead-detail-subtitle">Deals &amp; contacts</h4><ul class="lead-timeline-list">"#,
+        r#"<div class="record-related"><h4 class="lead-detail-subtitle" data-i18n="xrm-deals-and-contacts">Deals &amp; contacts</h4><ul class="lead-timeline-list">"#,
     );
     for d in &deals {
         let label = d.title.as_deref().or(d.name.as_deref()).unwrap_or("");
@@ -375,7 +421,7 @@ fn account_detail(conn: &mut diesel::PgConnection, branch_id: Uuid, id: Uuid) ->
     }
     if deals.is_empty() && contacts.is_empty() {
         related = String::from(
-            r#"<div class="record-related"><div class="lead-detail-empty-timeline">Nothing linked to this account yet</div></div>"#,
+            r#"<div class="record-related"><h4 class="lead-detail-subtitle" data-i18n="xrm-deals-and-contacts">Deals &amp; contacts</h4><div class="lead-detail-empty-timeline" data-i18n="xrm-nothing-linked-account">Nothing linked to this account yet</div></div>"#,
         );
     } else {
         related.push_str("</ul></div>");
@@ -424,6 +470,7 @@ fn deal_detail(
     let label = crate::value_or_default(deal.title.clone().or(deal.name.clone()));
     let mut fields = String::new();
     fields.push_str(&field(
+        "xrm-value",
         "Value",
         &deal
             .value
@@ -431,10 +478,12 @@ fn deal_detail(
             .unwrap_or_else(|| "-".to_string()),
     ));
     fields.push_str(&field(
+        "xrm-stage",
         "Stage",
         &html_escape(deal.stage.as_deref().unwrap_or("-")),
     ));
     fields.push_str(&field(
+        "xrm-probability",
         "Probability",
         &deal
             .probability
@@ -442,18 +491,22 @@ fn deal_detail(
             .unwrap_or_else(|| "-".to_string()),
     ));
     fields.push_str(&field(
+        "xrm-contact",
         "Contact",
         &super::lists::contact_name(contact.as_ref()),
     ));
     fields.push_str(&field(
+        "xrm-account",
         "Account",
         &super::lists::account_name(account.as_ref()),
     ));
     fields.push_str(&field(
+        "xrm-source",
         "Source",
         &html_escape(deal.source.as_deref().unwrap_or("-")),
     ));
     fields.push_str(&field(
+        "xrm-col-close-date",
         "Expected close",
         &deal
             .expected_close_date
@@ -461,6 +514,7 @@ fn deal_detail(
             .unwrap_or_else(|| "-".to_string()),
     ));
     fields.push_str(&field(
+        "contacts-field-created-at",
         "Created",
         &html_escape(
             &deal
@@ -470,10 +524,12 @@ fn deal_detail(
         ),
     ));
     fields.push_str(&field(
+        "xrm-notes",
         "Notes",
         &html_escape(deal.notes.as_deref().unwrap_or("-")),
     ));
     fields.push_str(&field(
+        "xrm-lost-reason",
         "Lost reason",
         &html_escape(deal.lost_reason.as_deref().unwrap_or("-")),
     ));
@@ -484,7 +540,7 @@ fn deal_detail(
         deal.category_slug.as_deref(),
     ));
 
-    let lost_input = r#"<div class="lost-reason-row"><input type="text" class="xrm-form-input" id="record-lost-reason" placeholder="Lost reason (used when the stage is lost)"><button class="btn-secondary" data-action="save-lost-reason" data-entity="{entity}" data-id="{id}">Save reason</button></div>"#;
+    let lost_input = r#"<div class="lost-reason-row"><input type="text" class="xrm-form-input" id="record-lost-reason" placeholder="Lost reason (used when the stage is lost)" data-i18n-placeholder="xrm-lost-reason-placeholder"><button class="btn-secondary" data-action="save-lost-reason" data-entity="{entity}" data-id="{id}" data-i18n="xrm-save-reason">Save reason</button></div>"#;
 
     let email = contact
         .as_ref()

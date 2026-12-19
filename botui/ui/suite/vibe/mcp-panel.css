@@ -66,8 +66,66 @@
     border-radius: 50%;
 }
 
-.status-active { background-color: var(--id-accent); box-shadow: 0 0 6px var(--id-accent); }
-.status-inactive { background-color: var(--text-muted); }
+.status-active,
+.status-connected { background-color: var(--id-accent); box-shadow: 0 0 6px var(--id-accent); }
+.status-inactive,
+.status-unchecked { background-color: var(--text-muted); }
+.status-unavailable { background-color: var(--id-danger-icon, var(--id-warn)); }
+.status-stale { background-color: var(--id-warn); }
+
+.mcp-panel-bot {
+    min-height: 18px;
+    font-size: var(--text-2xs);
+    color: var(--text-muted);
+    overflow-wrap: anywhere;
+}
+.mcp-panel-bot:empty { display: none; }
+.mcp-panel-status {
+    min-height: 18px;
+    font-size: var(--text-2xs);
+    color: var(--text-muted);
+}
+.mcp-panel-status.is-error { color: var(--id-danger-text, var(--id-warn-text)); }
+.mcp-btn {
+    min-height: 32px;
+    padding: 0 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--id-radius-sm);
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: var(--text-2xs);
+    cursor: pointer;
+}
+.mcp-server-actions { display: flex; justify-content: flex-end; margin-top: 8px; gap: 8px; }
+.mcp-check-btn,
+.mcp-retry-btn {
+    min-height: 32px;
+    padding: 0 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--id-radius-sm);
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: var(--text-2xs);
+    cursor: pointer;
+}
+.mcp-check-btn[disabled] { opacity: 0.5; cursor: not-allowed; }
+.mcp-health-label { display: block; font-size: var(--text-2xs); color: var(--text-muted); }
+.mcp-health-label.status-connected { color: var(--id-accent-text); }
+.mcp-health-label.status-unavailable { color: var(--id-danger-text, var(--id-warn-text)); }
+.mcp-health-label.status-stale { color: var(--id-warn-text); }
+.mcp-last-checked { display: block; font-size: var(--text-2xs); color: var(--text-muted); }
+.mcp-server-card.mcp-health-stale { opacity: 0.85; border-style: dashed; }
+.mcp-error-banner {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    align-items: center;
+    padding: 12px;
+    border: 1px solid var(--id-danger-icon, var(--id-warn));
+    border-radius: var(--id-radius-sm);
+}
 
 .mcp-server-info {
     flex-grow: 1;
@@ -133,6 +191,16 @@ input:checked + .mcp-slider:before { transform: translateX(20px); }
     padding: 2px 4px;
     display: flex;
     align-items: center;
+}
+.mcp-tools-stale {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    opacity: 0.72;
+}
+.mcp-tool-pill.is-stale {
+    border-style: dashed;
+    color: var(--text-muted);
 }
 
 .mcp-loading, .mcp-empty, .mcp-error {

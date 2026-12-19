@@ -1,43 +1,30 @@
 //! Deck persistence.
 //!
-//! **Storage boundary (#2137).** A deck is one object at
-//! `users/{owner}/presentations/{id}.json` (plus `{id}.pptx` when the deck was
-//! imported from a package) inside the deployment's deck bucket (`gbo`).
-//! `{owner}` is the verified user id from [`crate::auth::SlidesUser`] — never a
-//! shared default and never a client-supplied value — so one user's prefix is
-//! unreachable from another user's request. The user prefix is the isolation
-//! boundary here; a per-tenant bucket (instead of the shared `gbo`) is a
-//! follow-up that needs a data migration, so this change keeps the bucket and
-//! removes the shared owner.
-//!
-//! **Legacy data.** Decks written before #2137 live under
-//! `users/default-user/presentations/`. No verified identity resolves to
-//! `default-user`, so that prefix is quarantined in place: still on Drive, no
-//! longer served to any caller. Move it to the install owner (or to
-//! `legacy/`) with `mc` before deleting it.
+//! A deck lives at `users/{owner}/presentations/{id}.json` (plus `{id}.pptx`
+//! for an imported package and `{id}.source.json` for its source binding) in
+//! the shared `gbo` bucket. `{owner}` is the verified user id from
+//! [`crate::auth::SlidesUser`], never a client-supplied value (#2137). Legacy
+//! `users/default-user/` data is quarantined in place: no verified identity
+//! resolves to that owner.
 
-use crate::types::{DeckSlideInput, Presentation, PresentationMetadata, PresentationTheme, Slide};
+use crate::types::{
+    DeckSlideInput, Presentation, PresentationMetadata, PresentationTheme, Slide, SourceVersion,
+};
 use crate::utils::{
     create_blank_slide, create_content_slide, create_default_theme, create_title_slide,
 };
-use chrono::{DateTime, Utc};
-use std::collections::HashMap;
-use tokio::sync::RwLock;
+use chrono::Utc;
 use uuid::Uuid;
 
-type CacheEntry = (Vec<u8>, DateTime<Utc>);
-type CacheMap = HashMap<String, CacheEntry>;
+#[path = "storage_source.rs"]
+mod storage_source;
+pub use storage_source::*;
 
-static PRESENTATION_CACHE: once_cell::sync::Lazy<RwLock<CacheMap>> =
-    once_cell::sync::Lazy::new(|| RwLock::new(HashMap::new()));
-
-const CACHE_TTL_SECS: i64 = 3600;
-
-/// The only load error that means "this deck does not exist yet". Every other
-/// error is a transient read/parse failure and must never be treated as a
-/// missing deck: a caller that did so would overwrite the user's edited deck
-/// with a freshly built blank/imported one (#3734).
+/// Classification / storage error sentinels.
 pub const PRESENTATION_NOT_FOUND: &str = "Presentation not found";
+/// The storage backend refused access (403/AccessDenied), distinct from missing
+/// and temporary failures.
+pub const STORAGE_INACCESSIBLE: &str = "Presentation storage is inaccessible";
 
 pub trait DriveOps: Clone + Send + Sync + 'static {
     fn put_object(
@@ -65,6 +52,43 @@ pub trait DriveOps: Clone + Send + Sync + 'static {
         bucket: &str,
         key: &str,
     ) -> impl std::future::Future<Output = Result<(), String>> + Send;
+
+    /// Reads an object plus its authoritative version metadata. The default
+    /// derives the content digest from the bytes; adapters that expose ETag or
+    /// object version should override so conditional writes can use them.
+    fn get_object_versioned(
+        &self,
+        bucket: &str,
+        key: &str,
+    ) -> impl std::future::Future<Output = Result<StoredObject, String>> + Send {
+        let this = self.clone();
+        let bucket = bucket.to_string();
+        let key = key.to_string();
+        async move {
+            let bytes = this.get_object(&bucket, &key).await?;
+            let version = SourceVersion {
+                version: None,
+                etag: None,
+                digest: Some(content_digest(&bytes)),
+            };
+            Ok(StoredObject { bytes, version })
+        }
+    }
+
+    /// Atomic conditional write. `expected = None` means create-only. The
+    /// default refuses: an unconditional `put_object` cannot guarantee the
+    /// opened version is still current, so callers write a unique copy instead.
+    fn put_object_if_match(
+        &self,
+        _bucket: &str,
+        _key: &str,
+        _body: Vec<u8>,
+        _content_type: &str,
+        _expected: Option<&SourceVersion>,
+    ) -> impl std::future::Future<Output = Result<SourceVersion, ConditionalWriteError>> + Send
+    {
+        async move { Err(ConditionalWriteError::Unsupported) }
+    }
 }
 
 pub fn get_user_presentations_path(user_id: &str) -> String {
@@ -73,18 +97,6 @@ pub fn get_user_presentations_path(user_id: &str) -> String {
 
 pub fn generate_presentation_id() -> String {
     Uuid::new_v4().to_string()
-}
-
-pub async fn cache_presentation_bytes(pres_id: &str, bytes: Vec<u8>) {
-    let mut cache = PRESENTATION_CACHE.write().await;
-    cache.insert(pres_id.to_string(), (bytes, Utc::now()));
-    let now = Utc::now();
-    cache.retain(|_, (_, modified)| (now - *modified).num_seconds() < CACHE_TTL_SECS);
-}
-
-pub async fn get_cached_presentation_bytes(pres_id: &str) -> Option<Vec<u8>> {
-    let cache = PRESENTATION_CACHE.read().await;
-    cache.get(pres_id).map(|(bytes, _)| bytes.clone())
 }
 
 fn extract_id_from_path(path: &str) -> String {
@@ -148,46 +160,16 @@ pub async fn save_presentation_pptx<D: DriveOps>(
         .await
 }
 
-/// Write-back of the package the user is editing (#2041, #3268).
-///
-/// Both the in-place save of the opened deck and the sibling copy of a rebuilt
-/// one go through here: GHSA-7g4m-qrx4-c49j — a public Drive link resolves
-/// bytes by `(bucket, key)`, never by content, so the links bound to the target
-/// are revoked before it is replaced. Fail closed: `revoke` is injected so the
-/// decision is testable without a database, and an error leaves the object as
-/// it was.
-pub async fn write_source_object<D: DriveOps>(
-    drive: &D,
-    bucket: &str,
-    key: &str,
-    bytes: Vec<u8>,
-    revoke: impl Fn(&str, &str) -> Result<(), String>,
-) -> Result<(), String> {
-    revoke(bucket, key)?;
-    drive
-        .put_object(
-            bucket,
-            key,
-            bytes,
-            "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-        )
-        .await
-}
-
-/// Returns the preserved original package, or `None` for decks imported before
-/// #2041 (JSON only). A read error is treated as "not preserved" and logged at
-/// debug level: the export falls back to regeneration, which is the old
-/// behaviour.
 pub async fn load_presentation_pptx<D: DriveOps>(
     drive: &D,
     user_id: &str,
     presentation_id: &str,
 ) -> Option<Vec<u8>> {
-    let path = get_presentation_pptx_path(user_id, presentation_id);
-    match drive.get_object("gbo", &path).await {
-        Ok(bytes) => Some(bytes),
+    match load_presentation_pptx_checked(drive, user_id, presentation_id).await {
+        Ok(bytes) => bytes,
         Err(error) => {
-            log::debug!("slides: no preserved PPTX at {path}: {error}");
+            let path = get_presentation_pptx_path(user_id, presentation_id);
+            log::debug!("slides: preserved PPTX unreadable at {path}: {error}");
             None
         }
     }
@@ -222,11 +204,16 @@ pub async fn load_presentation_by_id<D: DriveOps>(
     );
 
     let bytes = drive.get_object("gbo", &path).await.map_err(|error| {
-        if error.contains("404") {
-            PRESENTATION_NOT_FOUND.to_string()
-        } else {
-            log::error!("presentation load failed: {error}");
-            "Failed to load presentation".to_string()
+        match storage_failure_kind(&error) {
+            StorageFailureKind::Missing => PRESENTATION_NOT_FOUND.to_string(),
+            StorageFailureKind::Inaccessible => {
+                log::warn!("presentation load inaccessible: {error}");
+                STORAGE_INACCESSIBLE.to_string()
+            }
+            StorageFailureKind::Temporary => {
+                log::error!("presentation load failed: {error}");
+                "Failed to load presentation".to_string()
+            }
         }
     })?;
 
@@ -258,7 +245,7 @@ pub async fn list_presentations_from_drive<D: DriveOps>(
     let mut presentations = Vec::new();
 
     for key in &keys {
-        if key.ends_with(".json") {
+        if key.ends_with(".json") && !key.ends_with(".source.json") {
             let id = extract_id_from_path(key);
             if let Ok(presentation) = load_presentation_by_id(drive, user_id, &id).await {
                 presentations.push(PresentationMetadata {
@@ -300,12 +287,16 @@ pub async fn delete_presentation_from_drive<D: DriveOps>(
         get_user_presentations_path(user_id),
         presentation_id
     );
+    let source_path = get_presentation_source_path(user_id, presentation_id);
 
     if let Err(e) = drive.delete_object("gbo", &json_path).await {
         log::warn!("Slides delete: failed to remove {json_path} from drive: {e}");
     }
     if let Err(e) = drive.delete_object("gbo", &pptx_path).await {
         log::warn!("Slides delete: failed to remove {pptx_path} from drive: {e}");
+    }
+    if let Err(e) = drive.delete_object("gbo", &source_path).await {
+        log::warn!("Slides delete: failed to remove {source_path} from drive: {e}");
     }
 
     Ok(())
@@ -326,6 +317,7 @@ pub fn create_new_presentation(owner_id: &str) -> Presentation {
         updated_at: Utc::now(),
         source_bucket: None,
         source_path: None,
+        slide_size: None,
         // A deck created in the app starts at the explicit Internal default.
         classification: Some(serde_json::json!({
             "level": "internal",

@@ -21,6 +21,20 @@
     if (exprInput) exprInput.focus();
 
     app.bindEvents();
+
+    if (typeof ResizeObserver === "function") {
+      var focusObserver = new ResizeObserver(function () {
+        if (!box.isConnected) {
+          focusObserver.disconnect();
+          return;
+        }
+        var focused = document.activeElement;
+        if (app.state.historyOpen && box.contains(focused) && focused.getClientRects().length) {
+          focused.scrollIntoView({ block: "nearest", inline: "nearest" });
+        }
+      });
+      focusObserver.observe(box);
+    }
   }
 
   if (document.readyState === "loading") {

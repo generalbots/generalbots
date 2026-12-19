@@ -57,11 +57,24 @@ vibe-git-branch-switch-failed = 브랜치 전환 실패: { $reason }
 vibe-git-commit-error = 커밋 오류: { $reason }
 vibe-git-commit-failed = 커밋 실패: { $reason }
 vibe-git-committing = 커밋 중…
+vibe-git-diff-binary = 바이너리 파일 — 표시할 텍스트 차이가 없습니다.
+vibe-git-diff-empty = 이 파일은 비어 있습니다 — 검토할 내용이 없습니다.
+vibe-git-diff-git-error = Git 오류: { $reason }
+vibe-git-diff-oversized = 파일이 너무 커서 미리 볼 수 없습니다.
+vibe-git-diff-request-error = diff를 불러올 수 없습니다: { $reason }
+vibe-git-diff-unavailable = 파일을 사용할 수 없습니다 — 이동되었거나 삭제되었을 수 있습니다.
+vibe-git-diff-unchanged = 텍스트 변경 사항이 없습니다.
 vibe-git-pull-error = 풀 오류: { $reason }
 vibe-git-pull-failed = 풀 실패: { $reason }
 vibe-git-push-error = 푸시 오류: { $reason }
 vibe-git-push-failed = 푸시 실패: { $reason }
 vibe-git-pushing = 푸시 중…
+vibe-git-no-project = 소스 제어를 사용하기 전에 프로젝트를 선택하세요.
+vibe-git-repository-unavailable = 저장소를 사용할 수 없습니다: { $reason }
+vibe-git-status-error = 상태 오류: { $reason }
+vibe-git-tree-load-failed = 파일 트리를 불러올 수 없습니다: { $reason }
+vibe-git-branch-unavailable = 브랜치를 사용할 수 없음
+vibe-git-unavailable = 사용할 수 없음
 vibe-graph-directives = AGENTS.md 지침
 vibe-graph-loading = 그래프를 불러오는 중…
 vibe-graph-loading-asks = 요청을 불러오는 중…
@@ -92,6 +105,13 @@ vibe-project-delete-confirm = 프로젝트 '{ $name }'을(를) 삭제할까요? 
 vibe-project-delete-default-confirm = 기본 봇 프로젝트 삭제: { $message }
 vibe-project-delete-failed = 프로젝트를 삭제하지 못했습니다: { $reason }
 vibe-project-deleting = 프로젝트를 삭제하는 중…
+vibe-project-delete-vm-pending = 프로젝트 '{ $name }'이(가) 삭제되지 않았습니다. { $phase } 단계에서 VM 제거를 확인할 수 없습니다. VM 제공자가 사용 가능해지면 다시 시도하세요.
+vibe-project-delete-phase-check = 공급자 확인
+vibe-project-delete-phase-stop = VM 중지
+vibe-project-delete-phase-delete = VM 제거
+vibe-project-delete-phase-confirm = 제거 확인
+vibe-project-delete-phase-record = 정리 기록
+vibe-project-delete-phase-ownership = 소유권 확인
 vibe-unknown-error = 알 수 없음
 
 # semantic i18n key (#2542)
@@ -157,6 +177,10 @@ vibe-np-runtime-summary = 선택한 런타임: { $runtime }
 vibe-np-runtime-summary-plain = 선택한 런타임: { $runtime }
 vibe-np-runtime-changed = { $from }은(는) { $kind }에서 사용할 수 없습니다. 런타임이 { $to }(으)로 설정되었습니다. { $previous }로 돌아가면 { $from }이(가) 복원됩니다.
 vibe-np-runtime-required = 이 프로젝트에 지원되는 런타임을 선택하세요.
+vibe-np-dir-label = 크레이트/패키지 디렉터리(선택 사항)
+vibe-np-dir-placeholder = 예: apps/rust-starter
+vibe-np-start-label = 시작 명령 재정의(선택 사항)
+vibe-np-start-placeholder = 예: cargo run --release
 
 # #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
 vibe-mobile-actions = 프로젝트 작업
@@ -174,6 +198,7 @@ vibe-projects-none = 프로젝트 없음
 vibe-projects-info = 프로젝트 정보
 vibe-projects-delete = 프로젝트 삭제
 vibe-projects-unnamed = 이름 없는 프로젝트
+vibe-project-transition = 선택한 프로젝트의 로딩이 완료될 때까지 기다려 주세요.
 vibe-graph-outline-title = 개요
 vibe-graph-outline-toggle = 개요 표시/숨기기
 
@@ -184,5 +209,103 @@ vibe-project-name-required = Please enter a project name
 # Hardcoded UI strings moved to the catalogue (#i18n gate)
 vibe-run-empty = Run events appear here — use the Chat button to talk to the agent.
 vibe-run-state-idle = IDLE
+vibe-run-no-tests = 실행된 테스트 없음
+vibe-run-stage-pending = 대기 중
+vibe-run-stage-running = 실행 중
+vibe-run-stage-completed = 완료됨
+vibe-run-stage-failed = 실패
+vibe-run-stage-timed-out = 시간 초과
+vibe-run-stage-skipped = 건너뜀
+vibe-new-app-runtime = 개발 VM에서 실행하는 Node, Python 또는 Rust 앱
 vibe-deploy-projects-unavailable = projects unavailable
 vibe-deploy-signin = sign in to list projects
+
+# #4462 — development Run progress, failure phase and retry path.
+vibe-run-select-project = 먼저 프로젝트를 선택하세요
+vibe-run-starting = { $project } 시작 중…
+vibe-run-provisioning = { $project } 시작 중 — 개발 VM을 프로비저닝하는 중…
+vibe-run-opening-bot = 봇 창(TEST) 여는 중…
+vibe-run-bot-running = { $project } 실행 중 — TEST 대화 여는 중…
+vibe-run-bot-hint = 봇 { $project }(TEST) 실행 중
+vibe-run-opening-browser = 브라우저에서 앱 여는 중…
+vibe-run-running-status = 개발 VM에서 { $project } 실행 중
+vibe-run-running-hint = 개발 VM에서 { $project } 실행 중
+vibe-run-running-dev-vm = 개발 VM에서 실행 중 — 브라우저 여는 중
+vibe-run-bot-unavailable = TEST 대화 열림(개발 VM 사용 불가)
+vibe-run-bot-no-vm-hint = 개발 VM 없음 — TEST 대화 열림
+vibe-run-failed-status = { $project }이(가) { $phase } 단계에서 실패했습니다 — { $reason }. Run을 눌러 다시 시도하세요.
+vibe-run-failed-generic = 개발 실행에 실패했습니다
+vibe-run-phase-provision = VM 프로비저닝
+vibe-run-phase-start = VM 시작
+vibe-run-phase-file-transfer = 파일 전송
+vibe-run-phase-app-process = 애플리케이션 프로세스
+vibe-run-phase-readiness = 준비 상태 확인
+vibe-run-phase-preview = 미리보기 프록시
+vibe-run-phase-workspace = 작업 공간 파일
+vibe-run-phase-unknown = 개발 실행
+
+# #4346 — Run Logger project-scoped history state.
+vibe-run-history-select-project = 실행 기록을 보려면 프로젝트를 선택하세요.
+
+# #4342 — Run Logger tool-call accounting and waiting state.
+vibe-run-tool-calls = 도구 호출
+vibe-run-tool-calls-unknown = 도구 호출 —
+vibe-run-tool-calls-stale = 도구 호출 만료됨
+vibe-run-failed-calls = 실패
+vibe-run-skipped-calls = 건너뜀
+vibe-run-retried-calls = 재시도
+vibe-run-waiting-model = 모델 응답 대기 중
+vibe-run-waiting-approval = 승인 대기 중
+vibe-run-queued = 대기열 — 시작 대기 중
+vibe-run-count-stale = 상태 만료됨 — 재시도 중
+vibe-run-calls = 호출
+vibe-run-calls-unknown = 호출 —
+vibe-run-todo-empty = 아직 작업이 없습니다 — 실행을 시작하여 계획 단계를 확인하세요.
+vibe-run-history-loading = 실행 불러오는 중…
+vibe-run-history-unavailable = 실행 기록을 불러올 수 없습니다.
+vibe-run-history-empty = 이 프로젝트의 실행이 아직 없습니다.
+
+# #4514 — Project Properties run totals cover all runs, while the list is bounded.
+vibe-project-run-count = 실행 수
+vibe-project-history-limited = 최신 { $shown }/{ $total }개 실행을 표시합니다. 합계에는 모든 실행이 포함됩니다.
+
+# #4471 — agent run stop control and cancellation states.
+vibe-run-stopping = 중지 중…
+vibe-run-stop-agent = 에이전트 중지
+vibe-run-stop-failed = 실행을 중지하지 못했습니다
+vibe-run-stop-timeout = 중지 요청 시간이 초과되었습니다 — 실행이 아직 활성 상태입니다
+vibe-run-stop-confirm-timeout = 취소를 요청했지만 실행이 아직 활성 상태입니다
+vibe-run-pause-unavailable = 일시 중지는 지원되지 않습니다 — 에이전트 중지를 사용하세요
+vibe-run-no-run-stop = 중지할 실행이 없습니다
+vibe-run-already-finished = 실행이 이미 종료되었습니다
+vibe-run-preview-closed = 미리보기가 닫혔습니다
+vibe-run-status-running = 실행 중
+vibe-run-status-start-failed = 시작 실패
+vibe-run-status-deploying = 배포 중
+vibe-run-deploy-failed = 배포 실패
+vibe-run-run-in-progress = 이미 실행 중입니다 — 배포 전에 중지하세요.
+
+# #4464 — automatic development workspace cleanup never targets non-development VMs.
+vibe-dev-workspace-stop-failed = 개발 작업 공간 "{ $workspace }"을(를) 중지하지 못했습니다(마지막으로 알려진 상태: { $state }). { $reason }
+vibe-dev-vm-lookup-invalid = VM 조회 응답이 잘못되었습니다
+vibe-dev-vm-lookup-failed = VM 조회에 실패했습니다
+vibe-dev-vm-stop-invalid = VM 중지 응답이 잘못되었습니다
+vibe-dev-vm-stop-failed = VM 중지에 실패했습니다
+vibe-dev-vm-stop-mismatch = VM 중지 응답이 다른 인스턴스를 가리킵니다
+vibe-dev-vm-stop-unconfirmed = VM 공급자가 인스턴스 중지를 확인하지 않았습니다
+
+# #4518 — 하위 디렉터리에 index.html이 있는 가져온 사이트용 배포 루트.
+vibe-publish-root-label = 배포 디렉터리
+vibe-publish-root-placeholder = 예: site
+vibe-publish-root-hint = index.html(또는 app.py)이 있는 폴더입니다. 비워 두면 저장소 루트에서 배포합니다.
+vibe-publish-root-save = 배포 디렉터리 저장
+vibe-publish-root-saved = 배포 디렉터리를 저장했습니다.
+vibe-publish-root-save-failed = 배포 디렉터리를 저장할 수 없습니다
+vibe-projects-checkout-failed = 체크아웃 실패
+vibe-projects-checkout-error = 체크아웃 오류
+vibe-projects-retry-checkout = 체크아웃 다시 시도
+vibe-np-checkout-failed-kept = 프로젝트는 유지되었지만 소스 체크아웃에 실패했습니다: { $reason }
+vibe-np-shallow-label = 얕은 클론(깊이 1 — 대규모 저장소에 더 빠름)
+vibe-deploy-app-security = 🔐 앱 보안
+vibe-run-last-check = 마지막 확인
+vibe-run-failed-chat = 실행 실패: { $reason }

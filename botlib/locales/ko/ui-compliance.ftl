@@ -110,7 +110,6 @@ compliance-coverage = 적용 범위
 compliance-no-frameworks = 아직 구성된 프레임워크가 없습니다.
 
 # semantic i18n key (#2542)
-admin-compliance-dashboard-title = 규정 준수 대시보드
 
 # semantic i18n key (#2542)
 admin-compliance-subtitle = SOC 2 Type II 규정 준수 상태, 통제 모니터링 및 감사 증거

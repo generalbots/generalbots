@@ -9,6 +9,7 @@ use futures_util::{SinkExt, StreamExt};
 use crate::security::auth_api::types::AuthenticatedUser;
 
 use super::super::sanitize_container_cwd;
+use super::super::{TerminalEvent, TerminalExit, TerminalSession};
 use super::authz;
 use super::{CreateTerminalRequest, KillTerminalRequest, TerminalRouterState};
 
@@ -71,6 +72,19 @@ pub(super) async fn create_terminal(
             );
         }
     }
+    #[cfg(feature = "vibe")]
+    if !is_own_agent_vm {
+        if let Some(vm) = reconcile_terminal_vm(&state.pool, &container) {
+            if let Some((status, error, message)) =
+                authz::vm_status_refusal(&vm.status, vm.error.as_deref(), false)
+            {
+                return (
+                    status,
+                    Json(serde_json::json!({ "error": error, "message": message })),
+                );
+            }
+        }
+    }
     let shell = req
         .shell
         .filter(|s| !s.trim().is_empty())
@@ -88,7 +102,7 @@ pub(super) async fn create_terminal(
     let scope = authz::SessionScope::of(&user);
     let result = state
         .manager
-        .create_scoped_session(shell, cwd, Some(container), scope);
+        .create_scoped_session(shell, cwd, Some(container.clone()), scope);
     let (code, body) = match result {
         Ok(session) => (
             axum::http::StatusCode::OK,
@@ -115,18 +129,26 @@ pub(super) async fn create_terminal(
             // collapse it into "internal_error" before the user saw it), and
             // return a fixed, safe category the terminal can explain (#1841).
             log::error!("terminal create failed: {e}");
+            #[cfg(feature = "vibe")]
+            if !is_own_agent_vm {
+                if let Some(vm) = reconcile_terminal_vm(&state.pool, &container) {
+                    if let Some((status, error, message)) =
+                        authz::vm_status_refusal(&vm.status, vm.error.as_deref(), false)
+                    {
+                        return (
+                            status,
+                            Json(serde_json::json!({ "error": error, "message": message })),
+                        );
+                    }
+                }
+            }
             let lower = e.to_ascii_lowercase();
-            let (status, error, message) = if lower.contains("incus")
-                && (lower.contains("not found")
-                    || lower.contains("no such file")
-                    || lower.contains("cannot find"))
-            {
-                (
-                    axum::http::StatusCode::SERVICE_UNAVAILABLE,
-                    "incus_unavailable",
-                    "Terminal needs Incus, but the incus command was not found on this machine.",
-                )
-            } else if lower.contains("instance")
+            let recover = if is_own_agent_vm {
+                "Send a message in Chat to start your workspace, then reopen Terminal."
+            } else {
+                "Use Run in the Vibe project to start its VM, then reopen Terminal."
+            };
+            let (status, error, message) = if lower.contains("instance")
                 && (lower.contains("not found")
                     || lower.contains("does not exist")
                     || lower.contains("no such"))
@@ -134,25 +156,35 @@ pub(super) async fn create_terminal(
                 (
                     axum::http::StatusCode::CONFLICT,
                     "vm_not_found",
-                    "The workspace VM was not found. Send a message in chat to start it, then reopen the terminal.",
+                    format!("The VM instance was not found. {recover}"),
+                )
+            } else if lower.contains("incus")
+                && (lower.contains("not found")
+                    || lower.contains("no such file")
+                    || lower.contains("cannot find"))
+            {
+                (
+                    axum::http::StatusCode::SERVICE_UNAVAILABLE,
+                    "incus_unavailable",
+                    "Terminal needs Incus, but the incus command was not found on this machine.".to_string(),
                 )
             } else if lower.contains("stopped") || lower.contains("not running") {
                 (
                     axum::http::StatusCode::CONFLICT,
                     "vm_stopped",
-                    "The workspace VM is stopped. Send a message in chat to start it, then reopen the terminal.",
+                    format!("The VM is stopped. {recover}"),
                 )
             } else if lower.contains("permission denied") {
                 (
                     axum::http::StatusCode::FORBIDDEN,
                     "terminal_forbidden",
-                    "The terminal cannot access the workspace VM. Check the Incus permissions and try again.",
+                    "The terminal cannot access the workspace VM. Check the Incus permissions and try again.".to_string(),
                 )
             } else {
                 (
                     axum::http::StatusCode::SERVICE_UNAVAILABLE,
                     "terminal_unavailable",
-                    "The terminal could not start. Check that the workspace VM is running and try again.",
+                    "The terminal could not start. Check that the workspace VM is running and try again.".to_string(),
                 )
             };
             (
@@ -220,7 +252,7 @@ pub(super) async fn terminal_ws(
         .map(|Extension(u)| u)
         .filter(|u| u.is_authenticated());
     match state.manager.get_session_scoped(&id, principal, &capability) {
-        Ok(session) => ws.on_upgrade(move |socket| terminal_ws_loop(socket, session)),
+        Ok(session) => ws.on_upgrade(move |socket| terminal_ws_loop(socket, session, state)),
         Err(_) => {
             botlog::safe_warn!(
                 "terminal ws handshake rejected (user {}): bad capability or scope",
@@ -237,9 +269,81 @@ pub(super) async fn terminal_ws(
     }
 }
 
-async fn terminal_ws_loop(mut socket: WebSocket, session: Arc<super::super::TerminalSession>) {
-    authz::send_history(&session, &mut socket).await;
+async fn send_state_frame(socket: &mut WebSocket, payload: serde_json::Value) -> bool {
+    socket.send(Message::Text(payload.to_string())).await.is_ok()
+}
+
+fn exit_state_frame(exit: &TerminalExit) -> serde_json::Value {
+    serde_json::json!({
+        "type": "state",
+        "state": "exited",
+        "exit_code": exit.code,
+        "ok": exit.ok,
+        "reason": exit.reason,
+    })
+}
+
+async fn terminal_ws_loop(
+    mut socket: WebSocket,
+    session: Arc<TerminalSession>,
+    state: Arc<TerminalRouterState>,
+) {
+    // Reconnect reconciles the stored row with the provider before attaching.
+    #[cfg(not(feature = "vibe"))]
+    let _ = &state;
+    #[cfg(feature = "vibe")]
+    {
+        let container = session.container.clone();
+        if let Some(container) = container.as_deref() {
+            if let Some(vm) = reconcile_terminal_vm(&state.pool, container) {
+                if let Some((_, error, message)) =
+                    authz::vm_status_refusal(&vm.status, vm.error.as_deref(), false)
+                {
+                    let payload = serde_json::json!({
+                        "type": "state",
+                        "state": "unavailable",
+                        "code": error,
+                        "message": message,
+                    });
+                    let _ = send_state_frame(&mut socket, payload).await;
+                    return;
+                }
+            }
+        }
+    }
+    // A live terminal can be running a long command without keyboard input.
+    // Hold activity for the authenticated socket, and release it on disconnect.
+    #[cfg(feature = "vibe")]
+    let _activity = match session.container.as_deref().map(botvibe::vm_lifecycle::hold_vm_activity).transpose() {
+        Ok(activity) => activity,
+        Err(error) => {
+            let payload = serde_json::json!({
+                "type": "state",
+                "state": "unavailable",
+                "code": "vm_unavailable",
+                "message": error,
+            });
+            let _ = send_state_frame(&mut socket, payload).await;
+            return;
+        }
+    };
+    // Subscribe before checking the outcome/history so an exit that raced the
+    // handshake is either observed as the stored outcome or queued as an
+    // Exited event — never silently lost or reported as a healthy shell.
     let mut events_rx = session.events.subscribe();
+    if let Some(exit) = session.exit_outcome() {
+        let _ = send_state_frame(&mut socket, exit_state_frame(&exit)).await;
+        return;
+    }
+    let ready = serde_json::json!({
+        "type": "state",
+        "state": "ready",
+        "container": session.container,
+    });
+    if !send_state_frame(&mut socket, ready).await {
+        return;
+    }
+    authz::send_history(&session, &mut socket).await;
     loop {
         tokio::select! {
             incoming = socket.next() => {
@@ -276,20 +380,44 @@ async fn terminal_ws_loop(mut socket: WebSocket, session: Arc<super::super::Term
             }
             event = events_rx.recv() => {
                 match event {
-                    Ok(data) => {
+                    Ok(TerminalEvent::Output(data)) => {
                         let payload = serde_json::json!({ "type": "output", "data": data });
-                        if socket.send(Message::Text(payload.to_string())).await.is_err() {
+                        if !send_state_frame(&mut socket, payload).await {
                             break;
                         }
                     }
+                    Ok(TerminalEvent::Exited(exit)) => {
+                        let _ = send_state_frame(&mut socket, exit_state_frame(&exit)).await;
+                        break;
+                    }
                     Err(tokio::sync::broadcast::error::RecvError::Lagged(n)) => {
                         log::warn!("terminal ws lagged {n} events");
+                        if let Some(exit) = session.exit_outcome() {
+                            let _ = send_state_frame(&mut socket, exit_state_frame(&exit)).await;
+                            break;
+                        }
                     }
-                    Err(_) => break,
+                    Err(_) => {
+                        if let Some(exit) = session.exit_outcome() {
+                            let _ = send_state_frame(&mut socket, exit_state_frame(&exit)).await;
+                        }
+                        break;
+                    }
                 }
             }
         }
     }
+}
+
+/// Syncs a project VM row with the provider for terminal create/reconnect.
+#[cfg(feature = "vibe")]
+fn reconcile_terminal_vm(
+    pool: &botcore::shared::utils::DbPool,
+    container: &str,
+) -> Option<botvibe::vm_lifecycle::VmInstance> {
+    let lifecycle = botvibe::vm_lifecycle::VmLifecycle::new(pool.clone());
+    let vm = lifecycle.find_by_container(container).ok().flatten()?;
+    lifecycle.sync_status(vm.id).ok()
 }
 
 /// Newest conversation folder inside the user's agent container, or the

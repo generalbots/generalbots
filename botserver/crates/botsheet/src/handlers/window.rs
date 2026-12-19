@@ -314,6 +314,8 @@ pub async fn handle_sheet_window(
             "cells": window.cells,
             "complete": window.complete(),
             "truncated": window.truncated,
+            "pending": window.pending,
+            "status": window.status(),
             "continuation": {
                 "next_row": window.continuation.next_row,
                 "next_col": window.continuation.next_col,

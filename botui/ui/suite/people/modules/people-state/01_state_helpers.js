@@ -70,7 +70,15 @@
                 catch (error) {   }
             }
             const out = Object.assign({}, extra || {});
-            if (!out.Authorization && window.GBShared && window.GBShared.auth && typeof window.GBShared.auth.headers === "function") return window.GBShared.auth.headers(extra);
+            if (!out.Authorization && window.GBShared && window.GBShared.auth && typeof window.GBShared.auth.headers === "function") {
+                return window.GBShared.auth.headers(extra);
+            }
+            if (!out["X-CSRF-Token"] && !out["x-csrf-token"]) {
+                try {
+                    const match = String(document.cookie || "").match(/(?:^|;\s*)csrf_token=([^;]+)/);
+                    if (match && match[1]) out["X-CSRF-Token"] = decodeURIComponent(match[1]);
+                } catch (e) {   }
+            }
             return out;
         }
 

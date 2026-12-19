@@ -12,14 +12,19 @@
      * <aside> below is translated off-canvas. Pinned to the trailing edge so
      * the 44px target remains reachable while the drawer covers the left
      * 84vw of the frame. */
-    .mail-mobile-actions {
+    .mail-toolbar .mail-mobile-actions {
         display: flex;
         order: 2;
         margin-inline-start: auto;
     }
 
-    .mail-layout,
-    .mail-layout.is-rail-collapsed {
+    /* #4502 — include the window body in the compact selector so it outranks
+     * the shared desktop panel rule (`.window-body .mail-layout`), which is
+     * keyed to the viewport and otherwise keeps a 208px rail track inside a
+     * narrow Mail window. The drawer is off-canvas here; the inbox owns the
+     * single remaining track at every compact container width. */
+    #mailTplSlot1 .mail-layout,
+    #mailTplSlot1 .mail-layout.is-rail-collapsed {
         grid-template-columns: minmax(0, 1fr);
     }
 
@@ -44,11 +49,37 @@
 
     .mail-toolbar .mail-current {
         max-width: 40vw;
+        min-inline-size: 0;
     }
 
+    /* #4502 — with the main column filling the window, the mail-main
+     * container crosses 640px between 641 and 720px. Keep the compact
+     * toolbar targets and containment for the whole drawer breakpoint. */
     .mail-toolbar .search-box {
         order: 3;
         flex-basis: 100%;
+        box-sizing: border-box;
+        min-block-size: 44px;
+    }
+
+    .mail-toolbar .mail-toolbar-actions,
+    .mail-toolbar .mail-mobile-actions {
+        max-inline-size: 100%;
+    }
+
+    .mail-toolbar .mail-toolbar-actions .icon-btn,
+    .mail-toolbar .search-box .btn-icon {
+        inline-size: 44px;
+        block-size: 44px;
+        min-inline-size: 44px;
+        min-block-size: 44px;
+        box-sizing: border-box;
+    }
+
+    .mail-toolbar .mail-current,
+    .mail-folder-count {
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
 
     .mail-compose-fab {
@@ -76,6 +107,141 @@
     .thread-msg-actions,
     .thread-reader-tools {
         gap: 6px;
+    }
+
+    /* #4329/#4330 — keep the panes a definite-height flex column on phones.
+     * The shared compact gb-panes contract turns .mail-panes into a block
+     * with overflow:hidden; the list and reader then lose their flex height
+     * and get clipped instead of scrolling. Each visible pane owns its
+     * vertical scroll and overscroll stays inside it. */
+    #mailTplSlot1 .mail-layout {
+        block-size: 100%;
+        height: 100%;
+        max-height: 100vh;
+        max-height: 100dvh;
+        min-block-size: 0;
+        overflow: hidden;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: minmax(0, 1fr);
+    }
+
+    #mailTplSlot1 .mail-layout .mail-sidebar {
+        display: flex;
+    }
+
+    #mailTplSlot1 .mail-layout .mail-main {
+        flex: 1 1 auto;
+        min-block-size: 0;
+        min-height: 0;
+        overflow: hidden;
+    }
+
+    #mailTplSlot1 .mail-layout .mail-toolbar {
+        flex: 0 0 auto;
+    }
+
+    #mailTplSlot1 .mail-layout .mail-panes.gb-panes {
+        display: flex !important;
+        flex-direction: column !important;
+        flex: 1 1 auto;
+        min-block-size: 0;
+        min-height: 0;
+        max-height: 100%;
+        overflow: hidden;
+    }
+
+    #mailTplSlot1 .mail-layout .mail-panes.gb-panes > #mail-list,
+    #mailTplSlot1 .mail-layout .mail-panes.gb-panes > #mail-content {
+        position: static !important;
+        inset: auto !important;
+        z-index: auto !important;
+        flex: 1 1 auto;
+        min-inline-size: 0;
+        min-block-size: 0;
+        min-height: 0;
+        overflow-y: auto !important;
+        overflow-x: hidden;
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
+        touch-action: pan-y pinch-zoom;
+    }
+
+    #mailTplSlot1 .mail-layout .mail-thread-action,
+    #mailTplSlot1 .mail-layout .thread-msg-action,
+    #mailTplSlot1 .mail-layout .thread-more > summary,
+    #mailTplSlot1 .mail-layout .thread-reply button,
+    #mailTplSlot1 .mail-layout .thread-reader-tools .btn-secondary {
+        min-inline-size: 44px;
+        min-block-size: 44px;
+    }
+}
+
+/* Viewport fallback for browsers without container queries, and the phone
+ * safe-area/FAB clearance. Kept before the desktop #4183 block so a wide
+ * desktop viewport still keeps the side-by-side list + reader. */
+@media (max-width: 720px) {
+    #mailTplSlot1 .mail-layout {
+        block-size: 100%;
+        height: 100%;
+        max-height: 100vh;
+        max-height: 100dvh;
+        min-block-size: 0;
+        overflow: hidden;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: minmax(0, 1fr);
+    }
+
+    #mailTplSlot1 .mail-layout .mail-sidebar {
+        display: flex;
+    }
+
+    #mailTplSlot1 .mail-layout .mail-main {
+        flex: 1 1 auto;
+        min-block-size: 0;
+        min-height: 0;
+        overflow: hidden;
+    }
+
+    #mailTplSlot1 .mail-layout .mail-toolbar {
+        flex: 0 0 auto;
+    }
+
+    #mailTplSlot1 .mail-layout .mail-panes.gb-panes {
+        display: flex !important;
+        flex-direction: column !important;
+        flex: 1 1 auto;
+        min-block-size: 0;
+        min-height: 0;
+        max-height: 100%;
+        overflow: hidden;
+    }
+
+    #mailTplSlot1 .mail-layout .mail-panes.gb-panes > #mail-list,
+    #mailTplSlot1 .mail-layout .mail-panes.gb-panes > #mail-content {
+        position: static !important;
+        inset: auto !important;
+        z-index: auto !important;
+        flex: 1 1 auto;
+        min-inline-size: 0;
+        min-block-size: 0;
+        min-height: 0;
+        overflow-y: auto !important;
+        overflow-x: hidden;
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
+        touch-action: pan-y pinch-zoom;
+    }
+
+    #mailTplSlot1 .mail-layout .mail-panes.gb-panes > #mail-list {
+        padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+    }
+
+    #mailTplSlot1 .mail-layout .mail-panes.gb-panes > #mail-content .thread-view {
+        padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+    }
+
+    #mailTplSlot1 .mail-layout .mail-compose-fab {
+        bottom: calc(16px + env(safe-area-inset-bottom, 0px));
     }
 }
 

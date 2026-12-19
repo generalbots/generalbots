@@ -162,8 +162,15 @@ pub(super) fn plan_to_import_result(
         updated_at: Utc::now(),
         settings: ProjectSettings {
             hours_per_day,
+            project_start_datetime: plan.properties.start,
+            resource_units_version: RESOURCE_UNITS_PERCENT_VERSION,
             ..ProjectSettings::default()
         },
+        status_date: None,
+        revision: 0,
+        baselines: Vec::new(),
+        reporting_publications: Vec::new(),
+        revision_rollbacks: Vec::new(),
     };
 
     let mut stats = ImportStats {
@@ -217,19 +224,17 @@ pub(super) fn plan_to_import_result(
         } else {
             ((duration_minutes as f64 / day_minutes).ceil() as u32).max(1)
         };
-        let duration_working_minutes = source
-            .duration_minutes
-            .map(|minutes| minutes.clamp(0, u32::MAX as i64) as u32);
-
-        let end_date = source
-            .finish
-            .map(|value| value.date())
-            .unwrap_or_else(|| start_date + chrono::Duration::days(i64::from(duration_days)));
-        let end_date = if end_date < start_date {
-            start_date
-        } else {
-            end_date
+        let duration_working_minutes = match source.duration_minutes {
+            Some(minutes) => Some(minutes.clamp(0, u32::MAX as i64) as u32),
+            None if is_milestone => Some(0),
+            None => None,
         };
+
+        let end_date = match source.finish {
+            Some(value) => value.date(),
+            None => start_date + chrono::Duration::days(i64::from(duration_days.saturating_sub(1))),
+        };
+        let end_date = end_date.max(start_date);
 
         let percent_complete = source.percent_complete.unwrap_or(0).min(100);
         let status = match percent_complete {
@@ -246,6 +251,25 @@ pub(super) fn plan_to_import_result(
         };
 
         let outline_level = source.outline_level.unwrap_or(1).max(1);
+        if source.uid == 0 {
+            stats.tasks_skipped += 1;
+            warnings.push(warning(
+                "MPP_SUMMARY_TASK_UID_ZERO",
+                "Task UID 0 is the project summary row and is represented by the project itself; it was not imported as a work task.",
+            ));
+            continue;
+        }
+        if task_uid_map.contains_key(&source.uid) {
+            stats.tasks_skipped += 1;
+            warnings.push(warning(
+                "MPP_DUPLICATE_TASK_UID",
+                format!(
+                    "Task UID {} appears more than once; the later duplicate was skipped.",
+                    source.uid
+                ),
+            ));
+            continue;
+        }
         let wbs = next_wbs(&mut wbs_levels, outline_level);
         let task_id = Uuid::new_v4();
         task_uid_map.insert(source.uid, task_id);
@@ -277,6 +301,25 @@ pub(super) fn plan_to_import_result(
             is_critical: false,
             created_at: Utc::now(),
             updated_at: Utc::now(),
+            actual_start: None,
+            actual_finish: None,
+            remaining_duration_days: None,
+            remaining_work_hours: None,
+            physical_percent_complete: None,
+            percent_work_complete: None,
+            actual_work: Vec::new(),
+            fixed_cost: None,
+            is_manual: None,
+            meta: TaskMeta {
+                source: SourceIdentity {
+                    source_plan_id: None,
+                    source_uid: Some(i64::from(source.uid)),
+                    sibling_order: None,
+                },
+                start_datetime: source.start,
+                end_datetime: source.finish,
+                ..TaskMeta::default()
+            },
         });
         stats.tasks_imported += 1;
     }
@@ -327,6 +370,16 @@ pub(super) fn plan_to_import_result(
 
     if options.import_resources {
         for source in &plan.resources {
+            if resource_uid_map.contains_key(&source.uid) {
+                warnings.push(warning(
+                    "MPP_DUPLICATE_RESOURCE_UID",
+                    format!(
+                        "Resource UID {} appears more than once; the later duplicate was skipped.",
+                        source.uid
+                    ),
+                ));
+                continue;
+            }
             let name = match source.name.as_deref().map(str::trim) {
                 Some(value) if !value.is_empty() => value.to_string(),
                 _ => continue,
@@ -341,12 +394,22 @@ pub(super) fn plan_to_import_result(
                 name,
                 resource_type: ResourceType::Work,
                 email: None,
-                max_units: 1.0,
+                // #4274 — internal capacity unit is percentage points.
+                max_units: 100.0,
                 standard_rate: Some(source.standard_rate.unwrap_or(options.default_resource_rate)),
                 overtime_rate: None,
                 cost_per_use: None,
                 calendar_id: None,
                 created_at: Utc::now(),
+                meta: ResourceMeta {
+                    source: SourceIdentity {
+                        source_plan_id: None,
+                        source_uid: Some(i64::from(source.uid)),
+                        sibling_order: Some(stats.resources_imported),
+                    },
+                    units_version: Some(RESOURCE_UNITS_PERCENT_VERSION),
+                    ..ResourceMeta::default()
+                },
             });
             stats.resources_imported += 1;
         }
@@ -366,15 +429,32 @@ pub(super) fn plan_to_import_result(
                         .find(|task| task.id == *task_id)
                         .map(|task| (task.start_date, task.end_date))
                         .unwrap_or((project_start, project_start));
+                    let units_present = booking.units.is_some();
+                    // #4274 — binary booking units are ratios (0.5 = 50%).
+                    let units = booking
+                        .units
+                        .map(percent_from_xml_ratio)
+                        .unwrap_or(0.0);
                     assignments.push(ResourceAssignment {
                         id: Uuid::new_v4(),
                         task_id: *task_id,
                         resource_id: *resource_id,
-                        units: booking.units.unwrap_or(1.0).max(0.0) as f32,
+                        units,
                         work_hours: 0.0,
                         start_date,
                         end_date,
                         cost: 0.0,
+                        meta: AssignmentMeta {
+                            source: SourceIdentity {
+                                source_plan_id: None,
+                                source_uid: Some(i64::from(stats.assignments_imported) + 1),
+                                sibling_order: Some(stats.assignments_imported),
+                            },
+                            units_version: Some(RESOURCE_UNITS_PERCENT_VERSION),
+                            units_present: Some(units_present),
+                            work_present: Some(false),
+                            ..AssignmentMeta::default()
+                        },
                     });
                     if let Some(task) = tasks.iter_mut().find(|task| task.id == *task_id) {
                         if !task.assigned_to.contains(resource_id) {

@@ -4,51 +4,53 @@
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <title>General Bots</title>
+        <script src="theme-init.js"></script>
+        <link rel="stylesheet" href="identity-tokens.css" />
+        <link rel="stylesheet" href="fonts.css" />
         <link rel="stylesheet" href="popup.css" />
     </head>
     <body>
         <div class="container">
             <div class="header">
-                <img src="icons/icon48.png" alt="General Bots Logo" />
+                <img src="icons/icon48.png" alt="General Bots" />
                 <div class="header-text">
                     <h1>General Bots</h1>
-                    <p class="version">v2.0.0</p>
+                    <p class="version">// BROWSER EXTENSION · v2.0.0</p>
                 </div>
             </div>
 
-            <!-- Connection Status -->
             <div class="status-bar" id="status-bar">
                 <span class="status-dot"></span>
                 <span class="status-text">Checking connection...</span>
             </div>
 
-            <!-- Authentication Section -->
+            <!-- Pairing by code -->
             <div class="section auth-section" id="auth-section">
-                <h3>🔐 Connect to General Bots</h3>
+                <h3>Pair with General Bots</h3>
                 <p class="description">
-                    Authenticate using your WhatsApp number to enable AI
-                    features.
+                    In General Bots web → Settings → AI accounts → Free AI,
+                    click Connect and enter the pairing code here.
                 </p>
 
                 <div class="input-group">
-                    <label for="whatsapp-number">WhatsApp Number</label>
+                    <label for="pairing-code">Pairing code</label>
                     <input
-                        type="tel"
-                        id="whatsapp-number"
-                        placeholder="+55 11 99999-9999"
+                        type="text"
+                        id="pairing-code"
+                        placeholder="ABCD-EFGH-1234"
                     />
-                    <small>Include country code</small>
+                    <small>Code expires in 10 minutes</small>
                 </div>
 
-                <button class="btn btn-primary" id="auth-btn">
-                    <span class="btn-icon">🤖</span>
-                    Authenticate via WhatsApp
+                <button class="btn btn-primary" id="pair-btn">
+                    <span class="btn-icon">↗</span>
+                    Pair by code
                 </button>
             </div>
 
             <!-- Settings Section -->
             <div class="section settings-section">
-                <h3>⚙️ Settings</h3>
+                <h3>Settings</h3>
 
                 <div class="setting-item">
                     <div class="setting-info">
@@ -67,7 +69,7 @@
 
                 <div class="setting-item toggle">
                     <div class="setting-info">
-                        <span class="setting-label">✨ Grammar Correction</span>
+                        <span class="setting-label">Grammar Correction</span>
                         <span class="setting-hint"
                             >Fix spelling & grammar with AI</span
                         >
@@ -84,7 +86,7 @@
 
                 <div class="setting-item toggle">
                     <div class="setting-info">
-                        <span class="setting-label">📝 Enable Processing</span>
+                        <span class="setting-label">Enable Processing</span>
                         <span class="setting-hint"
                             >Process messages before sending</span
                         >
@@ -97,7 +99,7 @@
 
                 <div class="setting-item toggle">
                     <div class="setting-info">
-                        <span class="setting-label">👁️ Hide Contacts</span>
+                        <span class="setting-label">Hide Contacts</span>
                         <span class="setting-hint"
                             >Hide contact list for privacy</span
                         >
@@ -110,7 +112,7 @@
 
                 <div class="setting-item toggle">
                     <div class="setting-info">
-                        <span class="setting-label">🤖 Auto Mode</span>
+                        <span class="setting-label">Auto Mode</span>
                         <span class="setting-hint"
                             >Enable automatic replies</span
                         >
@@ -124,7 +126,7 @@
 
             <!-- Stats Section -->
             <div class="section stats-section" id="stats-section">
-                <h3>📊 Statistics</h3>
+                <h3>Statistics</h3>
                 <div class="stats-grid">
                     <div class="stat-item">
                         <span class="stat-value" id="messages-processed"
@@ -132,7 +134,7 @@
                         >
                         <span class="stat-label">Messages Processed</span>
                     </div>
-                    <div class="</h3>stat-item">
+                    <div class="stat-item">
                         <span class="stat-value" id="corrections-made">0</span>
                         <span class="stat-label">Corrections Made</span>
                     </div>
@@ -143,14 +145,13 @@
                 </div>
             </div>
 
-            <!-- Actions -->
             <div class="actions">
                 <button class="btn btn-primary" id="save-settings">
-                    <span class="btn-icon">💾</span>
+                    <span class="btn-icon">✓</span>
                     Save Settings
                 </button>
                 <button class="btn btn-secondary" id="open-options">
-                    <span class="btn-icon">⚙️</span>
+                    <span class="btn-icon">//</span>
                     Advanced
                 </button>
             </div>

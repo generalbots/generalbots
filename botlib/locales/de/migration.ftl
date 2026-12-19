@@ -629,6 +629,7 @@ migration-review-changes = Änderungen prüfen
 migration-mapping-unresolved-field = Dieses Feld hat keine Entscheidung. Ordnen Sie es zu oder überspringen Sie es mit Begründung.
 migration-preview-panel = Vorschau-Fixture — keine Schreibvorgänge, kein echter Auftrag
 migration-preview-write-blocked = Vorschaumodus: Schreibvorgänge sind deaktiviert.
+migration-preview-unavailable = Vorschaudaten sind nicht verfügbar. Es wurde keine Anfrage an den Server gesendet.
 migration-chat-explain = Diese Zuordnungswarnung erklären
 migration-chat-context = Schritt: {step} · Validierung: {category}
 migration-chat-unavailable = Chat ist in diesem Fenster nicht verfügbar.

@@ -5,7 +5,7 @@
   function t(key, fallback) {
     return window.gbT ? window.gbT(key, fallback) : fallback;
   }
-  var ROUTE_SEGMENTS = ["suite", "cloud", "login", "signup", "chat", "app", "ws", "ui", "api", "auth", "desktop", "sources", "integrations", "vault", "settings", "admin", "wizard", "browser", "terminal", "drive", "docs", "sheet", "slides", "paper", "notepad", "notes", "minutes", "tasks", "mail", "calendar", "meet", "research", "learn", "analytics", "dashboards", "monitoring", "governance", "people", "xrm", "tickets", "billing", "products", "video", "player", "canvas", "social", "project", "goals", "workspace", "designer", "vibe", "erp", "fraud", "attendant", "banking", "biometry", "brazil", "campaigns", "database", "email", "handoff", "hr", "itsm", "kyc", "lists", "o365", "plan", "plugins", "pos", "retail", "sales", "tax", "templates", "templates-app", "timeclock", "tools", "vision", "about", "assistant", "audit", "automations", "calculator", "clock", "editor", "jukebox", "memory", "photos", "recycle", "snapshot", "store", "timer", "weather", "widgets"];
+  var ROUTE_SEGMENTS = ["suite", "cloud", "login", "signup", "chat", "app", "ws", "ui", "api", "auth", "desktop", "sources", "integrations", "vault", "settings", "admin", "wizard", "browser", "terminal", "drive", "docs", "sheet", "slides", "paper", "notepad", "notes", "minutes", "tasks", "mail", "calendar", "meet", "research", "learn", "analytics", "dashboards", "monitoring", "governance", "people", "xrm", "tickets", "billing", "products", "video", "player", "canvas", "social", "project", "goals", "workspace", "designer", "vibe", "erp", "fraud", "attendant", "banking", "biometry", "brazil", "campaigns", "database", "email", "handoff", "hr", "itsm", "kyc", "lists", "o365", "plan", "plugins", "pos", "retail", "tax", "timeclock", "tools", "vision", "about", "assistant", "audit", "automations", "calculator", "clock", "editor", "jukebox", "memory", "photos", "recycle", "snapshot", "store", "timer", "weather", "widgets"];
 
   var FALLBACK_APPS = {
     chat: {
@@ -224,7 +224,7 @@
 
     var settingsBtn = document.createElement("div");
     settingsBtn.style.cssText = "padding:8px 14px;cursor:pointer;font-size:13px;color:var(--text);display:flex;align-items:center;gap:8px";
-    settingsBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>Settings';
+    settingsBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>' + t("sidebar-settings", "Settings");
     settingsBtn.addEventListener("click", openSettingsWindow);
     menu.appendChild(settingsBtn);
 
@@ -234,7 +234,7 @@
     if (hasBilling) {
       var billingBtn = document.createElement("div");
       billingBtn.style.cssText = "padding:8px 14px;cursor:pointer;font-size:13px;color:var(--text);display:flex;align-items:center;gap:8px";
-      billingBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>Billing';
+      billingBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>' + t("sidebar-billing", "Billing");
       billingBtn.addEventListener("click", function () {
         if (window.openDeepLink) window.openDeepLink("billing", {});
       });
@@ -247,7 +247,7 @@
 
     var logoutBtn = document.createElement("div");
     logoutBtn.style.cssText = "padding:8px 14px;cursor:pointer;font-size:13px;color:#ef4444;display:flex;align-items:center;gap:8px";
-    logoutBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>Logout';
+    logoutBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>' + t("sidebar-logout", "Logout");
     logoutBtn.addEventListener("click", function () {
       var token = "";
       try {

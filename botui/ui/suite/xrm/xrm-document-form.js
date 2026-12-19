@@ -1,183 +1,450 @@
 "use strict";
 (function () {
-    const t = (key, fallback) => window.gbT?.(key, fallback) || fallback;
-    function request(url, options = {}) {
-        const headers = { Accept: "application/json" };
-        if (options.body) headers["Content-Type"] = "application/json";
-        if (options.method === "POST") {
-            const token = document.cookie.match(/(?:^|;\s*)csrf_token=([^;]+)/);
-            if (token) headers["X-CSRF-Token"] = decodeURIComponent(token[1]);
-        }
-        const init = { ...options, credentials: "same-origin", headers };
-        return window.GBSession?.fetch ? window.GBSession.fetch(url, init) : fetch(url, init);
+    var dealsById = {};
+    var productsById = {};
+    var formKind = 'quotes';
+    var refs = {};
+    var onCreated = function () {};
+    var draftSeq = 0;
+    var activeDraftId = 0;
+    var pendingDraftId = 0;
+    var edits = {};
+    var editSources = {};
+    var conflicts = {};
+    function t(key, fallback) {
+        return window.gbT ? window.gbT(key, fallback) : fallback;
     }
-    function node(parent, tag, text, css) {
-        const el = document.createElement(tag);
-        if (text) el.textContent = text;
-        if (css) el.className = css;
-        parent.appendChild(el);
+    function headers(json) {
+        var extra = json ? { 'Content-Type': 'application/json' } : {};
+        return window.authHeaders ? window.authHeaders(extra) : extra;
+    }
+    function items(data) {
+        if (Array.isArray(data)) return data;
+        if (data && Array.isArray(data.items)) return data.items;
+        return [];
+    }
+    function failure(res) {
+        return res.text().then(function (text) { throw new Error((text && text.trim()) || 'HTTP ' + res.status); });
+    }
+    function hasValue(value) {
+        return value !== null && value !== undefined && value !== '';
+    }
+    function field(labelText, control) {
+        var group = document.createElement('div');
+        group.className = 'xrm-form-group';
+        var name = document.createElement('label');
+        name.className = 'xrm-form-label'; name.textContent = labelText;
+        group.appendChild(name); group.appendChild(control);
+        return group;
+    }
+    function input(type, name) {
+        var el = document.createElement('input');
+        el.type = type; el.name = name; el.className = 'xrm-form-input';
         return el;
     }
-    function field(parent, label, name, type = "text", attrs = {}) {
-        const wrapper = node(parent, "label", "", "xrm-form-group");
-        node(wrapper, "span", label, "xrm-form-label");
-        const input = node(wrapper, "input", "", "xrm-form-input");
-        return Object.assign(input, { name, type }, attrs);
+    function select(name) {
+        var el = document.createElement('select');
+        el.name = name; el.className = 'xrm-form-select';
+        return el;
     }
-    function status(parent) {
-        const message = node(parent, "p", "", "xrm-form-error");
-        message.setAttribute("role", "status");
-        message.setAttribute("aria-live", "polite");
-        return message;
+    function option(value, label) {
+        var el = document.createElement('option');
+        el.value = value; el.textContent = label;
+        return el;
     }
-    // A selectable result is retained while another query is loading.
-    function lookup(parent, name, label, empty, url, changed) {
-        const group = node(parent, "div", "", "xrm-form-group");
-        const select = node(group, "select", "", "xrm-form-select");
-        select.name = name;
-        select.setAttribute("aria-label", label);
-        select.add(new Option(empty, ""));
-        const input = field(group, label, name + "_search", "search", {
-            placeholder: t("action-search", "Search"), autocomplete: "off"
+    function dealOptions(deal) {
+        deal.appendChild(option('', t('xrm-quote-no-deal', 'No deal')));
+        fetch('/api/xrm/opportunities', { headers: headers() })
+            .then(function (res) { return res.ok ? res.json() : { items: [] }; })
+            .then(function (data) {
+                items(data).forEach(function (d) {
+                    if (!d || !d.id) return;
+                    dealsById[d.id] = d;
+                    deal.appendChild(option(d.id, d.name || d.title || d.id));
+                });
+            })
+            .catch(function () {   });
+    }
+    function productOptions(product) {
+        product.appendChild(option('', t('xrm-quote-no-product', 'No catalog product')));
+        fetch('/api/products/items?limit=100', { headers: headers() })
+            .then(function (res) { return res.ok ? res.json() : []; })
+            .then(function (data) {
+                items(data).forEach(function (p) {
+                    if (!p || !p.id) return;
+                    productsById[p.id] = p;
+                    product.appendChild(option(p.id, (p.name || p.sku || p.id) +
+                        (p.price != null ? ' — ' + p.price : '')));
+                });
+            })
+            .catch(function () {   });
+    }
+    function selectedDeal() {
+        return dealsById[refs.deal.value] || null;
+    }
+    function selectedProduct() {
+        return productsById[refs.product.value] || null;
+    }
+    function productPrice(product) {
+        return product && hasValue(product.price) ? String(product.price) : '';
+    }
+    function dealValue(deal) {
+        return deal && hasValue(deal.value) ? String(deal.value) : '';
+    }
+    function dealTitle(deal) {
+        return deal ? (deal.name || deal.title || '') : '';
+    }
+    function fieldInput(fieldName) {
+        if (fieldName === 'customer') return refs.customer;
+        if (fieldName === 'title') return refs.title;
+        return formKind === 'orders' ? refs.total : refs.amount;
+    }
+    function inheritedValue(fieldName) {
+        var deal = selectedDeal();
+        var product = selectedProduct();
+        if (fieldName === 'amount') {
+            var price = productPrice(product);
+            return price !== '' ? price : dealValue(deal);
+        }
+        if (fieldName === 'customer') {
+            return deal && deal.contact_id ? String(deal.contact_id) : '';
+        }
+        if (fieldName === 'title' && formKind === 'quotes') {
+            if (product && hasValue(product.name)) return String(product.name);
+            return dealTitle(deal);
+        }
+        return '';
+    }
+    function fieldSourceKey(fieldName) {
+        var deal = selectedDeal();
+        var product = selectedProduct();
+        if (fieldName === 'amount') {
+            if (productPrice(product) !== '') return 'product:' + refs.product.value;
+            if (dealValue(deal) !== '') return 'deal:' + refs.deal.value;
+            return 'none';
+        }
+        if (fieldName === 'customer') {
+            return deal ? 'deal:' + refs.deal.value : 'none';
+        }
+        if (fieldName === 'title' && formKind === 'quotes') {
+            if (product && hasValue(product.name)) return 'product:' + refs.product.value;
+            if (dealTitle(deal) !== '') return 'deal:' + refs.deal.value;
+            return 'none';
+        }
+        return 'none';
+    }
+    function effectiveCurrency() {
+        var product = selectedProduct();
+        var deal = selectedDeal();
+        var raw = product && hasValue(product.currency)
+            ? product.currency
+            : (deal && hasValue(deal.currency) ? deal.currency : 'USD');
+        var code = String(raw == null ? '' : raw).trim().toUpperCase();
+        return /^[A-Z]{3}$/.test(code) ? code : 'USD';
+    }
+    function hasConflicts() {
+        return Boolean(conflicts.customer || conflicts.title || conflicts.amount);
+    }
+    function clearConflictStatus() {
+        if (refs.error && refs.error.getAttribute('data-kind') === 'conflict') {
+            refs.error.hidden = true;
+            refs.error.removeAttribute('data-kind');
+        }
+    }
+    function showConflictError() {
+        if (!refs.error) return;
+        refs.error.textContent = t(
+            'xrm-document-conflict',
+            'Review or clear the fields changed by the previous selection before saving.'
+        );
+        refs.error.setAttribute('data-kind', 'conflict');
+        refs.error.hidden = false;
+    }
+    function refreshConflictStatus() {
+        if (!hasConflicts()) {
+            clearConflictStatus();
+            return;
+        }
+        if (!refs.error || refs.error.getAttribute('data-kind') !== 'server') {
+            showConflictError();
+        }
+    }
+    function syncInherited() {
+        if (!refs.form) return;
+        var fields = ['amount', 'customer'];
+        if (formKind === 'quotes') fields.push('title');
+        fields.forEach(function (name) {
+            var control = fieldInput(name);
+            if (!control) return;
+            var key = fieldSourceKey(name);
+            if (!edits[name]) {
+                control.value = inheritedValue(name);
+                conflicts[name] = false;
+                control.removeAttribute('aria-invalid');
+            } else if (key !== editSources[name]) {
+                conflicts[name] = true;
+                control.setAttribute('aria-invalid', 'true');
+            }
         });
-        group.prepend(input.parentElement);
-        const notice = status(group);
-        let selected, timer, version = 0;
-        let options = new Map();
-        async function populate(queryVersion) {
-            notice.textContent = t("xrm-loading", "Loading…");
-            try {
-                const response = await request(url + "&search=" + encodeURIComponent(input.value.trim()));
-                if (!response.ok) throw new Error();
-                const data = await response.json();
-                if (queryVersion !== version) return;
-                const items = Array.isArray(data) ? data : data.items;
-                if (!Array.isArray(items)) throw new Error();
-                options = new Map();
-                if (selected) options.set(selected.id, selected);
-                items.forEach(item => { if (item?.id) options.set(item.id, item); });
-                select.length = 1;
-                for (const [id, row] of options) {
-                    const title = row.name || row.title || row.sku || id;
-                    select.add(new Option([title, row.sku, row.price, row.currency].filter(Boolean).join(" · "), id));
-                }
-                select.value = selected?.id || "";
-                notice.textContent = items.length ? "" : t("label-no-results", "No results found");
-            } catch {
-                if (queryVersion === version) notice.textContent = t("sales-lookup-error", "Could not load options. Search again to retry.");
+        refs.currency.value = effectiveCurrency();
+        refreshConflictStatus();
+    }
+    function markEdited(name, value) {
+        var control = fieldInput(name);
+        if (!control) return;
+        var blank = String(value || '').trim() === '';
+        edits[name] = !blank;
+        editSources[name] = blank ? '' : fieldSourceKey(name);
+        conflicts[name] = false;
+        control.removeAttribute('aria-invalid');
+        refreshConflictStatus();
+    }
+    function setCreatePending(pending) {
+        if (!refs.create) return;
+        refs.create.disabled = pending;
+        refs.create.textContent = pending
+            ? t('xrm-document-saving', 'Saving…')
+            : t('action-create', 'Create');
+        if (pending) refs.create.setAttribute('aria-busy', 'true');
+        else refs.create.removeAttribute('aria-busy');
+    }
+    function resetDraft() {
+        if (!refs.form) return;
+        refs.form.reset();
+        edits = {};
+        editSources = {};
+        conflicts = {};
+        [refs.customer, refs.title, refs.amount, refs.total, refs.delivery].forEach(function (control) {
+            if (control) control.removeAttribute('aria-invalid');
+        });
+        refs.error.hidden = true;
+        refs.error.removeAttribute('data-kind');
+        refs.currency.value = 'USD';
+        pendingDraftId = 0;
+        activeDraftId = ++draftSeq;
+        setCreatePending(false);
+        syncInherited();
+    }
+    function focusFirstConflict() {
+        var controls = [refs.customer, refs.title, refs.amount, refs.total];
+        for (var i = 0; i < controls.length; i += 1) {
+            if (controls[i] && controls[i].getAttribute('aria-invalid') === 'true') {
+                controls[i].focus();
+                return;
             }
         }
-        input.oninput = () => {
-            clearTimeout(timer);
-            const queryVersion = ++version;
-            timer = setTimeout(() => populate(queryVersion), 250);
-        };
-        input.onkeydown = event => {
-            if (event.key !== "Enter") return;
-            event.preventDefault();
-            clearTimeout(timer);
-            populate(++version);
-        };
-        select.onchange = () => {
-            selected = options.get(select.value);
-            changed();
-        };
-        populate(version);
-        return () => selected;
     }
-    function createDialog(view, quote, onCreated) {
-        const dialog = node(view, "dialog", "", "xs-create");
-        dialog.setAttribute("aria-labelledby", "xs-new-heading");
-        const form = node(dialog, "form", "", "xrm-form");
-        form.id = "xrm-document-form";
-        const heading = node(form, "h2", quote ? t("xrm-quote-new", "New quote") : t("xrm-order-new", "New order"));
-        heading.id = "xs-new-heading";
-        const grid = node(form, "div", "", "xs-fields");
-        const deal = lookup(grid, "deal_id", t("xrm-quote-from-deal", "Deal"),
-            t("xrm-quote-no-deal", "No deal"), "/api/xrm/deals?limit=100", inherit);
-        const product = lookup(grid, "product_id", t("xrm-quote-product", "Product"),
-            t("xrm-quote-no-product", "No catalog product"), "/api/products/items?is_active=true&limit=100", inherit);
-        const customer = field(grid, t("xrm-col-customer", "Customer"), "customer", "text", {
-            required: true, pattern: ".*\\S.*"
+    function payload(ref) {
+        var picked = dealsById[ref.deal.value] || {};
+        var body = {
+            deal_id: ref.deal.value || null,
+            product_id: ref.product.value || null,
+            contact_id: picked.contact_id || null,
+            account_id: picked.account_id || null,
+            customer: ref.customer.value || '',
+            currency: effectiveCurrency(),
+        };
+        if (formKind === 'quotes') {
+            body.title = ref.title.value || '';
+            body.amount = ref.amount.value;
+            body.valid_until = ref.valid.value || null;
+        } else {
+            body.delivery = ref.delivery.value || '';
+            body.total = ref.total.value;
+            body.items = parseInt(ref.quantity.value, 10) || 1;
+        }
+        return body;
+    }
+    function submit(body, draft) {
+        var error = refs.error;
+        error.hidden = true;
+        error.removeAttribute('data-kind');
+        pendingDraftId = draft.id;
+        setCreatePending(true);
+        fetch('/api/xrm/' + draft.kind, {
+            method: 'POST',
+            headers: headers(true),
+            body: JSON.stringify(body),
+        })
+            .then(function (res) {
+                if (!res.ok) return failure(res);
+                if (pendingDraftId === draft.id) {
+                    pendingDraftId = 0;
+                    setCreatePending(false);
+                }
+                if (activeDraftId === draft.id && formKind === draft.kind) {
+                    resetDraft();
+                    refs.form.hidden = true;
+                }
+                onCreated(draft.kind);
+            })
+            .catch(function (failed) {
+                if (pendingDraftId === draft.id) {
+                    pendingDraftId = 0;
+                    setCreatePending(false);
+                }
+                if (activeDraftId !== draft.id || formKind !== draft.kind) return;
+                console.error('document create failed', failed);
+                error.textContent = t(
+                    'xrm-order-create-failed',
+                    'Could not create the document.'
+                ) + (failed && failed.message ? ' ' + failed.message : '');
+                error.setAttribute('data-kind', 'server');
+                error.hidden = false;
+            });
+    }
+    function build() {
+        var form = document.createElement('form');
+        form.id = 'xrm-document-form';
+        form.className = 'xrm-form';
+        form.hidden = true;
+        var deal = select('deal_id');
+        dealOptions(deal);
+        var product = select('product_id');
+        productOptions(product);
+        var customer = input('text', 'customer');
+        var title = input('text', 'title');
+        var delivery = input('text', 'delivery');
+        var amount = input('number', 'amount');
+        amount.step = '0.01'; amount.min = '0';
+        var total = input('number', 'total');
+        total.step = '0.01'; total.min = '0';
+        var quantity = input('number', 'items');
+        quantity.min = '1';
+        quantity.value = '1';
+        quantity.defaultValue = '1';
+        var valid = input('date', 'valid_until');
+        var currency = input('text', 'currency');
+        currency.readOnly = true;
+        currency.setAttribute('aria-readonly', 'true');
+        currency.value = 'USD';
+
+        product.addEventListener('change', function () {
+            syncInherited();
         });
-        const title = quote ? field(grid, t("xrm-col-title", "Title"), "title", "text", {
-            required: true, pattern: ".*\\S.*"
-        }) : null;
-        const delivery = quote ? null : field(grid, t("xrm-col-delivery", "Delivery"), "delivery", "date");
-        const valid = quote ? field(grid, t("xrm-col-valid-until", "Valid until"), "valid_until", "date") : null;
-        const quantity = quote ? null : field(grid, t("xrm-col-items", "Items"), "items", "number",
-            { min: 1, max: 2147483647, required: true, step: 1, value: "1" });
-        const amount = field(grid, quote ? t("xrm-col-value", "Value") : t("xrm-col-total", "Total"),
-            quote ? "amount" : "total", "number", { required: true, min: 0, step: "0.01" });
-        const currency = field(grid, t("xrm-currency", "Currency"), "currency", "text",
-            { required: true, maxLength: 3, pattern: "[a-zA-Z]{3}", value: "USD" });
-        const tax = field(grid, t("sales-tax", "Tax rate (%)"), "tax_rate", "number",
-            { min: 0, max: 100, step: "0.01", value: "0", required: true });
-        const defaults = new Map([[amount, ""], [currency, "USD"], [tax, "0"], [title, ""]]);
-        function update(control, value) {
-            if (!control || (control.value !== defaults.get(control) && control.value !== "")) return;
-            control.value = value;
-            defaults.set(control, control.value);
-        }
-        function inherit() {
-            const item = product(), linked = deal();
-            const value = item?.price != null ? Number(item.price) * (quantity ? quantity.valueAsNumber : 1) : linked?.value;
-            update(amount, value != null && Number.isFinite(Number(value)) ? Number(value).toFixed(2) : "");
-            update(title, item?.name || linked?.title || linked?.name || "");
-            update(currency, item?.currency || linked?.currency || "USD");
-            update(tax, item?.tax_rate ?? "0");
-        }
-        if (quantity) quantity.oninput = inherit;
-        const error = status(form);
-        const actions = node(form, "div", "", "xrm-form-actions");
-        const cancel = node(actions, "button", t("action-cancel", "Cancel"), "xrm-form-btn secondary");
-        cancel.type = "button";
-        cancel.onclick = () => dialog.close();
-        const create = node(actions, "button", t("action-create", "Create"), "xrm-form-btn primary");
-        create.type = "submit";
-        dialog.onclose = () => dialog.remove();
-        dialog.oncancel = event => { if (create.disabled) event.preventDefault(); };
-        form.onsubmit = async event => {
-            event.preventDefault();
-            if (create.disabled) return;
-            const body = {
-                customer: customer.value.trim(),
-                deal_id: deal()?.id || null,
-                product_id: product()?.id || null,
-                currency: currency.value.toUpperCase(),
-                tax_rate: tax.value
-            };
-            if (quote) Object.assign(body, { title: title.value.trim(), valid_until: valid.value || null, amount: amount.value });
-            else Object.assign(body, { delivery: delivery.value, total: amount.value, items: quantity.valueAsNumber });
-            error.textContent = "";
-            cancel.disabled = create.disabled = true;
-            try {
-                const response = await request(quote ? "/api/xrm/quotes" : "/api/xrm/orders",
-                    { method: "POST", body: JSON.stringify(body) });
-                if (!response.ok) throw new Error();
-                const { item } = await response.json();
-                if (!item?.id) throw new Error();
-                dialog.close();
-                onCreated(item);
-            } catch {
-                error.textContent = t("xrm-order-create-failed", "Could not create the document.");
-            } finally { cancel.disabled = create.disabled = false; }
+        deal.addEventListener('change', function () {
+            syncInherited();
+        });
+        customer.addEventListener('input', function () {
+            markEdited('customer', customer.value);
+        });
+        title.addEventListener('input', function () {
+            if (formKind === 'quotes') markEdited('title', title.value);
+        });
+        amount.addEventListener('input', function () {
+            markEdited('amount', amount.value);
+        });
+        total.addEventListener('input', function () {
+            markEdited('amount', total.value);
+        });
+
+        var titleGroup = field(t('xrm-col-title', 'Title'), title);
+        var deliveryGroup = field(t('xrm-col-delivery', 'Delivery'), delivery);
+        var itemsGroup = field(t('xrm-col-items', 'Items'), quantity);
+        var amountGroup = field(t('xrm-col-value', 'Value'), amount);
+        var totalGroup = field(t('xrm-col-total', 'Total'), total);
+        var currencyGroup = field(t('xrm-currency', 'Currency'), currency);
+        var validGroup = field(t('xrm-col-valid-until', 'Valid until'), valid);
+
+        var error = document.createElement('p');
+        error.className = 'xrm-form-error';
+        error.setAttribute('role', 'status');
+        error.setAttribute('aria-live', 'polite');
+        error.hidden = true;
+
+        var actions = document.createElement('div');
+        actions.className = 'xrm-form-actions';
+        var cancel = document.createElement('button');
+        cancel.type = 'button';
+        cancel.className = 'xrm-form-btn secondary';
+        cancel.textContent = t('action-cancel', 'Cancel');
+        cancel.addEventListener('click', function () {
+            resetDraft();
+            form.hidden = true;
+        });
+        var create = document.createElement('button');
+        create.type = 'submit';
+        create.className = 'xrm-form-btn primary';
+        create.textContent = t('action-create', 'Create');
+        actions.appendChild(cancel);
+        actions.appendChild(create);
+
+        form.appendChild(field(t('xrm-quote-product', 'Product'), product));
+        form.appendChild(field(t('xrm-quote-from-deal', 'Deal'), deal));
+        form.appendChild(field(t('xrm-col-customer', 'Customer'), customer));
+        form.appendChild(titleGroup);
+        form.appendChild(deliveryGroup);
+        form.appendChild(itemsGroup);
+        form.appendChild(amountGroup);
+        form.appendChild(totalGroup);
+        form.appendChild(currencyGroup);
+        form.appendChild(validGroup);
+        form.appendChild(error);
+        form.appendChild(actions);
+
+        refs = {
+            form: form, deal: deal, product: product, customer: customer,
+            title: title, titleGroup: titleGroup, delivery: delivery,
+            deliveryGroup: deliveryGroup, itemsGroup: itemsGroup,
+            amount: amount, amountGroup: amountGroup, total: total,
+            totalGroup: totalGroup, currency: currency, currencyGroup: currencyGroup,
+            quantity: quantity, valid: valid, validGroup: validGroup,
+            error: error, create: create, cancel: cancel,
         };
-        dialog.showModal();
-        customer.focus();
+        form.addEventListener('submit', function (event) {
+            event.preventDefault();
+            if (refs.create.disabled || pendingDraftId === activeDraftId) return;
+            if (hasConflicts()) {
+                showConflictError();
+                focusFirstConflict();
+                return;
+            }
+            submit(payload(refs), { id: activeDraftId, kind: formKind });
+        });
+        return form;
     }
-    function wire({ onCreated }) {
-        const view = document.getElementById("xrm-quotes-view");
-        if (!view || view.dataset.documentsBound) return;
-        const quoteButton = view.querySelector("#xrm-quote-new-btn");
-        const orderHeader = view.querySelectorAll(".xrm-list-header")[1];
-        if (!quoteButton || !orderHeader) return;
-        view.dataset.documentsBound = "true";
-        const orderButton = node(orderHeader, "button", t("xrm-order-new", "New order"), "xrm-form-btn primary");
-        orderButton.type = "button";
-        orderButton.id = "xrm-order-new-btn";
-        quoteButton.onclick = () => createDialog(view, true, onCreated);
-        orderButton.onclick = () => createDialog(view, false, onCreated);
+    function show(kind) {
+        var view = document.getElementById('xrm-quotes-view');
+        var form = refs.form;
+        if (!view || !form) return;
+        formKind = kind;
+        var orders = kind === 'orders';
+        refs.titleGroup.hidden = orders;
+        refs.deliveryGroup.hidden = !orders;
+        refs.amountGroup.hidden = orders;
+        refs.totalGroup.hidden = !orders;
+        refs.itemsGroup.hidden = !orders;
+        refs.validGroup.hidden = orders;
+        resetDraft();
+        var table = view.querySelectorAll('.xrm-table')[orders ? 1 : 0];
+        if (table) view.insertBefore(form, table);
+        form.hidden = false;
+        if (orders) refs.delivery.focus();
+        else refs.title.focus();
     }
-    window.gbXrmDocForm = { wire, request };
+    function orderButton(quoteButton) {
+        var existing = document.getElementById('xrm-order-new-btn');
+        if (existing) return existing;
+        var button = document.createElement('button');
+        button.type = 'button';
+        button.id = 'xrm-order-new-btn';
+        button.className = 'xrm-form-btn secondary';
+        button.setAttribute('data-i18n', 'xrm-order-new');
+        button.textContent = t('xrm-order-new', 'New order');
+        quoteButton.insertAdjacentElement('afterend', button);
+        return button;
+    }
+    function wire(options) {
+        var quoteButton = document.getElementById('xrm-quote-new-btn');
+        var view = document.getElementById('xrm-quotes-view');
+        if (!quoteButton || !view || document.getElementById('xrm-document-form')) return;
+        onCreated = (options && options.onCreated) || onCreated;
+        var form = build();
+        view.insertBefore(form, view.querySelector('.xrm-table'));
+        var orders = orderButton(quoteButton);
+        quoteButton.addEventListener('click', function () { show('quotes'); });
+        if (orders) orders.addEventListener('click', function () { show('orders'); });
+    }
+
+    window.gbXrmDocForm = { wire: wire };
 })();

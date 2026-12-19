@@ -479,9 +479,69 @@ botmodels/
 
 ## Testing
 
+BotModels owns the only Python test environment. The reviewed offline CPU
+selection (#4168) covers all 13 tracked `tests/test_*.py` files (103 test
+definitions: 11 unittest modules and 2 pytest modules) from the repository
+root with pytest's combined unittest+pytest collection.
+
 ```bash
-pytest tests/
+bash botmodels/scripts/prepare_test_env.sh /tmp/botmodels-test-venv
+cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml \
+  --no-default-features --features tools --bin check-botmodels-tests -- \
+  --python /tmp/botmodels-test-venv/bin/python --profile cpu --group all
 ```
+
+The runner is also available as `--list`, `--self-test` (planted failure and
+unavailable optional dependency reporting) and `--verify-ci`. It never loads a
+model checkpoint: it forces `CUDA_VISIBLE_DEVICES=""`, `DEVICE=cpu`, `MODE=min`,
+Hugging Face/Transformers offline flags, `PIP_NO_INDEX=1`, temporary output/cache
+directories, and a per-file 45 s / 2048 MiB budget. Results publish only
+sanitized per-file `selected`, `collected`, `passed`, `failed`, `errored`,
+`skipped` and `deselected` counts plus reasons. A new test file, a missing
+mandatory case, a collection error, zero selected tests or an entirely skipped
+required group fails the check. Only the optional Tesseract CLI case may skip,
+with the reason `local Tesseract is absent`; it does not hide the mocked OCR
+unit case.
+
+The reviewed manifest is `tests/offline-profile.json` and the test-only
+dependencies are in `requirements-test.txt` (pinned CPython 3.12 CPU profile,
+including `torch==2.9.0+cpu` from the same CPU index used by
+`scripts/wheelhouse.py`). Shipped `requirements.txt` stays free of pytest and
+model test dependencies. Inventory of the 13 files:
+
+| File | Style | Definitions | Offline profile | Imports/fixtures |
+| --- | --- | ---: | --- | --- |
+| `tests/test_backends.py` | unittest | 8 | pure-offline | backend base/errors, dummy backends |
+| `tests/test_gpu_gate.py` | unittest | 5 | pure-offline | patched CPU/CUDA gate, backend registry |
+| `tests/test_max_body_size.py` | unittest | 7 | pure-offline | ASGI fakes, no network |
+| `tests/test_media_capabilities.py` | unittest | 5 | pure-offline | patched pyzbar/libzbar probes |
+| `tests/test_model_sources.py` | unittest | 6 | pure-offline | temp dirs, model source resolution |
+| `tests/test_mode.py` | unittest | 19 | pure-offline | patched hardware profile |
+| `tests/test_music_service.py` | unittest | 4 | pure-offline | pydantic request/result parsing |
+| `tests/test_ocr_service.py` | pytest | 2 | optional-native | mocked OCR + optional Tesseract CLI skip |
+| `tests/test_outputs_auth.py` | unittest | 8 | in-process-fixture | FastAPI `TestClient`, temp outputs |
+| `tests/test_resource_limits.py` | pytest | 6 | pure-offline | ASGI `UploadFile`, bounded endpoint helpers |
+| `tests/test_security_defaults.py` | unittest | 21 | pure-offline | settings/startup policy patches |
+| `tests/test_speech_routes.py` | unittest | 5 | in-process-fixture | FastAPI `TestClient`, fake speech service |
+| `tests/test_wheelhouse.py` | unittest | 7 | pure-offline | dry-run planner, temp wheel names |
+
+The existing synthetic cases already cover ordinary accepted work and small
+test-configured limits (`test_read_upload_accepts_small_body`,
+`test_declared_body_within_cap_passes`), controlled refusal
+(`test_read_upload_rejects_oversized_body`,
+`test_chunked_body_over_cap_is_rejected_without_reaching_handler`,
+`test_cpu_refuses_gpu_backend_before_loading`), cleanup followed by a small
+successful operation (`test_error_recorded_and_cleared_by_reset`,
+temporary-upload cleanup in `test_totext_passes_a_real_file_to_the_service`)
+and truthful unavailable-capability state (`test_media_capabilities.py`).
+
+CI runs this selection as the independent check `BotModels offline CPU tests
+(#4168)` on GitHub (`.github/workflows/ci.yml`) and Forgejo/ALM
+(`.forgejo/workflows/botmodels.yml`); dependency auditing and platform
+packaging checks remain separate.
+
+`pytest tests/` remains the direct developer invocation inside an already
+prepared test environment.
 
 ---
 

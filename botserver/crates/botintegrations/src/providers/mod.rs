@@ -33,6 +33,10 @@ pub mod github;
 pub mod instagram;
 pub mod rest_client;
 pub mod stripe;
+pub mod plaid;
+pub mod pluggy;
+pub mod truelayer;
+pub mod wise;
 
 /// Unknown provider or action name; maps to HTTP 404.
 pub const ERR_UNKNOWN_ACTION: &str = "unknown_action";
@@ -46,6 +50,12 @@ pub const ERR_VAULT_UNAVAILABLE: &str = "vault_unavailable";
 pub const ERR_STORAGE_UNAVAILABLE: &str = "storage_unavailable";
 /// Prefix for parameter or credential-shape validation failures; HTTP 400.
 pub const ERR_INVALID_REQUEST: &str = "invalid_request";
+/// A banking feed connection may only call read-only actions.
+pub const ERR_ACTION_NOT_READ_ONLY: &str = "action_not_read_only";
+/// Banking consent is missing, expired, revoked or for another workspace.
+pub const ERR_CONSENT_INACTIVE: &str = "consent_inactive";
+/// The provider action targets an account outside the authorized consent.
+pub const ERR_ACCOUNT_NOT_AUTHORIZED: &str = "account_not_authorized";
 
 /// Outcome of one provider action invocation, safe for chat and API output.
 #[derive(Debug, Clone, Serialize)]

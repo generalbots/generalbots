@@ -173,20 +173,37 @@ impl McpClient {
             .ok_or_else(|| format!("MCP server '{}' not found", server_name))?;
 
         if server.connection.connection_type == ConnectionType::Http {
-            let url = format!("{}/tools/list", server.connection.url);
-            let response = self
-                .http_client
-                .get(&url)
-                .timeout(Duration::from_secs(
-                    server.connection.timeout_seconds as u64,
-                ))
-                .send()
-                .await?;
-
-            if response.status().is_success() {
-                let tools: Vec<McpTool> = response.json().await?;
-                return Ok(tools);
+            match protocol::http_initialize(&self.http_client, server)
+                .await
+                .map_err(|e| -> Box<dyn std::error::Error + Send + Sync> { e.into() })?
+            {
+                protocol::HttpInit::JsonRpc(init) => {
+                    if !init.capabilities.tools {
+                        return Err(
+                            "MCP server does not advertise the tools capability".to_string().into()
+                        );
+                    }
+                    let tools = protocol::http_list_tools(&self.http_client, server, &init)
+                        .await
+                        .map_err(|e| -> Box<dyn std::error::Error + Send + Sync> { e.into() })?;
+                    return Ok(tools);
+                }
+                protocol::HttpInit::Legacy => {
+                    let tools = protocol::http_legacy_list_tools(&self.http_client, server)
+                        .await
+                        .map_err(|e| -> Box<dyn std::error::Error + Send + Sync> { e.into() })?;
+                    return Ok(tools);
+                }
             }
+        }
+        if server.connection.connection_type == ConnectionType::Stdio {
+            let tools = protocol::stdio_list_tools(server)
+                .await
+                .map_err(|e| -> Box<dyn std::error::Error + Send + Sync> { e.into() })?;
+            return Ok(tools);
+        }
+        if server.connection.connection_type == ConnectionType::WebSocket {
+            return Err("MCP WebSocket transport is not supported; use HTTP or stdio".into());
         }
 
         Ok(server.tools.clone())
@@ -262,11 +279,48 @@ impl McpClient {
             );
         }
 
-        let result = match server.connection.connection_type {
-            ConnectionType::Http => self.invoke_http(server, &request).await,
-            ConnectionType::Stdio => self.invoke_stdio(server, &request).await,
+        let result: Result<McpResponse, Box<dyn std::error::Error + Send + Sync>> =
+            match server.connection.connection_type {
+            ConnectionType::Http => {
+                // Standard streamable HTTP MCP uses the configured endpoint as
+                // a single JSON-RPC target. Preserve legacy REST adapters when
+                // the endpoint advertises a bare /tools/list or /tools/call.
+                match protocol::http_initialize(&self.http_client, server).await {
+                    Ok(protocol::HttpInit::JsonRpc(init)) => {
+                        if !init.capabilities.tools {
+                            Err(Box::from(
+                                "MCP server does not advertise the tools capability".to_string(),
+                            ))
+                        } else {
+                            protocol::http_call_tool(&self.http_client, server, &request, &init)
+                                .await
+                                .map_err(|e| -> Box<dyn std::error::Error + Send + Sync> {
+                                    e.into()
+                                })
+                        }
+                    }
+                    Ok(protocol::HttpInit::Legacy) => {
+                        let timeout_secs = request
+                            .timeout_seconds
+                            .unwrap_or(server.connection.timeout_seconds)
+                            .max(1) as u64;
+                        protocol::http_legacy_call_tool(
+                            &self.http_client,
+                            server,
+                            &request,
+                            timeout_secs,
+                        )
+                        .await
+                        .map_err(|e| -> Box<dyn std::error::Error + Send + Sync> { e.into() })
+                    }
+                    Err(e) => Err(e.into()),
+                }
+            }
+            ConnectionType::Stdio => protocol::stdio_call_tool(server, &request)
+                .await
+                .map_err(|e| -> Box<dyn std::error::Error + Send + Sync> { e.into() }),
             _ => Err(format!(
-                "Connection type {:?} not yet supported",
+                "Connection type {:?} not supported",
                 server.connection.connection_type
             )
             .into()),

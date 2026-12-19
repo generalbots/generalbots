@@ -6,7 +6,9 @@
  * background" separate from editing or overwriting the source image. The
  * source file is never modified; only a local wallpaper preference is stored. */
 (function (window) {
-  if (window.GBPhotosLightbox) return;
+  var root = document.currentScript?.parentElement?.querySelector(".gb-photos") ||
+    document.querySelector(".gb-photos");
+  if (!root || root.gbPhotosLightbox) return;
   var state = { path: "", name: "", url: "", fit: "cover", position: "center", temp: false, trigger: null };
   var previewRequest = 0;
 
@@ -14,7 +16,13 @@
     return window.gbT ? window.gbT(key, fallback) : fallback;
   }
 
-  function el(id) { return document.getElementById(id); }
+  function el(id) { return root.querySelector("#" + id); }
+
+  function pruneRetainedUrls() {
+    if (window.GBPhotosMedia && typeof window.GBPhotosMedia.pruneRetainedUrls === "function") {
+      window.GBPhotosMedia.pruneRetainedUrls();
+    }
+  }
 
   function setStatus(message, isError) {
     var node = el("photosLbStatus");
@@ -44,6 +52,7 @@
     var request = ++previewRequest;
     state.url = "";
     img.removeAttribute("src");
+    pruneRetainedUrls();
     state.path = context.path || "";
     state.name = context.name || state.path;
     state.trigger = context.trigger || document.activeElement;
@@ -57,8 +66,8 @@
     setStatus(t("photos-lb-preview-hint",
       "Preview only. The desktop stays unchanged until you choose Set as background."));
     try {
-      var url = window.GBPhotos && window.GBPhotos.blobUrlFor
-        ? await window.GBPhotos.blobUrlFor(state.path, state.name)
+      var url = root.gbPhotos && root.gbPhotos.blobUrlFor
+        ? await root.gbPhotos.blobUrlFor(state.path, state.name)
         : "";
       if (request !== previewRequest || !lightbox.isConnected) return;
       if (!url) throw new Error("no-url");
@@ -67,7 +76,7 @@
       img.alt = state.name;
       applyPreview();
     } catch (err) {
-      if (request !== previewRequest || !lightbox.isConnected) return;
+      if ((err && err.name === "AbortError") || request !== previewRequest || !lightbox.isConnected) return;
       setStatus(t("photos-load-failed", "This image could not be loaded from Drive."), true);
     }
   }
@@ -86,6 +95,10 @@
       img.style.objectFit = "";
       img.style.objectPosition = "";
     }
+    if (root.gbPhotos && typeof root.gbPhotos.releaseTempUrl === "function") {
+      root.gbPhotos.releaseTempUrl();
+    }
+    pruneRetainedUrls();
     state.url = "";
     setStatus("");
     state.trigger = null;
@@ -142,7 +155,7 @@
     lightbox.addEventListener("click", function (event) {
       if (event.target === lightbox) close();
     });
-    document.addEventListener("keydown", function (event) {
+    var onKeydown = function (event) {
       if (lightbox.style.display === "none") return;
       if (event.key === "Escape") {
         event.preventDefault();
@@ -156,10 +169,17 @@
         state.fit = "cover";
         applyPreview();
       }
-    });
+    };
+    document.addEventListener("keydown", onKeydown);
+    if (window.GBPhotosMedia && typeof window.GBPhotosMedia.bindDispose === "function") {
+      window.GBPhotosMedia.bindDispose(lightbox, function () {
+        document.removeEventListener("keydown", onKeydown);
+        close();
+      });
+    }
   }
 
   bind();
 
-  window.GBPhotosLightbox = { open: open, close: close };
+  root.gbPhotosLightbox = { open: open, close: close };
 })(window);

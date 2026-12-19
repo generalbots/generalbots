@@ -67,6 +67,9 @@
    * and re-reads the job so the buttons match reality again. */
   function fail(name, error) {
     busy(name, false);
+    if (M.execApi && typeof M.execApi.isStale === "function" && M.execApi.isStale(error)) {
+      return Promise.resolve(null);
+    }
     M.status(M.execApi.describe(error), "error");
     return M.execStream.reconcile().then(function () {
       paint();
@@ -197,8 +200,12 @@
    * short idle instead of on every keystroke (one request, not one per digit). */
   function throttleChanged() {
     if (throttleTimer) clearTimeout(throttleTimer);
+    var scope = M.execApi && typeof M.execApi.scopeKey === "function"
+      ? M.execApi.scopeKey()
+      : null;
     throttleTimer = setTimeout(function () {
       throttleTimer = null;
+      if (scope !== null && M.execApi.scopeKey() !== scope) return;
       applyThrottle();
     }, 600);
   }

@@ -1,0 +1,57 @@
+/* #4387 — bank-feed import state in the existing Integrations connection detail. */
+.integrations-app .integrations-banking-import {
+    display: grid;
+    gap: 8px;
+}
+
+.integrations-app .integrations-banking-import-meta {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 8px 14px;
+    margin: 0;
+}
+
+.integrations-app .integrations-banking-import-meta dt {
+    margin: 0;
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+}
+
+.integrations-app .integrations-banking-import-meta dd {
+    margin: 2px 0 0;
+    font-size: var(--id-text-sm);
+    overflow-wrap: anywhere;
+}
+
+.integrations-app .integrations-banking-import-status {
+    min-height: 1.25em;
+    margin: 0;
+    padding: 8px 10px;
+    border: 1px solid var(--id-line-soft);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-paper);
+    font-size: var(--id-text-xs);
+    color: var(--id-muted);
+}
+
+.integrations-app .integrations-banking-import-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.integrations-app .integrations-banking-import-actions button:focus-visible {
+    box-shadow: var(--id-focus);
+    outline: none;
+}
+
+.integrations-app .integrations-banking-import-actions button:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+}
+
+@media (max-width: 640px) {
+    .integrations-app .integrations-banking-import-meta {
+        grid-template-columns: 1fr;
+    }
+}

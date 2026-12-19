@@ -331,7 +331,8 @@
 <script defer src="/suite/chat/chat-bot-env-tabs.js?v=1"></script>
 <script defer src="/suite/chat/modules/23_autotasks.js?v=1"></script>
 <script defer src="/suite/chat/modules/50_memory.js?v=1"></script>
-<script defer src="/suite/chat/modules/40_consent_cards.js?v=12"></script>
+<script defer src="/suite/chat/modules/40_consent_cards.js?v=13"></script>
+<script defer src="/suite/chat/modules/41_consent_cards_vibe.js?v=1"></script>
 <script src="/suite/chat/modules/45_web_search_toggle.js?v=5"></script>
 <script src="/suite/chat/modules/46_chat_controls_core.js?v=1"></script>
 <script src="/suite/chat/modules/46_chat_controls.js?v=3"></script>
@@ -378,12 +379,18 @@
 (function () {
   "use strict";
 
+  function activeTabId() {
+    return (window.GBMultiChat && window.GBMultiChat.activeId) ||
+      (window.GBTabs && GBTabs.state && GBTabs.state.activeTabId) || "tab-default";
+  }
   function turnActive() {
     var cs = window.ChatState || {};
+    var tabId = activeTabId();
     var state = window.GBTurn && typeof window.GBTurn.state === "function"
-      ? window.GBTurn.state()
+      ? window.GBTurn.state({ tabId: tabId })
       : "idle";
-    return !!cs.isStreaming ||
+    var streaming = !!cs.isStreaming && tabId === "tab-default";
+    return streaming ||
       ["queued", "thinking", "tool", "progress", "streaming"].indexOf(state) !== -1;
   }
 
@@ -398,15 +405,18 @@
 
   function stopTurn(event) {
     if (event) event.preventDefault();
-    if (typeof window.finalizeStreaming === "function") window.finalizeStreaming();
-    if (window.GBTurn && typeof window.GBTurn.cancel === "function") window.GBTurn.cancel();
+    var tabId = activeTabId();
+    if (tabId === "tab-default" && typeof window.finalizeStreaming === "function") window.finalizeStreaming();
+    if (window.GBTurn && typeof window.GBTurn.cancel === "function") window.GBTurn.cancel(activeTabId());
     var cs = window.ChatState;
     if (cs) {
-      cs.isStreaming = false;
-      cs.pendingResponseAt = null;
-      cs.streamingMessageId = null;
+      if (tabId === "tab-default") {
+        cs.isStreaming = false;
+        cs.streamingMessageId = null;
+      }
+      if (!cs.pendingTabId || cs.pendingTabId === tabId) cs.pendingResponseAt = null;
     }
-    if (typeof window.clearChatPending === "function") window.clearChatPending();
+    if (typeof window.clearChatPending === "function") window.clearChatPending(tabId);
     sync();
   }
 

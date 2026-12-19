@@ -69,6 +69,7 @@ fn state() -> Arc<SlidesState<NoopDrive>> {
     Arc::new(SlidesState {
         drive: None,
         conn: Arc::new(conn),
+        bucket_name: "test-bucket".to_string(),
         get_default_bot: Arc::new(|_conn: &mut diesel::PgConnection| {
             (uuid::Uuid::nil(), "route-contract-bot".to_string())
         }),

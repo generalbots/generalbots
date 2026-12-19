@@ -149,7 +149,17 @@ pub async fn run_axum_server(
     #[cfg(not(feature = "vibe"))]
     info!("Serving apps from: {}", site_path);
 
-    let http_rate_config = HttpRateLimitConfig::api();
+    // Local browser UAT can load several suite windows and their static/API
+    // fragments in one burst. Keep the production quota unchanged; an
+    // explicit opt-in is accepted only outside production so a test session
+    // cannot silently weaken a deployed instance.
+    let is_production = botsecurity_core::jwt_secret::is_production_env();
+    let http_rate_config =
+        if !is_production && std::env::var("GB_UAT_RELAXED_RATE_LIMIT").as_deref() == Ok("1") {
+            HttpRateLimitConfig::relaxed()
+        } else {
+            HttpRateLimitConfig::api()
+        };
     let system_limits = SystemLimits::default();
     let (rate_limit_extension, _rate_limiter) =
         create_rate_limit_layer(http_rate_config, system_limits);
@@ -161,7 +171,6 @@ pub async fn run_axum_server(
 
     // #2615 — production is the default posture; only an explicit development
     // mode may lower the guard. Never infer "production" from a positive marker.
-    let is_production = botsecurity_core::jwt_secret::is_production_env();
     info!(
         "Security posture: {} (BOTSERVER_ENV={})",
         if is_production {
@@ -373,13 +382,6 @@ pub(super) fn build_base_router(
     #[cfg(not(feature = "vibe"))]
     let base_router = base_router.nest_service("/static", ServeDir::new(site_path));
 
-    // #3327 — the pre-#3329 CRM deep link at the host root (`/crm`) lands on
-    // XRM in every UI profile: the ServeDir tree, the embedded tree and the
-    // desktop-local build. `/suite/crm` is redirected by the nested UI router.
-    let base_router = base_router
-        .route("/crm", axum::routing::get(legacy_crm_redirect))
-        .route("/crm/*rest", axum::routing::get(legacy_crm_redirect));
-
     let ui_path = std::env::var("BOTUI_PATH").unwrap_or_else(|_| {
         if std::path::Path::new("./botui/ui/suite").exists() {
             "./botui/ui/suite".to_string()
@@ -396,8 +398,6 @@ pub(super) fn build_base_router(
         // #3087 — ServeDir answers `text/html` with no charset; declare UTF-8.
         let utf8_router = |dir: ServeDir| {
             axum::Router::new()
-                .route("/crm", axum::routing::get(legacy_crm_redirect))
-                .route("/crm/*rest", axum::routing::get(legacy_crm_redirect))
                 .fallback_service(dir)
                 .layer(axum::middleware::map_response(with_utf8_charset))
         };
@@ -447,12 +447,6 @@ pub(super) fn build_base_router(
         base_router
     }
 }
-/// Permanent redirect for the pre-#3329 CRM deep links.
-async fn legacy_crm_redirect() -> axum::response::Response {
-    use axum::response::IntoResponse;
-    axum::response::Redirect::permanent("/suite/xrm/xrm.html").into_response()
-}
-
 /// A path that belongs to a machine-facing surface — the API, the DAV router,
 /// an inbound webhook or well-known discovery — rather than an application
 /// route. Such a caller expects JSON, DAV XML or an acknowledgement, never the

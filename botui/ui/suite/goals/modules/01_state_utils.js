@@ -19,6 +19,7 @@
       // the objectives request (`objectivesQuery`).
       level: "all",
     },
+    objectivesLoaded: false,
     // #3251 — the last `GET /api/goals/alignment/by-level` answer, its id index
     // and the failure flag the by-level view renders.
     hierarchy: null,
@@ -27,10 +28,26 @@
   };
 
 
+  function interpolate(text, params) {
+    if (text == null) return text;
+    if (!params || typeof params !== "object") return text;
+    return Object.keys(params).reduce(function (out, name) {
+      const escaped = String(name).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const value = params[name] == null ? "" : String(params[name]);
+      return out.replace(new RegExp("\\{\\s*\\$?\\s*" + escaped + "\\s*\\}", "g"), () => value);
+    }, String(text));
+  }
+
   // `params` is forwarded: the catalog stores placeholders such as
   // `{ $count }`, and gbT(key, fallback, params) substitutes them (#3227).
+  // Standalone pages can load without gbT; interpolate the fallback too so
+  // visible briefing text never keeps raw `{action}` placeholders (#4221).
   function t(key, fallback, params) {
-    return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
+    if (typeof window.gbT === "function") {
+      const value = window.gbT(key, fallback, params);
+      if (value !== key) return interpolate(value, params);
+    }
+    return interpolate(fallback, params);
   }
 
   function escapeHtml(value) {

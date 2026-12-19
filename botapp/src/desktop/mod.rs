@@ -18,6 +18,7 @@ pub mod activity;
 pub mod app;
 #[cfg(feature = "gblite")]
 pub mod app_lite;
+pub mod associations;
 pub mod commands;
 #[cfg(feature = "desktop-local")]
 pub(crate) mod exit_decision;
@@ -28,6 +29,7 @@ pub mod boot_steps;
 #[cfg(feature = "desktop-local")]
 pub mod boot_supervisor;
 pub mod data_root;
+pub mod desktop_registration;
 pub mod download;
 #[cfg(feature = "gblite")]
 pub mod edition_migration;
@@ -46,12 +48,17 @@ pub mod dbus_isolation;
 pub mod favicon;
 pub mod fs_scope;
 pub mod i18n;
+pub mod local_files;
 #[cfg(feature = "desktop-local")]
 pub mod open_download;
 pub mod payload;
 pub(crate) mod no_window;
+pub mod quit;
+pub mod requests;
 pub mod safe_command;
 pub mod single_instance;
+pub mod window_bounds;
+pub mod windows;
 #[cfg(feature = "desktop-local")]
 pub mod recovery;
 #[cfg(feature = "desktop-local")]

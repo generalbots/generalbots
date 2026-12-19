@@ -22,6 +22,17 @@ pub async fn handle_start_presenter<D: DriveOps>(
     Json(req): Json<StartPresenterRequest>,
 ) -> Result<Json<PresenterSessionResponse>, (StatusCode, Json<serde_json::Value>)> {
     let user_id = user.owner_id().to_string();
+    let presentation_id = req.presentation_id.trim();
+    if presentation_id.is_empty() || presentation_id == "current" || presentation_id == "new" {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({
+                "error": "Save the presentation before presenting it.",
+                "code": "slides_present_unsaved",
+                "retryable": false
+            })),
+        ));
+    }
 
     let drive = state.drive.as_ref().ok_or_else(|| {
         (
@@ -30,7 +41,7 @@ pub async fn handle_start_presenter<D: DriveOps>(
         )
     })?;
 
-    let _presentation = load_presentation_by_id(drive, &user_id, &req.presentation_id)
+    let _presentation = load_presentation_by_id(drive, &user_id, presentation_id)
         .await
         .map_err(|e| {
             (
@@ -45,7 +56,7 @@ pub async fn handle_start_presenter<D: DriveOps>(
 
     let session = PresenterSession {
         id: uuid::Uuid::new_v4().to_string(),
-        presentation_id: req.presentation_id,
+        presentation_id: presentation_id.to_string(),
         current_slide: 0,
         started_at: chrono::Utc::now(),
         elapsed_time: Some(0),
@@ -135,22 +146,99 @@ pub async fn handle_end_presenter<D: DriveOps>(
     Ok(Json(serde_json::json!({ "success": true })))
 }
 
+pub(crate) fn resolve_notes_index(
+    slides: &[crate::types::Slide],
+    stable_id: Option<&str>,
+    requested_index: Option<usize>,
+) -> Result<usize, (StatusCode, Json<serde_json::Value>)> {
+    if let Some(raw_id) = stable_id.map(str::trim).filter(|value| !value.is_empty()) {
+        if let Some(index) = slides.iter().position(|slide| slide.id == raw_id) {
+            if let Some(requested) = requested_index.filter(|requested| *requested != index) {
+                return Err((
+                    StatusCode::CONFLICT,
+                    Json(serde_json::json!({
+                        "error": "Slide moved",
+                        "code": "slide_moved",
+                        "slide_id": raw_id,
+                        "slide_index": index,
+                        "requested_index": requested
+                    })),
+                ));
+            }
+            return Ok(index);
+        }
+        // Legacy/fallback keys carry the positional index explicitly. They are
+        // accepted only when the id did not resolve, so a real slide id always
+        // wins over a stale numeric fallback.
+        let fallback = raw_id.strip_prefix("s:").unwrap_or(raw_id);
+        if let Ok(index) = fallback.parse::<usize>() {
+            if index < slides.len() {
+                if let Some(requested) = requested_index.filter(|requested| *requested != index) {
+                    return Err((
+                        StatusCode::CONFLICT,
+                        Json(serde_json::json!({
+                            "error": "Slide moved",
+                            "code": "slide_moved",
+                            "slide_id": raw_id,
+                            "slide_index": index,
+                            "requested_index": requested
+                        })),
+                    ));
+                }
+                return Ok(index);
+            }
+        }
+        return Err((
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": "Invalid slide id" })),
+        ));
+    }
+    let index = requested_index.unwrap_or(0);
+    if index >= slides.len() {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": "Invalid slide index" })),
+        ));
+    }
+    Ok(index)
+}
+
 pub async fn handle_get_presenter_notes<D: DriveOps>(
     State(state): State<Arc<SlidesState<D>>>,
     user: SlidesUser,
     Query(params): Query<HashMap<String, String>>,
 ) -> Result<Json<PresenterNotesResponse>, (StatusCode, Json<serde_json::Value>)> {
-    let presentation_id = match params.get("presentation_id") {
-        Some(id) => id.clone(),
+    let presentation_id = match params
+        .get("presentation_id")
+        .or_else(|| params.get("id"))
+        .map(|id| id.trim())
+        .filter(|id| !id.is_empty())
+    {
+        Some(id) => id.to_string(),
         None => {
             log::warn!("slides presenter notes: missing presentation_id query parameter");
-            String::new()
+            return Err((
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({ "error": "Missing presentation_id" })),
+            ));
         }
     };
-    let slide_index: usize = params
-        .get("slide_index")
-        .and_then(|s| s.parse().ok())
-        .unwrap_or(0);
+    let requested_index: Option<usize> = match params.get("slide_index") {
+        Some(value) if !value.trim().is_empty() => match value.trim().parse::<usize>() {
+            Ok(index) => Some(index),
+            Err(_) => {
+                return Err((
+                    StatusCode::BAD_REQUEST,
+                    Json(serde_json::json!({ "error": "Invalid slide index" })),
+                ));
+            }
+        },
+        _ => None,
+    };
+    let stable_id = params
+        .get("slide_id")
+        .or_else(|| params.get("slide_key"))
+        .map(String::as_str);
     let user_id = user.owner_id().to_string();
 
     let drive = state.drive.as_ref().ok_or_else(|| {
@@ -173,19 +261,12 @@ pub async fn handle_get_presenter_notes<D: DriveOps>(
             )
         })?;
 
-    if slide_index >= presentation.slides.len() {
-        return Err((
-            StatusCode::BAD_REQUEST,
-            Json(serde_json::json!({ "error": "Invalid slide index" })),
-        ));
-    }
-
+    let slide_index = resolve_notes_index(&presentation.slides, stable_id, requested_index)?;
     let notes = presentation.slides[slide_index].notes.clone();
-    let next_slide_notes = if slide_index + 1 < presentation.slides.len() {
-        presentation.slides[slide_index + 1].notes.clone()
-    } else {
-        None
-    };
+    let next_slide_notes = presentation
+        .slides
+        .get(slide_index + 1)
+        .and_then(|slide| slide.notes.clone());
 
     Ok(Json(PresenterNotesResponse {
         slide_index,
@@ -193,4 +274,52 @@ pub async fn handle_get_presenter_notes<D: DriveOps>(
         next_slide_notes,
         next_slide_thumbnail: None,
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::resolve_notes_index;
+    use crate::utils::{create_blank_slide, create_default_theme};
+
+    fn slides() -> Vec<crate::types::Slide> {
+        let theme = create_default_theme();
+        ["first", "middle", "last"]
+            .iter()
+            .map(|id| {
+                let mut slide = create_blank_slide(&theme);
+                slide.id = (*id).to_string();
+                slide
+            })
+            .collect()
+    }
+
+    #[test]
+    fn stable_slide_id_survives_reorder() {
+        let mut list = slides();
+        list.swap(0, 2);
+        let index = resolve_notes_index(&list, Some("last"), None);
+        assert!(matches!(index, Ok(0)), "the reordered slide id must resolve to its new index");
+    }
+
+    #[test]
+    fn stale_index_with_moved_stable_id_is_rejected() {
+        let mut list = slides();
+        list.swap(0, 2);
+        let result = resolve_notes_index(&list, Some("last"), Some(2));
+        assert!(result.is_err(), "a moved slide must not answer with another slide's notes");
+        let (status, body) = result.expect_err("conflict");
+        assert_eq!(status, axum::http::StatusCode::CONFLICT);
+        assert_eq!(body.0["code"], "slide_moved");
+        assert_eq!(body.0["slide_index"], 0);
+        assert_eq!(body.0["requested_index"], 2);
+    }
+
+    #[test]
+    fn numeric_fallback_still_works_without_a_stable_id() {
+        let list = slides();
+        assert!(matches!(resolve_notes_index(&list, None, Some(1)), Ok(1)));
+        assert!(matches!(resolve_notes_index(&list, Some("s:1"), None), Ok(1)));
+        assert!(resolve_notes_index(&list, None, Some(9)).is_err());
+        assert!(resolve_notes_index(&list, Some("missing"), None).is_err());
+    }
 }

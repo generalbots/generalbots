@@ -61,9 +61,10 @@ function campaignsPublishKey() {
 window.CampStudio.actions = {
 
   showModal(id) {
-    var st = window.CampStudio.state;
+    var self = this, st = window.CampStudio.state;
     var modal = document.getElementById("campaign-modal");
     if (!modal) return;
+    var requestSeq = this.editRequestSeq = (this.editRequestSeq || 0) + 1;
     this.lastFocus = document.activeElement;
     var title = document.getElementById("campaign-modal-title");
     st.editingId = id || null;
@@ -82,6 +83,7 @@ window.CampStudio.actions = {
 
     if (id) {
       window.CampStudio.api.get(decodeURIComponent(id)).then(function (c) {
+        if (requestSeq !== self.editRequestSeq) return;
         var nameInput = document.getElementById("campaign-name");
         var channelSelect = document.getElementById("campaign-channel");
         var budgetInput = document.getElementById("campaign-budget");
@@ -95,8 +97,8 @@ window.CampStudio.actions = {
         if (subjectInput) subjectInput.value = metrics.subject || "";
         st.templateId = metrics.template_id || null;
         window.CampStudio.editor.setContent(metrics.body || "");
+        window.CampStudio.state.channelImages = {};
         if (metrics.images && typeof metrics.images === "object") {
-          window.CampStudio.state.channelImages = {};
           Object.keys(metrics.images).forEach(function (ch) {
             if (Array.isArray(metrics.images[ch])) {
               window.CampStudio.state.channelImages[ch] = metrics.images[ch].slice();
@@ -113,6 +115,7 @@ window.CampStudio.actions = {
           });
         }
       }).catch(function (err) {
+        if (requestSeq !== self.editRequestSeq) return;
         console.error("Failed to load campaign for edit:", err);
         campaignsModalStatus(campaignsT("campaigns-load-failed",
           "This campaign could not be loaded. The draft is unchanged."), true);
@@ -121,6 +124,7 @@ window.CampStudio.actions = {
       var form = document.getElementById("campaign-form");
       if (form) form.reset();
       window.CampStudio.editor.setContent("");
+      window.CampStudio.state.channelImages = {};
       st.channel = "email";
       var ch = document.getElementById("campaign-channel");
       if (ch) ch.value = "email";
@@ -132,6 +136,7 @@ window.CampStudio.actions = {
   },
 
   hideModal() {
+    this.editRequestSeq = (this.editRequestSeq || 0) + 1;
     var modal = document.getElementById("campaign-modal");
     if (!modal) return;
     modal.style.display = "none";
@@ -347,11 +352,20 @@ window.CampStudio.actions = {
     }
 
     say(campaignsT("campaigns-publishing", "Publishing…"));
-    // #3363 — one key per publish intent: a retry after a failed or lost
-    // response reuses it (the server replays the prior result). It is rotated
-    // only once the server accepted the publish, so a deliberate new send gets
-    // a new key and is not deduped.
-    if (!st.publishIdempotencyKey) st.publishIdempotencyKey = campaignsPublishKey();
+    // #3363/#4310 — one key per publish intent: a retry after a failed or
+    // lost response reuses it (the server replays the prior result). The
+    // fingerprint binds the key to this campaign/list/channel choice, so a
+    // deliberately changed publication never inherits a stale key; it rotates
+    // only once the server accepted the publish.
+    var intentFingerprint = [
+      String(st.publishingId),
+      String(listId),
+      channels.slice().sort().join(","),
+    ].join("|");
+    if (!st.publishIdempotencyKey || st.publishIntentFingerprint !== intentFingerprint) {
+      st.publishIdempotencyKey = campaignsPublishKey();
+      st.publishIntentFingerprint = intentFingerprint;
+    }
     var idempotencyKey = st.publishIdempotencyKey;
     try {
       var resp = await fetch("/api/xrm/campaigns/" + encodeURIComponent(st.publishingId) + "/publish", {
@@ -364,9 +378,20 @@ window.CampStudio.actions = {
         }),
       });
       var data = await resp.json();
-      if (!resp.ok) throw new Error(data.error || ("Publish failed: " + resp.status));
+      if (!resp.ok) {
+        var unavailable = Object.keys(data.channel_errors || {});
+        if (unavailable.length) {
+          throw new Error(campaignsT(
+            "campaigns-published-unavailable",
+            "Channel unavailable: {channels}. Nothing was sent on those channels. Configure the delivery transport and try again.",
+            { channels: unavailable.join(", ") }
+          ));
+        }
+        throw new Error(data.error || ("Publish failed: " + resp.status));
+      }
       if (st.publishIdempotencyKey === idempotencyKey) {
         st.publishIdempotencyKey = null;
+        st.publishIntentFingerprint = null;
       }
       if (status) status.style.display = "none";
       this.closePublish();
@@ -385,8 +410,8 @@ window.CampStudio.actions = {
       var failedChannels = Object.keys(data.channel_errors || {});
       if (failedChannels.length) {
         summary += "\n" + campaignsT(
-          "campaigns-published-errors",
-          "No provider for: {channels}. Nothing was sent on those channels.",
+          "campaigns-published-unavailable",
+          "Channel unavailable: {channels}. Nothing was sent on those channels. Configure the delivery transport and try again.",
           { channels: failedChannels.join(", ") }
         );
       }
@@ -397,7 +422,7 @@ window.CampStudio.actions = {
       if (status) {
         status.style.display = "block";
         status.textContent = campaignsT("campaigns-publish-failed",
-          "Publish failed: {message}. Nothing was sent.", { message: err.message });
+          "Publish failed: {error}", { error: err.message });
       }
     }
   },

@@ -264,21 +264,6 @@ function downloadFile(fileId, fileName){
     return kit.download('o365', '/api/o365/onedrive/download/'+fileId, fileName || ('o365-file-'+fileId));
 }
 
-function showCreateMeeting(){
-    var modal=document.getElementById('meeting-modal');
-    if(modal)modal.style.display='flex';
-}
-
-async function createMeeting(){
-    var subject=document.getElementById('meeting-subject').value;
-    var start=document.getElementById('meeting-start').value;
-    var end=document.getElementById('meeting-end').value;
-    var attendees=document.getElementById('meeting-attendees').value;
-    if(!subject||!start){showFeedback('Subject and start time required','error');return}
-    var data=await apiCall('/api/o365/calendar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({subject:subject,start:start,end:end,attendees:attendees.split(',').map(function(e){return e.trim()})})});
-    if(data){hideModal('meeting-modal');showFeedback('Meeting created','success');loadCalendar()}
-}
-
 async function syncNow(){
     showFeedback(t('o365-syncing','Syncing…'),'success');
     var data=await apiCall('/api/o365/sync',{method:'POST'});
@@ -382,12 +367,10 @@ function bindDelegated(){
         var action = btn.getAttribute('data-o365-action');
         if (action === 'load-all') loadAll();
         else if (action === 'setup-help') openSetupHelp();
-        else if (action === 'show-create-meeting') showCreateMeeting();
         else if (action === 'sync-now') syncNow();
         else if (action === 'connect') connectAccount();
         else if (action === 'disconnect') disconnectAccount();
-        else if (action === 'hide-modal') hideModal(btn.getAttribute('data-o365-modal') || 'meeting-modal');
-        else if (action === 'create-meeting') createMeeting();
+        else if (action === 'hide-modal') hideModal(btn.getAttribute('data-o365-modal'));
     });
     root.addEventListener('change', function(e){
         var sel = e.target.closest('[data-o365-sync]');
@@ -450,6 +433,6 @@ function init(){
     loadAll();
 }
 
-window._o365={switchTab:switchTab,navigateFolder:navigateFolder,navigateTo:navigateTo,downloadFile:downloadFile,showCreateMeeting:showCreateMeeting,createMeeting:createMeeting,syncNow:syncNow,updateSync:updateSync,connectAccount:connectAccount,disconnectAccount:disconnectAccount,showModal:showModal,hideModal:hideModal,loadAll:loadAll};
+window._o365={switchTab:switchTab,navigateFolder:navigateFolder,navigateTo:navigateTo,downloadFile:downloadFile,syncNow:syncNow,updateSync:updateSync,connectAccount:connectAccount,disconnectAccount:disconnectAccount,showModal:showModal,hideModal:hideModal,loadAll:loadAll};
 init();
 })();

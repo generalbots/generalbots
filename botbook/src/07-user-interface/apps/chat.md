@@ -398,7 +398,8 @@ reaches the page:
 - model-authored `<script>` elements are **never** executed — the chat no
   longer builds functions from reply text
 
-The 16-payload XSS/mXSS corpus runs in CI (`webtest-sanitize-xss.js`) against
+The 16-payload XSS/mXSS corpus runs in CI through
+`scripts/botcheck/src/bin/ui_tests_batch_100/gb7_sanitize_xss.rs` against
 the same policy; `GBSanitize.selfTest()` runs it in a real DOM.
 
 The same rule applies while a reply is still streaming. Interactive code the

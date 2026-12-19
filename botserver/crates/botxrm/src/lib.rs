@@ -117,6 +117,8 @@ pub mod bulk_types;
 pub mod contacts_api;
 pub(crate) mod contacts_api_helpers;
 pub mod categories;
+pub mod commercial_isolation;
+pub mod commercial_scope;
 /// #3327 — legacy XRM parity table and the pre-#3329 `/api/crm/*` tombstones.
 pub mod compat;
 pub mod content;
@@ -141,6 +143,11 @@ pub mod pipelines;
 pub mod programmes;
 pub mod models;
 pub mod requests;
+/// #4405 — currency-aware XRM statistics aggregation and presentation.
+pub(crate) mod stats_money;
+pub(crate) mod stats_money_render;
+/// #4407 — shared calendar-month reporting boundary for Won This Month.
+pub mod reporting_period;
 /// #2548 — typed revenue attribution / contact-segment bridge.
 pub mod revenue;
 pub mod routes;

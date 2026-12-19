@@ -29,7 +29,16 @@ function vibeApi(path, options) {
         options.headers["Content-Type"] = "application/json";
         options.body = JSON.stringify(options.body);
     }
-    return vibeAuthFetch(path, options).then(function (response) {
+    var call = null;
+    if (typeof vibeAuthFetch === "function") {
+        call = function (pathArg, opts) { return vibeAuthFetch(pathArg, opts); };
+    } else if (typeof fetch === "function") {
+        call = function (pathArg, opts) { return fetch(pathArg, opts); };
+    }
+    if (!call) {
+        return Promise.resolve(vibeApiFailure(0, "Vibe session transport is unavailable.", { network_error: true }));
+    }
+    return call(path, options).then(function (response) {
         var status = response.status;
         return response.json().then(function (data) {
             if (!response.ok) {

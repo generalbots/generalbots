@@ -58,7 +58,7 @@ pub(crate) fn run_git(cwd: &Path, args: &[&str]) -> Result<String, String> {
 }
 
 pub(crate) fn alm_repo(name: &str) -> String {
-    botvibe::vm_lifecycle::VmLifecycle::alm_repo(name)
+    botvibe::vm_lifecycle::VmLifecycle::project_slug(name)
 }
 
 /// Token-free clone URL against the INTERNAL ALM base (same source
@@ -166,7 +166,7 @@ pub(crate) fn ensure_checkout_with_heal(
 /// back to a minimal README for fresh bots) and wires the Forgejo repo,
 /// origin remote and initial `main` push via `git_mode::ensure_git_repo`.
 fn provision_repo(pool: &DbPool, project: &MonitoredBot, org: &str) -> Result<(), String> {
-    let safe_name = botvibe::harness::sanitize_project_id(&project.name)?;
+    let safe_name = alm_repo(&project.name);
     let cwd = botvibe::harness::ensure_workspace(&safe_name)?;
     let registry = botvibe::projects::ProjectRegistry::new(pool.clone());
     let mut p = registry

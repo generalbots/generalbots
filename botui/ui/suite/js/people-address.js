@@ -141,12 +141,26 @@
 
     function attach(input) {
         if (!input) return;
-        input.dataset = input.dataset || {};
-        if (input.dataset.peopleAddressBound === "1") return;
-        input.dataset.peopleAddressBound = "1";
+        var bound = typeof input.getAttribute === "function"
+            ? input.getAttribute("data-people-address-bound")
+            : "";
+        if (bound === "1") return;
+        // A native input's `dataset` property is read-only; never assign it.
+        if (typeof input.setAttribute === "function") {
+            input.setAttribute("data-people-address-bound", "1");
+        } else if (input.dataset) {
+            input.dataset.peopleAddressBound = "1";
+        }
         input.addEventListener("keydown", function (event) {
             if (event.key !== "Enter" || event.isComposing) return;
+            var before = String(input.value == null ? "" : input.value);
             complete(input);
+            // Completing the address must not submit the surrounding contact
+            // form and close the dialog before the user can review the value.
+            if (typeof event.preventDefault === "function" &&
+                String(input.value == null ? "" : input.value) !== before) {
+                event.preventDefault();
+            }
         });
         input.addEventListener("blur", function () {
             complete(input);

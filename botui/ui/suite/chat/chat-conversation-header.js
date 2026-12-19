@@ -98,13 +98,16 @@
     input.value = input.dataset.lastSaved = title || "";
   }
 
+  var titleFetchSeq = 0;
   async function refreshTitle() {
     var sid = currentSessionId();
+    var seq = (++titleFetchSeq);
     if (!sid) {
       setTitle("");
       return;
     }
     var title = await fetchSessionTitle(sid);
+    if (seq !== titleFetchSeq || sid !== currentSessionId()) return;
     setTitle(title);
   }
 

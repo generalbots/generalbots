@@ -47,3 +47,28 @@ social-refine-empty = Write a draft before asking Chat to refine it.
 social-refine-context = Post draft for {community} ({audience}): {excerpt}
 social-refine-private = Chat keeps this revision private. Nothing is posted until you publish.
 social-publish-hint = Publish (Ctrl+Enter)
+
+# #4429 — person follow is unavailable; no praise write is made
+social-people-to-follow = People to Follow
+social-people-empty = No suggestions
+social-follow = Follow
+social-follow-unavailable = Following is not available yet. No follow request was sent.
+
+# #4428 — Analytics states, unavailable sources and measured zero
+social-analytics-title = Social Analytics
+social-analytics-engagement = Engagement
+social-analytics-followers = Followers
+social-analytics-history-title = Engagement Over Time
+social-analytics-best-times-title = Best Posting Times
+social-analytics-loading = Loading analytics…
+social-analytics-unavailable = Unavailable
+social-analytics-history-empty = No recorded engagement yet.
+social-analytics-posting-times-unavailable = Posting time suggestions are not available for this installation.
+social-analytics-failed = Could not load analytics. Try again.
+social-analytics-workspace-changed = Workspace changed. Refresh analytics to see this workspace's data.
+social-analytics-chart-label = Daily engagement over the last seven days
+
+# #4312 — per-destination publish receipts and targeted retry
+social-receipt-published = Published to {community}
+social-receipt-failed = Could not publish to {community}
+social-retry-destination = Retry {community}

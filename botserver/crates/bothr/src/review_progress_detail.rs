@@ -228,7 +228,7 @@ pub async fn get_review(
     })?;
     let cycle = resolve_cycle(&mut conn, branch, cycle_from_query(&query)?)?
         .ok_or_else(|| not_found("No active review cycle."))?;
-    let actor = botcore::shared::tenant::email_from_claims(&headers).unwrap_or_default();
+    let actor = botcore::shared::tenant::email_from_request(&headers).unwrap_or_default();
     let detail = load_detail(&mut conn, branch, cycle.id, employee_id, &actor)?;
     Ok(Json(serde_json::json!({ "item": detail })))
 }

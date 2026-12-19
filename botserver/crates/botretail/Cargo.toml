@@ -13,6 +13,7 @@ thiserror = { workspace = true }
 uuid = { workspace = true, features = ["v4", "serde"] }
 diesel = { workspace = true, features = ["postgres", "r2d2", "serde_json", "chrono", "uuid", "numeric"] }
 botcore = { workspace = true }
+botpos = { workspace = true }
 axum = { workspace = true }
 serde_json = { workspace = true }
 

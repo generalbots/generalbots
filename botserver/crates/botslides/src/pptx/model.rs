@@ -9,7 +9,7 @@
 use crate::ooxml::format::{normalize_align, normalize_color};
 use crate::ooxml::GeometryPx;
 use crate::ooxml::TextFormat;
-use crate::types::{Presentation, Slide, SlideElement};
+use crate::types::{ChartData, Presentation, Slide, SlideElement};
 
 /// Paragraphs of one slide as the editor model sees them: each text element
 /// contributes one entry per `\n`-separated line, in document order. Blank
@@ -26,25 +26,43 @@ pub fn slide_paragraphs(slide: &Slide) -> Vec<String> {
         .collect()
 }
 
+#[derive(Debug, Clone)]
 pub struct ModelShape {
     pub paragraphs: Vec<String>,
     pub rect: GeometryPx,
     /// Text formatting the canvas holds for this shape (#3268). Import fills
     /// it from the package, so an untouched deck compares equal on both sides.
     pub format: TextFormat,
+    /// Authored rotation in degrees (#4194).
+    pub rotation: f64,
 }
 
 /// One native table of the editor model.
+#[derive(Debug, Clone)]
 pub struct ModelTable {
     pub rows: Vec<Vec<String>>,
 }
 
 /// One slide of the editor model, in presentation order.
+#[derive(Debug, Clone)]
 pub struct ModelSlide {
+    /// Stable source identity carried from import (#4259).
+/// `None` for slides created in the editor.
+    pub source_id: Option<String>,
     pub shapes: Vec<ModelShape>,
     pub tables: Vec<ModelTable>,
     pub pictures: usize,
+    /// Picture frames in document order, for change detection (#4194).
+    pub picture_frames: Vec<GeometryPx>,
+    /// Picture rotations in degrees, in document order (#4194).
+    pub picture_rotations: Vec<f64>,
     pub charts: usize,
+    /// Chart frame rotations in degrees, in document order (#4194).
+    pub chart_rotations: Vec<f64>,
+    /// Native chart values/labels in document order, for cache patching (#4188).
+    pub chart_data: Vec<ChartData>,
+    /// Table frame rotations in degrees, in table order (#4194).
+    pub table_rotations: Vec<f64>,
     /// Element types the patch path does not model (a media clip, an embed).
     /// Their presence on a slide with a source package is refused, never
     /// dropped.
@@ -84,14 +102,34 @@ pub fn model_slides(presentation: &Presentation) -> Vec<ModelSlide> {
         .map(|slide| {
             let mut shapes = Vec::new();
             let mut tables = Vec::new();
+            let mut table_rotations = Vec::new();
             let mut pictures = 0usize;
+            let mut picture_frames = Vec::new();
+            let mut picture_rotations = Vec::new();
             let mut charts = 0usize;
+            let mut chart_rotations = Vec::new();
+            let mut chart_data = Vec::new();
             let mut other = Vec::new();
             for element in &slide.elements {
                 match element.element_type.as_str() {
                     "text" | "shape" => shapes.push(model_shape(element)),
-                    "image" => pictures = pictures.saturating_add(1),
-                    "chart" => charts = charts.saturating_add(1),
+                    "image" => {
+                        pictures = pictures.saturating_add(1);
+                        picture_frames.push(GeometryPx {
+                            x: element.x,
+                            y: element.y,
+                            width: element.width,
+                            height: element.height,
+                        });
+                        picture_rotations.push(element.rotation);
+                    }
+                    "chart" => {
+                        charts = charts.saturating_add(1);
+                        chart_rotations.push(element.rotation);
+                        if let Some(data) = &element.content.chart_data {
+                            chart_data.push(data.clone());
+                        }
+                    }
                     "table" => {
                         if let Some(table) = &element.content.table_data {
                             tables.push(ModelTable {
@@ -105,6 +143,7 @@ pub fn model_slides(presentation: &Presentation) -> Vec<ModelSlide> {
                                     })
                                     .collect(),
                             });
+                            table_rotations.push(element.rotation);
                         }
                     }
                     kind => other.push(kind.to_string()),
@@ -114,10 +153,16 @@ pub fn model_slides(presentation: &Presentation) -> Vec<ModelSlide> {
             let mut chart_parts = Vec::new();
             let part_xml = super::export::slide_xml(slide, &mut images, &mut chart_parts);
             ModelSlide {
+                source_id: Some(slide.id.clone()),
                 shapes,
                 tables,
                 pictures,
+                picture_frames,
+                picture_rotations,
                 charts,
+                chart_rotations,
+                chart_data,
+                table_rotations,
                 other,
                 notes: slide
                     .notes
@@ -157,6 +202,7 @@ fn model_shape(element: &SlideElement) -> ModelShape {
             height: element.height,
         },
         format: text_format(element),
+        rotation: element.rotation,
     }
 }
 

@@ -41,7 +41,14 @@ fn existing_cols(xml: &str) -> Option<BTreeMap<u32, (Option<u32>, bool)>> {
         let tag = &block[at..=end];
         let min = attr(tag, "min").and_then(|value| value.parse::<u32>().ok());
         let max = attr(tag, "max").and_then(|value| value.parse::<u32>().ok());
-        let width = attr(tag, "width").and_then(|value| value.parse::<u32>().ok());
+        // Fractional widths (e.g. `13.5`) are rounded into the model's integer
+        // width, so compare them by that same rounding. Parsing only integer
+        // widths made every untouched save rewrite `<cols>` and lose the
+        // original fractional formatting (#4252).
+        let width = attr(tag, "width")
+            .and_then(|value| value.parse::<f64>().ok())
+            .filter(|value| value.is_finite() && *value > 0.0)
+            .map(|value| value.round() as u32);
         let hidden = matches!(attr(tag, "hidden"), Some("1") | Some("true"));
         if let (Some(min), Some(max)) = (min, max) {
             for column in min..=max {
@@ -409,5 +416,15 @@ mod tests {
         assert!(!out.contains("/<"), "tag lost its `>`: {out}");
         assert_eq!(out.matches("<mergeCells").count(), 1, "got: {out}");
         assert_eq!(out.matches("</mergeCells>").count(), 1, "got: {out}");
+    }
+
+    #[test]
+    fn fractional_column_widths_match_the_rounded_model_without_rewrite() {
+        let ws = Worksheet {
+            column_widths: Some(HashMap::from([(0u32, 14u32)])),
+            ..Worksheet::default()
+        };
+        let xml = r#"<worksheet><cols><col min="1" max="1" width="13.5" customWidth="1"/></cols><sheetData/></worksheet>"#;
+        assert_eq!(patch_cols(xml, &ws), xml, "width 13.5 must not rewrite");
     }
 }

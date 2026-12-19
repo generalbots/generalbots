@@ -72,6 +72,7 @@ window.GBCalc = window.GBCalc || {};
         var u = window.GBAuthGuard.getUser();
         if (u && u.id) return String(u.id);
       }
+      if (window.__GB_SESSION__ && window.__GB_SESSION__.user_id) return String(window.__GB_SESSION__.user_id);
       var raw = localStorage.getItem("gb-user-data");
       if (raw) {
         var data = JSON.parse(raw);

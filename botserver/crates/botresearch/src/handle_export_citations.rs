@@ -192,62 +192,231 @@ pub async fn handle_sources<S: ResearchState>(
     Html(html)
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub(super) struct SavedReference {
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub id: String,
+    #[serde(default)]
+    pub title: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub url: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub snippet: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub(super) struct SavedItemContent {
+    pub answer: String,
+    #[serde(default)]
+    pub sources: Vec<SavedReference>,
+}
+
+fn field_text(value: &serde_json::Value, keys: &[&str]) -> String {
+    for key in keys {
+        if let Some(text) = value.get(*key).and_then(|v| v.as_str()) {
+            let trimmed = text.trim();
+            if !trimmed.is_empty() {
+                return trimmed.to_string();
+            }
+        }
+    }
+    String::new()
+}
+
+pub(super) fn normalize_saved_references(payload: &serde_json::Value) -> Vec<SavedReference> {
+    let Some(raw) = payload
+        .get("sources")
+        .or_else(|| payload.get("references"))
+        .and_then(|value| value.as_array())
+    else {
+        return Vec::new();
+    };
+    let mut references = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    for entry in raw {
+        let reference = if let Some(title) = entry.as_str() {
+            SavedReference {
+                id: String::new(),
+                title: title.trim().to_string(),
+                url: String::new(),
+                snippet: String::new(),
+            }
+        } else {
+            let id = field_text(entry, &["id", "source_id", "document_id"]);
+            let url = field_text(entry, &["url", "href", "source_url"]);
+            let title = field_text(entry, &["title", "name", "label"]);
+            let snippet = field_text(entry, &["snippet", "summary", "passage"]);
+            let title = if title.is_empty() { url.clone() } else { title };
+            SavedReference {
+                id,
+                title,
+                url,
+                snippet,
+            }
+        };
+        if reference.id.is_empty() && reference.url.is_empty() && reference.title.is_empty() {
+            continue;
+        }
+        let key = if !reference.id.is_empty() {
+            format!("id:{}", reference.id)
+        } else if !reference.url.is_empty() {
+            format!("url:{}", reference.url)
+        } else {
+            format!("title:{}", reference.title)
+        };
+        if !seen.insert(key) {
+            continue;
+        }
+        references.push(reference);
+        if references.len() >= 60 {
+            break;
+        }
+    }
+    references
+}
+
+pub(super) fn encode_saved_item_content(answer: &str, sources: Vec<SavedReference>) -> String {
+    serde_json::to_string(&SavedItemContent {
+        answer: answer.to_string(),
+        sources,
+    })
+    .unwrap_or_else(|e| {
+        log::warn!("Failed to encode saved research item content: {e}");
+        answer.to_string()
+    })
+}
+
+pub(super) fn decode_saved_item_content(content: &str) -> (String, Vec<SavedReference>) {
+    match serde_json::from_str::<SavedItemContent>(content) {
+        Ok(saved) => (saved.answer, saved.sources),
+        Err(_) => match serde_json::from_str::<serde_json::Value>(content) {
+            Ok(value @ serde_json::Value::Object(_)) => {
+                if let Some(answer) = value.get("answer").and_then(|v| v.as_str()) {
+                    (answer.to_string(), normalize_saved_references(&value))
+                } else {
+                    (content.to_string(), Vec::new())
+                }
+            }
+            _ => (content.to_string(), Vec::new()),
+        },
+    }
+}
+
+pub(super) fn is_safe_reference_url(url: &str) -> bool {
+    let lower = url.trim().to_ascii_lowercase();
+    lower.starts_with("https://") || lower.starts_with("http://")
+}
 pub async fn handle_collections_save<S: ResearchState>(
     State(state): State<Arc<S>>,
     headers: axum::http::HeaderMap,
     Json(payload): Json<serde_json::Value>,
-) -> impl IntoResponse {
+) -> axum::response::Response {
     let Some(scope) = state.resolve_scope(&headers) else {
-        return Json(serde_json::json!({ "ok": false, "error": "tenant_scope_unavailable" }));
+        return (StatusCode::FORBIDDEN, Json(serde_json::json!({
+            "ok": false, "saved": false, "error": "tenant_scope_unavailable"
+        }))).into_response();
     };
-    let bot_id = scope.bot_id;
-    let pool = state.db_pool().clone();
-    let collection_id = payload
-        .get("collection_id")
-        .and_then(|v| v.as_str())
-        .and_then(|s| uuid::Uuid::parse_str(s).ok());
+    let Some(collection_id) = payload.get("collection_id").and_then(|v| v.as_str()).and_then(|s| uuid::Uuid::parse_str(s.trim()).ok()) else {
+        return (StatusCode::BAD_REQUEST, Json(serde_json::json!({
+            "ok": false, "saved": false, "error": "collection_id_required"
+        }))).into_response();
+    };
     let title = payload
         .get("title")
         .and_then(|v| v.as_str())
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
         .unwrap_or("Untitled")
         .to_string();
-    let content = payload
+    let answer = payload
         .get("content")
         .and_then(|v| v.as_str())
-        .unwrap_or("")
-        .to_string();
+        .map(str::trim)
+        .unwrap_or("");
+    if answer.is_empty() {
+        return (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Json(serde_json::json!({
+                "ok": false,
+                "saved": false,
+                "error": "content_required"
+            })),
+        )
+            .into_response();
+    }
     let url = payload
         .get("url")
         .and_then(|v| v.as_str())
+        .map(str::trim)
         .unwrap_or("")
         .to_string();
-    let res = tokio::task::spawn_blocking(move || {
-        let mut conn = pool.get().map_err(|e| e.to_string())?;
+    let references = normalize_saved_references(&payload);
+    let stored_content = encode_saved_item_content(answer, references);
+    let bot_id = scope.bot_id;
+    let pool = state.db_pool().clone();
+    let res = tokio::task::spawn_blocking(move || -> Result<Option<uuid::Uuid>, String> {
+        let mut conn = pool
+            .get()
+            .map_err(|e| format!("DB connection error: {e}"))?;
         let id = uuid::Uuid::new_v4();
-        diesel::sql_query(
+        let inserted = diesel::sql_query(
             "INSERT INTO research_collection_items (id, bot_id, collection_id, title, content, url, created_at)
-             VALUES ($1, $2, $3, $4, $5, $6, NOW())",
+             SELECT $1, $2, c.id, $3, $4, $5, NOW()
+             FROM kb_collections c
+             WHERE c.id = $6 AND c.bot_id = $2",
         )
         .bind::<diesel::sql_types::Uuid, _>(id)
         .bind::<diesel::sql_types::Uuid, _>(bot_id)
-        .bind::<diesel::sql_types::Nullable<diesel::sql_types::Uuid>, _>(collection_id)
         .bind::<diesel::sql_types::Text, _>(&title)
-        .bind::<diesel::sql_types::Text, _>(&content)
+        .bind::<diesel::sql_types::Text, _>(&stored_content)
         .bind::<diesel::sql_types::Text, _>(&url)
+        .bind::<diesel::sql_types::Uuid, _>(collection_id)
         .execute(&mut conn)
-        .map_err(|e| e.to_string())
+        .map_err(|e| format!("research collection save failed: {e}"))?;
+        Ok(if inserted == 0 { None } else { Some(id) })
     })
     .await;
 
     match res {
-        Ok(Ok(_)) => Json(serde_json::json!({ "ok": true, "saved": true })),
+        Ok(Ok(Some(id))) => Json(serde_json::json!({
+            "ok": true,
+            "saved": true,
+            "id": id.to_string(),
+            "collection_id": collection_id.to_string()
+        }))
+        .into_response(),
+        Ok(Ok(None)) => (
+            StatusCode::NOT_FOUND,
+            Json(serde_json::json!({
+                "ok": false,
+                "saved": false,
+                "error": "collection_not_found"
+            })),
+        )
+            .into_response(),
         Ok(Err(e)) => {
-            log::error!("research collection save failed: {e}");
-            Json(serde_json::json!({ "ok": false, "error": "save_failed" }))
+            log::error!("{e}");
+            (
+                StatusCode::SERVICE_UNAVAILABLE,
+                Json(serde_json::json!({
+                    "ok": false,
+                    "saved": false,
+                    "error": "save_failed"
+                })),
+            )
+                .into_response()
         }
         Err(e) => {
             log::error!("research collection save join failed: {e}");
-            Json(serde_json::json!({ "ok": false, "error": "internal" }))
+            (
+                StatusCode::SERVICE_UNAVAILABLE,
+                Json(serde_json::json!({
+                    "ok": false,
+                    "saved": false,
+                    "error": "internal"
+                })),
+            )
+                .into_response()
         }
     }
 }
@@ -260,150 +429,5 @@ pub(super) fn html_escape(s: &str) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn malicious_doc(file_path: &str, collection_name: &str) -> KbDocumentRow {
-        KbDocumentRow {
-            id: "test-id".to_string(),
-            file_path: file_path.to_string(),
-            collection_name: collection_name.to_string(),
-            metadata: None,
-        }
-    }
-
-    #[test]
-    fn closing_script_tag_cannot_break_out() {
-        let html =
-            render_citations_html(&[malicious_doc("x</script><img onerror=alert(1)>", "notes")]);
-        assert!(
-            !html.contains("</script><img"),
-            "raw breakout sequence leaked: {html}"
-        );
-        assert!(
-            !html[..html.len() - "</script>".len()].contains("</script>"),
-            "an inner </script> closed the element early: {html}"
-        );
-        assert!(html.contains("\\u003c/script\\u003e"));
-    }
-
-    #[test]
-    fn img_onerror_cannot_break_out() {
-        let literal = js_string_literal("<img src=x onerror=alert(1)>");
-        assert!(!literal.contains('<'), "raw '<' leaked: {literal}");
-        assert!(!literal.contains('>'), "raw '>' leaked: {literal}");
-        assert!(literal.contains("\\u003cimg src=x onerror=alert(1)\\u003e"));
-    }
-
-    #[test]
-    fn quotes_are_valid_js_string_literal() {
-        let literal = js_string_literal("say \"hi\" and 'bye' & <tag>");
-        assert!(literal.starts_with('"') && literal.ends_with('"'));
-        assert!(
-            literal.contains("\\\""),
-            "quotes were not escaped: {literal}"
-        );
-        assert!(
-            literal.contains("\\u0026"),
-            "ampersand not escaped: {literal}"
-        );
-        assert!(!literal.contains('<') && !literal.contains('>'));
-    }
-
-    #[test]
-    fn line_separators_are_escaped() {
-        let literal = js_string_literal("a\u{2028}b\u{2029}c");
-        assert!(
-            !literal.contains('\u{2028}'),
-            "raw U+2028 leaked: {literal}"
-        );
-        assert!(
-            !literal.contains('\u{2029}'),
-            "raw U+2029 leaked: {literal}"
-        );
-        assert!(literal.contains("\\u2028"));
-        assert!(literal.contains("\\u2029"));
-    }
-
-    #[test]
-    fn full_pipeline_from_db_fields_is_safe() {
-        let docs = [
-            malicious_doc("../../</script><svg onload=alert(1)>", "col\"&<x>\u{2028}"),
-            malicious_doc("normal.txt", "safe"),
-        ];
-        let html = render_citations_html(&docs);
-        let script_body_end = html.rfind("</script>").unwrap_or(html.len());
-        let script_body = &html[..script_body_end];
-        // The wrapper's own `<script>` opening tag is expected; what matters
-        // is that no DB-sourced literal `<`, `>` or `</script>` survives.
-        for dangerous in ["</script>", "<svg", "<img"] {
-            assert!(
-                !script_body.contains(dangerous),
-                "DB text broke out of script body via {dangerous}: {html}"
-            );
-        }
-        assert!(
-            !script_body.contains("&"),
-            "raw ampersand in script body: {html}"
-        );
-        assert!(!script_body.contains('\u{2028}'));
-        assert!(!script_body.contains('\u{2029}'));
-    }
-}
-
-#[cfg(test)]
-mod sources_tests {
-    use super::*;
-
-    #[test]
-    fn all_categories_skip_the_collection_filter() {
-        let (sql, bind) = sources_query("all", " AND bot_id = 'x'");
-        assert!(!sql.contains("collection_name ILIKE"));
-        assert!(sql.contains("bot_id = 'x'"));
-        assert!(bind.is_none());
-
-        let (empty_sql, empty_bind) = sources_query("", "");
-        assert!(!empty_sql.contains("collection_name ILIKE"));
-        assert!(empty_bind.is_none());
-    }
-
-    #[test]
-    fn knowledge_aliases_list_the_whole_knowledge_base() {
-        for category in ["kb", "Knowledge"] {
-            let (sql, bind) = sources_query(category, " AND bot_id = 'x'");
-            assert!(!sql.contains("collection_name ILIKE"), "{category}");
-            assert!(sql.contains("bot_id = 'x'"), "{category}");
-            assert!(bind.is_none(), "{category}");
-        }
-    }
-
-    #[test]
-    fn the_web_category_lists_documents_that_carry_a_url() {
-        let (sql, bind) = sources_query("Web", " AND bot_id = 'x'");
-        assert!(sql.contains("metadata ? 'url'"));
-        assert!(sql.contains("metadata ? 'source_url'"));
-        assert!(sql.contains("metadata ? 'href'"));
-        assert!(sql.contains("bot_id = 'x'"));
-        assert!(bind.is_none());
-    }
-
-    #[test]
-    fn the_documents_category_lists_non_web_sources() {
-        for category in ["docs", "Documents"] {
-            let (sql, bind) = sources_query(category, " AND bot_id = 'x'");
-            assert!(!sql.contains("collection_name ILIKE"), "{category}");
-            assert!(sql.contains("NOT COALESCE"), "{category}");
-            assert!(sql.contains("metadata ? 'url'"), "{category}");
-            assert!(sql.contains("bot_id = 'x'"), "{category}");
-            assert!(bind.is_none(), "{category}");
-        }
-    }
-
-    #[test]
-    fn a_collection_category_filters_on_the_collection_name() {
-        let (sql, bind) = sources_query("contracts", " AND bot_id = 'x'");
-        assert!(sql.contains("collection_name ILIKE $1"));
-        assert!(sql.contains("bot_id = 'x'"));
-        assert_eq!(bind.as_deref(), Some("%contracts%"));
-    }
-}
+#[path = "handle_export_citations_tests.rs"]
+mod tests;

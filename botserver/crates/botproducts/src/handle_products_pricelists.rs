@@ -31,6 +31,15 @@ pub(super) async fn handle_products_pricelists(
             db_query = db_query.filter(price_lists::is_active.eq(is_active));
         }
 
+        // Filter by currency before ordering/pagination so the page and its
+        // currency selector count the same rows.
+        if let Some(ref currency) = query.currency {
+            let normalized = currency.trim().to_ascii_uppercase();
+            if !normalized.is_empty() && normalized != "ALL" {
+                db_query = db_query.filter(price_lists::currency.eq(normalized));
+            }
+        }
+
         db_query = db_query.order(price_lists::created_at.desc());
 
         let limit = query.limit.unwrap_or(50);

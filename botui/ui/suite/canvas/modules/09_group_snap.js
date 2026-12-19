@@ -1,7 +1,45 @@
 (function () {
     "use strict";
-    var C = window._canvasApp;
+    var C = window.GBCanvasBoards ? window.GBCanvasBoards.current() : window._canvasApp;
     if (!C) return;
+
+    function hasEndpoints(el) {
+        return !!el && el.x1 !== undefined && el.y1 !== undefined &&
+            el.x2 !== undefined && el.y2 !== undefined &&
+            el.x1 !== null && el.y1 !== null && el.x2 !== null && el.y2 !== null;
+    }
+
+    function endpointsOf(el) {
+        if (typeof C.elementEndpoints === "function") return C.elementEndpoints(el);
+        if (hasEndpoints(el)) return { x1: el.x1, y1: el.y1, x2: el.x2, y2: el.y2 };
+        var x = typeof el.x === "number" ? el.x : 0;
+        var y = typeof el.y === "number" ? el.y : 0;
+        return { x1: x, y1: y, x2: x + (el.width || 0), y2: y + (el.height || 0) };
+    }
+
+    function translateElement(el, dx, dy) {
+        if (typeof C.translateElementBy === "function") {
+            C.translateElementBy(el, dx, dy);
+            return;
+        }
+        var endpoints = hasEndpoints(el) ? endpointsOf(el) : null;
+        el.x = (typeof el.x === "number" ? el.x : 0) + dx;
+        el.y = (typeof el.y === "number" ? el.y : 0) + dy;
+        if (endpoints) {
+            el.x1 = endpoints.x1 + dx;
+            el.y1 = endpoints.y1 + dy;
+            el.x2 = endpoints.x2 + dx;
+            el.y2 = endpoints.y2 + dy;
+        }
+    }
+
+    function resizeElement(el, prop, value) {
+        if (typeof C.resizeElementDimension === "function") {
+            C.resizeElementDimension(el, prop, value);
+            return;
+        }
+        el[prop] = value;
+    }
 
     function t(key, fallback, params) {
         var text = window.gbT ? window.gbT(key, fallback) : fallback;
@@ -25,7 +63,7 @@
     }
 
     C.setSelectionNote = function setSelectionNote(text) {
-        var note = document.getElementById("canvas-selection-note");
+        var note = C.byId("canvas-selection-note");
         if (!note) return;
         note.textContent = text || "";
         note.hidden = !text;
@@ -99,6 +137,7 @@
                 by: box.y,
                 bw: box.w,
                 bh: box.h,
+                endpoints: hasEndpoints(el) ? endpointsOf(el) : null,
                 points: el.points ? el.points.map(function (p) { return { x: p.x, y: p.y }; }) : null
             };
         });
@@ -110,6 +149,12 @@
             if (C.isElementLocked ? C.isElementLocked(el) : el.locked) return;
             el.x = snap.x + dx;
             el.y = snap.y + dy;
+            if (snap.endpoints) {
+                el.x1 = snap.endpoints.x1 + dx;
+                el.y1 = snap.endpoints.y1 + dy;
+                el.x2 = snap.endpoints.x2 + dx;
+                el.y2 = snap.endpoints.y2 + dy;
+            }
             if (snap.points && el.points) {
                 el.points = snap.points.map(function (p) { return { x: p.x + dx, y: p.y + dy }; });
             }
@@ -121,6 +166,12 @@
         (C.dragSnapshot || []).forEach(function (snap) {
             snap.el.x = snap.x;
             snap.el.y = snap.y;
+            if (snap.endpoints) {
+                snap.el.x1 = snap.endpoints.x1;
+                snap.el.y1 = snap.endpoints.y1;
+                snap.el.x2 = snap.endpoints.x2;
+                snap.el.y2 = snap.endpoints.y2;
+            }
             if (snap.points) {
                 snap.el.points = snap.points.map(function (p) { return { x: p.x, y: p.y }; });
             }
@@ -143,8 +194,7 @@
             return false;
         }
         list.forEach(function (el) {
-            el.x = (el.x || 0) + dx;
-            el.y = (el.y || 0) + dy;
+            translateElement(el, dx, dy);
             if (el.points) {
                 el.points = el.points.map(function (p) { return { x: p.x + dx, y: p.y + dy }; });
             }
@@ -242,8 +292,7 @@
         var groupMap = {};
         var copies = list.map(function (el) {
             var copy = JSON.parse(JSON.stringify(el));
-            copy.x += 20;
-            copy.y += 20;
+            translateElement(copy, 20, 20);
             if (copy.group) {
                 if (!groupMap[copy.group]) {
                     groupMap[copy.group] = "group_" + Date.now() + "_" + Object.keys(groupMap).length;
@@ -295,7 +344,8 @@
             var current = prop === "x" ? primary.x : primary.y;
             var delta = next - current;
             list.forEach(function (el) {
-                el[prop] = (prop === "x" ? el.x : el.y) + delta;
+                if (prop === "x") translateElement(el, delta, 0);
+                else translateElement(el, 0, delta);
             });
             C.saveHistory();
             C.redraw();
@@ -304,8 +354,9 @@
             return;
         }
         if (prop === "width" || prop === "height") {
+            var size = parseInt(value, 10) || 0;
             list.forEach(function (el) {
-                el[prop] = parseInt(value, 10) || 0;
+                resizeElement(el, prop, size);
             });
             C.saveHistory();
             C.redraw();

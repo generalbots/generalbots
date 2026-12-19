@@ -38,6 +38,92 @@ pub fn expand_merge_cells(xml: &str) -> String {
     out
 }
 
+/// Rebuilds the package with repaired namespace-prefixed SpreadsheetML tag
+/// names for the legacy reader (#4249).
+///
+/// Parts whose XML is already unprefixed are left untouched. Every other entry
+/// keeps its bytes; only changed parts are re-emitted.
+pub fn normalise_spreadsheetml_namespaces(bytes: &[u8]) -> Result<Option<Vec<u8>>, String> {
+    use super::xlsx_xml::{XmlScanner, SPREADSHEET_MAIN_NS, SPREADSHEET_STRICT_NS};
+
+    fn is_spreadsheet_ns(ns: Option<&str>) -> bool {
+        matches!(ns, Some(SPREADSHEET_MAIN_NS) | Some(SPREADSHEET_STRICT_NS))
+    }
+
+    fn rewrite(xml: &str) -> Option<String> {
+        let mut scanner = XmlScanner::new(xml);
+        let mut edits: Vec<(usize, usize, String)> = Vec::new();
+        loop {
+            let tag = match scanner.next_tag() {
+                Ok(Some(tag)) => tag,
+                Ok(None) => break,
+                Err(_) => return None,
+            };
+            if is_spreadsheet_ns(tag.ns.as_deref()) && !tag.prefix.is_empty() {
+                let name_start = tag.start + if tag.closing { 2 } else { 1 };
+                let name_end = name_start.saturating_add(tag.qname.len());
+                if name_end <= tag.end && name_end <= xml.len() {
+                    edits.push((name_start, name_end, tag.local.clone()));
+                }
+            }
+            for attr in &tag.attrs {
+                if attr.prefix.is_empty() || attr.prefix == "xmlns" || attr.name == "xmlns" {
+                    continue;
+                }
+                if is_spreadsheet_ns(attr.ns.as_deref()) {
+                    let name_end = attr.start.saturating_add(attr.prefix.len()).saturating_add(1);
+                    if name_end <= attr.end && name_end <= xml.len() {
+                        edits.push((attr.start, name_end, String::new()));
+                    }
+                }
+            }
+        }
+        if edits.is_empty() {
+            return None;
+        }
+        edits.sort_by_key(|edit| edit.0);
+        let mut out = String::with_capacity(xml.len());
+        let mut cursor = 0usize;
+        for (start, end, replacement) in edits {
+            if start < cursor || end > xml.len() {
+                return None;
+            }
+            out.push_str(&xml[cursor..start]);
+            out.push_str(&replacement);
+            cursor = end;
+        }
+        out.push_str(&xml[cursor..]);
+        Some(out)
+    }
+
+    if !bytes.starts_with(b"PK\x03\x04") {
+        return Ok(None);
+    }
+    let mut parts = super::xlsx_zip_preserve::read_entries(bytes)?;
+    let mut changed = false;
+    for (name, buffer) in parts.iter_mut() {
+        let lower = name.to_ascii_lowercase();
+        if !(lower.starts_with("xl/") && lower.ends_with(".xml")) {
+            continue;
+        }
+        // Worksheets are already namespace-normalised by the reader.
+        if lower.starts_with("xl/worksheets/") {
+            continue;
+        }
+        let Ok(text) = std::str::from_utf8(buffer) else {
+            continue;
+        };
+        if let Some(patched) = rewrite(text) {
+            *buffer = patched.into_bytes();
+            changed = true;
+        }
+    }
+    if !changed {
+        return Ok(None);
+    }
+    super::xlsx_zip_preserve::write_package(bytes, &parts).map(Some)
+}
+
 /// Rebuilds the package with the repaired worksheet parts. Returns the input
 /// untouched when nothing needed fixing.
 ///

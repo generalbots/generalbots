@@ -4,7 +4,7 @@ Use one copy of this record for each pilot build. Keep raw logs, identities,
 operational details and customer content in the restricted evidence system; put
 only sanitized references here.
 
-| Control area | Owner | Candidate commit | Date | Status (pass/fail/unknown) | Restricted evidence | Follow-up owner |
+| Control area | Owner | Candidate commit | Date | Status (pass/fail/missing) | Restricted evidence | Follow-up owner |
 | --- | --- | --- | --- | --- | --- | --- |
 | Build identity, CI, checksum and SBOM |  |  |  |  |  |  |
 | Project and domain administration |  |  |  |  |  |  |
@@ -16,5 +16,5 @@ only sanitized references here.
 
 - Missing, stale, skipped or failed evidence: 
 - Decision owner: 
-- Decision: go / no-go / deferred
+- Decision: go / no_go / expired (offline record check; authorized release uses the restricted review process)
 - Remediation and final-candidate recheck: 

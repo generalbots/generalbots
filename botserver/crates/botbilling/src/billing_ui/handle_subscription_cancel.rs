@@ -17,7 +17,7 @@ pub(super) async fn handle_subscription_cancel(
 
     match diesel::sql_query(
         "UPDATE billing_recurring \
-         SET status = 'cancelled', cancelled_at = NOW(), updated_at = NOW() \
+         SET status = 'cancelled', end_date = next_invoice_date, updated_at = NOW() \
          WHERE branch_id = $1",
     )
     .bind::<diesel::sql_types::Uuid, _>(branch_id)

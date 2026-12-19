@@ -1,3 +1,4 @@
+<link rel="stylesheet" href="/suite/css/identity-tokens.css" />
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/sheet/css/00_palette.css?v=1" />
 <link rel="stylesheet" href="/suite/sheet/css/00_base.css" />
@@ -20,7 +21,7 @@
 <link rel="stylesheet" href="/suite/sheet/css/17_conflict.css" />
 <link rel="stylesheet" href="/suite/sheet/css/18_recalc_warning.css" />
 <link rel="stylesheet" href="/suite/sheet/css/19_panel_inspector.css" />
-<link rel="stylesheet" href="/suite/sheet/css/20_ai_panel.css" />
+<link rel="stylesheet" href="/suite/sheet/css/20_ai_panel.css" /><link rel="stylesheet" href="/suite/sheet/css/21_pivot.css" /><link rel="stylesheet" href="/suite/sheet/css/21a_pivot_result.css" />
 <link rel="stylesheet" href="/suite/css/toolbar-overflow.css" />
 <link rel="stylesheet" href="/suite/css/collab.css" />
 <link rel="stylesheet" href="/suite/css/collab-undo-preview.css" />
@@ -83,7 +84,7 @@
                     <button class="btn-icon" id="advancedChartBtn" type="button" onclick="if(window.SheetChartingPicker)window.SheetChartingPicker.open()" title="" data-i18n-title="sheet-charting-open" data-i18n-aria-label="sheet-charting-open">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"></path><path d="M6 15l4-5 3 3 5-7"></path><circle cx="18" cy="6" r="1"></circle></svg>
                     </button>
-                    <button class="btn-icon" id="pivotSheetBtn" type="button" onclick="GBSheetPivotOpen()" title="Pivot Table" aria-label="Pivot table" data-i18n-title="sheet-pivot-table" data-i18n-aria-label="sheet-pivot-table">
+                    <button class="btn-icon" id="pivotSheetBtn" type="button" onclick="if(window.GBSheetPivotOpen)GBSheetPivotOpen()" title="Pivot Table" aria-label="Pivot table" data-i18n-title="sheet-pivot-table" data-i18n-aria-label="sheet-pivot-table">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"></rect><line x1="3" y1="9" x2="21" y2="9"></line><line x1="9" y1="9" x2="9" y2="21"></line></svg>
                     </button>
                     <button class="btn-icon" id="importSheetBtn" type="button" onclick="document.getElementById('sheetImportInput').click()" title="Import" aria-label="Import" data-i18n-title="action-import" data-i18n-aria-label="action-import">
@@ -114,10 +115,10 @@
                     <button class="btn-icon" id="sheetAuditBtn" type="button" title="Open formula auditing" aria-label="Open formula auditing" data-i18n-title="sheet-audit-open" data-i18n-aria-label="sheet-audit-open">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="2"></circle><line x1="12" y1="3" x2="12" y2="8"></line><line x1="12" y1="16" x2="12" y2="21"></line><line x1="3" y1="12" x2="8" y2="12"></line><line x1="16" y1="12" x2="21" y2="12"></line></svg>
                     </button>
-                    <button class="btn-icon" id="sheetEnterpriseControlsBtn" type="button" onclick="if(window.SheetEnterpriseControls)window.SheetEnterpriseControls.toggle(this)" title="Enterprise controls" aria-label="Enterprise controls" data-i18n-title="sheet-ctrl-open" data-i18n-aria-label="sheet-ctrl-open">
+                    <button class="btn-icon" id="sheetEnterpriseControlsBtn" type="button" title="Enterprise controls" aria-label="Enterprise controls" data-i18n-title="sheet-ctrl-open" data-i18n-aria-label="sheet-ctrl-open">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5z"></path><path d="M9 12l2 2 4-4"></path></svg>
                     </button>
-                    <button class="btn-icon" id="sheetReportingBtn" type="button" onclick="if(window.SheetReporting)window.SheetReporting.toggle(this)" title="" data-i18n-title="sheet-rpt-open" data-i18n-aria-label="sheet-rpt-open">
+                    <button class="btn-icon" id="sheetReportingBtn" type="button" title="" data-i18n-title="sheet-rpt-open" data-i18n-aria-label="sheet-rpt-open">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9V3h12v6"></path><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><path d="M6 15h12v6H6z"></path></svg>
                     </button>
                     <button class="btn-icon" id="sheetIngestBtn" type="button" title="" data-i18n-title="sheet-ingest-open" data-i18n-aria-label="sheet-ingest-open">
@@ -247,7 +248,7 @@
                 <button class="sidebar-panel-btn" onclick="openSheetComments()" style="padding:8px;background:var(--sheet-bg-elevated);color:var(--sheet-fg);border:1px solid var(--sheet-border);border-radius: var(--id-radius-sm);cursor:pointer;text-align:left;font-size: var(--id-text-xs);"><span data-icon="message" aria-hidden="true"></span> <span data-i18n="sheet-comments">Comments</span></button>
                 <button class="sidebar-panel-btn" onclick="openSheetPanel('protection')" style="padding:8px;background:var(--sheet-bg-elevated);color:var(--sheet-fg);border:1px solid var(--sheet-border);border-radius: var(--id-radius-sm);cursor:pointer;text-align:left;font-size: var(--id-text-xs);"><span data-icon="lock" aria-hidden="true"></span> <span data-i18n="sheet-protection">Protection</span></button>
                 <button class="sidebar-panel-btn" onclick="openSheetPanel('array-formulas')" style="padding:8px;background:var(--sheet-bg-elevated);color:var(--sheet-fg);border:1px solid var(--sheet-border);border-radius: var(--id-radius-sm);cursor:pointer;text-align:left;font-size: var(--id-text-xs);"><span data-icon="hash" aria-hidden="true"></span> <span data-i18n="sheet-array-formulas">Array Formulas</span></button>
-                <button class="sidebar-panel-btn" onclick="openSheetPanel('advanced-ranges')" style="padding:8px;background:var(--sheet-bg-elevated);color:var(--sheet-fg);border:1px solid var(--sheet-border);border-radius: var(--id-radius-sm);cursor:pointer;text-align:left;font-size: var(--id-text-xs);"><span data-icon="settings" aria-hidden="true"></span> <span data-i18n="sheet-advanced-ranges">Advanced Actions</span></button>
+                <button class="sidebar-panel-btn" onclick="openSheetPanel('advanced-ranges')" style="padding:8px;background:var(--sheet-bg-elevated);color:var(--sheet-fg);border:1px solid var(--sheet-border);border-radius: var(--id-radius-sm);cursor:pointer;text-align:left;font-size: var(--id-text-xs);"><span data-icon="settings" aria-hidden="true"></span> <span data-i18n="sheet-advanced-ranges">Advanced Actions</span></button><button class="sidebar-panel-btn" type="button" onclick="if(window.GBSheetPivotOpen)GBSheetPivotOpen({focus:'saved'})" style="padding:8px;background:var(--sheet-bg-elevated);color:var(--sheet-fg);border:1px solid var(--sheet-border);border-radius: var(--id-radius-sm);cursor:pointer;text-align:left;font-size: var(--id-text-xs);"><span data-icon="grid" aria-hidden="true"></span> <span data-i18n="sheet-pivot-table">Pivot Table</span></button>
             </div>
         </aside>
 
@@ -310,6 +311,8 @@
 <script src="/suite/sheet/js/modules-sheet-advanced/05_clipboard.js"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/19_fill_menu.js"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/06_tabs.js"></script>
+<script src="/suite/sheet/js/modules-sheet-advanced/07b_rule_formula_parse.js"></script>
+<script src="/suite/sheet/js/modules-sheet-advanced/07b_rule_formula.js"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/07_conditional_render.js"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/08_statusbar.js"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/09_validation_editor.js"></script>
@@ -332,7 +335,9 @@
 <script src="/suite/sheet/js/modules-sheet-advanced/20a_find_replace_core.js"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/20c_find_replace_panel.js"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/21_presence.js"></script>
-<script src="/suite/sheet/js/modules-sheet-advanced/22_panels.js?v=2"></script>
+<script src="/suite/sheet/js/modules-sheet-advanced/22_panels.js?v=2"></script><script src="/suite/sheet/js/modules-sheet-advanced/22a_pivot_fields.js"></script><script src="/suite/sheet/js/modules-sheet-advanced/22a2_pivot_estimate.js"></script><script src="/suite/sheet/js/modules-sheet-advanced/22b_pivot_engine.js"></script>
+<script src="/suite/sheet/js/modules-sheet-advanced/22c_pivot_shell.js"></script><script src="/suite/sheet/js/modules-sheet-advanced/22c2_pivot_preview.js"></script><script src="/suite/sheet/js/modules-sheet-advanced/22c_pivot_dialog.js"></script>
+<script src="/suite/sheet/js/modules-sheet-advanced/22d_pivot_saved.js"></script><script src="/suite/sheet/js/modules-sheet-advanced/22d2_pivot_commit.js"></script><script src="/suite/sheet/js/modules-sheet-advanced/22e_pivot_saved_ui.js"></script>
 <!-- #3052 — the per-window binding helpers (01_constants) must exist before
      the boot block runs: a late boot may never downgrade a bound window to the
      placeholder id. -->
@@ -354,6 +359,7 @@
 <script src="/suite/sheet/js/constants/05_sheet_api.js"></script>
 <script src="/suite/sheet/js/constants/05a_recalc_warning.js"></script>
 <script src="/suite/sheet/js/constants/05b_open_pipeline.js"></script>
+<script src="/suite/sheet/js/modules-sheet-advanced/46_window_cache.js"></script>
 <script src="/suite/sheet/js/constants/06a_offline_replay.js"></script>
 <script src="/suite/sheet/js/constants/06_boot.js"></script>
 
@@ -442,5 +448,4 @@
 <script src="/suite/sheet/js/modules-sheet-advanced/84_functions_boot.js"></script>
 <script src="/suite/sheet/sheet-inline/05_mobile.js"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/90_validation_manager.js"></script>
-<script src="/suite/sheet/js/modules-sheet-advanced/46_window_cache.js"></script>
 

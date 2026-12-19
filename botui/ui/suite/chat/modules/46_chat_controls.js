@@ -82,7 +82,7 @@
         '<small data-cc-i18n="chat-controls-agent-hint" data-cc-i18n-fallback="Allow workspace/VM execution">Allow workspace/VM execution</small></label>' +
         '<label class="chat-controls-row"><input type="checkbox" id="cc-app"> ' +
         '<span data-cc-i18n="chat-controls-live-label" data-cc-i18n-fallback="Live generation">Live generation</span>' +
-        '<small data-cc-i18n="chat-controls-live-hint" data-cc-i18n-fallback="Generate in apps (docs/canvas) via UI hints">Generate in apps (docs/canvas) via UI hints</small></label>' +
+        '<small data-cc-i18n="chat-controls-live-hint" data-cc-i18n-fallback="Generate in apps (docs/canvas) via UI hints, independent of Agent (VM)">Generate in apps (docs/canvas) via UI hints, independent of Agent (VM)</small></label>' +
         '<label class="chat-controls-row chat-controls-col">' +
         '<span data-cc-i18n="chat-controls-media-label" data-cc-i18n-fallback="Media type">Media type</span>' +
         '<small data-cc-i18n="chat-controls-media-hint" data-cc-i18n-fallback="Desired output/artifact">Desired output/artifact</small>' +
@@ -238,13 +238,13 @@
     if (agent) agent.checked = s.agent;
     if (app) {
       app.checked = s.appAutomation;
-      app.disabled = !s.agent;
+      app.disabled = false;
+      app.removeAttribute("aria-disabled");
       var row = app.closest ? app.closest(".chat-controls-row") : null;
       var hint = row ? row.querySelector("small") : null;
-      if (hint) P.localize(hint, s.agent ? "chat-controls-live-hint" : "chat-controls-live-blocked", s.agent
-        ? "Generate in apps (docs/canvas) via UI hints"
-        : "Requires Agent (VM) \u2014 disabled while the VM is off");
-      if (row) row.style.opacity = s.agent ? "" : "0.55";
+      if (hint) P.localize(hint, "chat-controls-live-hint",
+        "Generate in apps (docs/canvas) via UI hints, independent of Agent (VM)");
+      if (row) row.style.opacity = "";
     }
     if (media) media.value = s.mediaType;
   }
@@ -357,10 +357,6 @@
     if (app && !app.dataset.ccBound) {
       app.dataset.ccBound = "1";
       app.addEventListener("change", function () {
-        if (!P.getState().agent) {
-          app.checked = false;
-          return;
-        }
         P.setState({ appAutomation: !!app.checked });
       });
     }

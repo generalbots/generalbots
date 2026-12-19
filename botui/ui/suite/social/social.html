@@ -5,24 +5,6 @@
 
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
-<script>
-// Auto-load the feed once the app (with its main script) is injected into a
-// window. Kept in its own small script tag at the top so it survives HTML
-// re-parsing that can truncate the larger inline script below.
-(function () {
-  "use strict";
-  var tries = 0;
-  var timer = setInterval(function () {
-    tries++;
-    if (typeof window.showFeed === "function" && document.getElementById("social-content")) {
-      clearInterval(timer);
-      window.showFeed();
-      return;
-    }
-    if (tries > 50) clearInterval(timer);
-  }, 150);
-})();
-</script>
 
 <div class="gb-app social-app" data-gb-app="social">
     <div class="social-header">
@@ -30,7 +12,7 @@
             <button
                 class="social-tab active"
                 data-tab="feed"
-                onclick="showFeed()"
+                onclick="showFeed(null, this)"
             >
                 <svg
                     width="18"
@@ -48,7 +30,7 @@
             <button
                 class="social-tab"
                 data-tab="communities"
-                onclick="showCommunities()"
+                onclick="showCommunities(this)"
             >
                 <svg
                     width="18"
@@ -68,7 +50,7 @@
             <button
                 class="social-tab"
                 data-tab="analytics"
-                onclick="showAnalytics()"
+                onclick="showAnalytics(this)"
             >
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <line x1="18" y1="20" x2="18" y2="10"/>
@@ -80,7 +62,7 @@
             <button
                 class="social-tab"
                 data-tab="announcements"
-                onclick="showAnnouncements()"
+                onclick="showAnnouncements(this)"
             >
                 <svg
                     width="18"
@@ -156,7 +138,7 @@
                             <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
                         </svg>
                     </button>
-                    <button class="composer-btn" title="Analytics" data-i18n-title="nav-analytics" onclick="event.stopPropagation();showAnalytics()" aria-label="Analytics" data-i18n-aria-label="nav-analytics">
+                    <button class="composer-btn" title="Analytics" data-i18n-title="nav-analytics" onclick="event.stopPropagation();showAnalytics(this)" aria-label="Analytics" data-i18n-aria-label="nav-analytics">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                             <line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>
                         </svg>
@@ -179,9 +161,9 @@
                 </div>
             </div>
             <div class="sidebar-section">
-                <h3>People to Follow</h3>
+                <h3 data-i18n="social-people-to-follow">People to Follow</h3>
                 <div id="people-suggestions">
-                    <p class="empty-state">No suggestions</p>
+                    <p class="empty-state" data-i18n="social-people-empty">No suggestions</p>
                 </div>
             </div>
         </aside>
@@ -272,5 +254,6 @@
 </div>
 </div>
 
-<script src="/suite/social/social-inline.js?v=2"></script>
-<script src="/suite/social/social.js?v=2"></script>
+<script src="/suite/social/social-inline.js?v=3"></script>
+<script src="/suite/social/social-analytics.js?v=1"></script>
+<script src="/suite/social/social.js?v=4"></script>

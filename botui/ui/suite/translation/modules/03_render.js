@@ -192,15 +192,18 @@
   }
 
   function renderSegments(draft) {
+    syncReviewDraft(draft);
     var host = el("trSegments");
     if (!host) return;
     if (!draft) {
       host.innerHTML = '<div class="gb-tr-empty">' + A.esc(A.t("translation-review-empty")) + "</div>";
+      syncReview();
       return;
     }
     var segments = draft.segments || [];
     if (!segments.length) {
       host.innerHTML = '<div class="gb-tr-empty">' + A.esc(A.t("translation-segments-empty")) + "</div>";
+      syncReview();
       return;
     }
     var sourceLabel = A.t("translation-col-source");
@@ -236,6 +239,7 @@
       })
       .join("");
     if (A.dirty && typeof A.dirty.restore === "function") A.dirty.restore();
+    syncReview();
   }
 
   function renderVersions(versions) {
@@ -298,22 +302,91 @@
       });
   }
 
+  function syncReviewDraft(draft) {
+    var key = draft && draft.id != null ? String(draft.id) : "";
+    A.state.reviewHasDraft = !!draft;
+    A.state.reviewHasSegments = !!(draft && (draft.segments || []).length);
+    if (String(A.state.reviewDraftId == null ? "" : A.state.reviewDraftId) !== key) {
+      A.state.reviewDraftId = key;
+      A.state.reviewSegmentId = null;
+    }
+  }
+
+  function reviewRows(host) {
+    return Array.prototype.slice.call(host.querySelectorAll(".gb-tr-seg")).map(function (row, index) {
+      var diffs = row.querySelector(".gb-tr-seg-diffs");
+      var badge = row.querySelector(".gb-tr-badge");
+      var id = row.getAttribute("data-segment-id");
+      return {
+        id: id === null || id === "" ? String(index) : id,
+        row: row,
+        index: index,
+        eligible: !!(diffs && diffs.textContent && diffs.textContent.trim()) ||
+          !!(badge && badge.classList.contains("is-pending"))
+      };
+    });
+  }
+
+  function emptyReviewKey() {
+    if (!A.state.reviewHasDraft) return "translation-review-empty";
+    if (!A.state.reviewHasSegments) return "translation-segments-empty";
+    return "translation-review-complete";
+  }
+
+  function syncReview() {
+    var host = el("trSegments");
+    var button = el("trNextUnreviewed");
+    var hint = el("trNextUnreviewedHint");
+    var rows = host ? reviewRows(host) : [];
+    var hasCandidate = rows.some(function (item) { return item.eligible; });
+    var reason = hasCandidate ? "" : A.t(emptyReviewKey());
+    if (button) {
+      button.disabled = !hasCandidate;
+      if (reason) {
+        button.setAttribute("title", reason);
+        button.setAttribute("aria-label", reason);
+      } else {
+        button.removeAttribute("title");
+        button.removeAttribute("aria-label");
+      }
+    }
+    if (hint) hint.textContent = reason;
+    return rows;
+  }
+
   function nextUnreviewed() {
     var host = el("trSegments");
     if (!host) return;
-    var rows = Array.prototype.slice.call(host.querySelectorAll(".gb-tr-seg"));
-    if (!rows.length) return;
-    var target = rows.filter(function (row) {
-      var diffs = row.querySelector(".gb-tr-seg-diffs");
-      if (diffs && diffs.textContent.trim()) return true;
-      var badgeNode = row.querySelector(".gb-tr-badge");
-      return badgeNode && badgeNode.classList.contains("is-pending");
-    })[0] || rows[0];
+    var rows = syncReview();
+    var eligible = rows.filter(function (item) { return item.eligible; });
+    if (!eligible.length) {
+      if (typeof A.setStatus === "function") A.setStatus(A.t(emptyReviewKey()), null);
+      return;
+    }
+    var currentId = A.state.reviewSegmentId == null ? "" : String(A.state.reviewSegmentId);
+    var currentIndex = -1;
+    rows.forEach(function (item) {
+      if (currentId !== "" && String(item.id) === currentId) currentIndex = item.index;
+    });
+    var next = null;
+    eligible.forEach(function (item) {
+      if (!next && item.index > currentIndex) next = item;
+    });
+    var wrapped = false;
+    if (!next) {
+      wrapped = currentIndex !== -1;
+      next = eligible[0];
+    }
+    A.state.reviewSegmentId = String(next.id);
+    var target = next.row;
     target.scrollIntoView({ block: "center", behavior: "smooth" });
     target.classList.add("is-current");
     window.setTimeout(function () { target.classList.remove("is-current"); }, 1600);
     var box = target.querySelector(".gb-tr-seg-target");
     if (box) box.focus();
+    if (wrapped && typeof A.setStatus === "function") {
+      A.setStatus(A.t("translation-review-wrap"), null);
+    }
   }
 
   function renderAll() {
@@ -339,6 +412,7 @@
     differences: differencesHtml,
     versions: renderVersions,
     nextUnreviewed: nextUnreviewed,
+    syncReview: syncReview,
     direction: renderDirection,
     estimate: renderEstimate,
     all: renderAll

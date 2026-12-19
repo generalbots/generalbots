@@ -1,10 +1,10 @@
 use std::collections::HashMap;
-use std::io::Cursor;
 
 use base64::Engine as _;
 use docx_rs::*;
 
 use crate::storage_core::escape_html;
+use crate::storage_docx_tables::{push_data_tag_html, push_table_html};
 
 /// Largest image inlined into the editor HTML. Bigger payloads would make the
 /// converted document several megabytes and the editor sluggish.
@@ -62,13 +62,28 @@ fn is_page_break(br: &docx_rs::Break) -> bool {
         .unwrap_or(false)
 }
 
+/// Whether a docx-rs toggle property is actually enabled. `RunProperty::bold`,
+/// `italic` and `underline` keep the element even when authored off
+/// (`<w:b w:val="0"/>`, `<w:u w:val="none"/>`), so presence alone would turn a
+/// formatting-only no-op into an edit that bolds or underlines the run (#4248).
+fn toggle_enabled<T: serde::Serialize>(toggle: Option<&T>) -> bool {
+    match toggle.and_then(|value| serde_json::to_value(value).ok()) {
+        Some(serde_json::Value::Bool(enabled)) => enabled,
+        Some(serde_json::Value::String(val)) => !matches!(
+            val.trim().to_ascii_lowercase().as_str(),
+            "none" | "0" | "false" | "off"
+        ),
+        _ => false,
+    }
+}
+
 /// Renders one run's text with its emphasis and line-break children. Used by
 /// both paragraphs and hyperlinks because docx-rs nests runs inside links.
 fn run_html(run: &Run, images: &HashMap<String, String>) -> String {
     let mut run_text = String::new();
-    let is_bold = run.run_property.bold.is_some();
-    let is_italic = run.run_property.italic.is_some();
-    let is_underline = run.run_property.underline.is_some();
+    let is_bold = toggle_enabled(run.run_property.bold.as_ref());
+    let is_italic = toggle_enabled(run.run_property.italic.as_ref());
+    let is_underline = toggle_enabled(run.run_property.underline.as_ref());
     for child in &run.children {
         match child {
             RunChild::Text(text) => run_text.push_str(&escape_html(&text.text)),
@@ -149,30 +164,50 @@ fn heading_level(para: &Paragraph) -> Option<u8> {
 /// One paragraph's inline HTML: its runs and hyperlink labels, in order.
 /// Shared by body paragraphs and table-cell paragraphs so both keep emphasis,
 /// links, images and explicit line breaks.
-fn paragraph_inner_html(para: &Paragraph, images: &HashMap<String, String>) -> String {
+///
+/// #4256 — tracked insertions and moved-to content are the Final view and must
+/// be visible; tracked deletions and moved-from content are the mutually
+/// exclusive ghost view and must never be concatenated into the paragraph.
+fn paragraph_children_inner_html(
+    children: &[ParagraphChild],
+    images: &HashMap<String, String>,
+) -> String {
     let mut inner = String::new();
-    for content in &para.children {
+    for content in children {
         match content {
             ParagraphChild::Run(run) => inner.push_str(&run_html(run, images)),
-            // Hyperlink labels are user text: dropping them deleted link text
-            // from opened/imported documents.
             ParagraphChild::Hyperlink(link) => {
-                for child in &link.children {
-                    if let ParagraphChild::Run(run) = child {
+                inner.push_str(&paragraph_children_inner_html(&link.children, images));
+            }
+            ParagraphChild::Insert(insert) => {
+                for child in &insert.children {
+                    if let InsertChild::Run(run) = child {
                         inner.push_str(&run_html(run, images));
                     }
                 }
             }
+            ParagraphChild::MoveTo(moved) => {
+                for child in &moved.children {
+                    if let MoveToChild::Run(run) = child {
+                        inner.push_str(&run_html(run, images));
+                    }
+                }
+            }
+            ParagraphChild::Delete(_) | ParagraphChild::MoveFrom(_) => {}
             _ => {}
         }
     }
     inner
 }
 
+fn paragraph_inner_html(para: &Paragraph, images: &HashMap<String, String>) -> String {
+    paragraph_children_inner_html(&para.children, images)
+}
+
 /// Full block HTML for one paragraph, body or table cell. `extra_inner` carries
 /// content appended after the runs (the paragraph's equations). An empty
 /// paragraph is kept as its own block so its spacing does not collapse.
-fn paragraph_block_html(
+pub(crate) fn paragraph_block_html(
     para: &Paragraph,
     images: &HashMap<String, String>,
     extra_inner: &str,
@@ -187,60 +222,6 @@ fn paragraph_block_html(
     html
 }
 
-/// Renders a table with one `<p>` per cell paragraph. Cells used to append the
-/// runs of every paragraph straight into the `<td>`, so a résumé cell holding a
-/// job title, dates and a description became one run of text with the paragraph
-/// boundaries gone (#3811). Nested tables keep their own rows instead of being
-/// dropped, so the editor's paragraph list still matches `word/document.xml`.
-fn push_table_html(html: &mut String, table: &Table, images: &HashMap<String, String>) {
-    html.push_str("<table style=\"border-collapse:collapse;width:100%\">");
-    for row in &table.rows {
-        let TableChild::TableRow(tr) = row;
-        html.push_str("<tr>");
-        for cell in &tr.cells {
-            let TableRowChild::TableCell(tc) = cell;
-            html.push_str(
-                "<td style=\"border:1px solid #ccc;padding:8px;vertical-align:top;overflow-wrap:anywhere\">",
-            );
-            for content in &tc.children {
-                match content {
-                    TableCellContent::Paragraph(para) => {
-                        html.push_str(&paragraph_block_html(para, images, ""));
-                    }
-                    TableCellContent::Table(nested) => push_table_html(html, nested, images),
-                    TableCellContent::StructuredDataTag(tag) => {
-                        push_data_tag_html(html, tag, images);
-                    }
-                    _ => {}
-                }
-            }
-            html.push_str("</td>");
-        }
-        html.push_str("</tr>");
-    }
-    html.push_str("</table>");
-}
-
-/// Paragraphs wrapped in a structured document tag keep their own blocks too.
-fn push_data_tag_html(
-    html: &mut String,
-    tag: &StructuredDataTag,
-    images: &HashMap<String, String>,
-) {
-    for child in &tag.children {
-        match child {
-            StructuredDataTagChild::Paragraph(para) => {
-                html.push_str(&paragraph_block_html(para, images, ""));
-            }
-            StructuredDataTagChild::Table(table) => push_table_html(html, table, images),
-            StructuredDataTagChild::StructuredDataTag(nested) => {
-                push_data_tag_html(html, nested, images);
-            }
-            _ => {}
-        }
-    }
-}
-
 pub fn convert_docx_to_html(bytes: &[u8]) -> Result<String, String> {
     let docx = docx_rs::read_docx(bytes).map_err(|e| format!("Failed to parse DOCX: {e}"))?;
     let images = document_images(&docx);
@@ -248,6 +229,8 @@ pub fn convert_docx_to_html(bytes: &[u8]) -> Result<String, String> {
     // part and appended to their paragraph here. This is the *fallback* path
     // (`load_docx_preserving` normally wins); the ordered importer is
     // `math_omml::paragraph_inline_html`.
+    let table_import = crate::docx_table::parse_docx_table_import(bytes);
+    let mut table_cursor = crate::docx_table::TableRenderCursor::new(&table_import);
     let paragraph_math = crate::ooxml::main_document_xml(bytes)
         .map(|xml| crate::math_omml::document_paragraph_math(&xml))
         .unwrap_or_default();
@@ -268,9 +251,13 @@ pub fn convert_docx_to_html(bytes: &[u8]) -> Result<String, String> {
                 paragraph_index += 1;
                 html.push_str(&paragraph_block_html(&para, &images, &extra_inner));
             }
-            DocumentChild::Table(table) => push_table_html(&mut html, &table, &images),
+            DocumentChild::Table(table) => {
+                push_table_html(&mut html, &table, &images, &mut table_cursor)
+            }
             // A structured document tag keeps its paragraphs as blocks.
-            DocumentChild::StructuredDataTag(tag) => push_data_tag_html(&mut html, &tag, &images),
+            DocumentChild::StructuredDataTag(tag) => {
+                push_data_tag_html(&mut html, &tag, &images, &mut table_cursor)
+            }
             // A generated table of contents is plain text for the editor.
             DocumentChild::TableOfContents(toc) => {
                 html.push_str("<div class=\"gb-docx-toc\">");
@@ -289,96 +276,15 @@ pub fn convert_docx_to_html(bytes: &[u8]) -> Result<String, String> {
 }
 
 pub fn convert_html_to_docx(title: &str, html_content: &str) -> Result<Vec<u8>, String> {
-    let (body, header_text, footer_text) =
-        crate::storage_docx_hf::extract_header_footer_zones(html_content);
-    let page_start = crate::storage_docx_hf::extract_page_start(html_content);
-    let mut docx = Docx::new();
-
-    if !title.is_empty() {
-        let title_para = Paragraph::new().add_run(Run::new().add_text(title).bold().size(48));
-        docx = docx.add_paragraph(title_para);
-        docx = docx.add_paragraph(Paragraph::new());
-    }
-
-    let parsed = crate::storage_core::parse_html_with_math(&body);
-    let mut math_index = 0usize;
-    for para_data in parsed.paragraphs {
-        let runs = crate::math_docx::runs_with_math(&para_data.text, &mut math_index);
-        let mut paragraph = Paragraph::new();
-        match para_data.style.as_str() {
-            "h1" => {
-                paragraph = paragraph.style("Heading1");
-                for run in runs {
-                    paragraph = paragraph.add_run(run.bold().size(32));
-                }
-            }
-            "h2" => {
-                paragraph = paragraph.style("Heading2");
-                for run in runs {
-                    paragraph = paragraph.add_run(run.bold().size(28));
-                }
-            }
-            "h3" => {
-                paragraph = paragraph.style("Heading3");
-                for run in runs {
-                    paragraph = paragraph.add_run(run.bold().size(24));
-                }
-            }
-            "li" => {
-                paragraph = paragraph.add_run(Run::new().add_text("• "));
-                for run in runs {
-                    paragraph = paragraph.add_run(run);
-                }
-            }
-            "blockquote" => {
-                paragraph = paragraph.indent(Some(720), None, None, None);
-                for run in runs {
-                    paragraph = paragraph.add_run(run.italic());
-                }
-            }
-            "code" => {
-                for run in runs {
-                    paragraph = paragraph.add_run(
-                        run.fonts(RunFonts::new().ascii("Courier New")),
-                    );
-                }
-            }
-            _ => {
-                for mut run in runs {
-                    if para_data.bold {
-                        run = run.bold();
-                    }
-                    if para_data.italic {
-                        run = run.italic();
-                    }
-                    if para_data.underline {
-                        run = run.underline("single");
-                    }
-                    paragraph = paragraph.add_run(run);
-                }
-            }
-        }
-        docx = docx.add_paragraph(paragraph);
-    }
-
-    docx = crate::storage_docx_hf::apply_docx_header_footer(
-        docx,
-        header_text,
-        footer_text,
-        page_start,
-    );
-
-    let mut buf = Cursor::new(Vec::new());
-    docx.build()
-        .pack(&mut buf)
-        .map_err(|e| format!("Failed to build DOCX: {e}"))?;
-    // #3195 — each equation left a placeholder run; swap it for the OMML.
-    crate::math_docx::inject_math_into_docx(&buf.into_inner(), &parsed.math)
+    // New files and explicit regeneration share the fallback exporter's native
+    // Word table builder (#4210), so a table is never flattened into body text.
+    crate::handlers_api::export::html_to_docx_full(title, html_content)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io::Cursor;
 
     /// #2150 — a page break must survive the conversion as a document-level
     /// boundary, never as a plain `<br>` (which renders one endless page).

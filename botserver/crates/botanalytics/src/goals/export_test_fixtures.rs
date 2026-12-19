@@ -124,6 +124,7 @@ pub(super) fn check_in_record(
         source: "manual".to_string(),
         created_at,
         branch_id: branch(),
+        commitment_revision: 0,
     }
 }
 

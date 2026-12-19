@@ -53,7 +53,9 @@ pub(super) async fn merge_office_ai_os(
                     Err("LLM not wired for automations".to_string())
                 }))
                 .with_delivery(Arc::new(
-                    |_channel: &str, _to: &str, _subject: &str, _body: &str| Ok(()),
+                    |channel: &str, _to: &str, _subject: &str, _body: &str| {
+                        Err(format!("delivery transport unavailable for channel '{channel}'"))
+                    },
                 )),
         );
         botautomation::scheduler::spawn_scheduler(automation_state.clone());

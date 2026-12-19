@@ -105,13 +105,18 @@ pub(crate) fn resolve_project(
             let canonical = Uuid::parse_str(pid)
                 .ok()
                 .and_then(|id| registry.get(id).ok().flatten())
-                .map(|project| crate::vm_lifecycle::VmLifecycle::alm_repo(&project.name));
+                .map(|project| crate::vm_lifecycle::VmLifecycle::project_slug(&project.name));
             (
                 Some(pid.to_string()),
-                canonical.or_else(|| name.map(String::from)),
+                canonical.or_else(|| {
+                    name.map(|value| crate::vm_lifecycle::VmLifecycle::project_slug(value))
+                }),
             )
         }
-        (None, Some(name)) => (None, Some(crate::vm_lifecycle::VmLifecycle::alm_repo(name))),
+        (None, Some(name)) => (
+            None,
+            Some(crate::vm_lifecycle::VmLifecycle::project_slug(name)),
+        ),
         (None, None) => {
             // "Deploy/Run the selected|current project" without a picker
             // selection is not a NEW project: minting one from the intent slug
@@ -136,7 +141,7 @@ pub(crate) fn resolve_project(
                     })
                     .map(|mut v| v.drain(..).next())
                 {
-                    let key = crate::vm_lifecycle::VmLifecycle::alm_repo(&existing.name);
+                    let key = crate::vm_lifecycle::VmLifecycle::project_slug(&existing.name);
                     return (Some(existing.id.to_string()), Some(key));
                 }
             }
@@ -155,9 +160,16 @@ pub(crate) fn resolve_project(
                         .unwrap_or_else(|| "native".to_string()),
                 ),
                 clone_url: req.clone_url.clone(),
+                clone_depth: None,
+                shallow_clone: None,
+                clone_timeout_secs: None,
+                import_push_timeout_secs: None,
                 // #1312 — the run intent is the LLM scaffold prompt for
                 // chat-created projects.
                 description: Some(req.intent.clone()),
+                payload: None,
+                publish_root: None,
+                site_config: None,
                 org_id: Some(org_id),
                 branch_id: None,
             };
@@ -174,7 +186,7 @@ pub(crate) fn resolve_project(
                     // workspace it owns on Run, so the guarantee holds even if
                     // the scaffold is slow. A github/import checkout is wired
                     // by the run handler after this resolver returns.
-                    let key = crate::vm_lifecycle::VmLifecycle::alm_repo(&p.name);
+                    let key = crate::vm_lifecycle::VmLifecycle::project_slug(&p.name);
                     // #3927 — a github/import project's workspace IS the
                     // caller's checkout (cloned async right after this
                     // resolver). Seeding a starter here races that clone and
@@ -216,11 +228,11 @@ pub(crate) fn resolve_project(
                     {
                         error!("Vibe: grant owner on auto-created project '{name}' failed: {e}");
                     }
-                    (Some(p.id.to_string()), Some(p.name))
+                    (Some(p.id.to_string()), Some(key))
                 }
                 Err(e) => {
                     error!("Vibe: auto-create project '{name}' failed: {e}");
-                    (None, Some(name))
+                    (None, Some(crate::vm_lifecycle::VmLifecycle::project_slug(&name)))
                 }
             }
         }
@@ -342,14 +354,19 @@ pub(crate) async fn list_runs(
     let limit = query.limit.unwrap_or(50).min(200) as usize;
     let offset = query.offset.unwrap_or(0) as usize;
 
-    let (live, persisted) = {
+    let (live, active, persisted) = {
         let runs = api.runs.read().await;
+        let active = api.state.active_runs().read().await;
         (
             runs.clone(),
+            active.clone(),
             api.runs_store.list_runs((limit + offset) as i64),
         )
     };
 
+    // Merge precedence: live active snapshot > in-memory run map > persisted
+    // row. This keeps the card, history and dock on the same ordered snapshot
+    // while the agent loop is still executing.
     let mut merged: Vec<VibeRun> = persisted;
     for run in live.into_values() {
         if let Some(existing) = merged.iter_mut().find(|r| r.run_id == run.run_id) {
@@ -358,12 +375,17 @@ pub(crate) async fn list_runs(
             merged.push(run);
         }
     }
+    for run in active.into_values() {
+        if let Some(existing) = merged.iter_mut().find(|r| r.run_id == run.run_id) {
+            *existing = run;
+        } else {
+            merged.push(run);
+        }
+    }
     merged.sort_by_key(|r| std::cmp::Reverse(r.created_at));
 
-    let filtered: Vec<GetRunResponse> = merged
+    let selected: Vec<GetRunResponse> = merged
         .iter()
-        .skip(offset)
-        .take(limit)
         .filter(|r| {
             query
                 .state
@@ -376,8 +398,25 @@ pub(crate) async fn list_runs(
                 .as_ref()
                 .is_none_or(|f| r.use_case.to_string() == *f)
         })
+        .filter(|r| {
+            query.project_id.as_ref().is_none_or(|pid| {
+                r.config.project_id.as_deref() == Some(pid.as_str())
+            })
+        })
+        .skip(offset)
+        .take(limit)
         .map(run_to_response)
         .collect();
+
+    let mut filtered = Vec::with_capacity(selected.len());
+    for mut response in selected {
+        let events = api
+            .telemetry
+            .get_events_for_run(response.run_id, 300)
+            .await;
+        super::run_snapshot::apply_event_summary(&mut response, &events);
+        filtered.push(response);
+    }
 
     Json(filtered)
 }
@@ -412,7 +451,13 @@ pub(crate) async fn get_run_events(
         return run_not_found();
     }
     let events = api.telemetry.get_events_for_run(run_id, 100).await;
-    Json(events).into_response()
+    // Telemetry stores newest-first; the dock/history consume chronological
+    // event order so ordering stays stable across reconnect/replay.
+    let ordered: Vec<_> = super::run_snapshot::chronological_events(&events)
+        .into_iter()
+        .cloned()
+        .collect();
+    Json(ordered).into_response()
 }
 
 /// Cuts `text` on a character boundary (not a byte boundary) so logging a

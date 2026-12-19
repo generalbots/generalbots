@@ -310,5 +310,11 @@ window.GBWizardLocales["en"] = {
   "agent.step-image-dl": "Downloading the workspace image",
   "agent.step-image-import": "Importing the workspace image",
   "agent.step-finish": "Finishing",
-  "install.comp.unknown": "Component"
+  "install.comp.unknown": "Component",
+  "finish.desktop-group": "Application group",
+  "finish.desktop-group-default": "General Bots",
+  "finish.desktop-shortcut": "Desktop shortcut",
+  "finish.desktop-status": "Shortcut registration",
+  "finish.desktop-registered": "Registered",
+  "finish.desktop-pending": "Not registered yet",
 };

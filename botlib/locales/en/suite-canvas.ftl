@@ -19,6 +19,7 @@ canvas-chat-group-q = Explain this group and how it was assembled.
 canvas-drag-cancelled = Move cancelled
 canvas-selection-locked = The layer or element is locked. Unlock it to move or delete.
 canvas-selection-hint = Arrow keys nudge · Shift moves 10 px
+canvas-text-prompt = Text content:
 
 # Missing keys restored from the UI fallbacks (#i18n gate)
 outline-title = Outline

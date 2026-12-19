@@ -8,6 +8,9 @@
 //! minimal README starter. Seeding never clobbers agent output: an already
 //! non-empty workspace is left untouched.
 
+#[path = "templates_rust.rs"]
+mod templates_rust;
+
 const CALCULATOR_CALC_JS: &str = r#"'use strict';
 // Safe arithmetic evaluator for the Vibe calculator template.
 // Handles + - * / and parentheses; parses without eval().
@@ -309,8 +312,9 @@ fn seed_file(key: &str, rel: &str, bytes: &[u8]) -> Result<(), String> {
 /// seed it into the workspace at `workspace_root()/{key}`. Calculator-style
 /// names win (regardless of type); otherwise the matrix is:
 ///   website + htmx  -> `index.html` (self-contained static page)
-///   custom + python -> `app.py`    (stdlib http server)
-///   custom + node   -> `index.js`  (stdlib http server)
+///   custom + python -> `app.py` (stdlib http server)
+///   custom + node   -> `index.js` (stdlib http server)
+///   custom + rust   -> `Cargo.toml` + `src/main.rs` (stdlib HTTP server)
 ///   bot / others    -> README starter only
 /// No-op when the workspace already has files (the agent may have started
 /// working).
@@ -348,6 +352,10 @@ pub fn seed_project_workspace(
     } else if fw == "node" {
         seed_file(&key, "index.js", NODE_INDEX_JS.as_bytes())?;
         "node"
+    } else if fw == "rust" || fw == "cargo" || fw.starts_with("rust-") {
+        seed_file(&key, "Cargo.toml", templates_rust::RUST_CARGO_TOML.as_bytes())?;
+        seed_file(&key, "src/main.rs", templates_rust::RUST_MAIN_RS.as_bytes())?;
+        "rust"
     } else {
         "starter"
     };

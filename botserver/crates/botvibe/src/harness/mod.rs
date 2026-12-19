@@ -14,11 +14,14 @@
 //! as `botcore`'s SafeCommand (allowlist + forbidden shell metacharacters).
 
 pub mod cmd;
+mod conditional_write;
 pub mod file_tools;
 pub mod git_tools;
 pub mod log_tools;
 pub mod run_tools;
 pub mod test_tools;
+
+pub use conditional_write::{content_revision, write_rel_file_checked, WriteRelFileOutcome};
 
 use std::path::{Component, Path, PathBuf};
 
@@ -41,19 +44,24 @@ pub fn workspace_root() -> PathBuf {
     crate::settings::workspace_root()
 }
 
-/// Validate a project id: alphanumerics, dash, underscore, dot — no path
-/// separators, no traversal.
+/// Validate a project id/name and return its canonical workspace key.
+///
+/// Dotted, uppercase, spaced and punctuated names are normalized through the
+/// same [`crate::vm_lifecycle::VmLifecycle::project_slug`] used by the ALM
+/// repo, site slug and publish/collect paths, so every subsystem resolves the
+/// identical directory. Path separators, NUL and traversal names stay refused.
 pub fn sanitize_project_id(project: &str) -> Result<String, String> {
-    if project.is_empty() || project.len() > 128 || project == "." || project == ".." {
+    let trimmed = project.trim();
+    if trimmed.is_empty() || trimmed.len() > 128 || trimmed == "." || trimmed == ".." {
         return Err("invalid project id: empty or too long".into());
     }
-    if project
+    if trimmed
         .chars()
-        .any(|c| !(c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.'))
+        .any(|c| c == '/' || c == '\\' || c == '\0')
     {
         return Err(format!("invalid project id: {project}"));
     }
-    Ok(project.to_string())
+    Ok(crate::vm_lifecycle::VmLifecycle::project_slug(trimmed))
 }
 
 /// Containment barrier: canonicalizes `path` and verifies it stays inside
@@ -185,13 +193,16 @@ pub fn read_rel_file(project: &str, rel: &str, max_bytes: u64) -> Result<Vec<u8>
 
 pub fn write_rel_file(project: &str, rel: &str, bytes: &[u8]) -> Result<(), String> {
     let path = resolve_workspace_path(project, rel)?;
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent).map_err(|e| format!("mkdir {parent:?}: {e}"))?;
-    }
     if bytes.len() > 4 * 1024 * 1024 {
         return Err("file exceeds 4 MiB write limit".into());
     }
-    std::fs::write(&path, bytes).map_err(|e| format!("write {rel}: {e}"))
+    let write_guard = conditional_write::lock_writes()?;
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| format!("mkdir {parent:?}: {e}"))?;
+    }
+    std::fs::write(&path, bytes).map_err(|e| format!("write {rel}: {e}"))?;
+    drop(write_guard);
+    Ok(())
 }
 
 /// Write a starter file only when the path does not exist yet (#3927).
@@ -201,13 +212,14 @@ pub fn write_rel_file(project: &str, rel: &str, bytes: &[u8]) -> Result<(), Stri
 /// existing bytes are left untouched.
 pub fn write_rel_file_new(project: &str, rel: &str, bytes: &[u8]) -> Result<bool, String> {
     let path = resolve_workspace_path(project, rel)?;
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent).map_err(|e| format!("mkdir {parent:?}: {e}"))?;
-    }
     if bytes.len() > 4 * 1024 * 1024 {
         return Err("file exceeds 4 MiB write limit".into());
     }
-    match std::fs::OpenOptions::new()
+    let write_guard = conditional_write::lock_writes()?;
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| format!("mkdir {parent:?}: {e}"))?;
+    }
+    let outcome = match std::fs::OpenOptions::new()
         .write(true)
         .create_new(true)
         .open(&path)
@@ -222,7 +234,9 @@ pub fn write_rel_file_new(project: &str, rel: &str, bytes: &[u8]) -> Result<bool
         },
         Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => Ok(false),
         Err(e) => Err(format!("write {rel}: {e}")),
-    }
+    };
+    drop(write_guard);
+    outcome
 }
 
 /// List entries under a workspace dir, recursively with depth limit.

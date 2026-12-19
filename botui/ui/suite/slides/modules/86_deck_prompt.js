@@ -19,8 +19,11 @@
     return window.gbT ? window.gbT(key, fallback) : fallback;
   };
 
-  var say = function (message) {
-    if (status) status.textContent = message;
+  var say = function (message, tone) {
+    if (!status) return;
+    status.textContent = message;
+    if (tone) status.setAttribute("data-state", tone);
+    else status.removeAttribute("data-state");
   };
 
   var headers = function () {
@@ -58,21 +61,28 @@
   }
 
   function generate() {
+    if (generateButton.disabled || generateButton.getAttribute("aria-busy") === "true") return;
     var prompt = read("slidesDeckPrompt");
     if (!prompt) {
-      say(t("slides-deck-prompt-needed", "Describe the deck first."));
+      say(t("slides-deck-prompt-needed", "Describe the deck first."), "error");
       return;
     }
     var payload = { prompt: prompt };
     var pageCount = read("slidesDeckPageCount");
     var audience = read("slidesDeckAudience");
-    if (pageCount) payload.page_count = Number(pageCount);
+    if (pageCount) {
+      var parsedCount = Number(pageCount);
+      if (Number.isFinite(parsedCount) && parsedCount > 0) {
+        payload.page_count = Math.max(1, Math.min(40, Math.round(parsedCount)));
+      }
+    }
     if (audience) payload.audience = audience;
     var tokens = identity();
     if (tokens) payload.identity = tokens;
     generateButton.disabled = true;
     generateButton.setAttribute("aria-busy", "true");
-    say(t("slides-deck-generating", "Generating the deck and the poster…"));
+    if (status) status.setAttribute("aria-busy", "true");
+    say(t("slides-deck-generating", "Generating the deck and the poster…"), "busy");
     fetch("/api/slides/generate", {
       method: "POST",
       credentials: "include",
@@ -97,26 +107,28 @@
         } else if (deckId) {
           window.__SLIDES_PRESENTATION_ID = deckId;
         }
-        say(message);
+        say(message, "success");
       })
       .catch(function () {
-        say(t("slides-deck-error", "The deck could not be generated."));
+        say(t("slides-deck-error", "The deck could not be generated."), "error");
       })
       .finally(function () {
         generateButton.disabled = false;
         generateButton.removeAttribute("aria-busy");
+        if (status) status.removeAttribute("aria-busy");
       });
   }
 
   function refine() {
+    if (refineButton.disabled || refineButton.getAttribute("aria-busy") === "true") return;
     var command = read("slidesDeckRefine");
     if (!command) {
-      say(t("slides-deck-refine-needed", "Write the refinement command first."));
+      say(t("slides-deck-refine-needed", "Write the refinement command first."), "error");
       return;
     }
     var deckId = currentDeckId();
     if (!deckId) {
-      say(t("slides-deck-no-deck", "Open or create a deck before refining a slide."));
+      say(t("slides-deck-no-deck", "Open or create a deck before refining a slide."), "error");
       return;
     }
     var payload = { presentation_id: deckId, command: command };
@@ -126,7 +138,8 @@
     if (tokens) payload.identity = tokens;
     refineButton.disabled = true;
     refineButton.setAttribute("aria-busy", "true");
-    say(t("slides-deck-refining", "Applying the refinement…"));
+    if (status) status.setAttribute("aria-busy", "true");
+    say(t("slides-deck-refining", "Applying the refinement…"), "busy");
     fetch("/api/slides/refine", {
       method: "POST",
       credentials: "include",
@@ -147,7 +160,7 @@
         var summary = result && result.summary ? result.summary : "";
         var message = t("slides-deck-refined", "Refinement applied: {action}").replace("{action}", action);
         if (summary) message += " " + summary;
-        say(message);
+        say(message, "success");
       })
       .catch(function (error) {
         var refused = error && error.refused;
@@ -156,16 +169,32 @@
             refused ? "slides-deck-prompt-refused" : "slides-deck-refine-error",
             refused
               ? "The refinement was refused. Try a different instruction."
-              : "The refinement was refused.",
+              : "The refinement could not be applied. Try again.",
           ),
+          "error",
         );
       })
       .finally(function () {
         refineButton.disabled = false;
         refineButton.removeAttribute("aria-busy");
+        if (status) status.removeAttribute("aria-busy");
       });
   }
 
   generateButton.addEventListener("click", generate);
   refineButton.addEventListener("click", refine);
+
+  function bindEnter(id, action) {
+    var node = document.getElementById(id);
+    if (!node || typeof node.addEventListener !== "function") return;
+    node.addEventListener("keydown", function (event) {
+      if (!event || event.key !== "Enter" || event.isComposing) return;
+      if (event.preventDefault) event.preventDefault();
+      action();
+    });
+  }
+  bindEnter("slidesDeckPrompt", generate);
+  bindEnter("slidesDeckPageCount", generate);
+  bindEnter("slidesDeckAudience", generate);
+  bindEnter("slidesDeckRefine", refine);
 })();

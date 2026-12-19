@@ -31,14 +31,14 @@ impl ToolRegistry {
             let schema = ToolSchema::new(name, desc)
                 .with_parameters(serde_json::json!({
                     "type": "object",
+                    "additionalProperties": false,
                     "properties": {
                         "app_name": {"type": "string", "description": "Name of the project/app"},
                         "org": {"type": "string", "description": "ALM organization name"},
-                        "project_type": {"type": "string", "enum": ["bot", "app-htmx", "app-react", "app-vue", "site"], "description": "Project type: bot, app-*, or site"},
-                        "environment": {"type": "string", "enum": ["development", "staging", "production"], "description": "Deployment environment"},
+                        "project_type": {"type": "string", "enum": ["bot", "app-htmx", "app-react", "app-vue", "app-node", "app-python", "app-rust", "site"], "description": "Project type: bot, app-*, or site"},
+                        "environment": {"type": "string", "enum": ["development", "staging", "production"], "default": "development", "description": "Deployment environment"},
                         "framework": {"type": "string", "description": "Framework for apps (htmx, react, vue)"},
-                        "custom_domain": {"type": "string", "description": "Optional custom domain"},
-                        "files": {"type": "object", "description": "Files to deploy {path: content}"}
+                        "custom_domain": {"type": "string", "description": "Optional custom domain"}
                     },
                     "required": ["app_name", "org", "project_type"]
                 }))
@@ -208,6 +208,14 @@ pub(crate) fn deploy_app_handler(
     move |args: serde_json::Value, _state: &dyn VibeState| {
         let args = args.clone();
         Box::pin(async move {
+            if args.get("files").is_some() {
+                return VibeToolResult {
+                    success: false,
+                    data: serde_json::Value::Null,
+                    error: Some("deploy_app does not accept inline files. Use the project publish workflow to deploy workspace files.".to_string()),
+                    latency_ms: 0,
+                };
+            }
             let app_name = args
                 .get("app_name")
                 .and_then(|v| v.as_str())
@@ -295,6 +303,9 @@ pub(crate) fn deploy_app_handler(
                 custom_domain,
                 ci_cd_enabled: true,
                 database_url: None,
+                package_dir: None,
+                entry: None,
+                start_command: None,
             };
 
             let router = botdeployment::DeploymentRouter::new(forgejo_url, forgejo_token);
@@ -329,11 +340,22 @@ pub(crate) fn deploy_app_handler(
 
 pub struct VibeToolExecutor {
     pub(crate) registry: Arc<ToolRegistry>,
+    #[cfg(test)]
+    pub(crate) missing_result_tools: Arc<tokio::sync::RwLock<std::collections::HashSet<String>>>,
 }
 
 impl VibeToolExecutor {
     pub fn new(registry: Arc<ToolRegistry>) -> Self {
-        Self { registry }
+        Self {
+            registry,
+            #[cfg(test)]
+            missing_result_tools: Arc::new(tokio::sync::RwLock::new(std::collections::HashSet::new())),
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) async fn simulate_missing_result(&self, tool_name: &str) {
+        self.missing_result_tools.write().await.insert(tool_name.to_string());
     }
 
     pub async fn execute(
@@ -402,6 +424,11 @@ impl VibeToolExecutor {
             }
         };
 
+        #[cfg(test)]
+        if self.missing_result_tools.read().await.contains(&tool_call.tool_name) {
+            tool_call.result = None;
+            return Ok(());
+        }
         let latency = start.elapsed().as_millis() as u64;
         tool_call.result = Some(VibeToolResult {
             latency_ms: latency,
@@ -415,3 +442,4 @@ impl VibeToolExecutor {
         &self.registry
     }
 }
+

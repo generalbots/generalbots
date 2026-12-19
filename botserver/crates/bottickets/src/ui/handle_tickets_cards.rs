@@ -126,6 +126,21 @@ pub(super) async fn handle_ticket_detail(
         return Html(render_empty_state("❌", "Not found", "Ticket not found"));
     };
 
+    let sla = {
+        let policies: Vec<crate::TicketSlaPolicy> = match ticket_sla_policies::table
+            .filter(ticket_sla_policies::branch_id.eq(Some(branch_id)))
+            .filter(ticket_sla_policies::is_active.eq(true))
+            .load(&mut conn)
+        {
+            Ok(policies) => policies,
+            Err(error) => {
+                log::error!("Failed to load SLA policies for ticket detail {id}: {error}");
+                Vec::new()
+            }
+        };
+        queue_entry(&ticket, &policies, ChronoUtc::now())
+    };
+
     let comments: Vec<TicketComment> = match ticket_comments::table
         .filter(ticket_comments::ticket_id.eq(id))
         .order(ticket_comments::created_at.asc())
@@ -165,6 +180,22 @@ pub(super) async fn handle_ticket_detail(
         )
     };
 
+    let sla_state = sla.state.key();
+    let sla_badge = state_badge(sla.state);
+    let sla_deadline = sla.deadline.to_rfc3339();
+    let sla_kind = sla.kind;
+    let status_raw = html_escape(&ticket.status);
+    let priority_raw = html_escape(&ticket.priority);
+    let due_raw = ticket
+        .due_date
+        .map(|value| value.to_rfc3339())
+        .unwrap_or_default();
+    let assignee_state = if ticket.assignee_id.is_some() {
+        "assigned"
+    } else {
+        "unassigned"
+    };
+
     let mut comments_html = String::new();
     for comment in &comments {
         let author = comment
@@ -198,10 +229,13 @@ pub(super) async fn handle_ticket_detail(
     }
 
     let html = format!(
-        "<div class=\"ticket-detail\">\
+        "<div class=\"ticket-detail\" data-ticket-id=\"{}\" data-status=\"{}\" \
+        data-priority=\"{}\" data-due=\"{}\" data-assignee=\"{}\" \
+        data-sla-state=\"{}\" data-sla-deadline=\"{}\" data-sla-kind=\"{}\">\
         <div class=\"ticket-detail-header\">\
         <h2>{}: {}</h2>\
         <div class=\"ticket-badges\">\
+        {}\
         {}\
         {}\
         </div>\
@@ -249,10 +283,19 @@ pub(super) async fn handle_ticket_detail(
         </form>\
         </div>\
         </div>",
+        ticket.id,
+        status_raw,
+        priority_raw,
+        due_raw,
+        assignee_state,
+        sla_state,
+        sla_deadline,
+        sla_kind,
         html_escape(&ticket.ticket_number),
         html_escape(&ticket.subject),
         status_badge(&ticket.status),
         priority_badge(&ticket.priority),
+        sla_badge,
         html_escape(requester),
         created,
         updated,

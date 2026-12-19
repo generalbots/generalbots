@@ -5,6 +5,7 @@ use crate::tool_executor::VibeToolExecutor;
 use crate::types::{VibeRun, VibeRunConfig, VibeRunState, VibeState, VibeUseCase};
 use axum::{Extension, Json, Router};
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::RwLock;
 use uuid::Uuid;
@@ -232,10 +233,45 @@ pub fn sessions_router(routes: SessionRoutes) -> Router {
         .layer(Extension(routes))
 }
 
+/// Overlays the live run snapshot on a session so session history shows the
+/// same ordered tool-call state as the Run Logger card and toolbar (#4342).
+fn overlay_active_run(session: &mut VibeSession, active: &HashMap<Uuid, VibeRun>) {
+    let live = active
+        .values()
+        .filter(|run| {
+            run.session_id == session.session_id
+                || session
+                    .run
+                    .as_ref()
+                    .is_some_and(|saved| saved.run_id == run.run_id)
+        })
+        .max_by_key(|run| run.updated_at);
+    let Some(run) = live else {
+        return;
+    };
+    let replace = session.run.as_ref().is_none_or(|saved| {
+        saved.run_id != run.run_id || saved.updated_at <= run.updated_at
+    });
+    if replace {
+        session.run = Some(run.clone());
+        if run.updated_at > session.updated_at {
+            session.updated_at = run.updated_at;
+        }
+    }
+}
+
 async fn list_sessions(Extension(routes): Extension<SessionRoutes>) -> Json<SessionsResponse> {
+    let mut sessions = routes.sessions.list().await;
+    {
+        let active = routes.state.active_runs().read().await;
+        for session in &mut sessions {
+            overlay_active_run(session, &active);
+        }
+    }
+    sessions.sort_by_key(|s| std::cmp::Reverse(s.updated_at));
     Json(SessionsResponse {
         success: true,
-        sessions: routes.sessions.list().await,
+        sessions,
     })
 }
 
@@ -271,11 +307,17 @@ async fn get_session(
     axum::extract::Path(session_id): axum::extract::Path<Uuid>,
 ) -> Json<SessionResponse> {
     match routes.sessions.get(session_id).await {
-        Some(session) => Json(SessionResponse {
-            success: true,
-            session: Some(session),
-            error: None,
-        }),
+        Some(mut session) => {
+            {
+                let active = routes.state.active_runs().read().await;
+                overlay_active_run(&mut session, &active);
+            }
+            Json(SessionResponse {
+                success: true,
+                session: Some(session),
+                error: None,
+            })
+        }
         None => Json(SessionResponse {
             success: false,
             session: None,
@@ -361,6 +403,7 @@ async fn resume_session(
             .run
             .as_ref()
             .and_then(|r| r.config.pipeline_mode.clone()),
+        retry_of: None,
     };
 
     let mut run = VibeRun::new(

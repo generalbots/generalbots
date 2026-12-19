@@ -37,6 +37,8 @@ pub enum TraceStatus {
     Ok,
     /// Finished with a failure reported by the program.
     Error,
+    /// The task had no work to execute.
+    Skipped,
     /// Cut off by the run budget (no finish marker arrived).
     TimedOut,
 }
@@ -48,6 +50,7 @@ impl TraceStatus {
             Self::Running => "running",
             Self::Ok => "ok",
             Self::Error => "error",
+            Self::Skipped => "skipped",
             Self::TimedOut => "timed_out",
         }
     }
@@ -61,6 +64,7 @@ impl TraceStatus {
         match word.to_ascii_lowercase().as_str() {
             "ok" | "done" | "finished" | "complete" | "completed" | "success" => Self::Ok,
             "error" | "failed" | "fail" => Self::Error,
+            "skipped" => Self::Skipped,
             "timed_out" | "timeout" => Self::TimedOut,
             _ => Self::Running,
         }
@@ -344,6 +348,11 @@ impl TraceRecorder {
             total_steps: total.min(u8::MAX as usize) as u8,
             current_step: finished.min(u8::MAX as usize) as u8,
             timestamp: chrono::Utc::now().to_rfc3339(),
+            stage_id: None,
+            stage_name: None,
+            stage_status: None,
+            stage_sequence: None,
+            stage_error: None,
         }
     }
 }

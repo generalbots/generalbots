@@ -143,6 +143,16 @@
     font-variant-numeric: tabular-nums;
 }
 
+.billing-reverse-payment {
+    align-self: flex-start;
+    margin-top: 4px;
+}
+
+.billing-reverse-payment:focus-visible {
+    box-shadow: var(--id-focus);
+    outline: none;
+}
+
 .billing-balance-payment-meta,
 .billing-balance-empty {
     color: var(--id-muted);
@@ -203,8 +213,277 @@
 .billing-balance-status[data-tone="warn"] { color: var(--id-warn-text); }
 .billing-balance-status[data-tone="error"] { color: var(--id-danger-text); }
 
+.billing-balance-lines {
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border, var(--id-line));
+}
+
+.billing-balance-lines h3 {
+    margin: 0 0 8px;
+    font-size: var(--id-text-sm);
+    font-weight: 600;
+}
+
+.billing-balance-dates {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 20px;
+    margin-bottom: 10px;
+}
+
+.billing-balance-line-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.billing-balance-line {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    gap: 12px;
+    align-items: baseline;
+    padding: 6px 10px;
+    border: 1px solid var(--border, var(--id-line));
+    border-radius: var(--id-radius-sm);
+    background: var(--surface, var(--id-surface-solid));
+    font-size: var(--id-text-xs);
+}
+
+.billing-balance-line-head {
+    border: 0;
+    background: transparent;
+    color: var(--id-muted);
+    font-size: var(--text-2xs);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.billing-balance-line-desc {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.billing-balance-line-qty,
+.billing-balance-line-price,
+.billing-balance-line-amount {
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+
+.billing-balance-line-amount {
+    font-weight: 600;
+}
+
+.billing-credit-review {
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border, var(--id-line));
+}
+
+.billing-credit-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.billing-credit-title {
+    margin: 0;
+    font-size: var(--id-text-sm);
+    font-weight: 600;
+}
+
+.billing-credit-context,
+.billing-credit-intro,
+.billing-credit-fact-label,
+.billing-credit-empty,
+.billing-credit-receipt-meta,
+.billing-credit-receipt-reason {
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+}
+
+.billing-credit-intro { margin: 6px 0 8px; }
+
+.billing-credit-status {
+    min-height: 1.3em;
+    margin: 6px 0;
+    font-size: var(--id-text-xs);
+    color: var(--id-muted);
+}
+
+.billing-credit-status[data-tone="success"] { color: var(--id-success-text); }
+.billing-credit-status[data-tone="warn"] { color: var(--id-warn-text); }
+.billing-credit-status[data-tone="error"] { color: var(--id-danger-text); }
+
+.billing-credit-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 10px;
+}
+
+.billing-credit-card {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--border, var(--id-line));
+    border-radius: var(--id-radius-sm);
+    background: var(--surface, var(--id-surface-solid));
+    color: var(--id-ink);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.billing-credit-card:hover,
+.billing-credit-card:focus-visible,
+.billing-credit-card.is-selected {
+    border-color: var(--id-accent);
+    box-shadow: var(--id-focus);
+    outline: none;
+}
+
+.billing-credit-card-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px;
+    margin-bottom: 4px;
+}
+
+.billing-credit-amount,
+.billing-credit-compare-value,
+.billing-credit-receipt-amount {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.billing-credit-currency,
+.billing-credit-review-tag,
+.billing-credit-selected {
+    font-size: var(--id-text-xs);
+    color: var(--id-muted);
+}
+
+.billing-credit-selected { color: var(--id-accent-text); }
+
+.billing-credit-fact {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: var(--id-text-xs);
+}
+
+.billing-credit-fact-value {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+
+.billing-credit-reasons {
+    margin: 2px 0 0;
+    padding-left: 16px;
+    font-size: var(--id-text-xs);
+}
+
+.billing-credit-decision {
+    display: grid;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.billing-credit-reason-label {
+    display: block;
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+}
+
+.billing-credit-reason { width: 100%; }
+
+.billing-credit-preview {
+    padding: 10px 12px;
+    border: 1px solid var(--border, var(--id-line));
+    border-radius: var(--id-radius-sm);
+    background: var(--id-fill);
+    font-size: var(--id-text-xs);
+}
+
+.billing-credit-preview-title,
+.billing-credit-receipts-title {
+    margin: 0 0 6px;
+    font-size: var(--id-text-sm);
+    font-weight: 600;
+}
+
+.billing-credit-compare {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin: 8px 0;
+}
+
+.billing-credit-compare-col {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px;
+    border: 1px solid var(--border, var(--id-line));
+    border-radius: var(--id-radius-sm);
+    background: var(--surface, var(--id-surface-solid));
+}
+
+.billing-credit-actions,
+.billing-credit-discrepancy-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.billing-credit-receipts {
+    margin-top: 16px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border, var(--id-line));
+}
+
+.billing-credit-receipt,
+.billing-credit-discrepancy {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    margin-bottom: 8px;
+    padding: 8px 10px;
+    border: 1px solid var(--border, var(--id-line));
+    border-radius: var(--id-radius-sm);
+    background: var(--surface, var(--id-surface-solid));
+    font-size: var(--id-text-xs);
+}
+
+.billing-credit-discrepancy {
+    border-color: var(--id-warn-text);
+    background: var(--id-fill);
+}
+
+.billing-credit-discrepancy-title {
+    margin: 0;
+    font-weight: 600;
+    color: var(--id-warn-text);
+}
+
+.billing-credit-receipt-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px;
+}
+
 @media (max-width: 767px) {
     .billing-balance-panel { margin: 12px; }
     .billing-balance-grid { grid-template-columns: 1fr; }
     .billing-balance-form { grid-template-columns: 1fr; }
+    .billing-credit-compare { grid-template-columns: 1fr; }
 }

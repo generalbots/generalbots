@@ -394,6 +394,7 @@ attendant-select-attendant = Сначала выберите оператора.
 attendant-select-first = Сначала выберите разговор.
 attendant-toast-joined = Вы в сети как оператор.
 attendant-toast-message-sent = Сообщение отправлено
+attendant-toast-message-accepted = Сообщение принято к доставке
 attendant-toast-new-conversation = Новый разговор в очереди
 attendant-toast-new-message = Новое сообщение от {name}
 attendant-toast-transfer-in = Вам передан разговор

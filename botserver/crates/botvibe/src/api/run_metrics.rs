@@ -1,6 +1,7 @@
 //! `api::run_metrics` — split per #1443 (AGENTS.md 450-line rule).
 
 use super::*;
+pub(crate) use super::run_snapshot::apply_event_summary;
 use botsecurity_core::scope::branch_from_jwt_pool;
 
 /// #2855 — a bare `run_id` no longer authorizes a read. Scope comes from the
@@ -14,7 +15,12 @@ pub(crate) async fn get_run(
 ) -> Response {
     let caller = caller_run_scope(&user, branch_from_jwt_pool(&headers, api.state.db_pool()));
     match load_owned_run(&api, run_id, &caller).await {
-        Some(run) => Json(run_to_response(&run)).into_response(),
+        Some(run) => {
+            let mut response = run_to_response(&run);
+            let events = api.telemetry.get_events_for_run(run_id, 300).await;
+            apply_event_summary(&mut response, &events);
+            Json(response).into_response()
+        }
         None => run_not_found(),
     }
 }
@@ -26,6 +32,44 @@ pub(crate) fn cancel_run_inner(run: &mut VibeRun) {
     // Cancelled (same terminal-clobber class as approve_run below).
     if !run.state.is_terminal() {
         run.transition(VibeRunState::Cancelled);
+        run.current_operation = None;
+        run.waiting_condition = None;
+    }
+}
+
+/// True while the shared live snapshot for `run_id` has been cancelled. The
+/// worker keeps its own copy of the run, so cancellation must be observed
+/// through this shared state before every turn and tool operation.
+pub(crate) async fn active_run_cancelled(
+    state: &dyn crate::types::VibeState,
+    run_id: Uuid,
+) -> bool {
+    let runs = state.active_runs().read().await;
+    runs.get(&run_id)
+        .is_some_and(|run| run.state == VibeRunState::Cancelled)
+}
+
+fn already_terminal_response(state: VibeRunState) -> ActionResponse {
+    ActionResponse {
+        success: false,
+        message: None,
+        error: Some(format!("Run already {state}")),
+        tool: None,
+        result: None,
+        latency_ms: None,
+        failure_kind: None,
+    }
+}
+
+fn cancelled_response() -> ActionResponse {
+    ActionResponse {
+        success: true,
+        message: Some("Run cancelled".to_string()),
+        error: None,
+        tool: None,
+        result: None,
+        latency_ms: None,
+        failure_kind: None,
     }
 }
 
@@ -34,54 +78,107 @@ pub(crate) async fn cancel_run(
     Path(run_id): Path<Uuid>,
     Json(_req): Json<CancelRunRequest>,
 ) -> impl IntoResponse {
-    if let Some(tx) = api.state.run_signal_sender() {
-        if let Err(e) = tx.send(crate::types::VibeRunSignal::Cancelled(run_id)) {
-            log::warn!("Vibe run {run_id}: cancel signal channel closed: {e}");
+    let active_snapshot = {
+        let state_runs = api.state.active_runs().read().await;
+        state_runs.get(&run_id).cloned()
+    };
+    let live = match active_snapshot {
+        Some(run) => Some(run),
+        None => api.runs.read().await.get(&run_id).cloned(),
+    };
+
+    if let Some(current) = live {
+        if current.state.is_terminal() {
+            return Json(already_terminal_response(current.state));
         }
-    }
-    let mut runs = api.runs.write().await;
-    if let Some(run) = runs.get_mut(&run_id) {
-        cancel_run_inner(run);
-        let snapshot = run.clone();
-        drop(runs);
+        let mut snapshot = current;
+        let mut marked_live = false;
         {
             let mut state_runs = api.state.active_runs().write().await;
-            if let Some(state_run) = state_runs.get_mut(&run_id) {
-                cancel_run_inner(state_run);
+            if let Some(run) = state_runs.get_mut(&run_id) {
+                if run.state.is_terminal() {
+                    return Json(already_terminal_response(run.state));
+                }
+                cancel_run_inner(run);
+                snapshot = run.clone();
+                marked_live = true;
+            }
+        }
+        if !marked_live {
+            let mut runs = api.runs.write().await;
+            if let Some(run) = runs.get_mut(&run_id) {
+                if run.state.is_terminal() {
+                    return Json(already_terminal_response(run.state));
+                }
+                cancel_run_inner(run);
+                snapshot = run.clone();
+                marked_live = true;
+            }
+        }
+        if !marked_live {
+            return cancel_run_persisted(&api, run_id).await;
+        }
+        {
+            let mut runs = api.runs.write().await;
+            if let Some(run) = runs.get_mut(&run_id) {
+                if !run.state.is_terminal() {
+                    cancel_run_inner(run);
+                    snapshot = run.clone();
+                }
+            }
+        }
+        {
+            let mut state_runs = api.state.active_runs().write().await;
+            if let Some(run) = state_runs.get_mut(&run_id) {
+                if !run.state.is_terminal() {
+                    cancel_run_inner(run);
+                }
+            }
+        }
+        if let Some(tx) = api.state.run_signal_sender() {
+            if let Err(e) = tx.send(crate::types::VibeRunSignal::Cancelled(run_id)) {
+                log::warn!("Vibe run {run_id}: cancel signal channel closed: {e}");
             }
         }
         if let Err(e) = api.runs_store.save_run(&snapshot) {
             error!("Vibe: persist cancelled run {run_id} failed: {e}");
         }
+        api.state.persist_run(&snapshot);
         info!("Vibe run cancelled: {run_id}");
-        Json(ActionResponse {
-            success: true,
-            message: Some("Run cancelled".to_string()),
-            error: None,
-        })
-    } else {
-        drop(runs);
-        // After a restart the in-memory map is empty; fall back to the
-        // persisted store so a stored run can still be resolved.
-        match api.runs_store.get_run(run_id) {
-            Some(mut run) => {
-                cancel_run_inner(&mut run);
-                if let Err(e) = api.runs_store.save_run(&run) {
-                    error!("Vibe: persist cancelled run {run_id} failed: {e}");
-                }
-                info!("Vibe run cancelled (persisted): {run_id}");
-                Json(ActionResponse {
-                    success: true,
-                    message: Some("Run cancelled".to_string()),
-                    error: None,
-                })
+        return Json(cancelled_response());
+    }
+    cancel_run_persisted(&api, run_id).await
+}
+
+async fn cancel_run_persisted(api: &VibeApiInner, run_id: Uuid) -> Json<ActionResponse> {
+    // After a restart the in-memory map is empty; fall back to the persisted
+    // store so a stored run can still be resolved.
+    match api.runs_store.get_run(run_id) {
+        Some(mut run) => {
+            if run.state.is_terminal() {
+                return Json(already_terminal_response(run.state));
             }
-            None => Json(ActionResponse {
-                success: false,
-                message: None,
-                error: Some("Run not found".to_string()),
-            }),
+            cancel_run_inner(&mut run);
+            if let Some(tx) = api.state.run_signal_sender() {
+                if let Err(e) = tx.send(crate::types::VibeRunSignal::Cancelled(run_id)) {
+                    log::warn!("Vibe run {run_id}: cancel signal channel closed: {e}");
+                }
+            }
+            if let Err(e) = api.runs_store.save_run(&run) {
+                error!("Vibe: persist cancelled run {run_id} failed: {e}");
+            }
+            info!("Vibe run cancelled (persisted): {run_id}");
+            Json(cancelled_response())
         }
+        None => Json(ActionResponse {
+            success: false,
+            message: None,
+            error: Some("Run not found".to_string()),
+            tool: None,
+            result: None,
+            latency_ms: None,
+            failure_kind: None,
+        }),
     }
 }
 
@@ -263,11 +360,17 @@ pub(crate) async fn rollback_project_site(
         Err((status, msg)) => return (status, msg).into_response(),
     };
     let slug = crate::proxy_sites::site_slug(&project.name, project.branch_id);
+    let site_config = match crate::proxy_sites::site_config_from_payload(&project.payload) {
+        Ok(config) => config,
+        Err(e) => return site_error_response(e),
+    };
     // #1290 — `?env=development` targets the DEV site's release ring.
     let env = parse_site_env_param(&env_q.env, None);
     let result = match env {
-        Some(crate::site_env::SiteEnv::Test) => crate::proxy_sites::rollback_site_test(&slug).await,
-        _ => crate::proxy_sites::rollback_site(&slug).await,
+        Some(crate::site_env::SiteEnv::Test) => {
+            crate::proxy_sites::rollback_site_test_with_config(&slug, site_config).await
+        }
+        _ => crate::proxy_sites::rollback_site_with_config(&slug, site_config).await,
     };
     match result {
         Ok(url) => Json(serde_json::json!({

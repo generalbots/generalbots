@@ -70,12 +70,17 @@
 }
 
 /* Detail Panel */
+.services-container { container: services-content / inline-size; }
 .service-detail-panel {
     position: fixed;
     top: 64px;
-    right: -450px;
-    width: 450px;
+    right: calc(-1 * min(450px, 100vw));
+    right: calc(-1 * min(450px, 100cqw));
+    width: min(450px, calc(100vw - 16px));
+    width: min(450px, 100cqw);
     height: calc(100vh - 64px);
+    height: calc(100dvh - 64px);
+    max-width: 100%;
     background: var(--surface);
     border-left: 1px solid var(--border);
     box-shadow: -4px 0 20px color-mix(in srgb, var(--id-overlay) 20%, transparent);

@@ -14,7 +14,7 @@ autobins = false
 default = ["runner", "site", "audit", "tools"]
 runner = ["dep:rquickjs", "dep:serde", "dep:serde_json", "dep:regex"]
 site = ["dep:serde", "dep:html5ever", "dep:regex", "dep:serde_json"]
-tools = ["dep:toml", "dep:regex", "dep:serde_json"]
+tools = ["dep:toml", "dep:regex", "dep:serde", "dep:serde_json"]
 audit = ["dep:serde", "dep:url", "dep:serde_json", "dep:regex"]
 
 [dependencies]
@@ -137,6 +137,11 @@ path = "src/bin/check-security-dependency-pins.rs"
 required-features = ["tools"]
 
 [[bin]]
+name = "check-dependency-audit"
+path = "src/bin/check-dependency-audit.rs"
+required-features = ["tools"]
+
+[[bin]]
 name = "check-dependency-pins"
 path = "src/bin/check-dependency-pins.rs"
 required-features = ["tools"]
@@ -182,6 +187,11 @@ path = "src/bin/check-workflow-pinning.rs"
 required-features = ["tools"]
 
 [[bin]]
+name = "check-botmodels-tests"
+path = "src/bin/check-botmodels-tests.rs"
+required-features = ["tools"]
+
+[[bin]]
 name = "check-design-system"
 path = "src/bin/check-design-system.rs"
 required-features = ["tools"]
@@ -209,4 +219,1199 @@ required-features = ["tools"]
 [[bin]]
 name = "check-container-runtime"
 path = "src/bin/check-container-runtime.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-raw-error-strings"
+path = "src/bin/check-raw-error-strings.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-locale-format-calls"
+path = "src/bin/check-locale-format-calls.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-suite-infrastructure"
+path = "src/bin/check-suite-infrastructure.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-uat-scenario-coverage"
+path = "src/bin/check-uat-scenario-coverage.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-css-hygiene"
+path = "src/bin/check-css-hygiene.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-edge-configs"
+path = "src/bin/check-edge-configs.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-basic-bindings"
+path = "src/bin/check-basic-bindings.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-basic-surface"
+path = "src/bin/check-basic-surface.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-native-dialogs"
+path = "src/bin/check-native-dialogs.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-settings-partials-route"
+path = "src/bin/check-settings-partials-route.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-data-protection-audit"
+path = "src/bin/check-data-protection-audit.rs"
+required-features = ["tools", "runner"]
+
+[[bin]]
+name = "check-record-retention-audit"
+path = "src/bin/check-record-retention-audit.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-kb-projection-audit"
+path = "src/bin/check-kb-projection-audit.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-production-change-trace-audit"
+path = "src/bin/check-production-change-trace-audit.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-mobile-budget"
+path = "src/bin/check-mobile-budget.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-mobile-apps"
+path = "src/bin/check-mobile-apps.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-mobile-features"
+path = "src/bin/check-mobile-features.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-rust-only-tooling"
+path = "src/bin/check-rust-only-tooling.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-pip-audit-coverage"
+path = "src/bin/check-pip-audit-coverage.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-boot-budget"
+path = "src/bin/check-boot-budget.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-clippy-baseline"
+path = "src/bin/check-clippy-baseline.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-component-checksums"
+path = "src/bin/check-component-checksums.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-config-csv-retired"
+path = "src/bin/check-config-csv-retired.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-coverage"
+path = "src/bin/check-coverage.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-enterprise-readiness"
+path = "src/bin/check-enterprise-readiness.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-graphics-driver-audit"
+path = "src/bin/check-graphics-driver-audit.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-graphics-support"
+path = "src/bin/check-graphics-support.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-iso27001-assurance"
+path = "src/bin/check-iso27001-assurance.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-laptop-gate-audit"
+path = "src/bin/check-laptop-gate-audit.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-malware-clamav-gates"
+path = "src/bin/check-malware-clamav-gates.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-office-admission-fairness"
+path = "src/bin/check-office-admission-fairness.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-office-enterprise-audit"
+path = "src/bin/check-office-enterprise-audit.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-office-interop-audit"
+path = "src/bin/check-office-interop-audit.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-office-memory"
+path = "src/bin/check-office-memory.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-office-scale-audit"
+path = "src/bin/check-office-scale-audit.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-office-toolbar-parity"
+path = "src/bin/check-office-toolbar-parity.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-office-verb-bindings"
+path = "src/bin/check-office-verb-bindings.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-offline-first-boot-audit"
+path = "src/bin/check-offline-first-boot-audit.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-os-verifier-audit"
+path = "src/bin/check-os-verifier-audit.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-recovered-content"
+path = "src/bin/check-recovered-content.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-route-contract"
+path = "src/bin/check-route-contract.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-rust-error-ratchet"
+path = "src/bin/check-rust-error-ratchet.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-sales-route-contract"
+path = "src/bin/check-sales-route-contract.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-secure-boot-audit"
+path = "src/bin/check-secure-boot-audit.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-security-directives"
+path = "src/bin/check-security-directives.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-security-exceptions"
+path = "src/bin/check-security-exceptions.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-security-headers"
+path = "src/bin/check-security-headers.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-security-pages"
+path = "src/bin/check-security-pages.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-security-status-pages"
+path = "src/bin/check-security-status-pages.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-sharing-acl-audit"
+path = "src/bin/check-sharing-acl-audit.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-slo"
+path = "src/bin/check-slo.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-ssrf"
+path = "src/bin/check-ssrf.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-stress-lab-audit"
+path = "src/bin/check-stress-lab-audit.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-supply-chain-gates"
+path = "src/bin/check-supply-chain-gates.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-telemetry-pii-audit"
+path = "src/bin/check-telemetry-pii-audit.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-type-scale"
+path = "src/bin/check-type-scale.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-upload-validation"
+path = "src/bin/check-upload-validation.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-viewports"
+path = "src/bin/check-viewports.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-webhook-auth"
+path = "src/bin/check-webhook-auth.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "basic-tools"
+path = "src/bin/basic-tools.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "integration-tools"
+path = "src/bin/integration-tools.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "pilot-tools"
+path = "src/bin/pilot-tools.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "botbook-tools"
+path = "src/bin/botbook-tools.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "bottest-fidelity"
+path = "src/bin/bottest-fidelity.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "bottest-interop"
+path = "src/bin/bottest-interop.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "perf-tools"
+path = "src/bin/perf-tools.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "recovery-tools"
+path = "src/bin/recovery-tools.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "suite-tools"
+path = "src/bin/suite-tools.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ci-tools"
+path = "src/bin/ci-tools.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "advisory-tools"
+path = "src/bin/advisory-tools.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "security-tools"
+path = "src/bin/security-tools.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "botbook-svgs"
+path = "src/bin/botbook-svgs.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "quality-tools"
+path = "src/bin/quality-tools.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-workspace-tests"
+path = "src/bin/check-workspace-tests.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "office-tools"
+path = "src/bin/office-tools.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "officestress-tools"
+path = "src/bin/officestress-tools.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "botserver-tools"
+path = "src/bin/botserver-tools.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "templates-tools"
+path = "src/bin/templates-tools.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "xrm-tools"
+path = "src/bin/xrm-tools.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "xrm-tests"
+path = "src/bin/xrm-tests.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "gb7-tools"
+path = "src/bin/gb7-tools.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "content-tools"
+path = "src/bin/content-tools.rs"
+required-features = ["tools", "audit"]
+
+[[bin]]
+name = "ops-tools"
+path = "src/bin/ops-tools.rs"
+required-features = ["tools", "audit"]
+
+[[bin]]
+name = "last30days"
+path = "src/bin/last30days.rs"
+required-features = ["tools", "audit"]
+
+[[bin]]
+name = "check-release-evidence-inventory"
+path = "src/bin/check-release-evidence-inventory.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-01"
+path = "src/bin/ui-tests-batch-01.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-02"
+path = "src/bin/ui-tests-batch-02.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-03"
+path = "src/bin/ui-tests-batch-03.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-04"
+path = "src/bin/ui-tests-batch-04.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-05"
+path = "src/bin/ui-tests-batch-05.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-06"
+path = "src/bin/ui-tests-batch-06.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-07"
+path = "src/bin/ui-tests-batch-07.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-08"
+path = "src/bin/ui-tests-batch-08.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-09"
+path = "src/bin/ui-tests-batch-09.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-10"
+path = "src/bin/ui-tests-batch-10.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-11"
+path = "src/bin/ui-tests-batch-11.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-12"
+path = "src/bin/ui-tests-batch-12.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-13"
+path = "src/bin/ui-tests-batch-13.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-14"
+path = "src/bin/ui-tests-batch-14.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-15"
+path = "src/bin/ui-tests-batch-15.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-16"
+path = "src/bin/ui-tests-batch-16.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-17"
+path = "src/bin/ui-tests-batch-17.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-18"
+path = "src/bin/ui-tests-batch-18.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-19"
+path = "src/bin/ui-tests-batch-19.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-20"
+path = "src/bin/ui-tests-batch-20.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-21"
+path = "src/bin/ui-tests-batch-21.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-22"
+path = "src/bin/ui-tests-batch-22.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-23"
+path = "src/bin/ui-tests-batch-23.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-24"
+path = "src/bin/ui-tests-batch-24.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-25"
+path = "src/bin/ui-tests-batch-25.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-26"
+path = "src/bin/ui-tests-batch-26.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-27"
+path = "src/bin/ui-tests-batch-27.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-28"
+path = "src/bin/ui-tests-batch-28.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-29"
+path = "src/bin/ui-tests-batch-29.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-30"
+path = "src/bin/ui-tests-batch-30.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-31"
+path = "src/bin/ui-tests-batch-31.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-32"
+path = "src/bin/ui-tests-batch-32.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-33"
+path = "src/bin/ui-tests-batch-33.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-34"
+path = "src/bin/ui-tests-batch-34.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-35"
+path = "src/bin/ui-tests-batch-35.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-36"
+path = "src/bin/ui-tests-batch-36.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-37"
+path = "src/bin/ui-tests-batch-37.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-38"
+path = "src/bin/ui-tests-batch-38.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-39"
+path = "src/bin/ui-tests-batch-39.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-40"
+path = "src/bin/ui-tests-batch-40.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-41"
+path = "src/bin/ui-tests-batch-41.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-42"
+path = "src/bin/ui-tests-batch-42.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-43"
+path = "src/bin/ui-tests-batch-43.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-44"
+path = "src/bin/ui-tests-batch-44.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-45"
+path = "src/bin/ui-tests-batch-45.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-46"
+path = "src/bin/ui-tests-batch-46.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-47"
+path = "src/bin/ui-tests-batch-47.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-48"
+path = "src/bin/ui-tests-batch-48.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-49"
+path = "src/bin/ui-tests-batch-49.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-50"
+path = "src/bin/ui-tests-batch-50.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-51"
+path = "src/bin/ui-tests-batch-51.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-52"
+path = "src/bin/ui-tests-batch-52.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-53"
+path = "src/bin/ui-tests-batch-53.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-54"
+path = "src/bin/ui-tests-batch-54.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-55"
+path = "src/bin/ui-tests-batch-55.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-56"
+path = "src/bin/ui-tests-batch-56.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-57"
+path = "src/bin/ui-tests-batch-57.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-58"
+path = "src/bin/ui-tests-batch-58.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-59"
+path = "src/bin/ui-tests-batch-59.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-60"
+path = "src/bin/ui-tests-batch-60.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-61"
+path = "src/bin/ui-tests-batch-61.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-62"
+path = "src/bin/ui-tests-batch-62.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-63"
+path = "src/bin/ui-tests-batch-63.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-64"
+path = "src/bin/ui-tests-batch-64.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-65"
+path = "src/bin/ui-tests-batch-65.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-66"
+path = "src/bin/ui-tests-batch-66.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-67"
+path = "src/bin/ui-tests-batch-67.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-68"
+path = "src/bin/ui-tests-batch-68.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-69"
+path = "src/bin/ui-tests-batch-69.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-70"
+path = "src/bin/ui-tests-batch-70.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-71"
+path = "src/bin/ui-tests-batch-71.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-72"
+path = "src/bin/ui-tests-batch-72.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-73"
+path = "src/bin/ui-tests-batch-73.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-74"
+path = "src/bin/ui-tests-batch-74.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-76"
+path = "src/bin/ui-tests-batch-76.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-78"
+path = "src/bin/ui-tests-batch-78.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-79"
+path = "src/bin/ui-tests-batch-79.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-80"
+path = "src/bin/ui-tests-batch-80.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-81"
+path = "src/bin/ui-tests-batch-81.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-82"
+path = "src/bin/ui-tests-batch-82.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-91"
+path = "src/bin/ui-tests-batch-91.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-92"
+path = "src/bin/ui-tests-batch-92.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-86"
+path = "src/bin/ui-tests-batch-86.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-83"
+path = "src/bin/ui-tests-batch-83.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-94"
+path = "src/bin/ui-tests-batch-94.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-89"
+path = "src/bin/ui-tests-batch-89.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-90"
+path = "src/bin/ui-tests-batch-90.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-85"
+path = "src/bin/ui-tests-batch-85.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-vibe-mcp-bridge"
+path = "src/bin/check-vibe-mcp-bridge.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-87"
+path = "src/bin/ui-tests-batch-87.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-93"
+path = "src/bin/ui-tests-batch-93.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "issue-4442-public-vacancies"
+path = "src/bin/issue-4442-public-vacancies.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-issue-4455"
+path = "src/bin/ui-tests-issue-4455.rs"
+required-features = ["tools", "runner"]
+
+[[bin]]
+name = "ui-tests-issue-4468"
+path = "src/bin/ui-tests-issue-4468.rs"
+required-features = ["tools", "runner"]
+
+[[bin]]
+name = "ui-tests-issue-4340"
+path = "src/bin/ui-tests-issue-4340.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-88"
+path = "src/bin/ui-tests-batch-88.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-issue-4485"
+path = "src/bin/ui-tests-issue-4485.rs"
+required-features = ["tools", "runner"]
+
+[[bin]]
+name = "ui-tests-issue-4344"
+path = "src/bin/ui-tests-issue-4344.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-103"
+path = "src/bin/ui-tests-batch-103.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-101"
+path = "src/bin/ui-tests-batch-101.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-95"
+path = "src/bin/ui-tests-batch-95.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-97"
+path = "src/bin/ui-tests-batch-97.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-96"
+path = "src/bin/ui-tests-batch-96.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-issue-4461"
+path = "src/bin/ui-tests-issue-4461.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-99"
+path = "src/bin/ui-tests-batch-99.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-issue-4404"
+path = "src/bin/ui-tests-issue-4404.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "check-project-roster-4290"
+path = "src/bin/check-project-roster-4290.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-issue-4398"
+path = "src/bin/ui-tests-issue-4398.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-106"
+path = "src/bin/ui-tests-batch-106.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-issue-4399"
+path = "src/bin/ui-tests-issue-4399.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-84"
+path = "src/bin/ui-tests-batch-84.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-102"
+path = "src/bin/ui-tests-batch-102.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-104"
+path = "src/bin/ui-tests-batch-104.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-108"
+path = "src/bin/ui-tests-batch-108.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-105"
+path = "src/bin/ui-tests-batch-105.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-100"
+path = "src/bin/ui-tests-batch-100.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-112"
+path = "src/bin/ui-tests-batch-112.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-114"
+path = "src/bin/ui-tests-batch-114.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-107"
+path = "src/bin/ui-tests-batch-107.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-110"
+path = "src/bin/ui-tests-batch-110.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-111"
+path = "src/bin/ui-tests-batch-111.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-98"
+path = "src/bin/ui-tests-batch-98.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-113"
+path = "src/bin/ui-tests-batch-113.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-115"
+path = "src/bin/ui-tests-batch-115.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-109"
+path = "src/bin/ui-tests-batch-109.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-116"
+path = "src/bin/ui-tests-batch-116.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-117"
+path = "src/bin/ui-tests-batch-117.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-122"
+path = "src/bin/ui-tests-batch-122.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-120"
+path = "src/bin/ui-tests-batch-120.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-119"
+path = "src/bin/ui-tests-batch-119.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-123"
+path = "src/bin/ui-tests-batch-123.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-129"
+path = "src/bin/ui-tests-batch-129.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-124"
+path = "src/bin/ui-tests-batch-124.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-118"
+path = "src/bin/ui-tests-batch-118.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-132"
+path = "src/bin/ui-tests-batch-132.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-133"
+path = "src/bin/ui-tests-batch-133.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-125"
+path = "src/bin/ui-tests-batch-125.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-127"
+path = "src/bin/ui-tests-batch-127.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-126"
+path = "src/bin/ui-tests-batch-126.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-131"
+path = "src/bin/ui-tests-batch-131.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-134"
+path = "src/bin/ui-tests-batch-134.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-128"
+path = "src/bin/ui-tests-batch-128.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-121"
+path = "src/bin/ui-tests-batch-121.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-135"
+path = "src/bin/ui-tests-batch-135.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-130"
+path = "src/bin/ui-tests-batch-130.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-137"
+path = "src/bin/ui-tests-batch-137.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-136"
+path = "src/bin/ui-tests-batch-136.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-140"
+path = "src/bin/ui-tests-batch-140.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-138"
+path = "src/bin/ui-tests-batch-138.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-139"
+path = "src/bin/ui-tests-batch-139.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-142"
+path = "src/bin/ui-tests-batch-142.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "ui-tests-batch-141"
+path = "src/bin/ui-tests-batch-141.rs"
+required-features = ["tools", "runner"]
+
+[[bin]]
+name = "ui-tests-batch-143"
+path = "src/bin/ui-tests-batch-143.rs"
+required-features = ["tools"]
+
+[[bin]]
+name = "pre-tool-use"
+path = "src/bin/pre-tool-use.rs"
 required-features = ["tools"]

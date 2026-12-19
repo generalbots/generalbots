@@ -59,7 +59,7 @@
   }
   function agentSelected() {
     var value = selectedModel();
-    if (value.indexOf("sub:") === 0) return true;
+    if (value.indexOf("sub:") === 0) return value.indexOf("sub:free") !== 0;
     var picker = document.getElementById("modelPicker");
     if (!picker) return false;
     var groups = picker.querySelectorAll("optgroup.gb-model-agent-group");

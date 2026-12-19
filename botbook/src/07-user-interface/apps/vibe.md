@@ -34,7 +34,15 @@ mirrors the current run card and last runner-log lines.
 Switching projects during a slow run keeps that run's output with its own
 project: the run archive snapshots the run card and events before the switch and
 restores them when the project is selected again. A failed or cancelled run
-shows an inline recovery bar offering **Retry** and **Open log**.
+shows an inline recovery bar offering **Retry** and **Open log**. **Retry**
+calls `POST /api/vibe/run/:run_id/retry`: the earlier run and its results stay
+intact, the child run keeps the configured tool-call limit and budget
+unchanged, and it starts without automatically replaying side-effectful calls.
+
+When a run stops because its configured tool-call limit leaves a requested call
+unexecuted, it ends as `failed` with the limit and skipped tool names in the
+error/terminal API, event stream and durable record; produced files remain in
+the workspace and no completion event is emitted.
 
 ---
 
@@ -42,6 +50,12 @@ shows an inline recovery bar offering **Retry** and **Open log**.
 
 ### Chat-Driven Development
 Type a request in the chat panel. Mantis #1 classifies the intent via `POST /api/autotask/classify`, generates a plan, and creates task nodes on the canvas.
+
+Choosing Chat for a selected Vibe project prefills an `@project` mention. That
+turn passes the consent gate before `POST /api/vibe/run`; a pending request is
+shown with the normal consent card and starts no run until the user approves it.
+Approval resumes the reviewed project and intent through the same gate, and a
+started run reports its run ID with a Run Logger link and live state.
 
 ### Canvas (Task Nodes)
 Each task is represented as a node on the horizontal canvas showing:
@@ -82,6 +96,44 @@ Press `Cmd+K` (or `Ctrl+K`) to open the command palette:
 | Deploy | Triggers deployment |
 
 Press `Escape` to close.
+
+### MCP Servers Panel and Vibe MCP Endpoint
+
+The Vibe toolbar and palette include **MCP**, which mounts the existing MCP
+Servers panel once inside a Vibe shell window. The panel reads the selected
+project's linked bot from the project record (`payload.bot_id`); a project with
+no linked bot shows an unavailable state rather than asking the default bot's
+configuration. Enable/disable requests carry that `bot_id`, verify the JSON
+response body, revert the switch and offer Retry on failure, then read the
+persisted configuration back. Enabling or disabling rewrites only the enabled
+column with proper CSV quoting and pads short rows without changing the other
+columns.
+
+Configured servers are not treated as connected merely because a row exists.
+`GET /api/sources/mcp?bot_id=...` reports `enabled` separately from verified
+`health` (`unchecked`, `connected`, `unavailable`, `stale` or `disabled`) and
+keeps the tool count unknown until discovery completes. `POST
+/api/sources/mcp/:name/test?bot_id=...` performs a bounded real MCP exchange
+(`initialize`, `notifications/initialized`, and paginated `tools/list`) and
+reports actual elapsed time, last-checked time and discovered tools; disabled
+servers are never probed. Previous results become visibly stale when the
+configuration changes, and failures do not expose credentials or connection
+details.
+
+Vibe Code also exposes its initialized command registry over an authenticated
+MCP Streamable HTTP endpoint at `POST /api/vibe/mcp` (`GET` returns the
+discovery document). It supports MCP protocol versions `2025-06-18`,
+`2025-03-26` and `2024-11-05` with `initialize`, `ping`, `tools/list` (paginated)
+and `tools/call`, plus JSON-RPC error responses for malformed requests, unknown
+methods and invalid calls. `notifications/initialized` and
+`notifications/cancelled` are accepted without a JSON-RPC reply; cancellation
+stops an in-flight handler without returning a false success. Tool names are
+wire-safe (`__` for `/`), retain
+their original name in discovery metadata, and dispatch through the existing
+handlers with project and use-case checks. Handlers that report failure or no
+recorded result return MCP tool errors (`isError: true`); direct-only VM tools
+such as `shell/run` and `test/run` are not advertised. The existing generated
+app resource endpoint `/api/mcp/apps` is unchanged.
 
 ### Monaco Editor
 Full code editor with:
@@ -169,6 +221,18 @@ Projects live in the `vibe_projects` table (migration `6.5.49-vibe-projects`), r
 | `DELETE` | `/api/vibe/projects/:project_id` | Delete a project |
 
 Payload is a free-form JSONB pragma used by agents (deploy hints, hooks, manifest).
+
+Website projects may store a structured, allowlisted `site_config` object in the
+project payload (accepted directly on create/update as `site_config`, merged
+without replacing other payload fields). Supported fields are `redirects`
+(`from`, `to`, optional `status` 301/302/303/307/308 and `preserve_suffix`),
+`headers` (response header name → value), `cache` (path-scoped `Cache-Control`
+rules), `error_page` (relative 404 document such as `404.html`) and
+`spa_fallback` (`try_files` to `index.html`). Values are validated against
+strict character/path allowlists and rendered inside the managed Caddy block for
+both the public and test sites on publish, promote and rollback; unknown fields
+and unsafe Caddy syntax are rejected before the proxy is touched. Release swaps
+preserve the live `.well-known/` directory.
 
 Discovery failures are explicit (#3457): a 401 shows a sign-in action, any other
 403/503/malformed response shows Retry, and the last confirmed project selection

@@ -142,6 +142,20 @@ fn is_reserved_platform_host(domain: &str) -> bool {
         .is_some_and(|label| RESERVED_LABELS.contains(&label))
 }
 
+/// Landing URL after login. A verified signup that still has setup stages
+/// pending must not redirect into authenticated pages; the signup status page
+/// resumes the first bot or pending Private Cloud request instead (#4230).
+pub(crate) fn landing_url_for_signup(
+    workspace_url: Option<String>,
+    signup_pending: bool,
+) -> Option<String> {
+    if signup_pending {
+        None
+    } else {
+        workspace_url
+    }
+}
+
 /// Absolute workspace URL (`https://host`, no trailing slash) for a branch.
 ///
 /// Returns `None` when the branch has neither a platform-domain mapping nor a
@@ -231,6 +245,16 @@ mod tests {
     fn no_mapping_and_no_bucket_has_no_workspace_url() {
         assert_eq!(workspace_url_from(["pragmatismo.com.br"], None, PLATFORM), None);
         assert_eq!(workspace_url_from([], None, PLATFORM), None);
+    }
+
+    #[test]
+    fn pending_signup_withholds_the_workspace_landing_url() {
+        let ready = Some("https://pragmatismo.generalbots.org".to_string());
+        assert_eq!(
+            super::landing_url_for_signup(ready.clone(), false).as_deref(),
+            Some("https://pragmatismo.generalbots.org")
+        );
+        assert_eq!(super::landing_url_for_signup(ready, true), None);
     }
 
     #[test]

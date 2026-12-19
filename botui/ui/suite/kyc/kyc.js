@@ -260,7 +260,8 @@ async function verifyUser(id){
             headers:{'Content-Type':'application/json'},
             body:JSON.stringify({confirmed:true})
         });
-        if(data){showFeedback(gbT('xrm-kyc-approved','User approved'),'success');loadVerifications()}
+        if(data){showFeedback(gbT('xrm-kyc-approved','User approved'),'success');}
+        loadVerifications();
     });
 }
 
@@ -273,7 +274,10 @@ async function rejectUser(id){
             method:'POST',
             headers:{'Content-Type':'application/json'},
             body:JSON.stringify({confirmed:true,reason:value})
-        }).then(function(data){ if(data){showFeedback(gbT('xrm-kyc-rejected','User rejected'),'success');loadVerifications();} });
+        }).then(function(data){
+            if(data){showFeedback(gbT('xrm-kyc-rejected','User rejected'),'success');}
+            loadVerifications();
+        });
     }
     if(window.GBModal && typeof window.GBModal.prompt==='function'){ window.GBModal.prompt(message,'',submit); return; }
     showFeedback(gbT('app-service-unavailable','Service unavailable'),'error');

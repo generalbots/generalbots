@@ -33,6 +33,22 @@ pub fn api_error(locale: &Locale, status: StatusCode, code: &str) -> ApiError {
     )
 }
 
+/// Localized validation error that names the offending form field so clients
+/// can keep the draft open and focus it.
+#[must_use]
+pub fn api_error_field(
+    locale: &Locale,
+    status: StatusCode,
+    code: &str,
+    field: &str,
+) -> ApiError {
+    let (status, Json(mut body)) = api_error(locale, status, code);
+    if let Some(map) = body.as_object_mut() {
+        map.insert("field".to_string(), json!(field));
+    }
+    (status, Json(body))
+}
+
 /// Internal failure: the cause is logged, the client gets a generic localized
 /// message.
 pub fn api_error_db<E: std::fmt::Display>(

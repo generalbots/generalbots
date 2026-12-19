@@ -11,9 +11,7 @@ use super::ms_project_calendar::CalendarSummary;
 /// XML constructs this importer recognises but does not represent. Scanning
 /// for the opening tag is deliberately conservative: a construct either
 /// round-trips through the model or is named in a warning.
-const UNSUPPORTED_ELEMENTS: [&str; 7] = [
-    "Baseline",
-    "TimephasedData",
+const UNSUPPORTED_ELEMENTS: [&str; 5] = [
     "ExtendedAttribute",
     "CostRateTable",
     "AvailabilityPeriod",
@@ -25,8 +23,6 @@ const DURATION_EPSILON_MINUTES: f64 = 0.001;
 
 #[derive(Debug, Default)]
 pub(super) struct FidelityReport {
-    project_start_time: Option<u32>,
-    tasks_with_times: u32,
     sub_day_durations: Vec<f64>,
     fractional_lags: Vec<f64>,
     unparsed_durations: u32,
@@ -60,16 +56,6 @@ impl FidelityReport {
         self.partial_week = calendar.partial_week;
     }
 
-    pub(super) fn note_project_start(&mut self, minutes: u32) {
-        if minutes != 0 {
-            self.project_start_time = Some(minutes);
-        }
-    }
-
-    pub(super) fn note_task_time(&mut self) {
-        self.tasks_with_times += 1;
-    }
-
     pub(super) fn note_duration(&mut self, minutes: f64, hours_per_day: f32) {
         if minutes <= 0.0 {
             return;
@@ -100,37 +86,15 @@ impl FidelityReport {
 
     pub(super) fn warnings(&self) -> Vec<ImportWarning> {
         let mut warnings = Vec::new();
-        if let Some(minutes) = self.project_start_time {
-            warnings.push(warning(
-                "PROJECT_START_TIME_DROPPED",
-                format!(
-                    "The project starts at {}; only the date is stored and exported. Set the time in the source plan or accept the midnight date.",
-                    clock(minutes)
-                ),
-                "Project StartDate",
-                "The date is kept; the time of day is not represented.",
-            ));
-        }
         if self.timezone_offsets > 0 {
             warnings.push(warning(
                 "TIMEZONE_OFFSET_DROPPED",
                 format!(
-                    "{} source timestamp(s) carry a timezone offset or Z. The calendar date is kept as written; the timezone assumption is not stored and no clock conversion is applied.",
+                    "{} source timestamp(s) carry a timezone offset or Z. The local calendar timestamp is kept as written; the timezone assumption is not stored and no clock conversion is applied.",
                     self.timezone_offsets
                 ),
                 "Project/Task dates",
                 "Confirm the project timezone after import.",
-            ));
-        }
-        if self.tasks_with_times > 0 {
-            warnings.push(warning(
-                "TASK_TIME_OF_DAY_DROPPED",
-                format!(
-                    "{} task, assignment or project start/finish value(s) carry a time other than midnight (for example 09:30). Only the date is stored and exported; times of day are not represented.",
-                    self.tasks_with_times
-                ),
-                "Task Start/Finish",
-                "The dates are kept; scheduled times of day are not.",
             ));
         }
         if !self.sub_day_durations.is_empty() {
@@ -172,11 +136,11 @@ impl FidelityReport {
             warnings.push(warning(
                 "CALENDAR_EXCEPTIONS_IGNORED",
                 format!(
-                    "{} calendar exception(s) (holidays or part-day working times) are not stored. Working days are scheduled continuously; the exception dates are dropped.",
+                    "{} calendar exception(s) had no usable date range (only a name was present) and could not be stored; dated shutdowns and working-day exceptions are preserved.",
                     self.calendar_exceptions
                 ),
                 "Calendars/Exceptions",
-                "Re-create holidays in the project calendar if they must affect dates.",
+                "Re-create these exception dates in the project calendar if they must affect dates.",
             ));
         }
         if !self.other_calendars.is_empty() {
@@ -257,10 +221,6 @@ fn warning(
         source_element: Some(source.to_string()),
         suggested_action: Some(action.to_string()),
     }
-}
-
-fn clock(minutes: u32) -> String {
-    format!("{:02}:{:02}", minutes / 60, minutes % 60)
 }
 
 fn number(value: f64) -> String {

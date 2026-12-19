@@ -26,6 +26,8 @@ if [ "${1:-}" = "--user" ]; then
   export BOTSERVER_STACK_PATH="${BOTSERVER_STACK_PATH:-$prefix/web-stack}"
   export BOTSERVER_INSTALLERS_PATH="${BOTSERVER_INSTALLERS_PATH:-$prefix/installers}"
   mkdir -p "$BOTSERVER_STACK_PATH" "$BOTSERVER_INSTALLERS_PATH"
+  BOTSERVER_STACK_PATH="$(realpath "$BOTSERVER_STACK_PATH")"
+  BOTSERVER_INSTALLERS_PATH="$(realpath "$BOTSERVER_INSTALLERS_PATH")"
   export TMPDIR="$prefix/tmp"
   export GB_SECRET_DIR="${GB_SECRET_DIR:-$BOTSERVER_STACK_PATH/conf/vault/credentials}"
   install -d -m 700 "$TMPDIR" "$GB_SECRET_DIR"
@@ -44,11 +46,11 @@ if [ "${1:-}" = "--user" ]; then
   # PostgreSQL/Zitadel provisioning on the next restart.
   if [ ! -e "$BOTSERVER_STACK_PATH/.provisioned" ]; then
     echo "Provisioning the fresh local service stack..."
-    BOTSERVER_STACK_PATH="$BOTSERVER_STACK_PATH" \
-      GB_ROOTLESS_WEB=1 \
-      BOTSERVER_ENV="$BOTSERVER_ENV" \
+    (
+      cd "$BOTSERVER_STACK_PATH"
       GB_WIZARD_WITH_BOTMODELS="${GB_WIZARD_WITH_BOTMODELS:-0}" \
-      "$build_dir/botserver" --provision-stack
+        "$build_dir/botserver" --provision-stack
+    )
     touch "$BOTSERVER_STACK_PATH/.provisioned"
   fi
   if [[ "${2:-}" == "--uat" ]]; then

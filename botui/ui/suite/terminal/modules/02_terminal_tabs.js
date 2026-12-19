@@ -50,6 +50,36 @@
         publishTerminalStatus(state || 'ready', text, extra);
     }
 
+    /* #4465 — do not attach a late create response to a changed project. */
+    function terminalContext() {
+        if (window.GBTerminalContext && typeof window.GBTerminalContext.current === 'function') {
+            return window.GBTerminalContext.current(app);
+        }
+        if (window.GBTerminalContext && typeof window.GBTerminalContext.fromParams === 'function') {
+            return window.GBTerminalContext.fromParams(window.__gbAppParams__ || {});
+        }
+        return null;
+    }
+
+    function sameTerminalContext(expected) {
+        if (!expected) return true;
+        const actual = terminalContext();
+        if (window.GBTerminalContext && typeof window.GBTerminalContext.same === 'function') {
+            return window.GBTerminalContext.same(actual, expected);
+        }
+        return !!actual && String(actual.project) === String(expected.project) &&
+            String(actual.env || 'development').toLowerCase() === String(expected.env || 'development').toLowerCase();
+    }
+
+    function releaseSession(sessionId) {
+        if (!sessionId) return;
+        fetch('/api/terminal/kill', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: sessionId }),
+        }).catch(function () { });
+    }
+
     function createTerminal(index) {
         const pane = document.createElement('div');
         pane.className = 'term-pane' + (index === activeTab ? ' active' : '');
@@ -85,7 +115,12 @@
         let connecting = false;
         let currentSessionId = null;
 
-        function connect() {
+        function connect(forceRefresh) {
+            if (forceRefresh && app._vm && typeof app._vm.refresh === 'function') {
+                setTermStatus(t('terminal-resolving-vm', 'Resolving VM…'), 'loading');
+                Promise.resolve(app._vm.refresh()).then(doConnect, doConnect);
+                return;
+            }
             if (!app._vm.isReady()) {
                 setTermStatus(t('terminal-resolving-vm', 'Resolving VM…'), 'loading');
                 const wait = setInterval(function () {
@@ -110,6 +145,14 @@
                 terminal.write('\x1b[33m[' + t('terminal-hint-chat-still-works', 'Chat and file output keep working; the terminal needs the desktop edition\'s agent VM.') + ']\x1b[0m\r\n');
                 return;
             }
+            const blocked = app._vm && typeof app._vm.getContextMessage === 'function'
+                ? app._vm.getContextMessage() : '';
+            if (blocked) {
+                wsStatus.textContent = 'WS: —';
+                setTermStatus(t('terminal-unavailable', 'Unavailable'), 'error');
+                terminal.write('\r\n\x1b[31m[' + blocked + ']\x1b[0m\r\n');
+                return;
+            }
             const container = app._vm.getSelectedContainer();
             if (!container) {
                 wsStatus.textContent = 'WS: —';
@@ -118,11 +161,12 @@
                 terminal.write('\x1b[33m[' + t('terminal-hint-start-vm', 'Send a message in chat to start your workspace VM, then reopen the terminal.') + ']\x1b[0m\r\n');
                 return;
             }
-            createSession({ container: container });
+            createSession({ container: container }, terminalContext());
         }
 
-        function createSession(body) {
+        function createSession(body, contextSnapshot) {
             if (connecting) return;  
+            if (!sameTerminalContext(contextSnapshot)) return;
             connecting = true;
             fetch('/api/terminal/create', {
                 method: 'POST',
@@ -143,6 +187,11 @@
                         wsStatus.textContent = 'WS: ' + t('terminal-ws-error', 'Error');
                         setTermStatus(t('terminal-start-failed', 'Failed to start terminal'), 'error');
                         terminal.write('\r\n\x1b[31m[' + app._vm.errorMessage(result.data, result.status) + ']\x1b[0m\r\n');
+                        return;
+                    }
+                    if (!sameTerminalContext(contextSnapshot)) {
+                        releaseSession(result.data.id);
+                        setTermStatus(t('terminal-context-changed', 'Project changed — choose Reconnect.'), 'offline');
                         return;
                     }
                     openSocket(result.data.id, result.data.capability);
@@ -197,13 +246,13 @@
                     wsStatus.textContent = 'WS: ' + t('terminal-ws-connected', 'Connected');
                     setTermStatus(t('terminal-connecting', 'Connecting...'), 'connecting');
                     terminal.write('\r\n\x1b[90m[' + t('terminal-switching-vm', 'Switching VM — new shell') + ']\x1b[0m\r\n');
-                    connect();
+                    connect(true);
                     return;
                 }
                 wsStatus.textContent = 'WS: ' + t('terminal-ws-disconnected', 'Disconnected');
                 setTermStatus(t('terminal-disconnected', 'Disconnected'), 'offline');
                 terminal.write('\r\n\x1b[33m[' + t('terminal-reconnecting', 'Connection closed. Reconnecting in 3s…') + ']\x1b[0m\r\n');
-                reconnectTimer = setTimeout(connect, 3000);
+                reconnectTimer = setTimeout(function () { connect(true); }, 3000);
             };
             ws.onerror = function() {
                 wsStatus.textContent = 'WS: ' + t('terminal-ws-error', 'Error');
@@ -255,7 +304,7 @@
                 if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
                     try { ws.close(); } catch (ignore) { window.gbLogError ? gbLogError(ignore, "reconnect") : console.error("reconnect", ignore); }
                 } else {
-                    connect();
+                    connect(true);
                 }
             },
             cleanup: function() {

@@ -132,3 +132,8 @@ slides-om-size-apply = Apply slide size
 slides-om-size-warn-title = Rescale slide?
 slides-om-size-warn = Changing the slide size from {from} to {to} rescales every object proportionally. Continue?
 slides-om-status-size-changed = Slide size changed to {size}
+
+# Missing user-facing strings added for UI coverage
+slides-om-local-object-name = {type} {n}
+slides-om-local-more = +{n} more
+slides-om-local-only-objects = Local only — not saved to the server: {objects}

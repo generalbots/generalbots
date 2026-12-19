@@ -36,7 +36,7 @@ redis = { workspace = true, features = ["r2d2", "cluster"] }
 reqwest = { workspace = true, features = ["rustls-tls", "json", "multipart"] }
 scraper = { workspace = true }
 sha2 = { workspace = true }
-tokio = { workspace = true, features = ["rt-multi-thread", "macros", "sync", "time"] }
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "sync", "time", "process", "io-util"] }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
 uuid = { workspace = true, features = ["v4"] }

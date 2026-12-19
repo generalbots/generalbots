@@ -9,6 +9,7 @@
 
 mod alerts;
 mod catalog;
+mod integrity;
 mod inventory;
 mod invoices;
 mod joins;
@@ -21,6 +22,11 @@ pub use alerts::{
 };
 pub use catalog::{
     price_list_items, price_lists, product_categories, products, services,
+};
+pub use integrity::{
+    billing_credit_discrepancies, billing_credit_reviews, billing_invoice_operations,
+    billing_payment_allocations, billing_payment_duplicate_audit, billing_payment_operations,
+    billing_payment_reversals, billing_receipt_traces,
 };
 pub use inventory::{inventory_movements, product_variants};
 pub use invoices::{billing_invoice_items, billing_invoices};

@@ -83,6 +83,7 @@ xrm-conversion-rate = Tasso di conversione
 xrm-pipeline-value = Valore del gasdotto
 xrm-avg-deal = Dimensione media dell'affare
 xrm-won-month = Ha vinto questo mese
+xrm-stats-unavailable = Non disponibile
 
 # -----------------------------------------------------------------------------
 # XRM Empty States
@@ -241,6 +242,8 @@ xrm-quote-from-deal = Trattativa
 xrm-quote-no-deal = Nessuna trattativa
 xrm-order-new = Nuovo ordine
 xrm-order-create-failed = Impossibile creare il documento.
+xrm-document-conflict = Rivedi o cancella i campi modificati dalla selezione precedente prima di salvare.
+xrm-document-saving = Salvataggio…
 
 # -----------------------------------------------------------------------------
 # #3317 — typed XRM custom fields
@@ -414,3 +417,8 @@ xrm-move-chat = Riassumi l'attività recente e suggerisci il prossimo follow-up.
 # Hardcoded UI strings moved to the catalogue (#i18n gate)
 xrm-add-stage = Add stage
 xrm-delete-stage-confirm = Delete stage "{ $name }"? Blocked while leads still use it.
+xrm-close-select-first = Seleziona prima le righe
+xrm-close-failed = Chiusura non riuscita — nessuna riga modificata
+xrm-close-lost-unavailable = Finestra del motivo di perdita non disponibile — apri XRM nella suite
+bulk-select-first = Seleziona prima le righe
+bulk-action-failed = Azione in blocco non riuscita — aggiorna per verificare le righe.

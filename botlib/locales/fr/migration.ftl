@@ -629,6 +629,7 @@ migration-review-changes = Examiner les changements
 migration-mapping-unresolved-field = Ce champ n'a pas de décision. Mappez-le ou ignorez-le avec une raison.
 migration-preview-panel = Données d'aperçu — aucune écriture, aucune tâche réelle
 migration-preview-write-blocked = Mode aperçu : les écritures sont désactivées.
+migration-preview-unavailable = Les données d’aperçu ne sont pas disponibles. Aucune requête n’a été envoyée au serveur.
 migration-chat-explain = Expliquer cet avertissement de mappage
 migration-chat-context = Étape : {step} · Validation : {category}
 migration-chat-unavailable = Le chat n'est pas disponible dans cette fenêtre.

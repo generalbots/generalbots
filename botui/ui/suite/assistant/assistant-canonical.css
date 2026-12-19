@@ -43,6 +43,8 @@ body {
     font-size: var(--id-text-base);
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
+    overscroll-behavior-y: none;
+    overscroll-behavior-x: none;
 }
 
 .gb-app {
@@ -237,6 +239,71 @@ h1, h2, h3, h4, h5, h6,
     border: 1px solid var(--id-line);
     border-radius: var(--id-radius-card);
     box-shadow: var(--id-shadow-card);
+}
+
+/* #4331 — compact phone chat: one shorter composer card, tighter transcript
+   gutters and 44px touch targets for send, attach and model controls. */
+@media (max-width: 620px) {
+    .gb-chat-view .gb-conversation {
+        padding: 14px 12px 24px;
+    }
+    .gb-chat-view .gb-messages {
+        gap: var(--id-space-4);
+    }
+    .gb-composer-dock {
+        padding: 4px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+    }
+    .gb-chat-view .gb-composer-inner {
+        width: 100%;
+        max-width: 100%;
+        min-height: 0;
+        padding: 0;
+        border-radius: var(--id-radius-panel);
+    }
+    .gb-composer-fields textarea {
+        min-height: 44px;
+        max-height: 140px;
+        padding: 6px 6px;
+    }
+    .gb-composer-row {
+        gap: 4px;
+    }
+    .gb-composer-fields .gb-composer-row {
+        min-height: 44px;
+        padding: 0 4px 4px;
+    }
+    .gb-composer-fields :is(.gb-send-btn, .gb-stop-btn),
+    .gb-composer-fields .gb-attach-btn,
+    .gb-composer-fields .gb-composer-drive {
+        width: 44px;
+        height: 44px;
+        min-width: 44px;
+        min-height: 44px;
+        margin: 0;
+        border-radius: var(--id-radius-control);
+    }
+    .gb-motor {
+        flex: 1 1 auto;
+        width: 100%;
+    }
+    .gb-motor .gb-model-btn,
+    .gb-usage-trigger {
+        min-height: 44px;
+    }
+    .gb-engine-toggles {
+        gap: 4px 10px;
+        padding: 4px 8px;
+    }
+    .gb-chat-view .gb-engine-toggle {
+        min-height: 44px;
+    }
+    .gb-dock-above {
+        padding: var(--id-space-1) var(--id-space-2) 0;
+    }
+    .gb-empty-state {
+        padding: var(--id-space-4) var(--id-space-3) var(--id-space-2);
+        gap: var(--id-space-3);
+    }
 }
 
 .gb-engine-label {

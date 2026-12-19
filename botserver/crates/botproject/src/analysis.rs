@@ -4,8 +4,8 @@ use uuid::Uuid;
 use crate::types::*;
 use crate::service::ProjectService;
 
-mod schedule;
-use schedule::{build_critical_path_analysis, build_schedule};
+pub(crate) mod schedule;
+use schedule::{build_critical_path_analysis_for_project, build_schedule_with_finish};
 
 impl ProjectService {
     pub async fn get_gantt_chart_data(&self, project_id: Uuid) -> Option<GanttChartData> {
@@ -19,7 +19,12 @@ impl ProjectService {
 
         // #3745 — criticality and the project date range come from the same
         // calendar-aware CPM the client renders, not from the stale stored bit.
-        let schedule = build_schedule(&tasks, &project.settings, project.start_date);
+        let schedule = build_schedule_with_finish(
+            &tasks,
+            &project.settings,
+            project.start_date,
+            project.end_date,
+        );
         let critical_path = schedule.critical_path();
 
         let mut gantt_tasks = Vec::new();
@@ -28,11 +33,14 @@ impl ProjectService {
         let mut max_date = project.end_date.unwrap_or(project.start_date);
 
         for task in &tasks {
-            if task.start_date < min_date {
-                min_date = task.start_date;
+            let scheduled = schedule.tasks.get(&task.id);
+            let start_date = scheduled.map(|row| row.early_start).unwrap_or(task.start_date);
+            let end_date = scheduled.map(|row| row.early_finish).unwrap_or(task.end_date);
+            if start_date < min_date {
+                min_date = start_date;
             }
-            if task.end_date > max_date {
-                max_date = task.end_date;
+            if end_date > max_date {
+                max_date = end_date;
             }
 
             let assigned_resources: Vec<String> = assignments
@@ -52,15 +60,15 @@ impl ProjectService {
                 milestones.push(GanttMilestone {
                     id: task.id,
                     name: task.name.clone(),
-                    date: task.start_date,
+                    date: start_date,
                     is_completed: task.percent_complete == 100,
                 });
             } else {
                 gantt_tasks.push(GanttTask {
                     id: task.id,
                     name: task.name.clone(),
-                    start_date: task.start_date,
-                    end_date: task.end_date,
+                    start_date,
+                    end_date,
                     percent_complete: task.percent_complete,
                     is_critical,
                     is_summary: task.is_summary,
@@ -149,11 +157,12 @@ impl ProjectService {
             return None;
         }
 
-        Some(build_critical_path_analysis(
+        Some(build_critical_path_analysis_for_project(
             project_id,
             &tasks,
             &project.settings,
             project.start_date,
+            project.end_date,
             Utc::now(),
         ))
     }

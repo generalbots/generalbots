@@ -220,6 +220,7 @@
     this.rangeInFlight = null;
     this.lastSuccessRange = null;
     this.failedRange = null;
+    this.pendingRange = null;
     this.lastRenderedRange = null;
     this.hideRangeFailure();
   };
@@ -232,6 +233,7 @@
     if (this.cells && typeof this.cells.delete === "function") this.cells.delete(key);
     this.rangeInFlight = null;
     this.failedRange = null;
+    this.pendingRange = null;
     this.hideRangeFailure();
     this.lastSuccessRange = null;
     this.lastRenderedRange = null;
@@ -243,6 +245,7 @@
     this.rangeInFlight = null;
     this.lastSuccessRange = null;
     this.failedRange = null;
+    this.pendingRange = null;
     this.lastRenderedRange = null;
     this.hideRangeFailure();
   };
@@ -347,10 +350,27 @@
           if (active && boundSheetId(active) !== issuedId) return;
         }
         if (self.rangeInFlight === rangeKey) self.rangeInFlight = null;
-        self.lastSuccessRange = rangeKey;
-        self.lastSuccessWriteRevision = writeRevision;
+        var pendingResponse = !!(data && (data.pending === true || data.status === "pending"));
+        if (pendingResponse) {
+          // The server stopped on a scan budget before finishing this
+          // rectangle. Keep the cells it did return, but never mark the range
+          // complete or deduplicate a retry over an incomplete blank area.
+          self.lastSuccessRange = null;
+          self.lastRenderedRange = null;
+          self.pendingRange = {
+            key: rangeKey,
+            range: range,
+            cols: cols,
+            continuation: data.continuation || null,
+            status: "pending"
+          };
+        } else {
+          self.lastSuccessRange = rangeKey;
+          self.lastSuccessWriteRevision = writeRevision;
+          self.pendingRange = null;
+        }
         self.failedRange = null;
-        if (typeof self.hideRangeFailure === "function") self.hideRangeFailure();
+        if (!pendingResponse && typeof self.hideRangeFailure === "function") self.hideRangeFailure();
         if (data && data.cells) {
           if (self.cells && typeof self.cells.applyServerBatch === "function") {
             // Insert the whole reply first: evicting cell by cell would drop

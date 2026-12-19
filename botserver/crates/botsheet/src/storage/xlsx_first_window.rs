@@ -120,6 +120,10 @@ pub struct XlsxFirstWindow {
     pub sheets: Vec<WorkbookSheet>,
     pub cells: HashMap<String, CellData>,
     pub truncated: bool,
+    /// True when the server stopped on a scan budget before it could finish
+    /// the requested rectangle. A pending window is not an empty region: the
+    /// client must retry instead of caching it as a complete blank tile.
+    pub pending: bool,
     pub continuation: WindowContinuation,
     pub rows_examined: u32,
     pub cells_examined: u32,
@@ -129,7 +133,19 @@ pub struct XlsxFirstWindow {
 impl XlsxFirstWindow {
     #[must_use]
     pub fn complete(&self) -> bool {
-        !self.truncated
+        !self.truncated && !self.pending
+    }
+
+    /// Stable wire state for the preview/window response.
+    #[must_use]
+    pub fn status(&self) -> &'static str {
+        if self.pending {
+            "pending"
+        } else if self.truncated {
+            "partial"
+        } else {
+            "complete"
+        }
     }
 }
 
@@ -188,21 +204,31 @@ pub fn read_first_window(
         )?;
     }
 
-    let shared_strings_examined = fill_shared_strings(bytes, &mut cells, &shared_refs)?;
+    let (shared_strings_examined, shared_pending, shared_text_truncated) =
+        fill_shared_strings(bytes, &mut cells, &shared_refs)?;
 
-    let truncated = stats.has_more_rows || stats.has_more_cols || stats.scan_budget_hit;
+    let pending = stats.scan_budget_hit || shared_pending;
+    let truncated = stats.has_more_rows
+        || stats.has_more_cols
+        || pending
+        || stats.text_truncated
+        || shared_text_truncated;
+    let next_row = if pending {
+        Some(stats.stopped_row.unwrap_or(range.start_row))
+    } else if stats.has_more_rows {
+        Some(range.end_row.saturating_add(1))
+    } else {
+        None
+    };
     Ok(XlsxFirstWindow {
         worksheet_index: sheet_index,
         worksheet_name,
         sheets: meta.sheets,
         cells,
         truncated,
+        pending,
         continuation: WindowContinuation {
-            next_row: if stats.has_more_rows {
-                Some(range.end_row.saturating_add(1))
-            } else {
-                None
-            },
+            next_row,
             next_col: if stats.has_more_cols {
                 Some(range.end_col.saturating_add(1))
             } else {
@@ -269,12 +295,12 @@ pub fn is_preview_sheet(sheet: &Spreadsheet) -> bool {
     sheet.acl.contains_key(PREVIEW_ACL_KEY)
 }
 
-/// Removes the server-only marker (and any retained package) from a response.
+/// Removes the server-only marker and any retained source package from a
+/// response. Every open response is metadata + cells only: the base64 source
+/// stays in the persisted/session model for save-back, never on the wire.
 pub fn strip_preview_details(sheet: &mut Spreadsheet) {
-    if is_preview_sheet(sheet) {
-        sheet.acl.remove(PREVIEW_ACL_KEY);
-        sheet.source_bytes = None;
-    }
+    sheet.acl.remove(PREVIEW_ACL_KEY);
+    sheet.source_bytes = None;
 }
 
 #[derive(Default)]
@@ -284,6 +310,8 @@ pub(super) struct ScanStats {
     has_more_rows: bool,
     has_more_cols: bool,
     scan_budget_hit: bool,
+    text_truncated: bool,
+    stopped_row: Option<u32>,
 }
 
 #[cfg(test)]

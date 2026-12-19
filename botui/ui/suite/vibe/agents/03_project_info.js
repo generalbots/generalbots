@@ -24,6 +24,14 @@ function projectInfoHtml(p) {
         ["Updated", p.updated_at ? gbFormatDateTime(new Date(p.updated_at)) : "—"],
     ];
     var limits = p.limits || {};
+    var payload = (p.payload && typeof p.payload === "object" && !Array.isArray(p.payload)) ? p.payload : {};
+    if (payload.checkout_failure && payload.checkout_failure.message) {
+        rows.push([
+            gbT("vibe-projects-checkout-error", "Checkout error"),
+            String(payload.checkout_failure.message)
+        ]);
+    }
+    var publishRoot = payload.publish_root || "";
     return (
         '<div style="padding:14px 16px;font-size: var(--id-text-xs);color:var(--text,var(--id-gray-100));min-width:360px;max-width:520px">' +
         '<div style="font-weight:800;font-size: var(--id-text-xs);margin-bottom:10px;border-bottom:1px solid var(--border,var(--id-ink));padding-bottom:8px"><span style="display:inline-flex;vertical-align:-2px;margin-right:5px" aria-hidden="true"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></span>' +
@@ -32,6 +40,8 @@ function projectInfoHtml(p) {
         '<div id="vibe-pi-tokens" style="margin-bottom:4px">' +
         '<div style="display:flex;justify-content:space-between;gap:16px;padding:4px 0;border-bottom:1px solid var(--border,var(--id-ink))">' +
         '<span style="color:var(--text-muted,#999)">Total tokens</span><b id="vibe-pi-total">…</b></div>' +
+        '<div style="display:flex;justify-content:space-between;gap:16px;padding:4px 0;border-bottom:1px solid var(--border,var(--id-ink))">' +
+        '<span style="color:var(--text-muted,#999)">' + gbT("vibe-project-run-count", "Run count") + '</span><b id="vibe-pi-run-count">…</b></div>' +
         '<div style="display:flex;justify-content:space-between;gap:16px;padding:4px 0;border-bottom:1px solid var(--border,var(--id-ink))">' +
         '<span style="color:var(--text-muted,#999)">Input tokens</span><b id="vibe-pi-input">…</b></div>' +
         '<div style="display:flex;justify-content:space-between;gap:16px;padding:4px 0;border-bottom:1px solid var(--border,var(--id-ink))">' +
@@ -55,10 +65,17 @@ function projectInfoHtml(p) {
         '<label>' + gbT("vibe-limit-cost", "Fallback cost per 1M tokens (USD)") + ' <input type="number" min="0" step="0.01" id="vibe-limit-cost" value="' + esc(limits.llm_cost_per_1m_tokens == null ? 0 : limits.llm_cost_per_1m_tokens) + '"></label>' +
         '<button type="button" class="vibe-btn" data-pi-save-limits="' + esc(id) + '">' + gbT("vibe-limits-save", "Save limits") + '</button>' +
         '<span id="vibe-limit-status" role="status" aria-live="polite"></span></div>' +
+        '<div class="vibe-project-limits">' +
+        '<label for="vibe-publish-root">' + gbT("vibe-publish-root-label", "Publish directory") + '</label>' +
+        '<input type="text" id="vibe-publish-root" placeholder="' + esc(gbT("vibe-publish-root-placeholder", "e.g. site")) + '" value="' + esc(publishRoot) + '">' +
+        '<div style="color:var(--text-muted,#999)">' + gbT("vibe-publish-root-hint", "Folder that contains index.html (or app.py). Leave empty to publish from the repository root.") + '</div>' +
+        '<button type="button" class="vibe-btn" data-pi-save-publish-root="' + esc(id) + '">' + gbT("vibe-publish-root-save", "Save publish directory") + '</button>' +
+        '<span id="vibe-publish-root-status" role="status" aria-live="polite"></span></div>' +
         '<div id="vibe-pi-history" style="margin-top:10px">' +
         '<div style="font-weight:800;font-size: var(--id-text-xs);margin-bottom:6px">🗂 Run history</div>' +
         '<div id="vibe-pi-runs" style="max-height:180px;overflow-y:auto;border:1px solid var(--border,var(--id-ink));border-radius:6px">' +
         '<div class="vibe-empty" style="padding:10px">Loading history…</div></div></div>' +
+        '<div id="vibe-pi-limit" class="vibe-empty" style="padding:6px 0" role="status" aria-live="polite" hidden></div>' +
         '<div style="display:flex;gap:8px;margin-top:14px;justify-content:flex-end">' +
         '<button type="button" class="vibe-btn" data-pi-close>Close</button>' +
         '<button type="button" class="vibe-btn" style="background:var(--id-danger-icon);border-color:var(--id-danger-icon);color:var(--id-surface-solid)" data-pi-delete="' +
@@ -83,11 +100,27 @@ function loadProjectInfoStats(p) {
             }
             var totals = (data && data.totals) || {};
             setText("vibe-pi-total", fmtTokens(totals.tokens));
+            setText("vibe-pi-run-count", fmtTokens(data && data.run_count));
             setText("vibe-pi-input", fmtTokens(totals.input_tokens));
             setText("vibe-pi-output", fmtTokens(totals.output_tokens));
+            var runs = (data && data.runs) || [];
+            var totalRuns = Number((data && data.run_count) || 0);
+            var limit = document.getElementById("vibe-pi-limit");
+            if (limit) {
+                if (totalRuns > runs.length) {
+                    limit.textContent = gbT(
+                        "vibe-project-history-limited",
+                        "Showing the latest {shown} of {total} runs. Totals include all runs.",
+                        { shown: fmtTokens(runs.length), total: fmtTokens(totalRuns) }
+                    );
+                    limit.hidden = false;
+                } else {
+                    limit.textContent = "";
+                    limit.hidden = true;
+                }
+            }
             var box = document.getElementById("vibe-pi-runs");
             if (!box) return;
-            var runs = (data && data.runs) || [];
             if (!runs.length) {
                 box.innerHTML = '<div class="vibe-empty" style="padding:10px">No runs yet — start a Run or Chat with the agent.</div>';
                 return;
@@ -101,7 +134,7 @@ function loadProjectInfoStats(p) {
                 }
                 var tok = fmtTokens(r.tokens && r.tokens.tokens);
                 var mode = r.pipeline_mode ? " [" + esc(r.pipeline_mode) + "]" : "";
-                var err = r.error ? ' <span style="color:#f87171">' + esc(String(r.error).substring(0, 90)) + "</span>" : "";
+                var err = r.error ? ' <span style="color:#f87171;word-break:break-word" title="' + esc(String(r.error)) + '">' + esc(String(r.error)) + "</span>" : "";
                 return (
                     '<div style="padding:6px 8px;border-bottom:1px solid var(--border,var(--id-ink))">' +
                     '<div style="display:flex;justify-content:space-between;gap:10px"><b>' +
@@ -122,7 +155,9 @@ function loadProjectInfoStats(p) {
         .catch(function () {
             var box = document.getElementById("vibe-pi-runs");
             if (box) box.innerHTML = '<div class="vibe-empty" style="padding:10px">History unavailable.</div>';
-            ["vibe-pi-total", "vibe-pi-input", "vibe-pi-output"].forEach(function (elId) {
+            var limit = document.getElementById("vibe-pi-limit");
+            if (limit) { limit.textContent = ""; limit.hidden = true; }
+            ["vibe-pi-total", "vibe-pi-run-count", "vibe-pi-input", "vibe-pi-output"].forEach(function (elId) {
                 var el = document.getElementById(elId);
                 if (el) el.textContent = "—";
             });
@@ -156,6 +191,26 @@ function renderProjectInfoHost(host, p, closeFn) {
             if (status) status.textContent = gbT("vibe-limits-saved", "Saved");
         }).catch(function (e) { if (status) status.textContent = e.message || gbT("vibe-limits-save-failed", "Save failed"); })
           .finally(function () { saveLimits.disabled = false; });
+    });
+    var savePublishRoot = host.querySelector("[data-pi-save-publish-root]");
+    if (savePublishRoot) savePublishRoot.addEventListener("click", function () {
+        var input = host.querySelector("#vibe-publish-root");
+        var value = input ? String(input.value || "").trim() : "";
+        var status = host.querySelector("#vibe-publish-root-status");
+        savePublishRoot.disabled = true;
+        if (status) status.textContent = "";
+        vibeAuthFetch("/api/vibe/projects/" + encodeURIComponent(p.id || p.project_id), {
+            method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ publish_root: value })
+        }).then(function (r) { return r.json(); }).then(function (data) {
+            if (!data || !data.success) throw new Error((data && data.error) || gbT("vibe-publish-root-save-failed", "Could not save publish directory"));
+            var updated = (data.project && data.project.payload && typeof data.project.payload === "object") ? data.project.payload : {};
+            if (value) updated.publish_root = value;
+            else delete updated.publish_root;
+            p.payload = updated;
+            if (status) status.textContent = gbT("vibe-publish-root-saved", "Publish directory saved.");
+        }).catch(function (e) {
+            if (status) status.textContent = (e && e.message) || gbT("vibe-publish-root-save-failed", "Could not save publish directory");
+        }).finally(function () { savePublishRoot.disabled = false; });
     });
     return true;
 }

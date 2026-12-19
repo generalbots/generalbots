@@ -69,6 +69,64 @@ pub(crate) async fn handle_save_byok(
     })))
 }
 
+/// `GET /api/cloud/tenant/settings/llm-status`
+///
+/// Returns only connection/capability status for the authenticated tenant.
+/// Key material, OAuth tokens and prompt content are never returned or logged.
+pub(crate) async fn handle_byok_status(
+    State(service): State<Arc<SaasService>>,
+    headers: HeaderMap,
+) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    let (org_id, branch_id) = {
+        let mut conn = service.pool().get()
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB connection: {e}")))?;
+        let branch_id = get_branch_id_from_jwt(&headers, &mut conn)
+            .map_err(|_| (StatusCode::UNAUTHORIZED, "Invalid tenant authorization".to_string()))?
+            .ok_or_else(|| (StatusCode::UNAUTHORIZED, "No tenant is associated with this account".to_string()))?;
+        #[derive(diesel::QueryableByName)]
+        struct TenantOrg {
+            #[diesel(sql_type = diesel::sql_types::Uuid)]
+            org_id: Uuid,
+        }
+        let org_id = diesel::sql_query("SELECT org_id FROM branches WHERE id = $1 LIMIT 1")
+            .bind::<diesel::sql_types::Uuid, _>(branch_id)
+            .get_result::<TenantOrg>(&mut conn)
+            .map_err(|_| (StatusCode::UNAUTHORIZED, "No tenant is associated with this account".to_string()))?
+            .org_id;
+        (org_id, branch_id)
+    };
+    let path = format!("gbo/{org_id}/{branch_id}/{}", uuid::Uuid::nil());
+    let sm = botcoresecrets::manager::SecretsManager::get_clone()
+        .map_err(|_| (StatusCode::SERVICE_UNAVAILABLE, "Credential service unavailable".to_string()))?;
+    let secrets = match sm.get_secret(&path).await {
+        Ok(data) => data,
+        Err(_) => std::collections::HashMap::new(),
+    };
+    let mut byok_providers: Vec<String> = secrets
+        .iter()
+        .filter_map(|(key, value)| {
+            key.strip_prefix("byok_")
+                .filter(|_| !value.trim().is_empty())
+                .map(str::to_string)
+        })
+        .collect();
+    byok_providers.sort();
+    let mut oauth_providers: Vec<String> = Vec::new();
+    if secrets
+        .get("oauth_google_access_token")
+        .map(|value| !value.trim().is_empty())
+        .unwrap_or(false)
+    {
+        oauth_providers.push("google".to_string());
+    }
+    Ok(Json(serde_json::json!({
+        "status": "ok",
+        "byok_providers": byok_providers,
+        "oauth_providers": oauth_providers,
+        "key_material_exposed": false,
+    })))
+}
+
 #[derive(Debug, Serialize, Deserialize)]
 pub(crate) struct LlmOAuthState {
     provider: String,

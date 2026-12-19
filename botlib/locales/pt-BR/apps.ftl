@@ -124,6 +124,7 @@ timer-custom-minutes = Minutos
 timer-custom-seconds = Segundos
 timer-custom-name = Nome da rotina (opcional)
 timer-custom-apply = Usar contagem regressiva
+timer-custom-invalid-duration = Informe apenas números inteiros para minutos e segundos (0–59 segundos); decimais e expoentes não são aceitos.
 timer-routine-save = Salvar rotina
 timer-routines-title = Rotinas de foco salvas
 timer-routines-empty = Salve uma rotina nomeada para reutilizá-la offline.
@@ -277,6 +278,34 @@ vibe-mcp-servers = 🔌 Servidores MCP
 
 # semantic i18n key (#2542)
 vibe-loading-servers = Carregando servidores...
+
+vibe-mcp-toolbar = MCP
+vibe-mcp-check-all = Verificar todos
+vibe-mcp-check = Verificar
+vibe-mcp-select-project = Selecione um projeto para gerenciar servidores MCP.
+vibe-mcp-no-bot-mapping = Nenhum bot está vinculado a este projeto.
+vibe-mcp-project-map-failed = Não foi possível resolver o bot vinculado a este projeto.
+vibe-mcp-load-failed = Servidores MCP indisponíveis
+vibe-mcp-toggle-failed = Falha ao atualizar o servidor MCP
+vibe-mcp-check-failed = Falha na verificação MCP
+vibe-mcp-status-disabled = Desativado
+vibe-mcp-status-connected = Conectado
+vibe-mcp-status-unavailable = Indisponível
+vibe-mcp-status-stale = Desatualizado
+vibe-mcp-status-unchecked = Não verificado
+vibe-mcp-tools-unknown = Ferramentas desconhecidas — não verificado
+vibe-mcp-tools-unavailable = Ferramentas indisponíveis
+vibe-mcp-tools-stale = A descoberta anterior está desatualizada; verifique novamente
+vibe-mcp-tools-zero = 0 ferramentas
+vibe-mcp-tools-count = {count} ferramentas
+vibe-mcp-empty = Nenhum servidor MCP configurado para o bot selecionado.
+vibe-mcp-last-checked = Última verificação {time}
+vibe-mcp-response-time = {ms} ms
+vibe-mcp-disabled-no-probe = O servidor MCP está desativado; nenhuma verificação foi enviada
+vibe-mcp-invalid-response = O servidor retornou uma resposta inválida
+vibe-mcp-request-failed = Falha na solicitação
+vibe-mcp-http-error = Falha na solicitação (HTTP {status})
+vibe-mcp-bot = Bot: {bot}
 
 # semantic i18n key (#2542)
 pos-title = Ponto de venda
@@ -864,6 +893,7 @@ banking-tab-statements = Extratos
 
 # semantic i18n key (#2542)
 banking-tab-reports = Relatórios
+banking-report-generation-unavailable = A geração de relatórios não está disponível nesta versão
 
 # semantic i18n key (#2542)
 banking-transfer-title = Nova transferência PIX
@@ -1173,6 +1203,7 @@ o365-integration-managed = Integração o365 gerenciada pelo seu espaço de trab
 
 # semantic i18n key (#2542)
 o365-create-meeting = Criar reunião
+o365-calendar-create-unavailable = A criação de eventos do calendário está indisponível no momento.
 
 # semantic i18n key (#2542)
 retail-management-title = Gestão de varejo
@@ -1328,6 +1359,17 @@ retail-replenish-past = já recebida
 retail-replenish-undated = sem data
 retail-replenish-invalid = quantidade inválida
 
+# #4443 mobile layout: table regions and stock columns
+retail-table-region-branches = Tabela de filiais
+retail-table-region-stock = Tabela de estoque
+retail-table-region-promotions = Tabela de promoções
+retail-table-region-suppliers = Tabela de fornecedores
+retail-table-region-replenishment = Tabela de reposição
+retail-col-on-hand = Em estoque
+retail-col-reserved = Reservado
+retail-col-available = Disponível
+retail-col-min = Mín.
+
 # semantic i18n key (#2542)
 
 # semantic i18n key (#2542)
@@ -1473,7 +1515,7 @@ goals-link-empty-search = Nenhum objetivo corresponde à pesquisa.
 goals-link-detach = Desvincular objetivo
 goals-link-load-failed = Os objetivos estão indisponíveis no momento.
 goals-link-saved = Objetivo vinculado.
-goals-link-removed = Objetivo desvinculado.
+goals-link-unlinked = Objetivo desvinculado.
 goals-link-attach-failed = Não foi possível vincular o objetivo.
 goals-link-detach-failed = Não foi possível desvincular o objetivo.
 chat-link-goal = Vincular a um objetivo
@@ -1666,7 +1708,7 @@ timeclock-employees-failed = Não foi possível carregar os funcionários. Infor
 timeclock-request-failed = Não foi possível enviar a solicitação: {error}
 
 # #3362 — audit fixes
-plan-status-sync-failed = Falha na sincronização — salvo apenas neste dispositivo
+plan-status-sync-failed = Não salvo — as alterações foram mantidas aqui. Verifique sua conexão e tente novamente.
 o365-connect = Conectar
 o365-connecting = Conectando ao o365...
 o365-redirecting = Redirecionando para a Microsoft para autorizar…
@@ -1691,8 +1733,6 @@ canvas-retry = Tentar novamente
 
 # --- #3424/#3430/#3432/#3436 launcher cleanup ---
 app-removed-title = Aplicativo removido
-app-removed-concierge = O Concierge foi removido. Peça ao assistente no Chat para planejar um objetivo.
-app-removed-compliance = O Compliance foi removido. Os dados de auditoria continuam disponíveis para os recursos do servidor que os usam.
 app-admin-only-title = Somente administrador
 app-admin-only-body = Este console está disponível apenas para contas de administrador.
 
@@ -1890,6 +1930,10 @@ store-action-request = Solicitar acesso
 store-action-unavailable = Indisponível
 store-action-details = Detalhes
 store-installs = {count} instalações
+store-action-enabling = Ativando…
+store-action-removing = Removendo…
+store-enable-failed = A loja não conseguiu ativar este aplicativo. Tente novamente.
+store-remove-failed = A loja não conseguiu remover este aplicativo. Tente novamente.
 store-request-hint = Este app está disponível sob solicitação. Peça a um administrador para ativá-lo nesta conta.
 store-unavailable-hint = Este app não pode ser executado na implantação atual.
 store-detail-category = Categoria
@@ -2024,7 +2068,6 @@ notes-find-hidden = Mostre o quadro para ver os resultados da busca.
 # ---------------------------------------------------------------------------
 # #3533-#3547 utility app interaction improvements
 # ---------------------------------------------------------------------------
-concierge-planning-prompt = Ajude-me a dividir um objetivo em passos concretos.
 
 # #3536 — resume at the exact lesson and trustworthy progress
 learn-app-ai-apply = Usar sugestão
@@ -2173,3 +2216,12 @@ plan-empty-unreadable-body = Não foi possível ler o plano salvo neste disposit
 plan-empty-retry = Tentar novamente
 plan-empty-reset = Começar um novo plano
 plan-empty-reset-confirm = Começar um novo plano? O plano salvo neste dispositivo será substituído.
+plan-empty-saved-body = Este plano salvo não tem tarefas. Adicione uma tarefa ou carregue tarefas de exemplo.
+plan-server-unavailable = Não foi possível conectar ao servidor. Seu plano fica salvo neste dispositivo.
+plan-server-retry = Tentar conexão novamente
+
+learn-app-status-unavailable = Indisponível
+
+retail-replenish-unlimited = Estoque ilimitado: nenhuma compra é proposta.
+retail-replenish-supply-unavailable = O suprimento de estoque está indisponível, por isso nenhuma compra é proposta.
+retail-replenish-stock-unavailable = Os dados de estoque estão indisponíveis no momento, por isso o reabastecimento não pode ser planejado.

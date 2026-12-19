@@ -309,5 +309,11 @@ window.GBWizardLocales["pt-BR"] = {
   "host.summary-running": "Configurando esta máquina…",
   "host.summary-failed": "A configuração parou antes de terminar",
   "install.comp.botmodels": "Serviço de mídia de IA",
-  "install.comp.unknown": "Componente"
+  "install.comp.unknown": "Componente",
+  "finish.desktop-group": "Grupo de aplicativos",
+  "finish.desktop-group-default": "General Bots",
+  "finish.desktop-shortcut": "Atalho na área de trabalho",
+  "finish.desktop-status": "Registro de atalhos",
+  "finish.desktop-registered": "Registrado",
+  "finish.desktop-pending": "Ainda não registrado",
 };

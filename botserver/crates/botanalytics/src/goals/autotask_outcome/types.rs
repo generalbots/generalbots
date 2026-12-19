@@ -178,7 +178,7 @@ pub(super) fn status_for(scope: &ScopeRow, value: f64) -> String {
         value,
         scope.weight,
     );
-    key_result_status_from_score(key_result_score(&input))
+    key_result_status_for_input(&input)
         .to_str()
         .to_string()
 }

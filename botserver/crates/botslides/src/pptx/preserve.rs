@@ -36,9 +36,11 @@ use crate::ooxml::update_pptx_parts_and_structure;
 use crate::types::{PptxPatchReport, PptxPatchWarning};
 
 use super::alignment::{align_slides, SlideAlignment};
+use super::graph::{GraphFailure, GraphicGraphs};
 use super::model::ModelSlide;
 use super::notes_create::{apply_notes_creations, notes_master, NewNotes};
 use super::planning::plan_slide;
+use super::shape_plan::{align_shapes, model_rect};
 use super::surgery::{
     apply_slide_changes_tracked, inherited_layout, NewSlide, SlideChanges,
 };
@@ -64,6 +66,88 @@ pub fn preserve_pptx(
 ) -> Result<PreservedPptx, String> {
     let mut report = PptxPatchReport::new();
     let alignment = align_slides(source, model);
+    if alignment.is_ambiguous() {
+        report.warn(PptxPatchWarning::SlideIdentityAmbiguous {
+            slide: alignment.ambiguous_slides.first().copied().unwrap_or_default(),
+        });
+        return Ok(refused_from(report));
+    }
+
+    // #4198 — import now completes placeholder typography/colour from the
+    // master/layout chain so inherited text is legible. Those completed fields
+    // are not local edits: comparing them against the slide's own XML would
+    // rewrite an untouched deck and duplicate inherited formatting into every
+    // placeholder run. Normalise the model against a fresh import of the same
+    // package before planning, leaving real user overrides intact.
+    let mut normalized = model.to_vec();
+    if let Ok(baseline_presentation) = super::import::load_pptx(original) {
+        let baseline = super::model::model_slides(&baseline_presentation);
+        for (model_index, source_index) in &alignment.pairs {
+            let (Some(model_slide), Some(baseline_slide), Some(source_slide)) = (
+                normalized.get_mut(*model_index),
+                baseline.get(*source_index),
+                source.slides.get(*source_index),
+            ) else {
+                continue;
+            };
+            if baseline_slide.shapes.len() != source_slide.shapes.len() {
+                continue;
+            }
+            let (mapping, _) = align_shapes(&source_slide.shapes, &model_slide.shapes);
+            for (model_shape_index, source_shape_index) in mapping.iter().enumerate() {
+                let Some(source_shape_index) = source_shape_index else {
+                    continue;
+                };
+                let (Some(shape), Some(imported), Some(source_shape)) = (
+                    model_slide.shapes.get_mut(model_shape_index),
+                    baseline_slide.shapes.get(*source_shape_index),
+                    source_slide.shapes.get(*source_shape_index),
+                ) else {
+                    continue;
+                };
+                // #4189 — import composes enclosing group transforms into the
+                // visible rectangle/rotation. An untouched grouped shape still
+                // matches the fresh import, so keep the source-local rectangle
+                // for the preserve planner; a real visual edit differs from the
+                // baseline and stays refused as a grouped-shape move.
+                if source_shape.grouped
+                    && !shape.rect.differs_from(&imported.rect)
+                    && !super::planning::rotation_differs(imported.rotation, shape.rotation)
+                {
+                    if let Some(local_rect) = model_rect(source_shape) {
+                        shape.rect = local_rect;
+                    }
+                    shape.rotation = source_shape.rotation;
+                }
+                let authored = source_shape.format.baseline();
+                // A placeholder without its own xfrm inherits rotation from the
+                // layout/master; that completed value is not a local edit and
+                // must not be written into the slide or trigger a refusal.
+                if source_shape.geometry.is_none() && shape.rotation == imported.rotation {
+                    shape.rotation = source_shape.rotation;
+                }
+                if authored.bold.is_none() && shape.format.bold == imported.format.bold {
+                    shape.format.bold = None;
+                }
+                if authored.italic.is_none() && shape.format.italic == imported.format.italic {
+                    shape.format.italic = None;
+                }
+                if authored.size_px.is_none() && shape.format.size_px == imported.format.size_px {
+                    shape.format.size_px = None;
+                }
+                if authored.color.is_none() && shape.format.color == imported.format.color {
+                    shape.format.color = None;
+                }
+                if authored.font.is_none() && shape.format.font == imported.format.font {
+                    shape.format.font = None;
+                }
+                if authored.align.is_none() && shape.format.align == imported.format.align {
+                    shape.format.align = None;
+                }
+            }
+        }
+    }
+    let model: &[ModelSlide] = &normalized;
 
     if model.is_empty() {
         // Deleting every slide leaves a presentation PowerPoint will not open.
@@ -125,10 +209,36 @@ pub fn preserve_pptx(
         return Ok(refused_from(report));
     }
 
+    let chart_updates =
+        super::chart_patch::plan_chart_updates(original, &alignment.pairs, source, model);
     let changes = build_changes(original, source, model, &alignment);
-    if patches.is_empty() && structures.is_empty() && changes.is_none() && notes.is_empty() {
+    if patches.is_empty()
+        && structures.is_empty()
+        && changes.is_none()
+        && notes.is_empty()
+        && chart_updates.is_empty()
+    {
         return Ok(PreservedPptx::Unchanged(original.to_vec(), report));
     }
+
+    // #4261 — a text patch must never replace or detach a native chart,
+    // embedded workbook or SmartArt graph. Snapshot every surviving slide's
+    // graphic-frame graph first: an incomplete graph refuses the save, and the
+    // same snapshot verifies the patched package kept every graph part and
+    // frame XML byte-identical.
+    let protected_parts: Vec<String> = source
+        .slides
+        .iter()
+        .enumerate()
+        .filter(|(index, _)| !alignment.removed.contains(index))
+        .map(|(_, slide)| slide.part.clone())
+        .collect();
+    let graphs = match GraphicGraphs::capture(original, &protected_parts) {
+        Ok(graphs) => graphs,
+        Err(failure) => {
+            return Ok(refuse_graph(source, failure, false, report));
+        }
+    };
 
     let mut parts_written = 0usize;
     let mut bytes = original.to_vec();
@@ -146,7 +256,15 @@ pub fn preserve_pptx(
             // The deck-level rewrite itself is the change.
             parts_written += 1;
         }
-        let applied = apply_slide_changes_tracked(&bytes, changes)?;
+        let applied = match apply_slide_changes_tracked(&bytes, changes) {
+            Ok(applied) => applied,
+            Err(error) => {
+                let slide = alignment.removed.first().copied().unwrap_or_default();
+                log::warn!("slides export: slide surgery refused: {error}");
+                report.warn(PptxPatchWarning::SlideDeleteBlocked { slide });
+                return Ok(refused_from(report));
+            }
+        };
         for (model_index, part) in applied.created {
             if let Some(slide) = model.get(model_index) {
                 if !slide.notes.is_empty() {
@@ -172,13 +290,57 @@ pub fn preserve_pptx(
         parts_written += creations.len();
         bytes = apply_notes_creations(&bytes, &creations)?;
     }
+    if !chart_updates.is_empty() {
+        let targets: Vec<String> = chart_updates.keys().cloned().collect();
+        let mut chart_parts_written = 0usize;
+        bytes = crate::ooxml::rewrite_package(&bytes, &targets, |name, content| {
+            let Some(updated) = chart_updates.get(name) else {
+                return Ok(None);
+            };
+            if updated.as_slice() == content {
+                return Ok(None);
+            }
+            chart_parts_written = chart_parts_written.saturating_add(1);
+            Ok(Some(updated.clone()))
+        })?;
+        parts_written = parts_written.saturating_add(chart_parts_written);
+    }
     if parts_written == 0 {
         // The plan addressed nothing the scanner could find again: never
         // report a patch that did not happen.
         return Err("the patch plan wrote nothing into the source package".to_string());
     }
+    if let Err(failure) = graphs.verify_with_chart_updates(&bytes, &chart_updates) {
+        return Ok(refuse_graph(source, failure, true, report));
+    }
     report.slides_patched = parts_written;
     Ok(PreservedPptx::Patched(bytes, report))
+}
+
+/// Names the native graph that refused the save and writes nothing.
+fn refuse_graph(
+    source: &SourceTexts,
+    failure: GraphFailure,
+    changed: bool,
+    mut report: PptxPatchReport,
+) -> PreservedPptx {
+    let kind = failure.kind().to_string();
+    let slide = source
+        .slides
+        .iter()
+        .position(|slide| slide.part == failure.slide_part())
+        .unwrap_or_default();
+    log::warn!(
+        "slides export: native {} graph on {} refused: {failure:?}",
+        kind,
+        failure.slide_part()
+    );
+    if changed {
+        report.warn(PptxPatchWarning::NativeGraphChanged { slide, kind });
+    } else {
+        report.warn(PptxPatchWarning::NativeGraphIncomplete { slide, kind });
+    }
+    refused_from(report)
 }
 
 /// A refused patch writes nothing, so its counts are zero: only the warnings
@@ -214,10 +376,13 @@ fn build_changes<'a>(
         .filter_map(|index| source.slides.get(*index))
         .map(|slide| slide.part.as_str())
         .collect();
-    let layout = source
-        .slides
-        .iter()
-        .find_map(|slide| inherited_layout(original, &slide.part));
+    let layout_from_slot = |model_index: usize| -> Option<String> {
+        order
+            .get(model_index)
+            .and_then(|slot| *slot)
+            .and_then(|source_index| source.slides.get(source_index))
+            .and_then(|slide| inherited_layout(original, &slide.part))
+    };
     let new_slides: Vec<NewSlide<'a>> = alignment
         .added
         .iter()
@@ -225,7 +390,21 @@ fn build_changes<'a>(
             model.get(*index).map(|slide| NewSlide {
                 model_index: *index,
                 xml: slide.part_xml.as_str(),
-                layout_target: layout.clone(),
+                // #4263 — follow the nearest surviving neighbour's layout, so
+                // a slide added next to a B-master slide inherits B's layout
+                // instead of the deck's first (A-master) layout.
+                layout_target: (0..*index)
+                    .rev()
+                    .find_map(|slot| layout_from_slot(slot))
+                    .or_else(|| {
+                        ((*index + 1)..order.len()).find_map(|slot| layout_from_slot(slot))
+                    })
+                    .or_else(|| {
+                        source
+                            .slides
+                            .iter()
+                            .find_map(|slide| inherited_layout(original, &slide.part))
+                    }),
             })
         })
         .collect();

@@ -1,10 +1,31 @@
 //! Split from `api.rs` per #1443 (AGENTS.md 450-line rule).
 
 mod core;
+mod mcp;
 mod metrics;
 mod run;
 mod run_metrics;
 mod run_ownership;
+mod run_snapshot;
+mod retry;
+#[cfg(test)]
+pub(crate) mod test_support;
+#[cfg(test)]
+mod mcp_surface_tests;
+#[cfg(test)]
+mod mcp_registry_tests;
+#[cfg(test)]
+mod mcp_http_test_support;
+#[cfg(test)]
+mod mcp_http_tests;
+#[cfg(test)]
+mod mcp_http_lifecycle_tests;
+#[cfg(test)]
+mod tool_failure_tests;
+#[cfg(test)]
+mod tool_outcome_tests;
+#[cfg(test)]
+mod retry_tests;
 #[cfg(test)]
 mod tests;
 mod tool_capabilities;
@@ -36,7 +57,7 @@ use std::sync::Arc;
 use tokio::sync::RwLock;
 use uuid::Uuid;
 
-pub(crate) use core::{parse_site_env_param, parse_use_case, SiteEnvQuery};
+pub(crate) use core::{dispatch_failure_kind, parse_site_env_param, parse_use_case, SiteEnvQuery};
 pub use core::{ActionResponse, CancelRunRequest, CapabilitiesResponse, PipelineQuery};
 pub(crate) use metrics::create_run;
 pub use metrics::{CreateRunResponse, ListRunsQuery, MetricsResponse};
@@ -49,9 +70,10 @@ pub(crate) use run_metrics::{
     cancel_run, get_global_metrics, get_run, get_run_metrics, promote_project_site,
     rollback_project_site, unpublish_project_site,
 };
+pub(crate) use retry::retry_run;
 pub(crate) use run_ownership::{caller_run_scope, load_owned_run, run_not_found};
 pub(crate) use tool_capabilities::{
-    execute_run, list_capabilities_for_use_case, list_tools_for_use_case,
+    execute_run, list_capabilities_for_use_case, list_tools_for_use_case, ScopedToolsQuery,
 };
 #[cfg(test)]
 pub(crate) use tools::rebuild_run_map;

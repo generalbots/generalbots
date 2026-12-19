@@ -165,6 +165,8 @@ pub(crate) async fn delete_branch_handler(
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB: {e}")))?;
     authorize_org_scope(&headers, &mut conn, org_id_param)?;
 
+    super::saas_provider_db::ensure_branch_not_referenced(&mut conn, branch_id_param)?;
+
     // Unlink bots first
     if let Err(e) = diesel::sql_query("UPDATE bots SET branch_id = NULL WHERE branch_id = $1")
         .bind::<diesel::sql_types::Uuid, _>(branch_id_param)

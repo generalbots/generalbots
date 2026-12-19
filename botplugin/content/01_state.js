@@ -9,7 +9,7 @@
     hideContacts: false,
     autoMode: false,
     grammarCorrection: true,
-    whatsappNumber: "",
+    storeOriginals: false,
     authenticated: false,
   };
 

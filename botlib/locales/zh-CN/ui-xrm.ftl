@@ -83,6 +83,7 @@ xrm-conversion-rate = 转化率
 xrm-pipeline-value = 管道价值
 xrm-avg-deal = 平均交易规模
 xrm-won-month = 本月获奖
+xrm-stats-unavailable = 不可用
 
 # -----------------------------------------------------------------------------
 # XRM Empty States
@@ -237,6 +238,8 @@ xrm-quote-from-deal = 交易
 xrm-quote-no-deal = 无交易
 xrm-order-new = 新订单
 xrm-order-create-failed = 无法创建文档。
+xrm-document-conflict = 保存前请检查或清除因之前选择而更改的字段。
+xrm-document-saving = 保存中…
 
 # -----------------------------------------------------------------------------
 # #3317 — typed XRM custom fields
@@ -410,3 +413,8 @@ xrm-move-chat = 总结最近的活动并建议下一步跟进。
 # Hardcoded UI strings moved to the catalogue (#i18n gate)
 xrm-add-stage = Add stage
 xrm-delete-stage-confirm = Delete stage "{ $name }"? Blocked while leads still use it.
+xrm-close-select-first = 请先选择行
+xrm-close-failed = 关闭失败——未更改任何行
+xrm-close-lost-unavailable = 无法打开输单原因对话框——请在套件中打开 XRM
+bulk-select-first = 请先选择行
+bulk-action-failed = 批量操作失败——请刷新以查看这些行。

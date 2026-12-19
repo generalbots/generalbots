@@ -18,9 +18,20 @@ the repository actually runs and the evidence each produces. The Ops edition's
 | workflow pinning | every GitHub Action is pinned to a commit SHA |
 
 A new advisory fails the security workflow unless it is accepted with a date in
-`deny.toml`. `scripts/check_supply_chain_gates.py` covers the release manifest,
-SBOM coverage and provenance fields; `release-provenance.yml` signs every asset
-keyless and fails closed when the chain disagrees.
+`deny.toml`. `ops-tools verify_release_artifact` binds the staged bytes to
+`TESTED.json`, `MANIFEST.json`, `SHA256SUMS` and the release identity;
+`ops-tools release_supply_chain verify` checks the manifest assets, SBOM
+ecosystem coverage and provenance subjects/commit/run fields, and
+`release-provenance.yml` signs the product release assets listed in
+`MANIFEST.json` plus `MANIFEST.json`, `SHA256SUMS`, the source SBOM and SLSA
+provenance keyless. Its final verification step fails closed and returns the
+release to draft when the chain disagrees. Native OS package signatures and the
+separate mobile pre-release are not covered by those cosign bundles; see
+[`signed-releases-provenance.md`](../09-security/signed-releases-provenance.md)
+for the per-asset evidence record, limitations and verification commands.
+`ops-tools release_evidence --fixtures-dir security/assurance/fixtures`
+validates the committed synthetic records and packaging declarations offline;
+it does not perform link availability checks or invoke cosign.
 
 ## What the platform does not do
 

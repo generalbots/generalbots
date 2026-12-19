@@ -1,6 +1,6 @@
 //! The runner can invoke only read-only Git queries or itself as a bounded worker.
 use std::path::Path;
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -63,16 +63,21 @@ impl SafeCommand<'_> {
 
 // Only a bounded summary goes through this pipe. Guest console output stays in the worker.
 pub fn run_worker(root: &Path, id: &str) -> Result<String, String> {
-    let mut child = SafeCommand::Worker(id)
+    let child = SafeCommand::Worker(id)
         .command(root)?
         .stderr(Stdio::null())
+        .stdout(Stdio::piped())
         .spawn()
         .map_err(|e| format!("start worker: {e}"))?;
+    finish_worker(child, Duration::from_secs(12))
+}
+
+fn finish_worker(mut child: Child, timeout: Duration) -> Result<String, String> {
     let start = Instant::now();
     loop {
         match child.try_wait() {
             Ok(Some(_)) => break,
-            Ok(None) if start.elapsed() < Duration::from_secs(12) => {
+            Ok(None) if start.elapsed() < timeout => {
                 thread::sleep(Duration::from_millis(10))
             }
             status => {
@@ -80,7 +85,7 @@ pub fn run_worker(root: &Path, id: &str) -> Result<String, String> {
                 let _ = child.wait();
                 return Err(match status {
                     Err(e) => format!("worker status: {e}"),
-                    _ => "worker timed out after 12s".to_owned(),
+                    _ => format!("worker timed out after {}s", timeout.as_secs()),
                 });
             }
         }
@@ -98,5 +103,41 @@ pub fn run_worker(root: &Path, id: &str) -> Result<String, String> {
         Ok(summary.into())
     } else {
         Err(summary.into())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn synthetic_worker_failure_fails_the_job() {
+        let child = Command::new("sh")
+            .args(["-c", "printf synthetic-failure; exit 3"])
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("spawn synthetic failing worker");
+        let error = finish_worker(child, Duration::from_secs(5))
+            .expect_err("non-zero worker must fail");
+        assert!(error.contains("synthetic-failure"));
+    }
+
+    #[test]
+    fn timeout_cleans_up_its_worker() {
+        let child = Command::new("sleep")
+            .arg("30")
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("spawn synthetic timeout worker");
+        let pid = child.id();
+        let started = Instant::now();
+        let error = finish_worker(child, Duration::from_millis(100))
+            .expect_err("stalled worker must time out");
+        assert!(error.contains("timed out"));
+        assert!(started.elapsed() < Duration::from_secs(5));
+        #[cfg(target_os = "linux")]
+        assert!(!Path::new(&format!("/proc/{pid}")).exists());
     }
 }

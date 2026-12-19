@@ -25,14 +25,17 @@ Division of work:
 | ALM (`alm.pragmatismo.com.br`, repo `generalbots/generalbots`) | `.forgejo/workflows/security.yml` — the same blocking supply-chain audits as GitHub (cargo-deny, OSV allowlists incl. npm, gitleaks, pip-audit, SBOM, workflow guards) on the `gbo` runner. No SARIF / Security-tab upload, no artifact upload, no advisory header probe. `.forgejo/workflows/malware-clamav.yml` — the real ClamAV EICAR upload gate, identical to the GitHub `ci.yml` job. |
 | ALM deploy repo (`generalbots/gb`) | `.github/workflows/botserver.yaml`, `botui.yaml`, `botmodels.yaml` on the `gbo` runner: downloads the release published above, verifies its `sha256` and deploys it. |
 
-`scripts/check_supply_chain_gates.py` (run in the `workflow-lint` job of **both**
-manifests) enforces the parity: it fails if an audit job is gated on
-`github.server_url`, if a SARIF upload loses its GitHub-only guard, if the
-Forgejo mirror is missing an audit job or command, or if either manifest
-references repository secrets. Advisory failures therefore block the ALM
-pipeline exactly as they block GitHub.
+`scripts/botcheck/src/bin/check-supply-chain-gates.rs` (run in the
+`workflow-lint` job of **both** manifests) enforces the parity: it fails if an
+audit job is gated on `github.server_url`, if a SARIF upload loses its
+GitHub-only guard, if the Forgejo mirror is missing an audit job or command, if
+the actual scanner input arguments drift across the GitHub/Forgejo security and
+advisory-draft workflows, or if either manifest references repository secrets.
+Advisory failures therefore block the ALM pipeline exactly as they block GitHub.
+`scripts/botcheck/src/bin/check-dependency-audit.rs` reconciles the workspaces
+and packaged inputs against `security/audit/dependency-inventory.json` (#4164).
 
-`scripts/check_malware_clamav_gates.py` does the same for the #2602 gate: it is
+`scripts/botcheck/src/bin/check-malware-clamav-gates.rs` does the same for the #2602 gate: it is
 run as a step of `malware-clamav` in **both** manifests and fails if either host
 loses the ClamAV/EICAR upload check, if a `github.server_url` skip appears, if
 the Docs/Sheets/Slides corpora drift apart, or if secrets / boteval creep in.

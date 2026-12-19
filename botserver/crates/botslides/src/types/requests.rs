@@ -87,6 +87,11 @@ pub struct SavePresentationRequest {
     pub slides: Option<Vec<Slide>>,
     #[serde(default)]
     pub theme: Option<PresentationTheme>,
+    /// #4201 — optional model revision the client edited. When present and the
+    /// stored deck advanced underneath it, the save is refused with
+    /// `409 stale_revision` instead of overwriting the other editor's work.
+    #[serde(default, deserialize_with = "deserialize_opt_u64")]
+    pub revision: Option<u64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -206,6 +211,11 @@ pub struct UpdateSlideNotesRequest {
     pub presentation_id: String,
     #[serde(default, deserialize_with = "deserialize_usize")]
     pub slide_index: usize,
+    /// #4202 — stable slide identity carried alongside the index. When the
+    /// slide moved since the editor loaded it, resolving by id rejects the
+    /// stale index instead of writing notes into another slide.
+    #[serde(default)]
+    pub slide_id: Option<String>,
     pub notes: String,
 }
 

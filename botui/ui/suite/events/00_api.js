@@ -20,9 +20,17 @@
 
   function requestHeaders(withBody) {
     var value = withBody ? { "Content-Type": "application/json" } : {};
+    if (withBody) {
+      var match = String(document.cookie || "").match(/(?:^|;\s*)csrf_token=([^;]+)/);
+      if (match) value["X-CSRF-Token"] = decodeURIComponent(match[1]);
+    }
     var security = window.GBSecurity;
     if (security && typeof security.buildAuthHeaders === "function") {
-      return security.buildAuthHeaders(value);
+      var secured = security.buildAuthHeaders(value);
+      if (!secured["X-CSRF-Token"] && value["X-CSRF-Token"]) {
+        secured["X-CSRF-Token"] = value["X-CSRF-Token"];
+      }
+      return secured;
     }
     var bearer = token();
     if (bearer) value.Authorization = "Bearer " + bearer;
@@ -141,40 +149,97 @@
     };
   }
 
+  // #4321 — confirmed replay receipts live module-wide so a controller or
+  // queue refresh never resets the last server outcome. This is a receipt
+  // cache, not a delivery counter; the server ledger is the authority.
+  var sharedOutcomes = {};
+  var sharedEventKeys = {};
+  var sharedLastOutcome = null;
+
   function ApiDelivery() {
     this.cache = [];
-    this.counts = {};
-    this.lastKey = "";
+    this.lastKey = sharedLastOutcome ? sharedLastOutcome.key : "";
+    this.lastOutcome = sharedLastOutcome;
+    this.listStale = false;
+    this.refreshErrorStatus = 0;
   }
   ApiDelivery.prototype.list = function () {
+    return this.cache;
+  };
+  ApiDelivery.prototype.isStale = function () {
+    return !!this.listStale;
+  };
+  ApiDelivery.prototype.adopt = function (letters) {
+    var seen = {};
+    var unique = [];
+    (letters || []).forEach(function (letter) {
+      var key = letter && letter.idempotency_key;
+      if (!key || seen[key]) return;
+      seen[key] = true;
+      unique.push(letter);
+    });
+    this.cache = unique;
+    if (!this.lastKey && this.cache.length) this.lastKey = this.cache[0].idempotency_key;
     return this.cache;
   };
   ApiDelivery.prototype.refresh = function () {
     var self = this;
     return list().then(function (letters) {
-      self.cache = letters || [];
-      if (self.cache.length) self.lastKey = self.cache[0].idempotency_key;
-      return self.cache;
+      self.listStale = false;
+      self.refreshErrorStatus = 0;
+      return self.adopt(letters);
+    }, function (error) {
+      self.listStale = true;
+      self.refreshErrorStatus = error && typeof error.status === "number" ? error.status : 0;
+      throw error;
     });
   };
   ApiDelivery.prototype.replay = function (idempotencyKey) {
     var self = this;
+    self.lastKey = idempotencyKey;
     return replay(idempotencyKey).then(function (result) {
+      var outcome = {
+        status: result && result.deduped ? "idempotent" : "delivered",
+        key: idempotencyKey,
+        deduped: !!(result && result.deduped),
+        event_id: (result && result.event_id) || "",
+        receipt: {
+          idempotency_key: idempotencyKey,
+          event_id: (result && result.event_id) || "",
+          subscription_id: (result && result.subscription_id) || "",
+          status_code: result && typeof result.status_code === "number" ? result.status_code : 0,
+          attempt_count: result && typeof result.attempt_count === "number" ? result.attempt_count : 0,
+          delivered_at: (result && result.delivered_at) || ""
+        },
+        stale: false
+      };
       self.lastKey = idempotencyKey;
-      if (!result.deduped) {
-        self.counts[idempotencyKey] = 1 + (self.counts[idempotencyKey] || 0);
-      }
+      self.lastOutcome = outcome;
+      sharedLastOutcome = outcome;
+      sharedOutcomes[idempotencyKey] = outcome;
+      if (outcome.event_id) sharedEventKeys[outcome.event_id] = idempotencyKey;
+      // A confirmed replay resolves even when the following list read fails.
+      // The stale marker is separate from the receipt.
       return self.refresh().then(function () {
-        return {
-          status: result.deduped ? "idempotent" : "delivered",
-          key: idempotencyKey,
-          count: self.counts[idempotencyKey]
-        };
+        return outcome;
+      }, function (error) {
+        outcome.stale = true;
+        outcome.refresh_status = error && typeof error.status === "number" ? error.status : 0;
+        return outcome;
       });
     });
   };
   ApiDelivery.prototype.countFor = function (idempotencyKey) {
-    return this.counts[idempotencyKey] || 0;
+    return sharedOutcomes[idempotencyKey] ? 1 : 0;
+  };
+  ApiDelivery.prototype.outcomeFor = function (idempotencyKey) {
+    return sharedOutcomes[idempotencyKey] || null;
+  };
+  ApiDelivery.prototype.isDelivered = function (eventId) {
+    return !!sharedEventKeys[eventId];
+  };
+  ApiDelivery.prototype.deliveredKeyFor = function (eventId) {
+    return sharedEventKeys[eventId] || "";
   };
 
   function ApiQueue() {

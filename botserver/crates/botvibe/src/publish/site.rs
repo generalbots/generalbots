@@ -138,15 +138,29 @@ pub fn publish_project_schema() -> ToolSchema {
 /// empty app. The workspace dir is keyed by the ALM repo slug, falling back
 /// to the raw project id.
 pub(crate) fn collect_workspace_files(project: &Project) -> Result<Vec<Value>, String> {
-    let candidates = [VmLifecycle::alm_repo(&project.name), project.id.to_string()];
+    let publish_root = crate::deploy_source::project_publish_root(project)?;
+    let candidates = [
+        VmLifecycle::project_slug(&project.name),
+        project.id.to_string(),
+    ];
     for key in candidates {
         let dir = harness::workspace_root().join(&key);
         if !dir.is_dir() {
             continue;
         }
+        let walk_dir = match publish_root.as_deref() {
+            Some(root) => super::collect::validate_publish_root_dir(&dir, root, &key)?,
+            None => dir.clone(),
+        };
         let mut out = Vec::new();
         let mut total_bytes = 0u64;
-        match walk_workspace(&dir, &dir, &mut out, &mut total_bytes) {
+        match walk_workspace(
+            &walk_dir,
+            &dir,
+            publish_root.as_deref(),
+            &mut out,
+            &mut total_bytes,
+        ) {
             Ok(()) => {
                 if !out.is_empty() {
                     log::info!(
@@ -156,8 +170,8 @@ pub(crate) fn collect_workspace_files(project: &Project) -> Result<Vec<Value>, S
                     return Ok(out);
                 }
             }
-            // A size-budget violation is an actionable error, not a reason to
-            // fall through to an empty archive (#934).
+            // A size-budget violation or a symlink inside publish_root is an
+            // actionable error, not a reason to fall through to an empty archive (#934).
             Err(e) => return Err(e),
         }
     }

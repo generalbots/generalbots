@@ -2,181 +2,267 @@
 //! 450-line rule). Runtime bootstrap and health-probe helpers used by the
 //! Linux `run_dev_app` flow.
 
+use super::run_deps::{
+    plan_dependencies, run_dependency_phase, CommandResult, DependencyAction, DependencyFile,
+    DependencyPlan, DependencyProvider, PackageManager,
+};
 use super::*;
 
+struct IncusDependencyProvider<'a> {
+    lifecycle: &'a VmLifecycle,
+}
+
+impl DependencyProvider for IncusDependencyProvider<'_> {
+    fn run(
+        &mut self,
+        vm: &str,
+        argv: &[String],
+        env: &[String],
+        timeout_secs: u64,
+    ) -> Result<CommandResult, String> {
+        self.lifecycle
+            .incus_exec_outcome(vm, argv, env, timeout_secs)
+    }
+}
+
+fn dependency_manifest_hash(files: &[serde_json::Value], plan: &DependencyPlan) -> String {
+    let manifests = if plan.app_dir.is_empty() {
+        vec!["package.json".to_string(), "package-lock.json".to_string()]
+    } else {
+        vec![
+            format!("{}/package.json", plan.app_dir),
+            format!("{}/package-lock.json", plan.app_dir),
+        ]
+    };
+    let mut input = Vec::new();
+    for manifest in &manifests {
+        if let Some(file) = files
+            .iter()
+            .find(|file| file.get("path").and_then(|v| v.as_str()) == Some(manifest.as_str()))
+        {
+            if let Some(content) = file.get("content").and_then(|v| v.as_array()) {
+                for byte in content {
+                    input.push(byte.as_u64().unwrap_or(0) as u8);
+                }
+            }
+        }
+        input.push(b'\n');
+    }
+    format!("{:x}", Sha256::digest(&input))
+}
+
+fn dependency_files(files: &[serde_json::Value]) -> Vec<DependencyFile> {
+    files
+        .iter()
+        .filter_map(|file| {
+            let path = file.get("path").and_then(|v| v.as_str())?.to_string();
+            let content = file
+                .get("content")
+                .and_then(|v| v.as_array())
+                .map(|bytes| {
+                    bytes
+                        .iter()
+                        .filter_map(|value| {
+                            value
+                                .as_u64()
+                                .filter(|number| *number <= u8::MAX as u64)
+                                .map(|number| number as u8)
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            Some(DependencyFile { path, content })
+        })
+        .collect()
+}
+
 impl VmLifecycle {
+    fn incus_exec_outcome(
+        &self,
+        vm: &str,
+        argv: &[String],
+        env: &[String],
+        timeout_secs: u64,
+    ) -> Result<CommandResult, String> {
+        let mut args = vec!["exec".to_string(), vm.to_string()];
+        for pair in env {
+            args.push("--env".to_string());
+            args.push(pair.clone());
+        }
+        args.push("--".to_string());
+        args.extend(argv.iter().cloned());
+        #[cfg(target_os = "windows")]
+        let outcome = {
+            let mut command = vec!["incus".to_string()];
+            command.extend(args);
+            run(
+                "wsl",
+                &wsl_exec_args(&command),
+                &super::windows::driver_cwd(),
+                timeout_secs,
+            )
+        };
+        #[cfg(not(target_os = "windows"))]
+        let outcome = run(
+            "incus",
+            &args,
+            &super::windows::driver_cwd(),
+            timeout_secs,
+        );
+        match outcome {
+            Ok(output) => Ok(CommandResult {
+                exit_code: output.exit_code,
+                stdout: output.stdout,
+                stderr: output.stderr,
+            }),
+            Err(error) => Err(error.to_string()),
+        }
+    }
+
     /// Install the project runtime and dependencies inside the dev container.
     ///
-    /// Python apps check for `python3` (and pip so `requirements.txt` deps
-    /// resolve before the service starts); node apps check for
-    /// `nodejs`/`npm`; static fallbacks run with node.
-    #[cfg(not(target_os = "windows"))]
+    /// Resolves the package manager and manifest for the actual project entry,
+    /// validates cached installed state before reusing a stamp, and fails the
+    /// `provision` phase when a required install fails (#4511).
     pub(crate) fn install_run_dependencies(
         &self,
         name: &str,
         files: &[serde_json::Value],
-        is_python: bool,
+        entry: &WebEntry,
     ) -> Result<(), String> {
-        if is_python {
-            if self
-                .incus_run(
-                    &[
-                        "exec".to_string(),
-                        name.to_string(),
-                        "--".to_string(),
-                        "python3".to_string(),
-                        "--version".to_string(),
-                    ],
-                    30,
-                )
-                .is_err()
-            {
-                // Fresh containers have no TTY; debconf's Dialog frontend
-                // aborts with exit 100 unless the frontend is noninteractive.
-                for command in [
-                    vec!["apt-get", "update"],
-                    vec!["apt-get", "install", "-y", "python3", "python3-pip"],
-                ] {
-                    let mut args = vec!["exec".to_string(), name.to_string()];
-                    args.push("--env".to_string());
-                    args.push("DEBIAN_FRONTEND=noninteractive".to_string());
-                    args.push("--".to_string());
-                    args.extend(command.into_iter().map(str::to_string));
-                    self.incus_run(&args, 300)
-                        .map_err(|e| format!("install Python runtime: {e}"))?;
+        if entry.is_rust {
+            return self.install_rust_runtime_and_build(name, entry);
+        }
+        let is_python = entry.is_python;
+        let parsed_files = dependency_files(files);
+        let plan = match plan_dependencies(&parsed_files, is_python, Some(entry.entry.as_str())) {
+            Ok(plan) => plan,
+            Err(error) => {
+                let diagnostic = botsecurity_core::error_sanitizer::ErrorSanitizer::production()
+                    .sanitize_message(&error);
+                log::warn!(
+                    "Vibe {name}: dependency provisioning failed in phase provision [manager=npm]: {diagnostic}"
+                );
+                return Err(diagnostic);
+            }
+        };
+        let npm_hash = plan
+            .as_ref()
+            .filter(|plan| plan.manager == PackageManager::Npm)
+            .map(|plan| dependency_manifest_hash(files, plan));
+        let mut provider = IncusDependencyProvider { lifecycle: self };
+        let report = match run_dependency_phase(
+            &mut provider,
+            name,
+            is_python,
+            plan.as_ref(),
+            npm_hash.as_deref(),
+        ) {
+            Ok(report) => report,
+            Err(failure) => {
+                let summary = botsecurity_core::error_sanitizer::ErrorSanitizer::production()
+                    .sanitize_message(&failure.summary());
+                log::warn!(
+                    "Vibe {name}: dependency provisioning failed in phase {} [manager={} outcome={}]: {summary}",
+                    failure.phase,
+                    failure.manager.as_str(),
+                    failure.exit_outcome
+                );
+                return Err(summary);
+            }
+        };
+        for warning in &report.warnings {
+            let safe = botsecurity_core::error_sanitizer::ErrorSanitizer::production()
+                .sanitize_message(warning);
+            log::warn!("Vibe {name}: {safe}");
+        }
+        match report.action {
+            DependencyAction::NoDependencies => {
+                log::info!(
+                    "Vibe: {name} has no declared dependencies — skipping dependency install"
+                );
+            }
+            DependencyAction::ReusedCache => {
+                log::info!(
+                    "Vibe: {name} dependencies unchanged and healthy — skipping npm install"
+                );
+            }
+            DependencyAction::Installed => {
+                if let Some(manager) = report.manager {
+                    log::info!("Vibe: {name} {} dependencies installed", manager.as_str());
                 }
             }
-            // Resolve project dependencies before the service starts.
-            if files.iter().any(|f| {
-                let p = f.get("path").and_then(|v| v.as_str()).unwrap_or("");
-                p == "requirements.txt" || p.ends_with("/requirements.txt")
-            }) {
-                let mut args = vec![
-                    "exec".to_string(),
-                    name.to_string(),
-                    "--".to_string(),
-                    "python3".to_string(),
-                    "-m".to_string(),
-                    "pip".to_string(),
-                    "install".to_string(),
-                    "-r".to_string(),
-                    "/opt/vibe/app/requirements.txt".to_string(),
-                ];
-                // Some base images are externally-managed (PEP 668) and
-                // refuse system installs; --break-system-packages keeps a
-                // few-line python app running on Ubuntu 24.04 VMs.
-                args.push("--break-system-packages".to_string());
-                if let Err(e) = self.incus_run(&args, 300) {
-                    log::warn!("Vibe {name}: pip requirements install failed: {e}");
-                }
-            }
-        } else if self
-            .incus_run(
-                &[
-                    "exec".to_string(),
-                    name.to_string(),
-                    "--".to_string(),
-                    "node".to_string(),
-                    "--version".to_string(),
-                ],
-                30,
-            )
-            .is_err()
-        {
-            // Fresh containers have no TTY; debconf's Dialog frontend
-            // aborts with exit 100 unless the frontend is noninteractive.
+        }
+        Ok(())
+    }
+
+    fn install_rust_runtime_and_build(
+        &self,
+        name: &str,
+        entry: &WebEntry,
+    ) -> Result<(), String> {
+        let cargo_probe = self.incus_run(
+            &[
+                "exec".to_string(),
+                name.to_string(),
+                "--".to_string(),
+                "cargo".to_string(),
+                "--version".to_string(),
+            ],
+            30,
+        );
+        if cargo_probe.is_err() {
             for command in [
                 vec!["apt-get", "update"],
-                vec!["apt-get", "install", "-y", "nodejs", "npm"],
+                vec![
+                    "apt-get",
+                    "install",
+                    "-y",
+                    "cargo",
+                    "rustc",
+                    "build-essential",
+                ],
             ] {
                 let mut args = vec!["exec".to_string(), name.to_string()];
                 args.push("--env".to_string());
                 args.push("DEBIAN_FRONTEND=noninteractive".to_string());
                 args.push("--".to_string());
                 args.extend(command.into_iter().map(str::to_string));
-                self.incus_run(&args, 300)
-                    .map_err(|e| format!("install Node runtime: {e}"))?;
+                self.incus_run(&args, 600)
+                    .map_err(|error| format!("install Rust runtime: {error}"))?;
             }
-        }
-
-        // Install project dependencies when a package.json exists (the same
-        // trigger the python branch uses for requirements.txt) so a Run serves
-        // the real app even when the agent never ran npm install itself.
-        // Tolerated failure: the static fallback probe rescues projects whose
-        // dependencies cannot resolve.
-        // #1273 — skipped when both manifests are byte-identical to the
-        // previous Run: the hash file written after a successful install turns
-        // every subsequent Run into a no-op instead of re-paying the npm tax
-        // on slow networks.
-        if files
-            .iter()
-            .any(|f| f.get("path").and_then(|v| v.as_str()) == Some("package.json"))
-        {
-            let mut hasher_input = Vec::new();
-            for manifest in ["package.json", "package-lock.json"] {
-                if let Some(f) = files
-                    .iter()
-                    .find(|f| f.get("path").and_then(|v| v.as_str()) == Some(manifest))
-                {
-                    if let Some(content) = f.get("content").and_then(|v| v.as_array()) {
-                        for b in content {
-                            hasher_input.push(b.as_u64().unwrap_or(0) as u8);
-                        }
-                    }
-                }
-                hasher_input.push(b'\n');
-            }
-            let deps_hash = format!("{:x}", Sha256::digest(&hasher_input));
-            let check = self.incus_run(
+            self.incus_run(
                 &[
                     "exec".to_string(),
                     name.to_string(),
                     "--".to_string(),
-                    "cat".to_string(),
-                    "/opt/vibe/app/.vibe-deps-hash".to_string(),
+                    "cargo".to_string(),
+                    "--version".to_string(),
                 ],
-                15,
-            );
-            let unchanged = check
-                .map(|out| out.stdout.trim() == deps_hash)
-                .unwrap_or(false);
-            if unchanged {
-                log::info!("Vibe: {name} dependencies unchanged — skipping npm install");
-            } else {
-                let args = vec![
-                    "exec".to_string(),
-                    name.to_string(),
-                    "--env".to_string(),
-                    "DEBIAN_FRONTEND=noninteractive".to_string(),
-                    "--".to_string(),
-                    "npm".to_string(),
-                    "install".to_string(),
-                    "--prefix".to_string(),
-                    "/opt/vibe/app".to_string(),
-                    "--no-audit".to_string(),
-                    "--no-fund".to_string(),
-                ];
-                if let Err(e) = self.incus_run(&args, 300) {
-                    log::warn!("Vibe: {name} npm install failed: {e}");
-                } else {
-                    // Record the hash only after a successful install so a
-                    // failed attempt retries on the next Run.
-                    if let Err(e) = self.incus_run(
-                        &[
-                            "exec".to_string(),
-                            name.to_string(),
-                            "--".to_string(),
-                            "sh".to_string(),
-                            "-c".to_string(),
-                            format!("printf %s {} > /opt/vibe/app/.vibe-deps-hash", deps_hash),
-                        ],
-                        15,
-                    ) {
-                        log::warn!("Vibe {name}: write dependency hash failed: {e}");
-                    }
-                }
-            }
+                30,
+            )
+            .map_err(|error| format!("Rust runtime unavailable after installation: {error}"))?;
         }
+        let manifest = entry.manifest.as_deref().unwrap_or("Cargo.toml");
+        if !is_safe_entry(manifest) {
+            return Err(format!("unsafe Cargo manifest path {manifest:?}"));
+        }
+        let args = vec![
+            "exec".to_string(),
+            name.to_string(),
+            "--env".to_string(),
+            "CARGO_TERM_COLOR=never".to_string(),
+            "--".to_string(),
+            "cargo".to_string(),
+            "build".to_string(),
+            "--release".to_string(),
+            "--manifest-path".to_string(),
+            format!("/opt/vibe/app/{manifest}"),
+            "--target-dir".to_string(),
+            "/opt/vibe/app/target".to_string(),
+        ];
+        self.incus_run(&args, 900)
+            .map_err(|error| format!("build Rust application: {error}"))?;
         Ok(())
     }
 
@@ -187,19 +273,16 @@ impl VmLifecycle {
         &self,
         name: &str,
         temp: &std::path::Path,
-        is_python: bool,
+        entry: &WebEntry,
     ) -> Result<String, String> {
-        let probe_file = if is_python {
-            "healthcheck.py"
+        let (probe_file, probe_src) = if entry.is_rust {
+            ("healthcheck.sh", HEALTH_PROBE_SH)
+        } else if entry.is_python {
+            ("healthcheck.py", HEALTH_PROBE_PYTHON)
         } else {
-            "healthcheck.js"
+            ("healthcheck.js", HEALTH_PROBE_JS)
         };
         let probe_path = temp.join(format!("vibe-{probe_file}"));
-        let probe_src = if is_python {
-            HEALTH_PROBE_PYTHON
-        } else {
-            HEALTH_PROBE_JS
-        };
         std::fs::write(&probe_path, probe_src).map_err(|e| format!("write health probe: {e}"))?;
         self.incus_run(
             &[
@@ -215,15 +298,14 @@ impl VmLifecycle {
         Ok(format!("/opt/vibe/{probe_file}"))
     }
 
-    /// Run the pushed health probe; true when something listens on :3000.
-    #[cfg(not(target_os = "windows"))]
-    pub(crate) fn run_is_listening(
+    /// Run the bounded HTTP or port availability probe in the container.
+    pub(crate) fn run_health_probe(
         &self,
         name: &str,
         interpreter: &str,
         probe: &str,
-        attempts: u32,
-    ) -> bool {
+        mode: &str,
+    ) -> Result<(), String> {
         self.incus_run(
             &[
                 "exec".to_string(),
@@ -231,11 +313,63 @@ impl VmLifecycle {
                 "--".to_string(),
                 interpreter.to_string(),
                 probe.to_string(),
-                attempts.to_string(),
+                mode.to_string(),
             ],
             60,
         )
-        .is_ok()
+        .map(|_| ())
+        .map_err(|error| format!("VM app readiness probe: {error}"))
+    }
+
+    /// Confirm the project preview proxy actually answers HTTP on the host
+    /// port after the device is attached (#4466). A successful `incus config
+    /// device add` alone proves nothing about the service behind it.
+    pub(crate) fn probe_host_preview(host_port: u16) -> Result<(), String> {
+        use std::io::{Read, Write};
+        use std::net::{SocketAddr, TcpStream};
+        use std::time::Duration;
+
+        let address = SocketAddr::from(([127, 0, 0, 1], host_port));
+        let mut last = "no response".to_string();
+        for attempt in 0..10 {
+            match TcpStream::connect_timeout(&address, Duration::from_secs(1)) {
+                Ok(mut stream) => {
+                    let _ = stream.set_read_timeout(Some(Duration::from_secs(1)));
+                    let _ = stream.set_write_timeout(Some(Duration::from_secs(1)));
+                    let request =
+                        "GET / HTTP/1.0\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n";
+                    if let Err(error) = stream.write_all(request.as_bytes()) {
+                        last = format!("write preview request: {error}");
+                    } else {
+                        let mut buffer = [0u8; 512];
+                        match stream.read(&mut buffer) {
+                            Ok(0) => last = "preview closed without a response".to_string(),
+                            Ok(read) => {
+                                let head = String::from_utf8_lossy(&buffer[..read]);
+                                let status = head
+                                    .lines()
+                                    .next()
+                                    .and_then(|line| line.split_whitespace().nth(1))
+                                    .and_then(|code| code.parse::<u16>().ok());
+                                match status {
+                                    Some(code) if (200..500).contains(&code) => return Ok(()),
+                                    Some(code) => {
+                                        last = format!("preview returned HTTP {code}");
+                                    }
+                                    None => last = "preview returned no HTTP status".to_string(),
+                                }
+                            }
+                            Err(error) => last = format!("read preview response: {error}"),
+                        }
+                    }
+                }
+                Err(error) => last = format!("connect preview port: {error}"),
+            }
+            if attempt < 9 {
+                std::thread::sleep(Duration::from_millis(200));
+            }
+        }
+        Err(last)
     }
 
     /// Run a sequence of `systemctl` commands inside the dev container.

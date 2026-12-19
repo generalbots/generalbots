@@ -309,4 +309,10 @@ window.GBWizardLocales["ja"] = {
   "agent.state-paused": "the installation was paused",
   "agent.state-stalled": "the installation stopped making progress",
   "install.comp.unknown": "Component",
+  "finish.desktop-group": "アプリグループ",
+  "finish.desktop-group-default": "General Bots",
+  "finish.desktop-shortcut": "デスクトップのショートカット",
+  "finish.desktop-status": "ショートカットの登録",
+  "finish.desktop-registered": "登録済み",
+  "finish.desktop-pending": "未登録",
 };

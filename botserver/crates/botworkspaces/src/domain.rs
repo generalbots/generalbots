@@ -399,6 +399,12 @@ pub enum WorkspacesError {
     DbError(String),
 }
 
+impl From<diesel::result::Error> for WorkspacesError {
+    fn from(error: diesel::result::Error) -> Self {
+        Self::DbError(error.to_string())
+    }
+}
+
 impl std::fmt::Display for WorkspacesError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {

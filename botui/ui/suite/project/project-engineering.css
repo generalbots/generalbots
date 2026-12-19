@@ -1,0 +1,522 @@
+/* #4278 / #4281 — engineering views: split task sheet, tracking Gantt,
+   variance and earned-value reports. Every value uses identity tokens. */
+
+.project-app {
+    --project-sheet-row-height: 36px;
+}
+
+.gantt-table {
+    width: min(920px, 58%);
+    min-width: 360px;
+    overflow: auto;
+}
+
+.gantt-table-header,
+.gantt-table-row {
+    grid-template-columns: 42px 56px 74px 60px minmax(170px, 1fr) 58px 86px 86px 100px 108px 78px;
+    gap: 0;
+    min-width: 918px;
+}
+
+.gantt-table-header {
+    height: 36px;
+    min-height: 36px;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+.gantt-table-row {
+    height: 36px;
+    min-height: 36px;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+.gantt-timeline-header {
+    height: 36px;
+    min-height: 36px;
+    box-sizing: border-box;
+}
+
+.gantt-table-header > div,
+.gantt-table-row > div {
+    min-width: 0;
+    min-height: 0;
+    height: 100%;
+    box-sizing: border-box;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.gantt-table-header > div {
+    display: flex;
+    align-items: center;
+    padding: 0 0.25rem;
+}
+
+.gantt-table .col-id,
+.gantt-table .col-indicators,
+.gantt-table .col-mode,
+.gantt-table .col-wbs,
+.gantt-table .col-name {
+    position: sticky;
+    z-index: 2;
+    background: var(--id-surface-solid);
+}
+
+.gantt-table-header .col-id,
+.gantt-table-header .col-indicators,
+.gantt-table-header .col-mode,
+.gantt-table-header .col-wbs,
+.gantt-table-header .col-name {
+    z-index: 12;
+}
+
+.gantt-table .col-id { left: 0; }
+.gantt-table .col-indicators { left: 42px; }
+.gantt-table .col-mode { left: 98px; }
+.gantt-table .col-wbs { left: 172px; }
+.gantt-table .col-name {
+    left: 232px;
+    box-shadow: 1px 0 0 var(--border-color);
+}
+
+.gantt-table-row:hover .col-id,
+.gantt-table-row:hover .col-indicators,
+.gantt-table-row:hover .col-mode,
+.gantt-table-row:hover .col-wbs,
+.gantt-table-row:hover .col-name {
+    background: var(--bg-hover);
+}
+
+.gantt-table-row.selected .col-id,
+.gantt-table-row.selected .col-indicators,
+.gantt-table-row.selected .col-mode,
+.gantt-table-row.selected .col-wbs,
+.gantt-table-row.selected .col-name,
+.gantt-table-row.selected {
+    background: var(--id-selected-bg);
+    color: var(--id-selected-text);
+}
+
+.gantt-table-row.multi-selected {
+    box-shadow: inset 3px 0 0 var(--id-accent);
+}
+
+.gantt-chart-body .gantt-row {
+    height: 36px;
+    min-height: 36px;
+    box-sizing: border-box;
+}
+
+.project-sheet-cell {
+    position: relative;
+    min-height: 0;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    border: 1px solid transparent;
+    border-radius: var(--id-radius-sm);
+    padding: 0 0.25rem;
+    outline: none;
+    box-sizing: border-box;
+}
+
+.project-sheet-cell.selected-cell {
+    border-color: var(--id-accent);
+    background: var(--id-paper);
+    box-shadow: var(--id-focus);
+    z-index: 3;
+}
+
+.project-sheet-cell.editable:focus-visible {
+    box-shadow: var(--id-focus);
+}
+
+.project-sheet-cell.cell-error {
+    border-color: var(--id-danger);
+    background: var(--id-danger-soft);
+}
+
+.project-cell-error {
+    position: absolute;
+    left: 0;
+    top: 100%;
+    z-index: 20;
+    max-width: 260px;
+    padding: 0.2rem 0.35rem;
+    border-radius: var(--id-radius-sm);
+    border: 1px solid var(--id-danger-line);
+    background: var(--id-danger-soft);
+    color: var(--id-ink);
+    font-size: var(--text-2xs);
+    white-space: normal;
+}
+
+.project-sheet-input {
+    width: 100%;
+    min-width: 0;
+    border: 1px solid var(--id-accent);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-paper);
+    color: var(--text-primary);
+    font: inherit;
+    padding: 0.15rem 0.25rem;
+}
+
+.project-sheet-outline {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.project-sheet-toggle {
+    border: none;
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+    padding: 0 0.2rem;
+    border-radius: var(--id-radius-sm);
+}
+
+.project-sheet-toggle:focus-visible {
+    box-shadow: var(--id-focus);
+}
+
+.project-sheet-progress {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    min-width: 0;
+}
+
+.project-sheet-progress .progress-bar {
+    width: 34px;
+    flex: 0 0 34px;
+}
+
+.project-indicator {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    margin-inline-end: 2px;
+    border-radius: var(--id-radius-pill);
+    border: 1px solid var(--border-color);
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--text-secondary);
+}
+
+.project-indicator.critical { color: var(--error-color); border-color: var(--error-color); }
+.project-indicator.milestone { color: var(--warning-color); border-color: var(--warning-color); }
+.project-indicator.baseline { color: var(--id-accent); border-color: var(--id-accent); }
+.project-indicator.actual { color: var(--success-color); border-color: var(--success-color); }
+.project-indicator.error { color: var(--id-danger); border-color: var(--id-danger); }
+
+/* Command bars and tracking controls */
+
+.project-command-bar,
+.project-tracking-toolbar {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.project-command-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+}
+
+.project-preset-label,
+.project-tracking-field {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: var(--id-text-xs);
+    color: var(--text-secondary);
+}
+
+.project-preset-select,
+.project-tracking-field .form-input {
+    padding: 0.25rem 0.45rem;
+    font-size: var(--id-text-xs);
+}
+
+.project-tracking-toolbar {
+    display: flex;
+    align-items: center;
+    padding: 0.45rem 1rem;
+    background: var(--id-paper);
+    border-bottom: 1px solid var(--border-color);
+}
+
+.project-tracking-status {
+    flex: 1 1 220px;
+    min-height: 1.2em;
+    font-size: var(--id-text-xs);
+    color: var(--text-secondary);
+    overflow-wrap: anywhere;
+}
+
+.project-tracking-status[data-tone="error"] { color: var(--id-danger); }
+.project-tracking-status[data-tone="success"] { color: var(--id-success); }
+
+/* Gantt baseline, progress line and keyboard focus */
+
+.gantt-row.selected {
+    background: var(--id-selected-bg);
+}
+
+.gantt-baseline-bar {
+    position: absolute;
+    top: 68%;
+    height: 5px;
+    border-radius: var(--id-radius-pill);
+    background: var(--text-muted);
+    opacity: 0.55;
+    z-index: 1;
+    pointer-events: none;
+}
+
+.gantt-progress-line {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: var(--id-accent);
+    opacity: 0.8;
+    z-index: 4;
+    pointer-events: none;
+}
+
+.gantt-bar:focus-visible,
+.gantt-milestone:focus-visible,
+.gantt-arrow:focus-visible {
+    box-shadow: var(--id-focus);
+    outline: none;
+}
+
+/* Variance and earned-value reports */
+
+.project-report-container {
+    padding: 1rem;
+    overflow: auto;
+}
+
+.project-report {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    max-width: 1200px;
+}
+
+.project-report-head h2 {
+    margin: 0 0 0.25rem;
+    font-size: var(--id-text-lg);
+    color: var(--text-primary);
+}
+
+.project-report-meta,
+.project-report-reason {
+    margin: 0.125rem 0;
+    font-size: var(--id-text-sm);
+    color: var(--text-secondary);
+}
+
+.project-report-warning {
+    margin: 0;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--id-danger-line);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-danger-soft);
+    color: var(--id-ink);
+}
+
+.project-report-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 0.5rem;
+}
+
+.project-report-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 0.6rem 0.75rem;
+    border: 1px solid var(--border-color);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-surface-solid);
+}
+
+.project-report-card span {
+    font-size: var(--id-text-xs);
+    color: var(--text-muted);
+}
+
+.project-report-card strong {
+    font-size: var(--id-text-base);
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+}
+
+.project-report-table-wrap {
+    overflow: auto;
+    border: 1px solid var(--border-color);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-surface-solid);
+}
+
+.project-report-two-col {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 0.75rem;
+}
+
+.project-variance-table .variance-late { color: var(--error-color); }
+.project-variance-table .variance-early { color: var(--success-color); }
+
+.project-overdue-milestones ul {
+    margin: 0.25rem 0 0;
+    padding-inline-start: 1.2rem;
+    color: var(--id-danger);
+    font-size: var(--id-text-sm);
+}
+
+/* Earned value cumulative chart */
+
+.project-evc-chart {
+    margin: 0;
+    padding: 0.75rem;
+    border: 1px solid var(--border-color);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-surface-solid);
+}
+
+.project-evc-chart svg {
+    width: 100%;
+    height: 180px;
+}
+
+.project-evc-chart figcaption {
+    margin-top: 0.25rem;
+    font-size: var(--id-text-xs);
+    color: var(--text-muted);
+}
+
+.evc-axis {
+    stroke: var(--border-color);
+    stroke-width: 1;
+}
+
+.evc-planned {
+    fill: none;
+    stroke: var(--id-accent);
+    stroke-width: 2;
+}
+
+.evc-earned {
+    fill: none;
+    stroke: var(--id-success);
+    stroke-width: 2;
+}
+
+.evc-actual {
+    fill: none;
+    stroke: var(--id-danger);
+    stroke-width: 2;
+    stroke-dasharray: 4 3;
+}
+
+/* Dialogs */
+
+.project-baseline-dialog {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    max-width: 460px;
+    padding: 1.25rem;
+}
+
+.project-baseline-dialog label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    font-size: var(--id-text-sm);
+    color: var(--text-secondary);
+}
+
+.project-baseline-dialog p {
+    margin: 0;
+    font-size: var(--id-text-sm);
+    color: var(--text-secondary);
+}
+
+.project-baseline-dialog .form-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+}
+
+.project-actuals-dialog {
+    max-height: 85vh;
+    overflow-y: auto;
+}
+
+/* #4279 — earned-value measure selection, snapshot export and Goals publishing */
+
+.project-evc-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.project-evc-measures {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 0.25rem 0.75rem;
+    margin: 0;
+    padding: 0.5rem;
+    border: 1px solid var(--border-color);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-surface-solid);
+}
+
+.project-evc-measure {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-height: 2.75rem;
+    font-size: var(--id-text-sm);
+    color: var(--text-secondary);
+    cursor: pointer;
+}
+
+.project-evc-goal-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    font-size: var(--id-text-sm);
+    color: var(--text-secondary);
+}
+
+.project-evc-action-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.project-evc-action-buttons button {
+    min-height: 2.75rem;
+}
+
+.project-evc-actions .project-tracking-status:empty {
+    display: none;
+}

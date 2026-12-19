@@ -20,13 +20,20 @@ use crate::harness::cmd::{run, run_with_env};
 use crate::harness::ensure_workspace;
 use crate::projects::Project;
 use crate::vm_lifecycle::VmLifecycle;
-use botlib::security::git_auth::{git_auth_env, plain_clone_url};
+use botlib::security::git_auth::git_auth_env;
 use botlib::security::redact::{redact_alm_secret, redact_url_userinfo};
 use log::{info, warn};
 use std::path::Path;
 
 #[path = "git_mode_clone.rs"]
 mod clone_helpers;
+#[path = "git_mode_checkout.rs"]
+mod checkout_policy;
+#[path = "git_mode_import.rs"]
+mod import_helpers;
+#[path = "git_mode_deploy.rs"]
+mod deploy_helpers;
+pub use deploy_helpers::snapshot_deploy_branch;
 
 const GIT_USER_NAME: &str = "Vibe Agent";
 const GIT_USER_EMAIL: &str = "vibe@gbo.local";
@@ -47,9 +54,10 @@ pub async fn ensure_git_repo(project: &Project) -> Result<(), String> {
     if project.source_control != "git" {
         return Ok(());
     }
-    // Path-injection guard: restrict the user-controlled project name to the
-    // workspace-safe charset before it reaches any filesystem join.
-    let safe_name = crate::harness::sanitize_project_id(&project.name)?;
+    // Path-injection guard: normalize the user-controlled project name with
+    // the canonical slug before it reaches any filesystem join (dotted/
+    // uppercase names must land in the SAME directory the editor/agent read).
+    let safe_name = VmLifecycle::project_slug(&project.name);
     let cwd = ensure_workspace(&safe_name)?;
     // Containment barrier: canonicalize and verify the workspace stays inside
     // the workspaces root (defense against path injection; symlink-aware).
@@ -89,7 +97,7 @@ pub async fn ensure_git_repo(project: &Project) -> Result<(), String> {
     }
 
     let org = VmLifecycle::alm_org(project.branch_id);
-    let repo = VmLifecycle::alm_repo(&project.name);
+    let repo = VmLifecycle::project_slug(&project.name);
 
     // 1. Create (or fetch existing) repo in Forgejo.
     let client = botdeployment::ForgejoClient::new(alm_base.clone(), alm_token.clone());
@@ -218,16 +226,18 @@ pub async fn ensure_github_clone(project: &Project) -> Result<(), String> {
     if project.source_control != "github" && project.source_control != "import" {
         return Ok(());
     }
-    // Path-injection guard: the project name arrives from the REST body and
-    // becomes a filesystem path below (temp clone dir + rename target).
-    // Restrict it to the same charset `ensure_workspace` will accept so the
-    // join can never traverse outside the workspaces root.
-    let safe_name = crate::harness::sanitize_project_id(&project.name)?;
+    // Path-injection guard: use the canonical workspace slug for BOTH the
+    // workspace directory and temp clone dir, so a dotted/uppercase import
+    // lands where the editor/agent/publish look.
+    let safe_name = VmLifecycle::project_slug(&project.name);
     let cwd = ensure_workspace(&safe_name)?;
     // Containment barrier for the github-clone flow (temp dir + rename below).
     let root = crate::harness::workspace_root();
     crate::harness::ensure_contained(&cwd, &root)?;
     if cwd.join(".git").exists() {
+        if project.source_control == "import" {
+            import_helpers::finish_existing_import(project, &cwd).await?;
+        }
         info!(
             "Vibe github-mode {}: workspace already cloned",
             project.name
@@ -259,25 +269,72 @@ pub async fn ensure_github_clone(project: &Project) -> Result<(), String> {
     // abort every fresh checkout. Check the existing parent instead — the
     // sanitized name makes the joined temp dir a direct child of it.
     crate::harness::ensure_contained(parent, &root)?;
-    if tmp.exists() {
-        std::fs::remove_dir_all(&tmp).map_err(|e| format!("clean temp clone: {e}"))?;
-    }
-    let owned = vec![
-        "clone".to_string(),
-        "--quiet".to_string(),
-        clone_url.clone(),
-        tmp.to_string_lossy().to_string(),
-    ];
-    match run("git", &owned, parent, 180) {
-        Ok(out) if out.exit_code == Some(0) => {}
-        Ok(out) => {
-            return Err(redact_url_userinfo(&format!(
-                "git clone {} failed: {}",
-                clone_url,
-                out.stderr.trim()
-            )))
+    let options = checkout_policy::CheckoutOptions::from_project(project);
+    let mut resumed = false;
+    if tmp.exists() || std::fs::symlink_metadata(&tmp).is_ok() {
+        if checkout_policy::temp_has_matching_origin(&tmp, &clone_url) {
+            match checkout_policy::resume_partial_clone(&tmp, &clone_url, options) {
+                Ok(()) => {
+                    resumed = true;
+                    info!(
+                        "Vibe github-mode {}: resuming interrupted clone",
+                        project.name
+                    );
+                }
+                Err(e) if e.contains("timed out") => {
+                    return Err(redact_url_userinfo(&e));
+                }
+                Err(e) => {
+                    warn!(
+                        "Vibe github-mode {}: partial clone unusable, restarting fresh: {}",
+                        project.name,
+                        redact_url_userinfo(&e)
+                    );
+                }
+            }
         }
-        Err(e) => return Err(format!("git clone: {e}")),
+        if !resumed {
+            clone_helpers::clear_temp_clone(&tmp, parent)?;
+        }
+    }
+    if !resumed {
+        let owned = checkout_policy::clone_args(&clone_url, &tmp, options);
+        let started = std::time::Instant::now();
+        match run("git", &owned, parent, options.clone_timeout_secs) {
+            Ok(out) if out.exit_code == Some(0) => {}
+            Ok(out) => {
+                let stats = checkout_policy::dir_stats(&tmp);
+                return Err(redact_url_userinfo(&checkout_policy::clone_exit_error(
+                    &clone_url,
+                    started.elapsed().as_secs(),
+                    options.clone_timeout_secs,
+                    out.stderr.trim(),
+                    stats,
+                )));
+            }
+            Err(e) => {
+                let elapsed = started.elapsed().as_secs();
+                let stats = checkout_policy::dir_stats(&tmp);
+                let message = match e {
+                    crate::harness::cmd::GuardError::Timeout => {
+                        checkout_policy::clone_timeout_error(
+                            &clone_url,
+                            elapsed,
+                            options.clone_timeout_secs,
+                            stats,
+                        )
+                    }
+                    _ => format!(
+                        "git clone {} failed after {elapsed}s (timeout {}s, partial checkout {} bytes in {} files): {e}",
+                        redact_url_userinfo(&clone_url),
+                        options.clone_timeout_secs,
+                        stats.bytes,
+                        stats.files
+                    ),
+                };
+                return Err(redact_url_userinfo(&message));
+            }
+        }
     }
     // #3927 — an interrupted import/clone retry can find a partial, non-Git
     // workspace (the failed attempt deleted its project row but not the
@@ -286,29 +343,7 @@ pub async fn ensure_github_clone(project: &Project) -> Result<(), String> {
     // replaces whatever is there, never a mixed tree.
     clone_helpers::adopt_clone(&tmp, &cwd)?;
     // Reset origin to the canonical (token-free) URL the caller supplied.
-    match run(
-        "git",
-        &[
-            "remote".to_string(),
-            "set-url".to_string(),
-            "origin".to_string(),
-            clone_url.clone(),
-        ],
-        &cwd,
-        15,
-    ) {
-        Ok(out) if out.exit_code == Some(0) => {}
-        Ok(out) => warn!(
-            "Vibe github-mode {}: reset origin failed: {}",
-            project.name,
-            redact_url_userinfo(out.stderr.trim())
-        ),
-        Err(e) => warn!(
-            "Vibe github-mode {}: reset origin: {}",
-            project.name,
-            redact_url_userinfo(&e.to_string())
-        ),
-    }
+    checkout_policy::reset_origin_url(&cwd, &clone_url, &project.name);
     info!(
         "Vibe github-mode {}: cloned {} into workspace",
         project.name,
@@ -320,142 +355,10 @@ pub async fn ensure_github_clone(project: &Project) -> Result<(), String> {
     Ok(())
 }
 
-/// #1951 — publishes an imported checkout into the internal Git (ALM/Forgejo)
-/// and leaves that repository as `origin`, so Run/Deploy treat the project
-/// like any other git-mode one.
+/// Keeps the import helper adjacent to the clone flow while the implementation
+/// lives in its own module (AGENTS.md 450-line rule).
 async fn import_into_internal(project: &Project, cwd: &Path) -> Result<(), String> {
-    let (alm_base, alm_token, _org) = botcoresecrets::alm_config();
-    if alm_base.is_empty() || alm_token.is_empty() {
-        return Err(format!(
-            "import project '{}' needs ALM config (vault secret/gbo/alm) — got base='{alm_base}' token={}",
-            project.name,
-            if alm_token.is_empty() { "empty" } else { "set" }
-        ));
-    }
-    let org = VmLifecycle::alm_org(project.branch_id);
-    let repo = VmLifecycle::alm_repo(&project.name);
-    let client = botdeployment::ForgejoClient::new(alm_base.clone(), alm_token.clone());
-    if let Err(e) = client
-        .create_repository(
-            &org,
-            &repo,
-            &format!("Imported project {}", project.name),
-            false,
-        )
-        .await
-    {
-        return Err(format!("import create Forgejo repo {org}/{repo}: {e}"));
-    }
-    // #2861: token-free origin + ephemeral auth env on the pushes below.
-    let internal_url = plain_clone_url(&alm_base, &org, &repo);
-    let auth_env = git_auth_env(&alm_token);
-    // The external remote is replaced on purpose: after the import the
-    // internal repository is the source of truth.
-    if let Err(e) = run(
-        "git",
-        &[
-            "remote".to_string(),
-            "remove".to_string(),
-            "origin".to_string(),
-        ],
-        cwd,
-        15,
-    ) {
-        log::warn!("Vibe git_mode: remove stale origin remote failed: {e}");
-    }
-    git(
-        cwd,
-        &["remote", "add", "origin", &internal_url],
-        "remote add origin (import)",
-    )?;
-    let push = run_with_env(
-        "git",
-        &[
-            "push".to_string(),
-            "--all".to_string(),
-            "--force".to_string(),
-            "origin".to_string(),
-        ],
-        cwd,
-        600,
-        &auth_env,
-    )
-    .map_err(|e| redact_alm_secret(&format!("import push --all: {e}"), &alm_token))?;
-    if push.exit_code != Some(0) {
-        return Err(redact_alm_secret(
-            &format!("import push --all {org}/{repo}: {}", push.stderr.trim()),
-            &alm_token,
-        ));
-    }
-    if let Ok(tags) = run_with_env(
-        "git",
-        &[
-            "push".to_string(),
-            "--tags".to_string(),
-            "--force".to_string(),
-            "origin".to_string(),
-        ],
-        cwd,
-        120,
-        &auth_env,
-    ) {
-        if tags.exit_code != Some(0) {
-            warn!(
-                "Vibe import {}: push --tags failed: {}",
-                project.name,
-                redact_alm_secret(tags.stderr.trim(), &alm_token)
-            );
-        }
-    }
-    info!(
-        "Vibe import {}: pushed to internal {org}/{repo}",
-        project.name
-    );
-    Ok(())
-}
-
-/// Create a per-deploy snapshot branch `release/deploy-<ts>` pointing at the
-/// current HEAD (the deployed version being replaced), without checking it
-/// out — the working tree and running app stay put. Returns the branch name
-/// or `None` when there is nothing committed yet.
-pub fn snapshot_deploy_branch(project: &Project) -> Result<Option<String>, String> {
-    if project.source_control != "git" {
-        return Ok(None);
-    }
-    // Path-injection guard (same as ensure_git_repo/ensure_github_clone).
-    let cwd = ensure_workspace(&crate::harness::sanitize_project_id(&project.name)?)?;
-    if !cwd.join(".git").exists() {
-        return Ok(None);
-    }
-    let head = match run(
-        "git",
-        &["rev-parse".to_string(), "HEAD".to_string()],
-        &cwd,
-        15,
-    ) {
-        Ok(out) if out.exit_code == Some(0) => out.stdout.trim().to_string(),
-        _ => String::new(),
-    };
-    if head.is_empty() {
-        return Ok(None);
-    }
-    let ts = chrono::Utc::now().format("%Y%m%d-%H%M%S").to_string();
-    let branch = format!("release/deploy-{ts}");
-    let created = run(
-        "git",
-        &["branch".to_string(), branch.clone(), head.clone()],
-        &cwd,
-        15,
-    )
-    .map(|out| out.exit_code == Some(0))
-    .unwrap_or(false);
-    if created {
-        info!("Vibe git-mode {}: snapshot branch {branch}", project.name);
-        Ok(Some(branch))
-    } else {
-        // Branch with that exact timestamp already exists; it is fine.
-        Ok(None)
-    }
+    import_helpers::import_into_internal(project, cwd).await
 }
 
 #[cfg(test)]

@@ -68,7 +68,7 @@ The order is fixed — **render, parse, write**:
    LiveKit config are rendered for the declared set;
 2. each render goes through its structural guard
    (`validate_caddyfile_ha`, `validate_zone`, `validate_meet_ha` — the same checks
-   `scripts/check_edge_configs.py` runs over the committed fixtures);
+   `check-edge-configs` runs over the committed fixtures);
 3. only a render that passed is written, by the writer that backs the previous
    file up (`<name>.prev-<epoch>`) and renames the new one into place.
 
@@ -103,7 +103,7 @@ one place:
 
 - the template `botserver/crates/botcorepkg/testdata/edge/chat-vhost.caddy`
   (matcher `@gb_chat_botserver`);
-- the gate `scripts/check_edge_configs.py`, which fails when that matcher stops
+- the gate `check-edge-configs`, which fails when that matcher stops
   naming `/ready` or `/health` (and when the catch-all `handle` for the UI is
   gone, or both sides point at the same upstream).
 
@@ -215,8 +215,8 @@ curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' \
   "https://chat.<platform-domain>/signup"                                          # 308 -> login
 
 # The whole edge config, offline, before the next deploy.
-python3 scripts/check_edge_configs.py --check
-python3 scripts/check_edge_configs.py --self-test
+cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-edge-configs -- --check
+cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-edge-configs -- --self-test
 ```
 
 The gate above validates the committed fixtures `testdata/edge/Caddyfile.ha`,

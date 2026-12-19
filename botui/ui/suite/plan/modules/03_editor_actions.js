@@ -1,6 +1,7 @@
 
 (function (app) {
   "use strict";
+  if (app._modules && app._modules.editor) return;
   const {
     APP, STATUSES, PRIORITIES, isServerPlanId, authHeaders,
     $, $$, uid, today, addDays, clamp, Store, View, renderKanban, renderGantt, renderList,
@@ -41,7 +42,11 @@
           '<button class="plan-btn plan-btn-primary" id="plan-save" data-i18n="action-save">' + (window.gbT ? window.gbT("action-save", "Save") : "Save") + '</button>' +
         '</div>' +
       '</div>';
-    function close() { modal.innerHTML = ""; }
+    if (modal.dataset) modal.dataset.taskId = task.id;
+    function close() {
+      modal.innerHTML = "";
+      if (modal.removeAttribute) modal.removeAttribute("data-task-id");
+    }
     $("#plan-modal-close").onclick = close;
     $("#plan-modal-backdrop").onclick = close;
     $("#plan-cancel").onclick = close;
@@ -56,13 +61,19 @@
       return isNaN(date.getTime()) ? null : date.getTime();
     }
     $("#plan-save").onclick = function () {
+      const parseDateInput = function (value, current) {
+        if (!value) return current;
+        if (current != null && toDateInput(current) === value) return current;
+        const parsed = inputToTime(value);
+        return parsed == null ? current : parsed;
+      };
       const patch = {
         title: $("#f-title").value.trim() || task.title,
         status: $("#f-status").value,
         priority: $("#f-priority").value,
         assignee: $("#f-assignee").value.trim(),
-        start: $("#f-start").value ? inputToTime($("#f-start").value) : task.start,
-        end: $("#f-end").value ? inputToTime($("#f-end").value) : task.end,
+        start: parseDateInput($("#f-start").value, task.start),
+        end: parseDateInput($("#f-end").value, task.end),
         progress: clamp(parseInt($("#f-progress").value, 10) || 0, 0, 100),
         tags: $("#f-tags").value.split(",").map(function (s) { return s.trim(); }).filter(Boolean)
       };
@@ -101,7 +112,8 @@
   }
 
   function initCollab() {
-    if (!window.GBCollab) return;
+    if (!window.GBCollab || app._collabInitialized) return;
+    app._collabInitialized = true;
     window.GBCollab.connect({
       app: APP,
       docId: String(Store.data.id),
@@ -115,61 +127,44 @@
         } catch (_) { window.gbLogError ? gbLogError(_, "onEdit") : console.error("onEdit", _); }
       }
     });
+    app._cleanup.push(function () {
+      if (typeof window.GBCollab.disconnect === "function") window.GBCollab.disconnect();
+      app._collabInitialized = false;
+    });
   }
 
   function initAuth() {
     if (window.GBAuthGuard) GBAuthGuard.injectLoginButton($("#gb-auth-button"));
   }
 
-  let planCreation = null;
-  async function createServerPlan() {
-    try {
-      const res = await fetch("/api/plan", {
-        method: "POST",
-        headers: authHeaders(),
-        body: JSON.stringify({ title: Store.data.title || "Meu Plano" })
-      });
-      if (!res.ok) return null;
-      const data = await res.json();
-      if (!data || !data.ok || !data.plan || !data.plan.id) return null;
-      Store.data.id = data.plan.id;
-      Store.notify();
-      return data.plan.id;
-    } catch (e) {
-      console.error("plan create failed", e);
-      return null;
-    }
-  }
+  const PLAN_SYNC_TIMEOUT_MS = 15000;
 
-  function ensureServerPlan() {
-    if (isServerPlanId(Store.data.id)) return Promise.resolve(Store.data.id);
-    if (!planCreation) {
-      planCreation = createServerPlan().then(function (id) {
-        planCreation = null;
-        return id;
-      });
-    }
-    return planCreation;
+  function markAllSaved() {
+    const statusEl = $("#saveStatus");
+    if (!statusEl) return;
+    statusEl.setAttribute("data-i18n", "plan-status-all-saved");
+    statusEl.textContent = window.gbT ? window.gbT("plan-status-all-saved", "All saved") : "All saved";
+    statusEl.removeAttribute("data-state");
   }
 
   function markSyncFailed(status) {
-    const el = document.getElementById("saveStatus");
-    if (!el) return;
+    const statusEl = $("#saveStatus");
+    if (!statusEl) return;
     const message = window.gbT
-      ? window.gbT("plan-status-sync-failed", "Sync failed — kept on this device only")
-      : "Sync failed — kept on this device only";
-    el.removeAttribute("data-i18n");
-    el.textContent = status ? message + " (" + status + ")" : message;
-    el.setAttribute("data-state", "error");
+      ? window.gbT("plan-status-sync-failed", "Not saved — changes are kept here. Check your connection and try again.")
+      : "Not saved — changes are kept here. Check your connection and try again.";
+    statusEl.removeAttribute("data-i18n");
+    statusEl.textContent = status ? message + " (" + status + ")" : message;
+    statusEl.setAttribute("data-state", "error");
+    if (!status) {
+      Store.serverState = "unavailable";
+      if (typeof app.renderServerState === "function") app.renderServerState();
+    }
   }
 
-  function syncTaskToBackend(task, mode, options) {
-    if (!isServerPlanId(Store.data.id)) {
-      ensureServerPlan().then(function (id) { if (id) syncTaskToBackend(task, mode, options); });
-      return;
-    }
-    const payload = {
-      plan_id: Store.data.id,
+  function taskPayload(planId, task) {
+    return {
+      plan_id: planId,
       task_id: task.id,
       title: task.title,
       status: task.status,
@@ -177,29 +172,142 @@
       assignee: task.assignee || null,
       start: task.start || null,
       end: task.end || null,
+      progress: clamp(parseInt(task.progress, 10) || 0, 0, 100),
       tags: task.tags || []
     };
-    fetch(mode === "create" ? "/api/plan/task" : "/api/plan/task/update", {
-      method: "POST",
-      headers: authHeaders(),
-      body: JSON.stringify(payload)
-    }).then(function (resp) {
-      if (!resp.ok) {
-        markSyncFailed(resp.status);
-        if (options && typeof options.onError === "function") options.onError(resp.status);
-        return;
+  }
+
+  function postPlanTask(url, payload, headers) {
+    const init = { method: "POST", headers: headers || authHeaders(), body: JSON.stringify(payload) };
+    let timer = null;
+    let controller = null;
+    const stop = function () {
+      if (timer !== null && typeof clearTimeout === "function") clearTimeout(timer);
+      timer = null;
+    };
+    if (typeof AbortController !== "undefined" && typeof setTimeout === "function") {
+      controller = new AbortController();
+      init.signal = controller.signal;
+      timer = setTimeout(function () { controller.abort(); }, PLAN_SYNC_TIMEOUT_MS);
+    }
+    return fetch(url, init).then(function (response) {
+      stop();
+      if (!response) return Promise.reject(Object.assign(new Error("rejected"), { status: 0 }));
+      if (!response.ok) return Promise.reject(Object.assign(new Error("rejected"), { status: response.status }));
+      if (typeof response.json !== "function") {
+        return Promise.reject(Object.assign(new Error("malformed-response"), { status: response.status }));
       }
-      const el = document.getElementById("saveStatus");
-      if (el) {
-        el.setAttribute("data-i18n", "plan-status-all-saved");
-        el.textContent = window.gbT ? window.gbT("plan-status-all-saved", "All saved") : "All saved";
-        el.removeAttribute("data-state");
+      let parsed;
+      try {
+        parsed = response.json();
+      } catch (error) {
+        return Promise.reject(Object.assign(new Error("malformed-response"), { status: response.status, cause: error }));
       }
-      if (options && typeof options.onSuccess === "function") options.onSuccess();
-    }).catch(function (e) {
-      console.error("plan task sync failed", e);
-      markSyncFailed(0);
-      if (options && typeof options.onError === "function") options.onError(0);
+      return Promise.resolve(parsed).then(function (data) {
+        return { response: response, data: data };
+      }, function (error) {
+        return Promise.reject(Object.assign(new Error("malformed-response"), { status: response.status, cause: error }));
+      });
+    }).catch(function (error) {
+      stop();
+      if (error && typeof error.status === "number") return Promise.reject(error);
+      return Promise.reject(Object.assign(new Error("network"), { status: 0, cause: error }));
+    });
+  }
+
+  function serverTaskFromResponse(data, mode, task) {
+    if (!data || typeof data !== "object" || data.ok !== true) return null;
+    const serverTask = data.task;
+    if (!serverTask || typeof serverTask !== "object" || Array.isArray(serverTask)) return null;
+    if (typeof serverTask.id !== "string" || !serverTask.id.trim()) return null;
+    if (mode !== "create" && task && serverTask.id !== task.id) return null;
+    return serverTask;
+  }
+
+  function rewriteDependency(entry, oldId, newId) {
+    if (typeof entry === "string") return entry === oldId ? newId : entry;
+    if (!entry || typeof entry !== "object") return entry;
+    const copy = Object.assign({}, entry);
+    let changed = false;
+    ["id", "task_id", "predecessor_id", "depends_on"].forEach(function (key) {
+      if (copy[key] === oldId) {
+        copy[key] = newId;
+        changed = true;
+      }
+    });
+    return changed ? copy : entry;
+  }
+
+  function reconcileTaskIdentity(oldId, serverTask) {
+    if (!serverTask || typeof serverTask !== "object") return null;
+    const serverId = typeof serverTask.id === "string" ? serverTask.id : "";
+    if (!serverId.trim() || !Store.data || !Array.isArray(Store.data.tasks)) return null;
+    const tasks = Store.data.tasks;
+    let index = oldId ? tasks.findIndex(function (task) { return task.id === oldId; }) : -1;
+    if (index < 0) index = tasks.findIndex(function (task) { return task.id === serverId; });
+    const previous = index >= 0 ? tasks[index] : {};
+    const next = Object.assign({}, previous, serverTask);
+    next.id = serverId;
+    if (Array.isArray(serverTask.depends)) next.depends = serverTask.depends.slice();
+    else if (Array.isArray(serverTask.depends_on) && serverTask.depends_on.length) next.depends = serverTask.depends_on.slice();
+    else if (!Array.isArray(next.depends)) next.depends = [];
+    if (index >= 0) tasks[index] = next;
+    else tasks.push(next);
+    const renamed = Boolean(oldId && oldId !== serverId);
+    if (renamed) {
+      tasks.forEach(function (task) {
+        if (Array.isArray(task.depends)) {
+          task.depends = task.depends.map(function (entry) { return rewriteDependency(entry, oldId, serverId); });
+        }
+      });
+    }
+    Store.notify();
+    if (renamed && typeof app.renameTaskIdentity === "function") app.renameTaskIdentity(oldId, serverId);
+    if (renamed && window.GBCollab && window.GBCollab.isConnected && window.GBCollab.isConnected()) {
+      window.GBCollab.send("plan_update", { content: JSON.stringify(Object.assign({ type: "task" }, next)) });
+    }
+    return next;
+  }
+
+  function syncTaskToBackend(task, mode, options) {
+    const opts = options || {};
+    if (!isServerPlanId(Store.data.id)) {
+      const creation = typeof app.ensureServerPlan === "function"
+        ? app.ensureServerPlan()
+        : Promise.resolve(null);
+      return creation.then(function (id) {
+        if (!id) {
+          markSyncFailed(0);
+          if (typeof opts.onError === "function") opts.onError(0);
+          return null;
+        }
+        return syncTaskToBackend(task, mode, options);
+      }).catch(function (error) {
+        console.error("plan task sync failed", error);
+        markSyncFailed(0);
+        if (typeof opts.onError === "function") opts.onError(0, error);
+        return null;
+      });
+    }
+    const url = mode === "create" ? "/api/plan/task" : "/api/plan/task/update";
+    return postPlanTask(url, taskPayload(Store.data.id, task), authHeaders()).then(function (result) {
+      const serverTask = serverTaskFromResponse(result.data, mode, task);
+      if (!serverTask) {
+        throw Object.assign(new Error("application-refused"), { status: result.response.status });
+      }
+      const reconciled = reconcileTaskIdentity(task.id, serverTask);
+      if (!reconciled) {
+        throw Object.assign(new Error("malformed-response"), { status: result.response.status });
+      }
+      markAllSaved();
+      if (typeof opts.onSuccess === "function") opts.onSuccess(reconciled);
+      return reconciled;
+    }).catch(function (error) {
+      const status = error && typeof error.status === "number" ? error.status : 0;
+      console.error("plan task sync failed", error);
+      markSyncFailed(status);
+      if (typeof opts.onError === "function") opts.onError(status, error);
+      return null;
     });
   }
 
@@ -261,25 +369,29 @@
   }
 
   function wireToolbar() {
-    const newBtn = $("#newTaskBtn");
-    if (newBtn) newBtn.addEventListener("click", function () { promptNewTask("todo"); });
-
     const aiBtn = $("#aiAssistBtn");
-    if (aiBtn) aiBtn.addEventListener("click", function () { onAiAssist(); });
+    if (aiBtn && aiBtn.getAttribute("data-plan-wired") !== "1") {
+      aiBtn.setAttribute("data-plan-wired", "1");
+      aiBtn.addEventListener("click", function () { onAiAssist(); });
+    }
 
     const expBtn = $("#exportBtn");
-    if (expBtn) expBtn.addEventListener("click", function () { onExport(); });
+    if (expBtn && expBtn.getAttribute("data-plan-wired") !== "1") {
+      expBtn.setAttribute("data-plan-wired", "1");
+      expBtn.addEventListener("click", function () { onExport(); });
+    }
 
     const impBtn = $("#importBtn");
-    if (impBtn) {
-      let fileInput = document.getElementById("plan-import-input");
+    if (impBtn && impBtn.getAttribute("data-plan-wired") !== "1") {
+      impBtn.setAttribute("data-plan-wired", "1");
+      let fileInput = $("#plan-import-input");
       if (!fileInput) {
         fileInput = document.createElement("input");
         fileInput.type = "file";
         fileInput.id = "plan-import-input";
         fileInput.accept = "application/json";
         fileInput.style.display = "none";
-        document.body.appendChild(fileInput);
+        (app.root || document.body).appendChild(fileInput);
         fileInput.addEventListener("change", function (ev) { app.onImportFile(ev); });
       }
       impBtn.addEventListener("click", function () { fileInput.click(); });
@@ -287,7 +399,7 @@
   }
 
   function bindPlanCommentsBadge() {
-    const btn = document.getElementById("commentsBtn");
+    const btn = $("#commentsBtn");
     if (btn && window.GBCollabComments) {
       window.GBCollabComments.bindBadge(btn, {
         resourceType: "plan",
@@ -297,6 +409,7 @@
     }
   }
 
+  app._modules.editor = true;
   Object.assign(app, {
     openTaskEditor,
     promptNewTask,
@@ -304,8 +417,13 @@
     initViewTabs,
     initCollab,
     initAuth,
-    ensureServerPlan,
     syncTaskToBackend,
+    taskPayload,
+    postPlanTask,
+    serverTaskFromResponse,
+    reconcileTaskIdentity,
+    markAllSaved,
+    markSyncFailed,
     onAiAssist,
     onExport,
     wireToolbar,

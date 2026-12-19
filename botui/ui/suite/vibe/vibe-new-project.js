@@ -4,7 +4,7 @@
     var KINDS = [
         { id: "bot", name: "Bot", sub: "Conversational bot (BASIC)", project_type: "bot" },
         { id: "website", name: "Website", sub: "Static site, Caddy-served", project_type: "website" },
-        { id: "apps", name: "Apps", sub: "Runtime app (node/python) + runner", project_type: "apps" }
+        { id: "apps", name: "Apps", sub: "Node, Python or Rust app in a development VM", subKey: "vibe-new-app-runtime", project_type: "apps" }
     ];
     var TIERS = ["small", "medium", "large"];
     var SOURCE_CONTROLS = [
@@ -14,11 +14,12 @@
     ];
     var FRAMEWORKS = {
         website: ["htmx"],
-        apps: ["node", "python"]
+        apps: ["node", "python", "rust"]
     };
 
     var state = {
-        kind: 0, tier: 0, source: 0, name: "", desc: "", cloneUrl: "", creating: false,
+        kind: 0, tier: 0, source: 0, name: "", desc: "", cloneUrl: "", publishRoot: "", shallowClone: false,
+        packageDir: "", startCommand: "", creating: false,
         framework: "", frameworks: {}, frameworkNotice: ""
     };
 
@@ -31,9 +32,16 @@
     }
 
     function npText(key, fallback, params) {
-        if (typeof window.gbT !== "function") return fallback;
-        var value = window.gbT(key, fallback, params || {});
-        return value == null ? fallback : String(value);
+        var value = typeof window.gbT === "function"
+            ? window.gbT(key, fallback, params || {})
+            : fallback;
+        if (value == null) value = fallback;
+        var text = String(value);
+        Object.keys(params || {}).forEach(function (name) {
+            var pattern = new RegExp("\\{\\s*\\$?\\s*" + name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*\\}", "g");
+            text = text.replace(pattern, String(params[name] == null ? "" : params[name]));
+        });
+        return text;
     }
 
     function frameworkList() {
@@ -69,11 +77,12 @@
 
     function kindHtml() {
         return KINDS.map(function (k, i) {
+            var description = k.subKey ? npText(k.subKey, k.sub) : k.sub;
             return '<button type="button" class="vibe-np-kind"' +
                 (i === state.kind ? ' data-active="1"' : "") +
                 ' data-kind="' + i + '">' +
                 '<span class="vibe-np-kind-name">' + esc(k.name) + "</span>" +
-                '<span class="vibe-np-kind-sub">' + esc(k.sub) + "</span></button>";
+                '<span class="vibe-np-kind-sub">' + esc(description) + "</span></button>";
         }).join("");
     }
 
@@ -106,7 +115,11 @@
             : "GitHub repository URL";
         return '<label class="vibe-np-label" for="vnpCloneUrl">' + esc(label) + '</label>' +
             '<input type="url" id="vnpCloneUrl" class="vibe-np-input" placeholder="https://github.com/owner/repo.git"' +
-            ' value="' + esc(state.cloneUrl || "") + '">';
+            ' value="' + esc(state.cloneUrl || "") + '">' +
+            '<label class="vibe-np-hint" for="vnpShallow" style="display:flex;align-items:center;gap:6px;cursor:pointer;">' +
+            '<input type="checkbox" id="vnpShallow"' + (state.shallowClone ? " checked" : "") + '> ' +
+            esc(npText("vibe-np-shallow-label", "Shallow clone (depth 1 — faster for large repositories)")) +
+            "</label>";
     }
 
     function focusRestore(selector, scrollY) {
@@ -149,11 +162,20 @@
             '<label class="vibe-np-label">Source control</label>' +
             '<div class="vibe-np-opts">' + sourceHtml() + "</div>" +
             cloneUrlHtml() +
+            '<label class="vibe-np-label" for="vnpPublishRoot">' + esc(npText("vibe-publish-root-label", "Publish directory")) + "</label>" +
+            '<input type="text" id="vnpPublishRoot" class="vibe-np-input" placeholder="' + esc(npText("vibe-publish-root-placeholder", "e.g. site")) + '" value="' + esc(state.publishRoot || "") + '">' +
+            '<div class="vibe-np-hint">' + esc(npText("vibe-publish-root-hint", "Folder that contains index.html (or app.py). Leave empty to publish from the repository root.")) + "</div>" +
             '<label class="vibe-np-label">Env tier</label>' +
             '<div class="vibe-np-opts">' + optionHtml(TIERS, "tier") + "</div>" +
             (FRAMEWORKS[kind.id] ?
                 '<label class="vibe-np-label" for="vnpFramework">Framework</label>' +
                 '<select id="vnpFramework" class="vibe-np-input">' + frameworkOptions + "</select>"
+                : "") +
+            (kind.id === "apps" ?
+                '<label class="vibe-np-label" for="vnpPackageDir">' + esc(npText("vibe-np-dir-label", "Crate/package directory (optional)")) + "</label>" +
+                '<input type="text" id="vnpPackageDir" class="vibe-np-input" placeholder="' + esc(npText("vibe-np-dir-placeholder", "e.g. apps/rust-starter")) + '" value="' + esc(state.packageDir || "") + '">' +
+                '<label class="vibe-np-label" for="vnpStartCommand">' + esc(npText("vibe-np-start-label", "Start command override (optional)")) + "</label>" +
+                '<input type="text" id="vnpStartCommand" class="vibe-np-input" placeholder="' + esc(npText("vibe-np-start-placeholder", "e.g. cargo run --release")) + '" value="' + esc(state.startCommand || "") + '">'
                 : "") +
             noticeText +
             '<div class="vibe-np-hint" id="vnpRuntimeSummary">' + esc(runtimeSummary) + "</div>" +
@@ -215,6 +237,30 @@
         if (cloneUrlInput) {
             cloneUrlInput.addEventListener("input", function () {
                 state.cloneUrl = this.value;
+            });
+        }
+        var shallowInput = document.getElementById("vnpShallow");
+        if (shallowInput) {
+            shallowInput.addEventListener("change", function () {
+                state.shallowClone = !!this.checked;
+            });
+        }
+        var publishRootInput = document.getElementById("vnpPublishRoot");
+        if (publishRootInput) {
+            publishRootInput.addEventListener("input", function () {
+                state.publishRoot = this.value;
+            });
+        }
+        var packageDirInput = document.getElementById("vnpPackageDir");
+        if (packageDirInput) {
+            packageDirInput.addEventListener("input", function () {
+                state.packageDir = this.value;
+            });
+        }
+        var startCommandInput = document.getElementById("vnpStartCommand");
+        if (startCommandInput) {
+            startCommandInput.addEventListener("input", function () {
+                state.startCommand = this.value;
             });
         }
         var nameInput = document.getElementById("vnpName");
@@ -293,6 +339,21 @@
                 return;
             }
         }
+        var publishRootEl = document.getElementById("vnpPublishRoot");
+        var publishRoot = publishRootEl
+            ? publishRootEl.value.trim()
+            : String(state.publishRoot || "").trim();
+        state.publishRoot = publishRoot;
+        var packageDirEl = document.getElementById("vnpPackageDir");
+        var packageDir = packageDirEl
+            ? packageDirEl.value.trim()
+            : String(state.packageDir || "").trim();
+        state.packageDir = packageDir;
+        var startCommandEl = document.getElementById("vnpStartCommand");
+        var startCommand = startCommandEl
+            ? startCommandEl.value.trim()
+            : String(state.startCommand || "").trim();
+        state.startCommand = startCommand;
         state.creating = true;
         var createBtn = document.getElementById("vnpCreateBtn");
         if (createBtn) {
@@ -306,14 +367,17 @@
             framework: frameworkListNow.length ? state.framework : null,
             source_control: source.id === "internal" ? "git" : source.id,
             clone_url: cloneUrl || null,
+            shallow_clone: (source.id === "github" || source.id === "import") ? !!state.shallowClone : null,
             description: (state.desc || "").trim() || null,
             payload: {
                 env_tier: tier,
+                publish_root: publishRoot || null,
+                package_dir: kind.id === "apps" ? (packageDir || null) : null,
+                start_command: kind.id === "apps" ? (startCommand || null) : null,
                 creator: "vibe-new"
             }
         };
-        var intent = (state.desc || "").trim()
-            || "Scaffold, implement and verify the " + kind.name + " project '" + name + "'";
+        var intent = payload.description;
         npStatus("CREATING " + name.toUpperCase() + "…", "running");
         try {
             var resp = await vibeAuthFetch("/api/vibe/projects", {
@@ -329,8 +393,14 @@
                     createBtn.removeAttribute("aria-busy");
                 }
                 var failure = npText("vibe-np-create-failed-kept", "Não foi possível criar o projeto. Sua descrição foi mantida.");
+                if (data.code === "checkout_failed") {
+                    failure = npText("vibe-np-checkout-failed-kept",
+                        "The project was kept, but its source checkout failed: { $reason }",
+                        { reason: data.error || ("HTTP " + resp.status) });
+                    if (typeof loadVibeProjects === "function") loadVibeProjects();
+                }
                 if (err) {
-                    err.textContent = failure + " " + (data.error || "HTTP " + resp.status);
+                    err.textContent = failure + (data.code === "checkout_failed" ? "" : " " + (data.error || "HTTP " + resp.status));
                     err.focus();
                 }
                 npStatus("CREATE FAILED — " + (data.error || "HTTP " + resp.status), "error");
@@ -339,34 +409,72 @@
                 }
                 return;
             }
-            var project = data.project;
+            var canonical = Object.assign({}, data.project || {});
+            var canonicalId = canonical.id || canonical.project_id;
+            if (!canonicalId) throw new Error("The project response is missing its ID");
+            var canonicalName = canonical.name || name;
+            canonical.id = canonicalId;
+            canonical.project_id = canonicalId;
+            canonical.name = canonicalName;
+            canonical.project_type = canonical.project_type || kind.project_type;
+            canonical.framework = canonical.framework || (frameworkListNow.length ? state.framework : null);
+            canonical.environment = canonical.environment || env;
+            var previousProjectId = (typeof currentProjectId !== "undefined" && currentProjectId) ||
+                window.currentProjectId || "";
             state.creating = false;
             state.name = "";
             state.desc = "";
             state.cloneUrl = "";
+            state.shallowClone = false;
+            state.publishRoot = "";
+            state.packageDir = "";
+            state.startCommand = "";
             state.frameworkNotice = "";
             close();
-            npStatus("PROJECT " + name.toUpperCase() + " CREATED", "running");
-            if (typeof currentProject !== "undefined") currentProject = name;
-            if (typeof currentProjectId !== "undefined") currentProjectId = project.id;
-            document.dispatchEvent(new CustomEvent("gb:vibe-project", {
-                detail: { project: name, id: project.id }
-            }));
+            npStatus("PROJECT " + canonicalName.toUpperCase() + " CREATED", "running");
+            window.vibeEnvironment = canonical.environment;
+            window.currentEnvironment = canonical.environment;
+            window.currentProjectFramework = canonical.framework || "";
+            if (window.VibeShell && window.VibeShell.toolbar &&
+                typeof window.VibeShell.toolbar.reconcileCreatedProject === "function") {
+                window.VibeShell.toolbar.reconcileCreatedProject(canonical);
+            }
+            if (typeof applyProjectSelection === "function") {
+                applyProjectSelection(canonical, true, { source: "create" });
+            } else {
+                if (typeof currentProject !== "undefined") currentProject = canonicalName;
+                if (typeof currentProjectId !== "undefined") currentProjectId = canonicalId;
+                window.currentProject = canonicalName;
+                window.currentProjectId = canonicalId;
+                window.currentProjectKind = String(canonical.project_type || "").toLowerCase();
+                window.currentProjectKindProjectId = String(canonicalId);
+                window.currentProjectFramework = canonical.framework || "";
+                document.dispatchEvent(new CustomEvent("gb:vibe-project", {
+                    detail: { project: canonicalName, id: canonicalId, previousId: previousProjectId, source: "create" }
+                }));
+            }
             document.dispatchEvent(new CustomEvent("gb:vibe-project-created", {
-                detail: { project: name, id: project.id }
+                detail: {
+                    project: canonicalName,
+                    id: canonicalId,
+                    project_type: canonical.project_type,
+                    environment: canonical.environment,
+                    framework: canonical.framework
+                }
             }));
             if (typeof vibeAddMsg === "function") {
-                vibeAddMsg("system", "Project '" + name + "' (" + kind.name + ", " + tier + ") created.");
+                vibeAddMsg("system", "Project '" + canonicalName + "' (" + kind.name + ", " + tier + ") created.");
             }
-            npStatus("STARTING RUN FOR " + name.toUpperCase() + "…", "running");
-            if (source.id === "internal" && window.VibeRun && typeof window.VibeRun.start === "function") {
-                window.VibeRun.start(intent).then(function () {
-                    npStatus("RUN STARTED — " + name.toUpperCase(), "running");
+            if (intent && source.id === "internal" && window.VibeRun && typeof window.VibeRun.start === "function") {
+                npStatus("STARTING RUN FOR " + canonicalName.toUpperCase() + "…", "running");
+                var continuation = intent + "\nReview the starter files already created for this brief. Keep working parts and implement only what remains.";
+                window.VibeRun.start(continuation).then(function () {
+                    npStatus("RUN STARTED — " + canonicalName.toUpperCase(), "running");
                 }).catch(function () {
-                    npStatus("RUN FAILED TO START — " + name.toUpperCase(), "error");
+                    npStatus("RUN FAILED TO START — " + canonicalName.toUpperCase(), "error");
                 });
             } else {
-                npStatus("PROJECT " + name.toUpperCase() + " READY", "idle");
+                npStatus("PROJECT " + canonicalName.toUpperCase() + " READY", "idle");
             }
         } catch (e) {
             state.creating = false;

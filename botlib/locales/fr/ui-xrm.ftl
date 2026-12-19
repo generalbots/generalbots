@@ -83,6 +83,7 @@ xrm-conversion-rate = Taux de conversion
 xrm-pipeline-value = Valeur du pipeline
 xrm-avg-deal = Taille moyenne de la transaction
 xrm-won-month = Gagné ce mois-ci
+xrm-stats-unavailable = Indisponible
 
 # -----------------------------------------------------------------------------
 # XRM Empty States
@@ -237,6 +238,8 @@ xrm-quote-from-deal = Affaire
 xrm-quote-no-deal = Aucune affaire
 xrm-order-new = Nouvelle commande
 xrm-order-create-failed = Impossible de créer le document.
+xrm-document-conflict = Vérifiez ou effacez les champs modifiés par la sélection précédente avant d’enregistrer.
+xrm-document-saving = Enregistrement…
 
 # -----------------------------------------------------------------------------
 # #3317 — typed XRM custom fields
@@ -410,3 +413,8 @@ xrm-move-chat = Résumer l'activité récente et suggérer le prochain suivi.
 # Hardcoded UI strings moved to the catalogue (#i18n gate)
 xrm-add-stage = Add stage
 xrm-delete-stage-confirm = Delete stage "{ $name }"? Blocked while leads still use it.
+xrm-close-select-first = Sélectionnez d’abord des lignes
+xrm-close-failed = Échec de la clôture — aucune ligne modifiée
+xrm-close-lost-unavailable = Boîte de dialogue de motif de perte indisponible — ouvrez XRM dans la suite
+bulk-select-first = Sélectionnez d’abord des lignes
+bulk-action-failed = L’action groupée a échoué — actualisez pour vérifier les lignes.

@@ -22,7 +22,7 @@ const RATE_LIMIT_SNIPPET: &str = r#"
 const SECURITY_HEADERS_SNIPPET: &str = r#"
 (security_headers) {
     header {
-        Content-Security-Policy "default-src 'self'; script-src 'self'; object-src 'none';"
+        Content-Security-Policy "default-src 'self'; script-src 'self'; object-src 'none'; img-src 'self' data: blob:; media-src 'self' blob:;"
         Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
         X-Frame-Options "DENY"
         X-Content-Type-Options "nosniff"

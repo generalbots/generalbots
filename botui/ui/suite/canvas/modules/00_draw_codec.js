@@ -306,8 +306,9 @@
     };
   }
 
-  function generatedBackgroundSnapshot() {
-    var bg = typeof document !== "undefined" ? document.getElementById("canvas-bg-svg") : null;
+  function generatedBackgroundSnapshot(board) {
+    var bg = board && board.byId ? board.byId("canvas-bg-svg") :
+      (typeof document !== "undefined" ? document.getElementById("canvas-bg-svg") : null);
     var html = bg && bg.innerHTML ? bg.innerHTML.trim() : "";
     return html.indexOf("<svg") === 0 ? { svg: html } : null;
   }

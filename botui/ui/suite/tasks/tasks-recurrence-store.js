@@ -104,9 +104,14 @@
     });
   }
 
-  function buildTaskPayload(title, assigneeId, series, slot) {
+  function buildTaskPayload(title, assigneeId, series, slot, deadlineFields) {
     var payload = { title: title };
     if (assigneeId) payload.assignee_id = assigneeId;
+    if (deadlineFields && deadlineFields.due_date) {
+      payload.due_date = deadlineFields.due_date;
+      payload.due_all_day = !!deadlineFields.due_all_day;
+      if (deadlineFields.due_timezone) payload.due_timezone = deadlineFields.due_timezone;
+    }
     // These fields identify the manual series and its original slot. They
     // never include `schedule`/`enabled`, so the server cannot start an
     // automated run for a manual series.
@@ -163,7 +168,13 @@
       .then(function (response) {
         return response.json().then(function (body) {
           if (!response.ok || (body && body.error)) {
-            throw new Error((body && body.error) || "HTTP request failed");
+            var helper = root.GBTasksDeadline;
+            var message = helper && typeof helper.errorMessage === "function"
+              ? helper.errorMessage({ body: body || {} }, "HTTP request failed")
+              : ((body && body.error) || "HTTP request failed");
+            var failure = new Error(message);
+            failure.field = (body && body.field) || "";
+            throw failure;
           }
           return body;
         });
@@ -184,7 +195,7 @@
       });
   }
 
-  async function createOccurrence(series, slot, title, assigneeId) {
+  async function createOccurrence(series, slot, title, assigneeId, deadlineFields) {
     var key = engine.occurrenceKey(series.id, slot.originalStartUtc);
     var current = getSeries(series.id);
     if (current && current.occurrences && current.occurrences[key]) return "exists";
@@ -197,7 +208,7 @@
       var after = getSeries(series.id);
       return after && after.occurrences && after.occurrences[key] ? "exists" : "failed";
     }
-    var payload = buildTaskPayload(title, assigneeId, series, slot);
+    var payload = buildTaskPayload(title, assigneeId, series, slot, deadlineFields);
     var request = postTask(payload, key).then(function (task) {
       var latest = getSeries(series.id) || series;
       latest.occurrences = latest.occurrences || {};
@@ -251,7 +262,7 @@
     var failed = null;
     for (var i = 0; i < slots.length; i += 1) {
       try {
-        var outcome = await createOccurrence(series, slots[i], opts.title, opts.assigneeId);
+        var outcome = await createOccurrence(series, slots[i], opts.title, opts.assigneeId, opts.deadlineFields);
         if (outcome === "created") created += 1;
       } catch (error) {
         failed = error;

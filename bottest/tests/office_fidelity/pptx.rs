@@ -4,9 +4,7 @@
 //! exactly one slide part.
 
 use botslides::ooxml::{load_pptx_preserving, paragraph_texts};
-use botslides::pptx::{
-    load_pptx, preserve_pptx_text, slide_paragraphs, PreservedPptx, SourceTexts,
-};
+use botslides::pptx::{load_pptx, model_slides, preserve_pptx, PreservedPptx, SourceTexts};
 
 use crate::{changed_parts, fixture, part, part_hashes, PPTX_FIXTURE};
 
@@ -14,15 +12,14 @@ use crate::{changed_parts, fixture, part, part_hashes, PPTX_FIXTURE};
 /// package byte for byte, so every part hash matches the original.
 #[test]
 fn pptx_untouched_save_returns_the_source_package() {
-    let Some(original) = fixture(PPTX_FIXTURE) else {
-        return; // fixture is optional in a trimmed checkout
-    };
+    let original = fixture(PPTX_FIXTURE);
     let source = SourceTexts::of(&load_pptx_preserving(&original).expect("parse the deck"));
     let imported = load_pptx(&original).expect("import the deck");
-    let model: Vec<Vec<String>> = imported.slides.iter().map(slide_paragraphs).collect();
+    let model = model_slides(&imported);
 
-    match preserve_pptx_text(&original, &source, &model).expect("preserve") {
-        PreservedPptx::Unchanged(bytes) => {
+    match preserve_pptx(&original, &source, &model).expect("preserve") {
+        PreservedPptx::Unchanged(bytes, report) => {
+            assert!(report.warnings.is_empty(), "{report:?}");
             assert_eq!(
                 bytes, original,
                 "an untouched save must not rewrite the deck"
@@ -40,28 +37,30 @@ fn pptx_untouched_save_returns_the_source_package() {
 /// Rule 2: editing one text run rewrites only the slide part that owns it.
 #[test]
 fn pptx_single_text_edit_changes_only_the_edited_slide() {
-    let Some(original) = fixture(PPTX_FIXTURE) else {
-        return;
-    };
+    let original = fixture(PPTX_FIXTURE);
     let source = SourceTexts::of(&load_pptx_preserving(&original).expect("parse the deck"));
     let imported = load_pptx(&original).expect("import the deck");
-    let mut model: Vec<Vec<String>> = imported.slides.iter().map(slide_paragraphs).collect();
+    let mut model = model_slides(&imported);
 
-    let Some((index, edited)) = model
-        .iter()
-        .position(|slide| !slide.is_empty())
-        .and_then(|index| {
-            model[index].first_mut().map(|paragraph| {
-                *paragraph = format!("{paragraph} (edited)");
-                (index, paragraph.clone())
-            })
+    let (index, edited) = model
+        .iter_mut()
+        .enumerate()
+        .find_map(|(index, slide)| {
+            let paragraph = slide
+                .shapes
+                .iter_mut()
+                .flat_map(|shape| shape.paragraphs.iter_mut())
+                .find(|line| !line.trim().is_empty())?;
+            paragraph.push_str(" (edited)");
+            Some((index, paragraph.clone()))
         })
-    else {
-        return; // a deck without text cannot exercise the text patch
-    };
+        .expect("fixture must contain an editable paragraph");
 
-    let patched = match preserve_pptx_text(&original, &source, &model).expect("patch") {
-        PreservedPptx::Patched(bytes) => bytes,
+    let patched = match preserve_pptx(&original, &source, &model).expect("patch") {
+        PreservedPptx::Patched(bytes, report) => {
+            assert_eq!(report.slides_patched, 1);
+            bytes
+        }
         other => panic!("a text edit must patch the source, got {other:?}"),
     };
 
@@ -79,21 +78,22 @@ fn pptx_single_text_edit_changes_only_the_edited_slide() {
     );
 }
 
-/// Rule 4: a structural edit asks for regeneration explicitly, and a corrupt
-/// package is an error — neither case rebuilds silently.
+/// Rule 4: adding a slide with unsupported media is refused explicitly.
 #[test]
 fn pptx_structural_and_corrupt_sources_are_explicit() {
-    let Some(original) = fixture(PPTX_FIXTURE) else {
-        return;
-    };
+    let original = fixture(PPTX_FIXTURE);
     let source = SourceTexts::of(&load_pptx_preserving(&original).expect("parse the deck"));
-    let mut model = source.paragraphs.clone();
-    model.push(vec!["a slide the package cannot hold".to_string()]);
-    assert_eq!(
-        preserve_pptx_text(&original, &source, &model).expect("decision"),
-        PreservedPptx::Regenerate,
-        "an unrepresentable edit must ask for an explicit rebuild"
-    );
+    let mut model = model_slides(&load_pptx(&original).expect("import the deck"));
+    let mut added = model.first().expect("fixture must have slides").clone();
+    added.source_id = None;
+    added.needs_media = true;
+    model.push(added);
+    match preserve_pptx(&original, &source, &model).expect("decision") {
+        PreservedPptx::Refused(report) => {
+            assert_eq!(report.warning_codes(), "slide_add_unsupported")
+        }
+        other => panic!("a new slide requiring media must be refused, got {other:?}"),
+    }
 
     assert!(
         load_pptx_preserving(b"not a zip package").is_err(),

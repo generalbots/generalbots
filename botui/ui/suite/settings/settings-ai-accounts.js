@@ -86,11 +86,13 @@
     "chatgpt-plan": "ChatGPT plan",
     "codex-cli": "Codex",
     "antigravity": "Antigravity",
+    "free": "Free AI",
   };
 
-  /* Only the CLI agents expose a model list (GET /api/ai-accounts/:id/models);
-     the ChatGPT plan runs its own client and has no such list. */
-  var CLI_PROVIDERS = ["claude-code", "codex-cli", "antigravity"];
+  /* The CLI agents and the free AI router expose a model list
+     (GET /api/ai-accounts/:id/models); the ChatGPT plan runs its own client
+     and has no such list. */
+  var CLI_PROVIDERS = ["claude-code", "codex-cli", "antigravity", "free"];
 
   function hasModelList(provider) {
     return CLI_PROVIDERS.indexOf(provider) >= 0;
@@ -110,6 +112,8 @@
         return t("settings-ai-desc-codex", "Codex CLI subscription flow (setup in progress).");
       case "antigravity":
         return t("settings-ai-desc-antigravity", "Antigravity account flow (setup in progress).");
+      case "free":
+        return t("settings-ai-desc-free", "Uses free AI providers through the General Bots browser extension; credentials stay in your browser.");
       default:
         return t("settings-ai-desc-generic", "AI account subscription.");
     }
@@ -137,6 +141,11 @@
         "</div>" +
         (linked && account.account_email
           ? '<div class="setting-desc">' + escapeHtml(account.account_email) + (account.plan ? " · " + escapeHtml(account.plan) : "") + "</div>"
+          : "") +
+        (provider === "free" && !linked && account.pairing_code
+          ? '<div class="setting-desc" data-ai-pairing="free" style="margin-top:8px"><strong>' +
+              escapeHtml(fill(t("settings-ai-pair-code", "Pairing code: {code} — open the General Bots browser extension → Free AI Router and enter it.", { code: account.pairing_code }), { code: account.pairing_code })) +
+            "</strong></div>"
           : "") +
         '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px">' +
           '<button type="button" class="btn-primary btn-sm" data-ai-connect="' + escapeHtml(provider) + '"' + (linked ? " hidden" : "") + ">" + escapeHtml(t("action-connect", "Connect")) + "</button>" +
@@ -197,7 +206,9 @@
     if (disconnect) disconnect.hidden = nextStatus !== "linked";
     var row = document.querySelector('[data-ai-code-row="' + provider + '"]');
     if (row) row.hidden = !(nextStatus === "connecting" || nextStatus === "waiting");
-    if (data && (data.device_code || data.auth_code)) {
+    if (data && data.pairing_code) {
+      say("info", fill(t("settings-ai-pair-code", "Pairing code: {code} — open the General Bots browser extension → Free AI Router and enter it.", { code: data.pairing_code }), { code: data.pairing_code }));
+    } else if (data && (data.device_code || data.auth_code)) {
       var code = data.device_code || data.auth_code;
       say("info", fill(t("settings-ai-code-message", "Code: {code} — open the URL and enter this code in your browser.", { code: code }), { code: code }));
     } else if (message) {

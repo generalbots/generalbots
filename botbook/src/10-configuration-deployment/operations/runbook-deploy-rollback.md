@@ -80,7 +80,8 @@ the exact router method and path template against approved feature routes.
 Health and the existing authentication lifecycle remain available. Use the
 normal UI proxy for static assets.
 
-Generate the policy with `scripts/pilot_cohort.py runtime-policy --state <file>`
+Generate the policy with
+`cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin pilot-tools -- pilot_cohort runtime-policy --state <file>`
 and the approved decision. The private state contains `sha`, `image_digest`,
 `config_revision`, `observed_at`, `within_limits`, `unresolved_integrity_incident`,
 `concurrent_sessions`, `concurrent_editors`, `ai_turns`,
@@ -120,11 +121,10 @@ Run these before publishing a policy or after changing the decision record. They
 need no server, database or browser:
 
 ```bash
-python3 scripts/pilot_cohort.py --self-test
-python3 -m unittest scripts.tests.test_pilot_cohort
-node botui/ui/suite/tests/issue_3775_pilot_gate_offline.js
-python3 scripts/pilot_cohort.py --now 2026-12-14T23:00:00Z validate
-python3 scripts/pilot_cohort.py --now 2026-12-14T23:00:00Z rollback --dry-run \
+cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin pilot-tools -- pilot_cohort --self-test
+cargo test --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin ui-tests-batch-47
+cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin pilot-tools -- pilot_cohort --now 2026-12-14T23:00:00Z validate
+cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin pilot-tools -- pilot_cohort --now 2026-12-14T23:00:00Z rollback --dry-run \
   --state ops/pilot-state.example.json
 ```
 

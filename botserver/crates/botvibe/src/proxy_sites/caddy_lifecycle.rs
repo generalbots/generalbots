@@ -21,6 +21,9 @@ pub async fn promote_site_test_to_prod(
         let _guard = lock_publish();
         validate_slug(&slug)?;
         validate_project_site_name(&project.name)?;
+        // #4519 — validate the structured site config before touching the
+        // production target; the promoted block carries it too.
+        let site_config = site_config_from_payload(&project.payload)?;
         // The test payload must exist and be vibe-owned.
         let marker = proxy_exec(
             &[
@@ -88,6 +91,9 @@ pub async fn promote_site_test_to_prod(
             log::warn!("Vibe promote: remove promote archive failed: {e}");
         }
         extract?;
+        // #4519 — production `.well-known/` belongs to the host and must
+        // survive promotion from the test twin.
+        preserve_well_known(&prod.dir, &new_dir)?;
         // The marker must survive the copy; add it if the archive missed it.
         if let Err(e) = proxy_exec(
             &["touch".to_string(), format!("{new_dir}/{MARKER_FILE}")],
@@ -140,7 +146,13 @@ pub async fn promote_site_test_to_prod(
         }
         upsert_site_config(
             &prod.host,
-            &site_block_for_target(&prod, &slug, py, tls_internal_from_env()),
+            &site_block_for_target_with_config(
+                &prod,
+                &slug,
+                py,
+                tls_internal_from_env(),
+                &site_config,
+            ),
         )?;
         verify_route_serving(&prod.host)?;
         log::info!(
@@ -159,6 +171,7 @@ pub(crate) fn rollback_site_for_sync(
     slug: &str,
     target: &SiteTarget,
     env: SiteEnv,
+    site_config: &SiteConfig,
 ) -> Result<String, String> {
     let _guard = lock_publish();
     validate_slug(slug)?;
@@ -180,6 +193,8 @@ pub(crate) fn rollback_site_for_sync(
             env.as_str()
         ));
     }
+    // #4519 — the live host's `.well-known/` must survive the rollback too.
+    preserve_well_known(&site_dir, &prev)?;
     // Current payload becomes .prev-1 (the target) → swap through .old.
     let old_dir = format!("{site_dir}.old");
     if let Err(e) = proxy_exec(&["rm".to_string(), "-rf".to_string(), old_dir.clone()], 30) {
@@ -221,7 +236,13 @@ pub(crate) fn rollback_site_for_sync(
     }
     upsert_site_config(
         &target.host,
-        &site_block_for_target(target, slug, py, tls_internal_from_env()),
+        &site_block_for_target_with_config(
+            target,
+            slug,
+            py,
+            tls_internal_from_env(),
+            site_config,
+        ),
     )?;
     verify_route_serving(&target.host)?;
     let url = format!("https://{}/", target.host);
@@ -235,24 +256,44 @@ pub(crate) fn rollback_site_for_sync(
 /// Reactivate the previous release of a site (`<site>.prev-1` → live) and
 /// refresh its Caddy route / python service. Serialized with publishes.
 pub async fn rollback_site(slug: &str) -> Result<String, String> {
+    rollback_site_with_config(slug, SiteConfig::default()).await
+}
+
+/// #4519 — rollback preserving the project's structured `site_config`.
+pub async fn rollback_site_with_config(
+    slug: &str,
+    site_config: SiteConfig,
+) -> Result<String, String> {
     let slug = slug.to_string();
     let target = SiteTarget::new(
         &slug,
         SiteEnv::Production,
         &crate::publish::published_domain(),
     );
-    tokio::task::spawn_blocking(move || rollback_site_for_sync(&slug, &target, SiteEnv::Production))
-        .await
-        .map_err(|e| format!("rollback task: {e}"))?
+    tokio::task::spawn_blocking(move || {
+        rollback_site_for_sync(&slug, &target, SiteEnv::Production, &site_config)
+    })
+    .await
+    .map_err(|e| format!("rollback task: {e}"))?
 }
 
 /// #1290 — roll back the TEST release (`{slug}-test`).
 pub async fn rollback_site_test(slug: &str) -> Result<String, String> {
+    rollback_site_test_with_config(slug, SiteConfig::default()).await
+}
+
+/// #4519 — test-twin rollback preserving the project's structured config.
+pub async fn rollback_site_test_with_config(
+    slug: &str,
+    site_config: SiteConfig,
+) -> Result<String, String> {
     let slug = slug.to_string();
     let target = SiteTarget::new(&slug, SiteEnv::Test, &crate::publish::published_domain());
-    tokio::task::spawn_blocking(move || rollback_site_for_sync(&slug, &target, SiteEnv::Test))
-        .await
-        .map_err(|e| format!("rollback task: {e}"))?
+    tokio::task::spawn_blocking(move || {
+        rollback_site_for_sync(&slug, &target, SiteEnv::Test, &site_config)
+    })
+    .await
+    .map_err(|e| format!("rollback task: {e}"))?
 }
 
 /// Blocking core of [`unpublish_site`] — #1290: env-aware via the target.

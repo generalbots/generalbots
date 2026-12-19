@@ -176,3 +176,69 @@ async fn a_chain_of_uncompiled_providers_names_them() {
         .expect_err("nothing is compiled");
     assert!(err.contains("not-a-provider"), "{err}");
 }
+
+#[test]
+fn approved_constraints_reject_an_unapproved_region_or_hardware() {
+    let sku = sku_for("vps-small").expect("spec");
+    let constraints = ProvisioningConstraints {
+        approved_region: "eu".to_string(),
+        approved_machine: Some(sku.machine.clone()),
+        allowed_provider_names: vec!["hetzner".to_string()],
+        approved_monthly_cents: Some(999),
+        commercial_seller: Some("General Bots".to_string()),
+    };
+    assert!(constraints.validate(&sku, "eu").is_ok());
+    let err = constraints.validate(&sku, "us").expect_err("region refused");
+    assert!(err.contains("not approved"), "{err}");
+
+    let other = sku_for("vps-large").expect("other spec");
+    let err = constraints.validate(&other, "eu").expect_err("hardware refused");
+    assert!(err.contains("hardware"), "{err}");
+}
+
+#[test]
+fn approved_constraints_filter_the_infrastructure_chain() {
+    let sku = sku_for("vps-small").expect("spec");
+    let constraints = ProvisioningConstraints {
+        approved_region: "eu".to_string(),
+        approved_machine: None,
+        allowed_provider_names: vec!["vultr".to_string()],
+        approved_monthly_cents: None,
+        commercial_seller: Some("General Bots".to_string()),
+    };
+    let filtered = constraints.effective_candidates(sku.candidates);
+    assert_eq!(filtered, vec!["vultr"]);
+    assert!(!constraints.allows_provider("hetzner"));
+}
+
+#[test]
+fn approved_constraints_with_no_matching_vendor_fail_before_any_call() {
+    let sku = sku_for("vps-small").expect("spec");
+    let constraints = ProvisioningConstraints {
+        approved_region: "eu".to_string(),
+        approved_machine: None,
+        allowed_provider_names: vec!["not-in-chain".to_string()],
+        approved_monthly_cents: None,
+        commercial_seller: Some("General Bots".to_string()),
+    };
+    let err = constraints.validate(&sku, "eu").expect_err("vendor refused");
+    assert!(err.contains("no approved infrastructure provider"), "{err}");
+}
+
+#[tokio::test]
+async fn constrained_chain_without_credentials_never_switches_seller() {
+    let sku = sku_for("vps-small").expect("spec");
+    let settings = OrgComputeSettings::default();
+    let constraints = ProvisioningConstraints {
+        approved_region: "eu".to_string(),
+        approved_machine: None,
+        allowed_provider_names: vec!["hetzner".to_string()],
+        approved_monthly_cents: None,
+        commercial_seller: Some("General Bots".to_string()),
+    };
+    let err = provision_with_constraints(&sku, "eu", &settings, &constraints)
+        .await
+        .expect_err("no credential");
+    assert!(err.contains("no credential"), "{err}");
+    assert_eq!(constraints.commercial_seller.as_deref(), Some("General Bots"));
+}

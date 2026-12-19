@@ -126,6 +126,7 @@ timer-custom-minutes = Minutes
 timer-custom-seconds = Seconds
 timer-custom-name = Routine name (optional)
 timer-custom-apply = Use countdown
+timer-custom-invalid-duration = Enter whole numbers only for minutes and seconds (0–59 seconds); decimals and exponents are not accepted.
 timer-routine-save = Save routine
 timer-routines-title = Saved focus routines
 timer-routines-empty = Save a named routine to reuse it offline.
@@ -279,6 +280,34 @@ vibe-mcp-servers = 🔌 MCP Servers
 
 # semantic i18n key (#2542)
 vibe-loading-servers = Loading servers...
+
+vibe-mcp-toolbar = MCP
+vibe-mcp-check-all = Check all
+vibe-mcp-check = Check
+vibe-mcp-select-project = Select a project to manage MCP servers.
+vibe-mcp-no-bot-mapping = No bot is linked to this project.
+vibe-mcp-project-map-failed = Could not resolve the bot linked to this project.
+vibe-mcp-load-failed = MCP servers unavailable
+vibe-mcp-toggle-failed = MCP server update failed
+vibe-mcp-check-failed = MCP check failed
+vibe-mcp-status-disabled = Disabled
+vibe-mcp-status-connected = Connected
+vibe-mcp-status-unavailable = Unavailable
+vibe-mcp-status-stale = Stale
+vibe-mcp-status-unchecked = Not checked
+vibe-mcp-tools-unknown = Tools unknown — not checked
+vibe-mcp-tools-unavailable = Tools unavailable
+vibe-mcp-tools-stale = Previous discovery is stale; re-check to validate
+vibe-mcp-tools-zero = 0 tools
+vibe-mcp-tools-count = {count} tools
+vibe-mcp-empty = No MCP servers configured for the selected bot.
+vibe-mcp-last-checked = Last checked {time}
+vibe-mcp-response-time = {ms} ms
+vibe-mcp-disabled-no-probe = MCP server is disabled; no probe was sent
+vibe-mcp-invalid-response = Server returned an invalid response
+vibe-mcp-request-failed = Request failed
+vibe-mcp-http-error = Request failed (HTTP {status})
+vibe-mcp-bot = Bot: {bot}
 
 # semantic i18n key (#2542)
 pos-title = Point of Sale
@@ -866,6 +895,7 @@ banking-tab-statements = Statements
 
 # semantic i18n key (#2542)
 banking-tab-reports = Reports
+banking-report-generation-unavailable = Report generation is unavailable in this build
 
 # semantic i18n key (#2542)
 banking-transfer-title = New PIX transfer
@@ -1175,6 +1205,7 @@ o365-integration-managed = o365 integration managed by your workspace
 
 # semantic i18n key (#2542)
 o365-create-meeting = Create Meeting
+o365-calendar-create-unavailable = Creating calendar events is currently unavailable.
 
 # semantic i18n key (#2542)
 retail-management-title = Retail Management
@@ -1330,6 +1361,17 @@ retail-replenish-past = already received
 retail-replenish-undated = undated
 retail-replenish-invalid = invalid quantity
 
+# #4443 mobile layout: table regions and stock columns
+retail-table-region-branches = Store branches table
+retail-table-region-stock = Stock table
+retail-table-region-promotions = Promotions table
+retail-table-region-suppliers = Suppliers table
+retail-table-region-replenishment = Replenishment table
+retail-col-on-hand = On Hand
+retail-col-reserved = Reserved
+retail-col-available = Available
+retail-col-min = Min
+
 # semantic i18n key (#2542)
 
 # semantic i18n key (#2542)
@@ -1475,7 +1517,7 @@ goals-link-empty-search = No objective matches that search.
 goals-link-detach = Unlink objective
 goals-link-load-failed = Objectives are unavailable right now.
 goals-link-saved = Objective linked.
-goals-link-removed = Objective unlinked.
+goals-link-unlinked = Objective unlinked.
 goals-link-attach-failed = Could not link the objective.
 goals-link-detach-failed = Could not unlink the objective.
 chat-link-goal = Link to goal
@@ -1668,7 +1710,7 @@ timeclock-employees-failed = Could not load employees. Enter an employee id inst
 timeclock-request-failed = Could not send the request: {error}
 
 # #3362 — audit fixes
-plan-status-sync-failed = Sync failed — kept on this device only
+plan-status-sync-failed = Not saved — changes are kept here. Check your connection and try again.
 o365-connect = Connect
 o365-connecting = Connecting to o365...
 o365-redirecting = Redirecting to Microsoft to authorize…
@@ -1693,8 +1735,6 @@ canvas-retry = Retry
 
 # --- #3424/#3430/#3432/#3436 launcher cleanup ---
 app-removed-title = App removed
-app-removed-concierge = Concierge was removed. Ask the assistant in Chat to plan a goal.
-app-removed-compliance = Compliance was removed. Audit data stays available to the server features that use it.
 app-admin-only-title = Administrator only
 app-admin-only-body = This console is available to administrator accounts only.
 
@@ -1892,6 +1932,10 @@ store-action-request = Request access
 store-action-unavailable = Unavailable
 store-action-details = Details
 store-installs = {count} installs
+store-action-enabling = Enabling…
+store-action-removing = Removing…
+store-enable-failed = The store could not enable this app. Try again.
+store-remove-failed = The store could not remove this app. Try again.
 store-request-hint = This app is available on request. Ask an administrator to enable it for this account.
 store-unavailable-hint = This app cannot run in the current deployment.
 store-detail-category = Category
@@ -2026,7 +2070,6 @@ notes-find-hidden = Show the board to see search results.
 # ---------------------------------------------------------------------------
 # #3533-#3547 utility app interaction improvements
 # ---------------------------------------------------------------------------
-concierge-planning-prompt = Help me break down a goal into concrete steps.
 
 # #3536 — resume at the exact lesson and trustworthy progress
 learn-app-ai-apply = Use suggestion
@@ -2175,3 +2218,12 @@ plan-empty-unreadable-body = The saved plan on this device couldn't be read. Not
 plan-empty-retry = Try again
 plan-empty-reset = Start a new plan
 plan-empty-reset-confirm = Start a new plan? The saved plan on this device will be replaced.
+plan-empty-saved-body = This saved plan has no tasks. Add a task or load sample work.
+plan-server-unavailable = Can't reach the server. Your plan is kept on this device.
+plan-server-retry = Retry connection
+
+learn-app-status-unavailable = Unavailable
+
+retail-replenish-unlimited = Unlimited stock: no purchase is proposed.
+retail-replenish-supply-unavailable = Stock supply is unavailable, so no purchase is proposed.
+retail-replenish-stock-unavailable = Stock data is unavailable right now, so replenishment cannot be planned.

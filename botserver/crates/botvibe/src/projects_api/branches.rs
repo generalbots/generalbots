@@ -12,6 +12,13 @@ pub struct ProjectResponse {
     /// protections (e.g. `default_bot_project_protected`, #1440).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub code: Option<String>,
+    /// #4512 — safe failed/carrying phase for a pending project deletion.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub phase: Option<String>,
+    /// #4512 — true when the project was retained because cleanup could not
+    /// be confirmed and an idempotent retry is required.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pending: Option<bool>,
 }
 
 /// Resolve the caller's active branch for an org so project creation and
@@ -112,16 +119,26 @@ pub(crate) async fn delete_project(
                             .to_string(),
                     ),
                     code: Some("default_bot_project_protected".to_string()),
+                    phase: None,
+                    pending: None,
                 }),
             );
         }
     }
-    // Shared asset cleanup: Incus VMs (rows + containers), published proxy
-    // site (payload + route + systemd unit), on-disk workspace directory —
-    // the workspace removal closes the disk leak (workspaces could hold
-    // node_modules/venvs forever after the project row was gone).
-    for e in crate::eviction::delete_project_assets(&project, &lifecycle).await {
+    // #4512 — shared asset cleanup now reports whether VM cleanup was
+    // confirmed. When it is still pending, retain the project row and return a
+    // structured failed/pending outcome with the safe failed phase so the
+    // request can be retried idempotently.
+    let cleanup = crate::eviction::delete_project_assets_report(&project, &lifecycle).await;
+    for e in &cleanup.errors {
         log::warn!("Vibe: asset cleanup for project {id}: {e}");
+    }
+    if !cleanup.vm_cleanup_complete {
+        let phase = cleanup.vm_cleanup_phase.unwrap_or("confirm");
+        let message = cleanup
+            .vm_cleanup_error
+            .unwrap_or_else(|| "VM cleanup is pending".to_string());
+        return vm_cleanup_pending(phase, message);
     }
     // Every project owns a Forgejo repo: git-mode projects by definition, and
     // native-mode ones that were previously git-mode (or were seeded from a

@@ -15,9 +15,9 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use super::context::CallContext;
-use super::gate::LocalAdmission;
-use super::policy::AdmissionPolicy;
+use crate::admission::context::CallContext;
+use super::LocalAdmission;
+use crate::admission::policy::AdmissionPolicy;
 
 fn policy(slots: usize, interactive_queue: usize, agent_queue: usize) -> AdmissionPolicy {
     AdmissionPolicy::new(
@@ -30,7 +30,7 @@ fn policy(slots: usize, interactive_queue: usize, agent_queue: usize) -> Admissi
 }
 
 /// Slots the snapshot says are in use, straight from the queue state.
-fn holding(snapshot: &super::gate::AdmissionSnapshot) -> u64 {
+fn holding(snapshot: &super::AdmissionSnapshot) -> u64 {
     (snapshot.interactive.active + snapshot.agent.active) as u64
 }
 

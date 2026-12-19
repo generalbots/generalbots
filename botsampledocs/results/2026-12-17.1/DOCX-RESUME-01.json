@@ -1,0 +1,124 @@
+{
+  "schema_version": 1,
+  "tool": "office-fidelity-corpus-results",
+  "corpus": "botsampledocs",
+  "revision": "2026-12-17.1",
+  "issue": 4245,
+  "case_id": "DOCX-RESUME-01",
+  "format": "docx",
+  "role": "pinned-starter-no-edit-control",
+  "issues": [
+    4245,
+    4246,
+    4247,
+    4248,
+    4255,
+    4256,
+    4257,
+    4258
+  ],
+  "required_checks": [
+    {
+      "issue": 4246,
+      "check": "pinned starter hash, parts, relationships and counts verified"
+    },
+    {
+      "issue": 4247,
+      "check": "no-edit save control has zero semantic deltas; negative controls reject data loss"
+    },
+    {
+      "issue": 4248,
+      "check": "underline and significant spaces preserved"
+    },
+    {
+      "issue": 4255,
+      "check": "pristine original bytes remain immutable across failed reads/restarts"
+    },
+    {
+      "issue": 4256,
+      "check": "revisions, comments and anchors preserved"
+    },
+    {
+      "issue": 4257,
+      "check": "live fields, bookmarks and note references retained"
+    },
+    {
+      "issue": 4258,
+      "check": "section layout, headers, page numbers, lists and anchors preserved"
+    }
+  ],
+  "source": {
+    "path": "bottest/tests/fixtures/office-fidelity/Alex_Rivera_Resume_Futuristic.docx",
+    "sha256": "6c4bd777d19cad248c570ecbcca3e18159ba7665aff13379ea3297657c43310d",
+    "bytes": 39302
+  },
+  "edit": {
+    "applied": false,
+    "description": "No-edit save control for the pinned starter. The combined DOCX-AGREEMENT-01 edit is TERM-12 -> TERM-18.",
+    "allowed_deltas": []
+  },
+  "unmodified": {
+    "input_path": "bottest/tests/fixtures/office-fidelity/Alex_Rivera_Resume_Futuristic.docx",
+    "input_sha256": "6c4bd777d19cad248c570ecbcca3e18159ba7665aff13379ea3297657c43310d",
+    "output_path": "botsampledocs/results/2026-12-17.1/unmodified/Alex_Rivera_Resume_Futuristic.docx",
+    "output_sha256": "6c4bd777d19cad248c570ecbcca3e18159ba7665aff13379ea3297657c43310d",
+    "output_bytes": 39302,
+    "semantic_compare": {
+      "status": "pass",
+      "comparison": "bittest-fidelity semantic package compare original vs no-edit copy",
+      "expected_delta_count": 0,
+      "deltas_count": 0,
+      "deltas": [],
+      "minimal_diff": {
+        "observed": [],
+        "description": "no-edit control must produce zero semantic deltas"
+      }
+    },
+    "render_evidence": {
+      "status": "pass",
+      "tool": "LibreOffice 26.8.2.2 680(Build:2)",
+      "os": "Linux 6.12.113+deb13-amd64 x86_64",
+      "mode": "headless PDF export and pdftotext extraction",
+      "limitations": "Environment-specific LibreOffice render evidence only; not Microsoft Office and not a reviewed pixel baseline.",
+      "unmodified": {
+        "pdf_pages": 2,
+        "pdf_sha256": "dcb6748237e88229c4cf6a8a9f36bbcffca5b2872f1881b2c80b5e886af1caaf",
+        "text_sha256": "e222e81d875c5d9b22761810cc068320b6cd722a615ed1ec090da67bedbe7cc2",
+        "command": "soffice --headless -env:UserInstallation=file:///tmp/vibe1/wave2/lo_profile --convert-to pdf --outdir /tmp/vibe1/wave2/render_evidence/DOCX-RESUME-01/unmodified /home/rodriguez/.cache/vibe/vibe1-wave2/bottest/tests/fixtures/office-fidelity/Alex_Rivera_Resume_Futuristic.docx"
+      },
+      "checks": {
+        "pdf_export_succeeded": true,
+        "page_count_positive": true,
+        "page_count_positive_and_stable": true
+      }
+    },
+    "native_reopen": {
+      "status": "not run",
+      "application": "Microsoft Word desktop",
+      "reason": "Microsoft Office desktop is not installed in the offline Linux harness; no native reopen outcome is claimed."
+    },
+    "product_path": {
+      "status": "not run",
+      "reason": "No built botserver/editor route is available in this offline fixture harness; product open -> edit -> save results remain pending."
+    },
+    "stage_status": {
+      "open_verified": "not run",
+      "round_trip_verified": "not run",
+      "protected_read_only": "not run",
+      "failed": false
+    }
+  },
+  "edited": {
+    "status": "not applicable",
+    "reason": "This pinned starter is a no-edit save control; the edited run is covered by its target combined case."
+  },
+  "offline_checks": {
+    "structure_verification": "pass",
+    "unmodified_semantic_compare": "pass",
+    "edited_semantic_compare": "not applicable",
+    "libreoffice_render": "pass",
+    "native_desktop_reopen": "not run",
+    "product_open_edit_save": "not run"
+  },
+  "known_failures": []
+}

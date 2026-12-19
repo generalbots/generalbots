@@ -379,3 +379,4 @@ meet-msg-no-reports = No reports
 
 # CI i18n remediation
 meet-msg-send-unconfirmed = The message may not have been delivered. Check before resending.
+meet-create-and-join = Crear y unirse

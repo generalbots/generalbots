@@ -14,6 +14,29 @@
         return namespace.sources.find(function (source) { return source.id === id; }) || namespace.sources[0];
     };
 
+    function mcpText(key, fallback, count) {
+        var text = typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
+        return count === null || typeof count === "undefined"
+            ? text
+            : String(text).split("{count}").join(String(count));
+    }
+
+    function mcpHealthLabel(health) {
+        switch (health) {
+            case "connected": return mcpText("vibe-mcp-status-connected", "Connected");
+            case "unavailable": return mcpText("vibe-mcp-status-unavailable", "Unavailable");
+            case "stale": return mcpText("vibe-mcp-status-stale", "Stale");
+            case "disabled": return mcpText("vibe-mcp-status-disabled", "Disabled");
+            default: return mcpText("vibe-mcp-status-unchecked", "Not checked");
+        }
+    }
+
+    function mcpToolsLabel(count) {
+        if (count === null) return mcpText("vibe-mcp-tools-unknown", "Tools unknown — not checked");
+        if (count === 0) return mcpText("vibe-mcp-tools-zero", "0 tools");
+        return mcpText("vibe-mcp-tools-count", "{count} tools", count);
+    }
+
     namespace.normalizeMcpServers = function (payload) {
         var items = [];
         if (payload && Array.isArray(payload.data)) {
@@ -25,15 +48,39 @@
         }
         return items.filter(function (item) { return item && typeof item === "object"; })
             .map(function (server) {
-                var tools = Number(server.tools_count);
+                var rawCount = server.tools_count;
+                var tools = rawCount === null || typeof rawCount === "undefined" || rawCount === ""
+                    ? null
+                    : Number(rawCount);
+                if (tools !== null && (!isFinite(tools) || tools < 0)) tools = null;
+                var enabled = server.enabled === true;
+                var health = String(server.health || "").toLowerCase();
+                if (!enabled) {
+                    health = "disabled";
+                } else if (health !== "connected" && health !== "unavailable" &&
+                    health !== "stale" && health !== "unchecked") {
+                    if (server.stale === true) health = "stale";
+                    else if (server.reachable === true) health = "connected";
+                    else if (server.reachable === false) health = "unavailable";
+                    else health = "unchecked";
+                }
+                if (health === "connected" && (server.stale === true || server.reachable === false)) {
+                    health = server.stale === true ? "stale" : "unavailable";
+                }
                 var resources = Array.isArray(server.ui_resources) ? server.ui_resources : [];
                 return {
                     name: namespace.text(server.name, "Unnamed server"),
                     description: namespace.text(server.description, ""),
                     server_type: namespace.text(server.server_type, "stdio"),
-                    status: namespace.text(server.status, "unknown"),
-                    enabled: server.enabled === true,
-                    tools_count: Number.isFinite(tools) ? tools : 0,
+                    status: health,
+                    health: health,
+                    enabled: enabled,
+                    stale: health === "stale",
+                    tools_count: health === "connected" ? tools : null,
+                    tools_active: enabled && health === "connected" && server.tools_active !== false,
+                    last_checked: server.last_checked ? String(server.last_checked) : null,
+                    response_time_ms: typeof server.response_time_ms === "number" ? server.response_time_ms : null,
+                    error: server.error ? String(server.error) : null,
                     requires_approval: server.requires_approval === true,
                     ui_resources: resources.filter(function (resource) {
                         return resource && typeof resource === "object" && resource.uri;
@@ -131,18 +178,21 @@
         var uiBlock = resources
             ? '<div class="integrations-ui-resources"><h4>UI resources</h4><ul>' + resources + '</ul></div>'
             : "";
+        var healthTone = server.health === "connected" ? "is-healthy"
+            : (server.health === "unavailable" || server.health === "disabled" ? "is-error" : "is-warning");
         return '<article class="integrations-source-card">' +
             '<header class="integrations-source-card-header">' +
             '<span class="integrations-source-icon" aria-hidden="true">' + (window.GBIcons ? window.GBIcons.html("dot", 12) : "") + '</span>' +
             '<div><h3>' + namespace.escapeHtml(server.name) + '</h3>' +
             '<p class="integrations-cell-subtext">' + namespace.escapeHtml(namespace.titleCase(server.server_type, "Server")) +
             (server.requires_approval ? " · approval required" : "") + '</p></div>' +
-            statusBadge(server.enabled ? "active" : "disabled", "active") +
+            '<span class="integrations-health-badge ' + healthTone + '">' +
+            namespace.escapeHtml(mcpHealthLabel(server.health)) + '</span>' +
             '</header>' +
             '<p class="integrations-source-description">' + namespace.escapeHtml(server.description || "No description provided.") + '</p>' +
             uiBlock +
             '<footer class="integrations-source-card-footer">' +
-            '<span class="integrations-faint-text">' + server.tools_count + ' tool' + (server.tools_count === 1 ? "" : "s") +
+            '<span class="integrations-faint-text">' + namespace.escapeHtml(mcpToolsLabel(server.tools_count)) +
             (server.ui_resources.length ? " · " + server.ui_resources.length + " UI" : "") + '</span>' +
             '<span class="integrations-row-actions">' + toggle + remove + '</span>' +
             '</footer>' +

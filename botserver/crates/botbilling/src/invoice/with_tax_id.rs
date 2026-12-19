@@ -250,20 +250,68 @@ impl InvoiceService {
         Ok(())
     }
 
+    pub async fn record_failed_payment(
+        &self,
+        invoice: &mut Invoice,
+        amount: i64,
+        failure_reason: Option<String>,
+        payment_method: PaymentMethod,
+    ) -> Result<PaymentAttempt, InvoiceError> {
+        if matches!(
+            &invoice.status,
+            InvoiceStatus::Paid
+                | InvoiceStatus::Refunded
+                | InvoiceStatus::PartiallyRefunded
+                | InvoiceStatus::Void
+        ) {
+            return Err(InvoiceError::InvalidStatus(
+                "Cannot record a failed attempt against a settled or void invoice".to_string(),
+            ));
+        }
+        if amount <= 0 {
+            return Err(InvoiceError::InvalidAmount(
+                "Failed attempt amount must be positive".to_string(),
+            ));
+        }
+        let now = Utc::now();
+        let attempt = PaymentAttempt {
+            id: Uuid::new_v4(),
+            timestamp: now,
+            amount,
+            status: "failed".to_string(),
+            failure_reason,
+            payment_method,
+        };
+        invoice.payment_attempts.push(attempt.clone());
+        if invoice.status == InvoiceStatus::Open || invoice.status == InvoiceStatus::Draft {
+            invoice.status = InvoiceStatus::PastDue;
+        }
+        invoice.updated_at = now;
+        Ok(attempt)
+    }
+
     pub async fn refund_invoice(
         &self,
         invoice: &mut Invoice,
         amount: Option<i64>,
         reason: Option<String>,
     ) -> Result<RefundResult, InvoiceError> {
-        if invoice.status != InvoiceStatus::Paid {
+        if !matches!(
+            &invoice.status,
+            InvoiceStatus::Paid | InvoiceStatus::PartiallyRefunded
+        ) {
             return Err(InvoiceError::InvalidStatus(
-                "Only paid invoices can be refunded".to_string(),
+                "Only paid or partially refunded invoices can be refunded".to_string(),
             ));
         }
 
         let refund_amount = amount.unwrap_or(invoice.amount_paid);
 
+        if refund_amount <= 0 {
+            return Err(InvoiceError::InvalidAmount(
+                "Refund amount must be positive".to_string(),
+            ));
+        }
         if refund_amount > invoice.amount_paid {
             return Err(InvoiceError::InvalidAmount(
                 "Refund amount exceeds paid amount".to_string(),

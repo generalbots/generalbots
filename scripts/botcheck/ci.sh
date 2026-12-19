@@ -12,5 +12,8 @@ cargo build --offline --locked --manifest-path "$manifest" --bins
 tools="$CARGO_TARGET_DIR/debug"
 "$tools/check-app-manifest"
 "$tools/check-project-csv-contract"
+"$tools/check-rust-only-tooling" --self-test
+"$tools/check-rust-only-tooling"
+"$tools/pre-tool-use" --self-test
 "$tools/botcheck" guard
 "$tools/botcheck" test --all --json

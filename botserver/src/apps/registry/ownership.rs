@@ -64,8 +64,8 @@ pub const OWNERSHIP: &[(&str, &str, AppStatus)] = &[
     ("campaigns", "business", AppStatus::Preview),
     ("canvas", "office", AppStatus::Preview),
     ("chat", "chat-ai", AppStatus::Supported),
-    // #3424 — the single Clock surface (the duplicate `clock-widget` entry
-    // and `/suite/widgets/clock.html` are gone).
+    // #3424 — the single Clock surface (the duplicate widget entry and
+    // `/suite/widgets/clock.html` are gone).
     ("clock", "desktop", AppStatus::Supported),
     ("xrm", "business", AppStatus::Supported),
     ("database", "platform", AppStatus::Preview),

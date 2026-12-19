@@ -10,7 +10,6 @@ CREATE TABLE IF NOT EXISTS database_query_history (
     executed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE INDEX IF NOT EXISTS idx_db_query_history_bot_id ON database_query_history(bot_id);
 CREATE INDEX IF NOT EXISTS idx_db_query_history_user_id ON database_query_history(user_id);
 CREATE INDEX IF NOT EXISTS idx_db_query_history_executed_at ON database_query_history(executed_at DESC);
 
@@ -25,6 +24,26 @@ CREATE TABLE IF NOT EXISTS database_saved_queries (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- The consolidated 6.5.15.1 migration created these tables before the
+-- per-bot scope was introduced. Add the scope columns idempotently so an
+-- upgraded database follows the same path as a fresh database.
+ALTER TABLE database_query_history ADD COLUMN IF NOT EXISTS bot_id UUID;
+ALTER TABLE database_saved_queries ADD COLUMN IF NOT EXISTS bot_id UUID;
+
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'database_query_history_bot_id_fkey') THEN
+        ALTER TABLE database_query_history ADD CONSTRAINT database_query_history_bot_id_fkey
+            FOREIGN KEY (bot_id) REFERENCES bots(id) ON DELETE CASCADE;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'database_saved_queries_bot_id_fkey') THEN
+        ALTER TABLE database_saved_queries ADD CONSTRAINT database_saved_queries_bot_id_fkey
+            FOREIGN KEY (bot_id) REFERENCES bots(id) ON DELETE CASCADE;
+    END IF;
+END $$;
+
+CREATE INDEX IF NOT EXISTS idx_db_query_history_bot_id ON database_query_history(bot_id);
 
 CREATE INDEX IF NOT EXISTS idx_db_saved_queries_bot_id ON database_saved_queries(bot_id);
 CREATE INDEX IF NOT EXISTS idx_db_saved_queries_user_id ON database_saved_queries(user_id);

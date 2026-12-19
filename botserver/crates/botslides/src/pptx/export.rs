@@ -61,8 +61,17 @@ pub(super) fn fill_xml(style: &ElementStyle, default: &str) -> String {
     }
 }
 
-pub(super) fn xfrm_emu_xml(x: i64, y: i64, cx: i64, cy: i64) -> String {
-    xfrm_emu_xml_rot(x, y, cx, cy, "")
+/// Geometry with an authored rotation in degrees. Table frames keep their
+/// summed grid extent, so they cannot go through `xfrm_xml` (which takes the
+/// model's own width/height).
+pub(super) fn xfrm_emu_xml_with_rotation(
+    x: i64,
+    y: i64,
+    cx: i64,
+    cy: i64,
+    rotation: f64,
+) -> String {
+    xfrm_emu_xml_rot(x, y, cx, cy, &rotation_attr(rotation))
 }
 
 fn xfrm_emu_xml_rot(x: i64, y: i64, cx: i64, cy: i64, rot: &str) -> String {
@@ -104,6 +113,24 @@ pub(super) fn xfrm_xml(x: f64, y: f64, w: f64, h: f64, rotation: f64) -> String 
     )
 }
 
+fn crop_units(fraction: f64) -> i64 {
+    (fraction.clamp(0.0, 1.0) * 100_000.0).round() as i64
+}
+
+/// `a:srcRect` for a cropped picture (#4193), or empty for an uncropped one.
+fn src_rect_xml(crop: Option<&crate::types::ImageCrop>) -> String {
+    match crop {
+        Some(crop) if crop.is_visible() && !crop.is_identity() => format!(
+            "<a:srcRect l=\"{}\" t=\"{}\" r=\"{}\" b=\"{}\"/>",
+            crop_units(crop.left),
+            crop_units(crop.top),
+            crop_units(crop.right),
+            crop_units(crop.bottom)
+        ),
+        _ => String::new(),
+    }
+}
+
 fn slide_shape_xml(element: &SlideElement, id: usize, images: &mut Vec<ImagePart>) -> String {
     let name = format!("Shape {id}");
     let xfrm = xfrm_xml(
@@ -118,10 +145,11 @@ fn slide_shape_xml(element: &SlideElement, id: usize, images: &mut Vec<ImagePart
         let src = element.content.src.as_deref().unwrap_or("");
         if let Some((ext, bytes)) = decode_data_uri(src) {
             let rel_id = images.len() + 2; // rId1 = slide layout
-            images.push(ImagePart { ext, bytes });
+            images.push(ImagePart { ext, bytes, file_name: String::new() });
+            let crop = src_rect_xml(element.content.crop.as_ref());
             return format!(
                 "<p:pic><p:nvPicPr><p:cNvPr id=\"{id}\" name=\"{name}\"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr>\
-                 <p:blipFill><a:blip r:embed=\"rId{rel_id}\"/><a:stretch><a:fillRect/></a:stretch></p:blipFill>\
+                 <p:blipFill><a:blip r:embed=\"rId{rel_id}\"/>{crop}<a:stretch><a:fillRect/></a:stretch></p:blipFill>\
                  <p:spPr>{xfrm}<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></p:spPr></p:pic>"
             );
         }
@@ -307,6 +335,11 @@ pub fn export_to_pptx(presentation: &Presentation) -> Result<Vec<u8>, String> {
             }
             chart_sequence += charts.len();
             let n = i + 1;
+            // Media names are package-wide; suffixing the slide keeps two
+            // slides from writing the same `ppt/media/image1.*` zip entry.
+            for (j, img) in images.iter_mut().enumerate() {
+                img.file_name = format!("image{n}_{}.{}", j + 1, img.ext);
+            }
             write_part(&mut zip, &format!("ppt/slides/slide{n}.xml"), &slide_xml)?;
             write_part(
                 &mut zip,
@@ -314,8 +347,8 @@ pub fn export_to_pptx(presentation: &Presentation) -> Result<Vec<u8>, String> {
                 &static_parts::slide_rels_xml(&images, &charts),
             )?;
 
-            for (j, img) in images.iter().enumerate() {
-                let name = format!("ppt/media/image{}.{}", j + 1, img.ext);
+            for img in &images {
+                let name = format!("ppt/media/{}", img.file_name);
                 zip.start_file(&name, opts)
                     .map_err(|e| format!("zip start {name}: {e}"))?;
                 zip.write_all(&img.bytes)

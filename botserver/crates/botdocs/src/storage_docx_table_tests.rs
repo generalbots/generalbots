@@ -107,6 +107,90 @@ fn empty_and_wrapped_lines_keep_their_cell_blocks() {
     );
 }
 
+/// #4210 — new files/regeneration emit a native Word table with the authored
+/// grid, colspan/rowspan merges and one Word paragraph per cell paragraph,
+/// instead of flattening the table into body paragraphs.
+#[test]
+fn new_docx_export_emits_native_table_with_paragraphs_and_spans() -> Result<(), String> {
+    let html = concat!(
+        "<p>Before</p>",
+        "<table class=\"docs-table docs-tbl-style-grid\">",
+        "<colgroup><col data-twips=\"2000\" style=\"width:133px\">",
+        "<col data-twips=\"4000\" style=\"width:267px\"></colgroup>",
+        "<thead><tr><th>Header A</th><th>Header B</th></tr></thead>",
+        "<tbody>",
+        "<tr><td><p>First paragraph</p><p>Second paragraph</p></td>",
+        "<td rowspan=\"2\"><p>Tall</p></td></tr>",
+        "<tr><td><p>Row two</p></td></tr>",
+        "<tr><td colspan=\"2\"><p>Wide footer</p></td></tr>",
+        "</tbody></table>",
+        "<p>After</p>"
+    );
+    let bytes = convert_html_to_docx("Report", html).map_err(|error| format!("export: {error}"))?;
+    let xml = crate::ooxml::main_document_xml(&bytes)
+        .map_err(|error| format!("document xml: {error}"))?;
+
+    assert!(xml.contains("<w:tbl>"), "table is a native Word table: {xml}");
+    assert!(xml.contains("<w:gridCol w:w=\"2000\""), "authored colgroup width kept: {xml}");
+    assert!(xml.contains("<w:gridCol w:w=\"4000\""), "second grid column kept: {xml}");
+    assert!(xml.contains("<w:gridSpan w:val=\"2\""), "colspan became gridSpan: {xml}");
+    assert!(xml.contains("<w:vMerge w:val=\"restart\""), "rowspan start kept: {xml}");
+    assert!(xml.contains("<w:vMerge w:val=\"continue\""), "rowspan continuation emitted: {xml}");
+
+    let opened = crate::ooxml::load_docx_preserving(&bytes).map_err(|error| format!("open: {error}"))?;
+    let paragraphs: Vec<&str> = opened
+        .paragraphs
+        .iter()
+        .map(|paragraph| paragraph.text.as_str())
+        .collect();
+    for expected in [
+        "Before",
+        "Header A",
+        "First paragraph",
+        "Second paragraph",
+        "Tall",
+        "Row two",
+        "Wide footer",
+        "After",
+    ] {
+        assert!(
+            paragraphs.contains(&expected),
+            "missing paragraph `{expected}` in {paragraphs:?}"
+        );
+    }
+    assert!(
+        !paragraphs.iter().any(|text| text.contains("First paragraphSecond paragraph")),
+        "cell paragraphs must not be concatenated: {paragraphs:?}"
+    );
+
+    let reopened = convert_docx_to_html(&bytes).map_err(|error| format!("reopen: {error}"))?;
+    assert!(reopened.contains("<table"), "reopened package has a table: {reopened}");
+    assert!(reopened.contains("data-grid=\"2000 4000\""), "grid round-trips: {reopened}");
+    assert!(reopened.contains("colspan=\"2\""), "gridSpan round-trips: {reopened}");
+    assert!(reopened.contains("rowspan=\"2\""), "vMerge round-trips: {reopened}");
+    Ok(())
+}
+
+#[test]
+fn new_docx_export_keeps_plain_table_borderless_and_table_text_out_of_body() -> Result<(), String> {
+    let html = concat!(
+        "<p>Before</p>",
+        "<table class=\"docs-table docs-tbl-style-plain\" data-docs-tbl-borders=\"0\">",
+        "<tbody><tr><td>Plain cell</td><td>Second cell</td></tr></tbody></table>",
+        "<p>After</p>"
+    );
+    let bytes = convert_html_to_docx("Plain", html).map_err(|error| format!("export: {error}"))?;
+    let xml = crate::ooxml::main_document_xml(&bytes)
+        .map_err(|error| format!("document xml: {error}"))?;
+    assert!(xml.contains("<w:tbl>"), "native table emitted");
+    assert!(xml.contains("Plain cell") && xml.contains("Second cell"));
+    assert!(
+        !xml.contains(r#"w:val="single""#),
+        "plain table must not print cell borders: {xml}"
+    );
+    Ok(())
+}
+
 #[test]
 fn an_edited_cell_paragraph_round_trips_without_merging() -> Result<(), String> {
     let original = cell_docx(&["Job title", "2020 - 2024", "Led the platform team"]);
@@ -266,5 +350,63 @@ fn production_open_path_keeps_a_cell_line_break() -> Result<(), String> {
         Some(original.as_slice()),
         "the untouched package is returned byte for byte"
     );
+    Ok(())
+}
+
+/// #4210 — a downloaded Word file built from an authored table opens through
+/// the native editor, round-trips a cell edit, and undoes that edit without a
+/// Word repair prompt (the package is valid OOXML and reopens cleanly).
+#[test]
+fn downloaded_word_output_opens_in_native_editor_without_repair_prompt_and_undoes_edits() -> Result<(), String> {
+    let html = concat!(
+        "<p>Before</p>",
+        "<table class=\"docs-table docs-tbl-style-grid\">",
+        "<colgroup><col data-twips=\"3000\" style=\"width:200px\">",
+        "<col data-twips=\"3000\" style=\"width:200px\"></colgroup>",
+        "<tbody>",
+        "<tr><td><p>Header</p><p>Second line</p></td><td><p>kept</p></td></tr>",
+        "<tr><td colspan=\"2\"><p>Wide footer</p></td></tr>",
+        "</tbody></table>",
+        "<p>After</p>"
+    );
+    let downloaded = convert_html_to_docx("Report", html)
+        .map_err(|error| format!("downloaded export: {error}"))?;
+    docx_rs::read_docx(&downloaded)
+        .map_err(|error| format!("Word parser would repair the download: {error}"))?;
+    let xml = crate::ooxml::main_document_xml(&downloaded)
+        .map_err(|error| format!("downloaded document.xml: {error}"))?;
+    assert!(xml.contains("<w:tbl>"), "native Word table in download: {xml}");
+    assert!(xml.contains("<w:tblGrid>"), "table grid in download: {xml}");
+    assert!(xml.contains("<w:gridSpan"), "colspan in download: {xml}");
+    assert!(xml.contains("Header") && xml.contains("Second line") && xml.contains("kept"), "{xml}");
+    assert!(
+        !xml.to_ascii_lowercase().contains("<w:repair"),
+        "no repair marker is emitted: {xml}"
+    );
+
+    let opened = crate::ooxml::load_docx_preserving(&downloaded)
+        .map_err(|error| format!("native editor open: {error}"))?;
+    assert!(opened.html.contains("<table") && opened.html.contains("Second line"), "{}", opened.html);
+    let editor_html = convert_docx_to_html(&downloaded)
+        .map_err(|error| format!("reopen editor html: {error}"))?;
+    let edited = editor_html.replace("kept", "kept edited");
+    let edited_model = crate::storage_core::html_to_paragraphs(&edited);
+    let patched = crate::docx_patch::patch_docx_with_content(&downloaded, &edited_model, &edited)
+        .map_err(|error| error.code().to_string())?;
+    let patched_bytes = patched.bytes.ok_or_else(|| format!("edit refused: {}", patched.report.warning_codes()))?;
+    let patched_xml = crate::ooxml::main_document_xml(&patched_bytes)
+        .map_err(|error| format!("patched download xml: {error}"))?;
+    assert!(patched_xml.contains("kept edited") && patched_xml.contains("<w:tbl>"), "{patched_xml}");
+
+    let original_model = crate::storage_core::html_to_paragraphs(&editor_html);
+    let undone = crate::docx_patch::patch_docx_with_content(&patched_bytes, &original_model, &editor_html)
+        .map_err(|error| error.code().to_string())?;
+    let undone_bytes = undone.bytes.ok_or_else(|| format!("undo refused: {}", undone.report.warning_codes()))?;
+    let undone_xml = crate::ooxml::main_document_xml(&undone_bytes)
+        .map_err(|error| format!("undone download xml: {error}"))?;
+    assert!(undone_xml.contains("kept") && !undone_xml.contains("kept edited"), "{undone_xml}");
+    assert!(undone_xml.contains("<w:tbl>") && undone_xml.contains("<w:gridSpan"), "{undone_xml}");
+    docx_rs::read_docx(&undone_bytes)
+        .map_err(|error| format!("undone download needs repair: {error}"))?;
     Ok(())
 }

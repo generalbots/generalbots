@@ -1,6 +1,5 @@
 //! #2522 — hostile-file gate, macro stripping and fail-closed policy tests for
-//! the slides import boundary. Kept in a separate file so the handler stays
-//! under the repository's 450-line limit.
+//! the slides import boundary (split out to keep the handler under 450 lines).
 
 use super::*;
 use crate::auth::SlidesUser;
@@ -317,6 +316,7 @@ fn slides_state(drive: MemoryDrive) -> Arc<SlidesState<MemoryDrive>> {
     Arc::new(SlidesState {
         drive: Some(drive),
         conn: Arc::new(conn),
+        bucket_name: "test-bucket".to_string(),
         get_default_bot: Arc::new(|_conn: &mut diesel::PgConnection| {
             (uuid::Uuid::nil(), "test-bot".to_string())
         }),
@@ -445,3 +445,7 @@ mod slides_hostile_corpus;
 #[cfg(test)]
 #[path = "issue_3734_reopen_tests.rs"]
 mod issue_3734_reopen_tests;
+
+#[cfg(test)]
+#[path = "import_source_state_tests.rs"]
+mod import_source_state_tests;

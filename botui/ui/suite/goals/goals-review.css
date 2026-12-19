@@ -70,6 +70,86 @@
 .goals-review-status[data-kind="error"] { color: var(--id-danger-text); }
 .goals-review-status[data-kind="success"] { color: var(--id-success); }
 
+/* #4220/#4221/#4222 — incomplete state, briefing and follow-up detail. */
+.goals-review-incomplete,
+.review-incomplete-message {
+    margin: 0;
+    padding: var(--id-space-3);
+    border: 1px solid var(--id-danger-line);
+    border-radius: var(--id-radius-card);
+    background: var(--id-danger-soft);
+    color: var(--id-danger-text);
+    font-size: var(--id-text-sm);
+}
+
+.goals-review-briefing {
+    display: flex;
+    flex-direction: column;
+    gap: var(--id-space-3);
+    padding: var(--id-space-3);
+    border: 1px solid var(--border-color, color-mix(in srgb, var(--id-line) 35%, transparent));
+    border-radius: var(--id-radius-card);
+    background: var(--id-surface-solid, transparent);
+}
+
+.goals-briefing-head h3,
+.goals-review-briefing h4 {
+    margin: 0;
+    color: var(--text-primary);
+}
+
+.goals-briefing-context,
+.goals-briefing-meta,
+.goals-briefing-note,
+.goals-briefing-proposal-text {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: var(--id-text-sm);
+}
+
+.goals-briefing-counts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--id-space-2);
+}
+
+.goals-briefing-count {
+    padding: var(--id-space-1) var(--id-space-2);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-pill);
+    background: var(--id-accent-soft);
+    color: var(--id-ink);
+    font-size: var(--id-text-xs);
+}
+
+.goals-briefing-list,
+.goals-followup-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--id-space-2);
+}
+
+.goals-briefing-item,
+.goals-followup-row {
+    display: flex;
+    flex-direction: column;
+    gap: var(--id-space-1);
+    padding: var(--id-space-2);
+    border-bottom: 1px solid var(--id-line-soft);
+}
+
+.goals-followup-verification {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: var(--id-text-xs);
+}
+
+.goals-followup-verification[data-verification-status="verified"] { color: var(--id-success); }
+.goals-followup-verification[data-verification-status="not_verified"] { color: var(--id-danger-text); }
+
 .goals-review-list {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr));

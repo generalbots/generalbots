@@ -132,3 +132,11 @@ slides-masters-review-contrast = {layout}: {role} 대비 {ratio}:1이 {min}:1 �
 slides-masters-review-font = {theme}: {key}이(가) 승인된 브랜드 글꼴에 없는 "{font}"을(를) 사용합니다
 slides-masters-review-media = 슬라이드 {n}: {role} 미디어 "{src}"이(가) 없습니다
 slides-masters-review-alignment = {layout}: {role}이(가) x={x}에서 시작하며 {margin}이(가) 아닙니다
+
+# Missing user-facing strings added for UI coverage
+slides-masters-theme-preview = 테마 실시간 미리보기
+slides-masters-theme-sample-title = 슬라이드 제목
+slides-masters-theme-sample-body = 본문 텍스트 샘플
+slides-masters-theme-usage = 명시적 테마가 지정된 슬라이드 {n}개에 상속됨.
+slides-masters-layout-gallery = 레이아웃
+slides-masters-layout-usage = 슬라이드 {n}개

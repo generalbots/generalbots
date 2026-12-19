@@ -6,8 +6,14 @@
   function authHeaders(extra) {
     var headers = Object.assign({}, extra || {});
     var security = window.GBSecurity;
-    return security && typeof security.buildAuthHeaders === "function"
-      ? security.buildAuthHeaders(headers) : headers;
+    if (security && typeof security.buildAuthHeaders === "function") {
+      return security.buildAuthHeaders(headers);
+    }
+    var match = document.cookie.match(/(?:^|;\s*)csrf_token=([^;]+)/);
+    if (match && !headers["X-CSRF-Token"]) {
+      headers["X-CSRF-Token"] = decodeURIComponent(match[1]);
+    }
+    return headers;
   }
 
   function liveSheetId() {
@@ -163,11 +169,13 @@
   }
 
   function importFile(input) {
-    var file = input && input.files && input.files[0];
-    if (!file) return;
+    var file = input && typeof File !== "undefined" && input instanceof File
+      ? input
+      : (input && input.files && input.files[0]);
+    if (!file) return Promise.resolve(false);
     var form = new FormData();
-    form.append("file", file);
-    fetch("/api/sheet/import", {
+    form.append("file", file, file.name || "workbook.xlsx");
+    return fetch("/api/sheet/import", {
       method: "POST",
       headers: authHeaders(),
       body: form,
@@ -180,14 +188,17 @@
         if (nameInput && sheet && sheet.name) nameInput.value = sheet.name;
         notify(label("import.done", "Workbook imported"), false);
         if (sheet && sheet.id && typeof window.loadSheet === "function") {
-          window.loadSheet(sheet.id);
+          return window.loadSheet(sheet.id);
         }
+        return sheet;
       })
       .catch(function (error) {
         notify(label("import.failed", "Import failed: ") + error.message, true);
+        return false;
       })
-      .then(function () {
-        input.value = "";
+      .then(function (result) {
+        if (input && typeof input.value === "string") input.value = "";
+        return result;
       });
   }
 
@@ -246,7 +257,7 @@
   function openPivot() {
     var source = pivotContext();
     if (!source.sheet || !source.worksheet) {
-      notify(label("sidebar.load_first", "Load a spreadsheet first."), true);
+      notify(label("sidebar-load-first", "Load a spreadsheet first."), true);
       return;
     }
     // Snapshot the workbook and the active tab; Run() reuses it, never the live tab.
@@ -263,24 +274,25 @@
       '<div class="ss-modal-content" style="background:var(--sheet-bg-elevated, var(--id-surface-solid));border:1px solid var(--sheet-border, var(--id-line));border-radius: var(--id-radius-sm);max-width:640px;width:92%;max-height:86vh;overflow:auto;">' +
       '<div class="ss-modal-header" style="padding:16px;border-bottom:1px solid var(--sheet-border, var(--id-line));display:flex;justify-content:space-between;align-items:center;">' +
       '<h3 style="margin:0;color:var(--sheet-fg, var(--id-ink));font-size: var(--id-text-base);">' +
-      escapeHtml(label("pivot.title", "Pivot Table")) +
+      escapeHtml(label("pivot-title", "Pivot Table")) +
       "</h3>" +
       '<button type="button" data-pivot-close="1" style="background:none;border:none;color:var(--sheet-muted, var(--id-muted));cursor:pointer;font-size: var(--id-text-2xl);">×</button>' +
       "</div>" +
       '<form id="pivot-form" style="padding:16px;display:flex;flex-direction:column;gap:10px;">' +
-      fieldRow("pivot.source_range", "Source range", "source_range", "A1:C10", true) +
+      fieldRow("pivot-source-range", "Source range", "source_range", "A1:C10", true) +
       '<div id="pivot-source" data-pivot-source="1" style="color:var(--sheet-muted, var(--id-muted));font-size: var(--id-text-xs);overflow-wrap:anywhere;"></div>' +
-      fieldRow("pivot.rows", "Rows (comma-separated headers)", "rows", "Category", false) +
-      fieldRow("pivot.cols", "Columns (optional)", "cols", "Region", false) +
-      fieldRow("pivot.values", "Values (header)", "value_field", "Amount", true) +
+      fieldRow("pivot-rows", "Rows (comma-separated headers)", "rows", "Category", false) +
+      fieldRow("pivot-cols", "Columns (optional)", "cols", "Region", false) +
+      fieldRow("pivot-values", "Values (header)", "value_field", "Amount", true) +
       '<label style="color:var(--sheet-fg, var(--id-ink));font-size: var(--id-text-xs);display:flex;flex-direction:column;gap:4px;">' +
-      escapeHtml(label("pivot.agg", "Aggregation")) +
+      escapeHtml(label("pivot-agg", "Aggregation")) +
       '<select name="agg" style="padding:8px;background:var(--sheet-bg, var(--id-surface-solid));border:1px solid var(--sheet-border, var(--id-line));border-radius: var(--id-radius-sm);color:var(--sheet-fg, var(--id-ink));">' +
       '<option value="SUM">SUM</option><option value="COUNT">COUNT</option>' +
+      '<option value="COUNT_NUMBERS">COUNT NUMBERS</option>' +
       '<option value="AVG">AVG</option><option value="MIN">MIN</option><option value="MAX">MAX</option>' +
       "</select></label>" +
       '<button type="submit" style="background:var(--id-accent);color:var(--id-on-accent);border:none;padding:10px;border-radius: var(--id-radius-sm);cursor:pointer;font-weight:600;">' +
-      escapeHtml(label("pivot.run", "Run pivot")) +
+      escapeHtml(label("pivot-run", "Run pivot")) +
       "</button>" +
       '<div id="pivot-result" style="min-height:48px;color:var(--id-text);font-size: var(--id-text-xs);"></div>' +
       "</form>" +
@@ -325,55 +337,134 @@
   }
 
   function displayKey(value) {
-    return escapeHtml(String(value || "").split("\u0000").join(" / ")) || "(blank)";
+    var parts = String(value == null ? "" : value).split("\u0000");
+    var allBlank = parts.every(function (part) { return part === ""; });
+    var text = allBlank ? "" : parts.join(" / ");
+    return escapeHtml(text) || "(blank)";
+  }
+
+  function measureSpecs(result, valueLabel) {
+    if (Array.isArray(result.values) && result.values.length) {
+      return result.values.map(function (entry) {
+        return { field: entry.field || "", agg: entry.agg || "" };
+      });
+    }
+    return [{ field: valueLabel || "", agg: "" }];
+  }
+
+  function measureLabel(spec) {
+    return spec.agg ? spec.field + " (" + spec.agg + ")" : spec.field;
+  }
+
+  function measureAt(value, index) {
+    if (Array.isArray(value)) return value[index];
+    return index === 0 ? value : null;
   }
 
   function renderPivot(container, result, valueLabel) {
     if (!result) {
-      container.textContent = label("pivot.empty", "No result.");
+      container.textContent = label("pivot-empty", "No result.");
       return;
     }
     var rowKeys = result.rowKeys || [], colKeys = result.colKeys || [];
     var cells = result.cells || {}, rowTotals = result.rowTotals || {}, colTotals = result.colTotals || {};
     var shownRows = rowKeys.slice(0, CELL_LIMIT);
     var shownCols = colKeys.slice(0, CELL_LIMIT);
-    var cellValue = function (rowKey, colKey) {
-      return formatValue(cells[rowKey + "\u0000" + colKey + "\u0000" + 0]);
+    var specs = measureSpecs(result, valueLabel);
+    var measureCount = specs.length;
+    var rowFields = Array.isArray(result.rowFields) ? result.rowFields : null;
+    var colFields = Array.isArray(result.colFields) ? result.colFields : null;
+    var hasRowAxis = rowFields ? rowFields.length > 0 : true;
+    var hasColAxis = colFields ? colFields.length > 0 : colKeys.length > 0;
+    var rowHeader = result.rowLabel || (rowFields && rowFields.length ? rowFields.join(" / ") : (valueLabel || label("pivot-row", "Row")));
+    var cellValue = function (rowKey, colKey, measureIndex) {
+      return formatValue(cells[rowKey + "\u0000" + colKey + "\u0000" + measureIndex]);
     };
     var th = 'padding:6px 8px;border-bottom:1px solid var(--sheet-border, var(--id-ink));text-align:left;color:var(--sheet-fg, var(--id-gray-100));';
     var td = "padding:6px 8px;border-bottom:1px solid var(--sheet-border, var(--id-line));color:var(--id-text);";
     var html = '<div style="overflow:auto;max-height:50vh;"><table style="border-collapse:collapse;width:100%;font-size: var(--id-text-xs);">';
-    html += "<tr><th style=\"" + th + "\">" + escapeHtml(valueLabel) + "</th>";
-    if (shownCols.length === 0) {
-      html += '<th style="' + th + '">' + escapeHtml(valueLabel) + "</th>";
-    }
-    shownCols.forEach(function (colKey) {
-      html += '<th style="' + th + '">' + displayKey(colKey) + "</th>";
-    });
-    html += '<th style="' + th + '">' + escapeHtml(label("pivot.total", "Total")) + "</th></tr>";
-    shownRows.forEach(function (rowKey) {
-      html += "<tr><th style=\"" + th + '">' + displayKey(rowKey) + "</th>";
-      if (shownCols.length === 0) {
-        html += '<td style="' + td + '">' + cellValue(rowKey, "") + "</td>";
-      }
-      shownCols.forEach(function (colKey) {
-        html += '<td style="' + td + '">' + cellValue(rowKey, colKey) + "</td>";
+    html += "<tr><th style=\"" + th + "\">" + escapeHtml(rowHeader) + "</th>";
+    if (!hasColAxis) {
+      specs.forEach(function (spec) {
+        html += '<th style="' + th + '">' + escapeHtml(measureLabel(spec)) + "</th>";
       });
-      html += '<td style="' + td + '">' + formatValue(rowTotals[rowKey]) + "</td></tr>";
-    });
-    html += '<tr><th style="' + th + '">' + escapeHtml(label("pivot.total", "Total")) + "</th>";
-    if (shownCols.length === 0) {
-      html += '<td style="' + td + '"></td>';
+    } else {
+      shownCols.forEach(function (colKey) {
+        if (measureCount === 1) {
+          html += '<th style="' + th + '">' + displayKey(colKey) + "</th>";
+        } else {
+          specs.forEach(function (spec) {
+            html += '<th style="' + th + '">' + displayKey(colKey) + " (" + escapeHtml(spec.agg) + ")</th>";
+          });
+        }
+      });
+      if (measureCount === 1) {
+        html += '<th style="' + th + '">' + escapeHtml(label("pivot-total", "Total")) + "</th>";
+      } else {
+        specs.forEach(function (spec) {
+          html += '<th style="' + th + '">' + escapeHtml(label("pivot-total", "Total")) + " (" + escapeHtml(spec.agg) + ")</th>";
+        });
+      }
     }
-    shownCols.forEach(function (colKey) {
-      html += '<td style="' + td + '">' + formatValue(colTotals[colKey]) + "</td>";
-    });
-    html += '<td style="' + td + '">' + formatValue(result.grandTotal) + "</td></tr>";
+    html += "</tr>";
+    if (hasRowAxis) {
+      shownRows.forEach(function (rowKey) {
+        html += "<tr><th style=\"" + th + '">' + displayKey(rowKey) + "</th>";
+        if (!hasColAxis) {
+          for (var measure = 0; measure < measureCount; measure += 1) {
+            html += '<td style="' + td + '">' + cellValue(rowKey, "", measure) + "</td>";
+          }
+        } else {
+          shownCols.forEach(function (colKey) {
+            for (var cellMeasure = 0; cellMeasure < measureCount; cellMeasure += 1) {
+              html += '<td style="' + td + '">' + cellValue(rowKey, colKey, cellMeasure) + "</td>";
+            }
+          });
+          for (var totalMeasure = 0; totalMeasure < measureCount; totalMeasure += 1) {
+            html += '<td style="' + td + '">' + formatValue(measureAt(rowTotals[rowKey], totalMeasure)) + "</td>";
+          }
+        }
+        html += "</tr>";
+      });
+      html += '<tr><th style="' + th + '">' + escapeHtml(label("pivot-total", "Total")) + "</th>";
+      if (!hasColAxis) {
+        for (var grandMeasure = 0; grandMeasure < measureCount; grandMeasure += 1) {
+          html += '<td style="' + td + '">' + formatValue(measureAt(result.grandTotal, grandMeasure)) + "</td>";
+        }
+      } else {
+        shownCols.forEach(function (colKey) {
+          for (var colMeasure = 0; colMeasure < measureCount; colMeasure += 1) {
+            html += '<td style="' + td + '">' + formatValue(measureAt(colTotals[colKey], colMeasure)) + "</td>";
+          }
+        });
+        for (var totalGrand = 0; totalGrand < measureCount; totalGrand += 1) {
+          html += '<td style="' + td + '">' + formatValue(measureAt(result.grandTotal, totalGrand)) + "</td>";
+        }
+      }
+      html += "</tr>";
+    } else {
+      html += '<tr><th style="' + th + '">' + escapeHtml(label("pivot-total", "Total")) + "</th>";
+      if (!hasColAxis) {
+        for (var onlyGrand = 0; onlyGrand < measureCount; onlyGrand += 1) {
+          html += '<td style="' + td + '">' + formatValue(measureAt(result.grandTotal, onlyGrand)) + "</td>";
+        }
+      } else {
+        shownCols.forEach(function (colKey) {
+          for (var colOnlyMeasure = 0; colOnlyMeasure < measureCount; colOnlyMeasure += 1) {
+            html += '<td style="' + td + '">' + formatValue(measureAt(colTotals[colKey], colOnlyMeasure)) + "</td>";
+          }
+        });
+        for (var colOnlyGrand = 0; colOnlyGrand < measureCount; colOnlyGrand += 1) {
+          html += '<td style="' + td + '">' + formatValue(measureAt(result.grandTotal, colOnlyGrand)) + "</td>";
+        }
+      }
+      html += "</tr>";
+    }
     html += "</table></div>";
     if (rowKeys.length > CELL_LIMIT || colKeys.length > CELL_LIMIT) {
       html +=
         '<div style="margin-top:8px;color:var(--id-warn);font-size: var(--id-text-xs);">' +
-        escapeHtml(label("pivot.truncated", "Showing the first 200 rows/columns.")) +
+        escapeHtml(label("pivot-truncated", "Showing the first 200 rows/columns.")) +
         "</div>";
     }
     container.innerHTML = html;
@@ -405,17 +496,17 @@
       ],
     };
     if (!body.values[0].field) {
-      resultBox.textContent = label("pivot.need_value", "Enter the header of the values column.");
+      resultBox.textContent = label("pivot-need-value", "Enter the header of the values column.");
       return;
     }
     submit.disabled = true;
-    resultBox.textContent = label("pivot.running", "Calculating…");
+    resultBox.textContent = label("pivot-running", "Calculating…");
     postJson("/api/sheet/pivot", body)
       .then(function (data) {
         renderPivot(resultBox, data && data.result, body.values[0].field);
       })
       .catch(function (error) {
-        resultBox.textContent = label("pivot.failed", "Pivot failed: ") + error.message;
+        resultBox.textContent = label("pivot-failed", "Pivot failed: ") + error.message;
       })
       .then(function () {
         submit.disabled = false;

@@ -15,6 +15,10 @@ pub enum IntegrationError {
     NotFound,
     #[error("credential store unavailable")]
     VaultUnavailable,
+    #[error("provider unavailable")]
+    ProviderUnavailable,
+    #[error("banking pilot disabled")]
+    PilotDisabled,
     #[error("{0}")]
     Validation(String),
     #[error("storage failure")]
@@ -31,6 +35,8 @@ impl IntegrationError {
                 "Access to this bot is not allowed for the caller",
             ),
             Self::NotFound => (StatusCode::NOT_FOUND, "Resource not found"),
+            Self::ProviderUnavailable => (StatusCode::SERVICE_UNAVAILABLE, "Provider unavailable"),
+            Self::PilotDisabled => (StatusCode::FORBIDDEN, "Banking pilot disabled"),
             Self::VaultUnavailable => (
                 StatusCode::SERVICE_UNAVAILABLE,
                 "Credential store unavailable; request rejected",
@@ -51,6 +57,8 @@ impl IntoResponse for IntegrationError {
                 log::debug!("integration connection denied: unauthorized scope")
             }
             Self::NotFound => log::debug!("integration connection lookup miss"),
+            Self::ProviderUnavailable => log::warn!("integration provider unavailable"),
+            Self::PilotDisabled => log::debug!("banking pilot disabled"),
             Self::Validation(reason) => {
                 log::warn!("integration connection validation failed: {reason}")
             }

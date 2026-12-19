@@ -38,6 +38,7 @@ fn presentation(name: &str, slides: Vec<Slide>) -> Presentation {
         updated_at: Utc::now(),
         source_bucket: None,
         source_path: None,
+        slide_size: None,
         classification: None,
     }
 }
@@ -92,6 +93,12 @@ fn image(src: &str) -> SlideElement {
             ..Default::default()
         },
     )
+}
+
+fn cropped_image(src: &str, crop: ImageCrop) -> SlideElement {
+    let mut picture = image(src);
+    picture.content.crop = Some(crop);
+    picture
 }
 
 #[test]
@@ -527,4 +534,429 @@ fn a_mixed_deck_gets_one_page_per_slide_in_each_own_size() {
             "page {index} must keep the slide's width/height ratio"
         );
     }
+}
+
+#[test]
+fn html_export_paints_pictures_shapes_css_colors_and_authored_pages() {
+    let mut picture = image("https://x.test/photo.png");
+    picture.x = 40.0;
+    picture.y = 30.0;
+    picture.width = 200.0;
+    picture.height = 100.0;
+    let mut shape = element(
+        "shape",
+        ElementContent {
+            shape_type: Some("circle".to_string()),
+            ..Default::default()
+        },
+    );
+    shape.style.fill = Some("336699".to_string());
+    shape.style.opacity = Some(0.5);
+    let mut headed = text("Hello", Some(24.0));
+    headed.style.color = Some("0f3d2e".to_string());
+    headed.rotation = 15.0;
+    let mut s = slide(vec![picture, shape, headed]);
+    s.background.color = Some("#ffffff".to_string());
+    let mut deck = presentation("Fidelity", vec![s]);
+    deck.slide_size = Some(SlideSize::new(720.0, 540.0));
+
+    let html = export_to_html(&deck);
+    assert!(
+        html.contains("width: 720px; height: 540px;"),
+        "the authored 4:3 page must be used: {html}"
+    );
+    assert!(
+        html.contains("<img src=\"https://x.test/photo.png\""),
+        "imported pictures must render as images: {html}"
+    );
+    assert!(
+        html.contains("background: #336699"),
+        "shapes must keep their fill: {html}"
+    );
+    assert!(html.contains("border-radius: 50%"), "circle geometry missing");
+    assert!(
+        html.contains("color: #0f3d2e"),
+        "OOXML colour must get its CSS hash: {html}"
+    );
+    assert!(
+        html.contains("transform: rotate(15deg)"),
+        "rotation must reach the printed page: {html}"
+    );
+    assert!(
+        !html.contains("element-image\"></div>"),
+        "an imported picture must never become an empty box: {html}"
+    );
+}
+
+#[test]
+fn html_export_skips_merged_continuation_cells_and_paints_cell_style() {
+    let merged = TableCell {
+        content: "Wide".to_string(),
+        colspan: 2,
+        rowspan: 2,
+        style: Some(ElementStyle {
+            fill: Some("112233".to_string()),
+            color: Some("fefefe".to_string()),
+            font_size: Some(18.0),
+            font_weight: Some("bold".to_string()),
+            ..Default::default()
+        }),
+    };
+    let table = element(
+        "table",
+        ElementContent {
+            table_data: Some(TableData {
+                rows: 2,
+                cols: 3,
+                cells: vec![
+                    vec![
+                        merged,
+                        TableCell::default(),
+                        TableCell {
+                            content: "Top".to_string(),
+                            ..Default::default()
+                        },
+                    ],
+                    vec![
+                        TableCell::default(),
+                        TableCell::default(),
+                        TableCell {
+                            content: "Bottom".to_string(),
+                            ..Default::default()
+                        },
+                    ],
+                ],
+                col_widths: Vec::new(),
+                row_heights: Vec::new(),
+            }),
+            ..Default::default()
+        },
+    );
+
+    let html = export_to_html(&presentation("Merged", vec![slide(vec![table])]));
+    assert!(
+        html.contains("colspan=\"2\"") && html.contains("rowspan=\"2\""),
+        "the merged cell keeps both spans: {html}"
+    );
+    assert_eq!(
+        html.matches("<th").count(),
+        2,
+        "only the two visible header cells are emitted: {html}"
+    );
+    assert_eq!(
+        html.matches("<td").count(),
+        1,
+        "the continuation cells must not become extra grid cells: {html}"
+    );
+    assert!(html.contains("Wide"), "{html}");
+    assert!(html.contains("Top") && html.contains("Bottom"), "{html}");
+    assert!(
+        html.contains("background:#112233;") && html.contains("color:#fefefe;"),
+        "cell fill and text colour survive: {html}"
+    );
+    assert!(
+        html.contains("font-size:18px;"),
+        "cell size survives: {html}"
+    );
+    assert!(
+        !html.contains("></td>") && !html.contains("></th>"),
+        "covered slots are skipped instead of emitted empty: {html}"
+    );
+}
+
+#[test]
+fn html_export_clips_independent_picture_crops() {
+    // #4193 — slide 6 of fixture A has two independent vertical crops. Each
+    // picture must scale inside its own overflow-hidden frame instead of
+    // letterboxing the full source.
+    let first = cropped_image(
+        "data:image/jpeg;base64,AA==",
+        ImageCrop {
+            top: 0.25758,
+            bottom: 0.25758,
+            ..Default::default()
+        },
+    );
+    let second = cropped_image(
+        "data:image/jpeg;base64,AA==",
+        ImageCrop {
+            top: 0.37090,
+            bottom: 0.37090,
+            ..Default::default()
+        },
+    );
+    let html = export_to_html(&presentation("Crops", vec![slide(vec![first, second])]));
+
+    assert_eq!(
+        html.matches("class=\"picture-crop\"").count(),
+        2,
+        "both pictures keep their own crop wrapper: {html}"
+    );
+    assert!(
+        html.contains("data-crop=\"l=0 t=0.25758 r=0 b=0.25758\""),
+        "first slide-6 crop fraction is lost: {html}"
+    );
+    assert!(
+        html.contains("data-crop=\"l=0 t=0.3709 r=0 b=0.3709\""),
+        "second slide-6 crop fraction is lost: {html}"
+    );
+    assert!(
+        html.contains("height:206.2536%") && html.contains("top:-53.1268%"),
+        "first crop must scale to the visible 48.484% band: {html}"
+    );
+    assert!(
+        html.contains("height:387.2967%") && html.contains("top:-143.6483%"),
+        "second crop must scale independently to the visible 25.82% band: {html}"
+    );
+    assert!(
+        html.contains("overflow:hidden") && html.contains("object-fit:fill"),
+        "cropped pictures need clipping and stretched source: {html}"
+    );
+    assert!(
+        !html.contains("element-image\"></div>"),
+        "cropped imported pictures must never collapse to empty boxes: {html}"
+    );
+}
+
+#[test]
+fn svg_export_clips_cropped_picture_inside_its_frame() {
+    let picture = cropped_image(
+        "data:image/jpeg;base64,AA==",
+        ImageCrop {
+            top: 0.25758,
+            bottom: 0.25758,
+            ..Default::default()
+        },
+    );
+    let svg = export_to_svg(&slide(vec![picture]), 960, 540);
+    assert!(
+        svg.contains("<clipPath id=\"picture-crop-0\">"),
+        "cropped SVG pictures need a clip path: {svg}"
+    );
+    assert!(
+        svg.contains("height=\"103.1268"),
+        "the source is scaled beyond the frame height: {svg}"
+    );
+    assert!(svg.contains("clip-path=\"url(#picture-crop-0)\""));
+}
+
+#[test]
+fn pdf_export_draws_shapes_and_clips_cropped_pictures() {
+    use base64::Engine as _;
+
+    // A minimal JPEG marker sequence carries the SOF dimensions the PDF
+    // writer embeds as a DCTDecode image XObject.
+    let jpeg: &[u8] = &[
+        0xFF, 0xD8, 0xFF, 0xC0, 0x00, 0x0B, 0x08, 0x00, 0x02, 0x00, 0x03, 0x01,
+        0x01, 0x11, 0x00, 0xFF, 0xD9,
+    ];
+    let src = format!(
+        "data:image/jpeg;base64,{}",
+        base64::engine::general_purpose::STANDARD.encode(jpeg)
+    );
+    let mut shape = element(
+        "shape",
+        ElementContent {
+            shape_type: Some("rectangle".to_string()),
+            ..Default::default()
+        },
+    );
+    shape.style.fill = Some("#ff0000".to_string());
+    let first = cropped_image(
+        &src,
+        ImageCrop {
+            top: 0.25758,
+            bottom: 0.25758,
+            ..Default::default()
+        },
+    );
+    let second = cropped_image(
+        &src,
+        ImageCrop {
+            top: 0.37090,
+            bottom: 0.37090,
+            ..Default::default()
+        },
+    );
+    let pdf = export_to_pdf(&presentation("Painted", vec![slide(vec![shape, first, second])]))
+        .expect("pdf");
+    let text = String::from_utf8_lossy(&pdf);
+
+    assert!(
+        text.contains("/Subtype /Image")
+            && text.contains("/Filter /DCTDecode")
+            && text.contains("/Width 3 /Height 2"),
+        "pictures must embed as image XObjects: {text}"
+    );
+    assert!(
+        text.contains("/Im1") && text.contains("/Im2"),
+        "both independent pictures must reach the page resources: {text}"
+    );
+    assert!(
+        text.contains("1 0 0 rg"),
+        "shape fills must paint instead of staying empty: {text}"
+    );
+    assert_eq!(
+        text.matches(" re W n ").count(),
+        2,
+        "each cropped picture is clipped to its own frame: {text}"
+    );
+    assert!(
+        text.contains("100 0 0 103.127") && text.contains("100 0 0 193.648"),
+        "the two slide-6 crops scale to distinct source bands: {text}"
+    );
+}
+
+#[test]
+fn pdf_export_embeds_rgba_png_with_soft_mask() {
+    use base64::Engine as _;
+    use flate2::write::ZlibEncoder;
+    use flate2::Compression;
+    use std::io::Write as _;
+
+    let mut encoder = ZlibEncoder::new(Vec::new(), Compression::default());
+    encoder
+        .write_all(&[0, 255, 0, 0, 255])
+        .expect("png filtered row");
+    let idat = encoder.finish().expect("png zlib stream");
+    let mut png = b"\x89PNG\r\n\x1a\n".to_vec();
+    {
+        let mut chunk = |kind: &[u8; 4], data: &[u8]| {
+            png.extend_from_slice(&(data.len() as u32).to_be_bytes());
+            png.extend_from_slice(kind);
+            png.extend_from_slice(data);
+            png.extend_from_slice(&[0, 0, 0, 0]);
+        };
+        let mut ihdr = Vec::new();
+        ihdr.extend_from_slice(&1u32.to_be_bytes());
+        ihdr.extend_from_slice(&1u32.to_be_bytes());
+        ihdr.extend_from_slice(&[8, 6, 0, 0, 0]);
+        chunk(b"IHDR", &ihdr);
+        chunk(b"IDAT", &idat);
+        chunk(b"IEND", &[]);
+    }
+    let src = format!(
+        "data:image/png;base64,{}",
+        base64::engine::general_purpose::STANDARD.encode(&png)
+    );
+    let pdf = export_to_pdf(&presentation("Alpha", vec![slide(vec![image(&src)])])).expect("pdf");
+    let text = String::from_utf8_lossy(&pdf);
+    assert!(
+        text.contains("/ColorSpace /DeviceRGB") && text.contains("/SMask"),
+        "RGBA PNG colour and alpha must both embed: {text}"
+    );
+    assert!(
+        text.contains("/Filter /FlateDecode"),
+        "PNG samples are re-compressed for PDF: {text}"
+    );
+}
+
+#[test]
+fn a_deck_with_a_poster_chart_and_table_exports_one_sized_page_each() {
+    let theme = theme();
+    let poster = crate::layouts::create_poster_slide(&theme);
+    let chart = element(
+        "chart",
+        ElementContent {
+            text: Some("Revenue".to_string()),
+            chart_data: Some(ChartData {
+                chart_type: "bar".to_string(),
+                labels: vec!["Q1".to_string()],
+                datasets: vec![ChartDataset {
+                    label: "2026".to_string(),
+                    data: vec![10.0],
+                    color: "#3b82f6".to_string(),
+                }],
+            }),
+            ..Default::default()
+        },
+    );
+    let table = element(
+        "table",
+        ElementContent {
+            table_data: Some(TableData {
+                rows: 1,
+                cols: 2,
+                cells: vec![vec![
+                    TableCell {
+                        content: "Region".to_string(),
+                        ..Default::default()
+                    },
+                    TableCell {
+                        content: "Sales".to_string(),
+                        ..Default::default()
+                    },
+                ]],
+                col_widths: Vec::new(),
+                row_heights: Vec::new(),
+            }),
+            ..Default::default()
+        },
+    );
+    let mut chart_slide = slide(vec![chart]);
+    chart_slide.id = "s2".to_string();
+    let mut table_slide = slide(vec![table]);
+    table_slide.id = "s3".to_string();
+    let deck = presentation("Fixture B", vec![poster, chart_slide, table_slide]);
+    let pdf = export_to_pdf(&deck).expect("pdf");
+
+    let boxes = pdf_page_boxes(&pdf);
+    assert_eq!(boxes.len(), 3, "one page per slide, never a blank extra page");
+    assert!(
+        boxes[0].1 > boxes[0].0,
+        "the poster keeps its portrait page: {:?}",
+        boxes[0]
+    );
+    assert!(boxes[1].0 > boxes[1].1, "the chart slide is landscape");
+    assert!(boxes[2].0 > boxes[2].1, "the table slide is landscape");
+    let text = String::from_utf8_lossy(&pdf);
+    assert!(
+        text.contains("Revenue") && text.contains("Q1: 10"),
+        "native chart data stays selectable in the PDF: {text}"
+    );
+    assert!(
+        text.contains("Region | Sales"),
+        "native table cells stay selectable in the PDF: {text}"
+    );
+    assert_eq!(
+        text.matches("BT\n").count(),
+        3,
+        "each page carries its own text layer"
+    );
+}
+
+#[test]
+fn html_export_theme_ink_text_fill_and_line_strokes() {
+    let mut body = text("Body", Some(20.0));
+    body.style.color = Some("#zzzzzz".to_string());
+    body.style.fill = Some("445566".to_string());
+    let mut line = element(
+        "shape",
+        ElementContent {
+            shape_type: Some("line".to_string()),
+            ..Default::default()
+        },
+    );
+    line.style.stroke = Some("aabbcc".to_string());
+    line.style.stroke_width = Some(4.0);
+    let mut deck = presentation("Themed", vec![slide(vec![body, line])]);
+    deck.theme.colors.text = "#f0e0d0".to_string();
+
+    let html = export_to_html(&deck);
+    assert!(
+        html.contains("color: #f0e0d0"),
+        "an invalid text colour falls back to the deck theme ink: {html}"
+    );
+    assert!(
+        html.contains("background: #445566"),
+        "a text box keeps its authored fill: {html}"
+    );
+    assert!(
+        html.contains("border-top: 4px solid #aabbcc"),
+        "a line keeps its authored stroke and width: {html}"
+    );
+    assert!(
+        !html.contains("border: 4px solid #aabbcc"),
+        "a line must not turn into a full four-sided box border: {html}"
+    );
 }

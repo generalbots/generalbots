@@ -256,6 +256,9 @@
     var ws = sheet && sheet.worksheets && sheet.worksheets[D.WORKSHEET_INDEX];
     var rules = ws && ws.conditional_formats;
     if (!rules || !rules.length) return null;
+    if (window.SheetConditionalRender && typeof window.SheetConditionalRender.styleForCell === "function") {
+      return window.SheetConditionalRender.styleForCell(row, col, cellData);
+    }
     var value = cellData && cellData.value != null ? cellData.value : "";
     var num = (cellData && cellData.typed && cellData.typed.t === "number")
       ? Number(cellData.typed.v) : (cellData && cellData.typed && typeof cellData.typed.as_number === "function")

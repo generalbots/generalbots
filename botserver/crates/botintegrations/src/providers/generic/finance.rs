@@ -272,6 +272,25 @@ const WISE_ACTIONS: &[ActionSpec] = &[
         params: &[s_req("profile_id")],
     },
     ActionSpec {
+        key: "wise.statements.list",
+        method: "GET",
+        path: "/v1/profiles/{profile_id}/balance-statements/{balance_id}/statement.json",
+        summary: "Listed Wise balance statements.",
+        path_params: &["profile_id", "balance_id"],
+        query: &[],
+        body_param: None,
+        body_wrapper: None,
+        risk: Risk::Low,
+        params: &[
+            s_req("profile_id"),
+            s_req("balance_id"),
+            s_req("currency"),
+            s_req("interval_start"),
+            s_req("interval_end"),
+            s("type"),
+        ],
+    },
+    ActionSpec {
         key: "wise.transfers.create",
         method: "POST",
         path: "/v1/transfers",
@@ -288,6 +307,7 @@ const WISE_ACTIONS: &[ActionSpec] = &[
 const WISE_KEYS: &[&str] = &[
     "wise.accounts.list",
     "wise.balances.get",
+    "wise.statements.list",
     "wise.transfers.create",
 ];
 

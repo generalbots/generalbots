@@ -5,6 +5,7 @@ mod xlsx;
 pub use csv::parse_csv_to_worksheets;
 pub use odf::{is_odf_spreadsheet, parse_ods_to_worksheets};
 pub use xlsx::parse_xlsx_to_worksheets;
+pub(crate) use xlsx::parse_xlsx_to_worksheets_after_preflight;
 
 use crate::types::Spreadsheet;
 use botcore::{ImportSize, WorkClass};
@@ -138,7 +139,8 @@ pub fn import_spreadsheet_bytes_with_report(
     let mut import_report = None;
     let mut worksheets = match detected {
         "xlsx" | "xlsm" => {
-            let worksheets = parse_xlsx_to_worksheets(bytes, "xlsx")?;
+            let mut worksheets = parse_xlsx_to_worksheets(bytes, "xlsx")?;
+            super::xlsx_rules_context::resolve_workbook_rules(bytes, &mut worksheets);
             // #3192/#3193 — pivots, charts and rich text are modelled now. The
             // response names which features reached the model and which survive
             // only as passthrough bytes.

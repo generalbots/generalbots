@@ -30,7 +30,7 @@
 
   function text(x, y, value, options) {
     const opts = options || {};
-    return '<text x="' + n(x) + '" y="' + n(y) + '" fill="' + esc(opts.fill || "var(--sheet-muted, var(--id-muted))") +
+    return '<text x="' + n(x) + '" y="' + n(y) + '" fill="' + esc(opts.fill || "var(--sheet-fg, var(--id-ink))") +
       '" font-size="' + n(opts.size || 9) + '" text-anchor="' + esc(opts.anchor || "start") +
       '" font-family="sans-serif"' + (opts.weight ? ' font-weight="' + esc(opts.weight) + '"' : "") +
       '>' + esc(value) + "</text>";
@@ -71,7 +71,7 @@
   }
 
   function frame(width, height, title, alt, parts) {
-    const header = title ? [text(width / 2, 14, title, { anchor: "middle", size: 11, fill: "var(--id-text)" })] : [];
+    const header = title ? [text(width / 2, 14, title, { anchor: "middle", size: 11, fill: "var(--sheet-fg, var(--id-ink))", weight: 600 })] : [];
     return open(width, height, alt) + surface(width, height) + header.join("") + parts.join("") + "</svg>";
   }
 

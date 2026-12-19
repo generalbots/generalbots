@@ -432,8 +432,8 @@ Browser chat tests need a provider that answers exactly once. Use the
 repo-owned mock instead of an ad-hoc `/tmp` script:
 
 ```bash
-python3 scripts/mock_llm.py                  # 127.0.0.1:8090, MOCK_MODE=answer
-MOCK_MODE=tool MOCK_TOOL=drive_fetch python3 scripts/mock_llm.py
+cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin ci-tools -- mock_llm                  # 127.0.0.1:8090, MOCK_MODE=answer
+MOCK_MODE=tool MOCK_TOOL=drive_fetch cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin ci-tools -- mock_llm
 ```
 
 `answer` streams one content chunk, one `finish_reason=stop` and one `[DONE]`

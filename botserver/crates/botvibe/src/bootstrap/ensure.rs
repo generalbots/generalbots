@@ -33,24 +33,18 @@ pub(crate) fn ensure_bot_rows_conn(
         .filter(|d| !d.is_empty())
         .unwrap_or("Vibe bot project");
 
-    // PROD: adopt (preferred) or create.
-    match find_branch_bot(conn, bot.branch_id, &prod_slug) {
+    // PROD: adopt (preferred) or create. The project payload always records
+    // the real bot id so downstream features (MCP, tooling) can target the
+    // bot behind the selected project instead of guessing a slug.
+    let prod_id = match find_branch_bot(conn, bot.branch_id, &prod_slug) {
         Some(row) => {
-            let payload_patch = serde_json::json!({ "bot_id": row.id.to_string() });
-            diesel::sql_query(
-                "UPDATE vibe_projects SET payload = payload || $2::jsonb, updated_at = NOW() \
-                 WHERE id = $1",
-            )
-            .bind::<diesel::sql_types::Uuid, _>(bot.id)
-            .bind::<diesel::sql_types::Jsonb, _>(&payload_patch)
-            .execute(conn)
-            .map_err(|e| format!("link project {} to bot: {e}", bot.id))?;
             log::info!(
                 "vibe bootstrap: project {} adopted bot {} (branch {})",
                 bot.id,
                 row.id,
                 bot.branch_id
             );
+            row.id
         }
         None => {
             let id = Uuid::new_v4();
@@ -66,12 +60,31 @@ pub(crate) fn ensure_bot_rows_conn(
                 branch_id: bot.branch_id,
                 database_name: &database_name,
             })?;
+            let payload_patch = serde_json::json!({ "bot_id": id.to_string() });
+            diesel::sql_query(
+                "UPDATE vibe_projects SET payload = payload || $2::jsonb, updated_at = NOW() \
+                 WHERE id = $1",
+            )
+            .bind::<diesel::sql_types::Uuid, _>(bot.id)
+            .bind::<diesel::sql_types::Jsonb, _>(&payload_patch)
+            .execute(conn)
+            .map_err(|e| format!("link project {} to bot: {e}", bot.id))?;
             log::info!(
                 "vibe bootstrap: created PROD bot {prod_slug} (branch {})",
                 bot.branch_id
             );
+            id
         }
-    }
+    };
+    let payload_patch = serde_json::json!({ "bot_id": prod_id.to_string() });
+    diesel::sql_query(
+        "UPDATE vibe_projects SET payload = payload || $2::jsonb, updated_at = NOW() \
+         WHERE id = $1",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(bot.id)
+    .bind::<diesel::sql_types::Jsonb, _>(&payload_patch)
+    .execute(conn)
+    .map_err(|e| format!("link project {} to bot: {e}", bot.id))?;
 
     // TEST twin: always fresh, never adopted, `_dev` database (#1386).
     if find_branch_bot(conn, bot.branch_id, &test_slug).is_none() {

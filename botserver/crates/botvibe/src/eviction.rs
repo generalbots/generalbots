@@ -11,7 +11,9 @@
 //! the user now gets an explicit error and deletes something themselves.
 //!
 //! Asset cleanup still exists for the paths that genuinely delete (explicit
-//! project delete, branch delete); it is best-effort and logged.
+//! project delete, branch delete). #4512 — VM cleanup is confirmed before the
+//! project is removed: an uncertain provider result is returned as a pending
+//! deletion and durable VM ownership is retained for an idempotent retry.
 
 use std::sync::Arc;
 
@@ -35,16 +37,61 @@ pub fn cap_for_branch(pool: &DbPool, branch_id: Uuid) -> usize {
         .max(1)
 }
 
-/// Delete every asset owned by a project (best-effort, errors returned as
-/// strings for the caller to log). Shared by explicit DELETE and eviction.
-/// Steps: Incus VMs (rows + containers) → published proxy site (purge) →
-/// bound project_domains (Caddy routes + rows) → on-disk workspace directory.
-pub async fn delete_project_assets(p: &Project, lifecycle: &VmLifecycle) -> Vec<String> {
+#[derive(Debug, Clone)]
+pub struct ProjectAssetCleanup {
+    pub errors: Vec<String>,
+    pub vm_cleanup_complete: bool,
+    pub vm_cleanup_phase: Option<&'static str>,
+    pub vm_cleanup_error: Option<String>,
+}
+
+/// Delete every asset owned by a project, stopping before destructive metadata
+/// cleanup when a VM deletion cannot be confirmed.
+pub async fn delete_project_assets_report(
+    p: &Project,
+    lifecycle: &VmLifecycle,
+) -> ProjectAssetCleanup {
     let mut errors = Vec::new();
 
-    // 1. Cascade-delete the project's VMs (rows + Incus containers).
-    if let Err(e) = lifecycle.delete_all_for_project(p.id) {
-        errors.push(format!("vm cleanup: {e}"));
+    // 1. Confirm deletion of the project's VMs (rows + Incus containers).
+    // #4512 — only provider-confirmed removals or verified absence count; an
+    // unconfirmed provider result keeps the durable VM row + cleanup job and
+    // returns a pending outcome instead of deleting the project metadata.
+    match lifecycle.delete_all_for_project_report(p.id) {
+        Ok(report) if report.is_complete() => {
+            if report.settled() > 0 {
+                log::info!(
+                    "Vibe: confirmed cleanup of {} VM(s) for project {}",
+                    report.settled(),
+                    p.id
+                );
+            }
+        }
+        Ok(report) => {
+            let phase = report.first_phase();
+            let message = report
+                .error_message()
+                .unwrap_or_else(|| "VM cleanup is pending".to_string());
+            errors.push(format!("vm cleanup: {message}"));
+            return ProjectAssetCleanup {
+                errors,
+                vm_cleanup_complete: false,
+                vm_cleanup_phase: phase,
+                vm_cleanup_error: Some(message),
+            };
+        }
+        Err(error) => {
+            let safe = botsecurity_core::error_sanitizer::ErrorSanitizer::production()
+                .sanitize_message(&error);
+            let message = format!("VM cleanup could not be recorded: {safe}");
+            errors.push(format!("vm cleanup: {safe}"));
+            return ProjectAssetCleanup {
+                errors,
+                vm_cleanup_complete: false,
+                vm_cleanup_phase: Some(crate::vm_lifecycle::VmCleanupPhase::Record.as_str()),
+                vm_cleanup_error: Some(message),
+            };
+        }
     }
 
     // 1b. #3589 — dispose of the project's backup records AND their exported
@@ -100,7 +147,7 @@ pub async fn delete_project_assets(p: &Project, lifecycle: &VmLifecycle) -> Vec<
 
     // 3. Remove the workspace directory (the disk leak — it can hold node_modules,
     //    venvs and build output for the whole project lifetime).
-    let key = VmLifecycle::alm_repo(&p.name);
+    let key = VmLifecycle::project_slug(&p.name);
     if !key.is_empty() && !key.contains("..") && !key.contains('/') {
         let dir = crate::harness::workspace_root().join(&key);
         match tokio::fs::remove_dir_all(&dir).await {
@@ -110,7 +157,17 @@ pub async fn delete_project_assets(p: &Project, lifecycle: &VmLifecycle) -> Vec<
         }
     }
 
-    errors
+    ProjectAssetCleanup {
+        errors,
+        vm_cleanup_complete: true,
+        vm_cleanup_phase: None,
+        vm_cleanup_error: None,
+    }
+}
+
+/// Compatibility wrapper returning only the cleanup error strings.
+pub async fn delete_project_assets(p: &Project, lifecycle: &VmLifecycle) -> Vec<String> {
+    delete_project_assets_report(p, lifecycle).await.errors
 }
 
 /// Refuse a new `project_type` project on `branch_id` once the branch already

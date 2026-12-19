@@ -3,7 +3,6 @@ pub mod cloud;
 pub mod constants;
 pub mod html_login_url;
 pub mod js_escape;
-pub mod legacy_redirects;
 pub mod local_static;
 pub mod login;
 pub mod proxy;
@@ -66,7 +65,6 @@ pub use self::assets::{
 };
 pub use self::cloud::*;
 pub use self::constants::get_ui_root;
-pub use self::legacy_redirects::*;
 pub use self::login::{
     serve_login_cloud, serve_login_images, serve_login_index, serve_login_js, serve_login_signup,
     serve_login_suite,
@@ -77,8 +75,9 @@ pub use self::suite_ops::*;
 pub use self::ws::*;
 
 use axum::{
-    extract::DefaultBodyLimit,
-    response::Redirect,
+    extract::{DefaultBodyLimit, OriginalUri, Request, State},
+    http::{header, HeaderValue, Method, StatusCode},
+    response::{IntoResponse, Redirect, Response},
     routing::{any, get},
     Router,
 };
@@ -158,20 +157,64 @@ fn create_ui_router() -> Router<AppState> {
     Router::new().route("/*path", any(proxy_api))
 }
 
-async fn legacy_crm_redirect() -> Redirect {
-    Redirect::permanent("/suite/xrm/xrm.html")
+/// Narrow proxy for the Cloud/Login HTMX fragments (#4241). Only GET/HEAD to
+/// an allowlisted fragment path reaches the owning botserver router; static
+/// sidebar assets keep working, unknown paths are 404 and writes are 405.
+/// Personalized fragments always carry `Cache-Control: no-store`.
+async fn segment_fragment_proxy(
+    state: AppState,
+    uri: OriginalUri,
+    req: Request<axum::body::Body>,
+    sidebar: bool,
+) -> Response {
+    let path = uri.path().to_string();
+    // The create-bot sheet posts its form to the owning botserver router; every
+    // other fragment route is read-only (GET/HEAD). CSRF is enforced there.
+    let allows_post = path == "/cloud/partials/bots/create";
+    if !matches!(*req.method(), Method::GET | Method::HEAD)
+        && !(allows_post && *req.method() == Method::POST)
+    {
+        return StatusCode::METHOD_NOT_ALLOWED.into_response();
+    }
+    if path == "/cloud/partials/sidebar.html" {
+        let sidebar_path = "partials/sidebar.html".to_string();
+        return if sidebar {
+            login::serve_login_cloud(axum::extract::Path(sidebar_path)).await
+        } else {
+            cloud::serve_cloud(axum::extract::Path(sidebar_path), uri).await
+        };
+    }
+    let Some(policy) = cloud::cloud_fragment_policy(&path) else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let mut response = proxy_api(State(state), uri, req).await;
+    response.headers_mut().insert(
+        header::CACHE_CONTROL,
+        HeaderValue::from_static("no-store"),
+    );
+    // The policy is enforced here; the backend still resolves auth/CSRF itself.
+    if matches!(policy, cloud::CloudFragmentPolicy::Protected) {
+        response
+            .headers_mut()
+            .insert(header::VARY, HeaderValue::from_static("Cookie"));
+    }
+    response
 }
 
-/// #3517 — the standalone Compliance app was retired. Old `/compliance` and
-/// `/suite/compliance` links land on administrator Settings, where the audit
-/// log that survived the removal is readable, instead of booting a removed app
-/// id (which resolved the path as a bot name and bounced to login).
-pub fn compliance_redirect_target() -> &'static str {
-    "/suite/settings/index.html?view=admin"
+async fn cloud_fragment_proxy(
+    State(state): State<AppState>,
+    OriginalUri(uri): OriginalUri,
+    req: Request<axum::body::Body>,
+) -> Response {
+    segment_fragment_proxy(state, OriginalUri(uri), req, false).await
 }
 
-async fn legacy_compliance_redirect() -> Redirect {
-    Redirect::permanent(compliance_redirect_target())
+async fn login_fragment_proxy(
+    State(state): State<AppState>,
+    OriginalUri(uri): OriginalUri,
+    req: Request<axum::body::Body>,
+) -> Response {
+    segment_fragment_proxy(state, OriginalUri(uri), req, true).await
 }
 
 fn add_static_routes(router: Router<AppState>, _suite_path: &Path) -> Router<AppState> {
@@ -256,18 +299,6 @@ pub fn configure_router() -> Router {
             "/migration",
             get(|| async { Redirect::temporary("/suite/desktop.html?app=migration") }),
         )
-        // #3376 — Message Templates live in Campaigns' Templates tab; old
-        // `/templates` bookmarks redirect there with the template id intact.
-        .route("/templates", get(legacy_templates_redirect))
-        .route("/templates/", get(legacy_templates_redirect))
-        .route("/templates-app", get(legacy_templates_redirect))
-        .route("/templates-app/", get(legacy_templates_redirect))
-        // #3555 — `/suite/widgets/clock.html` was the retired duplicate Clock
-        // widget (#3424). Saved widget links land on the one Clock surface.
-        .route(
-            "/suite/widgets/clock.html",
-            get(|| async { Redirect::temporary("/suite/clock/clock.html?widget=1") }),
-        )
         .route("/suite", get(serve_suite));
 
     // Server-generated HTMX fragments live in botserver, not as static
@@ -322,41 +353,12 @@ pub fn configure_router() -> Router {
     // endpoint (`/forms/:slug/submit-form`) live in botserver. The platform
     // proxy sends every non-/api path here, so without an explicit route the
     // static fallback answered the desktop shell and a campaign link could
-    // never resolve on the suite origin.
+    // never resolve on the suite origin. #4442 — public vacancy pages,
+    // applications and sitemap use the same proxy path.
     router = router
         .route("/render/*path", any(proxy_api))
-        .route("/forms/*path", any(proxy_api));
-
-    // #3329 — old CRM deep links land on XRM.
-    router = router
-        .route("/suite/crm", get(legacy_crm_redirect))
-        .route("/suite/crm/*path", get(legacy_crm_redirect));
-    // #3327 — the same link at the host root (`/crm`), used by saved URLs and
-    // by the desktop shell's path-based app resolution.
-    router = router
-        .route("/crm", get(legacy_crm_redirect))
-        .route("/crm/*path", get(legacy_crm_redirect));
-
-    // #3517 — the retired Compliance app used both the host root and the
-    // `/suite/` spelling. Redirect before the desktop shell treats the segment
-    // as a bot name.
-    router = router
-        .route("/compliance", get(legacy_compliance_redirect))
-        .route("/compliance/", get(legacy_compliance_redirect))
-        .route("/compliance/*path", get(legacy_compliance_redirect))
-        .route("/suite/compliance", get(legacy_compliance_redirect))
-        .route("/suite/compliance/", get(legacy_compliance_redirect))
-        .route("/suite/compliance/*path", get(legacy_compliance_redirect));
-
-    // #3542 — the retired Concierge shortcut lands in Chat with the goal
-    // planning control instead of a removed app or a direct `/suite/` 404.
-    router = router
-        .route("/concierge", get(legacy_concierge_redirect))
-        .route("/concierge/", get(legacy_concierge_redirect))
-        .route("/concierge/*path", get(legacy_concierge_redirect))
-        .route("/suite/concierge", get(legacy_concierge_redirect))
-        .route("/suite/concierge/", get(legacy_concierge_redirect))
-        .route("/suite/concierge/*path", get(legacy_concierge_redirect));
+        .route("/forms/*path", any(proxy_api))
+        .route("/careers/*path", any(proxy_api));
 
     router = add_static_routes(router, &suite_path);
 
@@ -389,6 +391,8 @@ pub fn configure_cloud_router() -> Router {
             .route("/cloud/login/", get(redirect_to_login))
             .route("/cloud/signup", get(redirect_to_signup))
             .route("/cloud/signup/", get(redirect_to_signup))
+            // #4241 — narrow fragment routes win over the asset fallback.
+            .route("/cloud/partials/*path", any(cloud_fragment_proxy))
             .route("/cloud/*path", get(serve_cloud))
             // #2942: shared suite CSS and the site-root PWA manifest are
             // requested from the cloud origin too. Literal routes keep the
@@ -423,9 +427,15 @@ pub fn configure_login_router() -> Router {
         Router::new()
             .route("/health", get(health))
             .route("/", get(serve_login_index))
+            .route("/login", get(serve_login_index))
+            .route("/login/", get(serve_login_index))
             .route("/signup", get(serve_login_signup))
+            .route("/signup/", get(serve_login_signup))
             .route("/js/*path", get(serve_login_js))
             .route("/images/*path", get(serve_login_images))
+            // #4241 — allowlisted public/signup/protected fragments are proxied
+            // before the cloud static asset fallback.
+            .route("/cloud/partials/*path", any(login_fragment_proxy))
             .route("/cloud/*path", get(serve_login_cloud))
             .route("/suite/:dir/*path", get(serve_login_suite))
             .nest("/api", create_api_router())

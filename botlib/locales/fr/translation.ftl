@@ -131,3 +131,5 @@ translation-next-unreviewed = Suivant non relu
 translation-direction = {source} → {target}
 translation-estimate-done = Aucune opération payante en attente.
 translation-estimate-usage = Utilisation estimée : ~{tokens} jetons pour {count} segment(s)
+translation-review-complete = Revue terminée. Aucun segment non relu ne reste.
+translation-review-wrap = Fin de la revue atteinte. Retour au premier segment non relu.

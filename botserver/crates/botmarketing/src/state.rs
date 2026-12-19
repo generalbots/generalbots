@@ -4,6 +4,60 @@ use std::sync::Arc;
 
 pub use botlib::db_pool::DbPool;
 
+pub const EMAIL_TRANSPORT_UNAVAILABLE: &str =
+    "marketing email delivery transport is not configured";
+pub const WHATSAPP_TRANSPORT_UNAVAILABLE: &str =
+    "marketing WhatsApp delivery transport is not configured";
+
+/// True only when a delivery transport returned a real provider receipt.
+/// Placeholder identifiers (empty, "stub", "none", "ok") are never proof of
+/// delivery and must not become persisted "sent" business records (#4416).
+pub fn is_configured_receipt(id: &str) -> bool {
+    let trimmed = id.trim();
+    !trimmed.is_empty()
+        && !matches!(
+            trimmed.to_ascii_lowercase().as_str(),
+            "stub" | "none" | "ok" | "success" | "queued"
+        )
+}
+
+/// True when the error means the channel has no configured delivery
+/// transport (an unavailable channel), as opposed to a provider refusing a
+/// specific recipient (#4416). Kept distinct so clients can show an
+/// actionable configuration state instead of a generic delivery failure.
+pub fn is_transport_unavailable(error: &str) -> bool {
+    let normalized = error.trim().to_ascii_lowercase();
+    normalized == EMAIL_TRANSPORT_UNAVAILABLE.to_ascii_lowercase()
+        || normalized == WHATSAPP_TRANSPORT_UNAVAILABLE.to_ascii_lowercase()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn placeholder_and_queued_receipts_are_not_configured_delivery_proof() {
+        for value in ["", "  ", "stub", "STUB", "none", "ok", "success", "queued"] {
+            assert!(!is_configured_receipt(value), "{value:?} must be rejected");
+        }
+        assert!(is_configured_receipt("wamid.HBgLMTU1NTEyMzQ1Njc4FQIAERgS"));
+        assert!(is_configured_receipt("email-provider-message-id"));
+    }
+
+    #[test]
+    fn transport_unavailable_is_distinct_from_provider_refusal() {
+        assert!(is_transport_unavailable(EMAIL_TRANSPORT_UNAVAILABLE));
+        assert!(is_transport_unavailable(WHATSAPP_TRANSPORT_UNAVAILABLE));
+        assert!(is_transport_unavailable(
+            &format!("  {}  ", EMAIL_TRANSPORT_UNAVAILABLE.to_uppercase())
+        ));
+        assert!(!is_transport_unavailable("provider rejected recipient"));
+        assert!(!is_transport_unavailable(
+            "email transport did not acknowledge delivery"
+        ));
+    }
+}
+
 pub type GetDefaultBotFn = Arc<dyn Fn(&mut PgConnection) -> (uuid::Uuid, String) + Send + Sync>;
 
 pub type SendEmailFn = Arc<dyn Fn(&str, &str, &str, uuid::Uuid, Option<&str>) -> Result<String, String> + Send + Sync>;

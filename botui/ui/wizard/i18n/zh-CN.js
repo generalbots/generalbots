@@ -309,4 +309,10 @@ window.GBWizardLocales["zh-CN"] = {
   "agent.state-paused": "the installation was paused",
   "agent.state-stalled": "the installation stopped making progress",
   "install.comp.unknown": "Component",
+  "finish.desktop-group": "应用组",
+  "finish.desktop-group-default": "General Bots",
+  "finish.desktop-shortcut": "桌面快捷方式",
+  "finish.desktop-status": "快捷方式注册",
+  "finish.desktop-registered": "已注册",
+  "finish.desktop-pending": "尚未注册",
 };

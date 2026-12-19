@@ -150,16 +150,16 @@
       engineBanner(null);
     }
     return jobs.then(function () {
-      if (!state.jobId) {
-        if (state.source !== "preview") {
-          var missing = new Error("no_job");
-          missing.code = "no_job";
-          throw missing;
-        }
-        state.jobId = "job-preview";
+      if (!state.jobId && state.source !== "preview") {
+        var missing = new Error("no_job");
+        missing.code = "no_job";
+        throw missing;
       }
       return M.api.getJob().then(function (payload) {
         state.job = M.pick(payload, ["job"], payload);
+        if (!state.jobId && state.source === "preview") {
+          state.jobId = M.pick(state.job, ["id"], null) || "job-preview";
+        }
         renderJobChip(state.job);
         // The map is a separate job-scoped document. Read it together with the
         // inventory so one view can review source and destination; a map the

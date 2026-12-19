@@ -1,3 +1,11 @@
+        function cloneDesignerValue(value) {
+            if (Array.isArray(value)) return value.map(cloneDesignerValue);
+            if (!value || typeof value !== 'object') return value;
+            const copy = {};
+            Object.keys(value).forEach(key => { copy[key] = cloneDesignerValue(value[key]); });
+            return copy;
+        }
+
         function createNode(type, x, y) {
             const template = GBDesignerTemplates[type];
             if (!template) { console.warn('No template found for node type:', type); return null; }
@@ -76,7 +84,12 @@
 
             nodeEl.querySelectorAll('.node-field-input, .node-field-select').forEach(input => {
                 input.addEventListener('change', (e) => {
-                    node.fields[e.target.dataset.field] = e.target.value;
+                    const field = e.target.dataset.field;
+                    node.fields[field] = e.target.value;
+                    if (GBDesignerState.selectedNode === node.id) {
+                        const propertyInput = document.querySelector(`#properties-content [data-field="${field}"]`);
+                        if (propertyInput) propertyInput.value = e.target.value;
+                    }
                     saveToHistory();
                 });
             });
@@ -331,8 +344,8 @@
 
         function saveToHistory() {
             const snapshot = {
-                nodes: Array.from(GBDesignerState.nodes.entries()).map(([id, node]) => ({...node})),
-                connections: [...GBDesignerState.connections]
+                nodes: Array.from(GBDesignerState.nodes.entries()).map(([id, node]) => cloneDesignerValue(node)),
+                connections: GBDesignerState.connections.map(cloneDesignerValue)
             };
             GBDesignerState.history = GBDesignerState.history.slice(0, GBDesignerState.historyIndex + 1);
             GBDesignerState.history.push(snapshot);
@@ -361,9 +374,13 @@
             GBDesignerState.connections = [];
 
             snapshot.nodes.forEach(node => {
-                GBDesignerState.nodes.set(node.id, {...node});
-                renderNode(node);
+                const restoredNode = cloneDesignerValue(node);
+                GBDesignerState.nodes.set(restoredNode.id, restoredNode);
+                renderNode(restoredNode);
             });
+            if (GBDesignerState.selectedNode && !GBDesignerState.nodes.has(GBDesignerState.selectedNode)) {
+                GBDesignerState.selectedNode = null;
+            }
             if (GBDesignerState.selectedNodes) {
                 GBDesignerState.selectedNodes.forEach(id => {
                     const selectedEl = document.getElementById(id);
@@ -371,7 +388,7 @@
                 });
             }
 
-            GBDesignerState.connections = [...snapshot.connections];
+            GBDesignerState.connections = snapshot.connections.map(cloneDesignerValue);
             updateConnections();
             updateStatusBar();
             updatePropertiesPanel();
@@ -402,13 +419,13 @@
                         case 'c':
                             if (GBDesignerState.selectedNode) {
                                 e.preventDefault();
-                                GBDesignerState.clipboard = {...GBDesignerState.nodes.get(GBDesignerState.selectedNode)};
+                                GBDesignerState.clipboard = cloneDesignerValue(GBDesignerState.nodes.get(GBDesignerState.selectedNode));
                             }
                             break;
                         case 'v':
                             if (GBDesignerState.clipboard) {
                                 e.preventDefault();
-                                const newNode = {...GBDesignerState.clipboard};
+                                const newNode = cloneDesignerValue(GBDesignerState.clipboard);
                                 newNode.id = 'node-' + GBDesignerState.nextNodeId++;
                                 newNode.x += 40;
                                 newNode.y += 40;
@@ -424,7 +441,6 @@
                 if (e.key === 'Delete' && GBDesignerState.selectedNode) {
                     deleteSelectedNode();
                 }
-
                 if (e.key === 'Escape') {
                     deselectAll();
                     hideContextMenu();

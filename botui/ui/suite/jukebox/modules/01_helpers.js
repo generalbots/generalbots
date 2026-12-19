@@ -49,6 +49,96 @@
       sessionStorage.getItem("gb_access_token") || localStorage.getItem("gb_access_token");
   }
 
+  function abortError() {
+    var error = new Error("Aborted");
+    error.name = "AbortError";
+    return error;
+  }
+
+  function isAbort(error, signal, cancel) {
+    return !!(signal && signal.aborted) || !!(cancel && cancel.aborted) ||
+      !!(error && error.name === "AbortError");
+  }
+
+  function waitForRetry(delay, signal, cancel) {
+    return new Promise(function (resolve, reject) {
+      var timer = null;
+      function aborted() {
+        return !!(signal && signal.aborted) || !!(cancel && cancel.aborted);
+      }
+      function cleanup() {
+        if (timer !== null) clearTimeout(timer);
+        if (signal) signal.removeEventListener("abort", onAbort);
+        if (cancel && typeof cancel.removeEventListener === "function") {
+          cancel.removeEventListener("abort", onAbort);
+        }
+      }
+      function onAbort() {
+        cleanup();
+        reject(abortError());
+      }
+      if (aborted()) { reject(abortError()); return; }
+      timer = setTimeout(function () {
+        cleanup();
+        resolve();
+      }, delay);
+      if (signal) signal.addEventListener("abort", onAbort, { once: true });
+      if (cancel && typeof cancel.addEventListener === "function") {
+        cancel.addEventListener("abort", onAbort, { once: true });
+      }
+    });
+  }
+
+  function createRequestScope() {
+    var entries = [];
+    var seq = 0;
+    function make() {
+      var entry = {
+        id: (seq += 1),
+        aborted: false,
+        listeners: [],
+        controller: typeof AbortController === "function" ? new AbortController() : null
+      };
+      entry.signal = entry.controller ? entry.controller.signal : undefined;
+      entry.addEventListener = function (type, fn) {
+        if (type !== "abort") return;
+        if (entry.aborted) { fn(); return; }
+        entry.listeners.push(fn);
+      };
+      entry.removeEventListener = function (type, fn) {
+        if (type !== "abort") return;
+        var index = entry.listeners.indexOf(fn);
+        if (index !== -1) entry.listeners.splice(index, 1);
+      };
+      entry.abort = function () {
+        if (entry.aborted) return;
+        entry.aborted = true;
+        if (entry.controller) {
+          try { entry.controller.abort(); } catch (error) { /* already aborted */ }
+        }
+        var handlers = entry.listeners.slice();
+        entry.listeners = [];
+        handlers.forEach(function (fn) {
+          try { fn(); } catch (error) { /* abort listener failed */ }
+        });
+      };
+      entries.push(entry);
+      return entry;
+    }
+    function drop(entry) {
+      if (!entry) return;
+      var index = entries.indexOf(entry);
+      if (index !== -1) entries.splice(index, 1);
+    }
+    function abortAll() {
+      entries.slice().forEach(function (entry) {
+        try { entry.abort(); } catch (error) { /* already aborted */ }
+      });
+      entries = [];
+    }
+    return { make: make, drop: drop, abortAll: abortAll };
+  }
+
   async function apiFetch(url, options) {
     options = options || {};
     options.headers = Object.assign({ "Content-Type": "application/json" }, options.headers || {});
@@ -60,28 +150,43 @@
     return body;
   }
 
-  async function audioBlob(path) {
+  async function audioBlob(path, options) {
+    var signal = options && options.signal;
+    var cancel = options && options.cancel;
     var headers = {};
     var token = getToken();
     if (token) headers.Authorization = "Bearer " + token;
     var url = "/api/jukebox/audio?path=" + encodeURIComponent(path);
     var lastError = null;
+    function aborted() {
+      return !!(signal && signal.aborted) || !!(cancel && cancel.aborted);
+    }
     for (var attempt = 0; attempt < 3; attempt += 1) {
+      if (aborted()) throw abortError();
       try {
-        var response = await fetch(url, { headers: headers, cache: "no-store" });
+        var response = await fetch(url, { headers: headers, cache: "no-store", signal: signal });
         if (!response.ok) {
           var body = await response.json().catch(function () { return {}; });
           var responseError = new Error(body.detail || body.error || "Generated audio is unavailable");
           if (response.status < 500 || attempt === 2) throw responseError;
           lastError = responseError;
         } else {
-          return await response.blob();
+          if (aborted()) throw abortError();
+          var blob = await response.blob();
+          if (aborted()) throw abortError();
+          return blob;
         }
       } catch (error) {
+        if (isAbort(error, signal, cancel)) throw error && error.name === "AbortError" ? error : abortError();
         lastError = error;
         if (attempt === 2) throw error;
       }
-      await new Promise(function (resolve) { setTimeout(resolve, 400 * (attempt + 1)); });
+      if (aborted()) throw abortError();
+      try {
+        await waitForRetry(400 * (attempt + 1), signal, cancel);
+      } catch (error) {
+        throw error;
+      }
     }
     throw lastError || new Error("Generated audio is unavailable");
   }
@@ -212,6 +317,7 @@
     resizeHostWindow: resizeHostWindow,
     loadVolume: loadVolume,
     saveVolume: saveVolume,
+    createRequestScope: createRequestScope,
     apiFetch: apiFetch,
     audioBlob: audioBlob,
     escapeHtml: escapeHtml,

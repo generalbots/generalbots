@@ -1,0 +1,5 @@
+/* #4228 — Cloud portal shell manifest. Ordered partials keep each file small. */
+@import url("cloud-shell/01_base.css");
+@import url("cloud-shell/02_nav.css");
+@import url("cloud-shell/03_context.css");
+@import url("cloud-shell/04_responsive.css");

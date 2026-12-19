@@ -84,9 +84,7 @@
           !settings.authenticated
             ? `
           <div class="gb-auth-section">
-            <p>Connect with your General Bots account:</p>
-            <input type="text" id="gb-whatsapp-number" placeholder="Your WhatsApp number" value="${settings.whatsappNumber}">
-            <button class="gb-btn gb-btn-primary" id="gb-auth-btn">Authenticate</button>
+            <p>Pair with General Bots using the extension popup and the pairing code from Settings → AI accounts → Free AI.</p>
           </div>
         `
             : ""
@@ -135,38 +133,6 @@
         GB.saveSettings();
       });
 
-    document
-      .getElementById("gb-auth-btn")
-      ?.addEventListener("click", async function () {
-        const numberInput = document.getElementById("gb-whatsapp-number");
-        const number = numberInput?.value.trim();
-
-        if (!number) {
-          alert("Please enter your WhatsApp number");
-          return;
-        }
-
-        this.disabled = true;
-        this.textContent = "Authenticating...";
-
-        chrome.runtime.sendMessage(
-          {
-            action: "authenticate",
-            whatsappNumber: number,
-          },
-          (response) => {
-            if (response.success) {
-              this.textContent = "Check WhatsApp";
-            } else {
-              this.textContent = "Authenticate";
-              this.disabled = false;
-              alert(
-                "Authentication failed: " + (response.error || "Unknown error"),
-              );
-            }
-          },
-        );
-      });
   }
 
   function showProcessingIndicator(inputField) {

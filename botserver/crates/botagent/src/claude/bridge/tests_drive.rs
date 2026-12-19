@@ -1,16 +1,12 @@
-//! The driver against a scripted Claude Code (`test_peer.py`) over a real
+//! The driver against a scripted Claude Code (`claude-peer`) over a real
 //! duplex session.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
 
-use botlib::security::command_guard::SafeCommand;
-
 use super::{drive, interpret, BridgeGate, ClaudeAction, DriveReport, GateAnswer, ToolOutcome, ToolRequest, UNKNOWN_TOOL};
 use crate::duplex::{DuplexOptions, DuplexSession};
-
-const PEER: &str = include_str!("test_peer.py");
 
 #[derive(Default)]
 struct Recorder {
@@ -49,12 +45,7 @@ impl BridgeGate for Recorder {
 }
 
 async fn run(mode: &str, gate: &Recorder) -> DriveReport {
-    let program = if cfg!(windows) { "python" } else { "python3" };
-    let command = SafeCommand::new(program)
-        .and_then(|c| c.arg("-c"))
-        .and_then(|c| c.trusted_arg(PEER))
-        .and_then(|c| c.arg(mode))
-        .expect("the peer command is accepted");
+    let command = crate::test_peer::command("claude-peer", mode);
     let session = DuplexSession::spawn(&command, DuplexOptions::default()).expect("the peer starts");
     tokio::time::timeout(Duration::from_secs(30), drive(session, "list the folder", gate))
         .await

@@ -89,6 +89,7 @@ xrm-cp-failed = 失敗
 xrm-cp-copy = コピー
 xrm-cp-error = キャンペーンの操作に失敗しました。更新して再試行してください。
 xrm-cp-conflict = キャンペーンまたは配信対象が変更されました。更新して再度確認してください。
+xrm-cp-transport-unavailable = 配信トランスポートが設定されていません。下書きと対象者は保持されています。チャネルを設定して再試行してください。
 xrm-cp-empty = キャンペーンはまだありません。下書きを作成してください。
 xrm-cp-none = 条件に一致するキャンペーンはありません。
 xrm-cp-legacy = XRM のメール配信対象がないキャンペーンには Campaign Studio をご利用ください。
@@ -172,3 +173,18 @@ xrm-record-created = { $entity } を作成しました
 xrm-stage-move-failed = ステージの変更は保存されませんでした。アクセス権を確認して再試行してください。
 xrm-stage-request-failed = リクエストがサーバーに届きませんでした。接続を確認して再試行してください。
 xrm-delete-confirm = この { $entity } を削除しますか？操作は監査ログに記録されます。
+
+# #4448 — compact record details and activity form
+xrm-record-details = レコードの詳細
+xrm-activity-type = アクティビティの種類
+xrm-activity-timeline = アクティビティのタイムライン
+xrm-activity-empty = 記録されたアクティビティはまだありません
+xrm-activity-placeholder = 何がありましたか？
+xrm-activity-log = 記録
+xrm-activity-failed = アクティビティに失敗しました ({ $status })
+xrm-deals-and-contacts = 案件と連絡先
+xrm-no-deals-linked = リンクされた案件はまだありません
+xrm-nothing-linked-account = このアカウントにはまだ何もリンクされていません
+xrm-field-revenue = 売上
+xrm-lost-reason-placeholder = 失注理由（ステージが失注のときに使用）
+xrm-save-reason = 理由を保存

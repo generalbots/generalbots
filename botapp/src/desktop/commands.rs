@@ -73,6 +73,7 @@ pub fn handle_tray_event(
 ) -> Result<(), String> {
     let tray_event = match event.as_str() {
         "new_chat" | "new-chat" | "newchat" => TrayEvent::NewChat,
+        "launcher" | "open_launcher" | "open-launcher" => TrayEvent::Launcher,
         "files" => TrayEvent::Files,
         "open" => TrayEvent::Open,
         "settings" => TrayEvent::Settings,

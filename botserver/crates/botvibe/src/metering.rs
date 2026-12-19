@@ -146,24 +146,30 @@ impl VMetering {
         amount: f64,
     ) -> Result<(), String> {
         let mut conn = self.conn()?;
-        let window = Self::window_seconds();
         diesel::sql_query(
             "INSERT INTO metering_usage \
              (org_id, project_id, env, meter, amount, period_start, period_end) \
-             VALUES ($1, $2, $3, $4, $5, NOW() - make_interval(secs => $6), NOW())",
+             VALUES ($1, $2, $3, $4, $5, NOW(), NOW())",
         )
         .bind::<diesel::sql_types::Uuid, _>(org_id)
         .bind::<diesel::sql_types::Nullable<diesel::sql_types::Uuid>, _>(project_id)
         .bind::<diesel::sql_types::Text, _>(env)
         .bind::<diesel::sql_types::Text, _>(meter.as_str())
         .bind::<diesel::sql_types::Float8, _>(amount)
-        .bind::<diesel::sql_types::BigInt, _>(window)
         .execute(&mut conn)
         .map_err(|e| format!("meter add: {e}"))?;
         Ok(())
     }
 
     pub fn usage_by_project(&self, project_id: Uuid) -> Result<Vec<UsageRow>, String> {
+        self.usage_by_project_at(project_id, Utc::now())
+    }
+
+    pub(crate) fn usage_by_project_at(
+        &self,
+        project_id: Uuid,
+        now: DateTime<Utc>,
+    ) -> Result<Vec<UsageRow>, String> {
         let mut conn = self.conn()?;
         let window = Self::window_seconds();
         #[derive(QueryableByName)]
@@ -174,12 +180,16 @@ impl VMetering {
             amount: f64,
         }
         let rows = diesel::sql_query(
-            "SELECT meter, SUM(amount)::float8 AS amount FROM metering_usage \
-             WHERE project_id = $1 AND period_start >= NOW() - make_interval(secs => $2) \
+            "SELECT meter, SUM(CASE WHEN vm_instance_id IS NOT NULL THEN \
+                 EXTRACT(EPOCH FROM (period_end - GREATEST(period_start, $3 - make_interval(secs => $2))))::float8 / 3600.0 \
+                 ELSE amount END)::float8 AS amount FROM metering_usage \
+             WHERE project_id = $1 AND period_end > $3 - make_interval(secs => $2) \
+             AND (meter <> 'vm_hours' OR vm_instance_id IS NOT NULL) \
              GROUP BY meter ORDER BY meter",
         )
         .bind::<diesel::sql_types::Uuid, _>(project_id)
         .bind::<diesel::sql_types::BigInt, _>(window)
+        .bind::<diesel::sql_types::Timestamptz, _>(now)
         .load::<Row>(&mut conn)
         .map_err(|e| format!("usage query: {e}"))?;
         Ok(rows
@@ -187,13 +197,21 @@ impl VMetering {
             .map(|r| UsageRow {
                 meter: r.meter,
                 amount: r.amount,
-                period_start: Utc::now() - chrono::Duration::seconds(window),
-                period_end: Utc::now(),
+                period_start: now - chrono::Duration::seconds(window),
+                period_end: now,
             })
             .collect())
     }
 
     pub fn summary(&self, project_id: Uuid) -> Result<UsageSummary, String> {
+        self.summary_at(project_id, Utc::now())
+    }
+
+    pub(crate) fn summary_at(
+        &self,
+        project_id: Uuid,
+        now: DateTime<Utc>,
+    ) -> Result<UsageSummary, String> {
         let mut conn = self.conn()?;
         let (org, branch) = self.project_scope(&mut conn, project_id)?;
         let plan = self.plan_for(&mut conn, branch)?;
@@ -202,7 +220,7 @@ impl VMetering {
             org_id: org,
             plan: plan.as_str().to_string(),
             window_seconds: Self::window_seconds(),
-            rows: self.usage_by_project(project_id)?,
+            rows: self.usage_by_project_at(project_id, now)?,
         })
     }
 
@@ -250,6 +268,16 @@ impl VMetering {
         branch_id: Uuid,
         meter: MeterKind,
     ) -> Result<EnforceResult, String> {
+        self.enforce_cap_at(org_id, branch_id, meter, Utc::now())
+    }
+
+    pub(crate) fn enforce_cap_at(
+        &self,
+        org_id: Uuid,
+        branch_id: Uuid,
+        meter: MeterKind,
+        now: DateTime<Utc>,
+    ) -> Result<EnforceResult, String> {
         let mut conn = self.conn()?;
         let plan = self.plan_for(&mut conn, branch_id)?;
         let cap: Option<F64Cell> = diesel::sql_query(
@@ -267,13 +295,17 @@ impl VMetering {
             return cap_decision(plan, meter, 0.0, cap);
         }
         let used: F64Cell = diesel::sql_query(
-            "SELECT COALESCE(SUM(amount), 0)::float8 AS value FROM metering_usage \
+            "SELECT COALESCE(SUM(CASE WHEN vm_instance_id IS NOT NULL THEN \
+                 EXTRACT(EPOCH FROM (period_end - GREATEST(period_start, $4 - make_interval(secs => $3))))::float8 / 3600.0 \
+                 ELSE amount END), 0)::float8 AS value FROM metering_usage \
              WHERE org_id = $1 AND meter = $2 \
-             AND period_start >= NOW() - make_interval(secs => $3)",
+             AND (meter <> 'vm_hours' OR vm_instance_id IS NOT NULL) \
+             AND period_end > $4 - make_interval(secs => $3)",
         )
         .bind::<diesel::sql_types::Uuid, _>(org_id)
         .bind::<diesel::sql_types::Text, _>(meter.as_str())
         .bind::<diesel::sql_types::BigInt, _>(Self::window_seconds())
+        .bind::<diesel::sql_types::Timestamptz, _>(now)
         .get_result::<F64Cell>(&mut conn)
         .map_err(|e| format!("usage sum: {e}"))?;
         cap_decision(plan, meter, used.value, cap)

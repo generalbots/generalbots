@@ -394,6 +394,7 @@ attendant-select-attendant = 먼저 상담원을 선택하세요.
 attendant-select-first = 먼저 대화를 선택하세요.
 attendant-toast-joined = 상담원으로 온라인 상태입니다.
 attendant-toast-message-sent = 메시지를 보냈습니다
+attendant-toast-message-accepted = 메시지가 전달 대기로 접수되었습니다
 attendant-toast-new-conversation = 대기열에 새 대화가 있습니다
 attendant-toast-new-message = {name}님의 새 메시지
 attendant-toast-transfer-in = 대화가 나에게 전달되었습니다

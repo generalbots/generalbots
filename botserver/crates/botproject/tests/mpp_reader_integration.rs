@@ -1,0 +1,365 @@
+//! #4267 — compiled end-to-end integration tests for the native MPP14 reader.
+//!
+//! Every fixture under `tests/fixtures/mpp/` is a checked-in OLE Compound
+//! File/reference pair, not an in-memory header. The tests exercise the real
+//! decoder through typed normalization, compare with the Microsoft Project XML
+//! reference by source UID, persist through the service snapshot shape, reload
+//! into a fresh service (restart), and verify every unreadable input leaves
+//! storage untouched.
+
+use std::collections::BTreeMap;
+
+use botproject::import::{enforce_import_limits, ImportResult};
+use botproject::revision::preview_import;
+use botproject::{ImportFormat, ImportOptions, ProjectImportService, ProjectService};
+
+const MPP14: &[u8] = include_bytes!("fixtures/mpp/mpp14-nested.mpp");
+const LEGACY_MPP12: &[u8] = include_bytes!("fixtures/mpp/legacy-mpp12.mpp");
+const PROTECTED_MPP14: &[u8] = include_bytes!("fixtures/mpp/protected-mpp14.mpp");
+const MALFORMED_MPP14: &[u8] = include_bytes!("fixtures/mpp/malformed-mpp14.mpp");
+const TRUNCATED_MPP14: &[u8] = include_bytes!("fixtures/mpp/truncated-mpp14.mpp");
+const NOT_COMPOUND: &[u8] = include_bytes!("fixtures/mpp/not-compound.mpp");
+const RENAMED_XML: &[u8] = include_bytes!("fixtures/mpp/renamed-xml-mpp.mpp");
+const REFERENCE_XML: &str = include_str!("fixtures/mpp/mpp14-nested.reference.xml");
+const MANIFEST: &str = include_str!("fixtures/mpp/manifest.json");
+
+fn mpp_options() -> ImportOptions {
+    ImportOptions {
+        format: ImportFormat::MsProjectMpp,
+        organization_id: uuid::Uuid::new_v4(),
+        owner_id: uuid::Uuid::new_v4(),
+        ..ImportOptions::default()
+    }
+}
+
+fn xml_options() -> ImportOptions {
+    ImportOptions {
+        format: ImportFormat::MsProjectXml,
+        organization_id: uuid::Uuid::new_v4(),
+        owner_id: uuid::Uuid::new_v4(),
+        ..ImportOptions::default()
+    }
+}
+
+fn task_uid_by_id(result: &ImportResult) -> BTreeMap<uuid::Uuid, i64> {
+    result
+        .tasks
+        .iter()
+        .filter_map(|task| {
+            task.meta
+                .source
+                .source_uid
+                .map(|uid| (task.id, uid))
+        })
+        .collect()
+}
+
+fn task_tuples_by_uid(result: &ImportResult) -> BTreeMap<i64, (String, bool, u32, String, String)> {
+    result
+        .tasks
+        .iter()
+        .filter_map(|task| {
+            task.meta.source.source_uid.map(|uid| {
+                (
+                    uid,
+                    (
+                        task.name.clone(),
+                        task.is_milestone,
+                        task.outline_level,
+                        task.start_date.to_string(),
+                        task.end_date.to_string(),
+                    ),
+                )
+            })
+        })
+        .collect()
+}
+
+fn dependency_edges_by_uid(result: &ImportResult) -> Vec<(i64, i64, String, Option<i32>)> {
+    let uids = task_uid_by_id(result);
+    let mut edges = Vec::new();
+    for task in &result.tasks {
+        let Some(successor) = task.meta.source.source_uid else {
+            continue;
+        };
+        for dependency in &task.dependencies {
+            if let Some(predecessor) = uids.get(&dependency.predecessor_id).copied() {
+                edges.push((
+                    predecessor,
+                    successor,
+                    format!("{:?}", dependency.dependency_type),
+                    dependency.lag_working_ticks,
+                ));
+            }
+        }
+    }
+    edges.sort();
+    edges
+}
+
+fn resource_names_by_uid(result: &ImportResult) -> BTreeMap<i64, String> {
+    result
+        .resources
+        .iter()
+        .filter_map(|resource| {
+            resource
+                .meta
+                .source
+                .source_uid
+                .map(|uid| (uid, resource.name.clone()))
+        })
+        .collect()
+}
+
+fn assignment_units_by_uid_pair(result: &ImportResult) -> BTreeMap<(i64, i64), f32> {
+    let tasks = task_uid_by_id(result);
+    let resources: BTreeMap<uuid::Uuid, i64> = result
+        .resources
+        .iter()
+        .filter_map(|resource| {
+            resource
+                .meta
+                .source
+                .source_uid
+                .map(|uid| (resource.id, uid))
+        })
+        .collect();
+    let mut assignments = BTreeMap::new();
+    for assignment in &result.assignments {
+        if let (Some(task_uid), Some(resource_uid)) = (
+            tasks.get(&assignment.task_id).copied(),
+            resources.get(&assignment.resource_id).copied(),
+        ) {
+            assignments.insert((task_uid, resource_uid), assignment.units);
+        }
+    }
+    assignments
+}
+
+#[tokio::test]
+async fn mpp14_fixture_reads_through_decoder_handler_persist_restart_and_reference_xml() {
+    let manifest: serde_json::Value =
+        serde_json::from_str(MANIFEST).expect("fixture manifest is valid JSON");
+    assert_eq!(manifest["generation"], "MPP14");
+    assert_eq!(manifest["decoder"]["license"], "Apache-2.0");
+    assert!(manifest["authoring_matrix"]
+        .as_array()
+        .map(|rows| !rows.is_empty() && rows.iter().all(|row| row["generation"] == "MPP14"))
+        .unwrap_or(false));
+    assert!(MPP14.starts_with(&[0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1]));
+
+    let options = mpp_options();
+    let result = ProjectImportService::new()
+        .import(MPP14, options.clone())
+        .expect("checked-in MPP14 fixture decodes and normalizes");
+
+    assert_eq!(result.project.start_date.to_string(), "2026-01-05");
+    assert_eq!(result.project.end_date.map(|d| d.to_string()), Some("2026-01-08".to_string()));
+    assert_eq!(result.stats.tasks_imported, 4);
+    assert_eq!(result.stats.tasks_skipped, 0);
+    assert_eq!(result.stats.dependencies_imported, 3);
+    assert_eq!(result.stats.resources_imported, 2);
+    assert_eq!(result.stats.assignments_imported, 3);
+    assert!(result
+        .warnings
+        .iter()
+        .any(|warning| warning.code == "MPP_UNSUPPORTED_FIELDS"));
+
+    let tasks = task_tuples_by_uid(&result);
+    assert_eq!(tasks.len(), 4);
+    assert_eq!(tasks[&1].0, "Design");
+    assert_eq!(tasks[&2].0, "Build");
+    assert_eq!(tasks[&3].0, "Inspect");
+    assert_eq!(tasks[&4].0, "Ship");
+    assert!(tasks[&4].1, "UID 4 is the zero-duration milestone gate");
+    assert_eq!(tasks[&4].2, 3);
+    assert_eq!(tasks[&2].2, 2);
+
+    let design = result
+        .tasks
+        .iter()
+        .find(|task| task.meta.source.source_uid == Some(1))
+        .expect("Design task exists");
+    let build = result
+        .tasks
+        .iter()
+        .find(|task| task.meta.source.source_uid == Some(2))
+        .expect("Build task exists");
+    let inspect = result
+        .tasks
+        .iter()
+        .find(|task| task.meta.source.source_uid == Some(3))
+        .expect("Inspect task exists");
+    let ship = result
+        .tasks
+        .iter()
+        .find(|task| task.meta.source.source_uid == Some(4))
+        .expect("Ship task exists");
+    assert_eq!(build.parent_id, Some(design.id));
+    assert_eq!(inspect.parent_id, Some(design.id));
+    assert_eq!(ship.parent_id, Some(inspect.id));
+    assert!(design.is_summary);
+    assert!(inspect.is_summary);
+    assert!(ship.is_milestone);
+    assert_eq!(build.percent_complete, 50);
+
+    let edges = dependency_edges_by_uid(&result);
+    assert_eq!(edges.len(), 3);
+    assert!(edges.iter().any(|(pred, succ, kind, ticks)| {
+        *pred == 1 && *succ == 2 && kind == "FinishToStart" && *ticks == Some(0)
+    }));
+    assert!(edges.iter().any(|(pred, succ, kind, ticks)| {
+        *pred == 2 && *succ == 3 && kind == "StartToStart" && *ticks == Some(-4_800)
+    }));
+    assert!(edges.iter().any(|(pred, succ, kind, _)| {
+        *pred == 3 && *succ == 4 && kind == "FinishToStart"
+    }));
+
+    let resources = resource_names_by_uid(&result);
+    assert_eq!(resources.get(&10).map(String::as_str), Some("Alice"));
+    assert_eq!(resources.get(&11).map(String::as_str), Some("Bob"));
+    let assignments = assignment_units_by_uid_pair(&result);
+    assert_eq!(assignments.get(&(2, 10)).copied(), Some(50.0));
+    assert_eq!(assignments.get(&(3, 10)).copied(), Some(100.0));
+    assert_eq!(assignments.get(&(2, 11)).copied(), Some(50.0));
+
+    // Preview before commit: dates, hierarchy, milestones, links, resources,
+    // assignments and unsupported fields are all present for a new import.
+    let preview = preview_import(None, &[], &[], &[], &result);
+    assert_eq!(preview.project_name, result.project.name);
+    assert_eq!(
+        preview.project_start_date.map(|date| date.to_string()),
+        Some("2026-01-05".to_string())
+    );
+    assert_eq!(
+        preview.project_finish_date.map(|date| date.to_string()),
+        Some("2026-01-08".to_string())
+    );
+    assert_eq!(preview.task_count, 4);
+    assert_eq!(preview.resource_count, 2);
+    assert_eq!(preview.assignment_count, 3);
+    assert!(preview
+        .warnings
+        .iter()
+        .any(|warning| warning.code == "MPP_UNSUPPORTED_FIELDS"));
+    assert!(preview.rows.iter().any(|row| {
+        row.entity == "task"
+            && row.source_uid == Some(4)
+            && row.is_milestone
+            && row.parent_source_uid == Some(3)
+            && row.outline_level == Some(3)
+            && row.start_date.is_some()
+            && row.finish_date.is_some()
+            && row.milestone_effect.is_some()
+    }));
+    assert!(preview.rows.iter().any(|row| {
+        row.entity == "task"
+            && row.source_uid == Some(3)
+            && row
+                .dependency_effects
+                .iter()
+                .any(|effect| effect.contains("dependency_added:predecessor=Some(2)"))
+    }));
+    assert!(preview.rows.iter().any(|row| row.entity == "resource" && row.source_uid == Some(10)));
+    assert!(preview.rows.iter().any(|row| row.entity == "assignment"));
+
+    // Persist through the real snapshot shape, serialize as a restart row and
+    // hydrate a fresh service instance.
+    let service = ProjectService::new();
+    let org = result.project.organization_id;
+    let stored = service
+        .import_data_durable(result.clone())
+        .await
+        .expect("durable import stores the fixture");
+    assert_eq!(stored.project.revision, 1);
+    let snapshot = service
+        .export_snapshot_json(org)
+        .await
+        .expect("snapshot exports");
+    let row_json = serde_json::to_string(&snapshot).expect("snapshot serializes");
+    drop(service);
+
+    let restarted = ProjectService::new();
+    let reloaded: serde_json::Value =
+        serde_json::from_str(&row_json).expect("snapshot row parses after restart");
+    restarted
+        .load_snapshot_json(reloaded)
+        .await
+        .expect("snapshot reloads");
+    let restarted_project = restarted
+        .get_project(result.project.id)
+        .await
+        .expect("project survives restart");
+    assert_eq!(restarted_project.name, result.project.name);
+    let restarted_tasks = restarted
+        .get_tasks_for_project(result.project.id)
+        .await;
+    let restarted_resources = restarted
+        .get_resources_for_project(result.project.id)
+        .await;
+    let restarted_assignments = restarted
+        .get_assignments_for_project(result.project.id)
+        .await;
+    let mut reloaded_view = result.clone();
+    reloaded_view.project = restarted_project;
+    reloaded_view.tasks = restarted_tasks;
+    reloaded_view.resources = restarted_resources;
+    reloaded_view.assignments = restarted_assignments;
+    assert_eq!(task_tuples_by_uid(&reloaded_view), tasks);
+    assert_eq!(dependency_edges_by_uid(&reloaded_view), edges);
+    assert_eq!(resource_names_by_uid(&reloaded_view), resources);
+    assert_eq!(assignment_units_by_uid_pair(&reloaded_view), assignments);
+
+    // Compare against the Microsoft Project-authored reference XML by source
+    // UID. Internal UUIDs may differ; source UIDs, hierarchy, milestone,
+    // links, resources and assignments must agree.
+    let reference = ProjectImportService::new()
+        .import(REFERENCE_XML.as_bytes(), xml_options())
+        .expect("reference XML imports");
+    assert_eq!(task_tuples_by_uid(&reference), tasks);
+    assert_eq!(dependency_edges_by_uid(&reference), edges);
+    assert_eq!(resource_names_by_uid(&reference), resources);
+    assert_eq!(assignment_units_by_uid_pair(&reference), assignments);
+}
+
+#[test]
+fn unreadable_fixtures_are_named_refusals_and_never_create_a_project() {
+    let service = ProjectImportService::new();
+    let cases: [(&[u8], &str); 5] = [
+        (LEGACY_MPP12, "MPP12 (Project 2007)"),
+        (PROTECTED_MPP14, "password protected"),
+        (MALFORMED_MPP14, "could not be read"),
+        (TRUNCATED_MPP14, "truncated"),
+        (RENAMED_XML, "not a Microsoft Project"),
+    ];
+    for (bytes, expected) in cases {
+        let error = service
+            .import(bytes.as_slice(), mpp_options())
+            .expect_err("unreadable input must be refused");
+        assert!(
+            error.to_lowercase().contains(&expected.to_lowercase()),
+            "{expected}: {error}"
+        );
+        assert!(error.contains("No project was created"), "{error}");
+        assert!(error.contains("XML"), "{error}");
+    }
+    let error = service
+        .import(NOT_COMPOUND.as_slice(), mpp_options())
+        .expect_err("renamed text is not a compound document");
+    assert!(error.contains("not a Microsoft Project"));
+    assert!(error.contains("No project was created"));
+
+    // Oversized parsed shape is refused by the typed import limit before any
+    // caller can persist it.
+    let mut oversized = service
+        .import(MPP14, mpp_options())
+        .expect("fixture imports");
+    let template = oversized.tasks[0].clone();
+    oversized.tasks = (0..=botproject::import::MAX_IMPORT_TASKS)
+        .map(|_| template.clone())
+        .collect();
+    let limit_error = enforce_import_limits(&oversized)
+        .expect_err("too many parsed tasks must be refused");
+    assert_eq!(limit_error.what, "tasks");
+    assert!(limit_error.message().contains("refused"));
+}

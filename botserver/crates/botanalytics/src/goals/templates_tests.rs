@@ -115,6 +115,58 @@ fn crud_round_trip_preserves_the_whole_skeleton() {
 }
 
 #[test]
+fn rename_keeps_key_result_baseline_unit_and_description() {
+    let mut save = request("P95 latency");
+    save.key_results = vec![KeyResultTemplate {
+        title: "P95".to_string(),
+        metric_type: MetricType::Number,
+        suggested_target: Some(200.0),
+        description: Some("Results from canary".to_string()),
+        start_value: Some(500.0),
+        unit: Some("ms".to_string()),
+        weight: Some(3.0),
+        scoring_type: Some(ScoringType::Inverse),
+    }];
+    let Some(stored) = validate_ok(&save) else {
+        return;
+    };
+    let renamed = merge_update(
+        &stored,
+        &UpdateTemplateRequest {
+            name: Some("P95 latency renamed".to_string()),
+            ..UpdateTemplateRequest::default()
+        },
+    );
+    let Some(renamed) = renamed.ok() else {
+        assert!(false, "a name-only edit must validate");
+        return;
+    };
+    assert_eq!(renamed.key_results, stored.key_results);
+
+    let Some(today) = NaiveDate::from_ymd_opt(2026, 12, 5) else {
+        assert!(false, "test date must be valid");
+        return;
+    };
+    let plan = build_apply_plan(&renamed, &ApplyTemplateRequest::default(), today);
+    let Some(plan) = plan.ok() else {
+        assert!(false, "the plan must be built");
+        return;
+    };
+    let kr = &plan.key_results[0];
+    assert_eq!(kr.start_value, 500.0);
+    assert_eq!(kr.target_value, 200.0);
+    assert_eq!(kr.unit.as_deref(), Some("ms"));
+    assert_eq!(kr.description.as_deref(), Some("Results from canary"));
+    assert_eq!(kr.weight, 3.0);
+    assert_eq!(kr.scoring_type, ScoringType::Inverse);
+
+    let apply = include_str!("templates_apply.rs");
+    assert!(apply.contains("description: draft.description.clone()"));
+    assert!(apply.contains("current_value: decimal(draft.start_value)"));
+    assert!(apply.contains("unit: draft.unit.clone()"));
+}
+
+#[test]
 fn only_the_creator_or_an_admin_may_edit_an_org_template() {
     let creator = Uuid::from_u128(1);
     let other = Uuid::from_u128(2);

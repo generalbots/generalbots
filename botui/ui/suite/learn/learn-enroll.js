@@ -11,6 +11,7 @@
   var api = null;
   var selected = null;
   var openLessonId = null;
+  var unenrolling = false;
   var previewGeneration = 0;
   var pendingEnrollments = Object.create(null);
   var enrollmentSequences = Object.create(null);
@@ -298,8 +299,14 @@
     }
     unenrolling = true;
     setPreviewStatus(t("learn-app-unenrolling", "Leaving course…"));
-    var data = await api.post("/api/learn/courses/" + course.id + "/enroll", { method: "DELETE" });
-    unenrolling = false;
+    var data = null;
+    try {
+      data = await api.post("/api/learn/courses/" + course.id + "/enroll", { method: "DELETE" });
+    } catch (error) {
+      data = null;
+    } finally {
+      unenrolling = false;
+    }
     if (!data) {
       // Nothing was removed on a rejected request: the card must stay Enrolled.
       setPreviewStatus(t("learn-app-unenroll-failed", "The course could not be left. Check your session and try again."), true);

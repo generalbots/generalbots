@@ -1,0 +1,47 @@
+/* #4241 — Cloud/Login HTMX fragments and shared failure surface. */
+.cloud-load {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--id-space-3, 0.75rem);
+}
+.cloud-load .htmx-indicator {
+  visibility: hidden;
+  color: var(--id-muted);
+  font-size: var(--id-text-xs, 0.75rem);
+}
+.cloud-load .htmx-indicator.htmx-request {
+  visibility: visible;
+}
+.cloud-load button,
+.cloud-failure-retry {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 44px;
+  min-inline-size: 44px;
+  padding: 0 var(--id-space-3, 0.75rem);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-surface-solid);
+  color: var(--id-accent-text);
+  font: inherit;
+  cursor: pointer;
+}
+.cloud-load button:focus-visible,
+.cloud-failure-retry:focus-visible {
+  outline: 2px solid var(--id-accent);
+  outline-offset: 2px;
+  box-shadow: var(--id-focus);
+}
+.cloud-failure {
+  margin: 1rem 2rem 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--id-danger-line, var(--id-line));
+  border-radius: var(--id-radius-sm);
+  background: var(--id-danger-soft, var(--id-surface-solid));
+  color: var(--id-danger-text, var(--id-ink));
+  font-size: var(--id-text-sm, 0.875rem);
+}
+.cloud-failure[hidden] {
+  display: none;
+}

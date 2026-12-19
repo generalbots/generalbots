@@ -24,13 +24,20 @@
 
 use serde::{Deserialize, Serialize};
 
+mod finish;
 mod package;
 mod runs;
 mod scan;
+mod table_attrs;
+mod table_edit;
+mod table_scan;
+mod table_xml;
+mod tables;
 
-pub(crate) use scan::{own_content, scan_paragraphs};
+pub(crate) use scan::{own_content, scan_paragraphs, ParagraphSpan};
 
-use package::{read_document_part, rewrite_package};
+use finish::finish_patch;
+use package::read_document_part;
 use runs::{paragraph_splices, paragraph_text};
 use scan::{normalise, paragraph_model_text};
 
@@ -47,6 +54,10 @@ pub struct DocxPatchReport {
     /// Typed reasons a paragraph (or the whole patch) could not be applied.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub warnings: Vec<DocxPatchWarning>,
+    /// #4257 — cached field displays kept opaquely by the editor. Informational
+    /// only: this never marks a save as refused (`warnings` carries refusals).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unsupported_display: Vec<crate::docx_fidelity::UnsupportedDisplayRecord>,
 }
 
 impl DocxPatchReport {
@@ -56,6 +67,7 @@ impl DocxPatchReport {
             preserved: 0,
             re_emitted: 0,
             warnings: vec![warning],
+            unsupported_display: Vec::new(),
         }
     }
 
@@ -95,6 +107,24 @@ pub enum DocxPatchWarning {
     /// #3264 — the stored package cannot be read at all, so no paragraph was
     /// patched. `detail` is the [`DocxPatchError`] code.
     PackageUnreadable { detail: String },
+    /// #4210 — the editor changed a table style (classes such as
+    /// `docs-tbl-style-*`, inline table/cell formatting, row or cell style).
+    /// Writing only paragraph text would silently drop that edit, so the
+    /// package is left untouched instead.
+    TableStyleChange { table: usize },
+    /// #4210 — the editor added, removed or reshaped table rows/cells,
+    /// including empty ones. The paragraph patcher cannot write a structural
+    /// table edit safely, so the package is left untouched instead.
+    TableStructureChange { table: usize },
+    /// #4255 — an imported package existed but reading it failed. The source
+    /// bytes are not replaced with regenerated text.
+    SourceReadFailed { detail: String },
+    /// #4255 — the source package for an imported document is missing from
+    /// storage while its source history marker still exists.
+    SourceMissing { detail: String },
+    /// #4256/#4257 — applying the text edit would detach protected review,
+    /// field, bookmark or note markup, so the package is refused untouched.
+    PreservationConflict { detail: String },
 }
 
 impl DocxPatchWarning {
@@ -103,6 +133,11 @@ impl DocxPatchWarning {
             Self::ParagraphCountDrift { .. } => "paragraph_count_drift",
             Self::UnpatchableParagraph { .. } => "unpatchable_paragraph",
             Self::PackageUnreadable { .. } => "package_unreadable",
+            Self::TableStyleChange { .. } => "table_style_change",
+            Self::TableStructureChange { .. } => "table_structure_change",
+            Self::SourceReadFailed { .. } => "docx_source_read_failed",
+            Self::SourceMissing { .. } => "docx_source_missing",
+            Self::PreservationConflict { .. } => "docx_preservation_conflict",
         }
     }
 }
@@ -158,23 +193,57 @@ pub fn patch_docx(
 ) -> Result<DocxPatchOutcome, DocxPatchError> {
     let xml = read_document_part(original)?;
     let (patched, report) = patch_document_xml(&xml, model_paragraphs);
-    let Some(patched) = patched else {
+    finish_patch(original, xml, patched, report)
+}
+
+/// Patch the text of `model_paragraphs` into `original`, using `content_html`
+/// to detect table edits that the paragraph patcher cannot apply (#4210).
+///
+/// An unsupported table style or empty-row/cell edit is refused with a typed
+/// [`DocxPatchWarning`]; the stored package is then left byte-for-byte
+/// untouched instead of silently losing the edit. Untouched tables keep their
+/// `w:tblPr`/`w:tblStyle` and empty rows/cells when a paragraph edit is
+/// applied.
+pub fn patch_docx_with_content(
+    original: &[u8],
+    model_paragraphs: &[String],
+    content_html: &str,
+) -> Result<DocxPatchOutcome, DocxPatchError> {
+    let xml = read_document_part(original)?;
+    let (_, header_zone, footer_zone) =
+        crate::storage_docx_hf::extract_header_footer_zones(content_html);
+    if header_zone.is_some() || footer_zone.is_some() {
+        // #4258 — a stored package may have per-section, first/even and linked
+        // header/footer parts; a single global editor zone cannot replace them.
         return Ok(DocxPatchOutcome {
-            report,
+            report: crate::docx_fidelity::attach_unsupported_display(
+                DocxPatchReport::refused(DocxPatchWarning::PreservationConflict {
+                    detail: "header/footer zones cannot be applied to a stored package; original section headers/footers are preserved".to_string(),
+                }),
+                &xml,
+                DOCUMENT_PART,
+            ),
             bytes: None,
         });
-    };
-    if patched == xml {
-        return Ok(DocxPatchOutcome {
-            report,
-            bytes: Some(original.to_vec()),
-        });
     }
-    let bytes = rewrite_package(original, &patched)?;
-    Ok(DocxPatchOutcome {
-        report,
-        bytes: Some(bytes),
-    })
+    // The editor HTML is generated from the package; compare its table
+    // markup against the same package re-imported, so imported styles/empty
+    // rows are accepted and real style/structure edits are refused.
+    let baseline_html = if xml.contains("<w:tbl")
+        || content_html.to_ascii_lowercase().contains("<table")
+    {
+        crate::storage_docx::convert_docx_to_html(original).ok()
+    } else {
+        None
+    };
+    let (patched, report) = patch_document_xml_core(
+        &xml,
+        model_paragraphs,
+        Some(content_html),
+        baseline_html.as_deref(),
+    );
+    let report = crate::docx_fidelity::attach_unsupported_display(report, &xml, DOCUMENT_PART);
+    finish_patch(original, xml, patched, report)
 }
 
 /// Patch the model paragraphs into a single `word/document.xml` string.
@@ -185,6 +254,33 @@ pub(crate) fn patch_document_xml(
     xml: &str,
     model_paragraphs: &[String],
 ) -> (Option<String>, DocxPatchReport) {
+    patch_document_xml_with_content(xml, model_paragraphs, None)
+}
+
+/// Same as [`patch_document_xml`], with optional editor HTML whose table
+/// structure/style edits are checked before any paragraph splice (#4210).
+pub(crate) fn patch_document_xml_with_content(
+    xml: &str,
+    model_paragraphs: &[String],
+    content_html: Option<&str>,
+) -> (Option<String>, DocxPatchReport) {
+    let (patched, report) = patch_document_xml_core(xml, model_paragraphs, content_html, None);
+    (patched, crate::docx_fidelity::attach_unsupported_display(report, xml, DOCUMENT_PART))
+}
+
+fn patch_document_xml_core(
+    xml: &str,
+    model_paragraphs: &[String],
+    content_html: Option<&str>,
+    baseline_html: Option<&str>,
+) -> (Option<String>, DocxPatchReport) {
+    let mut table_splices: Vec<runs::Splice> = Vec::new();
+    if let Some(html) = content_html {
+        match tables::plan_table_edits(xml, html, baseline_html) {
+            Ok(found) => table_splices = found,
+            Err(warning) => return (None, DocxPatchReport::refused(warning)),
+        }
+    }
     let spans = scan_paragraphs(xml);
     let mut targets: Vec<usize> = Vec::new();
     let mut source_texts: Vec<String> = Vec::new();
@@ -213,9 +309,58 @@ pub(crate) fn patch_document_xml(
         return (None, report);
     }
 
-    let mut splices: Vec<runs::Splice> = Vec::new();
+    let rich_paragraphs = content_html.map(crate::docx_fidelity::parse_editor_paragraphs);
+    let rich_paragraphs = rich_paragraphs
+        .as_ref()
+        .filter(|rich| rich.len() == model_paragraphs.len());
+    let mut splices: Vec<runs::Splice> = table_splices;
     for (slot, index) in targets.iter().enumerate() {
-        let new_text = &model_paragraphs[slot];
+        let span = &spans[*index];
+        let new_text: &str = if let Some(rich) = rich_paragraphs
+            .and_then(|items| items.get(slot))
+            .filter(|rich| normalise(&rich.text) == normalise(model_paragraphs[slot].as_str()))
+        {
+            let source = crate::docx_fidelity::parse_source_paragraph(xml, span.start, span.end);
+            // Exact semantic comparison: text (including runs of spaces and
+            // non-breaking spaces) plus the effective inline style. Normalised
+            // text is only for locating the edit in the legacy plain path.
+            if source.display_text == rich.text && source.styles == rich.styles {
+                report.preserved += 1;
+                continue;
+            }
+            if source.runs.is_empty() || source.has_special_tokens {
+                // A formatting-only or spacing-only delta cannot be expressed
+                // through plain `w:t` splices without guessing; refuse instead
+                // of reporting the edit as preserved.
+                report
+                    .warnings
+                    .push(DocxPatchWarning::UnpatchableParagraph { paragraph: slot });
+                return (None, report);
+            }
+            match crate::docx_fidelity::patch_rich_paragraph(xml, &source, rich) {
+                crate::docx_fidelity::RichPatchResult::Splices(found) if !found.is_empty() => {
+                    for item in found {
+                        splices.push(runs::Splice {
+                            start: item.start,
+                            end: item.end,
+                            replacement: item.replacement,
+                        });
+                    }
+                    report.re_emitted += 1;
+                    continue;
+                }
+                crate::docx_fidelity::RichPatchResult::Splices(_)
+                | crate::docx_fidelity::RichPatchResult::Refuse
+                | crate::docx_fidelity::RichPatchResult::Fallback => {
+                    report
+                        .warnings
+                        .push(DocxPatchWarning::UnpatchableParagraph { paragraph: slot });
+                    return (None, report);
+                }
+            }
+        } else {
+            model_paragraphs[slot].as_str()
+        };
         let source_text = &source_texts[slot];
         if source_text.is_empty() {
             // No `w:t` run to write: only a no-op is safe here.
@@ -237,8 +382,38 @@ pub(crate) fn patch_document_xml(
         // The visible text is the same key without them: an untouched paragraph
         // keeps its bytes instead of being re-emitted (#3811).
         if normalise(&visible_texts[slot]) == normalise(new_text) {
+            if let Err(detail) =
+                crate::docx_fidelity::validate_text_edit_allowed(
+                    xml,
+                    span.start,
+                    span.end,
+                    source_text,
+                    new_text,
+                )
+            {
+                report
+                    .warnings
+                    .push(DocxPatchWarning::PreservationConflict { detail });
+                return (None, report);
+            }
+            if source_text == new_text && rich_paragraphs.is_some() {
+                report.preserved += 1;
+                continue;
+            }
             report.preserved += 1;
             continue;
+        }
+        if let Err(detail) = crate::docx_fidelity::validate_text_edit_allowed(
+            xml,
+            span.start,
+            span.end,
+            source_text,
+            new_text,
+        ) {
+            report
+                .warnings
+                .push(DocxPatchWarning::PreservationConflict { detail });
+            return (None, report);
         }
         match paragraph_splices(xml, &spans, *index, new_text) {
             Some(found) => {
@@ -259,9 +434,26 @@ pub(crate) fn patch_document_xml(
     for splice in splices {
         result.replace_range(splice.start..splice.end, &splice.replacement);
     }
+    if result != xml {
+        if let Err(detail) = crate::docx_fidelity::validate_document_preservation(xml, &result) {
+            report
+                .warnings
+                .push(DocxPatchWarning::PreservationConflict { detail });
+            return (None, report);
+        }
+    }
     (Some(result), report)
 }
 
 #[cfg(test)]
 #[path = "../docx_patch_tests.rs"]
 mod tests;
+#[cfg(test)]
+#[path = "../docx_patch_table_tests.rs"]
+mod table_tests;
+#[cfg(test)]
+#[path = "../docx_patch_rich_tests.rs"]
+mod rich_tests;
+#[cfg(test)]
+#[path = "../docx_patch_package_tests.rs"]
+mod package_tests;

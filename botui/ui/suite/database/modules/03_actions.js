@@ -7,10 +7,18 @@
         var resp = await fetch(url, opts);
         if (!resp.ok) {
             var body = await resp.json().catch(function () { return {}; });
-            throw new Error(body.error || ('HTTP ' + resp.status));
+            var error = new Error(body.error || ('HTTP ' + resp.status));
+            error.status = resp.status;
+            if (body.code) error.code = body.code;
+            throw error;
         }
         return resp.json();
-    }
+    };
+
+    DB.rowKeyReady = function () {
+        if (!DB.pkColumn) return false;
+        return !Array.isArray(DB.pkColumns) || DB.pkColumns.length === 1;
+    };
 
     DB.loadSchema = async function () {
         var list = document.getElementById('db-table-list');
@@ -95,6 +103,11 @@
             DB.totalCount = data.total != null ? data.total : (data.total_rows != null ? data.total_rows : DB.rows.length);
             DB.pkColumn = data.pk_column || null;
             enrichColumns();
+            DB.pkColumns = DB.columns.filter(function (c) { return !!c.is_pk; }).map(function (c) { return c.name; });
+            if (DB.pkColumns.length === 1) DB.pkColumn = DB.pkColumns[0];
+            else if (DB.pkColumns.length > 1) DB.pkColumn = null;
+            else if (data.pk_column) DB.pkColumns = [data.pk_column];
+            else DB.pkColumn = null;
             DB.rowPks = DB.rows.map(function (row) {
                 return DB.pkColumn && row[DB.pkColumn] != null ? String(row[DB.pkColumn]) : null;
             });
@@ -172,6 +185,8 @@
             else if (window.GBModal && window.GBModal.alert) window.GBModal.alert('No primary key available for this row', 'Database');
             return;
         }
+        var targetTable = DB.currentTable;
+        var original = DB.rows[rowIdx] ? DB.rows[rowIdx][col] : null;
         var value = rawValue;
         if (DB.isNumericType(col)) {
             if (value === '' || value == null) {
@@ -183,23 +198,32 @@
         } else if (typeof value === 'string' && (value === 'true' || value === 'false') && DB.typeOf(col).indexOf('bool') !== -1) {
             value = value === 'true';
         }
+        var expected = {};
+        expected[col] = original;
         try {
-            await DB.fetchJson(DB.API + '/table/' + encodeURIComponent(DB.currentTable) + '/row/' + encodeURIComponent(pk), {
+            await DB.fetchJson(DB.API + '/table/' + encodeURIComponent(targetTable) + '/row/' + encodeURIComponent(pk), {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ column: col, value: value })
+                body: JSON.stringify({ column: col, value: value, expected: expected })
             });
-            DB.loadTableData(DB.currentTable);
+            if (DB.currentTable === targetTable) DB.loadTableData(targetTable);
         } catch (e) {
             var msg = 'Error saving: ' + e.message;
             if (window.GBToasts && window.GBToasts.show) window.GBToasts.show('Database', msg, 'error');
             else if (window.GBModal && window.GBModal.alert) window.GBModal.alert(msg, 'Database');
-            DB.loadTableData(DB.currentTable);
+            if (DB.currentTable === targetTable) DB.loadTableData(targetTable);
         }
     };
 
     DB.beginCellEdit = function (rowIdx, colName) {
         if (DB.isPK(colName)) return;
+        if (!DB.rowKeyReady()) {
+            var message = typeof window.gbT === 'function'
+                ? window.gbT('db-composite-key-unsupported', 'This table has a composite primary key. Rows are read-only because the editor cannot identify one row safely.')
+                : 'This table has a composite primary key. Rows are read-only because the editor cannot identify one row safely.';
+            if (window.GBToasts && window.GBToasts.show) window.GBToasts.show('Database', message, 'error');
+            return;
+        }
         var container = document.getElementById('db-grid-container');
         var td = container.querySelector('td[data-row="' + rowIdx + '"][data-col="' + CSS.escape(colName) + '"]');
         if (!td) return;

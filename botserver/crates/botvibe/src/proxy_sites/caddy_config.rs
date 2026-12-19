@@ -4,20 +4,44 @@ use super::*;
 
 /// Render the block for an arbitrary target (production or test). The test
 /// python port differs from production's so both services can run at once.
+/// Kept as the default-config entry point for existing callers/tests.
 pub(crate) fn site_block_for_target(
     target: &SiteTarget,
     slug: &str,
     python: bool,
     tls_internal: bool,
 ) -> String {
+    site_block_for_target_with_config(
+        target,
+        slug,
+        python,
+        tls_internal,
+        &SiteConfig::default(),
+    )
+}
+
+/// Render the managed site block with the project's validated, allowlisted
+/// `site_config` directives (#4519). Same block shape is used for the public
+/// `{slug}` host and the `{slug}-test` twin, so publish/promote/rollback all
+/// keep redirects, headers, cache rules and error pages.
+pub(crate) fn site_block_for_target_with_config(
+    target: &SiteTarget,
+    slug: &str,
+    python: bool,
+    tls_internal: bool,
+    site_config: &SiteConfig,
+) -> String {
     let site_host = target.host.clone();
     let tls = tls_directive(tls_internal);
+    let extra = render_site_config_directives(site_config, &target.dir, !python);
     if python {
         let port = python_port_for(target, slug);
-        format!("{site_host} {{\n{tls}\treverse_proxy 127.0.0.1:{port}\n}}\n")
+        format!(
+            "{site_host} {{\n{tls}{extra}\treverse_proxy 127.0.0.1:{port}\n}}\n"
+        )
     } else {
         format!(
-            "{site_host} {{\n{tls}\troot * {dir}\n\tfile_server\n\tencode zstd gzip\n}}\n",
+            "{site_host} {{\n{tls}\troot * {dir}\n{extra}\tfile_server\n\tencode zstd gzip\n}}\n",
             dir = target.dir
         )
     }

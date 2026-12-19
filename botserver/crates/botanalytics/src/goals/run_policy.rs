@@ -11,6 +11,12 @@
 //! the output/value parsing are covered by executed tests
 //! (`run_policy_tests.rs`).
 
+use super::scoring::{key_result_progress_percent, key_result_reached, ScoringType};
+
+/// Review code emitted for a historical run marked `completed` whose last
+/// measurement never reached the target under its scoring semantics.
+pub const REVIEW_REASON_SUSPECT_COMPLETION: &str = "suspect_completion";
+
 /// Minimum/maximum automatic checkpoint interval (seconds).
 pub const MIN_INTERVAL_SECS: u64 = 5;
 pub const MAX_INTERVAL_SECS: u64 = 24 * 60 * 60;
@@ -311,19 +317,32 @@ pub fn reached(current: f64, target: f64) -> bool {
     current >= target
 }
 
-/// Completion percentage of the key result, clamped to 0..=100.
+/// Whether a stored `completed` run is suspect: its last measured value did
+/// not actually reach the target. Flagged for owner review on read; never
+/// restarted automatically.
+#[must_use]
+pub fn completion_is_suspect(
+    status: &str,
+    scoring_type: ScoringType,
+    start_value: f64,
+    target_value: Option<f64>,
+    last_value: Option<f64>,
+) -> bool {
+    if status != "completed" {
+        return false;
+    }
+    match (target_value, last_value) {
+        (Some(target), Some(value)) => {
+            !key_result_reached(scoring_type, start_value, target, value)
+        }
+        (Some(_), None) => true,
+        (None, _) => false,
+    }
+}
+
+/// Completion percentage of a key result, clamped to 0..=100. Delegates to the
+/// shared scoring rules so missing/non-finite evidence never reads as complete.
 #[must_use]
 pub fn progress_percent(start: f64, target: f64, current: f64) -> u8 {
-    if !start.is_finite() || !target.is_finite() || !current.is_finite() || target == start {
-        return 100;
-    }
-    let ratio = (current - start) / (target - start);
-    let percent = (ratio * 100.0).round();
-    if percent <= 0.0 {
-        return 0;
-    }
-    if percent >= 100.0 {
-        return 100;
-    }
-    u8::try_from(percent as i64).unwrap_or(100)
+    key_result_progress_percent(ScoringType::Linear, start, target, current)
 }

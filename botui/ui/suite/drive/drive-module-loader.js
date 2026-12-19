@@ -8,6 +8,7 @@
     if (window.__GB_DRIVE_MODULES_LOADING__ || window.__GB_DRIVE_MODULES_LOADED__) return;
     window.__GB_DRIVE_MODULES_LOADING__ = true;
     var modules = [
+        '/suite/js/project-mpp-capability.js',
         '/suite/drive/modules/01_state.js',
         '/suite/drive/modules/02_api.js',
         '/suite/drive/modules/03_utils.js',

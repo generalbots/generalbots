@@ -1,8 +1,13 @@
 use super::run;
+use std::fs;
 use std::path::Path;
 
 fn root() -> &'static Path {
     Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."))
+}
+
+fn read(rel: &str) -> String {
+    fs::read_to_string(root().join(rel)).unwrap_or_else(|error| panic!("{rel}: {error}"))
 }
 
 #[test]
@@ -10,7 +15,7 @@ fn test_runs_unchanged_static_mail_case() {
     let source = include_str!("../../../../botui/ui/suite/tests/issue_3680_mail_narrow_offline.js");
     assert!(run(root(), source)
         .expect("static mail case")
-        .contains("2 passed, 0 failed"));
+        .contains("3 passed, 0 failed"));
 }
 
 #[test]
@@ -129,4 +134,59 @@ fn test_suite_fixture_rejects_symlinked_files_and_directories() {
             .expect_err("symlink must be rejected")
             .contains("invalid suite fixture"));
     }
+}
+
+#[test]
+fn slides_shell_tabs_and_labels_expose_accessible_roles() {
+    let html = read("botui/ui/suite/slides/slides.html");
+    assert!(html.contains(r#"<aside class="slides-sidebar" id="slides-sidebar" aria-label="Slides""#));
+    assert!(html.contains(r#"role="tablist""#));
+    assert!(html.contains(r#"id="slidesTabThumbs" role="tab" aria-selected="true" aria-controls="sidebar-thumbs""#));
+    assert!(html.contains(r#"id="slidesTabFiles" role="tab" aria-selected="false" aria-controls="slides-sidebar-files""#));
+    assert!(html.contains(r#"id="sidebar-thumbs" role="tabpanel""#));
+    assert!(html.contains(r#"id="slides-sidebar-files" role="tabpanel""#));
+    let adapter = read("botui/ui/suite/slides/modules/08_toolbar_overflow.js");
+    assert!(adapter.contains("aria-selected"));
+    let save_state = adapter
+        .find(r#"if (lastSaveResult === "failed") return "failed";"#)
+        .expect("failed save state");
+    let local_state = adapter
+        .find(r#"if (isLocalDeck()) return "local";"#)
+        .expect("local deck state");
+    assert!(save_state < local_state, "a failed save must outrank local-only state");
+}
+
+#[test]
+fn slides_compact_rules_follow_the_app_container_not_only_viewport() {
+    let mobile = read("botui/ui/suite/slides/slides-mobile.css");
+    assert!(mobile.contains("@container gb-office (max-width: 760px)"));
+    assert!(mobile.contains(".slides-main.sidebar-open > .slides-sidebar { transform: translateY(0); }"));
+    assert!(mobile.contains("height: min(62vh, 420px)"));
+    let sidebar = read("botui/ui/suite/slides/slides-sidebar.css");
+    assert!(sidebar.contains("@container gb-office (max-width: 760px)"));
+    assert!(sidebar.contains("resize: none"));
+    assert!(sidebar.contains(r#".sidebar-tab[aria-selected="true"]"#));
+    let masters = read("botui/ui/suite/slides/slides-masters.css");
+    assert!(!masters.contains("outline: 2px solid var(--id-accent)"));
+    assert!(masters.contains(".sm-btn:focus-visible"));
+    assert!(masters.contains("box-shadow: var(--id-focus)"));
+}
+
+#[test]
+fn slides_master_panels_keep_selection_and_listen_to_pickers() {
+    let panels_a = read("botui/ui/suite/slides/modules/63_masters_panels_a.js");
+    assert!(panels_a.contains("M.selectedThemeId"));
+    assert!(panels_a.contains("M.selectedInspectSlide"));
+    assert!(panels_a.contains("picker.controlNode.addEventListener(\"change\""));
+    assert!(panels_a.contains("var(--id-ink)"));
+    assert!(!panels_a.contains("\"#0f172a\""));
+    let panels_b = read("botui/ui/suite/slides/modules/64_masters_panels_b.js");
+    assert!(panels_b.contains("M.selectedLayoutId"));
+    assert!(panels_b.contains("picker.controlNode.addEventListener(\"change\""));
+    assert!(panels_b.contains("api.rebuild();"));
+    let prompt = read("botui/ui/suite/slides/modules/86_deck_prompt.js");
+    assert!(prompt.contains("generateButton.disabled"));
+    assert!(prompt.contains("event.isComposing"));
+    assert!(prompt.contains("Math.min(40"));
+    assert!(prompt.contains("The refinement could not be applied."));
 }

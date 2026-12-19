@@ -6,7 +6,7 @@ pub(crate) use std::sync::Arc;
 pub(crate) use uuid::Uuid;
 pub(crate) use crate::export;
 pub(crate) use crate::import::{ImportFormat, ImportOptions, ProjectImportService};
-pub(crate) use crate::service::ProjectService;
+pub(crate) use crate::service::{ProjectService, ProjectStoreError};
 pub(crate) use crate::types::*;
 
 type ApiError = (StatusCode, Json<serde_json::Value>);
@@ -14,6 +14,19 @@ type ApiError = (StatusCode, Json<serde_json::Value>);
 #[derive(Deserialize)]
 pub struct ExportQuery {
     pub format: Option<String>,
+    #[serde(default)]
+    pub slot: Option<u8>,
+    #[serde(default)]
+    pub baseline: Option<u8>,
+    #[serde(default)]
+    pub acknowledge_loss: Option<bool>,
+    /// Native `.mpp` saves default to `copy`; `overwrite` is refused unless
+    /// fidelity has been established, and never touches the source on failure.
+    #[serde(default)]
+    pub save_mode: Option<String>,
+    /// Whether the project still has source bytes that must be preserved.
+    #[serde(default)]
+    pub source_present: Option<bool>,
 }
 
 #[cfg(test)]
@@ -34,6 +47,11 @@ mod tests {
             created_at: Utc::now(),
             updated_at: Utc::now(),
             settings: ProjectSettings::default(),
+            status_date: None,
+            revision: 0,
+            baselines: Vec::new(),
+            reporting_publications: Vec::new(),
+            revision_rollbacks: Vec::new(),
         }
     }
 
@@ -71,7 +89,13 @@ mod tests {
 mod forbidden;
 mod get_timeline;
 mod export_project;
+mod import_revision;
+mod tracking;
+mod acceleration;
 
 pub use forbidden::*;
 pub use get_timeline::*;
 pub use export_project::*;
+pub use import_revision::*;
+pub use tracking::*;
+pub use acceleration::*;

@@ -51,6 +51,23 @@ pub(super) fn adopt_clone(tmp: &Path, cwd: &Path) -> Result<(), String> {
     std::fs::remove_dir_all(tmp).map_err(|e| format!("remove temp clone: {e}"))
 }
 
+/// Remove a stale or unusable temp clone safely (#4522). A symlink is removed
+/// as a link and never followed; a real directory is containment-checked via
+/// its existing parent before removal.
+pub(super) fn clear_temp_clone(tmp: &Path, parent: &Path) -> Result<(), String> {
+    match std::fs::symlink_metadata(tmp) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(format!("stat temp clone {}: {e}", tmp.display())),
+        Ok(meta) if meta.file_type().is_symlink() || !meta.is_dir() => {
+            std::fs::remove_file(tmp).map_err(|e| format!("clear temp clone link: {e}"))
+        }
+        Ok(_) => {
+            crate::harness::ensure_contained(tmp, parent)?;
+            std::fs::remove_dir_all(tmp).map_err(|e| format!("clear temp clone: {e}"))
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::adopt_clone;

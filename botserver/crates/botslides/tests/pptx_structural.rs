@@ -292,6 +292,7 @@ fn adding_a_slide_writes_one_fresh_part_and_keeps_every_original() {
 
     let text = "Added by the editor";
     let added = ModelSlide {
+        source_id: None,
         shapes: vec![ModelShape {
             paragraphs: vec![text.to_string()],
             rect: GeometryPx {
@@ -301,10 +302,16 @@ fn adding_a_slide_writes_one_fresh_part_and_keeps_every_original() {
                 height: 100.0,
             },
             format: TextFormat::default(),
+            rotation: 0.0,
         }],
         tables: Vec::new(),
         pictures: 0,
+        picture_frames: Vec::new(),
+        picture_rotations: Vec::new(),
         charts: 0,
+        chart_rotations: Vec::new(),
+        chart_data: Vec::new(),
+        table_rotations: Vec::new(),
         other: Vec::new(),
         notes: Vec::new(),
         part_xml: format!(

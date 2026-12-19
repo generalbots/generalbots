@@ -7,12 +7,28 @@
 # executed without production access.
 #
 # Consumers:
-#   scripts/recovery_objectives.py --self-test   # offline, no server needed
-#   scripts/recovery_objectives.py --live        # against a running botserver
-#   scripts/incident_response_checklist.py       # detection -> recovery phases
+#   cargo run --manifest-path scripts/botcheck/Cargo.toml --no-default-features \
+#     --features tools --bin recovery-tools -- recovery_objectives
+#   cargo run --manifest-path scripts/botcheck/Cargo.toml --no-default-features \
+#     --features tools --bin recovery-tools -- recovery_objectives --live
+#   cargo run --manifest-path scripts/botcheck/Cargo.toml --no-default-features \
+#     --features tools --bin advisory-tools -- incident_response_checklist
 #
-# Shape: flat `objective.<id>.<key>` keys, parsed by scripts/slo_common.py so
-# this file needs no YAML dependency (the same subset as ops/slo.yaml).
+# Shape: flat `objective.<id>.<key>` keys, parsed by recovery-tools, so this
+# file needs no YAML dependency (the same subset as ops/slo.yaml).
+#
+# `rpo_policy` makes the meaning of `rpo_minutes` explicit:
+#   not_applicable — the surface is stateless or rebuildable and has no backup
+#                    freshness requirement (requires rpo_minutes: 0)
+#   backup         — a durable store with independent backup evidence; reports
+#                    missing/met/breached by comparing age with rpo_minutes
+#   zero_loss      — a real zero-loss target (requires rpo_minutes: 0); reports
+#                    missing/met at age 0 and breached for any positive age
+#
+# Backup freshness evidence is supplied per stable objective ID (`database`,
+# `drive`, ...). A scalar age is accepted only when the requested set has one
+# applicable objective. Reports contain synthetic ages/timestamps only — never
+# backup paths, credentials, record contents or private infrastructure.
 #
 # Endpoints come from the mounted routes in:
 #   botserver/src/main_module/routes/api_setup.rs  (/health, /api/health,
@@ -40,8 +56,9 @@ objective.api_liveness.healthy: ok
 objective.api_liveness.degraded:
 objective.api_liveness.rto_minutes: 5
 objective.api_liveness.rpo_minutes: 0
+objective.api_liveness.rpo_policy: not_applicable
 objective.api_liveness.runbook: botbook/src/10-configuration-deployment/operations/runbook-edge-failover.md
-objective.api_liveness.rehearsal: scripts/readiness_route_drill.py --self-test
+objective.api_liveness.rehearsal: cargo run --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin ops-tools -- readiness_route_drill --self-test
 
 objective.readiness.tier: 1
 objective.readiness.service: botserver
@@ -51,8 +68,9 @@ objective.readiness.healthy: ok
 objective.readiness.degraded: degraded
 objective.readiness.rto_minutes: 15
 objective.readiness.rpo_minutes: 0
+objective.readiness.rpo_policy: not_applicable
 objective.readiness.runbook: botbook/src/10-configuration-deployment/operations/runbook-deploy-rollback.md
-objective.readiness.rehearsal: scripts/readiness_route_drill.py --self-test
+objective.readiness.rehearsal: cargo run --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin ops-tools -- readiness_route_drill --self-test
 
 # PostgreSQL is the only dependency whose loss makes every request fail.
 objective.database.tier: 1
@@ -63,6 +81,7 @@ objective.database.healthy: ok
 objective.database.degraded:
 objective.database.rto_minutes: 15
 objective.database.rpo_minutes: 5
+objective.database.rpo_policy: backup
 objective.database.runbook: botbook/src/10-configuration-deployment/operations/runbook-restore-backup.md
 objective.database.rehearsal: scripts/restore_drill.sh --self-test
 
@@ -74,6 +93,7 @@ objective.cache.healthy: ok
 objective.cache.degraded: not_configured
 objective.cache.rto_minutes: 10
 objective.cache.rpo_minutes: 0
+objective.cache.rpo_policy: not_applicable
 objective.cache.runbook: botbook/src/10-configuration-deployment/operations/runbook-disk-and-queue.md
 
 objective.drive.tier: 2
@@ -84,6 +104,7 @@ objective.drive.healthy: ok
 objective.drive.degraded: not_configured
 objective.drive.rto_minutes: 60
 objective.drive.rpo_minutes: 15
+objective.drive.rpo_policy: backup
 objective.drive.runbook: botbook/src/10-configuration-deployment/operations/runbook-disk-and-queue.md
 
 objective.llm.tier: 2
@@ -94,6 +115,7 @@ objective.llm.healthy: ok
 objective.llm.degraded: not_configured
 objective.llm.rto_minutes: 30
 objective.llm.rpo_minutes: 0
+objective.llm.rpo_policy: not_applicable
 objective.llm.runbook: botbook/src/10-configuration-deployment/operations/runbook-llm-outage.md
 
 objective.vault.tier: 1
@@ -104,8 +126,9 @@ objective.vault.healthy: ok
 objective.vault.degraded: not_configured
 objective.vault.rto_minutes: 10
 objective.vault.rpo_minutes: 0
+objective.vault.rpo_policy: not_applicable
 objective.vault.runbook: botbook/src/10-configuration-deployment/operations/runbook-identity-secrets-outage.md
-objective.vault.rehearsal: scripts/readiness_route_drill.py --self-test
+objective.vault.rehearsal: cargo run --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin ops-tools -- readiness_route_drill --self-test
 
 # The operator dashboard is the surface an on-call engineer reads first.
 objective.ops_services.tier: 2
@@ -116,4 +139,5 @@ objective.ops_services.healthy: all_healthy
 objective.ops_services.degraded:
 objective.ops_services.rto_minutes: 5
 objective.ops_services.rpo_minutes: 0
+objective.ops_services.rpo_policy: not_applicable
 objective.ops_services.runbook: botbook/src/10-configuration-deployment/operations/runbook-edge-failover.md

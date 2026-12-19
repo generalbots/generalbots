@@ -98,8 +98,10 @@
     }
     var rows = grid && typeof grid.visibleRowRange === "function" ? grid.visibleRowRange() : null;
     var cols = grid && typeof grid.visibleColRange === "function" ? grid.visibleColRange() : null;
-    if (!rows || rows.end <= rows.start) rows = { start: 0, end: DEFAULT_ROWS };
-    if (!cols || cols.end <= cols.start) cols = { start: 0, end: DEFAULT_COLS };
+    var rowsUnlaid = !rows || rows.end <= rows.start || (grid && grid.viewportHeight === 0);
+    var colsUnlaid = !cols || cols.end <= cols.start || (grid && grid.viewportWidth === 0);
+    if (rowsUnlaid) rows = { start: 0, end: DEFAULT_ROWS };
+    if (colsUnlaid) cols = { start: 0, end: DEFAULT_COLS };
     return {
       rows: clampSpan(rows.start, rows.end, DEFAULT_ROWS + 2 * (D.OVERSCAN || 5)),
       cols: clampSpan(cols.start, cols.end, DEFAULT_COLS + 2)
@@ -208,6 +210,55 @@
     return !!(grid && grid.root && host && grid.root.parentNode === host);
   }
 
+  // True when the supplied model (or bounded first-viewport response) already
+  // contains every cell of the current first viewport. The grid can skip its
+  // initial /range or /window request and paint the supplied tile directly.
+  function coversFirstViewport(sheet, grid, options) {
+    options = options || {};
+    if (!sheet || typeof sheet !== "object") return false;
+    var viewport = viewportOf(grid, options);
+    var index = options.worksheetIndex;
+    if (index == null && options.worksheetIndex == null) {
+      index = grid && grid.instance && typeof grid.instance.worksheetIndex === "number"
+        ? grid.instance.worksheetIndex : 0;
+    }
+    if (index == null) index = 0;
+    index = Math.max(0, Math.floor(index));
+    var meta = sheet.first_viewport || sheet.firstViewport || null;
+    if (!meta || typeof meta !== "object") {
+      // A full workbook model carries every cell (sparse blanks are real too).
+      return Array.isArray(sheet.worksheets) && sheet.worksheets.length > 0;
+    }
+    if (meta.worksheet != null && Number(meta.worksheet) !== index) return false;
+    // A pending tile stopped on the server scan budget: it must be fetched
+    // again, never treated as covering the first viewport.
+    if (meta.pending === true || meta.status === "pending" ||
+        sheet.pending === true || sheet.status === "pending") return false;
+    var range = meta.range;
+    if (!range || typeof range !== "object") {
+      var continuation = meta.continuation && typeof meta.continuation === "object"
+        ? meta.continuation : {};
+      range = {
+        start_row: 0,
+        start_col: 0,
+        end_row: continuation.next_row != null
+          ? Math.max(0, Number(continuation.next_row) - 1)
+          : (meta.complete ? MAX_PRIME_CELLS : DEFAULT_ROWS - 1),
+        end_col: continuation.next_col != null
+          ? Math.max(0, Number(continuation.next_col) - 1)
+          : (meta.complete ? MAX_PRIME_CELLS : DEFAULT_COLS - 1)
+      };
+    }
+    var startRow = Number(range.start_row) || 0;
+    var startCol = Number(range.start_col) || 0;
+    var endRow = Number(range.end_row);
+    var endCol = Number(range.end_col);
+    if (!Number.isFinite(endRow)) endRow = startRow + DEFAULT_ROWS - 1;
+    if (!Number.isFinite(endCol)) endCol = startCol + DEFAULT_COLS - 1;
+    return viewport.rows.start >= startRow && viewport.rows.end <= endRow + 1 &&
+      viewport.cols.start >= startCol && viewport.cols.end <= endCol + 1;
+  }
+
   // Fetch just the first viewport. The caller keeps its whole-workbook read in
   // flight; this shows populated cells as soon as the bounded window answers.
   // A stale open (or a scratch/unsaved id) never paints.
@@ -273,6 +324,7 @@
     viewportOf: viewportOf,
     rangeLabel: rangeLabel,
     parseA1Range: parseA1Range,
+    coversFirstViewport: coversFirstViewport,
     fetchFirstViewport: fetchFirstViewport
   };
   D.SheetOpenPipeline = api;

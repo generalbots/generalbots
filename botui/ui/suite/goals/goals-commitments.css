@@ -1,0 +1,165 @@
+/* #4280 — approved commitment comparison, revision preview and history.
+   Tokens follow DESIGN-SYSTEM.md; no ad-hoc colours, fonts or radii. */
+.goals-commitment {
+    display: flex;
+    flex-direction: column;
+    gap: var(--id-space-3);
+}
+
+.goals-commitment-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--id-space-3);
+}
+
+.goals-commitment-head h3 {
+    margin: 0;
+    font-size: var(--id-text-md);
+    color: var(--text-primary);
+}
+
+.goals-commitment-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--id-text-sm);
+}
+
+.goals-commitment-table th,
+.goals-commitment-table td {
+    padding: var(--id-space-2);
+    border: 1px solid var(--border-color, var(--id-line));
+    text-align: left;
+    vertical-align: top;
+}
+
+.goals-commitment-table th {
+    background: var(--id-accent-soft);
+    color: var(--id-ink);
+}
+
+.goals-commitment-scores {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+    gap: var(--id-space-2);
+}
+
+.goals-commitment-score {
+    padding: var(--id-space-2);
+    border: 1px solid var(--border-color, var(--id-line));
+    border-radius: var(--id-radius-card);
+    background: var(--id-surface-solid, transparent);
+}
+
+.goals-commitment-score strong {
+    display: block;
+    font-size: var(--id-text-lg);
+    color: var(--text-primary);
+}
+
+.goals-commitment-score span {
+    color: var(--text-muted);
+    font-size: var(--id-text-xs);
+}
+
+.goals-commitment-section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--id-space-2);
+    padding: var(--id-space-3);
+    border: 1px solid var(--border-color, var(--id-line));
+    border-radius: var(--id-radius-card);
+    background: var(--id-surface-solid, transparent);
+}
+
+.goals-commitment-section h4 {
+    margin: 0;
+    color: var(--text-primary);
+}
+
+.goals-commitment-form {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+    gap: var(--id-space-2);
+}
+
+.goals-commitment-form .form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.goals-commitment-form .form-group-wide {
+    grid-column: 1 / -1;
+}
+
+.goals-commitment-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--id-space-2);
+    align-items: center;
+}
+
+.goals-commitment-status {
+    margin: 0;
+    min-height: 1.25rem;
+    color: var(--text-muted);
+    font-size: var(--id-text-sm);
+}
+
+.goals-commitment-status[data-kind="error"] { color: var(--id-danger-text); }
+.goals-commitment-status[data-kind="success"] { color: var(--id-success); }
+
+.goals-commitment-revisions {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--id-space-2);
+}
+
+.goals-commitment-revision {
+    padding: var(--id-space-2);
+    border: 1px solid var(--border-color, var(--id-line));
+    border-radius: var(--id-radius-card);
+    display: flex;
+    flex-direction: column;
+    gap: var(--id-space-1);
+}
+
+.goals-commitment-revision[data-status="pending"] { border-color: var(--id-warning-line, var(--id-line)); }
+.goals-commitment-revision[data-status="approved"] { border-color: var(--id-success); }
+.goals-commitment-revision[data-status="rejected"] { border-color: var(--id-danger-line); }
+
+.goals-commitment-revision-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--id-space-1);
+    color: var(--text-muted);
+    font-size: var(--id-text-xs);
+}
+
+.goals-review-target-changes {
+    display: flex;
+    flex-direction: column;
+    gap: var(--id-space-2);
+    padding: var(--id-space-3);
+    border: 1px solid var(--border-color, var(--id-line));
+    border-radius: var(--id-radius-card);
+    background: var(--id-surface-solid, transparent);
+}
+
+.goals-review-target-changes h3 {
+    margin: 0;
+    color: var(--text-primary);
+}
+
+.kr-history-revision {
+    margin-left: var(--id-space-1);
+    padding: 0 var(--id-space-1);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-pill);
+    font-size: var(--id-text-xs);
+    color: var(--text-muted);
+}

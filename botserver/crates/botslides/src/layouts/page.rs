@@ -9,7 +9,7 @@
 //! The numbers are device-independent pixels at 72 per inch: 960 × 540 is the
 //! deck box the editor draws, and 960 × 1358 is the A-series sheet in portrait.
 
-use crate::types::{Presentation, Slide};
+use crate::types::{Presentation, Slide, SlideSize};
 
 /// Deck canvas width, in pixels at 72 per inch.
 pub const WIDE_WIDTH: f64 = 960.0;
@@ -79,6 +79,34 @@ pub fn page_for_slide(slide: &Slide) -> SlidePage {
     page_for_layout(&slide.layout)
 }
 
+/// The deck's authored page (`p:sldSz`) as a printable page. A missing or
+/// invalid authored size keeps the standard 16:9 page so a corrupt deck can
+/// never produce a zero-width canvas or a division by zero.
+pub fn page_for_size(size: SlideSize) -> SlidePage {
+    if size.width.is_finite()
+        && size.height.is_finite()
+        && size.width > 0.0
+        && size.height > 0.0
+    {
+        SlidePage::new(size.width, size.height)
+    } else {
+        WIDE_PAGE
+    }
+}
+
+/// The page a slide is drawn on when its deck's authored size is known. A
+/// poster layout keeps its print sheet; otherwise the deck size wins over the
+/// 16:9 default (#4192).
+pub fn page_for_slide_in(presentation: &Presentation, slide: &Slide) -> SlidePage {
+    if slide.layout.trim().eq_ignore_ascii_case("poster") {
+        return POSTER_PAGE;
+    }
+    presentation
+        .slide_size
+        .map(page_for_size)
+        .unwrap_or_else(|| page_for_slide(slide))
+}
+
 /// The page a presentation is written on.
 ///
 /// A deck is 16:9. A poster presentation is a single poster slide, so the whole
@@ -87,8 +115,11 @@ pub fn page_for_slide(slide: &Slide) -> SlidePage {
 /// page stays a deck: only the single-page poster artifact switches.
 pub fn page_for_presentation(presentation: &Presentation) -> SlidePage {
     match presentation.slides.as_slice() {
-        [only] if page_for_slide(only) == POSTER_PAGE => POSTER_PAGE,
-        _ => WIDE_PAGE,
+        [only] if page_for_slide_in(presentation, only) == POSTER_PAGE => POSTER_PAGE,
+        _ => presentation
+            .slide_size
+            .map(page_for_size)
+            .unwrap_or(WIDE_PAGE),
     }
 }
 
@@ -140,6 +171,7 @@ mod tests {
             updated_at: chrono::Utc::now(),
             source_bucket: None,
             source_path: None,
+            slide_size: None,
             classification: None,
         }
     }

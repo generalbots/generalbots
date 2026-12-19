@@ -291,10 +291,7 @@ fn normalize_ws_bot_name(name: &str) -> String {
         "plugins",
         "pos",
         "retail",
-        "sales",
         "tax",
-        "templates",
-        "templates-app",
         "terminal",
         "timeclock",
         "tools",
@@ -367,7 +364,13 @@ pub async fn ws_proxy(
             segments.get(1).copied(),
             Some("sheet" | "docs" | "slides" | "canvas" | "plan")
         );
-    if is_app_route {
+    // The browser extension free AI router lives at `/ws/free-router`; preserve
+    // its path and `?access_token=` query instead of rewriting to the chat bot
+    // socket.
+    let is_free_router = segments.len() == 2
+        && segments.first() == Some(&"ws")
+        && segments.get(1).copied() == Some("free-router");
+    if is_app_route || is_free_router {
         let mut url = format!(
             "{}{}",
             state

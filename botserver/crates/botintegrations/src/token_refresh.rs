@@ -9,7 +9,6 @@ use uuid::Uuid;
 use crate::error::IntegrationError;
 use crate::oauth;
 use crate::scope::ConnectionScope;
-use crate::secrets::ConnectionVault;
 use crate::state::IntegrationState;
 
 #[derive(diesel::QueryableByName)]
@@ -28,9 +27,75 @@ struct ExpiringConnection {
     provider_slug: String,
     #[diesel(sql_type = diesel::sql_types::Text)]
     vault_path: String,
+    #[diesel(sql_type = diesel::sql_types::Jsonb)]
+    configuration: Value,
+    #[diesel(sql_type = diesel::sql_types::BigInt)]
+    credential_version: i64,
 }
 
 const TICK_SECONDS: u64 = 600;
+
+#[derive(diesel::QueryableByName)]
+struct LockRow {
+    #[diesel(sql_type = diesel::sql_types::Bool)]
+    locked: bool,
+}
+
+fn lock_key(connection_id: Uuid) -> i64 {
+    let bytes = connection_id.as_bytes();
+    i64::from_be_bytes([
+        bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7],
+    ])
+}
+
+fn refresh_still_authorized(
+    state: &IntegrationState,
+    row: &ExpiringConnection,
+) -> bool {
+    let Ok(mut conn) = state.pool.get() else {
+        return false;
+    };
+    let feed_flag = row
+        .configuration
+        .get("banking_feed")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    if crate::banking_core::is_banking_provider(&row.provider_slug) || feed_flag {
+        let now = chrono::Utc::now().timestamp();
+        let binding = crate::banking_core::WorkspaceBinding {
+            org_id: row.org_id.to_string(),
+            branch_id: row.branch_id.to_string(),
+            bot_id: row.bot_id.to_string(),
+            owner_user_id: row.owner_user_id.to_string(),
+        };
+        match crate::banking::active_consent_for_connection(&mut conn, row.id, now) {
+            Ok(Some(consent)) if consent.authorize_use(&binding, now).is_ok() => {}
+            _ => return false,
+        }
+    }
+    #[derive(diesel::QueryableByName)]
+    struct StatusRow {
+        #[diesel(sql_type = diesel::sql_types::Text)]
+        status: String,
+    }
+    let status: Option<StatusRow> = diesel::sql_query(
+        "SELECT status FROM integration_connections \
+         WHERE id = $1 AND org_id = $2 AND branch_id = $3 AND bot_id = $4 AND owner_user_id = $5 \
+         LIMIT 1",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(row.id)
+    .bind::<diesel::sql_types::Uuid, _>(row.org_id)
+    .bind::<diesel::sql_types::Uuid, _>(row.branch_id)
+    .bind::<diesel::sql_types::Uuid, _>(row.bot_id)
+    .bind::<diesel::sql_types::Uuid, _>(row.owner_user_id)
+    .get_result(&mut conn)
+    .optional()
+    .ok()
+    .flatten();
+    status
+        .map(|value| value.status == "active")
+        .unwrap_or(false)
+}
 
 fn refresh_url(slug: &str) -> Option<&'static str> {
     oauth::provider_config(slug).map(|config| config.token_url)
@@ -42,11 +107,77 @@ fn basic_client_auth(slug: &str) -> bool {
         .unwrap_or(false)
 }
 
+fn mark_renewal_required(state: &IntegrationState, row: &ExpiringConnection) {
+    if let Ok(mut conn) = state.pool.get() {
+        if let Err(error) = diesel::sql_query(
+            "UPDATE integration_connections \
+             SET status = 'expired', last_error_code = 'renewal_required', updated_at = NOW() \
+             WHERE id = $1 AND org_id = $2 AND branch_id = $3 AND bot_id = $4 AND owner_user_id = $5",
+        )
+        .bind::<diesel::sql_types::Uuid, _>(row.id)
+        .bind::<diesel::sql_types::Uuid, _>(row.org_id)
+        .bind::<diesel::sql_types::Uuid, _>(row.branch_id)
+        .bind::<diesel::sql_types::Uuid, _>(row.bot_id)
+        .bind::<diesel::sql_types::Uuid, _>(row.owner_user_id)
+        .execute(&mut conn)
+        {
+            log::warn!("could not mark connection {} expired: {error:?}", row.id);
+        }
+        if let Err(error) = diesel::sql_query(
+            "UPDATE banking_consents \
+             SET status = 'expired', updated_at = NOW() \
+             WHERE connection_id = $1 AND org_id = $2 AND branch_id = $3 AND bot_id = $4 \
+               AND owner_user_id = $5 AND status = 'active'",
+        )
+        .bind::<diesel::sql_types::Uuid, _>(row.id)
+        .bind::<diesel::sql_types::Uuid, _>(row.org_id)
+        .bind::<diesel::sql_types::Uuid, _>(row.branch_id)
+        .bind::<diesel::sql_types::Uuid, _>(row.bot_id)
+        .bind::<diesel::sql_types::Uuid, _>(row.owner_user_id)
+        .execute(&mut conn)
+        {
+            log::warn!("could not expire banking consent for {}: {error:?}", row.id);
+        }
+    }
+}
+
 async fn refresh_one(
     http: &reqwest::Client,
-    vault: &ConnectionVault,
+    state: &IntegrationState,
     row: &ExpiringConnection,
 ) -> Result<Option<i64>, IntegrationError> {
+    let mut lock_conn = state.pool.get()?;
+    let key = lock_key(row.id);
+    let locked = diesel::sql_query("SELECT pg_try_advisory_lock($1) AS locked")
+        .bind::<diesel::sql_types::BigInt, _>(key)
+        .get_result::<LockRow>(&mut lock_conn)
+        .ok()
+        .map(|value| value.locked)
+        .unwrap_or(false);
+    if !locked {
+        return Ok(None);
+    }
+    let result = refresh_one_locked(http, state, row).await;
+    let _ = diesel::sql_query("SELECT pg_advisory_unlock($1)")
+        .bind::<diesel::sql_types::BigInt, _>(key)
+        .execute(&mut lock_conn);
+    result
+}
+
+async fn refresh_one_locked(
+    http: &reqwest::Client,
+    state: &IntegrationState,
+    row: &ExpiringConnection,
+) -> Result<Option<i64>, IntegrationError> {
+    if !refresh_still_authorized(state, row) {
+        log::info!(
+            "token refresh skipped for {} connection {}: consent or connection is not active",
+            row.provider_slug,
+            row.id
+        );
+        return Ok(None);
+    }
+    let vault = &state.vault;
     let Some(token_url) = refresh_url(&row.provider_slug) else {
         return Ok(None);
     };
@@ -109,6 +240,11 @@ async fn refresh_one(
     let body: Value = response.json().await.unwrap_or(Value::Null);
     if !status.is_success() {
         log::warn!("token refresh returned {status} for {}", row.provider_slug);
+        if matches!(status.as_u16(), 400 | 401 | 403)
+            && crate::banking_core::is_banking_provider(&row.provider_slug)
+        {
+            mark_renewal_required(state, row);
+        }
         return Err(IntegrationError::VaultUnavailable);
     }
     let access_token = body
@@ -127,6 +263,16 @@ async fn refresh_one(
     if let Some(id_token) = body.get("id_token") {
         next["id_token"] = id_token.clone();
     }
+    // A revocation or expiry that landed while the provider call was in
+    // flight blocks the store; stale refreshed credentials are discarded.
+    if !refresh_still_authorized(state, row) {
+        log::info!(
+            "token refresh discarded for {} connection {}: consent was revoked",
+            row.provider_slug,
+            row.id
+        );
+        return Ok(None);
+    }
     vault.store(&scope, row.id, &next).await?;
     Ok(expires_in)
 }
@@ -140,7 +286,8 @@ async fn run_tick(state: &IntegrationState) {
         }
     };
     let rows: Vec<ExpiringConnection> = diesel::sql_query(
-        "SELECT id, org_id, branch_id, bot_id, owner_user_id, provider_slug, vault_path \
+        "SELECT id, org_id, branch_id, bot_id, owner_user_id, provider_slug, vault_path, \
+                configuration, credential_version \
          FROM integration_connections \
          WHERE auth_kind = 'oauth2' AND status = 'active' \
            AND expires_at IS NOT NULL \
@@ -163,17 +310,19 @@ async fn run_tick(state: &IntegrationState) {
         Err(_) => return,
     };
     for row in rows {
-        match refresh_one(&http, &state.vault, &row).await {
+        match refresh_one(&http, &state, &row).await {
             Ok(Some(expires_in)) => {
                 if let Ok(mut conn) = state.pool.get() {
                     diesel::sql_query(
                         "UPDATE integration_connections \
                          SET expires_at = NOW() + ($2 || ' seconds')::interval, \
-                             last_refreshed_at = NOW(), credential_version = credential_version + 1 \
-                         WHERE id = $1",
+                             last_refreshed_at = NOW(), credential_version = credential_version + 1, \
+                             last_error_code = NULL \
+                         WHERE id = $1 AND status = 'active' AND credential_version = $3",
                     )
                     .bind::<diesel::sql_types::Uuid, _>(row.id)
                     .bind::<diesel::sql_types::Text, _>(expires_in.to_string())
+                    .bind::<diesel::sql_types::BigInt, _>(row.credential_version)
                     .execute(&mut conn)
                     .ok();
                 }

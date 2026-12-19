@@ -237,18 +237,18 @@ route ignores the branch. No stock check prevents a negative result.
 | DELETE | `/api/products/services/:id` | path UUID | `204` |
 | POST | `/api/products/services/:id/tax` | `{value?}` plus `?name=` | the tax breakdown |
 
-Create takes `name` (required), `description`, `category`, `service_type`,
-`hourly_rate`, `fixed_price`, `currency`, `duration_minutes`
-(`lib.rs:226-236`); defaults are `service_type: "hourly"`, `currency: "USD"`,
-`is_active: true`, `tax_rate: 0.0`, `attributes: {}`
-(`adjust_stock.rs:90-110`). Update takes `name`, `description`, `category`,
-`hourly_rate`, `fixed_price`, `duration_minutes`, `is_active` but writes only
-`name`, `description`, `hourly_rate` and `is_active`
-(`adjust_stock.rs:198-229`) — `fixed_price` and `duration_minutes` are
-discarded.
-
-The by-id routes have no branch filter, so any authenticated caller can read,
-update or delete any branch's service by UUID.
+Create takes `name` (required), `description`, `category`, `service_type`
+(`hourly`, `fixed` or `recurring`; `billing_type` is accepted as an alias),
+exactly one applicable rate (`hourly_rate` for hourly, `fixed_price` for fixed
+and recurring, or the legacy `price`), `currency`, `duration_minutes`, `unit`,
+`billing_cycle`, `trial_days`, `min_hours`, `max_hours`, `taxable`, `status`
+and `is_active`. Blank/omitted rates, negative or non-numeric rates and
+conflicting rate fields answer `400` before insert; a deliberate `0` is stored.
+`currency` defaults to `"USD"`, `is_active` defaults to `true`, `tax_rate` to
+`0.0`; `unit`, recurring, hours and taxable controls are stored in
+`attributes`. Update accepts the same fields as partial updates, keeps omitted
+values and validates the rate against the resulting type. The by-id routes
+require the caller's verified branch.
 
 ### Service tax
 
@@ -283,9 +283,12 @@ Create-category computes `sort_order` as the branch maximum plus one
 `bot_id` and `display_order` null. There is no category update or delete route.
 
 Create-price-list stores `is_default: false` unconditionally, defaults the
-currency to `USD`, and parses `valid_from`/`valid_until` as `YYYY-MM-DD`; an
-unparsable date is stored as `NULL`, not rejected
-(`list_price_lists.rs:26-76`). There is no way to promote a list to default and
+currency to `USD` and validates it as a 3-letter code, treats empty dates as
+optional, parses `valid_from`/`valid_until` as `YYYY-MM-DD` and answers
+`400 error-invalid-value` for malformed or reversed ranges, and validates
+`discount_percent` as a finite `0..=100` percentage off the base price.
+Unknown fields are rejected, so a markup or unsupported list type is never
+stored as a discount. There is no way to promote a list to default and
 no update or delete route.
 
 ## Statistics and low stock
@@ -321,7 +324,7 @@ does not join the category name — the client resolves `category` itself.
 | `/api/ui/products/items/:id/edit` | the edit form |
 | `/api/ui/products/items/:id/debug` | a fixed `products debug ok` string |
 | `/api/ui/products/services` | the service table |
-| `/api/ui/products/pricelists` | the price-list table |
+| `/api/ui/products/pricelists` | the price-list table, filters `currency` before `limit` |
 | `/api/ui/products/stats/total-products`, `/total-services`, `/pricelists`, `/active` | one counter each, as text |
 | `/api/ui/products/search` | up to 20 matching rows for `?q=` |
 
@@ -334,8 +337,8 @@ tables and counters are fragments above, and the three modals post JSON through
 | Call | Works |
 |---|---|
 | `POST /api/products/items` (`partials/product-form.html:2`) | yes, but the form's `status`, `taxable` and `image` fields are not in the request struct and are dropped, and a file input cannot be sent as JSON |
-| `POST /api/products/services` (`partials/service-form.html:2`) | creates a service, but the form's `price` is not a request field and `hourly_rate`/`fixed_price` are never sent — the row is stored with no price |
-| `POST /api/products/pricelists` (`partials/pricelist-form.html:2`) | **no** — that path is GET-only, so the save is a `405`; the JSON route is `/api/products/price-lists` |
+| `POST /api/products/services` (`partials/service-form.html:2`) | yes — maps the selected type to exactly one numeric rate; invalid or conflicting values keep the form open with the error |
+| `POST /api/products/price-lists` (`partials/pricelist-form.html:2`) | yes — the form posts typed fields to the hyphenated JSON route and refreshes the currency-filtered table, summary count and Compare cache; the GET-only HTML refresh route remains `/api/products/pricelists` |
 | `GET /api/products/pricelists/{id}` ("View" button, `handle_products_pricelists.rs:101`) | **no** — not mounted |
 | `GET /api/products/services/{id}` ("View" button, `handle_products_items.rs:238`) | mounted, but it answers JSON into an HTML region |
 
@@ -353,7 +356,7 @@ The product detail panel's save posts `PUT /api/products/items/{id}`
 | `PUT /:id/stock` answering `previousStock`/`newStock`/`adjustment` | Returns the updated `Product`; the movement is the audit trail |
 | `GET /:id/movements?limit=&offset=` with a `{itemId, movements, total}` envelope | A bare array, fixed at 100 rows, no parameters |
 | `unitPrice` on services | Services carry `hourly_rate` or `fixed_price`, never `unitPrice` |
-| Service `unit` and editable `fixedPrice` | No `unit` column; `fixed_price` is accepted on update and discarded |
+| Service `unit` and editable `fixedPrice` | No `unit` column; `unit` lives in `attributes.unit` and `fixed_price` is accepted on update |
 | `GET /api/products/categories` with `itemCount`; nested categories | No count is computed; `parent_id` exists but no tree is assembled |
 | `GET /api/products/price-lists` with `itemCount` and a default switch | No item count; `is_default` is always false on create |
 | `GET /api/products/stats` with `currency`, `outOfStockItems`, `lastUpdated` | Eight counters only, no currency, no timestamp, no out-of-stock split |

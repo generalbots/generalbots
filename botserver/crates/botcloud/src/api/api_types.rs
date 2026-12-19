@@ -25,12 +25,31 @@ pub struct CheckoutBody {
 
 #[derive(Debug, Deserialize)]
 pub struct SignupBody {
-    pub email: String,
-    pub name: String,
+    /// Resume action on the single public auth route: create (default),
+    /// status, retry, resend or start_over.
+    #[serde(default)]
+    pub action: Option<String>,
+    #[serde(default)]
+    pub email: Option<String>,
+    #[serde(default)]
+    pub name: Option<String>,
     pub bot_name: Option<String>,
     pub password: Option<String>,
     pub plan: Option<String>,
     pub template: Option<String>,
+    #[serde(default)]
+    pub provider: Option<String>,
+    #[serde(default)]
+    pub offer: Option<String>,
+    #[serde(default)]
+    pub idempotency_key: Option<String>,
+    #[serde(default)]
+    pub use_default_template: Option<bool>,
+    /// Optional public seller slug chosen on signup. When absent the explicit
+    /// installation default provider (if any) is used; never inferred from
+    /// e-mail or row order.
+    #[serde(default)]
+    pub provider_slug: Option<String>,
     /// Recipient language for the welcome email (#2094). Optional so older
     /// clients keep working; the notifier falls back to English.
     #[serde(default)]

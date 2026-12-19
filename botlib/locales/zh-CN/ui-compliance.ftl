@@ -111,7 +111,6 @@ compliance-coverage = 覆盖范围
 compliance-no-frameworks = 尚未配置框架。
 
 # semantic i18n key (#2542)
-admin-compliance-dashboard-title = 合规仪表板
 
 # semantic i18n key (#2542)
 admin-compliance-subtitle = SOC 2 Type II 合规状态、控制监控和审计证据

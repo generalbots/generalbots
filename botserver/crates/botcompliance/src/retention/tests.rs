@@ -1,6 +1,7 @@
 //! Regression tests for the retention and disposal contract.
 
 use super::*;
+use chrono::{DateTime, Utc};
 
 fn at(value: &str) -> DateTime<Utc> {
     value.parse().expect("test timestamp")
@@ -128,7 +129,7 @@ fn legal_hold_blocks_evidence_then_release_restarts_disposal() {
     assert!(sink.calls.is_empty(), "a held record must not be touched");
 
     let release = enforcer.release_hold(&hold, now()).expect("hold releases");
-    assert_eq!(release.workflow, "restarted");
+    assert_eq!(release.workflow, super::types::HoldWorkflow::Restarted);
 
     let plan = enforcer
         .plan_disposal(&record, now())

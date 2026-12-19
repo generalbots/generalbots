@@ -15,6 +15,7 @@
   var saved = new WeakMap();
   var observer = null;
   var fallbackBound = false;
+  var viewportBound = false;
 
   function t(key, fallback) {
     return typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
@@ -45,9 +46,25 @@
     return 0;
   }
 
+  function minViewport(root) {
+    var raw = root.getAttribute && root.getAttribute("data-gb-panes-min-viewport");
+    var value = Number(raw);
+    return value > 0 ? value : 0;
+  }
+
+  function desktopViewportForced(root) {
+    var min = minViewport(root);
+    if (!min) return false;
+    var width = typeof window.innerWidth === "number" ? window.innerWidth : 0;
+    return width > 0 && width >= min;
+  }
+
   function modeOf(root) {
     var width = paneWidth(root);
     if (!width) return "";
+    if (desktopViewportForced(root)) {
+      return width <= MEDIUM_MAX ? "medium" : "wide";
+    }
     if (width <= COMPACT_MAX) return "compact";
     if (width <= MEDIUM_MAX) return "medium";
     return "wide";
@@ -59,8 +76,12 @@
     root.classList.toggle(MODE_COMPACT, mode === "compact");
     root.classList.toggle(MODE_MEDIUM, mode === "medium");
     root.classList.toggle(MODE_WIDE, mode === "wide");
-    /* Leaving compact must not strand the detail pane on top of the list. */
-    if (mode !== "compact") closeDetail(root);
+    /* Leaving compact closes a pushed pane, but an overlay drawer (for
+     * example XRM record details) can stay open through rotation so the
+     * selected record and pending form text are preserved. */
+    if (mode !== "compact" && root.getAttribute("data-gb-panes-detail-mode") !== "overlay") {
+      closeDetail(root);
+    }
     return mode;
   }
 
@@ -167,30 +188,36 @@
     return primary;
   }
 
-  function activeFilter(root) {
-    var node = one("[data-filter].active, [aria-pressed='true']", root);
-    if (node) {
-      return { kind: "click", selector: "[data-filter='" + node.getAttribute("data-filter") + "']" };
+  function filterControls(primary) {
+    var entries = all(
+      "input.grid-search, input[data-filter], input[type='search'], select.grid-filter, select[data-filter], select[name]",
+      primary
+    ).map(function (el) {
+      return { kind: "value", el: el, value: el.value };
+    });
+    var active = one("[data-filter].active, [aria-pressed='true']", primary);
+    if (active && active.getAttribute("data-filter")) {
+      entries.push({
+        kind: "click",
+        selector: "[data-filter='" + active.getAttribute("data-filter") + "']"
+      });
     }
-    var select = one("select[data-filter], select.grid-filter, select[name]", root);
-    if (select) {
-      return { kind: "value", selector: "select[data-filter], select.grid-filter, select[name]", value: select.value };
-    }
-    return null;
+    return entries;
   }
 
-  function saveState(root, primary, rows) {
+  function saveState(root, primary, rows, trigger) {
     saved.set(root, {
       primary: primary,
       scroll: scrollContainer(primary).scrollTop,
-      filter: activeFilter(root),
+      filters: filterControls(primary),
       selected: rows
         .map(function (row, index) {
           return row.classList.contains("selected") || row.getAttribute("aria-selected") === "true" ? index : -1;
         })
         .filter(function (index) {
           return index >= 0;
-        })
+        }),
+      trigger: trigger || null
     });
   }
 
@@ -202,17 +229,19 @@
     window.requestAnimationFrame(function () {
       window.requestAnimationFrame(function () {
         scrollContainer(primary).scrollTop = state.scroll;
-        if (state.filter) {
-          var target = one(state.filter.selector, root);
-          if (target) {
-            if (state.filter.kind === "value" && target.value !== state.filter.value) {
-              target.value = state.filter.value;
-              target.dispatchEvent(new Event("change", { bubbles: true }));
-            } else if (state.filter.kind === "click" && !target.classList.contains("active")) {
-              target.click();
+        (state.filters || []).forEach(function (entry) {
+          if (entry.kind === "click") {
+            var target = entry.selector ? one(entry.selector, primary) : null;
+            if (target && !target.classList.contains("active")) target.click();
+            return;
+          }
+          if (entry.el && entry.el.isConnected && entry.el.value !== entry.value) {
+            entry.el.value = entry.value;
+            if (entry.el.tagName === "SELECT") {
+              entry.el.dispatchEvent(new Event("change", { bubbles: true }));
             }
           }
-        }
+        });
         state.selected.forEach(function (index) {
           if (rows[index]) {
             rows[index].classList.add("selected");
@@ -225,12 +254,13 @@
 
 
   function openDetail(root) {
+    var trigger = arguments[1] || null;
     if (modeOf(root) !== "compact" || root.classList.contains("is-detail-open")) return;
     var primary = visiblePrimary(root);
     var detail = one(".gb-pane-detail", root);
     if (!primary || !detail) return;
     var rows = all(root.getAttribute("data-gb-panes-rows") || "", primary);
-    saveState(root, primary, rows);
+    saveState(root, primary, rows, trigger);
     root.classList.add("is-detail-open");
     detail.classList.add("open", "active");
     announce(root, "panes-detail-open", "Detail opened");
@@ -241,6 +271,7 @@
 
   function closeDetail(root) {
     if (!root.classList.contains("is-detail-open")) return;
+    var state = saved.get(root);
     var primary = visiblePrimary(root);
     var detail = one(".gb-pane-detail", root);
     var rows = primary ? all(root.getAttribute("data-gb-panes-rows") || "", primary) : [];
@@ -249,7 +280,8 @@
     restoreState(root, rows);
     announce(root, "panes-detail-closed", "Back to list");
     root.dispatchEvent(new CustomEvent("gbpane:close", { bubbles: true }));
-    if (primary) primary.focus && primary.focus();
+    var focusTarget = state && state.trigger && state.trigger.isConnected ? state.trigger : primary;
+    if (focusTarget && typeof focusTarget.focus === "function") focusTarget.focus();
   }
 
 
@@ -290,14 +322,29 @@
   }
 
 
-  function init(root) {
-    if (initialized.has(root)) return;
+  function bindViewportGuard() {
+    if (viewportBound || typeof window.addEventListener !== "function") return;
+    viewportBound = true;
+    window.addEventListener("resize", function () {
+      /* Roots with a minimum desktop viewport (Mail #4183) change mode when
+       * the browser viewport crosses the threshold even if the app window
+       * keeps the same measured width. */
+      all("[data-gb-panes][data-gb-panes-min-viewport]").forEach(applyMode);
+    });
+  }
 
+  function init(root) {
     var primarySelector = root.getAttribute("data-gb-panes-primary") || ".gb-pane-primary";
     var detailSelector = root.getAttribute("data-gb-panes-detail") || ".gb-pane-detail";
     var primaries = all(primarySelector, root);
     var detail = one(detailSelector, root) || one(detailSelector);
     if (!primaries.length || !detail) return;
+    if (initialized.has(root)) {
+      // #4330 — an htmx swap replaces the detail pane's innerHTML after the
+      // first init. Keep the compact Back control in the swapped content.
+      addBack(detail);
+      return;
+    }
     initialized.add(root);
 
     primaries.forEach(function (primary) {
@@ -307,6 +354,7 @@
     detail.classList.add("gb-pane", "gb-pane-detail");
 
     observe(root);
+    bindViewportGuard();
     applyMode(root);
     addBack(detail);
     addStatus(root);
@@ -339,7 +387,7 @@
       return;
     }
     if (row && primaries.some(function (primary) { return primary.contains(row); })) {
-      openDetail(root);
+      openDetail(root, row);
     }
   });
 

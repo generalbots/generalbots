@@ -16,6 +16,7 @@ use base64::Engine;
 use botsecurity_core::error_sanitizer::SafeErrorResponse;
 use serde_json::Value;
 
+use crate::bridge_tools::{self, MODEL_PATH};
 use crate::duplex::{DuplexOptions, Incoming, RpcClient, RpcInbox, RpcOptions};
 use crate::{vm, AgentService};
 
@@ -23,8 +24,6 @@ use super::app_server::{self as proto, Answer, COMMAND_APPROVAL, HANDLED_REQUEST
 use super::bridge::{handshake, BridgeError};
 use super::paths::CODEX_USER;
 
-const MODEL_SCRIPT: &str = include_str!("selfcheck_model.py");
-const MODEL_PATH: &str = "/usr/local/lib/gb/codex-selfcheck-model.py";
 const CHECK_HOME: &str = "/home/codex/.gb-selfcheck";
 const CHECK_CWD: &str = "/home/codex/.gb-selfcheck/work";
 const CHECK_CONFIG: &str = "model = \"mock-model\"\n\
@@ -124,6 +123,7 @@ fn checked_any(vm_name: &str) -> bool {
 /// One run of the check: the version the scratch session reported and
 /// whether it asked before running the probe command.
 async fn run_check(state: &AgentService, vm_name: &str) -> Result<(String, bool), BridgeError> {
+    bridge_tools::stage(state, vm_name).await.map_err(BridgeError::Failed)?;
     stage(state, vm_name).await?;
     let options = DuplexOptions { deadline: PROBE_WAIT + Duration::from_secs(30), ..DuplexOptions::default() };
     let session = vm::exec_in_vm_duplex(state, vm_name, &["sh".into(), "-c".into(), session_script()], options)
@@ -153,10 +153,9 @@ fn inconclusive(why: &str) -> BridgeError {
 pub(crate) fn stage_script() -> String {
     let b64 = |text: &str| base64::engine::general_purpose::STANDARD.encode(text.as_bytes());
     format!(
-        "umask 022 && mkdir -p /usr/local/lib/gb && printf '%s' {model} | base64 -d > {MODEL_PATH} && \
+        "test -x {MODEL_PATH} && \
          umask 077 && mkdir -p {CHECK_CWD} && printf '%s' {config} | base64 -d > {CHECK_HOME}/config.toml && \
          chown -R {CODEX_USER}:{CODEX_USER} {CHECK_HOME}",
-        model = b64(MODEL_SCRIPT),
         config = b64(CHECK_CONFIG),
     )
 }
@@ -164,7 +163,7 @@ pub(crate) fn stage_script() -> String {
 pub(crate) fn session_script() -> String {
     format!(
         "exec su {CODEX_USER} -s /bin/sh -c 'cd {CHECK_CWD} && export HOME=/home/codex CODEX_HOME={CHECK_HOME} && \
-         (python3 {MODEL_PATH} >/dev/null 2>&1 &) && exec codex app-server'"
+         ({MODEL_PATH} codex-selfcheck-model >/dev/null 2>&1 &) && exec codex app-server'"
     )
 }
 
@@ -226,6 +225,7 @@ mod tests {
         assert!(!stage_script().contains("/tmp") && !session_script().contains("/tmp"));
         assert!(session_script().contains("CODEX_HOME=/home/codex/.gb-selfcheck"));
         assert!(!session_script().contains("su -"));
+        assert!(session_script().contains("/usr/local/lib/gb/botserver-tools codex-selfcheck-model"));
     }
 
     #[test]

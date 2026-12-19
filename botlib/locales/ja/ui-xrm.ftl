@@ -83,6 +83,7 @@ xrm-conversion-rate = コンバージョン率
 xrm-pipeline-value = パイプラインの価値
 xrm-avg-deal = 平均取引サイズ
 xrm-won-month = 今月の勝ち
+xrm-stats-unavailable = 利用できません
 
 # -----------------------------------------------------------------------------
 # XRM Empty States
@@ -237,6 +238,8 @@ xrm-quote-from-deal = 商談
 xrm-quote-no-deal = 商談なし
 xrm-order-new = 新しい注文
 xrm-order-create-failed = ドキュメントを作成できませんでした。
+xrm-document-conflict = 保存する前に、前の選択で変更された項目を確認またはクリアしてください。
+xrm-document-saving = 保存中…
 
 # -----------------------------------------------------------------------------
 # #3317 — typed XRM custom fields
@@ -410,3 +413,8 @@ xrm-move-chat = 最近のアクティビティを要約し、次のフォロー�
 # Hardcoded UI strings moved to the catalogue (#i18n gate)
 xrm-add-stage = Add stage
 xrm-delete-stage-confirm = Delete stage "{ $name }"? Blocked while leads still use it.
+xrm-close-select-first = 先に行を選択してください
+xrm-close-failed = クローズに失敗しました — 行は変更されていません
+xrm-close-lost-unavailable = 失注理由ダイアログを利用できません — スイートで XRM を開いてください
+bulk-select-first = 先に行を選択してください
+bulk-action-failed = 一括操作に失敗しました — 更新して行を確認してください。

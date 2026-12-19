@@ -31,7 +31,7 @@ pub fn default_product_config() -> ProductConfig {
     });
 
     plans.insert("shared".to_string(), PlanConfig {
-        name: "Shared".to_string(),
+        name: "Standard".to_string(),
         description: Some("Seu escritório digital com 50GB, BYOK e 5 workspaces".to_string()),
         price: PlanPrice::Fixed {
             amount: 399,
@@ -65,7 +65,7 @@ pub fn default_product_config() -> ProductConfig {
 
     plans.insert("private-cloud".to_string(), PlanConfig {
         name: "Private Cloud".to_string(),
-        description: Some("Sua nuvem privada com VPS, ilimitado e marca própria".to_string()),
+        description: Some("Nuvem privada sob cotação — implantação gerenciada pelo provedor ou na infraestrutura do cliente".to_string()),
         price: PlanPrice::Custom,
         limits: PlanLimits {
             messages_per_day: LimitValue::Unlimited,
@@ -87,16 +87,12 @@ pub fn default_product_config() -> ProductConfig {
             "store_domains".to_string(),
             "store_phones".to_string(),
             "store_storage".to_string(),
-            "store_vps".to_string(),
-            "store_gpu".to_string(),
             "custom_branding".to_string(),
             "audit_logs".to_string(),
             "api_access".to_string(),
             "analytics".to_string(),
             "sso_saml".to_string(),
-            "sla_guarantee".to_string(),
             "dedicated_support".to_string(),
-            "on_premise".to_string(),
         ],
         stripe_price_id: None,
         trial_days: None,

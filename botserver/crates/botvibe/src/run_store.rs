@@ -64,6 +64,8 @@ pub fn ensure_vibe_schema(pool: &DbPool) -> Result<(), String> {
 #[derive(Clone)]
 pub struct VibeRunStore {
     pool: DbPool,
+    #[cfg(test)]
+    test_runs: crate::run_store_test_memory::RunStoreTestMemory,
 }
 
 /// Deletes every persisted run (and its telemetry rows) owned by a Vibe
@@ -93,11 +95,21 @@ pub fn delete_runs_for_project(pool: &DbPool, project_id: Uuid) -> Result<usize,
 
 impl VibeRunStore {
     pub fn new(pool: DbPool) -> Self {
-        Self { pool }
+        Self {
+            pool,
+            #[cfg(test)]
+            test_runs: Default::default(),
+        }
     }
 
     /// Inserts or updates a run row, keeping the JSONB columns in sync.
     pub fn save_run(&self, run: &VibeRun) -> Result<(), String> {
+        #[cfg(test)]
+        {
+            return self.test_runs.save(run);
+        }
+        #[cfg(not(test))]
+        {
         let mut conn = self
             .pool
             .get()
@@ -106,16 +118,19 @@ impl VibeRunStore {
             .map_err(|e| format!("run store: config serialize: {e}"))?;
         let tool_calls = serde_json::to_value(&run.tool_calls)
             .map_err(|e| format!("run store: tool_calls serialize: {e}"))?;
+        let skipped_tool_calls = serde_json::to_value(&run.skipped_tool_calls)
+            .map_err(|e| format!("run store: skipped_tool_calls serialize: {e}"))?;
         let state = serde_json::to_string(&run.state)
             .map_err(|e| format!("run store: state serialize: {e}"))?;
         let state = state.trim_matches('"');
         diesel::sql_query(
             "INSERT INTO vibe_runs \
              (run_id, bot_id, session_id, user_id, state, use_case, config, intent, \
-              tool_calls, created_at, updated_at, completed_at, error) \
-             VALUES ($1, $2, $3, $4, $5::varchar, $6::varchar, $7, $8, $9, $10, $11, $12, $13) \
+              tool_calls, skipped_tool_calls, created_at, updated_at, completed_at, error) \
+             VALUES ($1, $2, $3, $4, $5::varchar, $6::varchar, $7, $8, $9, $10, $11, $12, $13, $14, $15) \
              ON CONFLICT (run_id) DO UPDATE SET \
                state = EXCLUDED.state, config = EXCLUDED.config, tool_calls = EXCLUDED.tool_calls, \
+               skipped_tool_calls = EXCLUDED.skipped_tool_calls, \
                updated_at = EXCLUDED.updated_at, completed_at = EXCLUDED.completed_at, \
                error = EXCLUDED.error",
         )
@@ -128,6 +143,7 @@ impl VibeRunStore {
         .bind::<diesel::sql_types::Jsonb, _>(config)
         .bind::<diesel::sql_types::Text, _>(&run.intent)
         .bind::<diesel::sql_types::Jsonb, _>(tool_calls)
+        .bind::<diesel::sql_types::Jsonb, _>(skipped_tool_calls)
         .bind::<diesel::sql_types::Timestamptz, _>(run.created_at)
         .bind::<diesel::sql_types::Timestamptz, _>(run.updated_at)
         .bind::<diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>, _>(run.completed_at)
@@ -135,14 +151,22 @@ impl VibeRunStore {
         .execute(&mut conn)
         .map_err(|e| format!("run store: save failed: {e}"))?;
         Ok(())
+        }
     }
 
     /// Loads a run by id, or `None` when no row exists.
     pub fn get_run(&self, run_id: uuid::Uuid) -> Option<VibeRun> {
+        #[cfg(test)]
+        {
+            return self.test_runs.get(run_id);
+        }
+        #[cfg(not(test))]
+        {
         let mut conn = self.pool.get().ok()?;
         let row = diesel::sql_query(
             "SELECT run_id, bot_id, session_id, user_id, state, use_case, \
                     config::text AS config, intent, tool_calls::text AS tool_calls, \
+                    skipped_tool_calls::text AS skipped_tool_calls, \
                     to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"') AS created_at, \
                     to_char(updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"') AS updated_at, \
                     to_char(completed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"') AS completed_at, \
@@ -154,6 +178,7 @@ impl VibeRunStore {
         .map_err(|e| log::warn!("run store: get_run query failed for {run_id}: {e}"))
         .ok()?;
         row.to_vibe_run().ok()
+        }
     }
 
     /// Marks every non-terminal run as failed on boot. After a restart the
@@ -181,13 +206,17 @@ impl VibeRunStore {
 
     /// Lists stored runs, newest first, bounded by `limit`.
     pub fn list_runs(&self, limit: i64) -> Vec<VibeRun> {
-        let mut conn = match self.pool.get() {
-            Ok(conn) => conn,
-            Err(_) => return Vec::new(),
-        };
+        #[cfg(test)]
+        {
+            return self.test_runs.list(limit);
+        }
+        #[cfg(not(test))]
+        {
+        let mut conn = match self.pool.get() { Ok(conn) => conn, Err(_) => return Vec::new() };
         let rows = diesel::sql_query(
             "SELECT run_id, bot_id, session_id, user_id, state, use_case, \
                     config::text AS config, intent, tool_calls::text AS tool_calls, \
+                    skipped_tool_calls::text AS skipped_tool_calls, \
                     to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"') AS created_at, \
                     to_char(updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"') AS updated_at, \
                     to_char(completed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"') AS completed_at, \
@@ -201,6 +230,7 @@ impl VibeRunStore {
             Vec::new()
         });
         rows.iter().filter_map(|r| r.to_vibe_run().ok()).collect()
+        }
     }
 }
 
@@ -226,6 +256,8 @@ struct RunRow {
     #[diesel(sql_type = diesel::sql_types::Text)]
     tool_calls: String,
     #[diesel(sql_type = diesel::sql_types::Text)]
+    skipped_tool_calls: String,
+    #[diesel(sql_type = diesel::sql_types::Text)]
     created_at: String,
     #[diesel(sql_type = diesel::sql_types::Text)]
     updated_at: String,
@@ -247,6 +279,8 @@ impl RunRow {
                 log::warn!("run store: tool_calls parse failed: {e}");
                 format!("run store: tool_calls parse: {e}")
             })?;
+        let skipped_tool_calls: Vec<String> =
+            serde_json::from_str(&self.skipped_tool_calls).unwrap_or_default();
         let state: VibeRunState =
             serde_json::from_str(&format!("\"{}\"", self.state)).map_err(|e| {
                 log::warn!("run store: state parse failed: {e}");
@@ -278,6 +312,9 @@ impl RunRow {
             // The store schema predates the field; the live run carries it and
             // the harness reads it from memory.
             final_response: None,
+            skipped_tool_calls,
+            current_operation: None,
+            waiting_condition: None,
         })
     }
 }
@@ -318,6 +355,7 @@ mod tests {
             config: serde_json::to_string(&run.config).expect("config"),
             intent: run.intent.clone(),
             tool_calls: "[]".to_string(),
+            skipped_tool_calls: "[\"file/replace\"]".to_string(),
             created_at: run.created_at.to_rfc3339(),
             updated_at: run.updated_at.to_rfc3339(),
             completed_at: run.completed_at.map(|t| t.to_rfc3339()),
@@ -328,6 +366,7 @@ mod tests {
         assert_eq!(rebuilt.state, VibeRunState::Pending);
         assert_eq!(rebuilt.intent, "intent");
         assert!(rebuilt.tool_calls.is_empty());
+        assert_eq!(rebuilt.skipped_tool_calls, vec!["file/replace".to_string()]);
     }
 
     #[test]

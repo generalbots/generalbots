@@ -10,10 +10,11 @@
 //! 1. This test fails fast with the measured number when a path crosses the
 //!    budget in `BUDGETS`, so a developer sees the regression locally.
 //! 2. The test writes a snapshot to `target/slo/hotpath.json` (override with
-//!    `SLO_SNAPSHOT_OUT`) and CI runs
-//!    `python3 scripts/check_slo.py --profile hotpath --snapshot <that file>`,
+//!    `SLO_SNAPSHOT_OUT`) and CI runs the Rust checker
+//!    (`scripts/botcheck` `check-slo --profile hotpath --snapshot <that file>`),
 //!    which is the authority: the ratified targets live in `ops/slo.yaml`
-//!    (profile `hotpath`) and are never duplicated as a second source of truth.
+//!    (profile `hotpath`, microsecond `threshold_us`) and the parity test below
+//!    fails if this table and the config drift apart.
 //!
 //! The budgets are debug-build numbers (CI runs `cargo test`, not `--release`);
 //! they are deliberately loose enough for a shared runner and tight enough to
@@ -25,7 +26,8 @@ use std::time::Instant;
 use botlib::i18n::{I18nBundle, Locale, MessageArgs};
 use botlib::re_cache;
 
-/// Ratified targets from `ops/slo.yaml` (profile `hotpath`). Keep in sync.
+/// Ratified targets from `ops/slo.yaml` (profile `hotpath`, thresholds in
+/// microseconds). `hotpath_budgets_match_ops_slo_config` checks exact parity.
 const BUDGETS: &[(&str, f64)] = &[
     ("hotpath.locale_parse_us", 20.0),
     ("hotpath.locale_negotiate_us", 10.0),
@@ -165,6 +167,7 @@ fn write_snapshot(measured: &[(&str, Stats)]) -> Option<PathBuf> {
         .unwrap_or(0);
     let snapshot = serde_json::json!({
         "profile": "hotpath",
+        "status": "provisional",
         "measured_at_epoch_s": measured_at,
         "window_days": 0,
         "source": "bottest/tests/slo_budget_test.rs",
@@ -241,6 +244,95 @@ fn regex_cache_lookup_stays_within_budget() {
         assert!(compiled.is_some());
     });
     assert_budget("hotpath.regex_cache_us", &stats);
+}
+
+/// The Rust assertions above are the measured gate; this test only checks that
+/// the same four identifiers and microsecond thresholds exist in `ops/slo.yaml`
+/// for the Rust checker (`profile: hotpath`, `metric: hotpath_latency`,
+/// `threshold_us`). It never measures anything itself.
+#[test]
+fn hotpath_budgets_match_ops_slo_config() {
+    let config_path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../ops/slo.yaml");
+    let text = std::fs::read_to_string(&config_path).expect("ops/slo.yaml must be readable");
+    let mut objectives: std::collections::BTreeMap<String, std::collections::BTreeMap<String, String>> =
+        std::collections::BTreeMap::new();
+    for raw in text.lines() {
+        let line = raw.split('#').next().unwrap_or("").trim();
+        let Some(rest) = line.strip_prefix("objective.") else {
+            continue;
+        };
+        let Some((identifier, field_and_value)) = rest.split_once('.') else {
+            panic!("objective key must have an id and field: {line}");
+        };
+        let Some((field, value)) = field_and_value.split_once(':') else {
+            panic!("objective line must be key: value: {line}");
+        };
+        objectives
+            .entry(identifier.trim().to_string())
+            .or_default()
+            .insert(field.trim().to_string(), value.trim().to_string());
+    }
+
+    let hotpath_count = objectives
+        .values()
+        .filter(|fields| fields.get("profile").map(String::as_str) == Some("hotpath"))
+        .count();
+    assert_eq!(
+        hotpath_count,
+        BUDGETS.len(),
+        "ops/slo.yaml hotpath objective count"
+    );
+
+    for (metric, expected_us) in BUDGETS {
+        let (id, fields) = objectives
+            .iter()
+            .find(|(_, fields)| {
+                fields.get("profile").map(String::as_str) == Some("hotpath")
+                    && fields.get("source").map(String::as_str) == Some(*metric)
+            })
+            .unwrap_or_else(|| panic!("{metric} has no hotpath objective in ops/slo.yaml"));
+        let expected_id = match *metric {
+            "hotpath.locale_parse_us" => "hotpath_locale_parse_us",
+            "hotpath.locale_negotiate_us" => "hotpath_locale_negotiate_us",
+            "hotpath.i18n_message_us" => "hotpath_i18n_message_us",
+            "hotpath.regex_cache_us" => "hotpath_regex_cache_us",
+            other => panic!("{other} has no expected hotpath objective id"),
+        };
+        assert_eq!(id, expected_id, "{metric} objective id drift");
+        assert_eq!(
+            fields.get("metric").map(String::as_str),
+            Some("hotpath_latency"),
+            "{id} must use the separate hotpath_latency metric kind"
+        );
+        assert_eq!(
+            fields.get("profile").map(String::as_str),
+            Some("hotpath"),
+            "{id} must select profile hotpath"
+        );
+        assert_eq!(
+            fields.get("class").map(String::as_str),
+            Some("hotpath"),
+            "{id} must select class hotpath"
+        );
+        let threshold = fields
+            .get("threshold_us")
+            .unwrap_or_else(|| panic!("{id} is missing threshold_us"))
+            .parse::<f64>()
+            .unwrap_or_else(|_| panic!("{id} has a non-numeric threshold_us"));
+        assert_eq!(
+            threshold, *expected_us,
+            "{id} threshold_us must match BUDGETS in slo_budget_test.rs"
+        );
+        assert!(
+            fields.get("threshold_ms").is_none(),
+            "{id} must stay a microsecond objective, not a millisecond histogram"
+        );
+        assert_eq!(
+            fields.get("target").and_then(|value| value.parse::<f64>().ok()),
+            Some(0.95),
+            "{id} must keep the 95% good-ratio target"
+        );
+    }
 }
 
 /// Emits the snapshot the CI checker validates. Kept as its own test so the

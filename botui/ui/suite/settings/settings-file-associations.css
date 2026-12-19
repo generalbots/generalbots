@@ -1,0 +1,120 @@
+/* #4179 — Settings → File associations. */
+.file-assoc-family-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.file-assoc-hint,
+.file-assoc-status {
+  margin: 8px 0;
+  font-size: 0.88rem;
+  opacity: 0.82;
+}
+
+.file-assoc-families {
+  display: grid;
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.file-assoc-family {
+  border: 1px solid var(--gb-border-subtle, rgba(255, 255, 255, 0.12));
+  border-radius: 10px;
+  padding: 12px;
+}
+
+.file-assoc-family-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.file-assoc-family-title {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.file-assoc-target {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.85rem;
+  opacity: 0.86;
+}
+
+.file-assoc-target-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+}
+
+.file-assoc-target-icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.file-assoc-format-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 8px;
+}
+
+.file-assoc-format {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 8px;
+  border: 1px solid var(--gb-border-subtle, rgba(255, 255, 255, 0.08));
+}
+
+.file-assoc-format.is-disabled {
+  opacity: 0.65;
+}
+
+.file-assoc-format-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.file-assoc-format-name {
+  font-weight: 600;
+}
+
+.file-assoc-format-meta {
+  font-size: 0.78rem;
+  opacity: 0.75;
+  overflow-wrap: anywhere;
+}
+
+.file-assoc-format-reason {
+  font-size: 0.78rem;
+  color: var(--gb-warning, #f59e0b);
+}
+
+.file-assoc-current {
+  font-size: 0.78rem;
+  opacity: 0.78;
+}
+
+.file-assoc-review-list {
+  margin: 10px 0;
+  padding-left: 18px;
+  font-size: 0.88rem;
+}
+
+.file-assoc-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}

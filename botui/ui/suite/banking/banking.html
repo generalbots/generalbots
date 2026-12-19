@@ -1,38 +1,43 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/css/entity-chat.css" />
-<link rel="stylesheet" href="/suite/banking/banking.css?v=4">
+<link rel="stylesheet" href="/suite/banking/banking.css?v=6">
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
 <div class="banking-container gb-app" data-gb-app="banking">
     <header class="banking-header">
         <div class="banking-header-left">
             <h1 data-i18n="banking-reconciliation-title">Banking Reconciliation</h1>
-            <nav class="banking-tabs">
-                <button class="banking-tab active" data-view="transactions" data-i18n="banking-tab-transactions">Transactions</button>
-                <button class="banking-tab" data-view="accounts" data-i18n="xrm-accounts">Accounts</button>
-                <button class="banking-tab" data-view="platforms" data-i18n="banking-tab-platforms">Platforms</button>
-                <button class="banking-tab" data-view="reconcile" data-i18n="banking-tab-reconciliation">Reconciliation</button>
-                <button class="banking-tab" data-view="pix" data-i18n="banking-tab-pix-transfers">PIX & Transfers</button>
-                <button class="banking-tab" data-view="statements" data-i18n="banking-tab-statements">Statements</button>
-                <button class="banking-tab" data-view="reports" data-i18n="banking-tab-reports">Reports</button>
-                <button class="banking-tab" data-view="settings" data-i18n="workspace-settings">Settings</button>
+            <nav class="banking-tabs" role="tablist" aria-label="Banking sections" data-i18n-aria-label="banking-sections-label">
+                <button type="button" class="banking-tab active" data-view="transactions" role="tab" aria-selected="true" aria-controls="transactions-view" tabindex="0" data-i18n="banking-tab-transactions">Transactions</button>
+                <button type="button" class="banking-tab" data-view="accounts" role="tab" aria-selected="false" aria-controls="accounts-view" tabindex="-1" data-i18n="xrm-accounts">Accounts</button>
+                <button type="button" class="banking-tab" data-view="platforms" role="tab" aria-selected="false" aria-controls="platforms-view" tabindex="-1" data-i18n="banking-tab-platforms">Platforms</button>
+                <button type="button" class="banking-tab" data-view="reconcile" role="tab" aria-selected="false" aria-controls="reconcile-view" tabindex="-1" data-i18n="banking-tab-reconciliation">Reconciliation</button>
+                <button type="button" class="banking-tab" data-view="pix" role="tab" aria-selected="false" aria-controls="pix-view" tabindex="-1" data-i18n="banking-tab-pix-transfers">PIX & Transfers</button>
+                <button type="button" class="banking-tab" data-view="statements" role="tab" aria-selected="false" aria-controls="statements-view" tabindex="-1" data-i18n="banking-tab-statements">Statements</button>
+                <button type="button" class="banking-tab" data-view="reports" role="tab" aria-selected="false" aria-controls="reports-view" tabindex="-1" data-i18n="banking-tab-reports">Reports</button>
+                <button type="button" class="banking-tab" data-view="settings" role="tab" aria-selected="false" aria-controls="settings-view" tabindex="-1" data-i18n="workspace-settings">Settings</button>
             </nav>
         </div>
         <div class="banking-header-right">
             <div class="banking-search">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
-                <input type="text" id="bankingSearch" data-i18n-placeholder="banking-search-placeholder">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+                <input type="search" id="bankingSearch" data-i18n-placeholder="banking-search-placeholder" aria-label="Search transactions" data-i18n-aria-label="banking-search-label">
             </div>
-            <select id="bankingDateRange" class="banking-filter-select">
-                <option value="7d">Last 7 days</option>
-                <option value="30d" selected>Last 30 days</option>
-                <option value="90d">Last 90 days</option>
-                <option value="mtd">Month to date</option>
-                <option value="ytd">Year to date</option>
-                <option value="custom">Custom range</option>
+            <select id="bankingAccountFilter" class="banking-filter-select" aria-label="Filter by account" data-i18n-aria-label="banking-account-filter-label">
+                <option value="" data-i18n="banking-all-accounts">All accounts</option>
             </select>
-            <button class="btn-primary" onclick="BankingApp.refresh()">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+            <select id="bankingDateRange" class="banking-filter-select" aria-label="Date range" data-i18n-aria-label="banking-date-range-label">
+                <option value="7d" data-i18n="banking-range-7d">Last 7 days</option>
+                <option value="30d" selected data-i18n="banking-range-30d">Last 30 days</option>
+                <option value="90d" data-i18n="banking-range-90d">Last 90 days</option>
+                <option value="mtd" data-i18n="banking-range-mtd">Month to date</option>
+                <option value="ytd" data-i18n="banking-range-ytd">Year to date</option>
+                <option value="custom" data-i18n="banking-range-custom">Custom range</option>
+            </select>
+            <input id="bankingDateFrom" type="date" class="banking-filter-select" data-i18n-aria-label="banking-range-from" data-i18n-title="banking-range-from" hidden>
+            <input id="bankingDateTo" type="date" class="banking-filter-select" data-i18n-aria-label="banking-range-to" data-i18n-title="banking-range-to" hidden>
+            <button type="button" class="btn-primary banking-refresh" onclick="BankingApp.refresh()" data-i18n="action-refresh">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
                 Refresh
             </button>
         </div>
@@ -82,18 +87,20 @@
 
     <div id="accounts-view" class="banking-view">
         <div class="accounts-toolbar">
-            <button class="btn-primary" onclick="BankingApp.showAddAccount()">+ Add account</button>
-            <button class="btn-secondary" onclick="BankingApp.syncAllAccounts()">Sync all</button>
+            <button class="btn-primary" onclick="BankingApp.showAddAccount()" data-i18n="banking-add-account-action">+ Add account</button>
+            <button class="btn-secondary" onclick="BankingApp.syncAllAccounts()" data-i18n="banking-sync-all-action">Sync all</button>
         </div>
+        <p id="accounts-sync-status" class="banking-form-status" role="status" aria-live="polite"></p>
         <div class="banking-table-wrap" style="padding:24px">
             <table class="banking-table" data-gb-table data-i18n-aria-label="xrm-accounts">
-                <thead><tr><th>Bank</th><th>Agency</th><th>Account</th><th>Type</th><th data-unit="BRL">Balance</th><th>Last sync</th><th>Status</th><th>Actions</th></tr></thead>
+                <thead><tr><th data-i18n="banking-account-bank">Bank</th><th data-i18n="banking-account-agency">Agency</th><th data-i18n="banking-account-number">Account</th><th data-i18n="banking-account-type">Type</th><th data-unit="BRL" data-i18n="banking-account-balance">Balance</th><th data-i18n="banking-sync-column-last-verified">Last verified sync</th><th data-i18n="banking-sync-column-imported-rows">Imported rows</th><th data-i18n="banking-sync-column-state">Sync state</th><th data-i18n="banking-account-status">Status</th><th data-i18n="banking-statement-col-actions">Actions</th></tr></thead>
                 <tbody id="accounts-body"></tbody>
             </table>
         </div>
     </div>
 
     <div id="platforms-view" class="banking-view">
+        <p id="platforms-sync-status" class="banking-form-status" role="status" aria-live="polite"></p>
         <div class="platforms-grid" id="platforms-grid">
             <div class="loading-row"><div class="spinner"></div> Loading platforms...</div>
         </div>
@@ -147,15 +154,18 @@
     </div>
 
     <div id="statements-view" class="banking-view">
-        <div class="banking-table-wrap" style="padding:24px">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
-                <h3 id="banking-statements-heading" style="margin:0;font-size: var(--id-text-sm);font-weight:600">Account statements</h3>
-                <button class="btn-primary" onclick="BankingApp.showNewStatement()">+ New statement</button>
+        <div class="banking-statements">
+            <div class="banking-statements-head">
+                <h3 id="banking-statements-heading" data-i18n="banking-statements-title">Account statements</h3>
+                <button type="button" class="btn-primary" id="banking-new-statement" onclick="BankingApp.showNewStatement(event)" data-i18n="banking-statement-new-action">+ New statement</button>
             </div>
-            <table class="banking-table" data-gb-table aria-labelledby="banking-statements-heading">
-                <thead><tr><th>Period</th><th>Account</th><th data-unit="BRL">Opening</th><th data-unit="BRL">Closing</th><th>Generated</th><th>Format</th><th>Actions</th></tr></thead>
-                <tbody id="statements-body"></tbody>
-            </table>
+            <p id="statementsError" class="banking-form-status" role="status" aria-live="polite"></p>
+            <div class="banking-table-scroll" role="region" tabindex="0" aria-labelledby="banking-statements-heading">
+                <table class="banking-table banking-statements-table" data-gb-table aria-labelledby="banking-statements-heading">
+                    <thead><tr><th scope="col" data-i18n="banking-statement-col-period">Period</th><th scope="col" data-i18n="banking-account-label">Account</th><th scope="col" data-unit="BRL" data-i18n="banking-statement-col-opening">Opening</th><th scope="col" data-unit="BRL" data-i18n="banking-statement-col-closing">Closing</th><th scope="col" data-i18n="banking-statement-col-generated">Generated</th><th scope="col" data-i18n="banking-statement-format">Format</th><th scope="col" data-i18n="banking-statement-col-actions">Actions</th></tr></thead>
+                    <tbody id="statements-body"></tbody>
+                </table>
+            </div>
         </div>
     </div>
 
@@ -250,14 +260,14 @@
             <label><span data-i18n="banking-account-number">Account number
                 </span><input type="text" id="accountNumber" data-i18n-placeholder="banking-account-number-placeholder">
             </label>
-            <label>Type
+            <label><span data-i18n="banking-account-type">Type</span>
                 <select id="accountType">
                     <option value="checking" data-i18n="banking-account-checking">Checking</option>
                     <option value="savings" data-i18n="banking-account-savings">Savings</option>
                     <option value="payment" data-i18n="billing-payment">Payment</option>
                 </select>
             </label>
-            <label>Balance (R$)
+            <label><span data-i18n="banking-account-balance">Balance (R$)</span>
                 <input type="number" id="accountBalance" step="0.01" min="0" value="0">
             </label>
             <label><span data-i18n="billing-currency">Currency
@@ -275,16 +285,23 @@
     <div class="banking-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="bankingStatementTitle">
         <header class="banking-modal-header">
             <h2 id="bankingStatementTitle" data-i18n="banking-statement-new-title">New account statement</h2>
-            <button type="button" onclick="BankingApp.closeStatementModal()" aria-label="Close">&times;</button>
+            <button type="button" onclick="BankingApp.closeStatementModal()" aria-label="Close" data-i18n-aria-label="action-close">&times;</button>
         </header>
-        <form class="banking-modal-body" onsubmit="BankingApp.submitStatement(event)">
-            <label for="statementAccount" data-i18n="banking-account-label">Account
-                <select id="statementAccount" required disabled><option value="" data-i18n="banking-accounts-loading">Loading accounts…</option></select>
-            </label>
-            <label for="statementPeriod" data-i18n="banking-statement-period">Statement period
-                <input id="statementPeriod" type="month" placeholder="2026-08" required>
-            </label>
-            <p id="statementAccountStatus" class="banking-form-status" role="status" aria-live="polite"></p>
+        <form class="banking-statement-form" onsubmit="BankingApp.submitStatement(event)">
+            <div class="banking-modal-body">
+                <label for="statementAccount"><span data-i18n="banking-account-label">Account</span>
+                    <select id="statementAccount" required disabled><option value="" data-i18n="banking-accounts-loading">Loading accounts…</option></select>
+                </label>
+                <label for="statementPeriod"><span data-i18n="banking-statement-period">Statement period</span>
+                    <input id="statementPeriod" type="month" placeholder="2026-08" required>
+                </label>
+                <label for="statementFormat"><span data-i18n="banking-statement-format">Format</span>
+                    <select id="statementFormat">
+                        <option value="txt" data-i18n="banking-statement-format-text">Text (UTF-8)</option>
+                    </select>
+                </label>
+                <p id="statementAccountStatus" class="banking-form-status" role="status" aria-live="polite"></p>
+            </div>
             <footer class="banking-modal-footer">
                 <button type="button" class="btn-secondary" onclick="BankingApp.closeStatementModal()" data-i18n="action-cancel">Cancel</button>
                 <button type="submit" class="btn-primary" data-i18n="banking-statement-create">Create statement</button>
@@ -295,9 +312,9 @@
 
 <script src="/suite/js/data-table.js?v=1"></script>
 <script src="/suite/js/entity-chat.js"></script>
-<script src="/suite/banking/modules/01_core.js?v=3"></script>
-<script src="/suite/banking/modules/02_transactions_accounts.js?v=3"></script>
-<script src="/suite/banking/modules/03_platforms_reconcile.js?v=3"></script>
-<script src="/suite/banking/modules/04_pix_statements.js?v=3"></script>
-<script src="/suite/banking/modules/05_reports_settings_boot.js?v=4"></script>
-<script src="/suite/banking/modules/06_reconcile_compare.js?v=2"></script>
+<script src="/suite/banking/modules/01_core.js?v=5"></script>
+<script src="/suite/banking/modules/02_transactions_accounts.js?v=4"></script>
+<script src="/suite/banking/modules/03_platforms_reconcile.js?v=4"></script>
+<script src="/suite/banking/modules/04_pix_statements.js?v=4"></script>
+<script src="/suite/banking/modules/05_reports_settings_boot.js?v=5"></script>
+<script src="/suite/banking/modules/06_reconcile_compare.js?v=3"></script>

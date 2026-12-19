@@ -35,6 +35,20 @@ pub struct SearchQuery {
 #[derive(Deserialize)]
 struct UpgradeRequest {
     plan_id: String,
+    #[serde(default)]
+    subscription_id: Option<Uuid>,
+    #[serde(default)]
+    expected_revision: Option<String>,
+    #[serde(default)]
+    quote_id: Option<Uuid>,
+    #[serde(default)]
+    quote_expires_at: Option<String>,
+    #[serde(default)]
+    idempotency_key: Option<String>,
+    #[serde(default)]
+    term: Option<String>,
+    #[serde(default)]
+    currency: Option<String>,
 }
 
 #[derive(Deserialize)]

@@ -1,0 +1,80 @@
+{
+  "project_start": "2026-01-05",
+  "working_days": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
+  "hours_per_day": 8,
+  "resource": {
+    "id": "42740000-0000-4000-8000-000000000001",
+    "name": "Ana",
+    "resource_type": "work"
+  },
+  "tasks": [
+    {
+      "id": "42740000-0000-4000-8000-000000000101",
+      "name": "Review",
+      "start_date": "2026-01-05",
+      "end_date": "2026-01-05",
+      "duration_days": 1,
+      "percent_complete": 0,
+      "status": "not_started",
+      "dependencies": []
+    },
+    {
+      "id": "42740000-0000-4000-8000-000000000102",
+      "name": "Design",
+      "start_date": "2026-01-05",
+      "end_date": "2026-01-05",
+      "duration_days": 1,
+      "percent_complete": 0,
+      "status": "not_started",
+      "dependencies": []
+    },
+    {
+      "id": "42740000-0000-4000-8000-000000000103",
+      "name": "Anchor",
+      "start_date": "2026-01-05",
+      "end_date": "2026-01-07",
+      "duration_days": 3,
+      "percent_complete": 0,
+      "status": "not_started",
+      "dependencies": []
+    }
+  ],
+  "assignments": [
+    {
+      "id": "42740000-0000-4000-8000-000000000201",
+      "task_id": "42740000-0000-4000-8000-000000000101",
+      "resource_id": "42740000-0000-4000-8000-000000000001",
+      "units": 50,
+      "units_version": 2,
+      "units_present": true,
+      "work_hours": 3,
+      "work_present": true,
+      "start_date": "2026-01-05",
+      "end_date": "2026-01-05"
+    },
+    {
+      "id": "42740000-0000-4000-8000-000000000202",
+      "task_id": "42740000-0000-4000-8000-000000000102",
+      "resource_id": "42740000-0000-4000-8000-000000000001",
+      "units": 50,
+      "units_version": 2,
+      "units_present": true,
+      "work_hours": 3,
+      "work_present": true,
+      "start_date": "2026-01-05",
+      "end_date": "2026-01-05"
+    }
+  ],
+  "measured": [
+    { "ratio": 0, "percent": 0, "capacity": 0, "overload": 6 },
+    { "ratio": 0.01, "percent": 1, "capacity": 0.08, "overload": 5.92 },
+    { "ratio": 0.5, "percent": 50, "capacity": 4, "overload": 2 },
+    { "ratio": 1, "percent": 100, "capacity": 8, "overload": 0 },
+    { "ratio": 2, "percent": 200, "capacity": 16, "overload": 0 }
+  ],
+  "desktop_reference": {
+    "source": "Microsoft Project desktop semantics; offline fixture mirrors MaxUnits ratios and 100% work capacity on an 8h day. Live Project desktop verification remains manual.",
+    "resource_capacity_percent_from_ratio": "ratio * 100",
+    "assignment_percent_from_ratio": "ratio * 100"
+  }
+}

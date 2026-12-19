@@ -1,5 +1,8 @@
 .xrm-container.gb-app {
-    container: xrm / inline-size;
+    /* Keep the XRM query name and opt into the shared pane container name so
+       gb-panes.css's compact overlay/back rules also match XRM (#4448). */
+    container-type: inline-size;
+    container-name: xrm gb-panes;
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);

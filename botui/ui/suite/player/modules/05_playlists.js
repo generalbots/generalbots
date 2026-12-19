@@ -70,8 +70,13 @@ function plRenderPicker() {
     });
 }
 
-async function plLoadPlaylists() {
-    const host = plElement("playlist-picker");
+async function plLoadPlaylists(owner) {
+    owner = owner || PL.owner;
+    if (!plOwnerCanRender(owner)) return;
+    const host = owner.root && typeof owner.root.querySelector === "function"
+        ? owner.root.querySelector("#playlist-picker")
+        : plElement("playlist-picker");
+    const signal = owner && owner.controller ? owner.controller.signal : undefined;
     if (host) {
         host.innerHTML = "";
         const loading = document.createElement("p");
@@ -80,7 +85,8 @@ async function plLoadPlaylists() {
         host.appendChild(loading);
     }
     try {
-        const lists = await plArray("/api/player/playlists");
+        const lists = await plArray("/api/player/playlists", signal ? { signal: signal } : undefined);
+        if (!plOwnerCanRender(owner)) return;
         PL.playlists = Array.isArray(lists) ? lists : [];
         if (PL.playlist) {
             const current = PL.playlists.find((item) => item.id === PL.playlist.id);
@@ -88,6 +94,7 @@ async function plLoadPlaylists() {
         }
         plRenderPicker();
     } catch (error) {
+        if (!plOwnerCanRender(owner) || (error && error.name === "AbortError")) return;
         if (host) {
             host.innerHTML = "";
             const failed = document.createElement("p");
@@ -99,14 +106,18 @@ async function plLoadPlaylists() {
             plTr("player-playlist-error-detail", "Could not load playlists: {error}", {
                 error: error && error.message ? error.message : String(error),
             }),
-            () => plLoadPlaylists(),
+            () => plLoadPlaylists(owner),
         );
     }
 }
 
-async function plOpenPlaylist(playlistId) {
+async function plOpenPlaylist(playlistId, owner) {
+    owner = owner || PL.owner;
+    if (!plOwnerCanRender(owner)) return;
+    const signal = owner && owner.controller ? owner.controller.signal : undefined;
     try {
-        const detail = await plJson("/api/player/playlists/" + encodeURIComponent(playlistId));
+        const detail = await plJson("/api/player/playlists/" + encodeURIComponent(playlistId), signal ? { signal: signal } : undefined);
+        if (!plOwnerCanRender(owner)) return;
         PL.playlist = detail;
         PL.queue = Array.isArray(detail.items) ? detail.items.slice() : [];
         PL.queueIndex = PL.current
@@ -116,11 +127,12 @@ async function plOpenPlaylist(playlistId) {
         plRenderQueue();
         plQueueBanner("");
     } catch (error) {
+        if (!plOwnerCanRender(owner) || (error && error.name === "AbortError")) return;
         plQueueBanner(
             plTr("player-playlist-open-failed", "Could not open the playlist: {error}", {
                 error: error && error.message ? error.message : String(error),
             }),
-            () => plOpenPlaylist(playlistId),
+            () => plOpenPlaylist(playlistId, owner),
         );
     }
 }

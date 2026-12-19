@@ -126,6 +126,7 @@ timer-custom-minutes = Минуты
 timer-custom-seconds = Секунды
 timer-custom-name = Название режима (необязательно)
 timer-custom-apply = Использовать таймер
+timer-custom-invalid-duration = Введите целые числа для минут и секунд (0–59 секунд); десятичные дроби и экспоненты не принимаются.
 timer-routine-save = Сохранить режим
 timer-routines-title = Сохранённые режимы фокуса
 timer-routines-empty = Сохраните режим с названием, чтобы повторно использовать его офлайн.
@@ -279,6 +280,34 @@ vibe-mcp-servers = ▪ серверы MCP
 
 # semantic i18n key (#2542)
 vibe-loading-servers = Загрузка серверов...
+
+vibe-mcp-toolbar = MCP
+vibe-mcp-check-all = Проверить все
+vibe-mcp-check = Проверить
+vibe-mcp-select-project = Выберите проект для управления серверами MCP.
+vibe-mcp-no-bot-mapping = К этому проекту не привязан бот.
+vibe-mcp-project-map-failed = Не удалось определить бота, привязанного к этому проекту.
+vibe-mcp-load-failed = Серверы MCP недоступны
+vibe-mcp-toggle-failed = Не удалось обновить сервер MCP
+vibe-mcp-check-failed = Ошибка проверки MCP
+vibe-mcp-status-disabled = Отключен
+vibe-mcp-status-connected = Подключен
+vibe-mcp-status-unavailable = Недоступен
+vibe-mcp-status-stale = Устарел
+vibe-mcp-status-unchecked = Не проверен
+vibe-mcp-tools-unknown = Инструменты неизвестны — не проверено
+vibe-mcp-tools-unavailable = Инструменты недоступны
+vibe-mcp-tools-stale = Предыдущее обнаружение устарело; проверьте снова
+vibe-mcp-tools-zero = 0 инструментов
+vibe-mcp-tools-count = {count} инструментов
+vibe-mcp-empty = Для выбранного бота не настроены серверы MCP.
+vibe-mcp-last-checked = Последняя проверка {time}
+vibe-mcp-response-time = {ms} ms
+vibe-mcp-disabled-no-probe = Сервер MCP отключен; проверка не отправлялась
+vibe-mcp-invalid-response = Сервер вернул недопустимый ответ
+vibe-mcp-request-failed = Ошибка запроса
+vibe-mcp-http-error = Ошибка запроса (HTTP {status})
+vibe-mcp-bot = Бот: {bot}
 
 # semantic i18n key (#2542)
 pos-title = Пункт продажи
@@ -866,6 +895,7 @@ banking-tab-statements = Заявления
 
 # semantic i18n key (#2542)
 banking-tab-reports = Доклады
+banking-report-generation-unavailable = Создание отчётов недоступно в этой сборке
 
 # semantic i18n key (#2542)
 banking-transfer-title = Передача новой PIX
@@ -1175,6 +1205,7 @@ o365-integration-managed = О365 Интеграция, управляемая в
 
 # semantic i18n key (#2542)
 o365-create-meeting = Создать встречу
+o365-calendar-create-unavailable = Создание событий календаря сейчас недоступно.
 
 # semantic i18n key (#2542)
 retail-management-title = Управление розничной торговлей
@@ -1330,6 +1361,17 @@ retail-replenish-past = уже получена
 retail-replenish-undated = без даты
 retail-replenish-invalid = неверное количество
 
+# #4443 mobile layout: table regions and stock columns
+retail-table-region-branches = Таблица филиалов
+retail-table-region-stock = Таблица запасов
+retail-table-region-promotions = Таблица акций
+retail-table-region-suppliers = Таблица поставщиков
+retail-table-region-replenishment = Таблица пополнения
+retail-col-on-hand = В наличии
+retail-col-reserved = Зарезервировано
+retail-col-available = Доступно
+retail-col-min = Мин.
+
 # semantic i18n key (#2542)
 
 # semantic i18n key (#2542)
@@ -1475,7 +1517,7 @@ goals-link-empty-search = Нет целей, соответствующих за
 goals-link-detach = Отвязать цель
 goals-link-load-failed = Цели сейчас недоступны.
 goals-link-saved = Цель привязана.
-goals-link-removed = Цель отвязана.
+goals-link-unlinked = Цель отвязана.
 goals-link-attach-failed = Не удалось привязать цель.
 goals-link-detach-failed = Не удалось отвязать цель.
 chat-link-goal = Связать с целью
@@ -1668,7 +1710,7 @@ timeclock-employees-failed = Не удалось загрузить сотруд
 timeclock-request-failed = Не удалось отправить запрос: {error}
 
 # #3362 — audit fixes
-plan-status-sync-failed = Синхронизация не удалась — сохранено только на этом устройстве
+plan-status-sync-failed = Не сохранено — изменения сохранены здесь. Проверьте подключение и попробуйте снова.
 o365-connect = Подключить
 o365-connecting = Подключение к o365…
 o365-redirecting = Перенаправление в Microsoft для авторизации…
@@ -1693,8 +1735,6 @@ canvas-retry = Повторить
 
 # --- #3424/#3430/#3432/#3436 launcher cleanup ---
 app-removed-title = Приложение удалено
-app-removed-concierge = Concierge удалён. Попросите ассистента в Чате спланировать цель.
-app-removed-compliance = Compliance удалён. Данные аудита остаются доступны серверным функциям, которые их используют.
 app-admin-only-title = Только для администратора
 app-admin-only-body = Эта консоль доступна только учётным записям администратора.
 
@@ -1892,6 +1932,10 @@ store-action-request = Запросить доступ
 store-action-unavailable = Недоступно
 store-action-details = Подробнее
 store-installs = {count} установок
+store-action-enabling = Включение…
+store-action-removing = Удаление…
+store-enable-failed = Магазин не смог включить это приложение. Повторите попытку.
+store-remove-failed = Магазин не смог удалить это приложение. Повторите попытку.
 store-request-hint = Это приложение доступно по запросу. Попросите администратора включить его для этой учётной записи.
 store-unavailable-hint = Это приложение не может работать в текущей конфигурации.
 store-detail-category = Категория
@@ -2026,7 +2070,6 @@ notes-find-hidden = Покажите доску, чтобы увидеть ре�
 # ---------------------------------------------------------------------------
 # #3533-#3547 utility app interaction improvements
 # ---------------------------------------------------------------------------
-concierge-planning-prompt = Помогите разбить цель на конкретные шаги.
 
 # #3536 — resume at the exact lesson and trustworthy progress
 learn-app-ai-apply = Применить предложение
@@ -2175,3 +2218,12 @@ plan-empty-unreadable-body = Не удалось прочитать сохран
 plan-empty-retry = Повторить
 plan-empty-reset = Начать новый план
 plan-empty-reset-confirm = Начать новый план? Сохранённый на этом устройстве план будет заменён.
+plan-empty-saved-body = В сохранённом плане пока нет задач. Добавьте задачу или загрузите примеры задач.
+plan-server-unavailable = Не удалось подключиться к серверу. Ваш план сохранён на этом устройстве.
+plan-server-retry = Повторить подключение
+
+learn-app-status-unavailable = Недоступно
+
+retail-replenish-unlimited = Запас без ограничений: закупка не предлагается.
+retail-replenish-supply-unavailable = Поставка запасов недоступна, поэтому закупка не предлагается.
+retail-replenish-stock-unavailable = Данные о запасах сейчас недоступны, поэтому пополнение невозможно спланировать.

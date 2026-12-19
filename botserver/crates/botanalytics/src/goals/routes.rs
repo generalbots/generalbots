@@ -11,6 +11,7 @@ use crate::business_plan::{get_business_plan, put_business_plan};
 
 pub fn configure_goals_routes() -> Router<(Arc<DbPool>, GetBotContextFn)> {
     Router::new()
+        .merge(super::growth_plan::routes())
         .route(
             "/api/goals/objectives",
             get(list_objectives).post(create_objective),
@@ -40,9 +41,54 @@ pub fn configure_goals_routes() -> Router<(Arc<DbPool>, GetBotContextFn)> {
             "/api/goals/key-results/:id/check-in",
             get(check_in_form).post(create_check_in),
         )
+        // #4280 — approved commitment freeze, reasoned revision proposals,
+        // preview and accept/reject decisions. Pending/rejected revisions never
+        // move the active score; an archived goal stays read-only.
+        .route(
+            "/api/goals/key-results/:id/commitment",
+            get(get_commitment),
+        )
+        .route(
+            "/api/goals/key-results/:id/commitment/approve",
+            post(approve_commitment),
+        )
+        .route(
+            "/api/goals/key-results/:id/commitment/revisions",
+            post(propose_commitment_change),
+        )
+        .route(
+            "/api/goals/key-results/:id/commitment/revisions/:revision/approve",
+            post(approve_commitment_revision),
+        )
+        .route(
+            "/api/goals/key-results/:id/commitment/revisions/:revision/reject",
+            post(reject_commitment_revision),
+        )
         .route(
             "/api/goals/key-results/:id/history",
             get(get_check_in_history),
+        )
+        // #4270 — link a key result to accepted engineering milestones,
+        // preview the measurement effect and record append-only gate events.
+        .route(
+            "/api/goals/key-results/:id/milestones",
+            get(get_milestone_links).post(link_milestones),
+        )
+        .route(
+            "/api/goals/key-results/:id/milestones/preview",
+            post(preview_milestone_links),
+        )
+        .route(
+            "/api/goals/key-results/:id/milestones/:link_id",
+            delete(unlink_milestone),
+        )
+        .route(
+            "/api/goals/key-results/:id/milestones/:link_id/events",
+            post(record_milestone_gate_event),
+        )
+        .route(
+            "/api/goals/milestones",
+            get(list_project_milestones),
         )
         // #3375 — the AutoTask outcome of a key result: bound run, evidence,
         // the proposal waiting for review, and the audited apply/reverse
@@ -99,6 +145,21 @@ pub fn configure_goals_routes() -> Router<(Arc<DbPool>, GetBotContextFn)> {
         // #3374 — one owner-focused weekly review of overdue check-ins,
         // off-track results, failed automations and outcomes to review.
         .route("/api/goals/review", get(get_weekly_review))
+        // #4221 — the VP weekly briefing: changes since the previous review,
+        // stale evidence, decisions due and an idempotent delivery marker.
+        .route("/api/goals/briefing", get(get_weekly_briefing))
+        .route("/api/goals/briefing/record", post(record_weekly_briefing))
+        // #4222 — exception detail, preview-confirmed recovery assignment and
+        // audited reassignment with impact verification.
+        .route(
+            "/api/goals/key-results/:id/review-context",
+            get(get_review_context),
+        )
+        .route(
+            "/api/goals/key-results/:id/followups",
+            post(assign_followup),
+        )
+        .route("/api/goals/followups/:task_id/reassign", post(reassign_followup))
         // #3217 — thresholds, reminders and the weekly digest. Rule changes are
         // admin-only inside the handlers; every query is branch-scoped.
         .route(

@@ -139,12 +139,34 @@ pub async fn handle_presentation_view(Json(pres): Json<Presentation>) -> Html<St
 pub fn render_presentation_view(pres: &Presentation, requested: usize) -> String {
     let total = pres.slides.len();
     let current = requested.min(total.saturating_sub(1));
-    let bg = pres.theme.colors.background.clone();
     let primary = pres.theme.colors.primary.clone();
     let current_slide = pres.slides.get(current);
+    let page = current_slide
+        .map(|slide| crate::layouts::page_for_slide_in(pres, slide))
+        .unwrap_or_else(|| {
+            crate::layouts::page_for_presentation(pres)
+        });
+    let page_w = page.width;
+    let page_h = page.height;
+    let bg_source = current_slide
+        .and_then(|slide| slide.background.color.as_deref())
+        .unwrap_or(pres.theme.colors.background.as_str());
+    let bg = css_color(Some(bg_source), &pres.theme.colors.background);
+    let bg_css = current_slide
+        .map(|slide| slide_background_css(slide, &pres.theme.colors.background))
+        .unwrap_or_else(|| css_color(Some(&bg), &pres.theme.colors.background));
     let slide_html = current_slide.map_or_else(String::new, render_slide);
+    let current_key = current_slide
+        .map(|slide| {
+            if slide.id.is_empty() {
+                current.to_string()
+            } else {
+                slide.id.clone()
+            }
+        })
+        .unwrap_or_default();
     format!(
-        r##"<div class="sl-view" id="slides-view" data-presentation-id="{id}" data-current-slide="{cur0}">
+        r##"<div class="sl-view" id="slides-view" data-presentation-id="{id}" data-current-slide="{cur0}" data-page-width="{pw}" data-page-height="{ph}">
 <div class="sl-view-header" style="padding:12px;border-bottom:1px solid #334155;display:flex;justify-content:space-between;align-items:center;background:#0f172a;">
 <div>
 <h2 style="margin:0;color:#f8fafc;">{name}</h2>
@@ -156,8 +178,8 @@ pub fn render_presentation_view(pres: &Presentation, requested: usize) -> String
 <button hx-post="/api/slides/presenter/start" hx-vals='{{"presentation_id":"{id}"}}' hx-swap="none" hx-on::after-request="if(event.detail.successful && window.GBSlidesStartPresent) GBSlidesStartPresent()" style="background:#f59e0b;color:white;border:none;padding:6px 12px;border-radius:4px;cursor:pointer;font-size:12px;">▶ Apresentar</button>
 </div>
 </div>
-<div class="sl-canvas-container" id="slides-canvas-container" style="background:#1e293b;padding:24px;display:flex;align-items:center;justify-content:center;min-height:60vh;">
-<div class="sl-canvas" id="slide-canvas" data-bg="{bg}" data-slide-id="{cur0}" style="aspect-ratio:16/9;width:100%;max-width:960px;background:{bg};border:1px solid #334155;border-radius:8px;position:relative;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,0.4);">{slide_html}</div>
+<div class="sl-canvas-container sl-canvas-scroll" id="slides-canvas-container" style="background:#1e293b;padding:24px;display:flex;align-items:center;justify-content:center;min-height:60vh;overflow:auto;">
+<div class="sl-canvas" id="slide-canvas" data-bg="{bg}" data-slide-id="{cur0}" data-slide-key="{slide_key}" data-page-width="{pw}" data-page-height="{ph}" style="aspect-ratio:{pw}/{ph};width:{pw}px;height:{ph}px;flex:0 0 auto;background:{bg_css};border:1px solid #334155;border-radius:8px;position:relative;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,0.4);transform-origin:top left;">{slide_html}</div>
 </div>
 <div class="sl-status-bar" style="padding:8px 12px;border-top:1px solid #334155;display:flex;justify-content:space-between;align-items:center;background:#0f172a;font-size:12px;color:#94a3b8;">
 <span>Slide {cur} de {total}</span>
@@ -170,13 +192,21 @@ pub fn render_presentation_view(pres: &Presentation, requested: usize) -> String
         theme = html_escape(&pres.theme.name),
         cur = current + 1,
         cur0 = current,
+        slide_key = html_escape(&current_key),
+        pw = page_w,
+        ph = page_h,
         bg = html_escape(&bg),
+        bg_css = html_escape(&bg_css),
         primary = html_escape(&primary),
         slide_html = slide_html
     )
 }
 
 pub async fn handle_slide_thumbnails(Json(payload): Json<serde_json::Value>) -> Html<String> {
+    let slide_size: Option<crate::types::SlideSize> = payload
+        .get("slide_size")
+        .cloned()
+        .and_then(|value| serde_json::from_value(value).ok());
     let slide: Option<Slide> = serde_json::from_value(
         payload
             .get("slide")
@@ -190,34 +220,109 @@ pub async fn handle_slide_thumbnails(Json(payload): Json<serde_json::Value>) -> 
         .unwrap_or("");
     let idx = payload.get("index").and_then(|v| v.as_u64()).unwrap_or(0);
     let slide_html = slide.as_ref().map_or_else(String::new, render_slide);
-    let bg = slide
+    let bg = css_color(
+        slide
+            .as_ref()
+            .and_then(|s| s.background.color.as_deref()),
+        "#0f172a",
+    );
+    let bg_css = slide
         .as_ref()
-        .and_then(|s| s.background.color.clone())
+        .map(|s| slide_background_css(s, "#0f172a"))
         .unwrap_or_else(|| "#0f172a".to_string());
+    let page = slide
+        .as_ref()
+        .map(|s| {
+            if s.layout.trim().eq_ignore_ascii_case("poster") {
+                crate::layouts::page_for_slide(s)
+            } else {
+                slide_size
+                    .map(crate::layouts::page_for_size)
+                    .unwrap_or_else(|| crate::layouts::page_for_slide(s))
+            }
+        })
+        .unwrap_or(crate::layouts::WIDE_PAGE);
+    let page_w = page.width;
+    let page_h = page.height;
+    let slide_key = slide
+        .as_ref()
+        .map(|current| {
+            if current.id.is_empty() {
+                idx.to_string()
+            } else {
+                current.id.clone()
+            }
+        })
+        .unwrap_or_else(|| idx.to_string());
     Html(format!(
-        r##"<div class="sl-canvas-container" id="slides-canvas-container" data-current-slide="{idx}" style="background:#1e293b;padding:24px;display:flex;align-items:center;justify-content:center;min-height:60vh;">
-<div class="sl-canvas" id="slide-canvas" data-bg="{bg}" data-slide-id="{idx}" style="aspect-ratio:16/9;width:100%;max-width:960px;background:{bg};border:1px solid #334155;border-radius:8px;position:relative;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,0.4);">{slide_html}</div>
+        r##"<div class="sl-canvas-container sl-canvas-scroll" id="slides-canvas-container" data-current-slide="{idx}" style="background:#1e293b;padding:24px;display:flex;align-items:center;justify-content:center;min-height:60vh;overflow:auto;">
+<div class="sl-canvas" id="slide-canvas" data-bg="{bg}" data-slide-id="{idx}" data-slide-key="{slide_key}" data-page-width="{pw}" data-page-height="{ph}" style="aspect-ratio:{pw}/{ph};width:{pw}px;height:{ph}px;flex:0 0 auto;background:{bg_css};border:1px solid #334155;border-radius:8px;position:relative;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,0.4);transform-origin:top left;">{slide_html}</div>
 </div>
 <input type="hidden" id="current-presentation" value="{pid}" />
 <input type="hidden" id="current-slide-index" value="{idx}" />"##,
         idx = idx,
+        pw = page_w,
+        ph = page_h,
         bg = html_escape(&bg),
+        bg_css = html_escape(&bg_css),
         slide_html = slide_html,
+        slide_key = html_escape(&slide_key),
         pid = html_escape(pid)
     ))
 }
 
 /// Renders a table element with escaped cell text and a header row.
+///
+/// A merged cell is stored once with its `colspan`/`rowspan`; the grid slots
+/// it occupies still exist in `TableData` as continuation cells. Skip those
+/// covered slots so the HTML grid does not grow an extra column per merge.
 fn render_table_html(data: &crate::types::TableData) -> String {
     let mut html = String::from(
         r#"<table style="border-collapse:collapse;width:100%;height:100%;font-size:12px;color:#0f172a;background:#fff;">"#,
     );
+    let row_count = data.cells.len();
+    let max_cols = data
+        .cols
+        .max(data.cells.iter().map(Vec::len).max().unwrap_or(0));
+    let mut covered = vec![vec![false; max_cols]; row_count];
     for (row_index, row) in data.cells.iter().enumerate() {
         html.push_str("<tr>");
-        for cell in row {
+        for (col_index, cell) in row.iter().enumerate() {
+            if col_index >= max_cols {
+                break;
+            }
+            if covered[row_index][col_index] {
+                continue;
+            }
+            let colspan = cell
+                .colspan
+                .max(1)
+                .min(max_cols.saturating_sub(col_index).max(1));
+            let rowspan = cell
+                .rowspan
+                .max(1)
+                .min(row_count.saturating_sub(row_index).max(1));
+            for covered_row in covered.iter_mut().skip(row_index).take(rowspan) {
+                for slot in covered_row.iter_mut().skip(col_index).take(colspan) {
+                    *slot = true;
+                }
+            }
             let tag = if row_index == 0 { "th" } else { "td" };
+            let span = format!(
+                "{}{}",
+                if colspan > 1 {
+                    format!(" colspan=\"{}\"", colspan)
+                } else {
+                    String::new()
+                },
+                if rowspan > 1 {
+                    format!(" rowspan=\"{}\"", rowspan)
+                } else {
+                    String::new()
+                }
+            );
             html.push_str(&format!(
-                r#"<{tag} style="border:1px solid #cbd5e1;padding:3px 6px;text-align:left;">{}</{tag}>"#,
+                r#"<{tag}{span} style="border:1px solid #cbd5e1;padding:3px 6px;text-align:left;">{}</{tag}>"#,
                 html_escape(&cell.content)
             ));
         }
@@ -236,33 +341,52 @@ pub(crate) fn render_chart_html(title: &str, data: &crate::types::ChartData) -> 
         html_escape(title)
     );
     let dataset = data.datasets.first();
-    let values = dataset.map(|item| item.data.as_slice()).unwrap_or(&[]);
-    let color = dataset.map(|item| item.color.as_str()).unwrap_or("#3b82f6");
+    let values: Vec<f64> = dataset
+        .map(|item| {
+            item.data
+                .iter()
+                .map(|value| if value.is_finite() { *value } else { 0.0 })
+                .collect()
+        })
+        .unwrap_or_default();
+    let color = css_color(dataset.map(|item| item.color.as_str()), "#3b82f6");
     let palette = [
         "#3b82f6", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6", "#06b6d4",
     ];
     match data.chart_type.as_str() {
         "pie" | "doughnut" => {
-            let total: f64 = values.iter().sum();
+            let total: f64 = values
+                .iter()
+                .copied()
+                .filter(|value| *value > 0.0)
+                .sum();
             let mut stops = String::new();
-            let mut cursor = 0.0_f64;
-            for (index, value) in values.iter().enumerate() {
-                let share = if total > 0.0 {
-                    value / total * 100.0
-                } else {
-                    0.0
-                };
-                let next = (cursor + share).min(100.0);
-                stops.push_str(&format!(
-                    "{color} {cursor:.2}% {next:.2}%,",
-                    color = palette[index % palette.len()],
-                    cursor = cursor,
-                    next = next
-                ));
-                cursor = next;
+            if total > 0.0 {
+                let mut cursor = 0.0_f64;
+                for (index, value) in values.iter().enumerate() {
+                    let share = if *value > 0.0 {
+                        *value / total * 100.0
+                    } else {
+                        0.0
+                    };
+                    if share <= 0.0 {
+                        continue;
+                    }
+                    let next = (cursor + share).min(100.0);
+                    stops.push_str(&format!(
+                        "{} {:.2}% {:.2}%,",
+                        palette[index % palette.len()],
+                        cursor,
+                        next
+                    ));
+                    cursor = next;
+                }
+                if stops.ends_with(',') {
+                    stops.pop();
+                }
             }
-            if stops.ends_with(',') {
-                stops.pop();
+            if stops.is_empty() {
+                stops = "#e2e8f0 0% 100%".to_string();
             }
             let hole = if data.chart_type == "doughnut" {
                 "radial-gradient(circle, #fff 0 45%, transparent 46%),"
@@ -289,11 +413,12 @@ pub(crate) fn render_chart_html(title: &str, data: &crate::types::ChartData) -> 
             html.push_str("</div></div>");
         }
         "line" | "area" => {
-            let max = values.iter().cloned().fold(0.0_f64, f64::max).max(1.0);
+            let max = values.iter().copied().fold(0.0_f64, f64::max).max(1.0);
             let points: Vec<String> = values
                 .iter()
                 .enumerate()
                 .map(|(index, value)| {
+                    let value = *value;
                     let x = if values.len() > 1 {
                         index as f64 / (values.len() - 1) as f64 * 100.0
                     } else {
@@ -307,7 +432,7 @@ pub(crate) fn render_chart_html(title: &str, data: &crate::types::ChartData) -> 
                 format!(
                     r#"<polygon points="0,100 {points} 100,100" fill="{color}" fill-opacity="0.25"/>"#,
                     points = points.join(" "),
-                    color = html_escape(color)
+                    color = html_escape(&color)
                 )
             } else {
                 String::new()
@@ -316,7 +441,7 @@ pub(crate) fn render_chart_html(title: &str, data: &crate::types::ChartData) -> 
                 r#"<div style="flex:1;display:flex;flex-direction:column;min-height:60px;"><svg viewBox="0 0 100 100" preserveAspectRatio="none" style="flex:1;width:100%;">{area}<polyline points="{points}" fill="none" stroke="{color}" stroke-width="2"/></svg><div style="display:flex;justify-content:space-between;font-size:10px;color:#475569;">"#,
                 area = area,
                 points = points.join(" "),
-                color = html_escape(color)
+                color = html_escape(&color)
             ));
             for label in &data.labels {
                 html.push_str(&format!("<span>{}</span>", html_escape(label)));
@@ -324,12 +449,18 @@ pub(crate) fn render_chart_html(title: &str, data: &crate::types::ChartData) -> 
             html.push_str("</div></div>");
         }
         _ => {
-            let max = values.iter().cloned().fold(0.0_f64, f64::max).max(1.0);
+            let max = values.iter().copied().fold(0.0_f64, f64::max).max(1.0);
             html.push_str(
                 r#"<div style="flex:1;display:flex;align-items:flex-end;gap:6px;min-height:40px;">"#,
             );
             for (index, value) in values.iter().enumerate() {
-                let height = ((value / max) * 100.0).clamp(2.0, 100.0);
+                let value = *value;
+                let height = if value > 0.0 {
+                    (value / max * 100.0).clamp(2.0, 100.0)
+                } else {
+                    0.0
+                };
+                let height = if height.is_finite() { height } else { 0.0 };
                 let label = data
                     .labels
                     .get(index)
@@ -337,7 +468,7 @@ pub(crate) fn render_chart_html(title: &str, data: &crate::types::ChartData) -> 
                 html.push_str(&format!(
                     r#"<div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;"><div style="width:70%;height:{height:.0}%;background:{color};border-radius:2px 2px 0 0;"></div><span style="font-size:10px;color:#475569;">{label}</span></div>"#,
                     height = height,
-                    color = html_escape(color),
+                    color = html_escape(&color),
                     label = html_escape(&label)
                 ));
             }
@@ -347,32 +478,281 @@ pub(crate) fn render_chart_html(title: &str, data: &crate::types::ChartData) -> 
     html.push_str("</div>");
     html
 }
-pub(super) fn render_slide(slide: &Slide) -> String {
+
+/// Colour for the HTML boundary (#4187): the model stores OOXML hex without a
+/// leading `#`, while CSS requires one. Invalid values fall back to a legible
+/// colour for the current surface (#4198).
+pub(crate) fn css_color(value: Option<&str>, fallback: &str) -> String {
+    let raw = value.unwrap_or("").trim();
+    if raw.is_empty() {
+        return fallback.to_string();
+    }
+    if raw.eq_ignore_ascii_case("transparent") {
+        return "transparent".to_string();
+    }
+    if raw.starts_with("var(") && raw.ends_with(')') {
+        let valid = raw.chars().all(|character| {
+            character.is_ascii_alphanumeric()
+                || matches!(character, '(' | ')' | '-' | '_' | ',' | ' ' | '#' | '.')
+        });
+        if valid {
+            return raw.to_string();
+        }
+        return fallback.to_string();
+    }
+    if (raw.starts_with("rgb(") || raw.starts_with("rgba(")) && raw.ends_with(')') {
+        let valid = raw.chars().all(|character| {
+            character.is_ascii_alphanumeric()
+                || matches!(character, '(' | ')' | ',' | '.' | '%' | ' ' | '/' | '+')
+        });
+        if valid {
+            return raw.to_string();
+        }
+        return fallback.to_string();
+    }
+    let hex = raw.trim_start_matches('#');
+    if hex.len() == 6 && hex.chars().all(|c| c.is_ascii_hexdigit()) {
+        return format!("#{}", hex.to_ascii_lowercase());
+    }
+    if hex.len() == 3 && hex.chars().all(|c| c.is_ascii_hexdigit()) {
+        return format!("#{}", hex.to_ascii_lowercase());
+    }
+    fallback.to_string()
+}
+
+/// A compact CSS percentage without noisy trailing zeros.
+fn css_percent(value: f64) -> String {
+    let rounded = (value * 10_000.0).round() / 10_000.0;
+    let mut text = format!("{rounded:.4}");
+    while text.ends_with('0') {
+        text.pop();
+    }
+    if text.ends_with('.') {
+        text.pop();
+    }
+    if text == "-0" {
+        "0".to_string()
+    } else {
+        text
+    }
+}
+
+/// Shared picture markup for the canvas preview and the print/HTML export
+/// (#4193). A PPTX picture crop (`a:srcRect`) scales the full source inside an
+/// overflow-hidden frame so the visible crop fills the authored extent; a
+/// plain picture keeps `object-fit:contain`.
+pub(crate) fn render_picture_html(
+    src: &str,
+    crop: Option<&crate::types::ImageCrop>,
+    inert: bool,
+) -> String {
+    let source = html_escape(src);
+    let inert_css = if inert { "pointer-events:none;" } else { "" };
+    let draggable = if inert { " draggable=\"false\"" } else { "" };
+    if let Some(crop) = crop.filter(|crop| crop.is_visible() && !crop.is_identity()) {
+        let visible_width = crop.visible_width();
+        let visible_height = crop.visible_height();
+        let width = 100.0 / visible_width;
+        let height = 100.0 / visible_height;
+        let left = -crop.left / visible_width * 100.0;
+        let top = -crop.top / visible_height * 100.0;
+        let crop_attr = format!(
+            "l={} t={} r={} b={}",
+            css_percent(crop.left),
+            css_percent(crop.top),
+            css_percent(crop.right),
+            css_percent(crop.bottom)
+        );
+        return format!(
+            r#"<div class="picture-crop" data-crop="{crop_attr}" style="position:relative;width:100%;height:100%;overflow:hidden;{inert_css}"><img src="{source}" alt=""{draggable} style="position:absolute;display:block;left:{}%;top:{}%;width:{}%;height:{}%;max-width:none;object-fit:fill;{inert_css}"/></div>"#,
+            css_percent(left),
+            css_percent(top),
+            css_percent(width),
+            css_percent(height)
+        );
+    }
+    format!(
+        r#"<img src="{source}" alt=""{draggable} style="width:100%;height:100%;object-fit:contain;display:block;{inert_css}"/>"#
+    )
+}
+
+fn shape_css(e: &crate::types::SlideElement, fill: &str) -> String {
+    let shape_type = e.content.shape_type.as_deref().unwrap_or("rectangle");
+    let mut css = format!(
+        "background:{};",
+        html_escape(&css_color(Some(fill), "transparent"))
+    );
+    match shape_type {
+        "circle" | "ellipse" | "oval" => css.push_str("border-radius:50%;"),
+        "rounded" | "roundrect" | "roundRect" => {
+            let radius = e.style.border_radius.unwrap_or(12.0);
+            css.push_str(&format!("border-radius:{radius}px;"));
+        }
+        "triangle" => css.push_str("clip-path:polygon(50% 0%, 0% 100%, 100% 100%);"),
+        "diamond" => css.push_str("clip-path:polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%);"),
+        "line" => css.push_str("background:transparent;border-top:1px solid currentColor;"),
+        _ => {
+            if let Some(radius) = e.style.border_radius {
+                css.push_str(&format!("border-radius:{radius}px;"));
+            }
+        }
+    }
+    if let Some(stroke) = e.style.stroke.as_deref() {
+        let width = e
+            .style
+            .stroke_width
+            .filter(|value| value.is_finite() && *value > 0.0)
+            .unwrap_or(1.0)
+            .min(1000.0);
+        let stroke_color = html_escape(&css_color(Some(stroke), "transparent"));
+        if shape_type == "line" {
+            css.push_str(&format!("border-top:{width}px solid {stroke_color};"));
+        } else {
+            css.push_str(&format!("border:{width}px solid {stroke_color};"));
+        }
+    }
+    if let Some(opacity) = e.style.opacity.filter(|value| value.is_finite()) {
+        css.push_str(&format!("opacity:{};", opacity.clamp(0.0, 1.0)));
+    }
+    css
+}
+
+/// CSS background value for an authored slide background (#4198): solid,
+/// gradient or image. Invalid colours fall back to the deck theme.
+pub(crate) fn slide_background_css(slide: &Slide, fallback: &str) -> String {
+    let bg = &slide.background;
+    match bg.bg_type.as_str() {
+        "gradient" => {
+            if let Some(gradient) = &bg.gradient {
+                let stops: Vec<String> = gradient
+                    .stops
+                    .iter()
+                    .map(|stop| {
+                        let position = if stop.position.is_finite() {
+                            stop.position
+                        } else {
+                            0.0
+                        };
+                        format!(
+                            "{} {:.1}%",
+                            css_color(Some(&stop.color), fallback),
+                            (position * 100.0).clamp(0.0, 100.0)
+                        )
+                    })
+                    .collect();
+                if !stops.is_empty() {
+                    let angle = if gradient.angle.is_finite() {
+                        gradient.angle
+                    } else {
+                        180.0
+                    };
+                    return format!(
+                        "linear-gradient({}deg, {})",
+                        angle,
+                        stops.join(", ")
+                    );
+                }
+            }
+            css_color(bg.color.as_deref(), fallback)
+        }
+        "image" => {
+            if let Some(url) = bg.image_url.as_deref().filter(|url| !url.trim().is_empty()) {
+                let fit = match bg.image_fit.as_deref() {
+                    Some("contain") => "contain",
+                    Some("stretch") => "100% 100%",
+                    _ => "cover",
+                };
+                let url = url
+                    .trim()
+                    .replace('\\', "%5C")
+                    .replace('"', "%22")
+                    .replace('\n', "")
+                    .replace('\r', "");
+                return format!(
+                    "url(\"{}\") center / {} no-repeat, {}",
+                    url,
+                    fit,
+                    css_color(bg.color.as_deref(), fallback)
+                );
+            }
+            css_color(bg.color.as_deref(), fallback)
+        }
+        _ => css_color(bg.color.as_deref(), fallback),
+    }
+}
+
+pub(crate) fn render_slide_scene(slide: &Slide) -> String {
+    render_slide_mode(slide, true)
+}
+
+/// Inert preview of a slide: no editor element IDs, no pointer interaction.
+pub(crate) fn render_slide_preview(slide: &Slide) -> String {
+    render_slide_mode(slide, false)
+}
+
+fn luminance_is_dark(color: &str) -> bool {
+    let raw = color.trim().trim_start_matches('#');
+    let hex = if raw.len() == 3 && raw.chars().all(|c| c.is_ascii_hexdigit()) {
+        raw.chars().flat_map(|c| [c, c]).collect::<String>()
+    } else {
+        raw.to_string()
+    };
+    if hex.len() != 6 || !hex.chars().all(|c| c.is_ascii_hexdigit()) {
+        return false;
+    }
+    let channel = |range: std::ops::Range<usize>| {
+        u8::from_str_radix(&hex[range], 16).unwrap_or(255) as f64 / 255.0
+    };
+    let linear = |value: f64| {
+        if value <= 0.03928 {
+            value / 12.92
+        } else {
+            ((value + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    0.2126 * linear(channel(0..2)) + 0.7152 * linear(channel(2..4)) + 0.0722 * linear(channel(4..6)) < 0.35
+}
+
+fn render_slide_mode(slide: &Slide, interactive: bool) -> String {
     let mut html = String::new();
+    let background_sample = slide
+        .background
+        .color
+        .as_deref()
+        .or_else(|| {
+            slide
+                .background
+                .gradient
+                .as_ref()
+                .and_then(|gradient| gradient.stops.first())
+                .map(|stop| stop.color.as_str())
+        })
+        .unwrap_or("#ffffff");
+    let fallback_ink = if luminance_is_dark(background_sample) {
+        "#f8fafc"
+    } else {
+        "#0f172a"
+    };
     for e in &slide.elements {
         let style = format!(
-            "position:absolute;left:{x}px;top:{y}px;width:{w}px;height:{h}px;transform:rotate({r}deg);z-index:{z};",
-            x = e.x as i32, y = e.y as i32, w = e.width as i32, h = e.height as i32,
-            r = e.rotation as i32, z = e.z_index
+            "position:absolute;left:{x}px;top:{y}px;width:{w}px;height:{h}px;transform:rotate({r}deg);transform-origin:center center;z-index:{z};",
+            x = e.x, y = e.y, w = e.width, h = e.height,
+            r = e.rotation, z = e.z_index
         );
         let fill = e
             .style
             .fill
             .clone()
             .unwrap_or_else(|| "transparent".to_string());
-        let color = e
-            .style
-            .color
-            .clone()
-            .unwrap_or_else(|| "#f8fafc".to_string());
-        let font_size = e.style.font_size.unwrap_or(16.0) as i32;
+        // #4187/#4198 — a shape with an authored fill paints it; text without
+        // a resolved colour uses a legible ink against the effective page.
+        let color = css_color(e.style.color.as_deref(), fallback_ink);
+        let font_size = e.style.font_size.unwrap_or(16.0);
         let font_family = e
             .style
             .font_family
             .clone()
             .unwrap_or_else(|| crate::identity::DEFAULT_FONT.to_string());
-        // #3877 — a Bold/Italic toggled on the canvas is part of the element's
-        // markup; render it so a reopened deck and the saved style agree.
         let font_weight = e
             .style
             .font_weight
@@ -385,6 +765,11 @@ pub(super) fn render_slide(slide: &Slide) -> String {
             .as_deref()
             .filter(|value| !value.is_empty())
             .map_or_else(String::new, |value| format!("font-style:{value};"));
+        let line_height = e
+            .style
+            .line_height
+            .map(|value| format!("line-height:{value};"))
+            .unwrap_or_default();
         let text = e
             .content
             .text
@@ -395,70 +780,146 @@ pub(super) fn render_slide(slide: &Slide) -> String {
             .text_align
             .clone()
             .unwrap_or_else(|| "left".to_string());
-        // Tables and charts carry structured content; render it instead of the
-        // former empty box (their text field is only the chart title).
-        let inner = match e.element_type.as_str() {
-            "table" => e
-                .content
-                .table_data
-                .as_ref()
-                .map(render_table_html)
-                .unwrap_or_else(|| html_escape(&text)),
-            "chart" => e
-                .content
-                .chart_data
-                .as_ref()
-                .map(|data| render_chart_html(&text, data))
-                .unwrap_or_else(|| html_escape(&text)),
+        let justify = match text_align.as_str() {
+            "center" => "center",
+            "right" | "end" => "flex-end",
+            _ => "flex-start",
+        };
+        let vertical_align = match e.style.vertical_align.as_deref() {
+            Some("middle" | "center") => "center",
+            Some("bottom" | "end") => "flex-end",
+            _ => "center",
+        };
+        let kind = e.element_type.as_str();
+        let (inner, paint) = match kind {
+            "table" => (
+                e.content
+                    .table_data
+                    .as_ref()
+                    .map(render_table_html)
+                    .unwrap_or_else(|| html_escape(&text)),
+                "background:transparent;padding:0;".to_string(),
+            ),
+            "chart" => (
+                e.content
+                    .chart_data
+                    .as_ref()
+                    .map(|data| render_chart_html(&text, data))
+                    .unwrap_or_else(|| html_escape(&text)),
+                "background:transparent;padding:0;".to_string(),
+            ),
             "image" => {
                 let src = e
                     .content
                     .src
                     .as_ref()
                     .map_or_else(String::new, Clone::clone);
-                if src.is_empty() {
+                let inner = if src.is_empty() {
                     String::new()
                 } else {
-                    format!(
-                        r#"<img src="{}" alt="" style="width:100%;height:100%;object-fit:contain;pointer-events:none;" />"#,
-                        html_escape(&src)
-                    )
+                    render_picture_html(&src, e.content.crop.as_ref(), true)
+                };
+                (inner, "background:transparent;padding:0;".to_string())
+            }
+            "shape" => (html_escape(&text), shape_css(e, &fill)),
+            _ => (
+                format!("<span style=\"white-space:pre-wrap;\">{}</span>", html_escape(&text)),
+                "background:transparent;".to_string(),
+            ),
+        };
+        let id_attr = if interactive {
+            format!("data-id=\"{}\"", html_escape(&e.id))
+        } else {
+            format!("data-preview-id=\"{}\"", html_escape(&e.id))
+        };
+        let class = if interactive {
+            "sl-element"
+        } else {
+            "sl-element sl-preview-element"
+        };
+        let inert = if interactive && !e.locked {
+            ""
+        } else {
+            "pointer-events:none;"
+        };
+        let inert_attr = if interactive {
+            ""
+        } else {
+            " aria-hidden=\"true\""
+        };
+        // Shapes carry their fill/paint; text boxes stay transparent so the
+        // deck page shows through (#4187).
+        let background = if kind == "shape" {
+            paint
+        } else {
+            let mut base = paint;
+            if let Some(fill_value) = e.style.fill.as_deref() {
+                if kind != "table" && kind != "chart" && kind != "image" {
+                    base.push_str(&format!(
+                        "background:{};",
+                        html_escape(&css_color(Some(fill_value), "transparent"))
+                    ));
                 }
             }
-            _ => html_escape(&text),
+            base
+        };
+        let opacity = if kind == "shape" {
+            String::new()
+        } else {
+            e.style
+                .opacity
+                .filter(|value| value.is_finite())
+                .map(|value| format!("opacity:{};", value.clamp(0.0, 1.0)))
+                .unwrap_or_default()
+        };
+        let padding = if kind == "shape" || kind == "image" || kind == "table" || kind == "chart" {
+            "padding:0;"
+        } else {
+            "padding:4px;"
         };
         html.push_str(&format!(
-            r##"<div class="sl-element" data-id="{id}" data-type="{kind}" data-rotation="{r}" style="{style}{fw}{fst}background:{fill};color:{color};font-size:{fs}px;font-family:{ff};text-align:{ta};display:flex;align-items:center;padding:4px;overflow:hidden;">{inner}</div>"##,
-            id = html_escape(&e.id),
-            kind = html_escape(&e.element_type),
-            r = e.rotation as i32,
+            r##"<div class="{class}" {id_attr} data-type="{kind_attr}" data-rotation="{r}"{inert_attr} style="{style}{inert}{fw}{fst}{lh}color:{color};font-size:{fs}px;font-family:{ff};text-align:{ta};display:flex;align-items:{va};justify-content:{jc};{background}{opacity}{padding}overflow:{overflow};">{inner}</div>"##,
+            class = class,
+            id_attr = id_attr,
+            kind_attr = html_escape(kind),
+            r = e.rotation,
+            inert_attr = inert_attr,
             style = style,
+            inert = inert,
             fw = font_weight,
             fst = font_style,
-            fill = html_escape(&fill),
+            lh = line_height,
             color = html_escape(&color),
             fs = font_size,
             ff = html_escape(&font_family),
             ta = html_escape(&text_align),
+            va = vertical_align,
+            jc = justify,
+            background = background,
+            opacity = opacity,
+            padding = padding,
+            overflow = if kind == "shape" && e.content.shape_type.as_deref() != Some("line") { "hidden" } else if kind == "image" || kind == "table" || kind == "chart" { "hidden" } else { "visible" },
             inner = inner
         ));
     }
-    // Media images are stored on the slide (not as elements); draw them so an
-    // inserted image is visible in the canvas and thumbnails.
     if let Some(media) = &slide.media {
         for item in media {
             if item.media_type != "image" {
                 continue;
             }
             html.push_str(&format!(
-                r#"<img class="sl-media" src="{}" alt="" style="position:absolute;left:{}px;top:{}px;width:{}px;height:{}px;object-fit:contain;z-index:1;">"#,
+                r#"<img class="sl-media" src="{}" alt="" draggable="false" style="position:absolute;left:{}px;top:{}px;width:{}px;height:{}px;object-fit:contain;z-index:1;pointer-events:none;">"#,
                 html_escape(&item.src),
-                item.x as i32,
-                item.y as i32,
-                item.width as i32,
-                item.height as i32
+                item.x,
+                item.y,
+                item.width,
+                item.height
             ));
         }
     }
     html
+}
+
+pub(super) fn render_slide(slide: &Slide) -> String {
+    render_slide_scene(slide)
 }

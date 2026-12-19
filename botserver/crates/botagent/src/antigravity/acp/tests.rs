@@ -1,10 +1,9 @@
 //! ACP bridge tests: message building and parsing, and prompts against a
-//! scripted agent (`test_acp_peer.py`) spawned through `SafeCommand`.
+//! scripted agent (`acp-peer`) spawned through `SafeCommand`.
 
 use std::collections::VecDeque;
 use std::sync::Mutex;
 
-use botlib::security::command_guard::SafeCommand;
 use serde_json::{Value, json};
 
 use crate::codex::Verdict;
@@ -287,23 +286,8 @@ fn needs_sign_in_matches_the_agents_error() {
     assert!(!proto::needs_sign_in("Rate limited"));
 }
 
-const PEER: &str = include_str!("test_acp_peer.py");
-
-fn peer_path() -> &'static std::path::Path {
-    static PATH: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
-    PATH.get_or_init(|| {
-        let path = std::env::temp_dir().join(format!("gb-acp-peer-{}.py", std::process::id()));
-        std::fs::write(&path, PEER).expect("the scripted agent is written");
-        path
-    })
-}
-
 pub(super) fn start(mode: &str) -> (RpcClient, RpcInbox) {
-    let program = if cfg!(windows) { "python" } else { "python3" };
-    let command = SafeCommand::new(program)
-        .and_then(|command| command.path_arg(peer_path()))
-        .and_then(|command| command.arg(mode))
-        .expect("the scripted agent command is accepted by the guard");
+    let command = crate::test_peer::command("acp-peer", mode);
     let session = DuplexSession::spawn(&command, DuplexOptions::default())
         .expect("the scripted agent starts");
     RpcClient::start(session, RpcOptions::accepting(proto::HANDLED_REQUESTS))

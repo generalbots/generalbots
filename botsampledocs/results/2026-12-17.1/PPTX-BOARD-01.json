@@ -1,0 +1,220 @@
+{
+  "schema_version": 1,
+  "tool": "office-fidelity-corpus-results",
+  "corpus": "botsampledocs",
+  "revision": "2026-12-17.1",
+  "issue": 4245,
+  "case_id": "PPTX-BOARD-01",
+  "format": "pptx",
+  "role": "combined-complex-case",
+  "issues": [
+    4245,
+    4246,
+    4247,
+    4250,
+    4259,
+    4260,
+    4261,
+    4263
+  ],
+  "required_checks": [
+    {
+      "issue": 4246,
+      "check": "combined fixture is pinned by SHA-256 with required parts, relationships and structural counts"
+    },
+    {
+      "issue": 4247,
+      "check": "negative controls reject swapped picture bindings and semantic deltas"
+    },
+    {
+      "issue": 4250,
+      "check": "complete slide order resolves identically under equivalent XML syntax"
+    },
+    {
+      "issue": 4259,
+      "check": "slide, notes and comment identity survives identical titles and save"
+    },
+    {
+      "issue": 4260,
+      "check": "timing and build targets stay attached to the intended grouped shape"
+    },
+    {
+      "issue": 4261,
+      "check": "editable chart, embedded workbook and SmartArt parts remain intact"
+    },
+    {
+      "issue": 4263,
+      "check": "multiple masters/themes and inherited placeholder behavior remain intact"
+    }
+  ],
+  "source": {
+    "path": "botsampledocs/cases/PPTX-BOARD-01.pptx",
+    "sha256": "2b68d35182d3aff298a71695b85b87d8ded16a66dea5359a9efc25768d6507b8",
+    "bytes": 46823
+  },
+  "edit": {
+    "applied": true,
+    "description": "Replace only Q3 review with Q4 review on the second visible slide.",
+    "allowed_deltas": [
+      {
+        "kind": "text_token_replacement",
+        "part": "ppt/slides/slide2.xml",
+        "from": "Q3 review",
+        "to": "Q4 review",
+        "count": 1
+      }
+    ],
+    "native_checks": [
+      "Check theme inheritance, navigation and notes pages in PowerPoint.",
+      "Check animation targets, chart data and SmartArt editability."
+    ]
+  },
+  "unmodified": {
+    "input_path": "botsampledocs/cases/PPTX-BOARD-01.pptx",
+    "input_sha256": "2b68d35182d3aff298a71695b85b87d8ded16a66dea5359a9efc25768d6507b8",
+    "output_path": "botsampledocs/results/2026-12-17.1/unmodified/PPTX-BOARD-01.pptx",
+    "output_sha256": "2b68d35182d3aff298a71695b85b87d8ded16a66dea5359a9efc25768d6507b8",
+    "output_bytes": 46823,
+    "semantic_compare": {
+      "status": "pass",
+      "comparison": "bittest-fidelity semantic package compare original vs no-edit copy",
+      "expected_delta_count": 0,
+      "deltas_count": 0,
+      "deltas": [],
+      "minimal_diff": {
+        "observed": [],
+        "description": "no-edit control must produce zero semantic deltas"
+      }
+    },
+    "render_evidence": {
+      "status": "pass",
+      "tool": "LibreOffice 26.8.2.2 680(Build:2)",
+      "os": "Linux 6.12.113+deb13-amd64 x86_64",
+      "mode": "headless PDF export and pdftotext extraction",
+      "limitations": "Environment-specific LibreOffice render evidence only; not Microsoft Office and not a reviewed pixel baseline.",
+      "unmodified": {
+        "pdf_pages": 3,
+        "pdf_sha256": "aaa966aa6f52b84c8b5f74644d3d9d61f730015e27ef6e3a3b48aa061e8b639c",
+        "text_sha256": "c0bdf7aff4092ea456261c48aba0b46abbbde69626a21ef4e1fe02f047a074f1",
+        "expected_token_visible": true,
+        "command": "soffice --headless -env:UserInstallation=file:///tmp/vibe1/wave2/lo_profile --convert-to pdf --outdir /tmp/vibe1/wave2/render_evidence/PPTX-BOARD-01/unmodified /home/rodriguez/.cache/vibe/vibe1-wave2/botsampledocs/cases/PPTX-BOARD-01.pptx"
+      },
+      "edited": {
+        "pdf_pages": 3,
+        "pdf_sha256": "d10e7c580f41d36624c29b873bcc83912a7916e97ab844895b21873e63120f2d",
+        "text_sha256": "d7167eccad994f04e30dbc9c36a34099f8b88e502087812e6648cf4e6009df1b",
+        "expected_token_visible": true,
+        "command": "soffice --headless -env:UserInstallation=file:///tmp/vibe1/wave2/lo_profile --convert-to pdf --outdir /tmp/vibe1/wave2/render_evidence/PPTX-BOARD-01/edited /home/rodriguez/.cache/vibe/vibe1-wave2/botsampledocs/results/2026-12-17.1/edited/PPTX-BOARD-01.pptx"
+      },
+      "checks": {
+        "pdf_export_succeeded": true,
+        "page_count_positive_and_stable": true,
+        "original_token_visible": true,
+        "edited_token_visible": true
+      }
+    },
+    "native_reopen": {
+      "status": "not run",
+      "application": "Microsoft PowerPoint desktop",
+      "reason": "Microsoft Office desktop is not installed in the offline Linux harness; no native reopen outcome is claimed."
+    },
+    "product_path": {
+      "status": "not run",
+      "reason": "No built botserver/editor route is available in this offline fixture harness; product open -> edit -> save results remain pending."
+    },
+    "stage_status": {
+      "open_verified": "not run",
+      "round_trip_verified": "not run",
+      "protected_read_only": "not run",
+      "failed": false
+    }
+  },
+  "edited": {
+    "input_path": "botsampledocs/cases/PPTX-BOARD-01.pptx",
+    "input_sha256": "2b68d35182d3aff298a71695b85b87d8ded16a66dea5359a9efc25768d6507b8",
+    "output_path": "botsampledocs/results/2026-12-17.1/edited/PPTX-BOARD-01.pptx",
+    "output_sha256": "6a1a975fdde8bdbbd04a4d9952ac6d6bf171e010215d76291e70bb4b4e8d1ad9",
+    "output_bytes": 46823,
+    "semantic_compare": {
+      "status": "pass",
+      "comparison": "allowed_delta applied to pristine clone before semantic compare",
+      "allowed_deltas": [
+        {
+          "kind": "text_token_replacement",
+          "part": "ppt/slides/slide2.xml",
+          "from": "Q3 review",
+          "to": "Q4 review",
+          "count": 1
+        }
+      ],
+      "expected_delta_count": 1,
+      "deltas_count": 0,
+      "result_deltas_count": 0,
+      "deltas": [],
+      "minimal_diff": {
+        "description": "only manifest-declared deterministic edit is permitted",
+        "expected_allowed_deltas": [
+          {
+            "kind": "text_token_replacement",
+            "part": "ppt/slides/slide2.xml",
+            "from": "Q3 review",
+            "to": "Q4 review",
+            "count": 1
+          }
+        ],
+        "observed_unexpected_deltas": []
+      }
+    },
+    "render_evidence": {
+      "status": "pass",
+      "tool": "LibreOffice 26.8.2.2 680(Build:2)",
+      "os": "Linux 6.12.113+deb13-amd64 x86_64",
+      "mode": "headless PDF export and pdftotext extraction",
+      "limitations": "Environment-specific LibreOffice render evidence only; not Microsoft Office and not a reviewed pixel baseline.",
+      "unmodified": {
+        "pdf_pages": 3,
+        "pdf_sha256": "aaa966aa6f52b84c8b5f74644d3d9d61f730015e27ef6e3a3b48aa061e8b639c",
+        "text_sha256": "c0bdf7aff4092ea456261c48aba0b46abbbde69626a21ef4e1fe02f047a074f1",
+        "expected_token_visible": true,
+        "command": "soffice --headless -env:UserInstallation=file:///tmp/vibe1/wave2/lo_profile --convert-to pdf --outdir /tmp/vibe1/wave2/render_evidence/PPTX-BOARD-01/unmodified /home/rodriguez/.cache/vibe/vibe1-wave2/botsampledocs/cases/PPTX-BOARD-01.pptx"
+      },
+      "edited": {
+        "pdf_pages": 3,
+        "pdf_sha256": "d10e7c580f41d36624c29b873bcc83912a7916e97ab844895b21873e63120f2d",
+        "text_sha256": "d7167eccad994f04e30dbc9c36a34099f8b88e502087812e6648cf4e6009df1b",
+        "expected_token_visible": true,
+        "command": "soffice --headless -env:UserInstallation=file:///tmp/vibe1/wave2/lo_profile --convert-to pdf --outdir /tmp/vibe1/wave2/render_evidence/PPTX-BOARD-01/edited /home/rodriguez/.cache/vibe/vibe1-wave2/botsampledocs/results/2026-12-17.1/edited/PPTX-BOARD-01.pptx"
+      },
+      "checks": {
+        "pdf_export_succeeded": true,
+        "page_count_positive_and_stable": true,
+        "original_token_visible": true,
+        "edited_token_visible": true
+      }
+    },
+    "native_reopen": {
+      "status": "not run",
+      "application": "Microsoft PowerPoint desktop",
+      "reason": "Microsoft Office desktop is not installed in the offline Linux harness; no native reopen outcome is claimed."
+    },
+    "product_path": {
+      "status": "not run",
+      "reason": "No built botserver/editor route is available in this offline fixture harness; product open -> edit -> save results remain pending."
+    },
+    "stage_status": {
+      "open_verified": "not run",
+      "round_trip_verified": "not run",
+      "protected_read_only": "not run",
+      "failed": false
+    }
+  },
+  "offline_checks": {
+    "structure_verification": "pass",
+    "unmodified_semantic_compare": "pass",
+    "edited_semantic_compare": "pass",
+    "libreoffice_render": "pass",
+    "native_desktop_reopen": "not run",
+    "product_open_edit_save": "not run"
+  },
+  "known_failures": []
+}

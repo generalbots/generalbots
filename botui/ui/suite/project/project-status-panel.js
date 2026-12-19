@@ -53,7 +53,43 @@
     return Array.isArray(task.dependencies) ? task.dependencies : [];
   }
 
-  function blockers(projectTasks) {
+  function progressOf(task) {
+    var pct = task && (task.percent_complete != null ? task.percent_complete : task.percentComplete);
+    return Math.max(0, Math.min(100, Number(pct) || 0));
+  }
+
+  function linkTypeOf(dep) {
+    var key = String(dep && (dep.dependency_type || dep.dependencyType || "finish_to_start"))
+      .trim().toLowerCase().replace(/[\s-]+/g, "_");
+    if (key === "ss" || key === "startstart") return "start_to_start";
+    if (key === "ff" || key === "finishfinish") return "finish_to_finish";
+    if (key === "sf" || key === "startfinish") return "start_to_finish";
+    return "finish_to_start";
+  }
+
+  /* Classify each link as upcoming, satisfied or actually blocking. A
+   * start-to-start link is satisfied once its predecessor has started, even
+   * while both tasks are still open. */
+  function dependencyState(task, predecessor, dep) {
+    if (!task || !predecessor) return null;
+    if (!isOpen(task)) return { state: "satisfied", reason: "task-complete" };
+    var type = linkTypeOf(dep);
+    var predPct = progressOf(predecessor);
+    var taskPct = progressOf(task);
+    var predDone = !isOpen(predecessor);
+    if (predDone) return { state: "satisfied", reason: "predecessor-complete" };
+    if (type === "start_to_start" || type === "start_to_finish") {
+      if (predPct > 0) return { state: "satisfied", reason: "predecessor-started" };
+      if (taskPct > 0) return { state: "blocking", reason: "successor-started-before-predecessor" };
+      return { state: "upcoming", reason: "predecessor-not-started" };
+    }
+    if (taskPct > 0 || predPct > 0) {
+      return { state: "blocking", reason: "predecessor-not-finished" };
+    }
+    return { state: "upcoming", reason: "predecessor-not-started" };
+  }
+
+  function linkAudit(projectTasks) {
     var byId = {};
     projectTasks.forEach(function (task) { byId[task.id] = task; });
     var out = [];
@@ -61,10 +97,162 @@
       dependencies(task).forEach(function (dep) {
         var predecessor = byId[dep.predecessor_id || dep.id];
         if (!predecessor) return;
-        if (isOpen(predecessor) && isOpen(task)) out.push({ task: task, blockedBy: predecessor });
+        var status = dependencyState(task, predecessor, dep);
+        if (!status) return;
+        out.push({
+          task: task,
+          blockedBy: predecessor,
+          type: linkTypeOf(dep),
+          lag: dep.lag_days != null ? dep.lag_days : (dep.lagDays || 0),
+          state: status.state,
+          reason: status.reason,
+        });
       });
     });
     return out;
+  }
+
+  function blockers(projectTasks) {
+    return linkAudit(projectTasks).filter(function (row) {
+      return row.state === "blocking";
+    });
+  }
+
+  function inspectTask(projectTasks, taskId, options) {
+    var list = Array.isArray(projectTasks) ? projectTasks : [];
+    var wanted = String(taskId);
+    var task = list.find(function (item) { return String(item.id) === wanted; });
+    if (!task) return null;
+    var projectData = project() || {};
+    var projectSettings = projectData.settings || {};
+    var links = linkAudit(list);
+    var mine = links.filter(function (row) { return row.task === task; });
+    var scheduleApi = window.GBProjectSchedule;
+    var schedule = scheduleApi && typeof scheduleApi.schedule === "function"
+      ? scheduleApi.schedule(list, Object.assign({
+          working_days: projectSettings.working_days || projectSettings.workingDays || undefined,
+          holidays: projectSettings.holidays,
+          working_windows: projectSettings.working_windows || projectSettings.workingWindows,
+          calendar_exceptions: projectSettings.calendar_exceptions || projectSettings.calendarExceptions,
+          hours_per_day: projectSettings.hours_per_day,
+          project_start: (projectData && (projectData.start_date || projectData.startDate)) || undefined,
+          project_finish: (projectData && (projectData.end_date || projectData.endDate)) || undefined,
+          schedule_direction: projectSettings.schedule_direction || projectSettings.scheduleDirection,
+        }, options || {})) : null;
+    var row = schedule && schedule.tasks ? schedule.tasks[wanted] : null;
+    var calendar = schedule && schedule.calendar ? schedule.calendar : null;
+    var drivingLink = null;
+    var drivingNeed = null;
+    if (row && schedule && calendar) {
+      mine.forEach(function (item) {
+        var predRow = schedule.tasks[String(item.blockedBy.id)];
+        if (!predRow) return;
+        var lag = Number(item.lag) || 0;
+        var span = Math.max(0, Math.round(Number(row.durationDays) || 0) - 1);
+        var need;
+        if (item.type === "start_to_start") {
+          need = calendar.shift(predRow.earlyStart, lag);
+        } else if (item.type === "finish_to_finish") {
+          need = calendar.shift(calendar.shift(predRow.earlyFinish, lag), -span);
+        } else if (item.type === "start_to_finish") {
+          need = calendar.shift(calendar.shift(predRow.earlyStart, lag), -span);
+        } else {
+          var fsOffset = (Number(row.durationDays) || 0) > 0 ? 1 : 0;
+          need = calendar.shift(predRow.earlyFinish, fsOffset + lag);
+        }
+        if (need === row.earlyStart && (drivingNeed == null || need > drivingNeed)) {
+          drivingNeed = need;
+          drivingLink = item;
+        }
+      });
+    }
+    if (!drivingLink) {
+      drivingLink = mine.find(function (item) { return item.state === "blocking"; }) ||
+        mine.find(function (item) { return row && row.isCritical; }) || null;
+    }
+    var descendants = {};
+    var queue = [wanted];
+    while (queue.length) {
+      var current = queue.shift();
+      list.forEach(function (item) {
+        var id = String(item.id);
+        if (descendants[id]) return;
+        dependencies(item).forEach(function (dep) {
+          if (String(dep.predecessor_id || dep.id) !== current) return;
+          descendants[id] = true;
+          queue.push(id);
+        });
+      });
+    }
+    var downstream = list.filter(function (item) {
+      return isMilestone(item) && isOpen(item) && item.id !== task.id && descendants[String(item.id)];
+    }).map(function (item) {
+      var dates = schedule && schedule.tasks ? schedule.tasks[String(item.id)] : null;
+      return {
+        id: item.id,
+        name: item.name || item.title || item.id,
+        date: dates ? dates.earlyFinishDate : dateOf(item.end_date || item.endDate),
+        delayedByTask: !!(row && dates && row.isCritical && dates.isCritical),
+      };
+    });
+    var calUid = task.calendar_uid != null ? task.calendar_uid
+      : (task.calendarUid != null ? task.calendarUid
+        : (task.meta && task.meta.calendar_uid != null ? task.meta.calendar_uid
+          : (task.meta && task.meta.calendarUid != null ? task.meta.calendarUid : null)));
+    var projectUid = projectSettings.source_calendar_uid != null
+      ? projectSettings.source_calendar_uid : projectSettings.sourceCalendarUid;
+    var calendars = Array.isArray(projectSettings.calendars) ? projectSettings.calendars : [];
+    var chosenUid = calUid != null ? calUid : projectUid;
+    var calendarRow = calendars.find(function (entry) { return entry && entry.uid === chosenUid; }) || null;
+    var calendarName = calendarRow && calendarRow.name
+      ? calendarRow.name
+      : (calUid == null && projectSettings.source_calendar_name
+        ? projectSettings.source_calendar_name
+        : (calUid != null ? t("project-task-calendar-task", "Task calendar {uid}", { uid: calUid })
+          : t("project-task-calendar-project", "Project calendar")));
+    var taskMode;
+    var isManual = task.is_manual === true || task.isManual === true;
+    if (isManual) taskMode = "manual";
+    else if (window.GBProjectCalendar && typeof window.GBProjectCalendar.taskMode === "function") {
+      taskMode = window.GBProjectCalendar.taskMode(task);
+    } else {
+      taskMode = task.task_mode || task.taskMode || "auto";
+    }
+    return {
+      taskId: task.id,
+      taskName: task.name || task.title || String(task.id),
+      drivingPredecessor: drivingLink ? {
+        id: drivingLink.blockedBy.id,
+        name: drivingLink.blockedBy.name || drivingLink.blockedBy.title || drivingLink.blockedBy.id,
+        type: drivingLink.type,
+        lag: drivingLink.lag,
+        state: drivingLink.state,
+        reason: drivingLink.reason,
+      } : null,
+      restriction: {
+        taskMode: taskMode,
+        constraintType: task.constraint_type || task.constraintType || task.constraint || "as_soon_as_possible",
+        constraintDate: dateOf(task.constraint_date || task.constraintDate),
+        deadline: dateOf(task.deadline),
+        fixed: !!(row && (taskMode === "manual" || row.isCritical)),
+      },
+      calendar: (calUid != null ? "task:" : "project:") + (chosenUid != null ? chosenUid : "default"),
+      calendarName: calendarName,
+      scheduledStart: row ? row.earlyStartDate : dateOf(task.start_date || task.startDate),
+      scheduledFinish: row ? row.earlyFinishDate : dateOf(task.end_date || task.endDate),
+      remainingFloat: row ? row.totalFloatDays : null,
+      negativeFloat: !!(row && row.negativeFloat),
+      conflicts: sampleableConflicts(schedule, wanted),
+      dependencies: mine,
+      blockers: schedule && Array.isArray(schedule.blockers)
+        ? schedule.blockers.filter(function (item) { return String(item.task_id) === wanted; })
+        : [],
+      downstreamMilestones: downstream,
+    };
+  }
+  function sampleableConflicts(schedule, taskId) {
+    if (!schedule || !Array.isArray(schedule.conflicts)) return [];
+    return schedule.conflicts.filter(function (row) { return String(row.task_id) === String(taskId); });
   }
 
   // The panel and the Chat handoff share this selector, so it must only return
@@ -317,15 +505,30 @@
     if (!loaded()) return;
     var id = window.currentProjectId;
     if (!id) return;
+    var body = { status: status };
+    var revision = project() && project().revision;
+    if (revision != null && isFinite(Number(revision))) body.base_revision = Number(revision);
     feedback(t("project-status-saving", "Saving the new status…"), "info");
     fetch("/api/projects/" + encodeURIComponent(id) + "/status", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "same-origin",
-      body: JSON.stringify({ status: status }),
+      body: JSON.stringify(body),
     })
       .then(function (response) {
-        if (!response.ok) throw new Error("HTTP " + response.status);
+        if (!response.ok) {
+          return response.text().then(function (text) {
+            var data = null;
+            try { data = text ? JSON.parse(text) : null; } catch (error) { data = null; }
+            var conflict = typeof window.projectIsConflict === "function"
+              ? window.projectIsConflict(response.status, data)
+              : response.status === 409;
+            if (conflict && typeof window.projectConflictMessage === "function") {
+              throw new Error(window.projectConflictMessage(data));
+            }
+            throw new Error((data && data.error) || ("HTTP " + response.status));
+          });
+        }
         state.pendingStatus = "";
         state.open = [];
         var host = document.querySelector(".project-complete-preview");
@@ -370,5 +573,8 @@
     render: render,
     requestStatus: requestStatus,
     nextMilestone: nextMilestone,
+    blockers: blockers,
+    linkAudit: linkAudit,
+    inspectTask: inspectTask,
   };
 })(window);

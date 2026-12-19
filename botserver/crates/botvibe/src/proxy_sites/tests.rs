@@ -1,8 +1,8 @@
 //! `proxy_sites::tests` — split per #1443.
 
-use super::caddy::{check_payload_limits, RESERVED_SLUGS};
+use super::caddy::{MAX_TOTAL_BYTES, RESERVED_SLUGS};
 use super::caddy_config::{drop_foreign_domain_blocks, drop_site_block};
-use super::sites::{MAX_FILES, MAX_SINGLE_FILE_BYTES};
+use super::sites::{check_payload_limits, MAX_FILES, MAX_SINGLE_FILE_BYTES};
 use super::*;
 use crate::vm_lifecycle::VmLifecycle;
 
@@ -146,9 +146,10 @@ fn check_payload_limits_enforce_caps() {
         "content": "x".repeat(MAX_SINGLE_FILE_BYTES + 1)
     }]);
     assert!(check_payload_limits(big.as_array().unwrap()).is_err());
-    // total cap: many files just under the per-file cap
+    // total cap: enough files just under the per-file cap to cross the total.
     let file = "x".repeat(MAX_SINGLE_FILE_BYTES - 1);
-    let many: Vec<serde_json::Value> = (0..6)
+    let needed = (MAX_TOTAL_BYTES / (MAX_SINGLE_FILE_BYTES - 1)) + 2;
+    let many: Vec<serde_json::Value> = (0..needed)
         .map(|i| serde_json::json!({ "path": format!("f{i}.bin"), "content": file }))
         .collect();
     assert!(check_payload_limits(&many).is_err());

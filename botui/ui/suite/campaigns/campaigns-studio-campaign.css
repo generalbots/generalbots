@@ -1,11 +1,13 @@
 .campaigns-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
     gap: 16px;
     padding: 24px;
+    min-width: 0;
 }
 
 .campaign-card {
+    min-width: 0;
     background: var(--surface, var(--id-surface-solid));
     border: 1px solid var(--border, var(--id-line));
     border-radius: var(--id-radius-sm);
@@ -22,14 +24,57 @@
     display: flex;
     justify-content: space-between;
     align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 8px;
     margin-bottom: 12px;
+    min-width: 0;
 }
 
 .campaign-card-title {
+    flex: 1 1 12ch;
+    min-width: 0;
     font-size: var(--id-text-md);
     font-weight: 600;
     color: var(--text, var(--id-ink));
     margin: 0;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+.campaign-card-badge {
+    display: inline-flex;
+    flex: 0 1 auto;
+    max-width: 100%;
+    padding: 4px 8px;
+    border-radius: var(--id-radius-sm);
+    background: var(--id-fill);
+    color: var(--id-muted);
+    font-size: var(--text-2xs);
+    font-weight: 600;
+    text-transform: uppercase;
+    overflow-wrap: anywhere;
+}
+
+.campaign-card-meta {
+    margin-bottom: 12px;
+    color: var(--text-secondary, var(--id-muted));
+    font-size: var(--id-text-sm);
+    overflow-wrap: anywhere;
+}
+
+.campaign-card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border, var(--id-line));
+}
+
+.campaign-card-actions .btn-secondary {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
 }
 
 .campaign-status {

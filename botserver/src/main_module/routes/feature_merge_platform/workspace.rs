@@ -23,6 +23,10 @@ pub(super) async fn merge_workspace(app_state: &Arc<AppState>, sub_router: &mut 
             .clone()
             .merge(project_router.with_state(project_service.clone()));
         *sub_router = sub_router.clone().merge(
+            crate::project::planning::configure_planning_routes()
+                .with_state(project_service.clone()),
+        );
+        *sub_router = sub_router.clone().merge(
             crate::project::project_ui::configure_project_ui_routes().with_state(project_service),
         );
     }

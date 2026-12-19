@@ -82,6 +82,30 @@
         return typeof id === "string" && id.indexOf("gb://") === 0 ? id : "";
     }
 
+    /* Resolves the parent objective of a single-ID key-result link through the
+       authorized key-result read, so Goals receives both okr_id and kr_id.
+       Older callers that only have kr_id still work server-side; this just
+       carries the full pair whenever the lookup succeeds. */
+    function openKeyResult(reference, navigate) {
+        var fallback = function () {
+            navigate({ kr_id: reference.id });
+        };
+        var fetchFn = window.fetch || (typeof fetch === "function" ? fetch : null);
+        if (!fetchFn) { fallback(); return; }
+        fetchFn("/api/goals/key-results/" + encodeURIComponent(reference.id), {
+            headers: authHeaders(),
+            credentials: "same-origin"
+        }).then(function (response) {
+            return response && response.ok ? response.json() : null;
+        }).then(function (payload) {
+            var entity = payload && (payload.entity || payload.key_result || payload);
+            var objectiveId = entity && entity.objective_id ? String(entity.objective_id) : "";
+            navigate(objectiveId
+                ? { okr_id: objectiveId, kr_id: reference.id }
+                : { kr_id: reference.id });
+        }).catch(function () { fallback(); });
+    }
+
     /* Opens one entity inside the desktop shell — never a raw HTML file. */
     function open(link) {
         var reference = parse(link);
@@ -93,12 +117,18 @@
         params[reference.param] = reference.id;
         var navigate = window.openDeepLink ||
             (window.WindowManager && window.WindowManager.openDeepLink);
-        if (typeof navigate === "function") {
-            navigate(reference.app, params);
+        if (typeof navigate !== "function") {
+            toast(t("links-open-failed", "Could not open that link."), "warning");
+            return false;
+        }
+        if (reference.kind === "key_result") {
+            openKeyResult(reference, function (resolved) {
+                navigate(reference.app, resolved);
+            });
             return true;
         }
-        toast(t("links-open-failed", "Could not open that link."), "warning");
-        return false;
+        navigate(reference.app, params);
+        return true;
     }
 
     function toast(message, kind) {

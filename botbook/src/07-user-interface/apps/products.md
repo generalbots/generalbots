@@ -153,10 +153,9 @@ without writing anything and returns focus to the button that opened it.
 | `/api/products/services` | GET | List services |
 | `/api/products/services` | POST | Create new service |
 | `/api/products/services/:id` | GET | Get service details |
-| `/api/products/pricelists` | GET | List price lists |
-| `/api/products/pricelists` | POST | Create new price list |
-| `/api/products/pricelists/:id` | GET | Get price list details |
-| `/api/products/pricelists/:id/items` | GET | Get items in price list |
+| `/api/products/price-lists` | GET | List price lists |
+| `/api/products/price-lists` | POST | Create new price list |
+| `/api/products/pricelists` | GET | Price-list HTML table (currency filter) |
 | `/api/products/search` | GET | Search products and services |
 | `/api/products/stats/*` | GET | Get catalog statistics |
 

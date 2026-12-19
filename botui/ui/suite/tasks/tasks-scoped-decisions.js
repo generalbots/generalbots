@@ -194,11 +194,28 @@ function toggleAgentLogPause() {
 function editTask(taskId) {
   if (!taskId) return;
 
+  // #4313 — each open is a distinct editor instance; a late GET from a
+  // previously opened task must never overwrite the newer draft.
+  const openInstance = (TasksState.editingTaskInstance || 0) + 1;
+  TasksState.editingTaskInstance = openInstance;
+  TasksState.editingTaskId = taskId;
+  TasksState.editingTaskRevision = "";
+  TasksState.savingTaskEdit = false;
+  TasksState.editingSaveToken = null;
+  if (typeof setTaskEditBusy === "function") setTaskEditBusy(false);
+  if (typeof clearEditFeedback === "function") clearEditFeedback();
+
   fetch(`/api/tasks/${taskId}`, {
+    credentials: "same-origin",
     headers: authHeaders({ "Content-Type": "application/json" }),
   })
-    .then((response) => response.json())
+    .then((response) => {
+      if (!response.ok) throw new Error("Failed to load task (" + response.status + ")");
+      return response.json();
+    })
     .then((data) => {
+      if (TasksState.editingTaskInstance !== openInstance ||
+        String(TasksState.editingTaskId || "") !== String(taskId)) return;
       const task = data.task || data;
       if (!task) {
         showToast("Task not found", "error");
@@ -213,27 +230,27 @@ function editTask(taskId) {
       document.getElementById("task-edit-priority").value = priorityToIndex(
         task.priority,
       );
-      const dueField = document.getElementById("task-edit-due");
-      const allDayField = document.getElementById("task-edit-all-day");
-      const dueKind =
-        typeof window.GBDateTime !== "undefined" && window.GBDateTime.kindOf
-          ? window.GBDateTime.kindOf(task.due_date)
-          : task.due_date
-            ? "instant"
-            : "";
-      if (allDayField) allDayField.checked = dueKind === "date";
-      if (allDayField && !allDayField.dataset.gbBound) {
-        allDayField.dataset.gbBound = "1";
-        allDayField.addEventListener("change", syncDueInputKind);
-      }
-      if (dueField) {
-        dueField.type = dueKind === "date" ? "date" : "datetime-local";
-        dueField.value =
-          dueKind === "date"
-            ? toDateInput(task.due_date)
+      if (window.GBTasksDeadline) {
+        window.GBTasksDeadline.applyToForm(task, "task-edit-due", "task-edit-all-day");
+      } else {
+        const dueField = document.getElementById("task-edit-due");
+        const allDayField = document.getElementById("task-edit-all-day");
+        const dueKind =
+          typeof window.GBDateTime !== "undefined" && window.GBDateTime.kindOf
+            ? window.GBDateTime.kindOf(task.due_date)
             : task.due_date
-              ? toDatetimeLocal(task.due_date)
+              ? "instant"
               : "";
+        if (allDayField) allDayField.checked = dueKind === "date";
+        if (dueField) {
+          dueField.type = dueKind === "date" ? "date" : "datetime-local";
+          dueField.value =
+            dueKind === "date"
+              ? toDateInput(task.due_date)
+              : task.due_date
+                ? toDatetimeLocal(task.due_date)
+                : "";
+        }
       }
       // #3211 — person picker, not a raw UUID field.
       setAssigneePicker("task-edit-assignee", task.assignee_id || "");
@@ -257,6 +274,8 @@ function editTask(taskId) {
       document.getElementById("task-edit-modal").style.display = "flex";
     })
     .catch((error) => {
+      if (TasksState.editingTaskInstance !== openInstance ||
+        String(TasksState.editingTaskId || "") !== String(taskId)) return;
       showToast("Failed to load task", "error");
       console.error("[TASK] editTask error:", error);
     });
@@ -267,7 +286,18 @@ function closeTaskEditor() {
   if (modal) modal.style.display = "none";
   const conflict = document.getElementById("task-edit-conflict");
   if (conflict) conflict.remove();
+  // Invalidate any in-flight preflight/save from this editor instance so a
+  // late response cannot close or mutate the next draft (#4313).
+  TasksState.editingTaskInstance = (TasksState.editingTaskInstance || 0) + 1;
   TasksState.editingTaskId = null;
+  TasksState.editingTaskRevision = "";
+  TasksState.savingTaskEdit = false;
+  TasksState.editingSaveToken = null;
+  const saveButton = document.getElementById("task-edit-save-btn");
+  if (saveButton) {
+    saveButton.disabled = false;
+    saveButton.setAttribute("aria-busy", "false");
+  }
 }
 
 function completeTaskFromEditor() {
@@ -394,54 +424,5 @@ function priorityToIndex(priority) {
     urgent: "3",
   };
   return map[String(priority || "").toLowerCase()] || "1";
-}
-
-function toDatetimeLocal(iso) {
-  if (!iso) return "";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "";
-  const pad = (n) => String(n).padStart(2, "0");
-  return (
-    `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` +
-    `T${pad(d.getHours())}:${pad(d.getMinutes())}`
-  );
-}
-
-// A date-only deadline ("2026-12-31") names a day, not an instant. Building it
-// from local components keeps the same day in every time zone; `toISOString()`
-// would move it to the previous day west of UTC.
-function toDateInput(value) {
-  if (!value) return "";
-  if (typeof window.GBDateTime !== "undefined" && window.GBDateTime.dateOnly) {
-    return window.GBDateTime.dateOnly(value);
-  }
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return "";
-  const pad = (n) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
-
-function syncDueInputKind() {
-  const field = document.getElementById("task-edit-due");
-  const allDay = document.getElementById("task-edit-all-day");
-  if (!field || !allDay) return;
-  if (allDay.checked) {
-    const day = field.value ? toDateInput(field.value) : toDateInput(new Date());
-    field.type = "date";
-    field.value = day;
-    return;
-  }
-  const previous = field.value;
-  field.type = "datetime-local";
-  if (previous && previous.length === 10) field.value = previous + "T09:00";
-}
-
-function serializeDueInput(value, kind) {
-  if (typeof window.GBDateTime !== "undefined" && window.GBDateTime.fromInputValue) {
-    return window.GBDateTime.fromInputValue(value, kind);
-  }
-  if (kind === "date") return toDateInput(value);
-  const d = new Date(value);
-  return Number.isNaN(d.getTime()) ? null : d.toISOString();
 }
 

@@ -103,7 +103,12 @@ pub async fn handle_notes_form(Json(payload): Json<serde_json::Value>) -> Html<S
         .unwrap_or("");
     let idx = payload
         .get("slide_index")
-        .and_then(|v| v.as_u64())
+        .and_then(|v| {
+            v.as_u64().or_else(|| {
+                v.as_str()
+                    .and_then(|text| text.trim().parse::<u64>().ok())
+            })
+        })
         .unwrap_or(0);
     let notes = payload.get("notes").and_then(|v| v.as_str()).unwrap_or("");
     let field = form_field(
@@ -236,27 +241,73 @@ pub async fn handle_animation_form(Json(payload): Json<serde_json::Value>) -> Ht
 }
 
 pub async fn handle_export_form(Json(payload): Json<serde_json::Value>) -> Html<String> {
-    let id = payload
-        .get("presentation_id")
-        .and_then(|v| v.as_str())
+    let id = crate::ui_fragments::deck_id(&payload);
+    let previous_format = match payload
+        .get("format")
+        .and_then(|value| value.as_str())
+        .unwrap_or("pptx")
+        .trim()
+        .to_ascii_lowercase()
+        .as_str()
+    {
+        "markdown" => "md".to_string(),
+        other => other.to_string(),
+    };
+    let previous_filename = payload
+        .get("filename")
+        .and_then(|value| value.as_str())
         .unwrap_or("");
+    let formats = [
+        ("pptx", "PPTX (PowerPoint)"),
+        ("pdf", "PDF (one slide per page)"),
+        ("odp", "ODP (OpenDocument)"),
+        ("html", "HTML"),
+        ("svg", "SVG (first slide)"),
+        ("png", "PNG (current slide)"),
+        ("md", "Markdown"),
+        ("json", "JSON (deck model)"),
+    ];
+    let options = formats
+        .iter()
+        .map(|(value, label)| {
+            format!(
+                r##"<option value="{value}"{selected}>{label}</option>"##,
+                value = html_escape(*value),
+                selected = if *value == previous_format {
+                    " selected"
+                } else {
+                    ""
+                },
+                label = html_escape(*label),
+            )
+        })
+        .collect::<String>();
     Html(format!(
-        r##"<form class="sl-form" data-presentation-id="{id}" onsubmit="return GBSlidesExport(event)" style="padding:16px;display:flex;flex-direction:column;gap:12px;">
-<label style="color:#f8fafc;font-size:13px;">Formato
-<select name="format" style="width:100%;padding:8px;background:#0f172a;border:1px solid #334155;border-radius:4px;color:#f8fafc;margin-top:4px;">
-<option value="pptx">PPTX (PowerPoint)</option>
-<option value="pdf">PDF (um slide por página)</option>
-<option value="odp">ODP (OpenDocument)</option>
-<option value="html">HTML</option>
-<option value="svg">SVG (primeiro slide)</option>
-<option value="png">PNG (slide atual)</option>
-<option value="md">Markdown</option>
-<option value="json">JSON (modelo do deck)</option>
-</select>
+        r##"<div class="sl-export-dialog" data-slides-export-dialog="1" style="display:flex;flex-direction:column;gap:10px;">
+<div class="sl-export-heading" style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+<h3 id="slides-export-title" data-i18n="slides-export-title" style="margin:0;font-size:16px;font-weight:600;">Export presentation</h3>
+<button type="button" data-slides-export-close="1" data-i18n="action-close" aria-label="Close" title="Close" style="min-height:44px;min-width:44px;border:1px solid var(--id-line);border-radius:var(--id-radius-sm);background:transparent;color:inherit;cursor:pointer;">Close</button>
+</div>
+<form class="sl-form sl-export-form" data-slides-export-form="1" data-presentation-id="{id}" aria-labelledby="slides-export-title" onsubmit="return GBSlidesExport(event)" style="display:flex;flex-direction:column;gap:12px;">
+<label style="display:flex;flex-direction:column;gap:4px;font-size:13px;">
+<span data-i18n="slides-export-filename">File name</span>
+<input type="text" name="filename" value="{filename}" data-i18n-placeholder="slides-export-filename-placeholder" placeholder="Presentation name" autocomplete="off" style="width:100%;padding:8px;border:1px solid var(--id-line);border-radius:var(--id-radius-sm);background:var(--id-surface-solid);color:inherit;" />
 </label>
-<button type="submit" style="background:#3b82f6;color:white;border:none;padding:10px;border-radius:4px;cursor:pointer;font-weight:600;">Baixar</button>
-</form>"##,
-        id = html_escape(id)
+<label style="display:flex;flex-direction:column;gap:4px;font-size:13px;">
+<span data-i18n="slides-export-format">Format</span>
+<select name="format" style="width:100%;padding:8px;border:1px solid var(--id-line);border-radius:var(--id-radius-sm);background:var(--id-surface-solid);color:inherit;">{options}</select>
+</label>
+<div data-slides-export-progress="1" role="status" aria-live="polite" aria-atomic="true" data-state="idle" style="min-height:20px;font-size:12px;"></div>
+<progress data-slides-export-bar="1" max="100" value="0" aria-hidden="true" style="width:100%;height:6px;"></progress>
+<div style="display:flex;gap:8px;justify-content:flex-end;">
+<button type="button" data-slides-export-close="1" data-i18n="action-close" style="min-height:44px;padding:8px 12px;border:1px solid var(--id-line);border-radius:var(--id-radius-sm);background:transparent;color:inherit;cursor:pointer;">Close</button>
+<button type="submit" data-slides-export-submit="1" data-i18n="slides-export-download" style="min-height:44px;padding:8px 14px;border:none;border-radius:var(--id-radius-sm);background:var(--id-accent);color:var(--id-on-accent);cursor:pointer;font-weight:600;">Download</button>
+</div>
+</form>
+</div>"##,
+        id = html_escape(&id),
+        filename = html_escape(previous_filename),
+        options = options,
     ))
 }
 

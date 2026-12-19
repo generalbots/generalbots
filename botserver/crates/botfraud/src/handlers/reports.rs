@@ -6,7 +6,7 @@
 //! payload rather than inventing rows. The branch comes only from verified JWT
 //! claims (`super::state::resolve_branch`), never from client query parameters.
 
-use axum::{http::HeaderMap, Json};
+use axum::{http::{HeaderMap, StatusCode}, Json};
 use serde_json::{json, Value};
 
 use super::state::resolve_branch;
@@ -17,18 +17,36 @@ pub const FRAUD_REPORTS_PATH: &'static str = "/api/fraud/reports";
 
 /// `GET /api/fraud/reports` — the caller's report catalogue.
 ///
-/// Reports are not persisted yet. The empty `items` list is the honest answer
-/// and keeps the Reports tab from producing a console 404 on app open.
+/// Report storage/generation is not available in this build. The response
+/// marks the catalogue unavailable instead of pretending a measured empty
+/// report history exists; `items` stays empty so callers do not render rows.
 pub async fn list_reports(headers: HeaderMap) -> Json<Value> {
     let branch = resolve_branch(&headers);
-    Json(json!({ "items": [], "branch_id": branch }))
+    Json(json!({
+        "items": [],
+        "available": false,
+        "reason": "report_storage_unavailable",
+        "branch_id": branch,
+    }))
 }
 
 /// `POST /api/fraud/reports` — the app's "Generate Report" button.
 ///
-/// Generation is not persisted yet. Acknowledge with 200 so the same button
-/// does not become a new 404 surface; keep the answer tenant-scoped as well.
-pub async fn generate_report(headers: HeaderMap) -> Json<Value> {
+/// There is no supported report generator or persisted artifact, so this
+/// returns a typed unavailable result without acknowledging a fabricated
+/// report (#4418).
+pub async fn generate_report(
+    headers: HeaderMap,
+) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
     let branch = resolve_branch(&headers);
-    Json(json!({ "success": true, "items": [], "branch_id": branch }))
+    Err((
+        StatusCode::NOT_IMPLEMENTED,
+        Json(json!({
+            "success": false,
+            "available": false,
+            "error": "report_generation_unavailable",
+            "items": [],
+            "branch_id": branch,
+        })),
+    ))
 }

@@ -128,8 +128,11 @@ pub async fn apply_autotask_outcome(
                 let id = diesel::sql_query(
                     "INSERT INTO okr_checkins \
                         (org_id, branch_id, bot_id, key_result_id, user_id, previous_value, \
-                         new_value, note, source) \
-                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id",
+                         new_value, note, source, commitment_revision) \
+                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, \
+                             COALESCE((SELECT MAX(revision) FROM okr_commitment_revisions \
+                                       WHERE key_result_id = $4 AND status = 'approved'), 0)) \
+                     RETURNING id",
                 )
                 .bind::<SqlUuid, _>(org_id)
                 .bind::<SqlUuid, _>(branch_id)

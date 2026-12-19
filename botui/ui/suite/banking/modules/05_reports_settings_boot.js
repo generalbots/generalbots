@@ -1,8 +1,44 @@
 
 (function (app) {
 'use strict';
+// #4414 — no report generator/artifact store is wired. Keep the report actions
+// visibly unavailable without sending a request or showing a generated toast.
+const REPORT_GENERATION_AVAILABLE = false;
 Object.assign(app, {
+    reportUnavailableReason() {
+        return window.gbT ? window.gbT('banking-report-generation-unavailable', 'Report generation is unavailable in this build') : 'Report generation is unavailable in this build';
+    },
+
+    syncReportActions() {
+        const unavailable = !REPORT_GENERATION_AVAILABLE;
+        const reason = this.reportUnavailableReason();
+        document.querySelectorAll('#reports-view .reports-toolbar button').forEach(btn => {
+            btn.disabled = unavailable;
+            btn.setAttribute('aria-disabled', unavailable ? 'true' : 'false');
+            if (unavailable) btn.title = reason;
+            else btn.removeAttribute('title');
+        });
+        let note = document.getElementById('banking-reports-unavailable');
+        if (!unavailable) {
+            if (note) note.remove();
+            return;
+        }
+        if (!note) {
+            const grid = document.getElementById('reports-grid');
+            if (!grid || !grid.parentNode) return;
+            note = document.createElement('p');
+            note.id = 'banking-reports-unavailable';
+            note.className = 'loading-row';
+            note.setAttribute('role', 'status');
+            note.setAttribute('aria-live', 'polite');
+            grid.parentNode.insertBefore(note, grid);
+        }
+        note.textContent = reason;
+        note.hidden = false;
+    },
+
     async loadReports() {
+        this.syncReportActions();
         try {
             const data = await this.api('/api/banking/reports');
             const reports = Array.isArray(data) ? data : (data.items || []);
@@ -32,6 +68,11 @@ Object.assign(app, {
     },
 
     async generateReport(kind) {
+        if (!REPORT_GENERATION_AVAILABLE) {
+            this.syncReportActions();
+            this.toast(this.reportUnavailableReason());
+            return;
+        }
         try {
             await this.api('/api/banking/reports/generate', { method: 'POST', body: JSON.stringify({ kind }) });
             this.toast('Report generated: ' + kind);
@@ -114,6 +155,9 @@ Object.assign(app, {
             t.style.cssText = 'position:fixed;bottom:24px;right:24px;background:var(--id-surface-solid);color:var(--id-text);border:1px solid var(--id-line);padding:10px 16px;border-radius: var(--id-radius-sm);z-index:var(--z-system);font-size: var(--id-text-xs);box-shadow:0 4px 12px var(--id-overlay)';
             document.body.appendChild(t);
         }
+        t.setAttribute('role', 'status');
+        t.setAttribute('aria-live', 'polite');
+        t.setAttribute('aria-atomic', 'true');
         t.textContent = msg;
         t.style.display = 'block';
         clearTimeout(this._toastTimer);
@@ -132,7 +176,7 @@ Object.assign(app, {
 });
 
 (function() {
-    const cb = () => app.init();
+    const cb = () => { app.syncReportActions(); app.init(); };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', cb);
     else cb();
 })();

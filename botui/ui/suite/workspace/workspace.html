@@ -5,7 +5,7 @@
 
 <div class="gb-app workspace-app" data-gb-app="workspace" hx-ext="json-enc">
     <!-- Sidebar -->
-    <aside class="workspace-sidebar">
+    <aside class="workspace-sidebar" id="workspace-sidebar">
         <div class="sidebar-header">
             <h2 data-i18n="workspace-title">Workspace</h2>
             <button
@@ -18,6 +18,17 @@
                 hx-swap="beforeend"
             >
                 <span>+</span>
+            </button>
+            <button
+                class="btn-icon workspace-sidebar-close"
+                id="workspace-sidebar-close"
+                type="button"
+                aria-label="Close"
+                title="Close"
+                data-i18n-aria-label="action-close"
+                data-i18n-title="action-close"
+            >
+                <span aria-hidden="true">&#215;</span>
             </button>
         </div>
 
@@ -40,7 +51,7 @@
                 <div
                     id="recent-pages"
                     hx-get="/api/ui/workspaces/current/pages?filter=recent"
-                    hx-trigger="load"
+                    hx-trigger="load, pageDeleted from:body"
                     hx-swap="innerHTML"
                     data-gb-states="list"
                     data-gb-empty-icon="clock"
@@ -58,7 +69,7 @@
                 <div
                     id="favorite-pages"
                     hx-get="/api/ui/workspaces/current/pages?filter=favorites"
-                    hx-trigger="load"
+                    hx-trigger="load, pageDeleted from:body"
                     hx-swap="innerHTML"
                     data-gb-states="list"
                     data-gb-empty-icon="star"
@@ -121,8 +132,31 @@
         </div>
     </aside>
 
+    <button
+        type="button"
+        class="workspace-sidebar-backdrop"
+        id="workspace-sidebar-backdrop"
+        aria-label="Close"
+        data-i18n-aria-label="action-close"
+        hidden
+    ></button>
+
     <!-- Main Content -->
     <main class="workspace-main">
+        <div class="workspace-mobile-bar">
+            <button
+                class="workspace-sidebar-toggle"
+                id="workspace-sidebar-toggle"
+                type="button"
+                aria-controls="workspace-sidebar"
+                aria-expanded="false"
+                aria-label="Toggle sidebar"
+                data-i18n-aria-label="sidebar-toggle"
+                title="Toggle sidebar"
+                data-i18n-title="sidebar-toggle"
+            ><span aria-hidden="true">&#9776;</span></button>
+            <span class="workspace-mobile-title" data-i18n="workspace-title">Workspace</span>
+        </div>
         <div id="page-content" class="page-content">
             <!-- Page Header -->
             <header class="page-header">
@@ -241,11 +275,13 @@
 
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/workspace/workspace-inline.css">
+<link rel="stylesheet" href="/suite/workspace/workspace-mobile.css">
 <link rel="stylesheet" href="/suite/workspace/workspace-move.css">
 
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
 <script src="/suite/js/vendor/htmx-json-enc.js"></script>
 <script src="/suite/workspace/workspace-inline.js"></script>
+<script src="/suite/workspace/workspace-mobile.js"></script>
 <script src="/suite/workspace/workspace-members.js"></script>
 <script src="/suite/workspace/workspace-move.js"></script>

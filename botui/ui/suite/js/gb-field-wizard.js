@@ -9,8 +9,21 @@
   var ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M18.4 5.6l-2.8 2.8M8.4 15.6l-2.8 2.8"/><circle cx="12" cy="12" r="2.5"/></svg>';
   var state = {
     field: null, anchor: null, menu: null, scope: null,
-    preview: null, initialized: false, sequence: 0,
+    preview: null, initialized: false, booted: false, sequence: 0,
   };
+  var anchors = typeof WeakMap === "function" ? new WeakMap() : null;
+
+  function rememberAnchor(field, anchor) {
+    if (!field || !anchor) return;
+    if (anchors) anchors.set(field, anchor);
+    else field.__gbFieldWizardAnchor = anchor;
+  }
+
+  function anchorFor(field) {
+    if (!field) return null;
+    if (anchors) return anchors.get(field) || null;
+    return field.__gbFieldWizardAnchor || null;
+  }
 
   function t(key, fallback, params) {
     var text = "";
@@ -51,7 +64,10 @@
     var start = field && typeof field.selectionStart === "number" ? field.selectionStart : 0;
     var end = field && typeof field.selectionEnd === "number" ? field.selectionEnd : start;
     var value = fieldValue(field);
-    var info = tools && typeof tools.scope === "function" ? tools.scope(value, start, end) : null;
+    var info = null;
+    if (tools && typeof tools.scope === "function") {
+      try { info = tools.scope(value, start, end); } catch (error) { info = null; }
+    }
     if (!info || !info.counts) {
       var kind = end > start ? "selection" : "field";
       info = {
@@ -90,32 +106,17 @@
     setAttr(anchor, "aria-label", t("field-wizard-a11y-open", "Open field actions"));
     setAttr(anchor, "tabindex", "0");
     anchor.innerHTML = ICON;
+    rememberAnchor(field, anchor);
     anchor.addEventListener("click", function (event) {
       if (event && event.preventDefault) event.preventDefault();
       if (event && event.stopPropagation) event.stopPropagation();
-      state.anchor = anchor;
-      if (state.menu && state.field === field) {
-        close(true);
-        return;
-      }
-      try {
-        open(field);
-      } catch (error) {
-        /* Never leave a click looking dead: mount the shell menu even if an
-           optional adapter (footer/scope/ranking) fails. */
-        var fallback = make("div", MENU);
-        setAttr(fallback, "role", "menu");
-        setAttr(fallback, "aria-label", t("field-wizard-menu-label", "Field actions"));
-        fallback.appendChild(make("div", "gb-field-wizard-empty", t("field-wizard-status-semantics", "Not available for this field")));
-        (document.body || document.documentElement).appendChild(fallback);
-        state.menu = fallback;
-        setAttr(anchor, "aria-expanded", "true");
-      }
+      activate(field, anchor);
     });
     anchor.addEventListener("keydown", function (event) {
       if (event && (event.key === "Enter" || event.key === " ")) {
         if (event.preventDefault) event.preventDefault();
-        open(field);
+        if (event.stopPropagation) event.stopPropagation();
+        activate(field, anchor);
       }
     });
     if (field.parentNode) {
@@ -123,6 +124,55 @@
       field.parentNode.appendChild(anchor);
     }
     return anchor;
+  }
+
+  function positionMenu(menu, field) {
+    if (!field || typeof field.getBoundingClientRect !== "function") return;
+    try {
+      var rect = field.getBoundingClientRect();
+      menu.style.position = "fixed";
+      var width = menu.offsetWidth || 320;
+      var available = (window.innerWidth || document.documentElement.clientWidth || 1024);
+      var left = Math.min(Math.max(4, rect.left), Math.max(4, available - width - 4));
+      menu.style.left = left + "px";
+      menu.style.top = (rect.bottom + 2) + "px";
+    } catch (error) { /* harness fields have no layout */ }
+  }
+
+  function mountFallback(field, anchor) {
+    if (state.menu) close(false);
+    state.field = field;
+    state.anchor = anchor || anchorFor(field) || state.anchor;
+    var fallback = make("div", MENU);
+    setAttr(fallback, "id", "gb-field-wizard-menu-" + (state.sequence += 1));
+    setAttr(fallback, "role", "menu");
+    setAttr(fallback, "aria-label", t("field-wizard-menu-label", "Field actions"));
+    fallback.appendChild(make("div", "gb-field-wizard-empty", t("field-wizard-status-semantics", "Not available for this field")));
+    (document.body || document.documentElement).appendChild(fallback);
+    state.menu = fallback;
+    positionMenu(fallback, field);
+    if (state.anchor) {
+      setAttr(state.anchor, "aria-expanded", "true");
+      if (state.anchor.focus) state.anchor.focus();
+    }
+    return fallback;
+  }
+
+  function activate(field, anchor) {
+    if (state.menu && state.field === field) {
+      close(true);
+      return;
+    }
+    if (state.menu) close(false);
+    var target = anchor || anchorFor(field) || state.anchor;
+    state.anchor = target;
+    try {
+      if (!open(field, target)) mountFallback(field, target);
+    } catch (error) {
+      /* Never leave a click or keyboard activation looking dead: mount the
+         shell menu even if an optional adapter (footer/scope/ranking) fails. */
+      mountFallback(field, target);
+    }
   }
 
   function mount(root) {
@@ -228,10 +278,12 @@
     menu.appendChild(row);
   }
 
-  function open(field) {
+  function open(field, anchor) {
     if (!eligible(field)) return null;
     close(false);
     state.field = field;
+    var target = anchor || anchorFor(field);
+    if (target) state.anchor = target;
     state.scope = fieldScope(field);
     var menu = make("div", MENU);
     setAttr(menu, "role", "menu");
@@ -299,17 +351,7 @@
     if (state.menu && menu.parentNode === null) {
       (document.body || document.documentElement).appendChild(menu);
     }
-    if (field && typeof field.getBoundingClientRect === "function") {
-      try {
-        var rect = field.getBoundingClientRect();
-        menu.style.position = "fixed";
-        var width = menu.offsetWidth || 320;
-        var available = (window.innerWidth || document.documentElement.clientWidth || 1024);
-        var left = Math.min(Math.max(4, rect.left), Math.max(4, available - width - 4));
-        menu.style.left = left + "px";
-        menu.style.top = (rect.bottom + 2) + "px";
-      } catch (error) { /* harness fields have no layout */ }
-    }
+    positionMenu(menu, field);
     if (state.anchor) setAttr(state.anchor, "aria-expanded", "true");
     if (filter && filter.focus) filter.focus();
     return menu;
@@ -425,11 +467,29 @@
     });
   }
 
+  function boot() {
+    if (state.booted) return;
+    state.booted = true;
+    mount(document);
+    if (window.GBFieldWizardAdapters) window.GBFieldWizardAdapters.init();
+    if (window.MutationObserver && document.body) {
+      var scheduled = false;
+      new window.MutationObserver(function () {
+        if (scheduled) return;
+        scheduled = true;
+        window.setTimeout(function () { scheduled = false; mount(document); }, 50);
+      }).observe(document.body, { childList: true, subtree: true });
+    }
+  }
+
   function init() {
     if (state.initialized) return;
     state.initialized = true;
-    mount(document);
-    if (window.GBFieldWizardAdapters) window.GBFieldWizardAdapters.init();
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", boot, { once: true });
+    } else {
+      boot();
+    }
     document.addEventListener("keydown", function (event) {
       if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key === "Enter") {
         var field = event.target;
@@ -463,14 +523,6 @@
       if (state.anchor && (state.anchor === event.target || (state.anchor.contains && state.anchor.contains(event.target)))) return;
       close(false);
     });
-    if (window.MutationObserver && document.body) {
-      var scheduled = false;
-      new window.MutationObserver(function () {
-        if (scheduled) return;
-        scheduled = true;
-        window.setTimeout(function () { scheduled = false; mount(document); }, 50);
-      }).observe(document.body, { childList: true, subtree: true });
-    }
   }
 
   function setField(field) {

@@ -1,0 +1,9 @@
+# Optional notebook extra (jupyter).
+#
+# Installed only when requested explicitly (`./install.sh --with jupyter` or
+# `.\install.ps1 -With jupyter`); it is not part of the base runtime and is not
+# included in the offline CPU-tier wheelhouse. Keep this file as the single
+# reviewed source for both the Linux and Windows BotModels pythonbox bundles.
+jupyterlab>=4.2
+notebook>=7.2
+ipykernel>=6.29

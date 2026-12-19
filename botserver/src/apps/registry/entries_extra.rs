@@ -53,10 +53,8 @@ pub(super) fn entries() -> Vec<AppDefinition> {
             keywords: "fraud detection security",
             icon: "<path d=\"M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z\"/><line x1=\"9\" y1=\"12\" x2=\"15\" y2=\"12\"/>",
         }),
-        // #3432 — the Compliance dashboard was removed (empty cards, a scan
-        // action the cookie-only session could not authorize). The server
-        // routes in `botcompliance` that audit/other features still use stay
-        // registered; only this launcher app is gone.
+        // #3432 — only the audit/compliance server routes stay registered; the
+        // retired dashboard app is no longer a launcher entry.
         app(AppSpec {
             id: "tax",
             title: "Tax",
@@ -280,10 +278,9 @@ pub(super) fn entries() -> Vec<AppDefinition> {
             keywords: "calculator math scientific arithmetic convert",
             icon: "<rect x=\"5\" y=\"2\" width=\"14\" height=\"20\" rx=\"2\"/><line x1=\"8\" y1=\"6\" x2=\"16\" y2=\"6\"/><line x1=\"8.01\" y1=\"11\" x2=\"8\" y2=\"11\"/><line x1=\"12.01\" y1=\"11\" x2=\"12\" y2=\"11\"/><line x1=\"16.01\" y1=\"11\" x2=\"16\" y2=\"11\"/><line x1=\"8.01\" y1=\"15\" x2=\"8\" y2=\"15\"/><line x1=\"12.01\" y1=\"15\" x2=\"12\" y2=\"15\"/><line x1=\"16.01\" y1=\"15\" x2=\"16\" y2=\"15\"/><line x1=\"8.01\" y1=\"19\" x2=\"8\" y2=\"19\"/><line x1=\"12.01\" y1=\"19\" x2=\"12\" y2=\"19\"/><line x1=\"16.01\" y1=\"19\" x2=\"16\" y2=\"19\"/>",
         }),
-        // #3430 — Concierge was the only caller of the goal-plan UI and its
-        // per-goal flow; the planner itself stays (`/api/agent/plan`,
-        // `__ui_plan__`) because other surfaces use it. An old
-        // `app://concierge` link now shows the "app removed" window.
+        // #3430 — the retired goal-planning wrapper stays out of the product;
+        // the planner itself stays (`/api/agent/plan`, `__ui_plan__`) because
+        // other surfaces use it.
         app_always(AppSpec {
             id: "notes",
             title: "Sticky Notes",

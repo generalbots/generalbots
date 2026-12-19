@@ -629,6 +629,7 @@ migration-review-changes = Revisar alterações
 migration-mapping-unresolved-field = Este campo não tem decisão. Mapeie-o ou pule-o com um motivo.
 migration-preview-panel = Fixture de pré-visualização — sem gravações, nenhum job real
 migration-preview-write-blocked = Modo de pré-visualização: as gravações estão desativadas.
+migration-preview-unavailable = Dados de pré-visualização indisponíveis. Nenhuma solicitação foi enviada ao servidor.
 migration-chat-explain = Explicar este aviso de mapeamento
 migration-chat-context = Etapa: {step} · Validação: {category}
 migration-chat-unavailable = O chat não está disponível nesta janela.

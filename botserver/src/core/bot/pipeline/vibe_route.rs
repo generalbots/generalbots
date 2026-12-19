@@ -72,10 +72,136 @@ pub(super) async fn route_vibe_project(
             return Ok(true);
         }
         let project_name = routed_project_name;
+        let mut effective_intent = user_text.to_string();
+        #[cfg(feature = "consent")]
+        {
+            let detail = serde_json::json!({
+                "command": "vibe.run",
+                "project_id": pid,
+                "project_name": project_name,
+                "scope": "project",
+                "operation": "Start Vibe agent run",
+                "intent": user_text,
+                "params": {
+                    "method": "POST",
+                    "path": "/api/vibe/run",
+                    "project_id": pid,
+                    "project_name": project_name,
+                    "intent": user_text,
+                    "use_case": "software_development"
+                },
+                "resume": {
+                    "kind": "vibe_run",
+                    "method": "POST",
+                    "path": "/api/vibe/run"
+                }
+            });
+            let gate = crate::core::bot::consent_gate::check_with_context(
+                user_id,
+                "vibe",
+                "create",
+                detail,
+                Some(session_id.to_string()),
+                None,
+            )
+            .await;
+            if !gate.allowed {
+                let message = match gate.pending_request.as_ref() {
+                    Some(request) => crate::core::bot::consent_gate::marker_content(request),
+                    None => crate::core::bot::consent_gate::deny_message("vibe"),
+                };
+                let resp = botlib::models::BotResponse::new(
+                    bot_uuid.to_string(),
+                    session_id.to_string(),
+                    user_id.to_string(),
+                    &message,
+                    "web",
+                );
+                if let Err(e) = sink.send_bot_response(&resp).await {
+                    log::warn!("vibe route: consent response not delivered: {e}");
+                }
+                return Ok(true);
+            }
+            // A one-shot approval restores the originally reviewed intent and
+            // project, but only for the same conversation and selection.
+            if let Some(approved) = gate.approved_detail.as_ref() {
+                let current_thread = session_id.to_string();
+                let approved_thread = gate.approved_thread_id.as_deref().unwrap_or("");
+                if !approved_thread.is_empty() && approved_thread != current_thread.as_str() {
+                    let message =
+                        "This approval belongs to another conversation, so no run was started.";
+                    let resp = botlib::models::BotResponse::new(
+                        bot_uuid.to_string(),
+                        session_id.to_string(),
+                        user_id.to_string(),
+                        message,
+                        "web",
+                    );
+                    if let Err(e) = sink.send_bot_response(&resp).await {
+                        log::warn!("vibe route: changed-thread notice not delivered: {e}");
+                    }
+                    return Ok(true);
+                }
+                let approved_pid = approved
+                    .pointer("/params/project_id")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("");
+                if approved_pid != pid {
+                    let message = "The selected project changed after approval, so no run was started.";
+                    let resp = botlib::models::BotResponse::new(
+                        bot_uuid.to_string(),
+                        session_id.to_string(),
+                        user_id.to_string(),
+                        message,
+                        "web",
+                    );
+                    if let Err(e) = sink.send_bot_response(&resp).await {
+                        log::warn!("vibe route: changed-project notice not delivered: {e}");
+                    }
+                    return Ok(true);
+                }
+                let approved_intent = approved
+                    .pointer("/params/intent")
+                    .and_then(|v| v.as_str())
+                    .map(str::trim)
+                    .filter(|value| !value.is_empty());
+                let Some(approved_intent) = approved_intent else {
+                    let message =
+                        "The approved request has no intent, so no run was started.";
+                    let resp = botlib::models::BotResponse::new(
+                        bot_uuid.to_string(),
+                        session_id.to_string(),
+                        user_id.to_string(),
+                        message,
+                        "web",
+                    );
+                    if let Err(e) = sink.send_bot_response(&resp).await {
+                        log::warn!("vibe route: missing-intent notice not delivered: {e}");
+                    }
+                    return Ok(true);
+                };
+                if approved_intent != user_text.trim() {
+                    let message =
+                        "The request changed after approval, so no run was started.";
+                    let resp = botlib::models::BotResponse::new(
+                        bot_uuid.to_string(),
+                        session_id.to_string(),
+                        user_id.to_string(),
+                        message,
+                        "web",
+                    );
+                    if let Err(e) = sink.send_bot_response(&resp).await {
+                        log::warn!("vibe route: changed-intent notice not delivered: {e}");
+                    }
+                    return Ok(true);
+                }
+                effective_intent = approved_intent.to_string();
+            }
+        }
         let mut run_params = serde_json::Map::new();
         run_params.insert(
             "intent".to_string(),
-            serde_json::Value::String(user_text.to_string()),
+            serde_json::Value::String(effective_intent),
         );
         run_params.insert(
             "project_id".to_string(),
@@ -91,7 +217,7 @@ pub(super) async fn route_vibe_project(
             "use_case".to_string(),
             serde_json::Value::String("software_development".to_string()),
         );
-        let result = crate::core::bot::api_exec::exec_endpoint(
+        let result = crate::core::bot::api_exec::exec_endpoint_trusted(
             state,
             user_id,
             Some(bot_uuid),
@@ -126,14 +252,41 @@ pub(super) async fn route_vibe_project(
                     }
                     return Ok(true);
                 }
-                // Surface a concise confirmation; the run itself streams its
-                // progress through the vibe websocket/Run Dock, not the chat.
-                let run_id = value.get("run_id").and_then(|v| v.as_str()).unwrap_or("");
-                let note = if run_id.is_empty() {
-                    "Vibe agent started for project '{project_name}'.".to_string()
-                } else {
-                    format!("Vibe agent started for project '{project_name}' (run #{run_id}).")
-                };
+                // Surface a concise confirmation only for a successful
+                // response that carries a real run id. The run itself streams
+                // its progress through the vibe websocket/Run Dock, not chat.
+                let succeeded = value
+                    .get("success")
+                    .and_then(|v| v.as_bool())
+                    .unwrap_or(false);
+                let run_id = value
+                    .get("run_id")
+                    .and_then(|v| v.as_str())
+                    .map(str::trim)
+                    .unwrap_or("");
+                if !succeeded || run_id.is_empty() {
+                    let reason = value
+                        .get("error")
+                        .and_then(|v| v.as_str())
+                        .filter(|reason| !reason.trim().is_empty())
+                        .unwrap_or("the server did not return a run ID");
+                    let resp = botlib::models::BotResponse::new(
+                        bot_uuid.to_string(),
+                        session_id.to_string(),
+                        user_id.to_string(),
+                        format!(
+                            "Vibe run was not started for '{project_name}': {reason}. No run was started."
+                        ),
+                        "web",
+                    );
+                    if let Err(e) = sink.send_bot_response(&resp).await {
+                        log::warn!("vibe route: failure notice not delivered: {e}");
+                    }
+                    return Ok(true);
+                }
+                let note = format!(
+                    "Vibe agent started for project '{project_name}' (run #{run_id}).\nGB-VIBE-RUN:{run_id}"
+                );
                 let resp = botlib::models::BotResponse::new(
                     bot_uuid.to_string(),
                     session_id.to_string(),
@@ -183,7 +336,7 @@ pub(super) async fn route_vibe_project(
                         };
                         let final_state = loop {
                             tokio::time::sleep(std::time::Duration::from_secs(5)).await;
-                            let value = match crate::core::bot::api_exec::exec_endpoint(
+                            let value = match crate::core::bot::api_exec::exec_endpoint_trusted(
                                 &state,
                                 user_id,
                                 Some(bot_uuid),

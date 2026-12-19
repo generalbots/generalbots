@@ -10,13 +10,17 @@ use axum::{
     http::HeaderMap,
     response::{Html, IntoResponse},
 };
-use chrono::{DateTime, Duration, Utc};
+use chrono::{DateTime, Utc};
 use diesel::prelude::*;
 use serde::Deserialize;
 use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::state::TasksState;
+use crate::task_api::deadline_rules::{
+    due_bucket, DueBucket, DUE_SOON_DUE_SQL, OVERDUE_DUE_SQL, RISK_EXCLUDED_STATUS_SQL,
+};
+use crate::task_api::filter_scope::{canonical_priority, canonical_stage, page_bounds};
 use crate::task_api::viewer::{parse_assignee_filter, AssigneeFilter};
 
 #[derive(Deserialize)]
@@ -28,12 +32,19 @@ pub struct UiListQuery {
     pub assigned_to: Option<String>,
     /// Explicit assignee id; wins over `assigned_to`.
     pub assignee_id: Option<String>,
+    /// Bounded pagination for large risk lists (#4306).
+    pub offset: Option<i64>,
+    pub limit: Option<i64>,
 }
 
-#[derive(Deserialize)]
-pub struct UiStatsQuery {
-    pub branch_id: Option<String>,
+#[derive(diesel::QueryableByName)]
+struct CountRow {
+    #[diesel(sql_type = diesel::sql_types::BigInt)]
+    n: i64,
 }
+
+/// Facet scope for the HTMX stat badges, shared with the list query.
+pub type UiStatsQuery = crate::task_api::stats::StatsQuery;
 
 #[derive(diesel::QueryableByName)]
 struct TaskRow {
@@ -131,27 +142,88 @@ fn status_class(status: &str) -> &'static str {
     }
 }
 
+#[derive(Clone, Default)]
+struct ListNavigation {
+    filter: String,
+    stage: Option<String>,
+    priority: Option<String>,
+    assigned_to: Option<String>,
+    assignee_id: Option<String>,
+    limit: i64,
+}
+
+impl ListNavigation {
+    fn url(&self, offset: i64) -> String {
+        let mut parts = vec![format!("filter={}", self.filter)];
+        if let Some(stage) = self.stage.as_deref().filter(|value| !value.is_empty()) {
+            parts.push(format!("stage={stage}"));
+        }
+        if let Some(priority) = self
+            .priority
+            .as_deref()
+            .filter(|value| !value.is_empty())
+        {
+            parts.push(format!("priority={priority}"));
+        }
+        if let Some(assigned_to) = self
+            .assigned_to
+            .as_deref()
+            .filter(|value| !value.is_empty())
+        {
+            parts.push(format!("assigned_to={assigned_to}"));
+        }
+        if let Some(assignee_id) = self
+            .assignee_id
+            .as_deref()
+            .filter(|value| !value.is_empty())
+        {
+            parts.push(format!("assignee_id={assignee_id}"));
+        }
+        parts.push(format!("limit={}", self.limit));
+        if offset > 0 {
+            parts.push(format!("offset={offset}"));
+        }
+        format!("/api/ui/tasks?{}", parts.join("&"))
+    }
+}
+
 pub async fn handle_ui_tasks_list(
     State(state): State<Arc<TasksState>>,
     headers: HeaderMap,
     Query(query): Query<UiListQuery>,
 ) -> impl IntoResponse {
     let pool = state.pool.clone();
-    // #3035 — the shipped Tasks HTMX grid must be scoped to the signed-in
-    // user, not the global default bot branch, or it renders "No tasks yet"
-    // while the REST API has rows for the caller.
     let caller_branch = botsecurity_core::scope::branch_from_jwt_pool(&headers, &pool);
-    // #3211 — resolve `assigned_to=me` from the verified token inside the
-    // blocking task; the headers must be cloned across the thread boundary.
     let viewer_headers = headers.clone();
-    let result = tokio::task::spawn_blocking(move || {
+
+    let filter = query.filter.clone().unwrap_or_else(|| "all".to_string());
+    let stage = query.stage.clone();
+    let priority = query.priority.clone();
+    let assigned_to = query.assigned_to.clone();
+    let assignee_id = query.assignee_id.clone();
+    let (offset, limit) = page_bounds(query.offset, query.limit);
+    let risk_filter = matches!(
+        filter.as_str(),
+        "overdue" | "due-soon" | "due_soon" | "due soon"
+    );
+    let navigation = ListNavigation {
+        filter: filter.clone(),
+        stage: stage.clone(),
+        priority: priority.clone(),
+        assigned_to: assigned_to.clone(),
+        assignee_id: assignee_id.clone(),
+        limit,
+    };
+
+    let result = tokio::task::spawn_blocking(move || -> Result<(Vec<TaskRow>, i64), String> {
         let mut conn = pool.get().map_err(|e| e.to_string())?;
         let branch_id = caller_branch.unwrap_or_else(|| resolve_ui_branch(&mut conn, None));
 
-        let assignee_id = match parse_assignee_filter(
-            query.assigned_to.as_deref(),
-            query.assignee_id.as_deref(),
-        ) {
+        let assignee_filter = parse_assignee_filter(
+            assigned_to.as_deref(),
+            assignee_id.as_deref(),
+        );
+        let assignee_id = match assignee_filter {
             AssigneeFilter::Any => None,
             AssigneeFilter::Id(id) => Some(id),
             // An unresolvable caller yields an empty inbox rather than the
@@ -160,67 +232,89 @@ pub async fn handle_ui_tasks_list(
             AssigneeFilter::Invalid => return Err("Invalid assignee filter".to_string()),
         };
 
-        let filter = query.filter.as_deref().unwrap_or("all");
-        let not_done = "status NOT IN ('done','complete','completed','resolved')";
-        let mut sql = String::from(
-            "SELECT id, title, description, status, priority, progress, parent_id, due_date \
-             FROM tasks WHERE branch_id = $1",
-        );
-        if assignee_id.is_some() {
-            sql.push_str(" AND assignee_id = $2");
-        }
-        match filter {
-            "complete" | "completed" | "done" => sql.push_str(" AND status IN ('done','complete','completed','resolved')"),
-            "active" | "running" | "in_progress" => sql.push_str(" AND status IN ('active','running','in_progress','in-progress')"),
-            "awaiting" | "blocked" => sql.push_str(" AND status IN ('awaiting','blocked','pending_approval')"),
-            "paused" => sql.push_str(" AND status = 'paused'"),
-            "overdue" => sql.push_str(&format!(" AND {not_done} AND due_date IS NOT NULL AND due_date < NOW()")),
-            "due-soon" | "due_soon" | "due soon" => {
-                sql.push_str(&format!(" AND {not_done} AND due_date IS NOT NULL AND due_date >= NOW() AND due_date <= NOW() + INTERVAL '24 hours'"))
+        let mut conditions = vec!["branch_id = $1".to_string()];
+        match filter.as_str() {
+            "complete" | "completed" | "done" => {
+                conditions.push(
+                    "status IN ('done','complete','completed','resolved')".to_string(),
+                )
             }
+            "active" | "running" | "in_progress" => conditions.push(
+                "status IN ('active','running','in_progress','in-progress')".to_string(),
+            ),
+            "awaiting" | "blocked" => conditions.push(
+                "status IN ('awaiting','blocked','pending_approval')".to_string(),
+            ),
+            "paused" => conditions.push("status IN ('paused','on_hold')".to_string()),
+            "overdue" => conditions.push(format!(
+                "status NOT IN ({RISK_EXCLUDED_STATUS_SQL}) AND {OVERDUE_DUE_SQL}"
+            )),
+            "due-soon" | "due_soon" | "due soon" => conditions.push(format!(
+                "status NOT IN ({RISK_EXCLUDED_STATUS_SQL}) AND {DUE_SOON_DUE_SQL}"
+            )),
             _ => {}
         }
-        // Stage filter (pipeline tabs: plan/build/review/deploy/monitor).
-        if let Some(stage) = query.stage.as_deref() {
-            let validated = match stage {
-                "plan" | "build" | "review" | "deploy" | "monitor" => stage,
-                _ => "",
-            };
-            if !validated.is_empty() {
-                sql.push_str(&format!(" AND stage = '{validated}'"));
-            }
+        if let Some(stage) = canonical_stage(stage.as_deref()) {
+            conditions.push(format!("stage = '{stage}'"));
         }
-        // Priority filter (low/medium/high/urgent).
-        if let Some(priority) = query.priority.as_deref() {
-            let validated = match priority {
-                "low" | "medium" | "high" | "urgent" => priority,
-                _ => "",
-            };
-            if !validated.is_empty() {
-                sql.push_str(&format!(" AND priority = '{validated}'"));
-            }
+        if let Some(priority) = canonical_priority(priority.as_deref()) {
+            conditions.push(format!("priority = '{priority}'"));
         }
-        sql.push_str(" ORDER BY created_at DESC LIMIT 100");
+        if assignee_id.is_some() {
+            conditions.push("assignee_id = $2".to_string());
+        }
+        let where_sql = conditions.join(" AND ");
 
-        let rows: Vec<TaskRow> = match assignee_id {
-            Some(assignee) => diesel::sql_query(&sql)
+        let count_sql = format!("SELECT count(*) AS n FROM tasks WHERE {where_sql}");
+        let total = match assignee_id {
+            Some(assignee) => diesel::sql_query(&count_sql)
                 .bind::<diesel::sql_types::Uuid, _>(branch_id)
                 .bind::<diesel::sql_types::Uuid, _>(assignee)
-                .load::<TaskRow>(&mut conn),
-            None => diesel::sql_query(&sql)
+                .get_result::<CountRow>(&mut conn),
+            None => diesel::sql_query(&count_sql)
                 .bind::<diesel::sql_types::Uuid, _>(branch_id)
+                .get_result::<CountRow>(&mut conn),
+        }
+        .map_err(|e| e.to_string())?
+        .n;
+
+        let order = if risk_filter {
+            "due_date ASC NULLS LAST, id ASC"
+        } else {
+            "created_at DESC NULLS LAST, id DESC"
+        };
+        let (limit_placeholder, offset_placeholder) = match assignee_id {
+            Some(_) => ("$3", "$4"),
+            None => ("$2", "$3"),
+        };
+        let rows_sql = format!(
+            "SELECT id, title, description, status, priority, progress, parent_id, due_date \
+             FROM tasks WHERE {where_sql} ORDER BY {order} LIMIT {limit_placeholder} OFFSET {offset_placeholder}"
+        );
+        let rows = match assignee_id {
+            Some(assignee) => diesel::sql_query(&rows_sql)
+                .bind::<diesel::sql_types::Uuid, _>(branch_id)
+                .bind::<diesel::sql_types::Uuid, _>(assignee)
+                .bind::<diesel::sql_types::BigInt, _>(limit)
+                .bind::<diesel::sql_types::BigInt, _>(offset)
+                .load::<TaskRow>(&mut conn),
+            None => diesel::sql_query(&rows_sql)
+                .bind::<diesel::sql_types::Uuid, _>(branch_id)
+                .bind::<diesel::sql_types::BigInt, _>(limit)
+                .bind::<diesel::sql_types::BigInt, _>(offset)
                 .load::<TaskRow>(&mut conn),
         }
         .map_err(|e| e.to_string())?;
 
-        Ok::<Vec<TaskRow>, String>(rows)
+        Ok((rows, total))
     })
     .await
     .ok()
     .and_then(Result::ok)
-    .unwrap_or_else(Vec::new);
+    .unwrap_or_else(|| (Vec::new(), 0));
 
-    if result.is_empty() {
+    let (rows, total) = result;
+    if total == 0 {
         return Html(
             r#"<div class="tw-task-list-empty">No tasks yet. Type an intent above and press RUN to create one.</div>"#
                 .to_string(),
@@ -228,10 +322,43 @@ pub async fn handle_ui_tasks_list(
         .into_response();
     }
 
-    // Order parents first, subtasks indented beneath them (issue #878).
-    let result = order_tasks_with_subtasks(result);
+    let result = if risk_filter {
+        rows
+    } else {
+        order_tasks_with_subtasks(rows)
+    };
+    let visible_count = result.len() as i64;
+    let shown_to = if visible_count == 0 {
+        0
+    } else {
+        (offset + visible_count).min(total)
+    };
+    let shown_from = if visible_count == 0 { 0 } else { offset + 1 };
 
     let mut html = String::new();
+    html.push_str(&format!(
+        r#"<div class="task-list-meta" role="status" aria-live="polite">Showing {shown_from}–{shown_to} of {total}</div>"#
+    ));
+    if offset > 0 || offset + limit < total {
+        html.push_str(r#"<div class="task-list-pager">"#);
+        if offset > 0 {
+            let previous = (offset - limit).max(0);
+            html.push_str(&format!(
+                r#"<button type="button" class="btn-secondary task-page-btn" data-gb-task-page="{}">Previous</button>"#,
+                html_escape(&navigation.url(previous))
+            ));
+        }
+        if offset + limit < total {
+            let next = offset + limit;
+            html.push_str(&format!(
+                r#"<button type="button" class="btn-secondary task-page-btn" data-gb-task-page="{}">Next</button>"#,
+                html_escape(&navigation.url(next))
+            ));
+        }
+        html.push_str("</div>");
+    }
+
+    let now = Utc::now();
     for task in &result {
         let cls = status_class(&task.status);
         let title = html_escape(&task.title);
@@ -247,14 +374,9 @@ pub async fn handle_ui_tasks_list(
             task.status.as_str(),
             "done" | "complete" | "completed" | "resolved"
         );
-        let now = Utc::now();
-        let overdue = !done && task.due_date.map(|d| d < now).unwrap_or(false);
-        let due_soon = !done
-            && !overdue
-            && task
-                .due_date
-                .map(|d| d <= now + Duration::hours(24))
-                .unwrap_or(false);
+        let bucket = due_bucket(&task.status, task.due_date, now);
+        let overdue = bucket == DueBucket::Overdue;
+        let due_soon = bucket == DueBucket::DueSoon;
         let is_subtask = task.parent_id.is_some();
         let mut card_class = if is_subtask {
             format!("task-card task-card-subtask {cls}")
@@ -334,8 +456,9 @@ pub async fn handle_ui_tasks_list(
 pub async fn handle_ui_tasks_stats(
     State(state): State<Arc<TasksState>>,
     headers: HeaderMap,
+    Query(query): Query<UiStatsQuery>,
 ) -> impl IntoResponse {
-    let stats = crate::task_api::stats::load_task_stats(&state, &headers).await;
+    let stats = crate::task_api::stats::load_task_stats(&state, &headers, &query).await;
     Html(format!(
         r#"<div class="task-stats">
   <span class="stat"><b>{total}</b> all</span>

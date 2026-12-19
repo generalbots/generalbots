@@ -24,7 +24,25 @@
 
   function openGuide() {
     var modal = document.getElementById("mail-shortcuts-modal");
-    if (modal && modal.showModal) modal.showModal();
+    if (!modal || !modal.showModal || modal.open) return;
+    modal.__mailGuideOpener = document.activeElement;
+    modal.showModal();
+    var close = modal.querySelector("[data-mail-shortcuts-close]");
+    if (close && typeof close.focus === "function") close.focus();
+  }
+
+  function bindGuideFocusRestore() {
+    var modal = document.getElementById("mail-shortcuts-modal");
+    if (!modal || modal.__mailGuideFocusBound) return;
+    modal.__mailGuideFocusBound = true;
+    modal.addEventListener("close", function () {
+      var opener = modal.__mailGuideOpener;
+      modal.__mailGuideOpener = null;
+      if (!opener || opener === document.body || !opener.isConnected || typeof opener.focus !== "function") {
+        opener = document.getElementById("mail-shortcuts-button");
+      }
+      if (opener && typeof opener.focus === "function") opener.focus();
+    });
   }
 
   function handleKey(event) {
@@ -96,6 +114,7 @@
   }
 
   document.addEventListener("keydown", handleKey);
+  bindGuideFocusRestore();
 
   window.GBMailKeys = { openGuide: openGuide };
 })(window, document);

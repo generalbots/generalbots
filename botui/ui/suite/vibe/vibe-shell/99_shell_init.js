@@ -13,10 +13,11 @@
         if (!mgr || mgr.__vibeShellCloseWrapped) return;
         var original = mgr.close.bind(mgr);
         mgr.close = function (id) {
-            original(id);
+            var result = original.apply(null, arguments);
             document.dispatchEvent(new CustomEvent("gb-shell-window-closed", {
                 detail: { id: id },
             }));
+            return result;
         };
         mgr.__vibeShellCloseWrapped = true;
     }

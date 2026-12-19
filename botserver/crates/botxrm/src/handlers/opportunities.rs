@@ -11,6 +11,7 @@ use uuid::Uuid;
 
 use crate::audit;
 use crate::custom_fields::merge_custom_fields;
+use crate::handlers::stage_transition::{apply_stage_transition, StageTransition};
 use crate::models::*;
 use crate::requests::*;
 use crate::schema::xrm_deals;
@@ -60,6 +61,7 @@ pub async fn create_opportunity(
 
     let stage = req.stage.unwrap_or_else(|| "qualification".to_string());
     let probability = stage_probability(&stage);
+    let close = crate::handlers::stage_transition::initial_close_state(&stage, now);
 
     let custom_fields = merge_custom_fields("opportunity", None, req.custom_fields.as_ref())
         .map_err(|body| (StatusCode::UNPROCESSABLE_ENTITY, body))?;
@@ -85,13 +87,13 @@ pub async fn create_opportunity(
         segment_id: None,
         department_id: None,
         expected_close_date: expected_close,
-        actual_close_date: None,
+        actual_close_date: close.actual_close_date,
         period: None,
         deal_date: None,
-        won: None,
+        won: close.won,
         owner_id: None,
         lost_reason: None,
-        closed_at: None,
+        closed_at: close.closed_at,
         notes: None,
         tags: None,
         custom_fields: Some(custom_fields),
@@ -228,9 +230,12 @@ pub async fn update_opportunity(
         .map_err(|_| (StatusCode::NOT_FOUND, "Opportunity not found".to_string()))?;
 
     let probability = req.stage.as_deref().map(stage_probability);
+    let stage_target = req.stage.clone();
+    let now = Utc::now();
     let expected_close = req
         .expected_close_date
-        .and_then(|d| NaiveDate::parse_from_str(&d, "%Y-%m-%d").ok());
+        .as_deref()
+        .and_then(|d| NaiveDate::parse_from_str(d, "%Y-%m-%d").ok());
 
     let custom_fields = merge_custom_fields(
         "opportunity",
@@ -248,8 +253,6 @@ pub async fn update_opportunity(
         req.name.clone().map(|v| xrm_deals::name.eq(v)),
         req.value.map(|v| xrm_deals::value.eq(v)),
         req.currency.clone().map(|v| xrm_deals::currency.eq(v)),
-        req.stage.clone().map(|v| xrm_deals::stage.eq(v)),
-        probability.map(|v| xrm_deals::probability.eq(v)),
         expected_close.map(|v| xrm_deals::expected_close_date.eq(v)),
         req.description
             .clone()
@@ -257,10 +260,35 @@ pub async fn update_opportunity(
         req.source.clone().map(|v| xrm_deals::source.eq(v)),
         req.owner_id.map(|v| xrm_deals::owner_id.eq(v)),
         xrm_deals::custom_fields.eq(Some(custom_fields)),
-        xrm_deals::updated_at.eq(Utc::now()),
+        xrm_deals::updated_at.eq(now),
     ))
     .execute(&mut conn)
     .map_err(db_err)?;
+
+    if let Some(stage) = stage_target.as_deref() {
+        let resolved_probability = probability.unwrap_or_else(|| stage_probability(stage));
+        apply_stage_transition(
+            &mut conn,
+            StageTransition {
+                branch_id,
+                deal_id: id,
+                stage,
+                probability: resolved_probability,
+                close_date: None,
+                lost_reason: None,
+                now,
+            },
+        )
+        .map_err(|error| match error {
+            diesel::result::Error::NotFound => {
+                (StatusCode::NOT_FOUND, "Opportunity not found".to_string())
+            }
+            other => (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("Update error: {other}"),
+            ),
+        })?;
+    }
 
     let after: XrmDeal = xrm_deals::table
         .filter(xrm_deals::id.eq(id))
@@ -300,63 +328,64 @@ pub async fn close_opportunity(
     let now = Utc::now();
     let close_date = req
         .actual_close_date
-        .and_then(|d| NaiveDate::parse_from_str(&d, "%Y-%m-%d").ok())
-        .unwrap_or_else(|| now.date_naive());
+        .as_deref()
+        .and_then(|d| NaiveDate::parse_from_str(d, "%Y-%m-%d").ok());
 
     let stage = if req.won { "won" } else { "lost" };
     let probability = if req.won { 100 } else { 0 };
+    let lost_reason = if req.won {
+        None
+    } else {
+        req.lost_reason.as_deref()
+    };
 
-    let before: XrmDeal = xrm_deals::table
-        .filter(xrm_deals::id.eq(id))
-        .filter(xrm_deals::branch_id.eq(branch_id))
-        .first(&mut conn)
-        .map_err(|_| (StatusCode::NOT_FOUND, "Opportunity not found".to_string()))?;
-
-    diesel::update(
-        xrm_deals::table
-            .filter(xrm_deals::id.eq(id))
-            .filter(xrm_deals::branch_id.eq(branch_id)),
+    let outcome = apply_stage_transition(
+        &mut conn,
+        StageTransition {
+            branch_id,
+            deal_id: id,
+            stage,
+            probability,
+            close_date,
+            lost_reason,
+            now,
+        },
     )
-    .set((
-        xrm_deals::won.eq(Some(req.won)),
-        xrm_deals::stage.eq(stage),
-        xrm_deals::probability.eq(probability),
-        xrm_deals::actual_close_date.eq(Some(close_date)),
-        req.lost_reason
-            .clone()
-            .map(|v| xrm_deals::lost_reason.eq(v)),
-        xrm_deals::updated_at.eq(now),
-    ))
-    .execute(&mut conn)
-    .map_err(|e| {
-        (
+    .map_err(|error| match error {
+        diesel::result::Error::NotFound => {
+            (StatusCode::NOT_FOUND, "Opportunity not found".to_string())
+        }
+        other => (
             StatusCode::INTERNAL_SERVER_ERROR,
-            format!("Update error: {e}"),
-        )
+            format!("Update error: {other}"),
+        ),
     })?;
 
-    let after: XrmDeal = xrm_deals::table
-        .filter(xrm_deals::id.eq(id))
-        .filter(xrm_deals::branch_id.eq(branch_id))
-        .first(&mut conn)
-        .unwrap_or_else(|_| before.clone());
-    audit::record(
-        &state,
-        audit::AuditRecord {
-            headers: &headers,
-            branch_id,
-            entity: "opportunity",
-            entity_id: Some(id),
-            action: if req.won { "close_won" } else { "close_lost" },
-            before: Some(serde_json::to_value(&before).unwrap_or(serde_json::Value::Null)),
-            after: Some(serde_json::to_value(&after).unwrap_or(serde_json::Value::Null)),
-            detail: req
+    if outcome.changed {
+        let detail = if req.won {
+            None
+        } else {
+            outcome
+                .after
                 .lost_reason
                 .clone()
-                .map(|r| serde_json::json!({ "lost_reason": r })),
-        },
-    );
-    Ok(Json(after))
+                .map(|reason| serde_json::json!({ "lost_reason": reason }))
+        };
+        audit::record(
+            &state,
+            audit::AuditRecord {
+                headers: &headers,
+                branch_id,
+                entity: "opportunity",
+                entity_id: Some(id),
+                action: if req.won { "close_won" } else { "close_lost" },
+                before: Some(serde_json::to_value(&outcome.before).unwrap_or(serde_json::Value::Null)),
+                after: Some(serde_json::to_value(&outcome.after).unwrap_or(serde_json::Value::Null)),
+                detail,
+            },
+        );
+    }
+    Ok(Json(outcome.after))
 }
 
 pub async fn delete_opportunity(

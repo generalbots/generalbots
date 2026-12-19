@@ -209,13 +209,29 @@ Current credential classes and their rotation action:
   interpreter (`SHA256SUMS` from the same python-build-standalone release; a
   missing entry aborts the build). Those two were the last unverified downloads
   in the pipeline.
-- **What is *not* signed.** Release assets ship with `SHA256SUMS-linux` /
-  `SHA256SUMS-windows` and the self-extracting `generalbots` binary carries its
-  own payload digest (`--verify` re-checks it), but nothing is cryptographically
-  signed: a compromise of the release upload path could replace an asset and its
-  sums together. Candidate remediation is `cosign sign-blob` over the published
-  assets plus SLSA provenance on the release workflow; tracked as residual risk
-  below rather than claimed as covered.
+- **Release signing and provenance.** Product release publishing
+  (`release.yml`) first verifies the assembled bytes against `TESTED.json`,
+  `MANIFEST.json`, `SHA256SUMS`, the tag, commit and CI run. After publication,
+  `.github/workflows/release-provenance.yml` downloads and re-verifies those
+  bytes, adds the source SBOM and SLSA v1.0 provenance statement, signs every
+  asset listed in `MANIFEST.json` plus `MANIFEST.json`, `SHA256SUMS`, the source
+  SBOM and the SLSA provenance with keyless `cosign sign-blob` (GitHub OIDC),
+  and uploads the trust material only after verification passes. If the final
+  verification step disagrees, it returns the release to draft; an earlier
+  failure aborts without trust material. `TESTED.json` records only the
+  first-run Linux installer and its alias, and the build-stage
+  `sbom.cyclonedx.json` and `provenance.json` are bound by signed `SHA256SUMS`
+  rather than per-file cosign bundles. This is artifact signing, not native
+  platform signing: Windows Authenticode, Apple notarization and Linux package
+  signatures are separate and not applied here. Mobile builds are published in a
+  separate `<version>-mobile` pre-release (Android debug-signed, iOS unsigned)
+  with `SHA256SUMS-mobile` and are not covered by the product release
+  signatures; missing evidence leaves the corresponding claim unverified. The
+  per-asset evidence record, state vocabulary and verification commands are in
+  `botbook/src/09-security/signed-releases-provenance.md`; its synthetic
+  fixtures under `security/assurance/fixtures/` are checked offline by
+  `ops-tools release_evidence` without a release download or cosign operation.
+  Remaining gaps are tracked in residual risk below.
 
 
 ### Accepted residual risk
@@ -231,7 +247,7 @@ advisory still fails the gate.
 | Unmaintained date/time crates (RUSTSEC-2026-0543, RUSTSEC-2026-0555) | chrono, chrono-tz | Used across the workspace for date arithmetic and IANA timezone data. Unmaintained advisory only — no vulnerability, so no exploit path; migration to jiff/time is a separate project. Tracked in #2553. | 2027-11-19 |
 | accelerate | Python model tooling | No patched release for the sharded-checkpoint path traversal; only operator-run local tooling, not exposed to end users. | 2027-11-06 |
 | Unmaintained Windows cache port | Redis-x64-3.0.504 (microsoftarchive) | Desktop-edition Windows payload only; unmaintained upstream, digest now pinned fail-closed in the release build. Replace with a maintained cache strategy or drop before shipping Windows broadly. | 2027-05-09 |
-| Unsigned release artifacts | `SHA256SUMS-*`, `generalbots` self-extractor | Checksums are published next to the assets and the self-extractor re-verifies its own payload digest, but neither is signed: an attacker who can write to the release page can replace asset + sums together. Compensating control is the review gate on every release and the pinned CI inputs above. Candidate fix: `cosign sign-blob` + SLSA provenance. | 2027-05-09 |
+| Unsigned release artifacts | Native OS packages/installers, build-stage metadata without per-file signatures and mobile `<version>-mobile` assets; product release files have post-publish Sigstore signatures | Product release assets listed in `MANIFEST.json`, `MANIFEST.json`, `SHA256SUMS`, the source SBOM and SLSA provenance are signed keyless by `release-provenance.yml`; its final verification step returns the release to draft on mismatch. Build-stage `sbom.cyclonedx.json` and `provenance.json` are covered only through signed `SHA256SUMS`; `TESTED.json` covers only the first-run Linux installer and its alias. Native OS package signing and notarization (Windows Authenticode, Apple notarization, Linux package signatures) and mobile artifacts (Android debug-signed, iOS unsigned, separate pre-release) remain unsigned; `generalbots` carries its own payload digest (`--verify`), not a signature. Candidate fix: platform signing/notarization and signing mobile assets in their build workflow. | 2027-05-09 |
 | Ecosystem single-owner crates | syn, quote, proc-macro2, serde (one human owner); ring; jsonwebtoken; reqwest; qdrant-client; zbus; smartstring; tauri (`tauri-bot` account) | crates.io-level concentration, not fixable per consumer: verified via the owners API on 2026-11-09 as part of the #2001 self-review. Mitigation is lockfile pinning, the cargo-deny/OSV gate on every push and dependency-bump PR review; monitor ownership changes at review. A `cargo vet` attestation pass is the candidate future gate. | 2027-05-09 |
 
 Open upgrade clusters (each changes a public API and needs its own regression

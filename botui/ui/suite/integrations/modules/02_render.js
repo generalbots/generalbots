@@ -5,6 +5,10 @@
         return root.querySelector(selector);
     }
 
+    function tr(key, fallback, params) {
+        return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
+    }
+
     function initials(name) {
         var parts = namespace.text(name, "IN").split(/\s+/).filter(Boolean);
         return parts.slice(0, 2).map(function (part) { return part.charAt(0); }).join("").toUpperCase();
@@ -19,13 +23,6 @@
 
     function implementationCount(provider) {
         return provider.actions.filter(function (action) { return action.implemented === true; }).length;
-    }
-
-    function availability(provider) {
-        if (provider.llm_available) {
-            return { label: "Available to assistants", className: "is-ready" };
-        }
-        return { label: "Configuration requires adapter", className: "is-planned" };
     }
 
     function skeletonCards(count) {
@@ -76,14 +73,16 @@
         var actionText = provider.actions.map(function (action) {
             return [action.name, action.label, action.verb, action.summary].join(" ");
         }).join(" ");
-        var haystack = [provider.name, provider.id, provider.category, provider.module, provider.strategy, actionText]
+        var haystack = [provider.name, provider.id, provider.category,
+            namespace.categoryLabel(provider.category, provider.category),
+            provider.module, provider.strategy, actionText]
             .join(" ").toLowerCase();
         var categoryMatch = state.category === "all" || provider.category.toLowerCase() === state.category.toLowerCase();
         var priority = provider.priority.toLowerCase();
         var status = provider.status.toLowerCase();
         var statusMatch = state.statusFilter === "all" ||
             (state.statusFilter === "must" && (priority === "must" || status === "must")) ||
-            (state.statusFilter === "available" && (provider.llm_available || ["available", "ready", "implemented", "active"].indexOf(status) !== -1)) ||
+            (state.statusFilter === "available" && namespace.providerIsAvailable(provider)) ||
             (state.statusFilter === "connected" && !!namespace.providerConnection(provider, state));
         return (!queryText || haystack.indexOf(queryText) !== -1) && categoryMatch && statusMatch;
     }
@@ -97,26 +96,30 @@
             return '<button type="button" role="tab" id="' + state.uid + '-category-tab-' + index + '" ' +
                 'data-category="' + namespace.escapeHtml(category.value) + '" aria-selected="' + selected + '" ' +
                 'aria-controls="' + state.uid + '-category-panel" tabindex="' + (selected ? "0" : "-1") + '">' +
-                namespace.escapeHtml(category.label) + namespace.escapeHtml(count) + '</button>';
+                namespace.escapeHtml(namespace.categoryLabel(category.value, category.label)) + namespace.escapeHtml(count) + '</button>';
         }).join("");
     }
 
     function selectedCategory(state) {
         if (state.category === "all") {
-            return { label: "All", count: state.providers.length };
+            return { label: tr("label-all", "All"), count: state.providers.length };
         }
-        return state.categories.find(function (category) {
+        var match = state.categories.find(function (category) {
             return category.value.toLowerCase() === state.category.toLowerCase();
-        }) || { label: namespace.titleCase(state.category), count: state.providers.length };
+        });
+        return match
+            ? { label: namespace.categoryLabel(match.value, match.label), count: match.count }
+            : { label: namespace.categoryLabel(state.category, namespace.titleCase(state.category)), count: state.providers.length };
     }
 
     function providerCard(provider, state) {
-        var available = availability(provider);
+        var available = namespace.availability(provider);
         var implemented = implementationCount(provider);
         var connected = !!namespace.providerConnection(provider, state);
         var priorityClass = provider.priority.toLowerCase() === "must" ? " is-must" : "";
         var actionLabel = provider.action_count + (implemented ? " / " + implemented + " live" : " defined");
-        var accessibleLabel = [provider.name, namespace.titleCase(provider.category), namespace.titleCase(provider.priority) + " priority",
+        var categoryText = namespace.categoryLabel(provider.category, namespace.titleCase(provider.category));
+        var accessibleLabel = [provider.name, categoryText, namespace.titleCase(provider.priority) + " priority",
             namespace.titleCase(provider.status), namespace.titleCase(provider.auth.method, "Authentication not specified"),
             provider.action_count + " actions", provider.module + " module", available.label,
             connected ? "Connected" : "", "View details"].join(", ");
@@ -126,7 +129,7 @@
                 '<span class="integrations-provider-mark ' + tone(provider) + '" aria-hidden="true">' + namespace.escapeHtml(initials(provider.name)) + '</span>' +
                 '<span class="integrations-card-badges">' +
                     '<span class="integrations-pill' + priorityClass + '">' + namespace.escapeHtml(namespace.titleCase(provider.priority)) + '</span>' +
-                    '<span class="integrations-pill">' + namespace.escapeHtml(namespace.titleCase(provider.category)) + '</span>' +
+                    '<span class="integrations-pill">' + namespace.escapeHtml(categoryText) + '</span>' +
                     (connected ? '<span class="integrations-pill is-connected">' + namespace.escapeHtml(typeof window.gbT === "function" ? window.gbT("status-connected", "Connected") : "Connected") + '</span>' : '') +
                 '</span>' +
             '</span>' +
@@ -376,15 +379,23 @@
         var expState = expiryState(row.expires_at);
         var expires = row.expires_at ? ((expState === "expired" ? "Expired " : "Expires ") + (relativeDate(row.expires_at) || formatDate(row.expires_at))) : "No expiry";
         var testLabel = row.last_test_status ? "Retest" : "Test";
-        var actions = '<div class="integrations-row-actions">' +
+        var bankingActions = typeof namespace.bankingConnectionActions === "function"
+            ? namespace.bankingConnectionActions(row) : "";
+        var actions = bankingActions || ('<div class="integrations-row-actions">' +
             '<button class="integrations-button integrations-button-subtle" type="button" data-action="test-connection" data-connection-id="' + namespace.escapeHtml(row.id) + '" data-provider-slug="' + namespace.escapeHtml(row.provider_slug) + '">' + testLabel + '</button>' +
             '<button class="integrations-button integrations-button-subtle" type="button" data-action="rotate-connection" data-connection-id="' + namespace.escapeHtml(row.id) + '" data-provider-slug="' + namespace.escapeHtml(row.provider_slug) + '">Rotate</button>' +
             '<button class="integrations-button integrations-button-subtle" type="button" data-action="revoke-connection" data-connection-id="' + namespace.escapeHtml(row.id) + '">Revoke</button>' +
-            '</div>';
+            '</div>');
+        var rowStatus = String(row.status || "").toLowerCase();
+        if (typeof namespace.isBankingProvider === "function" && namespace.isBankingProvider(row.provider_slug) &&
+            typeof namespace.bankingEffectiveStatus === "function") {
+            rowStatus = namespace.bankingEffectiveStatus(row);
+        }
         var expClass = expState === "expired" ? ' class="is-expired"' : (expState === "soon" ? ' class="is-expiring-soon"' : '');
         return '<tr><td data-label="Service"><span class="integrations-connected-name">' + namespace.escapeHtml(name) + '</span>' +
-            '<span class="integrations-connected-type">' + namespace.escapeHtml(namespace.titleCase(row.provider_slug, "Provider")) + ' / ' + namespace.escapeHtml(namespace.titleCase(row.auth_kind, "Auth")) + '</span></td>' +
-            '<td data-label="Status">' + statusBadge(row.status) + '</td>' +
+            '<span class="integrations-connected-type">' + namespace.escapeHtml(namespace.titleCase(row.provider_slug, "Provider")) + ' / ' + namespace.escapeHtml(namespace.titleCase(row.auth_kind, "Auth")) + '</span>' +
+            (typeof namespace.bankingConnectionMeta === "function" ? namespace.bankingConnectionMeta(row) : "") + '</td>' +
+            '<td data-label="Status">' + statusBadge(rowStatus) + '</td>' +
             '<td data-label="Shared">' + sharedCell(row) + '</td>' +
             '<td data-label="Last test">' + testCell(row) + '</td>' +
             '<td data-label="Credential">' + credentialAuditCell(row) + '</td>' +

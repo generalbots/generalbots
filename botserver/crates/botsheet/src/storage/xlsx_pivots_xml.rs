@@ -11,6 +11,7 @@
 
 use botsheet_core::types::PivotAggregation;
 use quick_xml::events::{BytesStart, Event};
+use std::collections::HashMap;
 
 /// A `<dataField>`: the aggregation shown in the pivot's data area.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -40,6 +41,8 @@ pub struct CacheInfo {
     pub sheet: Option<String>,
     /// A1 range of the source data (`worksheetSource/@ref`).
     pub range: Option<String>,
+    /// Named table or defined-name source (`worksheetSource/@name`).
+    pub table_name: Option<String>,
     /// The cache is fed by something outside this package (OLAP, another file).
     pub external: bool,
     /// Header names indexed by `cacheFields` document order.
@@ -231,6 +234,7 @@ pub fn parse_cache(xml: &[u8]) -> Option<CacheInfo> {
                     "worksheetSource" => {
                         cache.sheet = attr(element, "sheet");
                         cache.range = attr(element, "ref");
+                        cache.table_name = attr(element, "name");
                     }
                     "cacheField" => {
                         if let Some(field) = attr(element, "name") {
@@ -256,6 +260,91 @@ pub fn parse_cache(xml: &[u8]) -> Option<CacheInfo> {
         None => true,
     };
     Some(cache)
+}
+
+/// Normalizes a package-relative target against a base directory into a zip
+/// entry path (shared by pivot extraction and table-source resolution).
+pub fn normalize_path(base_dir: &str, target: &str) -> Option<String> {
+    let mut parts: Vec<&str> = if let Some(rest) = target.strip_prefix('/') {
+        rest.split('/').filter(|part| !part.is_empty()).collect()
+    } else {
+        base_dir
+            .split('/')
+            .filter(|part| !part.is_empty())
+            .collect()
+    };
+    if target.starts_with('/') {
+        if parts.is_empty() {
+            return None;
+        }
+        return Some(parts.join("/"));
+    }
+    for component in target.split('/') {
+        match component {
+            "" | "." => {}
+            ".." => {
+                parts.pop();
+            }
+            part => parts.push(part),
+        }
+    }
+    if parts.is_empty() {
+        None
+    } else {
+        Some(parts.join("/"))
+    }
+}
+
+/// Maps each named table (lowercased) to its owning worksheet part and A1 range.
+pub fn table_sources(files: &HashMap<String, Vec<u8>>) -> HashMap<String, (String, String)> {
+    let mut owners: HashMap<String, String> = HashMap::new();
+    for (name, data) in files {
+        let Some(stem) = name
+            .strip_prefix("xl/worksheets/_rels/")
+            .and_then(|rest| rest.strip_suffix(".rels"))
+        else {
+            continue;
+        };
+        let worksheet_part = format!("xl/worksheets/{stem}");
+        for relationship in parse_relationships(data) {
+            if relationship.external || !relationship.kind.ends_with("/table") {
+                continue;
+            }
+            if let Some(target) = normalize_path("xl/worksheets", &relationship.target) {
+                owners.insert(target, worksheet_part.clone());
+            }
+        }
+    }
+    let mut sources = HashMap::new();
+    for (table_part, worksheet_part) in owners {
+        let Some(xml) = files.get(&table_part) else {
+            continue;
+        };
+        if let Some((name, range)) = parse_table_source(xml) {
+            sources.insert(
+                name.to_ascii_lowercase(),
+                (worksheet_part.clone(), range),
+            );
+        }
+    }
+    sources
+}
+
+fn parse_table_source(xml: &[u8]) -> Option<(String, String)> {
+    let mut reader = quick_xml::Reader::from_reader(xml);
+    let mut buf = Vec::new();
+    loop {
+        match reader.read_event_into(&mut buf) {
+            Ok(Event::Start(ref element)) | Ok(Event::Empty(ref element))
+                if local_name(element.name().as_ref()) == "table" =>
+            {
+                return Some((attr(element, "name")?, attr(element, "ref")?));
+            }
+            Ok(Event::Eof) | Err(_) => return None,
+            _ => {}
+        }
+        buf.clear();
+    }
 }
 
 #[cfg(test)]

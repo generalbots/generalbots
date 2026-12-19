@@ -65,10 +65,18 @@ const PL = {
     playbackRate: 1,
     loadingLibrary: false,
     libraryRequest: 0,
+    recentRequest: 0,
     observer: null,
     mediaRequest: 0,
     loadAbort: null,
+    owner: null,
+    ownerRoot: null,
 };
+
+function plOwnerIsActive(owner) {
+    if (!owner) return true;
+    return !!(owner.active && PL.owner === owner);
+}
 
 function plTr(key, fallback, params) {
     if (typeof window.gbT === "function") {
@@ -131,8 +139,8 @@ async function plJson(url, options) {
     return body;
 }
 
-async function plArray(url) {
-    const body = await plJson(url);
+async function plArray(url, options) {
+    const body = await plJson(url, options);
     return Array.isArray(body) ? body : [];
 }
 
@@ -259,15 +267,4 @@ function plIsNetworkError(error) {
     if (!error) return false;
     if (error.name === "TypeError") return true;
     return /failed to fetch|networkerror|load failed/i.test(String(error.message || ""));
-}
-
-/* The shell removes an app's window without unloading the page; release the
-   audio element and its blob when this app instance ends. */
-if (window.GBAppLifecycle) {
-    window.GBAppLifecycle.begin("player");
-    if (typeof window.GBAppLifecycle.onCleanup === "function") {
-        window.GBAppLifecycle.onCleanup("player", function () {
-            if (typeof plStopPlayback === "function") plStopPlayback();
-        });
-    }
 }

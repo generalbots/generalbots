@@ -24,6 +24,7 @@ impl ProjectImportService {
 
         result.map(|mut r| {
             r.stats.import_duration_ms = start_time.elapsed().as_millis() as u64;
+            r.project.settings.import_key = options.idempotency_key.clone();
             r
         })
     }
@@ -53,6 +54,11 @@ impl ProjectImportService {
             created_at: Utc::now(),
             updated_at: Utc::now(),
             settings: ProjectSettings::default(),
+            status_date: None,
+            revision: 0,
+            baselines: Vec::new(),
+            reporting_publications: Vec::new(),
+            revision_rollbacks: Vec::new(),
         };
 
         Ok(ImportResult {
@@ -79,19 +85,43 @@ impl ProjectImportService {
         })
     }
 
+    /// #4265 / #4275 — outline rows arrive in preorder. Keep a stack of the
+    /// open parent rows so a later sibling cannot steal an earlier branch's
+    /// children (the old last-seen-id-per-level map attached every earlier
+    /// depth-2 row to the last depth-2 row in the whole plan).
     pub(super) fn resolve_task_hierarchy(&self, tasks: &mut [ProjectTask]) {
-        let mut parent_map: HashMap<u32, Uuid> = HashMap::new();
-
-        for task in tasks.iter() {
-            parent_map.insert(task.outline_level, task.id);
-        }
+        let mut stack: Vec<(u32, Uuid)> = Vec::new();
+        let mut sibling_counts: HashMap<Option<Uuid>, u32> = HashMap::new();
 
         for task in tasks.iter_mut() {
-            if task.outline_level > 1 {
-                if let Some(parent_id) = parent_map.get(&(task.outline_level - 1)) {
-                    task.parent_id = Some(*parent_id);
-                }
+            let level = task.outline_level.max(1);
+            while matches!(stack.last(), Some((stack_level, _)) if *stack_level >= level) {
+                stack.pop();
             }
+            let parent = match task.parent_id {
+                Some(explicit) => Some(explicit),
+                None => stack.last().map(|(_, id)| *id),
+            };
+            task.parent_id = parent;
+            let next_order = sibling_counts.entry(parent).or_insert(0);
+            task.meta.source.sibling_order = Some(*next_order);
+            *next_order = (*next_order).saturating_add(1);
+            stack.push((level, task.id));
+        }
+    }
+
+    /// #4275 — assign sibling order for explicit parent links without replacing
+    /// the parent relationship already present in a JSON/round-trip snapshot.
+    pub(super) fn assign_sibling_order(&self, tasks: &mut [ProjectTask]) {
+        let mut counts: HashMap<Option<Uuid>, u32> = HashMap::new();
+        for task in tasks.iter_mut() {
+            let key = match task.parent_id {
+                Some(parent) if task.parent_id != Some(task.id) => Some(parent),
+                _ => None,
+            };
+            let next_order = counts.entry(key).or_insert(0);
+            task.meta.source.sibling_order = Some(*next_order);
+            *next_order = (*next_order).saturating_add(1);
         }
     }
 }

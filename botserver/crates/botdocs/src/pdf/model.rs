@@ -97,11 +97,71 @@ pub struct PlacedImage {
     pub block: usize,
 }
 
+/// A page frame: A4 portrait by default, landscape or Letter when requested.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PageGeometry {
+    pub width: f32,
+    pub height: f32,
+    pub margin: f32,
+}
+
+impl Default for PageGeometry {
+    fn default() -> Self {
+        Self {
+            width: PAGE_WIDTH,
+            height: PAGE_HEIGHT,
+            margin: MARGIN,
+        }
+    }
+}
+
+impl PageGeometry {
+    pub fn a4_portrait() -> Self {
+        Self::default()
+    }
+
+    pub fn a4_landscape() -> Self {
+        Self {
+            width: PAGE_HEIGHT,
+            height: PAGE_WIDTH,
+            margin: MARGIN,
+        }
+    }
+
+    pub fn letter_portrait() -> Self {
+        Self {
+            width: 612.0,
+            height: 792.0,
+            margin: MARGIN,
+        }
+    }
+
+    pub fn letter_landscape() -> Self {
+        Self {
+            width: 792.0,
+            height: 612.0,
+            margin: MARGIN,
+        }
+    }
+}
+
+/// A drawn border/rule rectangle on a page (table cell borders at page breaks).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Rule {
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
+    pub stroke: f32,
+}
+
 /// A laid-out page: positioned text, images, anchors and chrome.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Page {
     pub lines: Vec<Line>,
     pub images: Vec<PlacedImage>,
+    /// Table cell border rectangles painted behind the text.
+    pub rules: Vec<Rule>,
     /// Heading destinations placed on this page: `(anchor, baseline y)`.
     pub anchors: Vec<(String, f32)>,
     /// Resolved repeating header/footer text for this page.
@@ -109,12 +169,44 @@ pub struct Page {
     pub footer: String,
     pub page_no: usize,
     pub page_count: usize,
+    /// Page dimensions in PDF points.
+    pub width: f32,
+    pub height: f32,
+    pub margin: f32,
+}
+
+impl Default for Page {
+    fn default() -> Self {
+        Self {
+            lines: Vec::new(),
+            images: Vec::new(),
+            rules: Vec::new(),
+            anchors: Vec::new(),
+            header: String::new(),
+            footer: String::new(),
+            page_no: 0,
+            page_count: 0,
+            width: PAGE_WIDTH,
+            height: PAGE_HEIGHT,
+            margin: MARGIN,
+        }
+    }
 }
 
 impl Page {
+    pub fn with_geometry(width: f32, height: f32, margin: f32) -> Self {
+        Self {
+            width,
+            height,
+            margin,
+            ..Self::default()
+        }
+    }
+
     pub fn is_empty(&self) -> bool {
         self.lines.is_empty()
             && self.images.is_empty()
+            && self.rules.is_empty()
             && self.header.trim().is_empty()
             && self.footer.trim().is_empty()
     }

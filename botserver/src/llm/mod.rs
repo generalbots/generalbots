@@ -1,6 +1,8 @@
 use std::sync::Arc;
 pub use botllm::*;
 
+pub mod free_relay;
+
 #[cfg(feature = "agent-vm")]
 pub mod subscription;
 

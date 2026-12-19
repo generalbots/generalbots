@@ -193,6 +193,21 @@
     return "/api/goals/objectives" + (params.length ? "?" + params.join("&") : "");
   }
 
+  // The dashboard read uses the same scope as the objective list: period,
+  // level and owner. Status is the tile dimension (the At Risk tile drills into
+  // `?status=at_risk`), so it is deliberately not sent here.
+  function dashboardQuery(filters) {
+    const source = filters || state.filters || {};
+    const params = [];
+    const level = normalizeLevel(source.level);
+    if (level) params.push("level=" + encodeURIComponent(level));
+    const period = String(source.period == null ? "" : source.period).trim();
+    if (period && period !== "all") params.push("period=" + encodeURIComponent(period));
+    const owner = String(source.owner == null ? "" : source.owner).trim();
+    if (owner && owner !== "all") params.push("owner_id=" + encodeURIComponent(owner));
+    return "/api/goals/dashboard" + (params.length ? "?" + params.join("&") : "");
+  }
+
   // The by-level read carries the four groups in company → department → team →
   // individual order even when a group is empty, so the view renders four
   // labelled sections without guessing which one is missing. This normalizer
@@ -309,6 +324,7 @@
     levelErrorKey,
     levelErrorText,
     objectivesQuery,
+    dashboardQuery,
     emptyHierarchy,
     mergeHierarchy,
     nodeObjective,

@@ -1,8 +1,15 @@
 //! Executes reviewed suite regressions using the original shared UI harness.
 
 mod fixtures;
+mod shared_ui_harness_source;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod vibe_stop_dev_vm;
+#[cfg(test)]
+mod vibe_stop_dev_vm_cases;
+#[cfg(test)]
+mod vibe_stop_dev_vm_setup;
 
 use self::fixtures::Fixtures;
 use rquickjs::{CatchResultExt, Context, Ctx, Exception, Function, Persistent, Runtime};
@@ -11,12 +18,12 @@ use std::path::Path;
 use std::rc::Rc;
 
 const BOOTSTRAP: &str = include_str!("ui/shared-ui.js");
-const HARNESS_PATH: &str = "/botcheck-suite/tests/shared_ui_harness.js";
+const HARNESS: &str = shared_ui_harness_source::SOURCE;
 const MAX_JOBS: usize = 10_000;
 
 pub fn run(root: &Path, source: &str) -> Result<String, String> {
     let fixtures = Fixtures::new(root)?;
-    let harness = fixtures.read(HARNESS_PATH)?;
+    let harness = HARNESS;
     let runtime = Runtime::new().map_err(|error| error.to_string())?;
     runtime.set_memory_limit(64 * 1024 * 1024);
     runtime.set_max_stack_size(512 * 1024);
@@ -44,7 +51,7 @@ pub fn run(root: &Path, source: &str) -> Result<String, String> {
         .catch(&ctx)
         .map_err(|e| e.to_string())?;
         let verdict: Function = bootstrap
-            .call((harness.as_str(), source, read))
+            .call((harness, source, read))
             .catch(&ctx)
             .map_err(|e| e.to_string())?;
         Ok::<_, String>(Persistent::save(&ctx, verdict))

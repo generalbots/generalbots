@@ -11,7 +11,7 @@
 
 use super::blocks::{Block, BlockKind};
 use super::model::{
-    Line, Page, PlacedImage, Segment, Tag, BODY_LEADING, MARGIN, PAGE_HEIGHT, PAGE_WIDTH,
+    Line, Page, PageGeometry, PlacedImage, Rule, Segment, Tag, BODY_LEADING,
 };
 use super::style::{pieces, segment_for, style_for, tag_for, Piece};
 use super::text::measure;
@@ -37,23 +37,45 @@ pub(crate) struct Layouter {
     y: f32,
     top: f32,
     bottom: f32,
+    width: f32,
+    height: f32,
+    margin: f32,
     block_seq: usize,
 }
 
 impl Layouter {
     pub(crate) fn new_with_bounds(top: f32, bottom: f32) -> Self {
+        Self::new_with_geometry(PageGeometry::default(), top, bottom)
+    }
+
+    pub(crate) fn new_with_geometry(geometry: PageGeometry, top: f32, bottom: f32) -> Self {
         Self {
             pages: Vec::new(),
-            current: Page::default(),
+            current: Page::with_geometry(geometry.width, geometry.height, geometry.margin),
             y: top,
             top,
             bottom,
+            width: geometry.width,
+            height: geometry.height,
+            margin: geometry.margin,
             block_seq: 0,
         }
     }
 
+    pub(crate) fn content_width(&self) -> f32 {
+        self.width - self.margin * 2.0
+    }
+
+    pub(crate) fn content_left(&self) -> f32 {
+        self.margin
+    }
+
     pub(crate) fn content_bottom(&self) -> f32 {
         self.bottom
+    }
+
+    pub(crate) fn content_top(&self) -> f32 {
+        self.top
     }
 
     pub(crate) fn cursor(&self) -> f32 {
@@ -82,8 +104,16 @@ impl Layouter {
         self.current.images.push(image);
     }
 
+    /// Appends a table border rule computed by the table layout.
+    pub(crate) fn push_rule(&mut self, rule: Rule) {
+        self.current.rules.push(rule);
+    }
+
     fn new_page(&mut self) {
-        let page = std::mem::take(&mut self.current);
+        let page = std::mem::replace(
+            &mut self.current,
+            Page::with_geometry(self.width, self.height, self.margin),
+        );
         self.pages.push(page);
         self.y = self.top;
     }
@@ -168,7 +198,7 @@ impl Layouter {
         if !self.current.is_empty() {
             self.y -= style.space_before;
         }
-        let prepared = wrap_block(block);
+        let prepared = wrap_block(block, self.width, self.margin);
         let keep_together = matches!(block.kind, BlockKind::Heading(_))
             || prepared.len() <= KEEP_TOGETHER_LINES;
         let reserve = if matches!(block.kind, BlockKind::Heading(_)) {
@@ -186,7 +216,7 @@ impl Layouter {
         let label = format!("[object: {tag}]");
         let size = super::model::BODY_SIZE;
         let prepared = vec![PreparedLine {
-            x: MARGIN,
+            x: self.margin,
             size,
             leading: BODY_LEADING,
             width: measure(&label, size, false, false),
@@ -204,8 +234,8 @@ impl Layouter {
     fn add_image(&mut self, src: &str, alt: &str) {
         let jpeg = super::image::decode_jpeg_data_uri(src);
         let info = jpeg.as_deref().and_then(super::image::jpeg_info);
-        let max_width = PAGE_WIDTH - MARGIN * 2.0;
-        let max_height = (self.top - self.bottom).min(PAGE_HEIGHT / 2.0);
+        let max_width = self.content_width();
+        let max_height = (self.top - self.bottom).min(self.height / 2.0);
         let (width, height) = match info {
             Some(info) if info.width > 0 && info.height > 0 => {
                 let scale = (max_width / info.width as f32)
@@ -223,7 +253,7 @@ impl Layouter {
         }
         let y = (self.y - height).max(self.bottom);
         self.push_image(PlacedImage {
-            x: MARGIN,
+            x: self.margin,
             y,
             width,
             height,
@@ -240,23 +270,24 @@ impl Layouter {
         }
         if self.pages.is_empty() {
             // An empty document is still one printable page.
-            self.pages.push(Page::default());
+            self.pages
+                .push(Page::with_geometry(self.width, self.height, self.margin));
         }
         self.pages
     }
 }
 
 /// Wraps one block's inline content into lines, not yet placed on a page.
-pub(crate) fn wrap_block(block: &Block) -> Vec<PreparedLine> {
+pub(crate) fn wrap_block(block: &Block, page_width: f32, margin: f32) -> Vec<PreparedLine> {
     let style = style_for(&block.kind);
     let tag = tag_for(&block.kind);
-    let base_x = MARGIN + style.indent;
+    let base_x = margin + style.indent;
     let hanging_x = base_x + style.hanging;
     let mut out: Vec<PreparedLine> = Vec::new();
     let mut line: Vec<Segment> = Vec::new();
     let mut line_width = 0.0;
     let mut x = base_x;
-    let mut available = PAGE_WIDTH - MARGIN - x;
+    let mut available = page_width - margin - x;
 
     if let Some(marker) = style.marker.as_deref() {
         // The separating space is added with the first word, so the marker
@@ -272,7 +303,7 @@ pub(crate) fn wrap_block(block: &Block) -> Vec<PreparedLine> {
             Piece::Break => {
                 flush_line(&mut out, &mut line, x, line_width, &style, &tag);
                 x = hanging_x;
-                available = PAGE_WIDTH - MARGIN - x;
+                available = page_width - margin - x;
                 line_width = 0.0;
             }
             Piece::Word {
@@ -290,7 +321,7 @@ pub(crate) fn wrap_block(block: &Block) -> Vec<PreparedLine> {
                 if !line.is_empty() && line_width + space + width > available {
                     flush_line(&mut out, &mut line, x, line_width, &style, &tag);
                     x = hanging_x;
-                    available = PAGE_WIDTH - MARGIN - x;
+                    available = page_width - margin - x;
                     line_width = 0.0;
                 }
                 if !line.is_empty() {

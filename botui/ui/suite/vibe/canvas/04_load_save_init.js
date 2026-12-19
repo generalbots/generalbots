@@ -7,6 +7,48 @@
     var saveTimer = null;
     var loadGeneration = 0;
 
+    function escSvg(value) {
+        return String(value == null ? "" : value)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#39;");
+    }
+
+    function svgFromZones(zones, title) {
+        var cols = ["Web", "App", "API", "Data"];
+        var colors = { Web: "var(--id-hl-function)", App: "var(--id-success-text)", API: "var(--id-warn)", Data: "var(--id-accent)" };
+        var h = "";
+        cols.forEach(function (col, i) {
+            var z = (zones || []).find(function (x) { return String(x && x.name).toLowerCase() === String(col).toLowerCase(); });
+            var items = (z && z.items) || [];
+            if (!items.length) items = [col.toLowerCase()];
+            var x = 40 + i * 225;
+            h += '<rect x="' + x + '" y="70" width="185" height="340" rx="12" fill="#ffffff" stroke="' + colors[col] + '" stroke-width="2"/>';
+            h += '<text x="' + (x + 16) + '" y="98" font-family="system-ui" font-size="16" font-weight="700" fill="' + colors[col] + '">' + col + "</text>";
+            var y = 130;
+            items.slice(0, 5).forEach(function (item) {
+                h += '<rect x="' + (x + 14) + '" y="' + (y - 14) + '" width="157" height="22" rx="6" fill="#f1f5f9"/>';
+                h += '<text x="' + (x + 24) + '" y="' + y + '" font-family="monospace" font-size="11" fill="#334155">' + escSvg(item) + "</text>";
+                y += 32;
+            });
+        });
+        return '<svg viewBox="0 0 960 520" xmlns="http://www.w3.org/2000/svg">' +
+            '<rect x="16" y="20" width="928" height="480" rx="14" fill="#f8fafc" stroke="#cbd5e1"/>' +
+            '<text x="40" y="48" font-family="system-ui" font-size="16" font-weight="700" fill="#0f172a">' + escSvg(title || "Architecture") + "</text>" +
+            h + "</svg>";
+    }
+
+    function normalizeGenerated(parsed) {
+        if (!parsed || !parsed.generated || typeof parsed.generated !== "object") return parsed;
+        var generated = parsed.generated;
+        if (Array.isArray(generated.zones) && generated.zones.length) {
+            generated.svg = svgFromZones(generated.zones, generated.title || parsed.title || "Architecture");
+        }
+        return parsed;
+    }
+
     function readProjectDraw(pid) {
         return V.api("/api/vibe/projects/" + encodeURIComponent(pid) +
             "/files/content?path=" + encodeURIComponent("project.draw"), { method: "GET", headers: {} })
@@ -15,7 +57,7 @@
                 if (!text) throw new Error("no project.draw yet");
                 var parsed = JSON.parse(text);
                 if (!parsed || parsed.kind !== "vibe-design") throw new Error("not a vibe design file");
-                return parsed;
+                return normalizeGenerated(parsed);
             });
     }
 
@@ -42,7 +84,7 @@
                 }).sort(function (a, b) { return String(b.updated_at).localeCompare(String(a.updated_at)); })[0];
                 if (match) {
                     canvasId = match.canvas_id;
-                    V.applyContent(match.content);
+                    V.applyContent(normalizeGenerated(match.content));
                 } else {
                     V.state = { elements: [], connectors: [], generated: null };
                 }

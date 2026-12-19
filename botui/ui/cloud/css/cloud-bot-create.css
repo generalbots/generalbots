@@ -1,0 +1,95 @@
+/* #4232 — Create bot sheet and pending/ready tile styles.
+ * Uses only --id-* identity tokens from DESIGN-SYSTEM.md; wire this file on the
+ * Cloud dashboard when the bot-create fragment is linked in dashboard.html. */
+.bot-create {
+  display: grid;
+  gap: var(--id-space-3);
+  inline-size: min(100%, 32rem);
+  color: var(--id-text);
+  background: var(--id-surface-solid);
+  border: var(--id-stroke) solid var(--id-line);
+  border-radius: var(--id-radius-panel);
+  padding: var(--id-space-4);
+}
+.bot-create :is(input, select, button, a.btn) {
+  min-block-size: 44px;
+  min-inline-size: 0;
+  font: inherit;
+}
+.bot-create input,
+.bot-create select {
+  inline-size: 100%;
+  padding: var(--id-space-2) var(--id-space-3);
+  color: var(--id-text);
+  background: var(--id-surface-solid);
+  border: var(--id-stroke) solid var(--id-line);
+  border-radius: var(--id-radius-control);
+}
+.bot-create :is(input, select, button, a):focus-visible {
+  box-shadow: var(--id-focus);
+  outline: none;
+}
+.bot-create button[type="submit"] {
+  border: 0;
+  border-radius: var(--id-radius-control);
+  background: var(--id-accent);
+  color: var(--id-on-accent);
+  cursor: pointer;
+}
+.bot-create button[type="submit"]:disabled {
+  opacity: var(--id-disabled-opacity);
+  cursor: not-allowed;
+}
+.bot-create-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--id-space-2);
+  align-items: center;
+}
+.bot-create-dest,
+.bot-create-address,
+.bot-create-progress,
+.bot-create-owner,
+.bot-create-error {
+  overflow-wrap: anywhere;
+  color: var(--id-text);
+}
+.bot-create-compare {
+  display: grid;
+  gap: var(--id-space-2);
+  padding: var(--id-space-3);
+  border: var(--id-stroke) solid var(--id-line);
+  border-radius: var(--id-radius-card);
+  background: var(--id-surface-solid);
+}
+.bot-create-suggestions button {
+  min-block-size: 44px;
+  border-radius: var(--id-radius-control);
+  border: var(--id-stroke) solid var(--id-line);
+  background: var(--id-surface-solid);
+  color: var(--id-text);
+}
+.bot-tile {
+  min-block-size: 44px;
+  overflow-wrap: anywhere;
+}
+.bot-tile-link:focus-visible,
+.bot-open-action:focus-visible {
+  box-shadow: var(--id-focus);
+  outline: none;
+}
+@media (max-width: 26rem) {
+  .bot-create {
+    inline-size: 100%;
+    padding: var(--id-space-3);
+  }
+  .bot-create-actions > * {
+    flex: 1 1 100%;
+    min-block-size: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bot-create * {
+    transition: none;
+  }
+}

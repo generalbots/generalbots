@@ -67,18 +67,12 @@
     "vibe", "video", "vision"];
   // Registry ids a signed-out desktop must never launch directly. The server
   // keeps the final decision (401); this is the launcher-side sign-in gate.
-  var SIGNED_OUT_GATE = ["drive", "terminal", "editor", "browser", "integrations", "admin", "migration"];
-
-  var ALIASES = {
-    clockapp: "clock", "clock-widget": "clock", crm: "xrm", sales: "xrm",
-    admin: "settings", templates: "campaigns", "templates-app": "campaigns"
-  };
+  var SIGNED_OUT_GATE = ["drive", "terminal", "editor", "browser", "integrations", "migration"];
 
   var LIFECYCLE = { finalize: true, error: true, ack: true, clear: true };
 
-  function canonical(id, aliases) {
-    var map = aliases || ALIASES;
-    return map && map[id] || id;
+  function canonical(id) {
+    return id;
   }
 
   function contains(list, id) {
@@ -188,7 +182,7 @@
 
   /* Returns null when the id is no registry app, so the caller can fall back. */
   function reason(id, opts) {
-    var resolved = canonical(id, opts && opts.aliases);
+    var resolved = canonical(id);
     if (!knownApp(resolved)) return null;
     var rule = appRuleOf(resolved);
     var meta = metadataOf(resolved, opts);
@@ -206,7 +200,7 @@
   }
 
   function appPolicy(id, opts) {
-    var resolved = canonical(id, opts && opts.aliases);
+    var resolved = canonical(id);
     if (!knownApp(resolved)) return null;
     var rule = appRuleOf(resolved);
     var meta = metadataOf(resolved, opts);
@@ -374,7 +368,6 @@
     DISPOSITIONS: DISPOSITIONS,
     OPERATIONS: OPERATIONS,
     SIGNED_OUT_GATE: SIGNED_OUT_GATE,
-    ALIASES: ALIASES,
     classifyOperation: classifyOperation,
     appPolicy: appPolicy,
     reason: reason,

@@ -134,16 +134,13 @@ for removal.
 
 ### Removed launcher entries
 
-The duplicate clock widget, `concierge` (dead goal-plan wrapper) and
-`compliance` (empty dashboard) were removed from the launcher (#3424, #3430,
-#3432). `clock` is the single Clock app and desktop widget. Old clock widget
-links open Clock; `app://compliance` shows the "app removed" window with its
-surviving Settings destination. `app://concierge` and `/concierge` open Chat
-with an editable "Help me break down a goal" draft, and the goal-planning
-control also stays beside the empty-conversation actions; nothing is sent or
-executed until the person reviews it (#3542). `Preview` and `Minutes` stay
-routed but are internal: Preview opens a specific file, and Minutes lives in
-Meet's meeting details (#3377, #3378).
+The duplicate clock widget and the retired dashboard and goal-planning wrapper
+apps are gone (#3424, #3430, #3432); only live registry ids are shipped.
+`clock` is the single Clock app and desktop widget, no legacy alias table
+remains, and the goal-planning control stays beside the empty-conversation
+actions; nothing is sent or executed until the person reviews it (#3542).
+`Preview` and `Minutes` stay routed but are internal: Preview opens a specific
+file, and Minutes lives in Meet's meeting details (#3377, #3378).
 
 ## Documented surfaces that are not launcher apps
 
@@ -164,7 +161,6 @@ redirect notes. Each states what it is at the top of the page.
 | `sheet-parity-plan` | build plan for the Sheet app, tracked in the issue tracker |
 | `sources` | feature-flagged with no catalogue entry, so it cannot be launched today |
 | `suite` | the suite shell itself, not an app running inside it |
-| `templates-app` | not in the catalogue — Message Templates moved into Campaigns' Templates tab |
 | `tools` | security dashboard without a catalogue entry |
 | `vdi` | virtual-desktop view of the `desktop` app |
 | `vibe-db` | Vibe database view, reached from the Vibe app |
@@ -187,7 +183,6 @@ removal.
 - `sales-screen.svg` — redirect diagram to CRM
 - `sources-screen.svg` — feature-flagged repository surface
 - `suite-screen.svg` — suite shell
-- `templates-app-screen.svg` — bot template catalog page
 - `tools-screen.svg` — security dashboard
 - `vdi-screen.svg` — virtual desktop
 - `vibe-db-screen.svg` — Vibe database view

@@ -80,6 +80,7 @@ pub(crate) static ENDPOINT_PREFIX_APPS: &[(&str, &str)] = &[
     ("/api/player", "player"),
     ("/api/pos", "pos"),
     ("/api/products", "products"),
+    ("/api/project-planning", "project"),
     ("/api/projects", "project"),
     ("/api/rbac", "settings"),
     ("/api/reports", "analytics"),

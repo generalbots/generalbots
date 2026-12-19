@@ -369,7 +369,6 @@
             document.head.append(node);
         }
         addOnce("link", { selector: 'link[data-people-entity-chat]', rel: "stylesheet", href: "/suite/css/entity-chat.css", "data-people-entity-chat": "1" });
-        addOnce("link", { selector: 'link[data-people-entity-panel]', rel: "stylesheet", href: "/suite/js/entity-chat.css", "data-people-entity-panel": "1" });
         addOnce("script", { selector: 'script[data-people-entity-chat]', src: "/suite/js/entity-chat.js?v=1", "data-people-entity-chat": "1" });
         addOnce("script", { selector: 'script[data-people-handoff]', src: "/suite/people/modules/people-state/05_profile_handoff.js?v=1", "data-people-handoff": "1" });
         // #4083 — the comparison sheet is its own module and stylesheet so this

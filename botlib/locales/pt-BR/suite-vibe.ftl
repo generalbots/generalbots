@@ -57,11 +57,24 @@ vibe-git-branch-switch-failed = Falha ao trocar de branch: { $reason }
 vibe-git-commit-error = Erro de commit: { $reason }
 vibe-git-commit-failed = Falha no commit: { $reason }
 vibe-git-committing = Enviando commit…
+vibe-git-diff-binary = Arquivo binário — nenhum diff textual para exibir.
+vibe-git-diff-empty = Este arquivo está vazio — nada para revisar.
+vibe-git-diff-git-error = Erro do Git: { $reason }
+vibe-git-diff-oversized = Arquivo grande demais para visualizar.
+vibe-git-diff-request-error = Não foi possível carregar o diff: { $reason }
+vibe-git-diff-unavailable = Arquivo indisponível — pode ter sido movido ou excluído.
+vibe-git-diff-unchanged = Nenhuma alteração textual.
 vibe-git-pull-error = Erro no pull: { $reason }
 vibe-git-pull-failed = Falha no pull: { $reason }
 vibe-git-push-error = Erro no push: { $reason }
 vibe-git-push-failed = Falha no push: { $reason }
 vibe-git-pushing = Enviando…
+vibe-git-no-project = Selecione um projeto antes de usar o Controle de Versão.
+vibe-git-repository-unavailable = Repositório indisponível: { $reason }
+vibe-git-status-error = Erro de status: { $reason }
+vibe-git-tree-load-failed = Não foi possível carregar a árvore de arquivos: { $reason }
+vibe-git-branch-unavailable = Ramo indisponível
+vibe-git-unavailable = Indisponível
 vibe-graph-directives = Diretivas do AGENTS.md
 vibe-graph-loading = Carregando grafo…
 vibe-graph-loading-asks = Carregando perguntas…
@@ -92,6 +105,13 @@ vibe-project-delete-confirm = Excluir o projeto '{ $name }'? Isso remove suas VM
 vibe-project-delete-default-confirm = Excluir o projeto do bot padrão: { $message }
 vibe-project-delete-failed = Não foi possível excluir o projeto: { $reason }
 vibe-project-deleting = Excluindo projeto…
+vibe-project-delete-vm-pending = O projeto '{ $name }' não foi excluído porque não foi possível confirmar a remoção da VM na etapa { $phase }. Tente novamente quando o provedor de VM estiver disponível.
+vibe-project-delete-phase-check = verificação do provedor
+vibe-project-delete-phase-stop = parada da VM
+vibe-project-delete-phase-delete = remoção da VM
+vibe-project-delete-phase-confirm = confirmação da remoção
+vibe-project-delete-phase-record = registro de limpeza
+vibe-project-delete-phase-ownership = verificação de propriedade
 vibe-unknown-error = desconhecido
 
 # semantic i18n key (#2542)
@@ -157,6 +177,10 @@ vibe-np-runtime-summary = Runtime selecionado: { $runtime }
 vibe-np-runtime-summary-plain = Runtime selecionado: { $runtime }
 vibe-np-runtime-changed = { $from } não está disponível para { $kind }; runtime definido como { $to }. Voltar para { $previous } restaura { $from }.
 vibe-np-runtime-required = Escolha um runtime compatível com este projeto.
+vibe-np-dir-label = Diretório do crate/pacote (opcional)
+vibe-np-dir-placeholder = ex.: apps/rust-starter
+vibe-np-start-label = Comando de inicialização (opcional)
+vibe-np-start-placeholder = ex.: cargo run --release
 
 # #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
 vibe-mobile-actions = Ações do projeto
@@ -174,6 +198,7 @@ vibe-projects-none = Nenhum projeto
 vibe-projects-info = Informações do projeto
 vibe-projects-delete = Excluir projeto
 vibe-projects-unnamed = Projeto sem nome
+vibe-project-transition = Aguarde o carregamento do projeto selecionado.
 vibe-graph-outline-title = Estrutura
 vibe-graph-outline-toggle = Mostrar ou ocultar a estrutura
 
@@ -184,5 +209,103 @@ vibe-project-name-required = Please enter a project name
 # Hardcoded UI strings moved to the catalogue (#i18n gate)
 vibe-run-empty = Run events appear here — use the Chat button to talk to the agent.
 vibe-run-state-idle = IDLE
+vibe-run-no-tests = Nenhum teste foi executado
+vibe-run-stage-pending = pendente
+vibe-run-stage-running = em execução
+vibe-run-stage-completed = concluído
+vibe-run-stage-failed = falhou
+vibe-run-stage-timed-out = tempo esgotado
+vibe-run-stage-skipped = ignorado
+vibe-new-app-runtime = Aplicativo Node, Python ou Rust em uma VM de desenvolvimento
 vibe-deploy-projects-unavailable = projects unavailable
 vibe-deploy-signin = sign in to list projects
+
+# #4462 — development Run progress, failure phase and retry path.
+vibe-run-select-project = SELECIONE UM PROJETO PRIMEIRO
+vibe-run-starting = Iniciando { $project }…
+vibe-run-provisioning = Iniciando { $project } — provisionando a VM de desenvolvimento…
+vibe-run-opening-bot = Abrindo a janela do bot (TESTE)…
+vibe-run-bot-running = { $project } está em execução — abrindo a conversa de TESTE…
+vibe-run-bot-hint = BOT { $project } (TESTE) EM EXECUÇÃO
+vibe-run-opening-browser = Abrindo o aplicativo no navegador…
+vibe-run-running-status = Executando { $project } na VM de desenvolvimento
+vibe-run-running-hint = EXECUTANDO { $project } NA VM DE DESENVOLVIMENTO
+vibe-run-running-dev-vm = EM EXECUÇÃO NA VM DE DESENVOLVIMENTO — ABRINDO NAVEGADOR
+vibe-run-bot-unavailable = Conversa de TESTE aberta (VM de desenvolvimento indisponível)
+vibe-run-bot-no-vm-hint = SEM VM DE DESENVOLVIMENTO — CONVERSA DE TESTE ABERTA
+vibe-run-failed-status = { $project } falhou durante { $phase } — { $reason }. Pressione Run para tentar novamente.
+vibe-run-failed-generic = A execução de desenvolvimento falhou
+vibe-run-phase-provision = provisionamento da VM
+vibe-run-phase-start = inicialização da VM
+vibe-run-phase-file-transfer = transferência de arquivos
+vibe-run-phase-app-process = processo do aplicativo
+vibe-run-phase-readiness = verificação de prontidão
+vibe-run-phase-preview = proxy de visualização
+vibe-run-phase-workspace = arquivos do workspace
+vibe-run-phase-unknown = execução de desenvolvimento
+
+# #4346 — Run Logger project-scoped history state.
+vibe-run-history-select-project = Selecione um projeto para ver o histórico de execuções.
+
+# #4342 — Run Logger tool-call accounting and waiting state.
+vibe-run-tool-calls = chamadas de ferramenta
+vibe-run-tool-calls-unknown = chamadas de ferramenta —
+vibe-run-tool-calls-stale = chamadas de ferramenta desatualizadas
+vibe-run-failed-calls = falharam
+vibe-run-skipped-calls = ignoradas
+vibe-run-retried-calls = repetidas
+vibe-run-waiting-model = Aguardando resposta do modelo
+vibe-run-waiting-approval = Aguardando aprovação
+vibe-run-queued = Na fila — aguardando início
+vibe-run-count-stale = Status desatualizado — tentando novamente
+vibe-run-calls = chamadas
+vibe-run-calls-unknown = chamadas —
+vibe-run-todo-empty = Nenhuma tarefa ainda — inicie uma execução para ver suas etapas.
+vibe-run-history-loading = Carregando execuções…
+vibe-run-history-unavailable = Não foi possível carregar o histórico de execuções.
+vibe-run-history-empty = Nenhuma execução para este projeto ainda.
+
+# #4514 — Project Properties run totals cover all runs, while the list is bounded.
+vibe-project-run-count = Total de execuções
+vibe-project-history-limited = Mostrando as últimas { $shown } de { $total } execuções. Os totais incluem todas as execuções.
+
+# #4471 — agent run stop control and cancellation states.
+vibe-run-stopping = Parando…
+vibe-run-stop-agent = Parar agente
+vibe-run-stop-failed = Não foi possível parar a execução
+vibe-run-stop-timeout = O pedido de parada expirou — a execução ainda está ativa
+vibe-run-stop-confirm-timeout = A parada foi solicitada, mas a execução ainda está ativa
+vibe-run-pause-unavailable = Pausa não é suportada — use Parar agente
+vibe-run-no-run-stop = Nenhuma execução para parar
+vibe-run-already-finished = Execução já finalizada
+vibe-run-preview-closed = Pré-visualização fechada
+vibe-run-status-running = EM EXECUÇÃO
+vibe-run-status-start-failed = FALHA AO INICIAR
+vibe-run-status-deploying = IMPLANTANDO
+vibe-run-deploy-failed = FALHA NO DEPLOY
+vibe-run-run-in-progress = Já existe uma execução ativa — pare-a antes de implantar.
+
+# #4464 — automatic development workspace cleanup never targets non-development VMs.
+vibe-dev-workspace-stop-failed = Não foi possível parar a área de trabalho de desenvolvimento "{ $workspace }" (último estado conhecido: { $state }). { $reason }
+vibe-dev-vm-lookup-invalid = Resposta inválida ao listar as VMs
+vibe-dev-vm-lookup-failed = Falha ao listar as VMs
+vibe-dev-vm-stop-invalid = Resposta inválida ao parar a VM
+vibe-dev-vm-stop-failed = Falha ao parar a VM
+vibe-dev-vm-stop-mismatch = A resposta de parada da VM se refere a outra instância
+vibe-dev-vm-stop-unconfirmed = O provedor de VM não confirmou que a instância parou
+
+# #4518 — diretório de publicação para sites importados com index.html em subdiretório.
+vibe-publish-root-label = Diretório de publicação
+vibe-publish-root-placeholder = ex.: site
+vibe-publish-root-hint = Pasta que contém index.html (ou app.py). Deixe vazio para publicar da raiz do repositório.
+vibe-publish-root-save = Salvar diretório de publicação
+vibe-publish-root-saved = Diretório de publicação salvo.
+vibe-publish-root-save-failed = Não foi possível salvar o diretório de publicação
+vibe-projects-checkout-failed = Falha no checkout
+vibe-projects-checkout-error = Erro no checkout
+vibe-projects-retry-checkout = Tentar checkout novamente
+vibe-np-checkout-failed-kept = O projeto foi mantido, mas o checkout do repositório falhou: { $reason }
+vibe-np-shallow-label = Clone raso (profundidade 1 — mais rápido para repositórios grandes)
+vibe-deploy-app-security = 🔐 SEGURANÇA DO APP
+vibe-run-last-check = Última verificação
+vibe-run-failed-chat = Execução falhou: { $reason }

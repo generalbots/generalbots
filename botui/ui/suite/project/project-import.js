@@ -1,4 +1,13 @@
 
+function projectCsrfHeaders(extra) {
+    var headers = Object.assign({}, extra || {});
+    try {
+        var match = String(document.cookie || "").match(/(?:^|;\s*)csrf_token=([^;]+)/);
+        if (match) headers["X-CSRF-Token"] = decodeURIComponent(match[1]);
+    } catch (e) { }
+    return headers;
+}
+
 function projectAlert(message, title) {
     if (window.GBModal && typeof window.GBModal.alert === 'function') {
         window.GBModal.alert(message, title || (typeof projectT === 'function' ? projectT('project-alert-title', 'Project') : 'Project'));
@@ -12,16 +21,28 @@ function projectAlert(message, title) {
 async function removeDependency(taskId, predecessorId) {
     if (typeof projectIsLoaded === 'function' && !projectIsLoaded()) return;
     try {
+        const body = typeof projectMutationBody === 'function'
+            ? projectMutationBody({ predecessor_id: predecessorId })
+            : { predecessor_id: predecessorId };
         const resp = await fetch(`/api/tasks/${taskId}/dependencies/remove`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ predecessor_id: predecessorId })
+            body: JSON.stringify(body)
         });
         if (resp.ok) {
             await loadProjectData(currentProjectId);
             showTaskDetail(taskId);
         } else {
-            projectAlert(projectT('project-dependency-remove-failed', 'Failed to remove dependency'));
+            let data = null;
+            if (typeof resp.text === 'function') {
+                try { const text = await resp.text(); data = text ? JSON.parse(text) : null; } catch (e) { data = null; }
+            }
+            const conflict = typeof projectIsConflict === 'function'
+                ? projectIsConflict(resp.status, data)
+                : resp.status === 409;
+            projectAlert(conflict && typeof projectConflictMessage === 'function'
+                ? projectConflictMessage(data)
+                : projectT('project-dependency-remove-failed', 'Failed to remove dependency'));
         }
     } catch (e) {
         projectAlert(projectT('project-error', 'Error: ' + e.message, { error: e.message }));
@@ -110,15 +131,30 @@ async function updateTaskProgress(taskId, pct) {
         null
     );
     try {
+        const body = typeof projectMutationBody === 'function'
+            ? projectMutationBody({ percent_complete: requested })
+            : { percent_complete: requested };
         const resp = await fetch(`/api/tasks/${taskId}/progress`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ percent_complete: requested })
+            body: JSON.stringify(body)
         });
         // A newer edit for this task owns the UI now; a late failure from an
         // older write must not undo the newer acknowledgement.
         if (taskProgressEditSeq[String(taskId)] !== seq) return;
-        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        if (!resp.ok) {
+            let data = null;
+            if (typeof resp.text === 'function') {
+                try { const text = await resp.text(); data = text ? JSON.parse(text) : null; } catch (e) { data = null; }
+            }
+            const conflict = typeof projectIsConflict === 'function'
+                ? projectIsConflict(resp.status, data)
+                : resp.status === 409;
+            if (conflict && typeof projectConflictMessage === 'function') {
+                throw new Error(projectConflictMessage(data));
+            }
+            throw new Error('HTTP ' + resp.status);
+        }
         commitTaskProgress(taskId, requested);
         setTaskProgressSlider(taskId, requested);
         setTaskProgressFeedback(
@@ -311,68 +347,370 @@ function showUnsupportedMppImportNotice(detail) {
 }
 
 function projectImportIsNativeMpp(file) {
+    if (window.GBProjectMpp && typeof window.GBProjectMpp.isMppFile === "function") {
+        return window.GBProjectMpp.isMppFile(file);
+    }
     const name = String((file && file.name) || '').toLowerCase();
     const type = String((file && file.type) || '').toLowerCase();
     return /\.mpp$/.test(name) || type === 'application/vnd.ms-project';
+}
+
+function projectImportCanReadMpp(file) {
+    if (window.GBProjectMpp && typeof window.GBProjectMpp.canOpen === "function") {
+        return window.GBProjectMpp.canOpen(file);
+    }
+    return projectImportIsNativeMpp(file);
 }
 
 function projectImportLooksUnsupportedMpp(detail) {
     return /\.mpp|\bmpp\d|mpp_unsupported|microsoft project/i.test(String(detail || ''));
 }
 
+function projectImportIdempotencyKey(file) {
+    if (!file) return '';
+    var raw = [file.name || '', file.size || 0, file.lastModified || 0].join(':');
+    var hash = 0;
+    for (var i = 0; i < raw.length; i += 1) {
+        hash = ((hash << 5) - hash + raw.charCodeAt(i)) | 0;
+    }
+    return 'project-import-' + Math.abs(hash).toString(16) + '-' + (file.size || 0);
+}
+
 async function handleImportFile(input) {
     const file = input.files && input.files[0];
     if (!file) return;
 
-    if (projectImportIsNativeMpp(file) && input.getAttribute('data-allow-mpp') !== '1') {
+    if (projectImportCanReadMpp(file) && input.getAttribute('data-allow-mpp') !== '1') {
         input.value = '';
         showUnsupportedMppImportNotice();
         return;
     }
 
-    const form = new FormData();
-    form.append('file', file);
+    // #4267 — every import, including a new project without a current
+    // selection, is previewed before it is committed. Cancel in the preview
+    // closes without uploading or changing the current selection.
+    if (window.ProjectImportRevision &&
+        typeof window.ProjectImportRevision.offerMode === 'function') {
+        window.ProjectImportRevision.offerMode(file, input, function () {
+            performImportFile(file, input);
+        });
+        return;
+    }
+    return performImportFile(file, input);
+}
 
-    try {
-        const resp = await fetch('/api/projects/import', { method: 'POST', body: form });
-        if (resp.ok) {
-            const result = await resp.json();
-            input.value = '';
-            hideProjectImportNotice();
-            if (result.warnings && result.warnings.length) {
-                projectAlert(projectImportWarningText(result), projectT('project-import-warnings-title', 'Import warnings'));
-            }
-            loadProjectList();
-            if (result.project && result.project.id) {
-                selectProject(result.project.id);
-            }
-        } else {
-            const err = await resp.json().catch(() => ({}));
-            input.value = '';
-            if (projectImportLooksUnsupportedMpp(err.error)) {
-                showUnsupportedMppImportNotice(err.error);
-            } else {
-                showProjectImportNotice(
-                    projectT('project-import-failed', 'Import failed: {error}', { error: err.error || resp.status }),
-                    [{
-                        label: projectT('action-cancel', 'Cancel'),
-                        action: 'cancel',
-                        onClick: hideProjectImportNotice
-                    }]
-                );
-            }
-        }
-    } catch (e) {
+async function performImportFile(file, input) {
+    if (!file) return;
+
+    if (projectImportCanReadMpp(file) && input.getAttribute('data-allow-mpp') !== '1') {
         input.value = '';
+        showUnsupportedMppImportNotice();
+        return;
+    }
+
+    const idempotencyKey = projectImportIdempotencyKey(file);
+    const unsavedText = projectT('project-import-unsaved',
+        'The import was not durably saved. The current plan is unchanged.');
+    const retryNotice = function (message) {
+        const retry = function () { submit(); };
         showProjectImportNotice(
-            projectT('project-error', 'Error: {error}', { error: e.message }),
+            message + ' ' + unsavedText,
             [{
+                label: projectT('action-retry', 'Retry'),
+                action: 'retry',
+                onClick: retry
+            }, {
                 label: projectT('action-cancel', 'Cancel'),
                 action: 'cancel',
                 onClick: hideProjectImportNotice
             }]
         );
+    };
+    const submit = function () {
+        hideProjectImportNotice();
+        const form = new FormData();
+        form.append('file', file);
+        return fetch('/api/projects/import', {
+            method: 'POST',
+            headers: projectCsrfHeaders({ 'Idempotency-Key': idempotencyKey }),
+            body: form
+        }).then(function (resp) {
+            if (resp.ok) {
+                return resp.json().then(function (result) {
+                    // Only acknowledge after the server reports the durable commit.
+                    if (result && result.durable === false) {
+                        throw new Error(unsavedText);
+                    }
+                    input.value = '';
+                    hideProjectImportNotice();
+                    if (result.warnings && result.warnings.length) {
+                        projectAlert(projectImportWarningText(result), projectT('project-import-warnings-title', 'Import warnings'));
+                    }
+                    loadProjectList();
+                    if (result.project && result.project.id) {
+                        selectProject(result.project.id);
+                    }
+                });
+            }
+            return resp.json().catch(function () { return {}; }).then(function (err) {
+                if (projectImportIsNativeMpp(file) || projectImportLooksUnsupportedMpp(err.error)) {
+                    input.value = '';
+                    showUnsupportedMppImportNotice(err.error);
+                } else {
+                    retryNotice(projectT(
+                        'project-import-failed',
+                        'Import failed: {error}',
+                        { error: err.error || resp.status }
+                    ));
+                }
+            });
+        }).catch(function (e) {
+            const reason = e && e.message ? e.message : String(e);
+            retryNotice(projectT('project-error', 'Error: ' + reason, { error: reason }));
+        });
+    };
+    await submit();
+}
+
+function projectExportNotice() {
+    return document.getElementById('project-export-notice');
+}
+
+function hideProjectExportNotice() {
+    const notice = projectExportNotice();
+    if (!notice) return;
+    notice.textContent = '';
+    notice.removeAttribute('data-tone');
+    notice.removeAttribute('role');
+    notice.removeAttribute('aria-live');
+    notice.setAttribute('hidden', 'hidden');
+    notice.hidden = true;
+}
+
+function showProjectExportNotice(message, actions, tone, taskLinks) {
+    const notice = projectExportNotice();
+    if (!notice) {
+        projectAlert(message);
+        return;
     }
+    notice.textContent = '';
+    notice.setAttribute('role', 'alert');
+    notice.setAttribute('aria-live', 'assertive');
+    notice.setAttribute('aria-atomic', 'true');
+    notice.setAttribute('data-tone', tone || 'error');
+    notice.removeAttribute('hidden');
+    notice.hidden = false;
+
+    const text = document.createElement('p');
+    text.className = 'project-import-notice-text';
+    text.textContent = String(message);
+    notice.appendChild(text);
+
+    if (taskLinks && taskLinks.length) {
+        const list = document.createElement('ul');
+        list.className = 'project-export-task-links';
+        taskLinks.forEach(function (link) {
+            if (!link || !link.href) return;
+            const item = document.createElement('li');
+            const anchor = document.createElement('a');
+            anchor.href = String(link.href);
+            anchor.textContent = String(link.label || link.href);
+            anchor.addEventListener('click', function (event) {
+                if (typeof showTaskDetail === 'function' && link.task_id) {
+                    if (event && typeof event.preventDefault === 'function') event.preventDefault();
+                    showTaskDetail(link.task_id);
+                }
+            });
+            item.appendChild(anchor);
+            list.appendChild(item);
+        });
+        if (list.children && list.children.length) notice.appendChild(list);
+    }
+
+    const row = document.createElement('div');
+    row.className = 'project-import-notice-actions';
+    (actions || []).forEach(function (spec) {
+        row.appendChild(projectImportButton(spec.label, spec.action, spec.onClick));
+    });
+    if (row.children && row.children.length) {
+        notice.appendChild(row);
+        const first = row.querySelector('button');
+        if (first && typeof first.focus === 'function') first.focus();
+    }
+}
+
+function projectExportXmlAction() {
+    return {
+        label: projectT('project-export-xml-action', 'Export Project XML'),
+        action: 'xml',
+        onClick: function () {
+            hideProjectExportNotice();
+            exportProject('xml');
+        }
+    };
+}
+
+function projectExportCancelAction() {
+    return {
+        label: projectT('action-cancel', 'Cancel'),
+        action: 'cancel',
+        onClick: hideProjectExportNotice
+    };
+}
+
+function projectExportSaveCopyAnywayAction() {
+    return {
+        label: projectT('project-export-save-copy-anyway', 'Save a copy anyway'),
+        action: 'save-copy',
+        onClick: function () {
+            hideProjectExportNotice();
+            downloadProjectExport('mpp', true);
+        }
+    };
+}
+
+function projectExportTaskLabel(taskId, field) {
+    const tasks = (typeof currentTasks !== 'undefined' && currentTasks) || [];
+    for (let i = 0; i < tasks.length; i += 1) {
+        if (String(tasks[i].id) === String(taskId)) {
+            const name = tasks[i].name || tasks[i].wbs || String(taskId);
+            return String(field || 'field') + ' · ' + String(name);
+        }
+    }
+    return String(field || 'field') + ' · ' + String(taskId);
+}
+
+function projectExportFieldLinks(preflight) {
+    const out = [];
+    const fields = (preflight && Array.isArray(preflight.unsupported_fields)) ? preflight.unsupported_fields : [];
+    fields.forEach(function (field) {
+        const ids = Array.isArray(field.task_ids) ? field.task_ids : [];
+        const links = Array.isArray(field.task_links) ? field.task_links : [];
+        ids.forEach(function (id, index) {
+            out.push({
+                href: links[index] || ('#task-' + id),
+                label: projectExportTaskLabel(id, field.field),
+                task_id: id
+            });
+        });
+    });
+    return out;
+}
+
+function projectExportUnsupportedFieldText(preflight) {
+    const fields = ((preflight && Array.isArray(preflight.unsupported_fields))
+        ? preflight.unsupported_fields : []).map(function (field) {
+        return String(field.field || 'field') + ' (' + String(field.affected_count || 0) + ')';
+    }).join(', ');
+    return projectT(
+        'project-export-unsupported-fields',
+        '{count} field(s) cannot be saved at full fidelity: {fields}. Save a copy or export Project XML instead.',
+        { count: (preflight && preflight.affected_total) || 0, fields: fields }
+    );
+}
+
+async function projectExportCapabilities() {
+    const resp = await fetch(`/api/projects/${currentProjectId}/export?format=capabilities`);
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    return resp.json();
+}
+
+async function projectExportPreflight() {
+    const resp = await fetch(`/api/projects/${currentProjectId}/export?format=mpp-preflight`);
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    return resp.json();
+}
+
+/* The native .mpp save entry only appears when the server advertises a verified
+ * writer for this build. An unavailable writer is never advertised as a button. */
+async function refreshProjectExportMppAction() {
+    const button = document.getElementById('project-export-mpp-menu-btn');
+    if (!button) return;
+    if (!currentProjectId) {
+        button.hidden = true;
+        button.disabled = true;
+        return;
+    }
+    try {
+        const caps = await projectExportCapabilities();
+        const mpp = caps && caps.export && caps.export.mpp;
+        const verified = !!(mpp && mpp.write === true && mpp.write_verified === true);
+        button.hidden = !verified;
+        button.disabled = !verified;
+    } catch (e) {
+        button.hidden = true;
+        button.disabled = true;
+    }
+}
+
+async function downloadProjectExport(fmt, acknowledgeLoss) {
+    const suffix = acknowledgeLoss ? '&acknowledge_loss=true' : '';
+    const saveMode = fmt === 'mpp' ? '&save_mode=copy' : '';
+    const resp = await fetch(`/api/projects/${currentProjectId}/export?format=${encodeURIComponent(fmt)}${saveMode}${suffix}`);
+    if (!resp.ok) {
+        let detail = null;
+        try { detail = await resp.json(); } catch (e) { detail = null; }
+        if (resp.status === 409 && detail && detail.required_decision) {
+            const rows = Array.isArray(detail.affected_rows) ? detail.affected_rows : [];
+            const message = projectT(
+                'project-export-csv-loss',
+                'This format cannot carry approved baselines or tracking fields. Affected rows: {rows}',
+                { rows: rows.join(', ') }
+            );
+            showProjectExportNotice(
+                message,
+                [
+                    {
+                        label: projectT('project-export-csv-ack', 'Export reduced CSV anyway'),
+                        action: 'ack',
+                        onClick: function () {
+                            hideProjectExportNotice();
+                            downloadProjectExport(fmt, true);
+                        }
+                    },
+                    projectExportXmlAction(),
+                    projectExportCancelAction()
+                ],
+                'warning'
+            );
+            return;
+        }
+        if (detail && detail.error === 'destructive_overwrite_refused') {
+            showProjectExportNotice(
+                projectT(
+                    'project-export-overwrite-refused',
+                    'Destructive overwrite was refused because native Microsoft Project save fidelity could not be established. The original file was left untouched; save a copy or export Project XML instead.'
+                ),
+                [projectExportXmlAction(), projectExportCancelAction()],
+                'error',
+                projectExportFieldLinks(detail.preflight)
+            );
+        } else if (detail && detail.error === 'unsupported_format') {
+            showProjectExportNotice(
+                detail.message || projectT(
+                    'project-export-mpp-unavailable',
+                    'Native Microsoft Project (.mpp) save is not available in this build. Export Project XML (.xml) instead; nothing was overwritten.'
+                ),
+                [projectExportXmlAction(), projectExportCancelAction()],
+                'error',
+                projectExportFieldLinks(detail.preflight)
+            );
+        } else {
+            const reason = (detail && (detail.message || detail.error)) || resp.status;
+            projectAlert(projectT('project-export-failed', 'Export failed: ' + resp.status, { error: reason }));
+        }
+        return;
+    }
+    const blob = await resp.blob();
+    const name = (currentProjectData && (currentProjectData.name || 'project')) || 'project';
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name + '.' + fmt;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
 }
 
 async function exportProject(format) {
@@ -381,23 +719,56 @@ async function exportProject(format) {
         projectAlert(projectT('project-not-loaded', 'Wait for the project to finish loading, then try again.'));
         return;
     }
-    const fmt = format || 'xml';
+    const fmt = String(format || 'xml').toLowerCase();
     try {
-        const resp = await fetch(`/api/projects/${currentProjectId}/export?format=${fmt}`);
-        if (!resp.ok) {
-            projectAlert(projectT('project-export-failed', 'Export failed: ' + resp.status, { error: resp.status }));
+        if (fmt === 'mpp') {
+            const caps = await projectExportCapabilities();
+            const mppCap = caps && caps.export && caps.export.mpp;
+            if (!mppCap || mppCap.write !== true || mppCap.write_verified !== true) {
+                let preflight = null;
+                try { preflight = await projectExportPreflight(); } catch (e) { preflight = null; }
+                let message = projectT(
+                    'project-export-mpp-unavailable',
+                    'Native Microsoft Project (.mpp) save is not available in this build. Export Project XML (.xml) instead; nothing was overwritten.'
+                );
+                let links = [];
+                if (preflight && Array.isArray(preflight.unsupported_fields) && preflight.unsupported_fields.length) {
+                    message += ' ' + projectExportUnsupportedFieldText(preflight);
+                    links = projectExportFieldLinks(preflight);
+                }
+                showProjectExportNotice(
+                    message,
+                    [projectExportXmlAction(), projectExportCancelAction()],
+                    'error',
+                    links
+                );
+                return;
+            }
+            const preflight = await projectExportPreflight();
+            if (preflight && preflight.affected_total > 0) {
+                showProjectExportNotice(
+                    projectExportUnsupportedFieldText(preflight),
+                    [projectExportSaveCopyAnywayAction(), projectExportXmlAction(), projectExportCancelAction()],
+                    'warning',
+                    projectExportFieldLinks(preflight)
+                );
+                return;
+            }
+            if (!preflight || preflight.native_write_available !== true) {
+                showProjectExportNotice(
+                    projectT(
+                        'project-export-overwrite-refused',
+                        'Destructive overwrite was refused because native Microsoft Project save fidelity could not be established. The original file was left untouched; save a copy or export Project XML instead.'
+                    ),
+                    [projectExportXmlAction(), projectExportCancelAction()],
+                    'error'
+                );
+                return;
+            }
+            await downloadProjectExport('mpp');
             return;
         }
-        const blob = await resp.blob();
-        const name = (currentProjectData && (currentProjectData.name || 'project')) || 'project';
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = name + '.' + (fmt === 'mpp' ? 'xml' : fmt);
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        URL.revokeObjectURL(url);
+        await downloadProjectExport(fmt);
     } catch (e) {
         projectAlert(projectT('project-error', 'Error: ' + e.message, { error: e.message }));
     }
@@ -428,6 +799,34 @@ function showNewTaskForm() {
                 <div class="form-group">
                     <label>End Date</label>
                     <input type="date" id="new-task-end" class="form-input" />
+                </div>
+                <div class="form-group">
+                    <label>${projectT('project-col-mode', 'Task mode')}</label>
+                    <select id="new-task-mode" class="form-input">
+                        <option value="auto">${projectT('project-task-mode-auto', 'Auto scheduled')}</option>
+                        <option value="manual">${projectT('project-task-mode-manual', 'Manual')}</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>${projectT('project-task-constraint', 'Constraint')}</label>
+                    <select id="new-task-constraint" class="form-input">
+                        <option value="as_soon_as_possible">${projectT('project-constraint-asap', 'As soon as possible')}</option>
+                        <option value="as_late_as_possible">${projectT('project-constraint-alap', 'As late as possible')}</option>
+                        <option value="start_no_earlier_than">${projectT('project-constraint-snet', 'Start no earlier than')}</option>
+                        <option value="start_no_later_than">${projectT('project-constraint-snlt', 'Start no later than')}</option>
+                        <option value="finish_no_earlier_than">${projectT('project-constraint-fnet', 'Finish no earlier than')}</option>
+                        <option value="finish_no_later_than">${projectT('project-constraint-fnlt', 'Finish no later than')}</option>
+                        <option value="must_start_on">${projectT('project-constraint-mso', 'Must start on')}</option>
+                        <option value="must_finish_on">${projectT('project-constraint-mfo', 'Must finish on')}</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>${projectT('project-task-constraint-date', 'Constraint date')}</label>
+                    <input type="date" id="new-task-constraint-date" class="form-input" />
+                </div>
+                <div class="form-group">
+                    <label>${projectT('project-task-deadline', 'Deadline')}</label>
+                    <input type="date" id="new-task-deadline" class="form-input" />
                 </div>
                 <div class="form-actions" style="display:flex;gap:0.5rem;margin-top:1rem">
                     <button class="btn-cancel" onclick="closeNewTaskForm()">Cancel</button>
@@ -503,27 +902,59 @@ async function createTask() {
     const endEl = document.getElementById('new-task-end');
     const start = (startEl && startEl.value) || projectToday();
     const end = endEl ? endEl.value : '';
-    // #3745 — task dates are inclusive: Jan 5 through Jan 7 is a 3-day task.
-    const duration_days = window.GBProjectSchedule &&
-        typeof window.GBProjectSchedule.inclusiveDurationDays === 'function'
-        ? window.GBProjectSchedule.inclusiveDurationDays(start, end || start)
-        : 1;
+    const modeEl = document.getElementById('new-task-mode');
+    const constraintEl = document.getElementById('new-task-constraint');
+    const constraintDateEl = document.getElementById('new-task-constraint-date');
+    const deadlineEl = document.getElementById('new-task-deadline');
+    // #4277 — task dates are inclusive working days: Friday 4 Sep through
+    // Monday 7 Sep is two working days on a Mon–Fri calendar, not four civil
+    // days. Use the project calendar (weekends, holidays and working week).
+    const settings = (currentProjectData && currentProjectData.settings) || {};
+    const scheduleApi = window.GBProjectSchedule;
+    let duration_days = 1;
+    if (scheduleApi && typeof scheduleApi.workingDurationDays === 'function' && end) {
+        duration_days = scheduleApi.workingDurationDays(start, end, {
+            working_days: settings.working_days || settings.workingDays,
+            holidays: settings.holidays,
+            hours_per_day: settings.hours_per_day != null ? settings.hours_per_day : settings.hoursPerDay,
+            working_windows: settings.working_windows || settings.workingWindows,
+            calendar_exceptions: settings.calendar_exceptions || settings.calendarExceptions
+        });
+        if (!duration_days) duration_days = 1;
+    } else if (scheduleApi && typeof scheduleApi.inclusiveDurationDays === 'function') {
+        duration_days = scheduleApi.inclusiveDurationDays(start, end || start);
+    }
 
     try {
+        const payload = {
+            name: name,
+            start_date: start,
+            duration_days: duration_days
+        };
+        if (modeEl && modeEl.value) payload.task_mode = modeEl.value;
+        if (constraintEl && constraintEl.value) payload.constraint_type = constraintEl.value;
+        if (constraintDateEl && constraintDateEl.value) payload.constraint_date = constraintDateEl.value;
+        if (deadlineEl && deadlineEl.value) payload.deadline = deadlineEl.value;
         const resp = await fetch(`/api/projects/${currentProjectId}/tasks`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                name: name,
-                start_date: start,
-                duration_days: duration_days
-            })
+            body: JSON.stringify(typeof projectMutationBody === 'function'
+                ? projectMutationBody(payload) : payload)
         });
         if (resp.ok) {
             closeNewTaskForm();
             loadProjectData(currentProjectId);
         } else {
-            projectAlert(projectT('project-create-task-failed', 'Failed to create task'));
+            let data = null;
+            if (typeof resp.text === 'function') {
+                try { const text = await resp.text(); data = text ? JSON.parse(text) : null; } catch (e) { data = null; }
+            }
+            const conflict = typeof projectIsConflict === 'function'
+                ? projectIsConflict(resp.status, data)
+                : resp.status === 409;
+            projectAlert(conflict && typeof projectConflictMessage === 'function'
+                ? projectConflictMessage(data)
+                : projectT('project-create-task-failed', 'Failed to create task'));
         }
     } catch (e) {
         projectAlert(projectT('project-error', 'Error: ' + e.message, { error: e.message }));
@@ -708,14 +1139,7 @@ async function loadProjectList(query) {
 (function(){ var __cb = function() {
     renderGantt(currentTasks, currentZoom);
     loadProjectList();
-    const params = window.__gbAppParams__ || {};
-    if (params.project_id) {
-        const target = params.project_id;
-        let tries = 0;
-        const tryOpen = () => {
-            if (typeof selectProject === "function") { selectProject(target); }
-            if (tries++ < 15) { setTimeout(tryOpen, 500); }
-        };
-        setTimeout(tryOpen, 400);
+    if (window.ProjectNavigation && typeof window.ProjectNavigation.boot === "function") {
+        window.ProjectNavigation.boot();
     }
 }; if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", __cb); } else { __cb(); } })();

@@ -96,32 +96,6 @@ pub async fn update_employee(headers: HeaderMap, Path(id): Path<String>, Json(it
     Ok(Json(serde_json::json!({"item": {"id": parsed, "name": name, "email": email, "department": department, "role": role, "status": status}})))
 }
 
-pub async fn list_recruitment(headers: HeaderMap) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
-    ensure_schema_sync()?;
-    let branch = resolve_branch(&headers);
-    let pool = db::pool()?;
-    let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
-    #[derive(diesel::QueryableByName)]
-    struct Row {
-        #[diesel(sql_type = diesel::sql_types::Uuid)] id: Uuid,
-        #[diesel(sql_type = diesel::sql_types::Text)] position: String,
-        #[diesel(sql_type = diesel::sql_types::Text)] department: String,
-        #[diesel(sql_type = diesel::sql_types::Text)] status: String,
-        #[diesel(sql_type = diesel::sql_types::BigInt)] candidates: i64,
-        #[diesel(sql_type = diesel::sql_types::Timestamptz)] opened_at: chrono::DateTime<Utc>,
-    }
-    let rows: Vec<Row> = diesel::sql_query(
-        "SELECT id, position, department, status, candidates, opened_at
-         FROM hr_recruitment WHERE branch_id = $1 ORDER BY opened_at DESC LIMIT 500",
-    ).bind::<diesel::sql_types::Uuid, _>(branch)
-    .load(&mut conn).map_err(db::map_diesel_err)?;
-    let items: Vec<serde_json::Value> = rows.into_iter().map(|r| serde_json::json!({
-        "id": r.id, "position": r.position, "department": r.department,
-        "status": r.status, "candidates": r.candidates, "opened_at": r.opened_at,
-    })).collect();
-    Ok(Json(serde_json::json!({"items": items})))
-}
-
 pub async fn list_attendance(headers: HeaderMap) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     ensure_schema_sync()?;
     let branch = resolve_branch(&headers);
@@ -347,8 +321,10 @@ pub async fn create_recruitment(headers: HeaderMap, Json(item): Json<serde_json:
     let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
     let id = Uuid::new_v4();
     let now = Utc::now();
-    let position = item.get("position").and_then(|v| v.as_str()).unwrap_or("").to_string();
-    let department = item.get("department").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let position = crate::recruitment::clean_position(item.get("position").and_then(|v| v.as_str()))
+        .map_err(|message| (StatusCode::UNPROCESSABLE_ENTITY, message.to_string()))?;
+    let department = crate::recruitment::clean_department(item.get("department").and_then(|v| v.as_str()))
+        .map_err(|message| (StatusCode::UNPROCESSABLE_ENTITY, message.to_string()))?;
     diesel::sql_query(
         "INSERT INTO hr_recruitment (id, position, department, status, candidates, opened_at, branch_id, updated_at)
          VALUES ($1, $2, $3, 'open', 0, $4, $5, $4)",
@@ -359,7 +335,7 @@ pub async fn create_recruitment(headers: HeaderMap, Json(item): Json<serde_json:
     .bind::<diesel::sql_types::Timestamptz, _>(now)
     .bind::<diesel::sql_types::Uuid, _>(branch)
     .execute(&mut conn).map_err(db::map_diesel_err)?;
-    Ok(Json(serde_json::json!({"item": {"id": id, "position": position, "department": department, "status": "open", "candidates": 0, "opened_at": now}})))
+    Ok(Json(serde_json::json!({"item": {"id": id, "position": position, "department": department, "status": "open", "visibility": "internal", "candidates": 0, "opened_at": now}})))
 }
 
 pub async fn start_review_cycle(headers: HeaderMap, Json(item): Json<serde_json::Value>) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
@@ -372,7 +348,7 @@ pub async fn start_review_cycle(headers: HeaderMap, Json(item): Json<serde_json:
     let start = item.get("start_date").and_then(|v| v.as_str()).and_then(|s| chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d").ok());
     let end = item.get("end_date").and_then(|v| v.as_str()).and_then(|s| chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d").ok());
     let total: i64 = diesel::sql_query(
-        "SELECT COUNT(*) AS c FROM hr_employees WHERE branch_id = $1 AND status = 'active'",
+        "SELECT COUNT(*) AS c FROM hr_employees WHERE branch_id = $1 AND status IN ('active', 'on_leave')",
     ).bind::<diesel::sql_types::Uuid, _>(branch)
     .get_result::<CountRow>(&mut conn).map_err(db::map_diesel_err)?.c;
     diesel::sql_query(

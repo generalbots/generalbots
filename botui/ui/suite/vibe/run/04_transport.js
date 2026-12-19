@@ -1,6 +1,6 @@
 
 
-    function runFocus(runId) {
+    function runFocus(runId, opts) {
         if (!runId) return;
         if (state.runId && String(state.runId) !== String(runId) && typeof snapshotOutput === "function") {
             snapshotOutput(activeProjectId());
@@ -11,20 +11,36 @@
         state.metrics = null;
         state.events = [];
         state.loadedPipeline = false;
+        state.pipelineMode = "";
+        state.pipelineKey = "";
+        state.pipeline = null;
         state.progress = 0;
         state.phase = "planning";
         state.stageDone = {};
+        state.stageStates = {};
         state.stageActive = null;
+        state.currentOperation = "";
+        state.runWaitCondition = "";
+        state.pollStale = false;
+        state.pollStaleFor = "";
         var card = q("vibeRunCard");
         if (card) card.classList.remove("visible");
         var sources = q("vibeSourcesSection");
         if (sources) sources.style.display = "none";
         setText("vibeRunId", "RUN " + shortRunId(state.runId));
         renderRunCard();
+        renderEventLog();
+        renderTodoBoard();
+        if (typeof syncRunStopControls === "function") syncRunStopControls();
+        if (typeof syncExecOverlay === "function") syncExecOverlay();
+        if (typeof reconcileRunVisuals === "function") reconcileRunVisuals();
+        state.paused = false;
         startPolling();
         startTicker();
-        loadRuns();
-        loadSessions();
+        if (!opts || opts.skipLists !== true) {
+            loadRuns();
+            loadSessions();
+        }
     }
 
 
@@ -243,4 +259,83 @@
                     vibeSafeMsg("system", "✅ Deploy finished — could not resolve the public URL.");
                 }
             });
+    }
+
+    function playRun() {
+        state.paused = false;
+        if (typeof hasActiveRun === "function" && hasActiveRun()) {
+            updateRibbonStatus(transportStatus(), "running");
+            if (window.VibeWindows && typeof window.VibeWindows.openRunDock === "function") {
+                window.VibeWindows.openRunDock();
+            }
+            return Promise.resolve({ ok: true, run_id: state.runId, active: true });
+        }
+        if (typeof start !== "function") {
+            return Promise.resolve({ ok: false, error: "start_unavailable" });
+        }
+        var projectName = typeof currentProject !== "undefined" && currentProject ? String(currentProject) : "";
+        var intent = vibeT("vibe-review-run-project", "Run project") + (projectName ? " " + projectName : "");
+        return start(intent, { auto_approve: true }).then(function (result) {
+            updateRibbonStatus(vibeT("vibe-run-status-running", "RUNNING"), "running");
+            if (window.VibeWindows && typeof window.VibeWindows.openRunDock === "function") {
+                window.VibeWindows.openRunDock();
+            }
+            var pid = typeof currentProjectId !== "undefined" ? currentProjectId : null;
+            if (pid && window.VibeShell && window.VibeShell.toolbar &&
+                typeof window.VibeShell.toolbar.openProjectApp === "function") {
+                window.VibeShell.toolbar.openProjectApp(pid);
+            }
+            return result || { ok: true };
+        }).catch(function (error) {
+            updateRibbonStatus(vibeT("vibe-run-status-start-failed", "START FAILED"), "error");
+            return { ok: false, error: (error && error.message) || "start failed" };
+        });
+    }
+
+    function retryRun() {
+        state.paused = false;
+        var current = state.run;
+        var canRetry = state.runId && current &&
+            (current.state === "failed" || current.state === "cancelled");
+        if (!canRetry) return playRun();
+        return api("/api/vibe/run/" + encodeURIComponent(state.runId) + "/retry", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: "{}"
+        }).then(function (data) {
+            if (data && data.success && data.run_id) {
+                runFocus(data.run_id);
+                if (window.VibeWindows && typeof window.VibeWindows.openRunDock === "function") {
+                    window.VibeWindows.openRunDock();
+                }
+                return { ok: true, run_id: data.run_id };
+            }
+            return playRun();
+        }).catch(function () { return playRun(); });
+    }
+
+    function deployRun() {
+        if (typeof hasActiveRun === "function" && hasActiveRun()) {
+            var activeMsg = vibeT("vibe-run-run-in-progress",
+                "A run is already active — stop it before deploying.");
+            uiMsg(activeMsg);
+            updateRibbonStatus(activeMsg, "hint");
+            return Promise.resolve({ ok: false, error: "run_active" });
+        }
+        if (typeof start !== "function") {
+            return Promise.resolve({ ok: false, error: "start_unavailable" });
+        }
+        var projectName = typeof currentProject !== "undefined" && currentProject ? String(currentProject) : "";
+        var intent = vibeT("vibe-review-deploy-project", "Deploy…") + (projectName ? " " + projectName : "");
+        uiMsg("\uD83D\uDE80 " + intent);
+        return start(intent, { pipeline_mode: "deploy", auto_approve: true }).then(function (result) {
+            updateRibbonStatus(vibeT("vibe-run-status-deploying", "DEPLOYING"), "running");
+            if (window.VibeWindows && typeof window.VibeWindows.openRunDock === "function") {
+                window.VibeWindows.openRunDock();
+            }
+            return result || { ok: true };
+        }).catch(function (error) {
+            updateRibbonStatus(vibeT("vibe-run-deploy-failed", "DEPLOY FAILED"), "error");
+            return { ok: false, error: (error && error.message) || "deploy failed" };
+        });
     }

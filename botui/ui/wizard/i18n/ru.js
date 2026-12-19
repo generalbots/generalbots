@@ -310,4 +310,10 @@ window.GBWizardLocales["ru"] = {
   "agent.state-paused": "the installation was paused",
   "agent.state-stalled": "the installation stopped making progress",
   "install.comp.unknown": "Component",
+  "finish.desktop-group": "Группа приложений",
+  "finish.desktop-group-default": "General Bots",
+  "finish.desktop-shortcut": "Ярлык на рабочем столе",
+  "finish.desktop-status": "Регистрация ярлыков",
+  "finish.desktop-registered": "Зарегистрировано",
+  "finish.desktop-pending": "Ещё не зарегистрировано",
 };

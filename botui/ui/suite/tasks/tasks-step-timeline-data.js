@@ -1,15 +1,22 @@
 "use strict";
 /* #3488 — task/manifest loading and step normalization for the timeline. */
 (function (window) {
+  function interpolate(text, params) {
+    var values = params && typeof params === "object" ? params : {};
+    return String(text).replace(/\{\s*\$?\s*([^{}\s]+)\s*\}/g, function (token, name) {
+      return Object.prototype.hasOwnProperty.call(values, name) ? String(values[name]) : token;
+    });
+  }
+
   function t(key, fallback, params) {
-    if (typeof window.gbT === "function") return window.gbT(key, fallback, params || {});
     var text = String(fallback == null ? key : fallback);
-    if (params && typeof params === "object") {
-      Object.keys(params).forEach(function (name) {
-        text = text.split("{" + name + "}").join(String(params[name]));
-      });
+    if (typeof window.gbT === "function") {
+      try { text = window.gbT(key, text, params || {}); } catch (_error) { /* use fallback */ }
     }
-    return text;
+    // Keep the offline/fallback path safe when a legacy translator returns the
+    // fallback unchanged. Fluent placeholders use `{ $name }`, while older
+    // Tasks strings used `{name}`; both forms are valid here.
+    return interpolate(text, params);
   }
 
   function headers() {

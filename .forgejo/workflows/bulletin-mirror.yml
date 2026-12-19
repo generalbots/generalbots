@@ -32,7 +32,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Integrity self-test
-        run: python3 scripts/bulletin_mirror.py --self-test
+        run: cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin content-tools -- bulletin_mirror --self-test
       - name: Configure published revision and surfaces
         id: config
         env:
@@ -60,7 +60,7 @@ jobs:
           set -euo pipefail
           url_a="${SURFACE_A/<PREFIX>/$PREFIX}"
           url_b="${SURFACE_B/<PREFIX>/$PREFIX}"
-          python3 scripts/bulletin_mirror.py check-mirrors \
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin content-tools -- bulletin_mirror check-mirrors \
             --url "$url_a" --url "$url_b" --expected-revision "$REVISION"
       - name: Uptime probe from the ALM host
         env:

@@ -1,0 +1,198 @@
+# Workspace Rust test selection matrix (#4162).
+#
+# Every member declared in the root `Cargo.toml` `[workspace].members` table
+# must be either selected by a `cargo test -p ...` invocation in
+# `.github/workflows/ci.yml` or covered by exactly one reviewed disposition
+# below. `check-workspace-tests --check` fails on unaccounted members, stale
+# dispositions, stale expected counts, unknown members and fixture selector
+# drift. Deferred dispositions require an owner, a reason and a follow-up.
+#
+# Selection categories are derived from the workflow selectors, never from
+# hand-maintained claims: a filtered invocation cannot satisfy full_library.
+# Coverage floors are measured by the separate `unit-coverage` matrix and are
+# intentionally not counted here.
+
+[meta]
+issue = 4162
+workflow = ".github/workflows/ci.yml"
+
+[expected]
+members = 124
+members_with_test_markers = 119
+full_library = 33
+full_binary = 1
+filtered = 4
+platform_specific = 1
+integration_only = 1
+deferred = 84
+exclusions = 8
+
+# Deterministic offline fixture selections. These are verified against the
+# owning crates' actual test names and the exact workflow invocation.
+[[fixture]]
+id = "admission"
+job = "botcore-admission-tests"
+crate = "botcore"
+target = "lib"
+no_default_features = true
+features = ["chat"]
+selector = "shared::memory_admission::gate::tests::"
+required_tests = [
+  "over_upload_cap_returns_413",
+  "small_ceiling_refuses_a_peak_that_a_laptop_admits",
+  "busy_class_returns_429_then_recovers_on_drop",
+  "classes_do_not_share_permits",
+  "snapshot_exposes_cgroup_queue_and_fairness_state",
+  "queued_waiter_is_observable_and_cancellation_safe",
+  "async_admission_succeeds_when_a_slot_is_free",
+  "the_peak_budget_is_shared_across_office_classes",
+  "a_small_save_is_not_starved_by_large_office_work",
+  "one_tenant_cannot_hold_every_office_class",
+  "the_waiting_queue_is_bounded_by_upload_bytes",
+  "the_waiting_queue_is_bounded_by_count",
+  "the_snapshot_stays_content_free",
+  "a_refused_reservation_leaves_no_drift",
+  "fairness_refusals_are_retryable",
+]
+
+[[fixture]]
+id = "events"
+job = "botevents-fixture-tests"
+crate = "botevents"
+target = "lib"
+features = []
+selector = "office::runtime_tenant_tests::"
+required_tests = [
+  "scope_ownership_is_exact_and_fails_closed",
+  "two_tenants_cannot_list_or_replay_each_others_dead_letters",
+  "an_invalid_scope_has_no_pipeline_at_all",
+]
+
+# #4469 — VM-hour accounting/checkpoint tests run against a throwaway
+# PostgreSQL service (and execute the read-only legacy assessment fixture).
+[[fixture]]
+id = "vm-hours-metering"
+job = "vm-hours-metering-tests"
+crate = "botvibe"
+target = "lib"
+features = []
+selector = "metering"
+required_tests = [
+  "accounting_model_settles_once_and_excludes_downtime",
+  "failed_skipped_and_unaccounted_observations_never_settle",
+  "record_observation_sql_guards_running_checkpoint_and_account_flag",
+  "samples_stop_retries_and_restarts_settle_each_interval_once",
+  "legacy_vm_hour_rows_stay_intact_and_excluded_from_views_and_caps",
+]
+
+# Reviewed dispositions for members that have no CI test invocation yet.
+# Each deferred member below appears in exactly one group; a new member without
+# a selection or disposition fails the check.
+
+[[disposition]]
+class = "deferred"
+owner = "workspace-test maintainers"
+reason = "No source test attributes under the member tree; there is no unit-test selection to claim yet."
+follow_up = "#4162 review: add focused tests or record the explicit thin-glue rationale"
+crates = [
+  "bothandoff",
+  "botitsm",
+  "botnvidia",
+  "botpublic",
+  "botzip",
+]
+
+[[disposition]]
+class = "deferred"
+owner = "workspace-test maintainers"
+reason = "Desktop inventory/desktop-boundary crate; it needs the dedicated desktop job libraries and must not run in the plain Linux unit job."
+follow_up = "#4162 follow-up: decide a dedicated botdesktop job alongside #2497 or keep it deferred"
+crates = [
+  "botdesktop",
+]
+
+[[disposition]]
+class = "deferred"
+owner = "workspace-test maintainers"
+reason = "Library has source test attributes but is not in the workspace-tests matrix yet; no full-library selector is claimed."
+follow_up = "#4162 follow-up: add to workspace-tests after the per-crate memory budget check"
+crates = [
+  "botattendance",
+  "botattendant",
+  "botautomation",
+  "botautotask",
+  "botbanking",
+  "botbasic_ai",
+  "botbasic_compiler",
+  "botbasic_core",
+  "botbasic_data",
+  "botbasic_system",
+  "botbilling",
+  "botbiometry",
+  "botbrazil",
+  "botbrowser",
+  "botbrowserpolicy",
+  "botcalendar",
+  "botcanvas",
+  "botchannelbindings",
+  "botchannels-core",
+  "botclock",
+  "botcloud",
+  "botcompliance",
+  "botconnectors",
+  "botconsent",
+  "botcorebot",
+  "botcoredirectory",
+  "botcoreoauth",
+  "botcorepkg",
+  "botcoresecrets",
+  "botcoresession",
+  "botdashboards",
+  "botdatabase",
+  "botdeployment",
+  "botdesigner",
+  "botdomains",
+  "boteditor",
+  "botfraud",
+  "botgit",
+  "botgl",
+  "bothr",
+  "botinventory",
+  "botkyc",
+  "botlearn",
+  "botlegal",
+  "botllm",
+  "botm365",
+  "botmaintenance",
+  "botmarketing",
+  "botmarketplace",
+  "botmeet",
+  "botmemory",
+  "botminutes",
+  "botmodelsbridge",
+  "botmonitoring",
+  "botmultimodal",
+  "botpeople",
+  "botplan",
+  "botplayer",
+  "botpos",
+  "botproviders",
+  "botqdrant",
+  "botresearch",
+  "botretail",
+  "botsampledata",
+  "botsearch",
+  "botsecurity",
+  "botsecurity-crypto",
+  "botsecurity-protection",
+  "botsocial",
+  "bottax",
+  "bottemplates",
+  "bottickets",
+  "bottimeclock",
+  "bottimeseries",
+  "botuifragments",
+  "botvideo",
+  "botweba",
+  "botworkspaces",
+]

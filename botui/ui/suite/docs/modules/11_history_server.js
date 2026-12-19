@@ -49,6 +49,7 @@
       if (!mod) return;
       var key = e.key.toLowerCase();
       if (key !== "z" && key !== "y") return;
+      if (!docId()) return;
       e.preventDefault();
       walk(key === "y" || e.shiftKey ? "redo" : "undo");
     });

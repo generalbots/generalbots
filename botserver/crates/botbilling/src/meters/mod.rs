@@ -203,5 +203,7 @@ mod tests {
 mod with_aggregation_interval;
 mod calculate_trend;
 mod metering_aggregation_job;
+mod persistent;
 
 pub use metering_aggregation_job::*;
+pub use persistent::*;

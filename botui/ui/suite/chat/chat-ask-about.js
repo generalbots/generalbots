@@ -9,7 +9,6 @@
   var RETURN_KEY = "gb-chat-return-context";
   var HANDOFF_TTL = 10 * 60 * 1000;
   var STATE = { ctx: null, announcing: false, applying: false, bound: false };
-
   function t(key, fallback, params) {
     if (typeof window.gbT === "function") return window.gbT(key, fallback, params || {});
     var text = String(fallback == null ? key : fallback);
@@ -20,11 +19,9 @@
     }
     return text;
   }
-
   function storage(kind) {
     try { return window[kind]; } catch (error) { return null; }
   }
-
   function sessionKey() {
     if (window.GBChatDrafts && typeof window.GBChatDrafts.sessionKey === "function") {
       return window.GBChatDrafts.sessionKey();
@@ -32,22 +29,18 @@
     var cs = window.ChatState || {};
     return String(cs.currentSessionId || ("bot:" + (cs.currentBotId || "default")));
   }
-
   function composer() {
     return document.getElementById("messageInput");
   }
-
   function footer() {
     var input = composer();
     var form = document.getElementById("chatForm");
     return document.querySelector("#chat-app footer") ||
       (form && form.parentNode) || (input && input.parentNode) || null;
   }
-
   function chip() {
     return document.getElementById("gbChatAskAbout");
   }
-
   function ensureChip() {
     if (chip()) return chip();
     var host = footer();
@@ -75,7 +68,6 @@
     else host.appendChild(el);
     return el;
   }
-
   function announce(message, kind) {
     var el = ensureChip();
     if (!el) return;
@@ -84,7 +76,6 @@
     if (kind === "error") el.classList.add("is-error");
     else el.classList.remove("is-error");
   }
-
   function setQuestionButton(visible) {
     var el = ensureChip();
     if (!el) return;
@@ -93,7 +84,6 @@
     button.hidden = !visible;
     button.textContent = t("chat-ask-about-insert", "Insert question");
   }
-
   function render() {
     var el = ensureChip();
     if (!el) return;
@@ -260,7 +250,6 @@
       return: { app: "chat", messageId: id, params: {} }
     };
   }
-
   function checkAccess(ctx) { return Boolean(ctx && ctx.sessionId === sessionKey()); }
   function entityChat() { return window.GBEntityChat || null; }
   function askAbout(div, sender) {
@@ -292,19 +281,17 @@
     if (local) { try { local.removeItem(HANDOFF_KEY); } catch (error) { /* ignore */ } }
     consumePayload(result.payload || { context: ctx.excerpt, question: ctx.question });
   }
-
   function replyTo(div, sender) {
     applyContext(contextFromMessage(div, sender, ""));
   }
-
   function readReturn() {
     var store = storage("sessionStorage");
     try { return JSON.parse((store && store.getItem(RETURN_KEY)) || "null"); } catch (error) { return null; }
   }
-
   function contextFromPayload(payload) {
     // #3834 — notes travel outside the question, bound to their deck/slide.
     var bound = window.GBChatAskNotes ? window.GBChatAskNotes.bind(payload) : { notes: "" };
+    var entity = payload.entity || {};
     return {
       messageId: "",
       excerpt: String(payload.context || "").trim(),
@@ -313,20 +300,23 @@
       sessionId: sessionKey(),
       source: bound.source || "",
       question: String(payload.question || ""),
+      projectId: String(payload.projectId || entity.projectId || ""),
+      projectName: String(payload.projectName || entity.projectName || ""),
+      branch: String(payload.branch || entity.branch || ""),
+      file: String(payload.file || entity.file || ""),
+      recheck: typeof payload.recheck === "function" ? payload.recheck : null,
       notes: bound.notes || "",
       notesKey: bound.notesKey || "",
       return: readReturn(),
       crossApp: true
     };
   }
-
   function consumePayload(payload, options) {
     if (!payload || STATE.announcing) return;
     STATE.announcing = true;
     try { applyContext(contextFromPayload(payload), options); }
     finally { STATE.announcing = false; }
   }
-
   function consumeStoredHandoff() {
     var store = storage("localStorage");
     if (!store) return false;
@@ -340,7 +330,6 @@
     consumePayload(payload);
     return true;
   }
-
   function bindComposerQuestion() {
     var input = composer();
     if (!input || input.dataset.gbAskBound === "1") return;
@@ -354,7 +343,6 @@
       }
     });
   }
-
   function bindQa() {
     var log = document.getElementById("messages");
     if (!log || log.dataset.gbAskLongPress === "1") return;
@@ -386,7 +374,6 @@
       event.preventDefault();
     });
   }
-
   function boot() {
     if (!composer()) return false;
     bindComposerQuestion();
@@ -424,7 +411,15 @@
 
   // #3834 — read-only snapshot of the draft Chat holds for review.
   function review() {
-    return STATE.ctx && window.GBChatAskNotes ? window.GBChatAskNotes.review(STATE.ctx) : null;
+    if (!STATE.ctx) return null;
+    if (window.GBChatAskNotes) return window.GBChatAskNotes.review(STATE.ctx);
+    var snapshot = { source: STATE.ctx.source || "", context: STATE.ctx.excerpt || "",
+      question: STATE.ctx.question || "", crossApp: STATE.ctx.crossApp === true };
+    ["projectId", "projectName", "branch", "file"].forEach(function (key) {
+      if (STATE.ctx[key]) snapshot[key] = STATE.ctx[key];
+    });
+    if (typeof STATE.ctx.recheck === "function") snapshot.recheck = STATE.ctx.recheck;
+    return snapshot;
   }
 
   window.GBChatAskAbout = {

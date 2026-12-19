@@ -138,8 +138,8 @@ jobs:
             echo "::warning::$VERSION is not a product tag; keeping the Cargo.toml version"
             exit 0
           fi
-          python3 scripts/release_version.py --root . sync "${VERSION#v}"
-          python3 scripts/release_version.py --root . check
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin content-tools -- release_version --root . sync "${VERSION#v}"
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin content-tools -- release_version --root . check
           {
             echo "BOTSERVER_BUILD_VERSION=${VERSION#v}"
             echo "BOTSERVER_COMMIT=$(git rev-parse --short HEAD)"

@@ -93,6 +93,12 @@ function buildAuthDestination(dest, identity, handoff, originOverride, preferCoo
   var origin = originOverride || window.location.origin;
   var target = isAllowedOrigin(dest, origin, null, cookieDomainOverride)
     ? dest : defaultDestination('/dashboard', origin);
+  try {
+    var currentSearch = typeof window !== 'undefined' && window.location ? window.location.search : '';
+    if (currentSearch && window.GB_AUTH_OFFER && typeof window.GB_AUTH_OFFER.carryPublicQuery === 'function') {
+      target = window.GB_AUTH_OFFER.carryPublicQuery(target, currentSearch);
+    }
+  } catch (_) {   }
   var domain = ssoCookieDomain(cookieDomainOverride);
   var originHost = '';
   try { originHost = new URL(origin).hostname; } catch (_) { originHost = ''; }
@@ -107,10 +113,59 @@ function buildAuthDestination(dest, identity, handoff, originOverride, preferCoo
   return SSO.destination(target, identity, state, origin);
 }
 
+var PUBLIC_AUTH_KEYS = ["provider", "offer", "plan", "template", "locale", "embedded",
+  "authRequestID", "authRequest", "redirect", "return_to", "ref", "campaign", "source", "app"];
+function publicAuthQuery(search) {
+  var source;
+  try { source = new URLSearchParams(String(search || "")); } catch (_) { return ""; }
+  var out = new URLSearchParams();
+  PUBLIC_AUTH_KEYS.forEach(function (key) {
+    if (!source.has(key)) return;
+    var value = source.get(key) || "";
+    if (!value || value.length > 512) return;
+    if (/[\u0000-\u001f\u007f\\]/.test(value)) return;
+    if (key === "redirect" || key === "return_to") {
+      if (value.charAt(0) !== "/" || value.charAt(1) === "/") return;
+    }
+    out.set(key, value);
+  });
+  return out.toString();
+}
+function carryPublicQuery(target, sourceSearch) {
+  var u = new URL(target.href || target, window.location.origin);
+  var source = new URLSearchParams(String(sourceSearch || ""));
+  PUBLIC_AUTH_KEYS.forEach(function (key) {
+    if (!source.has(key) || u.searchParams.has(key)) return;
+    var value = source.get(key) || "";
+    if (!value || value.length > 512) return;
+    if (/[\u0000-\u001f\u007f\\]/.test(value)) return;
+    if (key === "redirect" || key === "return_to") {
+      if (value.charAt(0) !== "/" || value.charAt(1) === "/") return;
+    }
+    u.searchParams.set(key, value);
+  });
+  return u;
+}
+function selectedOfferPayload() {
+  try {
+    var params = new URLSearchParams(window.location.search);
+    var out = {};
+    ["provider", "offer", "plan", "template"].forEach(function (key) {
+      var value = params.get(key) || "";
+      if (value && value.length <= 80 && /^[A-Za-z0-9._:-]+$/.test(value)) out[key] = value;
+    });
+    return out;
+  } catch (_) { return {}; }
+}
+
 function cloudTargetOrigin() {
   var configured = (window.CLOUD_CONFIG && window.CLOUD_CONFIG.baseUrl) ||
     window.GB_CLOUD_URL || window.location.origin;
   return SSO.trustedOrigin(configured, window.location.origin) || window.location.origin;
+}
+
+if (typeof window !== 'undefined') {
+  window.GB_AUTH_OFFER = { publicAuthQuery: publicAuthQuery, carryPublicQuery: carryPublicQuery, selectedOfferPayload: selectedOfferPayload };
 }
 
 function notifyParentSuccess(token, email, name, handoff) {
@@ -156,18 +211,44 @@ function announce(liveEl, msg) {
   if (liveEl) liveEl.textContent = msg || '';
 }
 function showFormError(errEl, liveEl, msg) {
+  var text = msg == null ? '' : String(msg);
   if (errEl) {
-    errEl.textContent = msg;
-    errEl.style.display = 'block';
+    /* One visible error surface; #login-live is kept for progress only so
+     * screen readers and sighted users do not get the failure twice. */
+    errEl.textContent = text;
+    errEl.style.display = text ? 'block' : 'none';
   }
-  announce(liveEl, msg);
+  if (liveEl) liveEl.textContent = errEl ? '' : text;
+}
+
+function isBackendUnavailable(status, data) {
+  if (status >= 500) return true;
+  if (!data || typeof data !== 'object') return false;
+  var code = String(data.error_code || data.code || data.error || '');
+  if (/^(proxy_error|backend_unavailable|service_unavailable)$/i.test(code)) return true;
+  var detail = String(data.detail || data.message || '');
+  return /proxy error|error sending request|backend[_ ]unavailable|service[_ ]unavailable/i.test(detail) ||
+    /\b(?:localhost|127\.0\.0\.1|\[::1\]):\d+\b/i.test(detail);
+}
+
+function authErrorMessage(status, data, fallbackKey, fallbackText) {
+  if (isBackendUnavailable(status, data)) {
+    var signup = fallbackKey === 'signup-error-failed';
+    return _t(signup ? 'signup-error-service-unavailable' : 'login-error-service-unavailable',
+      signup
+        ? 'The account service is temporarily unavailable. Try again in a moment; if it persists, contact your administrator.'
+        : 'The sign-in service is temporarily unavailable. Try again in a moment; if it persists, contact your administrator.');
+  }
+  var raw = data && typeof data === 'object' ? (data.detail || data.message || data.error || '') : '';
+  if (typeof raw === 'string' && raw.trim()) return raw.trim();
+  return _t(fallbackKey, fallbackText);
 }
 
 /* #4145 — a phone suspends a request when the app is backgrounded or the
  * keyboard dismisses. Without a deadline the button stayed disabled forever and
  * every later tap was a silent no-op. */
 var AUTH_TIMEOUT_MS = 20000;
-var loginBusy = false;
+var loginBusy = false, signupBusy = false;
 
 function loginInput(id) {
   var el = document.getElementById(id);
@@ -178,6 +259,8 @@ function authRequestPath(path, payload) {
   var controller = typeof AbortController === 'function' ? new AbortController() : null;
   var options = {
     method: 'POST',
+    credentials: 'same-origin',
+    cache: 'no-store',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
   };
@@ -252,7 +335,8 @@ async function handleLogin(e) {
     let data = {};
     try { data = JSON.parse(text); } catch (_) { data = { detail: text }; }
     if (!res.ok) {
-      showFormError(errEl, liveEl, data.detail || data.error || _t('login-error-failed', 'Login failed. Check your credentials.'));
+      showFormError(errEl, liveEl, authErrorMessage(
+        res.status, data, 'login-error-failed', 'Login failed. Check your credentials.'));
       return;
     }
     if (data.redirect) {
@@ -330,7 +414,9 @@ function signupSubmitLabel() {
 }
 
 async function handleSignup(e) {
-  e.preventDefault();
+  if (e && typeof e.preventDefault === 'function') e.preventDefault();
+  if (signupBusy) return;
+  signupBusy = true;
   const btn    = document.getElementById('signup-btn');
   const errEl  = document.getElementById('signup-error');
   const liveEl = document.getElementById('signup-live');
@@ -344,27 +430,47 @@ async function handleSignup(e) {
   const creating = _t('signup-creating', 'Creating account…');
   const progress = _t('signup-auth-progress', 'Creating your account, please wait…');
 
-  errEl.textContent = '';
-  errEl.style.display = 'none';
+  if (errEl) { errEl.textContent = ''; errEl.style.display = 'none'; }
   announce(liveEl, progress);
-  btn.disabled = true;
-  showBusy(btn, creating);
+  if (btn) btn.disabled = true;
+  if (btn) showBusy(btn, creating);
 
   var succeeded = false;
   try {
-    const res = await fetch(`${API_BASE}/auth/signup`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        email, name, bot_name: botName, password, plan, template,
-        locale: currentLocale(),
-      }),
+    const res = await authRequestPath(`${API_BASE}/auth/signup`, {
+      email, name, bot_name: botName, password, plan, template,
+      locale: currentLocale(),
+      ...(window.GB_AUTH_OFFER && typeof window.GB_AUTH_OFFER.selectedOfferPayload === 'function'
+        ? window.GB_AUTH_OFFER.selectedOfferPayload() : {}),
     });
     const text = await res.text();
     let data = {};
     try { data = JSON.parse(text); } catch (_) { data = { detail: text }; }
     if (!res.ok) {
-      showFormError(errEl, liveEl, data.detail || _t('signup-error-failed', 'Signup failed.'));
+      showFormError(errEl, liveEl, authErrorMessage(
+        res.status, data, 'signup-error-failed', 'Signup failed.'));
+      return;
+    }
+    const signupState = window.GBSignupResume && typeof window.GBSignupResume.classify === 'function'
+      ? window.GBSignupResume.classify(data) : null;
+    // HTTP 200 means the request was accepted, not that a session exists.
+    // Awaiting verification and resumable setup must stay on this form until
+    // the server reports a ready account with a real session token.
+    const canCompleteSignup = signupState
+      ? (signupState.quoteOnly || (signupState.ready && typeof data.token === 'string' && data.token.length > 0))
+      : (data.ready === true && typeof data.token === 'string' && data.token.length > 0);
+    if (!canCompleteSignup) {
+      if (signupState && signupState.verificationRequired) {
+        showFormError(errEl, liveEl, _t(
+          'auth-email-sent-to',
+          'Your account was created. Check your email to verify the address before signing in.'
+        ));
+      } else {
+        showFormError(errEl, liveEl, _t(
+          'signup-auth-progress',
+          'Your account is still being set up. Please try again shortly.'
+        ));
+      }
       return;
     }
     const token = data.token;
@@ -402,12 +508,15 @@ async function handleSignup(e) {
     }
     succeeded = true;
   } catch (err) {
-    showFormError(errEl, liveEl, _t('login-error-network', 'Network error: {error}', { error: err.message }));
+    showFormError(errEl, liveEl, isAbort(err)
+      ? _t('login-error-timeout', 'The sign-in request timed out. Try again.')
+      : _t('login-error-network', 'Network error: {error}', { error: err && err.message ? err.message : String(err) }));
   } finally {
-    btn.disabled = false;
+    signupBusy = false;
+    if (btn) btn.disabled = false;
     if (!succeeded) {
       clearBusy(btn, signupSubmitLabel());
-      btn.focus();
+      if (btn && typeof btn.focus === 'function') btn.focus();
     }
   }
 }
@@ -445,10 +554,11 @@ if (typeof document !== 'undefined') document.addEventListener('DOMContentLoaded
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
   window.addEventListener('pageshow', function () {
     loginBusy = false;
-    var pageBtn = document.getElementById('login-btn');
+    signupBusy = false;
+    var pageBtn = document.getElementById('login-btn') || document.getElementById('signup-btn');
     if (pageBtn) {
       pageBtn.disabled = false;
-      clearBusy(pageBtn, _t('login-submit', 'Sign In'));
+      clearBusy(pageBtn, pageBtn.id === 'signup-btn' ? signupSubmitLabel() : _t('login-submit', 'Sign In'));
     }
   });
 }
@@ -546,8 +656,11 @@ if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     validateRedirect: validateRedirect,
     resolveRedirect: resolveRedirect,
+    publicAuthQuery: typeof publicAuthQuery === 'function' ? publicAuthQuery : null,
     runRedirectSelfTest: runRedirectSelfTest,
     buildAuthDestination: buildAuthDestination,
-    cloudTargetOrigin: cloudTargetOrigin
+    cloudTargetOrigin: cloudTargetOrigin,
+    isBackendUnavailable: isBackendUnavailable,
+    authErrorMessage: authErrorMessage
   };
 }

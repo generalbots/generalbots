@@ -1,5 +1,12 @@
 //! Cash-flow sheet import into the banking ledger (issue #724).
 //!
+//! Read-model boundary (#4387): `bank_transactions` is the cash-flow sheet
+//! ledger (manual/sheet provenance); provider bank feeds live in
+//! `banking_transactions`, the single authoritative read model shared by the
+//! Banking API and Billing credit review. The two stores are never summed
+//! blindly, and period replacement deletes only rows with provenance
+//! `cashflow_sheet` for the sheet's own period marker.
+//!
 //! `POST /api/banking/imports/cashflow` imports the rows of a month's
 //! cash-flow spreadsheet into the existing `bank_transactions` table with
 //! `reconciled = false`, so they flow into the standard reconciliation

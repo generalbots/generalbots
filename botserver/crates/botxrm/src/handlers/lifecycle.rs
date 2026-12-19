@@ -14,6 +14,9 @@ use uuid::Uuid;
 
 use crate::audit;
 use crate::custom_fields::merge_custom_fields;
+use crate::handlers::stage_transition::{
+    apply_stage_transition, StageTransition, STAGE_CONVERTED, STAGE_LOST,
+};
 use crate::models::*;
 use crate::requests::*;
 use crate::schema::xrm_deals;
@@ -102,9 +105,50 @@ pub async fn delete_lead(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// `POST /api/xrm/leads/:id/convert` — turns a lead into a qualification-stage
-/// opportunity, closing the lead as `converted`. Audited as `convert` with the
-/// created opportunity as the `after` snapshot.
+/// Typed failures for lead conversion so ineligible, missing-link and
+/// ambiguous-history states map to `409 Conflict` instead of guessing.
+#[derive(Debug)]
+pub enum ConvertLeadError {
+    NotFound,
+    Conflict(String),
+    Http(StatusCode, String),
+    Database,
+}
+
+impl From<diesel::result::Error> for ConvertLeadError {
+    fn from(error: diesel::result::Error) -> Self {
+        if matches!(error, diesel::result::Error::NotFound) {
+            return Self::NotFound;
+        }
+        log::error!("[xrm-lead-convert] database error: {error}");
+        Self::Database
+    }
+}
+
+impl From<(StatusCode, String)> for ConvertLeadError {
+    fn from((status, message): (StatusCode, String)) -> Self {
+        Self::Http(status, message)
+    }
+}
+
+impl ConvertLeadError {
+    fn into_http(self) -> (StatusCode, String) {
+        match self {
+            Self::NotFound => (StatusCode::NOT_FOUND, "Lead not found".to_string()),
+            Self::Conflict(message) => (StatusCode::CONFLICT, message),
+            Self::Http(status, message) => (status, message),
+            Self::Database => (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "Lead conversion failed".to_string(),
+            ),
+        }
+    }
+}
+
+/// `POST /api/xrm/leads/:id/convert` — turns an open lead into a
+/// qualification-stage opportunity, closing the lead as `converted` in one
+/// transaction. Retries return the unambiguous linked opportunity; invalid or
+/// ambiguous histories return a typed conflict without changing anything.
 pub async fn convert_lead_to_opportunity(
     State(state): State<Arc<CrateState>>,
     headers: HeaderMap,
@@ -118,91 +162,117 @@ pub async fn convert_lead_to_opportunity(
     let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
         .unwrap_or_else(|| get_bot_context(&state));
 
-    let lead: XrmDeal = xrm_deals::table
-        .filter(xrm_deals::id.eq(id))
-        .filter(xrm_deals::branch_id.eq(branch_id))
-        .first(&mut conn)
-        .map_err(|_| (StatusCode::NOT_FOUND, "Lead not found".to_string()))?;
+    let (before, opportunity, converted_now) = conn
+        .transaction::<(XrmDeal, XrmDeal, bool), ConvertLeadError, _>(|tx| {
+            // Lock the scoped source first: overlapping conversions and lost-
+            // response retries serialize here and re-read the committed state.
+            let lead: XrmDeal = xrm_deals::table
+                .filter(xrm_deals::id.eq(id))
+                .filter(xrm_deals::branch_id.eq(branch_id))
+                .for_update()
+                .first(tx)?;
+            crate::authz::ensure_can_modify(tx, &headers, lead.owner_id)?;
 
-    let opp_id = Uuid::new_v4();
-    let now = Utc::now();
+            let linked: Vec<XrmDeal> = xrm_deals::table
+                .filter(xrm_deals::branch_id.eq(branch_id))
+                .filter(xrm_deals::lead_id.eq(id))
+                .filter(xrm_deals::id.ne(id))
+                .order(xrm_deals::created_at.asc())
+                .load(tx)?;
 
-    let opportunity = XrmDeal {
-        id: opp_id,
-        org_id: lead.org_id,
-        bot_id: lead.bot_id,
-        branch_id: lead.branch_id,
-        lead_id: Some(lead.id),
-        account_id: lead.account_id,
-        contact_id: lead.contact_id,
-        am_id: None,
-        title: lead.title.clone(),
-        name: lead.title.clone(),
-        description: lead.description.clone(),
-        value: lead.value,
-        currency: lead.currency.clone(),
-        stage_id: None,
-        stage: Some("qualification".to_string()),
-        probability: Some(25),
-        source: lead.source.clone(),
-        segment_id: None,
-        department_id: None,
-        expected_close_date: lead.expected_close_date,
-        actual_close_date: None,
-        period: None,
-        deal_date: None,
-        won: None,
-        owner_id: lead.owner_id,
-        lost_reason: None,
-        closed_at: None,
-        notes: None,
-        tags: lead.tags.clone(),
-        custom_fields: lead.custom_fields.clone(),
-        created_at: Some(now),
-        updated_at: Some(now),
-        category_slug: lead.category_slug.clone(),
-    };
+            let converted = lead
+                .stage
+                .as_deref()
+                .map(|stage| stage.eq_ignore_ascii_case(STAGE_CONVERTED))
+                .unwrap_or(false);
+            if converted {
+                return match linked.as_slice() {
+                    [existing] => Ok((lead, existing.clone(), false)),
+                    [] => Err(ConvertLeadError::Conflict(
+                        "converted lead has no linked opportunity".to_string(),
+                    )),
+                    _ => Err(ConvertLeadError::Conflict(
+                        "lead conversion history is ambiguous; review linked opportunities"
+                            .to_string(),
+                    )),
+                };
+            }
+            if lead.lead_id.is_some() || !is_lead_stage(lead.stage.as_deref()) {
+                return Err(ConvertLeadError::Conflict(
+                    "lead is not eligible for conversion".to_string(),
+                ));
+            }
+            if !linked.is_empty() {
+                return Err(ConvertLeadError::Conflict(
+                    "lead already has linked opportunities; review them before converting"
+                        .to_string(),
+                ));
+            }
 
-    diesel::insert_into(xrm_deals::table)
-        .values(&opportunity)
-        .execute(&mut conn)
-        .map_err(|e| {
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                format!("Insert error: {e}"),
-            )
-        })?;
+            let now = Utc::now();
+            let name = lead
+                .name
+                .clone()
+                .filter(|value| !value.trim().is_empty())
+                .or_else(|| lead.title.clone());
+            let opportunity = XrmDeal {
+                id: Uuid::new_v4(),
+                lead_id: Some(lead.id),
+                name,
+                stage_id: None,
+                stage: Some("qualification".to_string()),
+                probability: Some(stage_probability("qualification")),
+                actual_close_date: None,
+                won: None,
+                lost_reason: None,
+                closed_at: None,
+                created_at: Some(now),
+                updated_at: Some(now),
+                ..lead.clone()
+            };
 
-    diesel::update(
-        xrm_deals::table
-            .filter(xrm_deals::id.eq(id))
-            .filter(xrm_deals::branch_id.eq(branch_id)),
-    )
-    .set((
-        xrm_deals::stage.eq("converted"),
-        xrm_deals::closed_at.eq(Some(now)),
-    ))
-    .execute(&mut conn)
-    .map_err(|e| {
-        (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            format!("Update error: {e}"),
-        )
-    })?;
+            diesel::insert_into(xrm_deals::table)
+                .values(&opportunity)
+                .execute(tx)?;
 
-    audit::record(
-        &state,
-        audit::AuditRecord {
-            headers: &headers,
-            branch_id,
-            entity: "lead",
-            entity_id: Some(id),
-            action: "convert",
-            before: Some(serde_json::to_value(&lead).unwrap_or(serde_json::Value::Null)),
-            after: Some(serde_json::to_value(&opportunity).unwrap_or(serde_json::Value::Null)),
-            detail: Some(serde_json::json!({ "opportunity_id": opp_id })),
-        },
-    );
+            let transition = apply_stage_transition(
+                tx,
+                StageTransition {
+                    branch_id,
+                    deal_id: id,
+                    stage: STAGE_CONVERTED,
+                    probability: stage_probability(STAGE_CONVERTED),
+                    close_date: None,
+                    lost_reason: None,
+                    now,
+                },
+            )?;
+            if !transition.changed {
+                return Err(ConvertLeadError::Conflict(
+                    "lead state changed during conversion".to_string(),
+                ));
+            }
+            Ok((transition.before, opportunity, true))
+        })
+        .map_err(ConvertLeadError::into_http)?;
+
+    if converted_now {
+        audit::record(
+            &state,
+            audit::AuditRecord {
+                headers: &headers,
+                branch_id,
+                entity: "lead",
+                entity_id: Some(id),
+                action: "convert",
+                before: Some(serde_json::to_value(&before).unwrap_or(serde_json::Value::Null)),
+                after: Some(
+                    serde_json::to_value(&opportunity).unwrap_or(serde_json::Value::Null),
+                ),
+                detail: Some(serde_json::json!({ "opportunity_id": opportunity.id })),
+            },
+        );
+    }
 
     Ok(Json(opportunity))
 }
@@ -242,6 +312,9 @@ pub async fn update_lead(
     .map(|(_, field)| *field)
     .collect();
 
+    let stage_target = req.stage.clone();
+    let lost_reason_input = req.lost_reason.clone();
+
     // #3317 — typed custom fields merge into the stored object so unknown
     // legacy keys survive a partial edit.
     let custom_fields = merge_custom_fields(
@@ -250,6 +323,12 @@ pub async fn update_lead(
         req.custom_fields.as_ref(),
     )
     .map_err(|body| (StatusCode::UNPROCESSABLE_ENTITY, body))?;
+    let pipeline_id = crate::handlers::stage_preview::pipeline_id_for_branch(
+        &mut conn,
+        branch_id,
+        Some(&custom_fields),
+        before.category_slug.as_deref(),
+    );
 
     diesel::update(
         xrm_deals::table
@@ -284,56 +363,62 @@ pub async fn update_lead(
         })?;
     }
 
-    if let Some(stage) = req.stage {
-        let probability = stage_probability(&stage);
-        diesel::update(
-            xrm_deals::table
-                .filter(xrm_deals::id.eq(id))
-                .filter(xrm_deals::branch_id.eq(branch_id)),
+    if let Some(stage) = stage_target.as_deref() {
+        let probability = crate::handlers::stage_preview::stage_probability_for(
+            &mut conn,
+            branch_id,
+            stage,
+            pipeline_id,
+        );
+        apply_stage_transition(
+            &mut conn,
+            StageTransition {
+                branch_id,
+                deal_id: id,
+                stage,
+                probability,
+                close_date: None,
+                lost_reason: lost_reason_input.as_deref(),
+                now,
+            },
         )
-        .set((
-            xrm_deals::stage.eq(&stage),
-            xrm_deals::probability.eq(probability),
-        ))
-        .execute(&mut conn)
-        .map_err(|e| {
-            (
+        .map_err(|error| match error {
+            diesel::result::Error::NotFound => {
+                (StatusCode::NOT_FOUND, "Lead not found".to_string())
+            }
+            other => (
                 StatusCode::INTERNAL_SERVER_ERROR,
-                format!("Update error: {e}"),
-            )
+                format!("Update error: {other}"),
+            ),
         })?;
-
-        if stage == "won" || stage == "lost" {
-            diesel::update(
-                xrm_deals::table
-                    .filter(xrm_deals::id.eq(id))
-                    .filter(xrm_deals::branch_id.eq(branch_id)),
+    } else if let Some(reason) = lost_reason_input
+        .as_deref()
+        .map(str::trim)
+        .filter(|reason| !reason.is_empty())
+    {
+        if before.stage.as_deref() == Some(STAGE_LOST) {
+            apply_stage_transition(
+                &mut conn,
+                StageTransition {
+                    branch_id,
+                    deal_id: id,
+                    stage: STAGE_LOST,
+                    probability: 0,
+                    close_date: None,
+                    lost_reason: Some(reason),
+                    now,
+                },
             )
-            .set(xrm_deals::closed_at.eq(Some(now)))
-            .execute(&mut conn)
-            .map_err(|e| {
-                (
+            .map_err(|error| match error {
+                diesel::result::Error::NotFound => {
+                    (StatusCode::NOT_FOUND, "Lead not found".to_string())
+                }
+                other => (
                     StatusCode::INTERNAL_SERVER_ERROR,
-                    format!("Update error: {e}"),
-                )
+                    format!("Update error: {other}"),
+                ),
             })?;
         }
-    }
-
-    if let Some(lost_reason) = req.lost_reason {
-        diesel::update(
-            xrm_deals::table
-                .filter(xrm_deals::id.eq(id))
-                .filter(xrm_deals::branch_id.eq(branch_id)),
-        )
-        .set(xrm_deals::lost_reason.eq(lost_reason))
-        .execute(&mut conn)
-        .map_err(|e| {
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                format!("Update error: {e}"),
-            )
-        })?;
     }
 
     // Field-wise patches do not carry a meaningful before/after snapshot; the

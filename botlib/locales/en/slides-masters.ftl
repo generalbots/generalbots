@@ -132,3 +132,11 @@ slides-masters-review-contrast = {layout}: {role} contrast {ratio}:1 is below {m
 slides-masters-review-font = {theme}: {key} uses "{font}", which is not in the approved brand fonts
 slides-masters-review-media = Slide {n}: {role} media "{src}" is missing
 slides-masters-review-alignment = {layout}: {role} starts at x={x}, not {margin}
+
+# Missing user-facing strings added for UI coverage
+slides-masters-theme-preview = Live theme preview
+slides-masters-theme-sample-title = Slide title
+slides-masters-theme-sample-body = Body text sample
+slides-masters-theme-usage = Inherited by {n} slide(s) with explicit theme assignment.
+slides-masters-layout-gallery = Layouts
+slides-masters-layout-usage = {n} slide(s)

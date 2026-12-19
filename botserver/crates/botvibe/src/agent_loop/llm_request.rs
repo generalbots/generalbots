@@ -2,32 +2,27 @@
 
 use super::*;
 
-/// The provider call `call_llm_nonstream` issues: endpoint, credentials, model
-/// and the composed conversation, grouped so the signature stays short.
-pub(crate) struct LlmRequest<'a> {
-    api_url: &'a str,
-    api_key: &'a str,
-    model: &'a str,
-    system: &'a str,
-    prompt: &'a str,
-    tools: &'a [serde_json::Value],
-    tool_choice: &'a str,
-}
-
 impl AgentLoop {
     /// vibe33 #813 — retries the LLM call with short backoff so transient
     /// provider failures do not kill the whole run. Deterministic client
     /// errors (bad key, wrong model, malformed request) fail fast on the
-    /// first attempt instead of wasting the retry budget (#932).
+    /// first attempt instead of wasting the retry budget (#932). Budget is
+    /// checked before every attempt so no paid request follows a reached cap.
     pub(crate) async fn call_llm_with_retry(
         &self,
         context: &crate::types::VibeContext,
         run: &VibeRun,
         user_message: &str,
         deadline: tokio::time::Instant,
-    ) -> Result<(String, Option<LlmUsage>), String> {
+    ) -> Result<LlmCompletion, LlmCallError> {
         let mut last_error = String::new();
         for attempt in 0..=MAX_LLM_RETRIES {
+            if self.active_run_cancelled(run.run_id).await {
+                return Err(LlmCallError::Failed("Run cancelled".to_string()));
+            }
+            if self.budget_exceeded(run).await {
+                return Err(LlmCallError::BudgetReached);
+            }
             // #1270 — budget-aware: when the remaining run time can no
             // longer fit one more attempt (request timeout + short backoff),
             // stop here with the real cause instead of letting the outer
@@ -41,7 +36,8 @@ impl AgentLoop {
             }
             match self.call_llm(context, run, user_message).await {
                 Ok(response) => return Ok(response),
-                Err(e) => {
+                Err(LlmCallError::BudgetReached) => return Err(LlmCallError::BudgetReached),
+                Err(LlmCallError::Failed(e)) => {
                     last_error = e.clone();
                     if Self::is_non_retryable_llm_error(&e) {
                         warn!(
@@ -63,10 +59,35 @@ impl AgentLoop {
                         attempt + 1
                     );
                     tokio::time::sleep(Duration::from_secs(backoff)).await;
+                    if self.active_run_cancelled(run.run_id).await {
+                        return Err(LlmCallError::Failed("Run cancelled".to_string()));
+                    }
                 }
             }
         }
-        Err(last_error)
+        Err(LlmCallError::Failed(last_error))
+    }
+
+    pub(crate) async fn call_llm_plain_completion(
+        &self,
+        run: &VibeRun,
+        api_url: &str,
+        api_key: &str,
+        model: &str,
+        system: &str,
+        prompt: &str,
+    ) -> Result<LlmCompletion, LlmCallError> {
+        let plain = self
+            .call_llm_plain(run, api_url, api_key, model, system, prompt)
+            .await?;
+        match plain.content {
+            Ok(content) => Ok(LlmCompletion {
+                content,
+                usage: plain.usage,
+                model: Some(model.to_string()),
+            }),
+            Err(error) => Err(LlmCallError::Failed(error)),
+        }
     }
 
     pub(crate) async fn call_llm(
@@ -74,13 +95,26 @@ impl AgentLoop {
         context: &crate::types::VibeContext,
         run: &VibeRun,
         user_message: &str,
-    ) -> Result<(String, Option<LlmUsage>), String> {
+    ) -> Result<LlmCompletion, LlmCallError> {
+        if self.budget_exceeded(run).await {
+            return Err(LlmCallError::BudgetReached);
+        }
+        #[cfg(test)]
+        if let Some(content) = self.next_scripted_completion() {
+            return Ok(LlmCompletion {
+                content,
+                usage: None,
+                model: None,
+            });
+        }
         let mut prompt = self.prompt_manager.compose_prompt(context, user_message);
         // #1446 G7 — capabilities reach the LLM as text too: the tool
         // schemas below are already filtered by use case, and the prompt
         // now names the same allowed set so it never promises a tool the
         // executor would reject.
-        let allowed_tools = self.tool_schemas_for(run.use_case).await;
+        let allowed_tools = self
+            .tool_schemas_for(run.use_case, run.config.project_id.as_deref())
+            .await;
         if !allowed_tools.is_empty() {
             let mut section = String::from(
                 "\n\nAvailable capabilities for this use case (only these tools may be called):\n",
@@ -109,15 +143,21 @@ impl AgentLoop {
         // tool call deterministically; execution still goes through normal
         // permissions, approval, telemetry, and project scoping.
         if let Some(response) = Self::local_deterministic_tool_response(&api_url, run) {
-            return Ok((response, None));
+            return Ok(LlmCompletion {
+                content: response,
+                usage: None,
+                model: None,
+            });
         }
 
         let client = reqwest::Client::builder()
             .timeout(Duration::from_secs(LLM_REQUEST_TIMEOUT_SECS))
             .user_agent(LLM_USER_AGENT)
             .build()
-            .map_err(|e| format!("http client: {e}"))?;
-        let mut tools = self.tool_schemas_for(run.use_case).await;
+            .map_err(|e| LlmCallError::Failed(format!("http client: {e}")))?;
+        let mut tools = self
+            .tool_schemas_for(run.use_case, run.config.project_id.as_deref())
+            .await;
         let forced_tool = Self::local_forced_tool(&api_url, run);
         if let Some(name) = forced_tool {
             // Schema names are LLM-sanitized (#1276): compare the forced
@@ -139,7 +179,13 @@ impl AgentLoop {
                 &tools,
                 MAX_LLM_RETRIES as usize,
             )
-            .await;
+            .await
+            .map(|(content, usage)| LlmCompletion {
+                content,
+                usage,
+                model: Some(model.clone()),
+            })
+            .map_err(LlmCallError::Failed);
         }
         // Force a native tool call while the request still needs work:
         // reasoning models (e.g. NVIDIA gpt-oss) that are simultaneously told
@@ -162,7 +208,7 @@ impl AgentLoop {
                     | "test/run"
                     | "git/commit"
                     | "publish/project"
-            ) && call.result.as_ref().is_some_and(|result| result.success)
+            ) && call.handler_succeeded()
         });
         let tool_choice = if forced_tool.is_some() || (!tools.is_empty() && !mutation_done) {
             "required"
@@ -197,7 +243,11 @@ impl AgentLoop {
 
         let resp = match send_result {
             Ok(r) => r,
-            Err(e) => return Err(format!("HTTP request failed: {e}")),
+            Err(e) => {
+                return Err(LlmCallError::Failed(format!(
+                    "HTTP request failed: {e}"
+                )))
+            }
         };
 
         if !resp.status().is_success() {
@@ -210,10 +260,14 @@ impl AgentLoop {
             // the plain chat path keeps working (fallback per issue #794).
             if text.contains("tool") || text.contains("function") {
                 return self
-                    .call_llm_plain(&api_url, &api_key, &model, &system, &prompt)
+                    .call_llm_plain_completion(
+                        run, &api_url, &api_key, &model, &system, &prompt,
+                    )
                     .await;
             }
-            return Err(format!("LLM returned status {status}: {text}"));
+            return Err(LlmCallError::Failed(format!(
+                "LLM returned status {status}: {text}"
+            )));
         }
 
         let payload = match self.read_body(resp).await {
@@ -225,6 +279,7 @@ impl AgentLoop {
                 warn!("LLM streaming read failed ({e}); retrying non-streaming");
                 return self
                     .call_llm_nonstream(LlmRequest {
+                        run,
                         api_url: &api_url,
                         api_key: &api_key,
                         model: &model,
@@ -238,7 +293,11 @@ impl AgentLoop {
         };
         let usage = usage_from_payload(&payload);
         match Self::content_from_payload(&payload) {
-            Ok(content) => Ok((content, usage)),
+            Ok(content) => Ok(LlmCompletion {
+                content,
+                usage,
+                model: Some(model.clone()),
+            }),
             Err(e) if e.contains("truncated") => {
                 // The stream ended mid-tool-argument (e.g. the model hit the
                 // output token cap while writing several large files). Retry
@@ -246,6 +305,7 @@ impl AgentLoop {
                 // instead of silently writing an empty/corrupt file.
                 warn!("LLM streaming truncated tool-call arguments ({e}); retrying non-streaming");
                 self.call_llm_nonstream(LlmRequest {
+                    run,
                     api_url: &api_url,
                     api_key: &api_key,
                     model: &model,
@@ -265,6 +325,7 @@ impl AgentLoop {
                 // accepting the turn as final.
                 warn!("LLM stream completed empty ({e}); retrying non-streaming");
                 self.call_llm_nonstream(LlmRequest {
+                    run,
                     api_url: &api_url,
                     api_key: &api_key,
                     model: &model,
@@ -275,70 +336,19 @@ impl AgentLoop {
                 })
                 .await
             }
-            Err(e) => Err(e),
+            Err(e) => Err(LlmCallError::Failed(e)),
         }
     }
 
-    /// Non-streaming fallback: identical request (tools + system prompt) but
-    /// `stream: false`, so the response is a single JSON document instead of
-    /// an SSE stream — more robust against truncated/decoded bodies.
-    pub(crate) async fn call_llm_nonstream(
+    /// OpenAI-style `tools` array derived from the live tool registry plus
+    /// the selected project's verified external MCP tools (#4345).
+    pub(crate) async fn tool_schemas_for(
         &self,
-        request: LlmRequest<'_>,
-    ) -> Result<(String, Option<LlmUsage>), String> {
-        let LlmRequest {
-            api_url,
-            api_key,
-            model,
-            system,
-            prompt,
-            tools,
-            tool_choice,
-        } = request;
-        let client = reqwest::Client::builder()
-            .timeout(Duration::from_secs(LLM_REQUEST_TIMEOUT_SECS))
-            .user_agent(LLM_USER_AGENT)
-            .build()
-            .map_err(|e| format!("http client: {e}"))?;
-        let body = serde_json::json!({
-            "model": model,
-            "messages": [
-                {"role": "system", "content": system},
-                {"role": "user", "content": prompt}
-            ],
-            "temperature": 0.3,
-            "max_tokens": 4096,
-            "tools": tools,
-            "tool_choice": tool_choice,
-            "stream": false,
-        });
-        let resp = client
-            .post(api_url)
-            .header("Authorization", format!("Bearer {api_key}"))
-            .header("Content-Type", "application/json")
-            .header("x-opencode-session", uuid::Uuid::new_v4().to_string())
-            .json(&body)
-            .send()
-            .await
-            .map_err(|e| format!("HTTP request failed: {e}"))?;
-        if !resp.status().is_success() {
-            let status = resp.status();
-            let text = resp.text().await.unwrap_or_else(|e| {
-                log::warn!("LLM response body unreadable: {e}");
-                String::new()
-            });
-            return Err(format!("LLM returned status {status}: {text}"));
-        }
-        let payload = self.read_body(resp).await?;
-        let usage = usage_from_payload(&payload);
-        Self::content_from_payload(&payload).map(|content| (content, usage))
-    }
-
-    /// OpenAI-style `tools` array derived from the live tool registry.
-    pub(crate) async fn tool_schemas_for(&self, use_case: VibeUseCase) -> Vec<serde_json::Value> {
+        use_case: VibeUseCase,
+        project_id: Option<&str>,
+    ) -> Vec<serde_json::Value> {
         self.tool_executor
-            .registry()
-            .list_tools_for_use_case(use_case)
+            .list_tools_for_use_case_scoped(self.state.db_pool(), project_id, use_case)
             .await
             .iter()
             .map(|t| {

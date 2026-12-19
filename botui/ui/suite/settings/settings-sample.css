@@ -1,0 +1,121 @@
+/* Settings → Sample templates (#4244). */
+#sample-section .sample-templates {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: var(--id-space-3, 0.75rem);
+}
+#sample-section .sample-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.4rem;
+  min-height: 44px;
+  padding: var(--id-space-4, 1rem);
+  text-align: left;
+  font: inherit;
+  color: var(--id-ink);
+  background: var(--id-surface-solid);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  cursor: pointer;
+}
+#sample-section .sample-card:hover,
+#sample-section .sample-card:focus-visible {
+  border-color: var(--id-accent);
+  outline: none;
+  box-shadow: var(--id-focus);
+}
+#sample-section .sample-card.selected {
+  border-color: var(--id-accent);
+  background: var(--id-accent-soft, var(--id-surface-solid));
+}
+#sample-section .sample-card-name { font-weight: 700; }
+#sample-section .sample-card-task,
+#sample-section .sample-card-preview,
+#sample-section .sample-card-count { font-size: var(--id-text-xs, 0.75rem); color: var(--id-muted); }
+#sample-section .sample-card-groups,
+#sample-section .sample-meta,
+#sample-section .sample-open-links,
+#sample-section .sample-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
+#sample-section .sample-chip,
+#sample-section .sample-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 2px 8px;
+  border-radius: var(--id-radius-pill, 999px);
+  border: 1px solid var(--id-line);
+  font-size: var(--id-text-xs, 0.75rem);
+  font-weight: 600;
+}
+#sample-section .sample-badge {
+  background: var(--id-accent-soft, var(--id-fill));
+  color: var(--id-accent-text, var(--id-ink));
+  border-color: var(--id-accent);
+}
+#sample-section .sample-chip-off { opacity: 0.65; }
+#sample-section .sample-groups { display: grid; gap: 0.5rem; }
+#sample-section .sample-group-row,
+#sample-section .sample-all-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--id-space-3, 0.75rem);
+  min-height: 44px;
+  padding: 0.5rem 0;
+  cursor: pointer;
+}
+#sample-section .sample-group-copy { display: flex; flex-direction: column; gap: 2px; flex: 1; }
+#sample-section .sample-group-name { font-weight: 600; }
+#sample-section .sample-group-desc,
+#sample-section .sample-group-reason { font-size: var(--id-text-xs, 0.75rem); color: var(--id-muted); }
+#sample-section .sample-group-reason { color: var(--id-danger-text, var(--id-muted)); }
+#sample-section .sample-group-unavailable { opacity: 0.7; }
+#sample-section .sample-switch,
+#sample-section .sample-group-toggle {
+  inline-size: 44px;
+  block-size: 24px;
+  min-inline-size: 44px;
+  accent-color: var(--id-accent);
+  cursor: pointer;
+}
+#sample-section .sample-group-toggle:focus-visible,
+#sample-section .sample-switch:focus-visible,
+#sample-section .sample-actions button:focus-visible,
+#sample-section .sample-open-link:focus-visible {
+  outline: 2px solid var(--id-accent);
+  outline-offset: 2px;
+  box-shadow: var(--id-focus);
+}
+#sample-section .sample-actions button,
+#sample-section .sample-open-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 var(--id-space-3, 0.75rem);
+}
+#sample-section .sample-preview-items,
+#sample-section .sample-active-items { display: grid; gap: 0.75rem; }
+#sample-section .sample-preview-group,
+#sample-section .sample-example {
+  padding: 0.75rem;
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-surface-solid);
+}
+#sample-section .sample-example-head { display: flex; align-items: center; gap: 0.5rem; }
+#sample-section .sample-alert {
+  margin-top: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--id-danger-line, var(--id-line));
+  border-radius: var(--id-radius-sm);
+  color: var(--id-danger-text, var(--id-ink));
+  background: var(--id-danger-soft, var(--id-surface-solid));
+}
+#sample-section .sample-affected { margin-top: 0.75rem; display: flex; flex-wrap: wrap; gap: 0.4rem; }
+@media (max-width: 560px) {
+  #sample-section .sample-templates { grid-template-columns: 1fr; }
+  #sample-section .sample-group-row,
+  #sample-section .sample-all-row { align-items: flex-start; }
+}

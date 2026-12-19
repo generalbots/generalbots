@@ -44,6 +44,7 @@ fn a_preserved_export_keeps_the_label_and_the_counts() {
         preserved: 4,
         re_emitted: 1,
         warnings: Vec::new(),
+        unsupported_display: Vec::new(),
     };
     let headers = docx_headers(DocxFidelity::Preserved, &patch, None);
     assert_eq!(header(&headers, FIDELITY_HEADER), Some("preserved"));
@@ -69,4 +70,81 @@ fn a_fresh_document_is_labelled_regenerated() {
         None,
     );
     assert_eq!(header(&headers, FIDELITY_HEADER), Some("regenerated"));
+}
+
+/// #4255 — a cold source read failure never exports as `preserved`: the
+/// delivered copy is labelled `degraded`, names the typed source warning and
+/// carries the refusal reason; the stored package is untouched by export.
+#[test]
+fn a_cold_source_read_failure_export_is_degraded_and_never_preserved() {
+    for (warning, expected_code, detail) in [
+        (
+            DocxPatchWarning::SourceReadFailed {
+                detail: "stored package read failed".to_string(),
+            },
+            "docx_source_read_failed",
+            "stored package read failed",
+        ),
+        (
+            DocxPatchWarning::SourceMissing {
+                detail: "stored package missing".to_string(),
+            },
+            "docx_source_missing",
+            "stored package missing",
+        ),
+    ] {
+        let patch = DocxPatchReport::refused(warning);
+        let headers = docx_headers(
+            DocxFidelity::Degraded,
+            &patch,
+            Some("docx_patch_refused"),
+        );
+        assert_ne!(
+            header(&headers, FIDELITY_HEADER),
+            Some("preserved"),
+            "a cold refusal must never look preserved"
+        );
+        assert_eq!(header(&headers, FIDELITY_HEADER), Some("degraded"));
+        assert_eq!(
+            header(&headers, REASON_HEADER),
+            Some("docx_patch_refused")
+        );
+        assert_eq!(header(&headers, WARNINGS_HEADER), Some(expected_code));
+        assert_eq!(patch.warning_codes(), expected_code);
+        assert_eq!(patch.warnings.len(), 1);
+        assert_eq!(patch.warnings[0].code(), expected_code);
+        assert!(
+            format!("{:?}", patch.warnings[0]).contains(detail),
+            "the typed detail travels with the warning"
+        );
+    }
+}
+
+/// #4210 — a downloaded Word file rebuilt after a refused table edit says
+/// `degraded` and names the exact table change; it is never labelled preserved.
+#[test]
+fn table_refusal_download_headers_name_the_exact_change() {
+    for (warning, code) in [
+        (
+            DocxPatchWarning::TableStyleChange { table: 0 },
+            "table_style_change",
+        ),
+        (
+            DocxPatchWarning::TableStructureChange { table: 0 },
+            "table_structure_change",
+        ),
+    ] {
+        let patch = DocxPatchReport::refused(warning);
+        let headers = docx_headers(
+            DocxFidelity::Degraded,
+            &patch,
+            Some("doc_save_fidelity_refused"),
+        );
+        assert_eq!(header(&headers, FIDELITY_HEADER), Some("degraded"));
+        assert_eq!(
+            header(&headers, REASON_HEADER),
+            Some("doc_save_fidelity_refused")
+        );
+        assert_eq!(header(&headers, WARNINGS_HEADER), Some(code));
+    }
 }

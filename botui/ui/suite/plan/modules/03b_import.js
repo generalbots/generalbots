@@ -4,6 +4,7 @@
  * active plan, its local cache and the pending sync untouched. */
 (function (app) {
   "use strict";
+  if (app._modules && app._modules.import) return;
   const { DEFAULT_PLAN_ID, STATUSES, PRIORITIES, uid, today, Store } = app;
 
   const IMPORT_REASONS = {
@@ -187,5 +188,6 @@
     }
   }
 
+  app._modules.import = true;
   Object.assign(app, { onImportFile, validatePlanImport });
 })(window.__gbPlan);

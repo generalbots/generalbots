@@ -6,6 +6,7 @@
   <title>Create Account — General Bots Cloud</title>
   <link rel="stylesheet" href="/suite/css/identity-tokens.css" />
   <link rel="stylesheet" href="/suite/identity/fonts.css" />
+  <link rel="stylesheet" href="/cloud/css/cloud-fragments.css?v=1" />
   <style>
     *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
     html,body{height:100%;font-family:var(--id-font-sans);
@@ -335,17 +336,32 @@
 <div class="bottombar"></div>
 
 <script>
+function gbCloudBaseUrl() {
+  if (window.GB_CLOUD_URL) return window.GB_CLOUD_URL;
+  try {
+    var u = new URL(window.location.origin);
+    if (/^login\./i.test(u.hostname)) u.hostname = 'cloud.' + u.hostname.slice('login.'.length);
+    if (u.port === '5000') u.port = '4000';
+    return u.origin;
+  } catch (_) {
+    return window.location.origin;
+  }
+}
 window.CLOUD_CONFIG = {
-  baseUrl: window.GB_CLOUD_URL || window.location.origin.replace(/:(\d+)$/, function(_, p) { return p === '5000' ? ':4000' : ':' + p }),
+  baseUrl: gbCloudBaseUrl(),
   contactUrl: 'https://pragmatismo.com.br/contact',
   docsUrl: 'https://docs.generalbots.org',
   salesEmail: 'sales@pragmatismo.com.br',
 };
 </script>
+<script src="/suite/js/vendor/htmx.min.js"></script>
 <script src="/js/i18n-lite.js"></script>
+<script src="/js/cloud-hx.js"></script>
 <script src="/js/i18n-switcher.js"></script>
 <script src="/js/sso-handoff.js"></script>
+<script src="/js/signup-resume.js"></script>
 <script src="/js/cloud-auth.js"></script>
+<script src="/js/signup-review.js"></script>
 <script>
 (function(){
 var params=new URLSearchParams(window.location.search);

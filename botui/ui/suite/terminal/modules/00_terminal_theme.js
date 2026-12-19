@@ -115,23 +115,41 @@
         return token('--id-font-mono') || 'ui-monospace, Consolas, monospace';
     }
 
-    /* One observer for the whole app: theme id, colour scheme and the inline
-       accent variables written by identity/accent.js all live on <html>. */
+    /* One observer per subscription: theme id, colour scheme and the inline
+       accent variables written by identity/accent.js all live on <html>.
+       The returned disposer disconnects the observer, cancels the pending
+       callback and makes any already queued callback inert. */
     function observe(apply) {
-        if (typeof apply !== 'function') return;
-        var scheduled = false;
-        function run() {
-            if (scheduled) return;
-            scheduled = true;
-            setTimeout(function () {
-                scheduled = false;
-                apply(theme());
-            }, 16);
+        if (typeof apply !== 'function') return function () {};
+        var disposed = false;
+        var timer = null;
+        var observer = null;
+        if (typeof MutationObserver === 'function') {
+            observer = new MutationObserver(function () {
+                if (disposed || timer !== null) return;
+                timer = setTimeout(function () {
+                    timer = null;
+                    if (disposed) return;
+                    apply(theme());
+                }, 16);
+            });
+            observer.observe(document.documentElement, {
+                attributes: true,
+                attributeFilter: ['data-theme', 'data-color-scheme', 'style']
+            });
         }
-        new MutationObserver(run).observe(document.documentElement, {
-            attributes: true,
-            attributeFilter: ['data-theme', 'data-color-scheme', 'style']
-        });
+        return function dispose() {
+            if (disposed) return;
+            disposed = true;
+            if (observer) {
+                observer.disconnect();
+                observer = null;
+            }
+            if (timer !== null) {
+                clearTimeout(timer);
+                timer = null;
+            }
+        };
     }
 
     /* Guard against a token slot resolving to a transparent or empty colour

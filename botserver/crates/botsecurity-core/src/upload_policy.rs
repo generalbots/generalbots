@@ -412,8 +412,15 @@ pub fn validate_upload_with_policy(
     // under the default policy. Both passes are bounded by `limits.max_bytes`.
     let malware_scan = match needs_standalone_malware_scan(expected) {
         false => {
-            let report =
-                crate::upload_hostile::inspect_hostile_upload_with(data, &filename, policy)?;
+            let mut hostile_policy = *policy;
+            if class == UploadClass::PresentationImport {
+                hostile_policy.allow_ppt_embedded_workbooks = true;
+            }
+            let report = crate::upload_hostile::inspect_hostile_upload_with(
+                data,
+                &filename,
+                &hostile_policy,
+            )?;
             report.malware_scan
         }
         true => {

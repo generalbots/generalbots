@@ -5,6 +5,8 @@ const { fetchApi } = app;
 const rp = app.reviewProgress;
 const state = rp.state;
 const itemKey = rp.itemKey;
+const draftPrefix = rp.draftPrefix;
+const draftKey = rp.draftKey;
 const cycleId = rp.cycleId;
 const visibleText = rp.visibleText;
 const validateFollowUp = rp.validateFollowUp;
@@ -12,6 +14,28 @@ const setNotice = rp.setNotice;
 
 function renderRoster() { rp.renderRoster(); }
 function renderDetail() { rp.renderDetail(); }
+
+function remapReviewKeys(previousKey, nextKey, previousPrefix, nextPrefix) {
+  if (previousPrefix && nextPrefix && previousPrefix !== nextPrefix) {
+    ['self', 'feedback'].forEach((section) => {
+      const from = previousPrefix + section;
+      const to = nextPrefix + section;
+      if (Object.prototype.hasOwnProperty.call(state.drafts, from)) {
+        state.drafts[to] = state.drafts[from];
+        delete state.drafts[from];
+      }
+    });
+  }
+  if (!previousKey || !nextKey || previousKey === nextKey) return;
+  if (Object.prototype.hasOwnProperty.call(state.notices, previousKey)) {
+    state.notices[nextKey] = state.notices[previousKey];
+    delete state.notices[previousKey];
+  }
+  if (Object.prototype.hasOwnProperty.call(state.lastSave, previousKey)) {
+    state.lastSave[nextKey] = state.lastSave[previousKey];
+    delete state.lastSave[previousKey];
+  }
+}
 
 function mergeItemFromResponse(payload) {
   const item = payload && payload.item ? payload.item : payload;
@@ -26,20 +50,37 @@ function mergeItemFromResponse(payload) {
 function applyDetailPayload(payload) {
   const detail = payload && payload.item && payload.item.employee_id ? payload.item : payload;
   if (!detail || !detail.employee_id) return;
-  state.detail = detail;
-  const key = itemKey(detail);
-  if (state.selectedEmployee === detail.employee_id) state.selectedKey = key;
-  const role = (detail.viewer || {}).role || 'hr';
-  if (!Object.prototype.hasOwnProperty.call(state.drafts, key + '/self')) {
-    state.drafts[key + '/self'] = visibleText(detail, role, 'self');
-  }
-  if (!Object.prototype.hasOwnProperty.call(state.drafts, key + '/feedback')) {
-    state.drafts[key + '/feedback'] = visibleText(detail, role, 'feedback');
-  }
   if (Array.isArray(detail.followups)) {
     detail.open_followups = detail.followups.filter((row) => row.status !== 'done').length;
   }
   mergeItemFromResponse({ item: detail });
+  if (state.selectedEmployee && state.selectedEmployee !== detail.employee_id) return;
+  state.detail = detail;
+  const key = itemKey(detail);
+  if (state.selectedEmployee === detail.employee_id) state.selectedKey = key;
+  const role = (detail.viewer || {}).role || 'hr';
+  if (!Object.prototype.hasOwnProperty.call(state.drafts, draftKey(detail, 'self'))) {
+    state.drafts[draftKey(detail, 'self')] = visibleText(detail, role, 'self');
+  }
+  if (!Object.prototype.hasOwnProperty.call(state.drafts, draftKey(detail, 'feedback'))) {
+    state.drafts[draftKey(detail, 'feedback')] = visibleText(detail, role, 'feedback');
+  }
+}
+
+async function refreshAfterConflict(employeeId, previousKey, previousPrefix) {
+  try {
+    const data = await fetchApi('/reviews/' + encodeURIComponent(employeeId));
+    if (state.selectedEmployee !== employeeId) return;
+    const before = state.detail;
+    const beforeKey = before ? itemKey(before) : previousKey;
+    const beforePrefix = before ? draftPrefix(before) : previousPrefix;
+    applyDetailPayload(data);
+    if (state.detail && state.detail.employee_id === employeeId) {
+      remapReviewKeys(beforeKey, itemKey(state.detail), beforePrefix, draftPrefix(state.detail));
+    }
+  } catch (error) {
+    /* Keep the conflict notice and local text when the latest version cannot be read. */
+  }
 }
 
 async function loadReviewRoster(force) {
@@ -116,9 +157,10 @@ async function saveSection(section) {
   const detail = state.detail;
   if (!detail) return;
   const key = itemKey(detail);
+  const previousPrefix = draftPrefix(detail);
   const field = document.querySelector('[data-review-section="' + section + '"]');
-  const text = field ? field.value : (state.drafts[key + '/' + section] || '');
-  state.drafts[key + '/' + section] = text;
+  const text = field ? field.value : (state.drafts[draftKey(detail, section)] || '');
+  state.drafts[draftKey(detail, section)] = text;
   const shareBox = document.querySelector('[data-review-share="' + section + '"]');
   state.lastSave[key] = { section: section, share: !!(shareBox && shareBox.checked) };
   const share = state.lastSave[key].share;
@@ -128,13 +170,22 @@ async function saveSection(section) {
     const data = await postJson('/reviews/' + encodeURIComponent(detail.employee_id),
       detailBody({ section: section, text: text, share: share }));
     applyDetailPayload(data);
-    delete state.drafts[key + '/' + section];
-    setNotice(key, 'saved', section);
+    const saved = data && data.item && data.item.employee_id ? data.item : data;
+    const nextDetail = saved && saved.employee_id ? saved : detail;
+    const nextKey = itemKey(nextDetail);
+    remapReviewKeys(key, nextKey, previousPrefix, draftPrefix(nextDetail));
+    delete state.drafts[draftKey(nextDetail, section)];
+    setNotice(nextKey, 'saved', section);
   } catch (error) {
     handleSaveFailure(key, error, section);
+    if (error && error.status === 409) {
+      await refreshAfterConflict(detail.employee_id, key, previousPrefix);
+    }
   }
-  state.detailStatus = 'ready';
-  renderDetail();
+  if (state.selectedEmployee === detail.employee_id) {
+    state.detailStatus = 'ready';
+    renderDetail();
+  }
   renderRoster();
 }
 
@@ -153,18 +204,35 @@ async function runAction(action, extra) {
   const detail = state.detail;
   if (!detail) return;
   const key = itemKey(detail);
+  const previousPrefix = draftPrefix(detail);
   state.detailStatus = 'saving';
   renderDetail();
   try {
     const data = await postJson('/reviews/' + encodeURIComponent(detail.employee_id) + '/actions',
       detailBody(Object.assign({ action: action }, extra || {})));
     applyDetailPayload(data);
-    setNotice(key, 'saved');
+    const saved = data && data.item && data.item.employee_id ? data.item : data;
+    const nextDetail = saved && saved.employee_id ? saved : detail;
+    const nextKey = itemKey(nextDetail);
+    remapReviewKeys(key, nextKey, previousPrefix, draftPrefix(nextDetail));
+    setNotice(nextKey, 'saved');
+    if (action === 'finalize' && typeof app.loadPerformance === 'function') {
+      try {
+        await app.loadPerformance();
+      } catch (error) {
+        /* The roster already carries the completed review. */
+      }
+    }
   } catch (error) {
     handleSaveFailure(key, error, '');
+    if (error && error.status === 409) {
+      await refreshAfterConflict(detail.employee_id, key, previousPrefix);
+    }
   }
-  state.detailStatus = 'ready';
-  renderDetail();
+  if (state.selectedEmployee === detail.employee_id) {
+    state.detailStatus = 'ready';
+    renderDetail();
+  }
   renderRoster();
 }
 
@@ -226,7 +294,7 @@ function bindEvents() {
       if (!field || !field.getAttribute || !field.getAttribute('data-review-section')) return;
       const detail = state.detail;
       if (!detail) return;
-      state.drafts[itemKey(detail) + '/' + field.getAttribute('data-review-section')] = field.value;
+      state.drafts[draftKey(detail, field.getAttribute('data-review-section'))] = field.value;
     });
   }
   if (!document.body || document.body.dataset.hrReviewDelegated !== '1') {

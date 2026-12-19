@@ -1,4 +1,3 @@
-
 (function (app) {
   "use strict";
 
@@ -9,7 +8,7 @@
   // #4049 — one monotonic sequence owns the whole read, so a response that is
   // no longer the newest selection cannot touch state, surfaces or messages.
   let objectiveLoads = 0;
-
+  let hydrateSeq = 0;
   async function loadObjectives() {
     const sequence = ++objectiveLoads;
     try {
@@ -39,10 +38,10 @@
       console.error("Failed to load objectives:", e);
     }
   }
-
   // The newest payload alone writes state and resets a stale selection.
   function commitObjectives(rows) {
     state.objectives = rows;
+    state.objectivesLoaded = true;
     const selected = state.selectedObjective;
     const kept = selected && rows.filter(function (objective) {
       return objective && objective.id === selected.id;
@@ -53,24 +52,26 @@
     const appEl = document.querySelector(".goals-app");
     if (appEl) appEl.classList.toggle("has-objectives", rows.length > 0);
     renderObjectives();
-    renderListTable();
-    renderDashboardCards();
+    if (typeof app.renderListTable === "function") app.renderListTable();
+    if (typeof app.renderDashboardCards === "function") app.renderDashboardCards();
   }
-
   function resetSelection() {
+    hydrateSeq += 1;
     state.selectedObjective = null;
     const details = document.getElementById("objective-details");
     if (details) {
       details.innerHTML = `<p class="empty-message">${escapeHtml(t("goals-select-objective", "Select an objective first."))}</p>`;
     }
     if (typeof app.closeGoalsPanel === "function") app.closeGoalsPanel();
+    document.dispatchEvent(new CustomEvent("goals:selection-changed", { detail: { id: "", source: "reset" } }));
   }
-
   // A failed read says so in all three surfaces, with one retry.
   function renderObjectivesLoadFailed() {
     const text = t("goals-objectives-load-failed", "Objectives could not be loaded.");
     // A current failure owns every surface: no old row or detail stays behind.
     state.objectives = [];
+    state.objectivesLoaded = true;
+    document.dispatchEvent(new CustomEvent("goals:objectives-settled"));
     if (state.selectedObjective) resetSelection();
     const retry = '<button class="btn-secondary btn-sm" type="button" data-goals-load-retry>' +
       escapeHtml(t("action-retry", "Retry")) + "</button>";
@@ -83,7 +84,6 @@
     if (body) body.innerHTML = markup;
     if (typeof app.announce === "function") app.announce(text);
   }
-
   function progressPercent(objective) {
     const value = Number(objective && objective.progress);
     if (!Number.isFinite(value)) return 0;
@@ -91,7 +91,6 @@
     const percent = value <= 1 ? value * 100 : value;
     return Math.max(0, Math.min(100, Math.round(percent)));
   }
-
   function visibleObjectives() {
     const query = String(state.search || "").trim();
     if (!query) return state.objectives;
@@ -99,11 +98,9 @@
       return typeof app.matches === "function" ? app.matches(objective, query) : true;
     });
   }
-
   function renderObjectives() {
     const container = document.getElementById("objectives-list");
     if (!container) return;
-
     const objectives = visibleObjectives();
 
     if (objectives.length === 0) {
@@ -145,7 +142,6 @@
       })
       .join("");
   }
-
   // One card markup shared by the sidebar list and the dashboard grid, so a
   // status rendered in one is rendered in the other (#3227).
   function objectiveCardHtml(objective, index) {
@@ -184,96 +180,62 @@
       </div>
     `;
   }
-
-  // #3227 — the dashboard grid used to receive the raw objectives JSON from an
-  // `hx-get`; it now renders the same cards as the sidebar, from the same data.
-  function renderDashboardCards() {
-    const grid = document.querySelector(".goals-app .objectives-grid");
-    if (!grid) return;
-    grid.removeAttribute("hx-get");
-    grid.removeAttribute("hx-trigger");
-    const objectives = visibleObjectives();
-    if (objectives.length === 0) {
-      grid.innerHTML = `<p class="empty-message">${escapeHtml(
-        typeof app.objectivesEmptyMessage === "function"
-          ? app.objectivesEmptyMessage()
-          : t("goals-no-objectives", "No objectives yet"),
-      )}</p>`;
-      return;
-    }
-    grid.innerHTML = objectives.map(objectiveCardHtml).join("");
-  }
-
-  // #3254 — the list view used to receive raw JSON from the API. It renders
-  // here as a real table (role=table/row/cell) from the same objectives.
-  function renderListTable() {
-    const body = document.getElementById("objectives-table-body");
-    if (!body) return;
-
-    const objectives = visibleObjectives();
-    if (objectives.length === 0) {
-      // A table with no rows would be announced as an empty table.
-      body.removeAttribute("role");
-      body.innerHTML = `<p class="empty-message">${escapeHtml(
-        typeof app.objectivesEmptyMessage === "function"
-          ? app.objectivesEmptyMessage()
-          : t("goals-no-objectives", "No objectives yet"),
-      )}</p>`;
-      return;
-    }
-
-    body.innerHTML = objectives
-      .map(function (objective) {
-        const percent = progressPercent(objective);
-        const owner = humanizeText(objective.owner_name) || t("goals-unassigned", "Unassigned");
-        const id = escapeHtml(objective.id);
-        return `
-        <div class="table-row" role="row" data-id="${id}">
-          <div class="col-objective" role="cell">${escapeHtml(objective.title)}</div>
-          <div class="col-owner" role="cell">${escapeHtml(owner)}</div>
-          <div class="col-progress" role="cell">
-            <div class="progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}">
-              <div class="progress-fill" style="width: ${percent}%"></div>
-            </div>
-            <span class="progress-text">${percent}%</span>
-          </div>
-          <div class="col-status" role="cell">${escapeHtml(humanizeText(objective.status))}</div>
-          <div class="col-krs" role="cell">${typeof app.renderObjectiveSummary === "function" ? app.renderObjectiveSummary(objective.id) : "\u2014"}</div>
-          <div class="col-actions row-actions" role="cell">
-            <button type="button" data-goal-open="${id}" aria-label="${escapeHtml(t("goals-open-objective", "Open objective"))}">…</button>
-          </div>
-        </div>
-      `;
-      })
-      .join("");
-  }
-
-  function selectObjective(objectiveId) {
+  function selectObjective(objectiveId, options) {
     const objective = state.objectives.find((o) => o.id === objectiveId);
-    if (!objective) return;
-
+    if (!objective) return null;
     state.selectedObjective = objective;
     renderObjectives();
     renderObjectiveDetails(objective);
     openGoalsPanel();
+    document.dispatchEvent(new CustomEvent("goals:selection-changed", {
+      detail: { id: String(objectiveId), source: options && options.source ? options.source : "user" },
+    }));
     // The list payload carries no key results; load them for the panel and for
     // the `P` shortcut.
-    hydrateKeyResults(objective);
+    const hydration = hydrateKeyResults(objective);
     // #3219 — the shared Related panel mounts on the selected objective.
     document.dispatchEvent(new CustomEvent("goal:opened", {
       detail: { id: objectiveId },
     }));
+    return hydration;
   }
-
   async function hydrateKeyResults(objective) {
     if (!objective || !objective.id) return;
+    const sequence = ++hydrateSeq;
     try {
-      const response = await fetch(
-        `/api/goals/objectives/${encodeURIComponent(objective.id)}/key-results`,
-      );
-      if (!response.ok) return;
+      const [response, gradeResponse] = await Promise.all([
+        fetch(`/api/goals/objectives/${encodeURIComponent(objective.id)}/key-results`),
+        fetch(`/api/goals/objectives/${encodeURIComponent(objective.id)}/grade`),
+      ]);
+      if (sequence !== hydrateSeq || !response.ok) return;
       const rows = await response.json();
-      objective.key_results = Array.isArray(rows) ? rows : (rows.key_results || []);
+      let grade = null;
+      if (gradeResponse && gradeResponse.ok) {
+        try { grade = await gradeResponse.json(); } catch (error) { grade = null; }
+      }
+      if (sequence !== hydrateSeq) return;
+      const keyResults = Array.isArray(rows) ? rows : (rows.key_results || []);
+      const scoresById = {};
+      if (grade && Array.isArray(grade.key_results)) {
+        grade.key_results.forEach(function (entry) {
+          if (entry && entry.key_result_id) scoresById[String(entry.key_result_id)] = entry;
+        });
+      }
+      objective.key_results = keyResults.map(function (kr) {
+        const score = scoresById[String(kr.id)];
+        if (!score) return kr;
+        return Object.assign({}, kr, {
+          score: score.score,
+          contribution: score.contribution,
+          weight: score.weight != null ? score.weight : kr.weight,
+          scoring_type: score.scoring_type || kr.scoring_type,
+        });
+      });
+      if (grade && typeof grade.score === "number" && Number.isFinite(grade.score)) {
+        objective.score = grade.score;
+        objective.progress = grade.score * 100;
+        if (grade.score_source) objective.score_source = grade.score_source;
+      }
       if (!state.selectedObjective || state.selectedObjective.id !== objective.id) return;
       // #3227 — fetch the objective's runs first, then pair them with the key
       // results, so the first paint already shows the real autopilot state.
@@ -281,16 +243,36 @@
         await app.loadRunsFor(objective.id);
       }
       // #4049 — another card may have been opened while the runs were read.
-      if (state.selectedObjective !== objective) return;
+      if (sequence !== hydrateSeq || state.selectedObjective !== objective) return;
       if (typeof app.bindForObjective === "function") app.bindForObjective(objective);
       const list = document.getElementById("key-results-list");
       if (list) list.innerHTML = renderKeyResults(objective.key_results);
+      paintObjectiveProgress(objective);
+      renderObjectives();
+      if (typeof app.renderListTable === "function") app.renderListTable();
+      if (typeof app.renderDashboardCards === "function") app.renderDashboardCards();
       if (typeof app.paintAutopilot === "function") app.paintAutopilot();
+      document.dispatchEvent(new CustomEvent("goals:key-results-loaded", {
+        detail: { objectiveId: String(objective.id), keyResults: objective.key_results },
+      }));
     } catch (e) {
+      if (sequence !== hydrateSeq) return;
       console.error("Failed to load key results:", e);
     }
   }
-
+  function paintObjectiveProgress(objective) {
+    const percent = progressPercent(objective);
+    document.querySelectorAll("[data-objective-progress-bar]").forEach(function (bar) {
+      bar.setAttribute("aria-valuenow", String(percent));
+      bar.setAttribute("aria-valuetext", percent + "%");
+    });
+    document.querySelectorAll("[data-objective-progress-fill]").forEach(function (fill) {
+      fill.style.width = percent + "%";
+    });
+    document.querySelectorAll("[data-objective-progress-text]").forEach(function (label) {
+      label.textContent = percent + "%";
+    });
+  }
   function renderObjectiveDetails(objective) {
     const container = document.getElementById("objective-details");
     if (!container) return;
@@ -330,10 +312,10 @@
         </div>` : ""}
         <div class="detail-section">
           <label>${escapeHtml(t("goals-progress-label", "Progress"))}</label>
-          <div class="progress-bar large" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}">
-            <div class="progress-fill" style="width: ${percent}%"></div>
+          <div class="progress-bar large" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}" aria-valuetext="${percent}%" data-objective-progress-bar>
+            <div class="progress-fill" style="width: ${percent}%" data-objective-progress-fill></div>
           </div>
-          <span>${percent}%</span>
+          <span data-objective-progress-text>${percent}%</span>
         </div>
         <div class="detail-section">
           <label>${escapeHtml(t("goals-description-label", "Description"))}</label>
@@ -363,7 +345,10 @@
       </div>
     `;
   }
-
+  // Normalized 0-100 score pair feeds this width expression.
+  function keyResultBarStyle(kr) {
+    return `style="width: ${((kr.current_value || 0) / (kr.target_value || 100)) * 100}%"`;
+  }
   function renderKeyResults(keyResults) {
     if (!keyResults || keyResults.length === 0) {
       return `<p class="empty-message">${escapeHtml(t("goals-no-key-results", "No key results defined"))}</p>`;
@@ -371,25 +356,46 @@
     // #3227 — `hydrateKeyResults` binds the runs before this render and
     // `ingestRuns` rebinds on every poll; rendering never rebinds, so a paint
     // cannot wipe a state that is already known.
-
     return keyResults
       .map(
-        (kr) => `
+        (kr) => {
+          const scorePercent = typeof app.keyResultScorePercent === "function"
+            ? app.keyResultScorePercent(kr) : null;
+          const measured = scorePercent !== null;
+          const barPercent = measured ? scorePercent : 0;
+          const scoreText = measured
+            ? escapeHtml(app.keyResultScoreText(kr))
+            : escapeHtml(t("goals-kr-not-measured", "Not measured"));
+          const contribution = typeof app.keyResultContributionPercent === "function"
+            ? app.keyResultContributionPercent(kr) : null;
+          const mode = typeof app.scoringTypeLabel === "function"
+            ? app.scoringTypeLabel(kr.scoring_type) : "";
+          return `
       <div class="key-result-item" role="listitem" data-kr-id="${escapeHtml(kr.id)}" aria-selected="false" tabindex="0">
         <div class="kr-header">
           <span class="kr-title">${escapeHtml(humanizeText(kr.title))}</span>
           <span class="kr-progress">${escapeHtml(humanizeText(kr.current_value) || "0")} / ${escapeHtml(humanizeText(kr.target_value) || "100")}${kr.unit ? " " + escapeHtml(kr.unit) : ""}</span>
+          <span class="kr-score${measured ? "" : " is-missing"}">${escapeHtml(t("goals-kr-score", "Score"))}: ${scoreText}</span>
         </div>
         <div class="kr-facts-inline">
           <span>${escapeHtml(t("goals-review-baseline", "Baseline"))}: ${escapeHtml(humanizeText(kr.start_value) || "0")}</span>
           <span>${escapeHtml(t("goals-review-target", "Target"))}: ${escapeHtml(humanizeText(kr.target_value) || "100")}${kr.unit ? " " + escapeHtml(kr.unit) : ""}</span>
+          <span>${escapeHtml(t("goals-kr-weight", "Weight"))}: ${escapeHtml(humanizeText(kr.weight) || "1")}</span>
+          ${contribution === null ? "" : `<span class="kr-contribution">${escapeHtml(t("goals-kr-contribution", "Contribution"))}: ${escapeHtml(app.formatPercentValue(contribution))}%</span>`}
+          <span class="kr-mode">${escapeHtml(t("goals-kr-mode", "Mode"))}: ${escapeHtml(mode)}</span>
           <span>${escapeHtml(t("goals-kr-due", "Due"))}: ${kr.due_date ? escapeHtml(app.formatDate(kr.due_date)) : "—"}</span>
         </div>
         ${typeof app.renderKrAutopilot === "function" ? app.renderKrAutopilot(kr) : ""}
-        <div class="progress-bar small" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(((kr.current_value || 0) / (kr.target_value || 100)) * 100)}">
-          <div class="progress-fill" style="width: ${((kr.current_value || 0) / (kr.target_value || 100)) * 100}%"></div>
+        <div class="progress-bar small" role="progressbar" aria-label="${escapeHtml(t("goals-kr-score", "Score"))}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${barPercent}" aria-valuetext="${scoreText}">
+          <div class="progress-fill" ${keyResultBarStyle({ current_value: barPercent, target_value: 100 })}></div>
         </div>
         <div class="kr-actions">
+          <button class="kr-edit" type="button" data-kr-edit="${escapeHtml(kr.id)}" aria-label="${escapeHtml(t("goals-edit-key-result", "Edit key result"))}">
+            ${escapeHtml(t("goals-key-result-edit", "Edit"))}
+          </button>
+          <button class="kr-commitment" type="button" data-commitment-open="${escapeHtml(kr.id)}" aria-label="${escapeHtml(t("goals-commitment-open", "Commitment"))}">
+            ${escapeHtml(t("goals-commitment-open", "Commitment"))}
+          </button>
           <button class="kr-check-in" type="button" onclick="checkIn('${escapeHtml(kr.id)}')" aria-label="${escapeHtml(t("goals-check-in-label", "Check in"))}">
             ${escapeHtml(t("goals-check-in-label", "Check in"))}
           </button>
@@ -401,20 +407,19 @@
           <button class="kr-suggest" type="button" onclick="window.GBGoalsKeyResultPanel && window.GBGoalsKeyResultPanel.chat('${escapeHtml(kr.id)}')" aria-label="${escapeHtml(t("goals-kr-suggest", "Suggest one next action"))}">
             ${escapeHtml(t("goals-kr-suggest", "Suggest one next action"))}
           </button>
+          <button class="kr-milestones" type="button" data-kr-milestone-link="${escapeHtml(kr.id)}">${escapeHtml(t("goals-milestone-link-action", "Link milestone"))}</button>
         </div>
       </div>
-    `,
+    `;
+        },
       )
       .join("");
   }
-
   Object.assign(app, {
     loadObjectives,
     renderObjectives,
     renderObjectivesLoadFailed,
-    renderDashboardCards,
     objectiveCardHtml,
-    renderListTable,
     progressPercent,
     visibleObjectives,
     selectObjective,
@@ -422,24 +427,20 @@
     renderObjectiveDetails,
     renderKeyResults,
   });
-
   // #3254 — the list view's row action opens the same panel as a card click.
   document.addEventListener("click", function (event) {
     const trigger = event.target.closest && event.target.closest("[data-goal-open]");
     if (trigger) selectObjective(trigger.getAttribute("data-goal-open"));
   });
-
   // #4049 — Retry re-reads with the filters on screen now, so period, level,
   // status and owner stay together as the same query the failed read used.
   document.addEventListener("click", function (event) {
     const retry = event.target.closest && event.target.closest("[data-goals-load-retry]");
     if (retry) { retry.disabled = true; loadObjectives(); }
   });
-
   function refreshSelected() {
     if (state.selectedObjective) hydrateKeyResults(state.selectedObjective);
   }
-
   // The fragments dispatch these on `document.body` (non-bubbling), so listen
   // on the body itself.
   if (document.body) {

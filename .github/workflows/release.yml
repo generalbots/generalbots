@@ -121,19 +121,19 @@ jobs:
               exit 1
             fi
             git fetch --tags --force
-            TAG="$(python3 scripts/next_version.py --bump "$BUMP" --write)"
+            TAG="$(cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin content-tools -- next_version --bump "$BUMP" --write)"
             BUMPED="true"
             echo "::notice::computed ${TAG} from the commits since the last product tag"
           else
             TAG="${INPUT_TAG:-$REF_NAME}"
-            python3 scripts/next_version.py --check
+            cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin content-tools -- next_version --check
           fi
-          python3 scripts/release_version.py --check
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin content-tools -- release_version --check
           if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "::error::release tag must look like vMAJOR.MINOR.PATCH (got '$TAG')"
             exit 1
           fi
-          CARGO_VERSION="$(python3 scripts/release_version.py current)"
+          CARGO_VERSION="$(cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin content-tools -- release_version current)"
           if [ "$BUMPED" = "true" ]; then
             if [ "${TAG#v}" != "$CARGO_VERSION" ]; then
               echo "::error::the bump produced ${TAG} but Cargo.toml says ${CARGO_VERSION}"
@@ -167,7 +167,7 @@ jobs:
             echo
             echo "- source: $( [ "$BUMPED" = "true" ] && echo "computed (bump=${BUMP})" || echo "existing tag" )"
             echo "- commit: $(git rev-parse --short HEAD)"
-            echo "- artifacts: $(python3 scripts/next_version.py --check)"
+            echo "- artifacts: $(cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin content-tools -- next_version --check)"
           } >> "$GITHUB_STEP_SUMMARY"
 
   release:
@@ -208,7 +208,7 @@ jobs:
           fi
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-          if ! python3 scripts/whats_new.py --file NEWS.md render --version "$VERSION" >> "$GITHUB_STEP_SUMMARY"; then
+          if ! cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin content-tools -- whats_new --file NEWS.md render --version "$VERSION" >> "$GITHUB_STEP_SUMMARY"; then
             echo "::warning::NEWS.md has no section for ${VERSION}; continuing without release notes"
           fi
           {
@@ -243,8 +243,8 @@ jobs:
           VERSION: ${{ needs.release.outputs.version }}
         run: |
           set -euo pipefail
-          python3 scripts/release_version.py --root . sync "${VERSION#v}"
-          python3 scripts/release_version.py --root . check
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin content-tools -- release_version --root . sync "${VERSION#v}"
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin content-tools -- release_version --root . check
           {
             echo "BOTSERVER_BUILD_VERSION=${VERSION#v}"
             echo "BOTSERVER_COMMIT=$(git rev-parse HEAD)"
@@ -397,7 +397,7 @@ jobs:
           if [ -d dist/installers ]; then
             cp -a dist/installers/. dist/payload/installers/
           fi
-          python3 scripts/build-self-extractor.py \
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin botbook-tools -- build-self-extractor \
             --app target/release/botapp \
             --payload dist/payload \
             --out dist/generalbots
@@ -645,50 +645,47 @@ jobs:
           RELEASE_SHA: ${{ needs.release.outputs.sha }}
         run: |
           set -euo pipefail
-          python3 - "$RELEASE_TAG" "$RELEASE_SHA" <<'PY'
-          import hashlib
-          import json
-          import os
-          import sys
-          from datetime import datetime, timezone
-          from pathlib import Path
-
-          tag, commit = sys.argv[1], sys.argv[2]
-          name = f"generalbots-{tag.removeprefix('v')}-linux-x86_64.tar.gz"
-          artifact = Path("dist") / name
-          if not artifact.is_file() or artifact.stat().st_size == 0:
-              sys.exit(f"tested installer is missing: {artifact}")
-
-          def sha256(path: Path) -> str:
-              digest = hashlib.sha256()
-              with path.open("rb") as handle:
-                  for chunk in iter(lambda: handle.read(1024 * 1024), b""):
-                      digest.update(chunk)
-              return digest.hexdigest()
-
-          record = {
-              "schema": 1,
-              "release": tag,
-              "commit": commit,
-              "ref": os.environ["GITHUB_REF"],
-              "run_id": os.environ["GITHUB_RUN_ID"],
-              "run_attempt": os.environ["GITHUB_RUN_ATTEMPT"],
-              "job": os.environ["GITHUB_JOB"],
-              "test": "first-run-provision",
-              "tested_at": datetime.now(timezone.utc)
-              .isoformat(timespec="seconds")
-              .replace("+00:00", "Z"),
-              "assets": {name: sha256(artifact)},
-              "aliases": {f"generalbots-linux-x86_64.tar.gz": name},
-          }
-          log = Path(os.environ["RUNNER_TEMP"]) / "first-run-provision.log"
-          if log.is_file():
-              record["test_log_sha256"] = sha256(log)
-          (Path("dist") / "TESTED.json").write_text(
-              json.dumps(record, indent=2, sort_keys=True) + "\n", encoding="utf-8"
-          )
-          print(f"tested artifact: {name} {record['assets'][name]}")
-          PY
+          tag="$RELEASE_TAG"
+          commit="$RELEASE_SHA"
+          version="${tag#v}"
+          name="generalbots-${version}-linux-x86_64.tar.gz"
+          artifact="dist/$name"
+          if [ ! -s "$artifact" ]; then
+            echo "tested installer is missing: $artifact" >&2
+            exit 1
+          fi
+          digest="$(sha256sum "$artifact" | awk '{print $1}')"
+          tested_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          log="$RUNNER_TEMP/first-run-provision.log"
+          log_digest=""
+          if [ -f "$log" ]; then
+            log_digest="$(sha256sum "$log" | awk '{print $1}')"
+          fi
+          jq -S -n \
+            --arg release "$tag" \
+            --arg commit "$commit" \
+            --arg ref "$GITHUB_REF" \
+            --arg run_id "$GITHUB_RUN_ID" \
+            --arg run_attempt "$GITHUB_RUN_ATTEMPT" \
+            --arg job "$GITHUB_JOB" \
+            --arg tested_at "$tested_at" \
+            --arg name "$name" \
+            --arg digest "$digest" \
+            --arg log_digest "$log_digest" \
+            '{schema: 1,
+              release: $release,
+              commit: $commit,
+              ref: $ref,
+              run_id: $run_id,
+              run_attempt: $run_attempt,
+              job: $job,
+              test: "first-run-provision",
+              tested_at: $tested_at,
+              assets: {($name): $digest},
+              aliases: {"generalbots-linux-x86_64.tar.gz": $name}}
+             + (if $log_digest != "" then {test_log_sha256: $log_digest} else {} end)' \
+            > dist/TESTED.json
+          echo "tested artifact: $name $digest"
 
       - name: Upload first-run logs
         if: always()
@@ -776,8 +773,8 @@ jobs:
           VERSION: ${{ needs.release.outputs.version }}
         run: |
           $version = $env:VERSION -replace '^v', ''
-          python scripts/release_version.py --root . sync $version
-          python scripts/release_version.py --root . check
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin content-tools -- release_version --root . sync $version
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin content-tools -- release_version --root . check
           Add-Content -Path $env:GITHUB_ENV -Value "BOTSERVER_BUILD_VERSION=$version"
           Add-Content -Path $env:GITHUB_ENV -Value "BOTSERVER_COMMIT=$(git rev-parse HEAD)"
           $built = (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd')
@@ -1047,7 +1044,7 @@ jobs:
           if (Test-Path dist/installers) {
             Copy-Item -Path dist/installers -Destination dist/payload -Recurse -Force
           }
-          python scripts/build-self-extractor.py `
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin botbook-tools -- build-self-extractor `
             --app target/release/botapp.exe `
             --payload dist/payload `
             --out dist/generalbots.exe
@@ -1236,7 +1233,8 @@ jobs:
           test -x "$ROOT/python/bin/python3"
 
           cp -r botmodels/src "$ROOT/src"
-          cp botmodels/requirements.txt botmodels/requirements-barcode.txt "$ROOT/"
+          cp botmodels/requirements.txt botmodels/requirements-barcode.txt \
+            botmodels/requirements-jupyter.txt "$ROOT/"
           cp botmodels/.env.example "$ROOT/.env.example" 2>/dev/null || true
           # The CPU-tier wheelhouse makes `./install.sh` offline by default.
           cp -r "$RUNNER_TEMP/botmodels-wheelhouse" "$ROOT/wheelhouse"
@@ -1245,14 +1243,9 @@ jobs:
           cp botmodels/scripts/wheelhouse.py "$ROOT/scripts/wheelhouse.py"
 
           # Optional extras: services a desktop user may want on top of the
-          # BotModels runtime (JupyterLab is the reference case). The name must
-          # match `--with jupyter` (requirements-NAME.txt).
-          cat > "$ROOT/requirements-jupyter.txt" <<'EOF'
-          # Installed by `./install.sh --with jupyter`
-          jupyterlab>=4.2
-          notebook>=7.2
-          ipykernel>=6.29
-          EOF
+          # BotModels runtime (JupyterLab is the reference case). The source is
+          # botmodels/requirements-jupyter.txt (shared with the Windows box,
+          # #4164), so the two platform bundles cannot drift.
 
           cat > "$ROOT/install.sh" <<'EOF'
           #!/usr/bin/env bash
@@ -1669,7 +1662,7 @@ jobs:
           if (-not (Test-Path $python)) { throw "bundled interpreter missing at $python" }
 
           Copy-Item -Recurse botmodels\src (Join-Path $root 'src')
-          Copy-Item botmodels\requirements.txt, botmodels\requirements-barcode.txt $root
+          Copy-Item botmodels\requirements.txt, botmodels\requirements-barcode.txt, botmodels\requirements-jupyter.txt $root
           if (Test-Path botmodels\.env.example) {
             Copy-Item botmodels\.env.example (Join-Path $root '.env.example')
           }
@@ -1684,13 +1677,8 @@ jobs:
           Copy-Item botmodels\packaging\windows\install.ps1 (Join-Path $root 'install.ps1')
           Copy-Item botmodels\packaging\windows\run.ps1 (Join-Path $root 'run.ps1')
 
-          @(
-            '# Installed by .\install.ps1 -With jupyter'
-            'jupyterlab>=4.2'
-            'notebook>=7.2'
-            'ipykernel>=6.29'
-          ) | Set-Content (Join-Path $root 'requirements-jupyter.txt') -Encoding ascii
-
+          # requirements-jupyter.txt was copied from botmodels/ above so the
+          # Linux and Windows bundles share the same reviewed optional manifest.
           @(
             'BotModels pythonbox (Windows x86_64)'
             '===================================='
@@ -2302,8 +2290,8 @@ jobs:
           RELEASE_TAG: ${{ needs.release.outputs.version }}
         run: |
           set -euo pipefail
-          python3 scripts/verify_release_artifact.py --self-test
-          python3 scripts/verify_release_artifact.py \
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin ops-tools -- verify_release_artifact --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin ops-tools -- verify_release_artifact \
             --dist dist \
             --manifest dist/MANIFEST.json \
             --tag "$RELEASE_TAG" \

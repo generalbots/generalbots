@@ -24,6 +24,11 @@ fn project() -> Project {
         created_at: Utc::now(),
         updated_at: Utc::now(),
         settings: ProjectSettings::default(),
+        status_date: None,
+        revision: 0,
+        baselines: Vec::new(),
+        reporting_publications: Vec::new(),
+        revision_rollbacks: Vec::new(),
     }
 }
 
@@ -55,6 +60,16 @@ fn task(project_id: Uuid, name: &str, uid_seed: u8) -> ProjectTask {
         is_critical: false,
         created_at: Utc::now(),
         updated_at: Utc::now(),
+        actual_start: None,
+        actual_finish: None,
+        remaining_duration_days: None,
+        remaining_work_hours: None,
+        physical_percent_complete: None,
+        percent_work_complete: None,
+        actual_work: Vec::new(),
+        fixed_cost: None,
+        is_manual: None,
+        meta: Default::default(),
     }
 }
 
@@ -66,12 +81,13 @@ fn resource(project_id: Uuid) -> Resource {
         name: "Ana".to_string(),
         resource_type: ResourceType::Work,
         email: Some("ana@example.com".to_string()),
-        max_units: 1.0,
+        max_units: 100.0,
         standard_rate: Some(60.0),
         overtime_rate: None,
         cost_per_use: None,
         calendar_id: None,
         created_at: Utc::now(),
+        meta: Default::default(),
     }
 }
 
@@ -208,6 +224,62 @@ fn xml_export_links_dependencies_by_uid_and_scales_the_lag() {
 }
 
 #[test]
+fn xml_and_json_round_trip_task_mode_constraints_deadline_and_direction() {
+    let mut project = project();
+    project.settings.schedule_direction = ScheduleDirection::Backward;
+    let mut design = task(project.id, "Design", 2);
+    design.meta.task_mode = Some(TaskMode::Manual);
+    design.is_manual = Some(true);
+    design.meta.constraint_type = Some(TaskConstraintType::StartNoEarlierThan);
+    design.meta.constraint_date = Some(date(2026, 9, 2));
+    design.meta.deadline = Some(date(2026, 9, 10));
+
+    let xml = export_ms_project_xml(&project, &[design.clone()], &[], &[]);
+    assert!(xml.contains("<ScheduleFromStart>0</ScheduleFromStart>"));
+    assert!(xml.contains("<Manual>1</Manual>"));
+    assert!(xml.contains("<ConstraintType>4</ConstraintType>"));
+    assert!(xml.contains("<ConstraintDate>2026-09-02T00:00:00</ConstraintDate>"));
+    assert!(xml.contains("<Deadline>2026-09-10T00:00:00</Deadline>"));
+    let imported = ProjectImportService::new()
+        .import(xml.as_bytes(), ImportOptions::default())
+        .expect("XML with scheduling fields must import");
+    assert_eq!(
+        imported.project.settings.schedule_direction,
+        ScheduleDirection::Backward
+    );
+    let imported_task = imported.tasks.first().expect("imported task");
+    assert_eq!(imported_task.meta.task_mode, Some(TaskMode::Manual));
+    assert_eq!(
+        imported_task.meta.constraint_type,
+        Some(TaskConstraintType::StartNoEarlierThan)
+    );
+    assert_eq!(imported_task.meta.constraint_date, Some(date(2026, 9, 2)));
+    assert_eq!(imported_task.meta.deadline, Some(date(2026, 9, 10)));
+    assert_eq!(imported_task.is_manual, Some(true));
+
+    let json = export_json(&project, &[design]);
+    let parsed: serde_json::Value = serde_json::from_str(&json).expect("valid json");
+    assert_eq!(parsed["settings"]["schedule_direction"], "backward");
+    assert_eq!(parsed["tasks"][0]["task_mode"], "manual");
+    assert_eq!(parsed["tasks"][0]["constraint_type"], "start_no_earlier_than");
+    assert_eq!(parsed["tasks"][0]["constraint_date"], "2026-09-02");
+    assert_eq!(parsed["tasks"][0]["deadline"], "2026-09-10");
+    let imported_json = ProjectImportService::new()
+        .import(
+            json.as_bytes(),
+            ImportOptions {
+                format: ImportFormat::Json,
+                ..ImportOptions::default()
+            },
+        )
+        .expect("JSON with scheduling fields must import");
+    let json_task = imported_json.tasks.first().expect("json task");
+    assert_eq!(json_task.meta.task_mode, Some(TaskMode::Manual));
+    assert_eq!(json_task.meta.constraint_date, Some(date(2026, 9, 2)));
+    assert_eq!(json_task.meta.deadline, Some(date(2026, 9, 10)));
+}
+
+#[test]
 fn xml_export_round_trips_through_the_importer() {
     let project = project();
     let design = task(project.id, "Design", 2);
@@ -217,11 +289,12 @@ fn xml_export_round_trips_through_the_importer() {
         id: Uuid::from_u128(9),
         task_id: design.id,
         resource_id: resource.id,
-        units: 1.0,
+        units: 100.0,
         work_hours: 16.0,
         start_date: date(2026, 9, 1),
         end_date: date(2026, 9, 3),
         cost: 960.0,
+        meta: Default::default(),
     };
 
     let xml = export_ms_project_xml(&project, &[design, build], &[resource], &[assignment]);

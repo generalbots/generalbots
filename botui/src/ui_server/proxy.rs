@@ -221,10 +221,45 @@ pub async fn proxy_api(
     match proxy_req.send().await {
         Ok(resp) => build_proxy_response(resp).await,
         Err(e) => {
-            error!("Proxy request failed: {e}");
-            build_error_response(StatusCode::BAD_GATEWAY, &format!("Proxy error: {e}"))
+            error!(
+                "Proxy request failed for {}: {}",
+                redacted_proxy_target(&target_url),
+                redacted_proxy_target(&e.to_string())
+            );
+            proxy_unavailable_response()
         }
     }
+}
+
+/// Structured backend failure for proxy transport errors.
+///
+/// The browser receives a stable machine code and a user-safe message, never
+/// the raw reqwest error or the internal upstream URL (loopback host/port,
+/// container IPs, …). The full detail stays in the server log.
+fn proxy_unavailable_body() -> String {
+    serde_json::json!({
+        "error": "proxy_error",
+        "error_code": "backend_unavailable",
+        "detail": "The service is temporarily unavailable. Try again in a moment."
+    })
+    .to_string()
+}
+
+fn proxy_unavailable_response() -> Response<Body> {
+    build_json_error_response(StatusCode::BAD_GATEWAY, &proxy_unavailable_body())
+}
+
+fn build_json_error_response(status: StatusCode, body: &str) -> Response<Body> {
+    Response::builder()
+        .status(status)
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from(body.to_string()))
+        .unwrap_or_else(|_| {
+            Response::builder()
+                .status(StatusCode::INTERNAL_SERVER_ERROR)
+                .body(Body::from("{\"error\":\"internal_error\"}"))
+                .unwrap_or_default()
+        })
 }
 
 fn build_error_response(status: StatusCode, message: &str) -> Response<Body> {
@@ -260,10 +295,7 @@ async fn build_proxy_response(resp: reqwest::Response) -> Response<Body> {
         }
         Err(e) => {
             error!("Failed to read response body: {e}");
-            build_error_response(
-                StatusCode::BAD_GATEWAY,
-                &format!("Failed to read response: {e}"),
-            )
+            proxy_unavailable_response()
         }
     }
 }
@@ -347,6 +379,22 @@ mod tests {
         assert!(!logged.contains("SENTINEL-2"), "{logged}");
         assert!(logged.starts_with("http://backend/api/app"), "{logged}");
         assert!(logged.contains("[REDACTED]"), "{logged}");
+    }
+
+    #[test]
+    fn proxy_transport_error_hides_internal_target() {
+        let body = proxy_unavailable_body();
+        assert!(body.contains("proxy_error"), "{body}");
+        assert!(body.contains("backend_unavailable"), "{body}");
+        assert!(!body.contains("localhost"), "{body}");
+        assert!(!body.contains("http://"), "{body}");
+        let response = proxy_unavailable_response();
+        assert_eq!(response.status(), StatusCode::BAD_GATEWAY);
+        let content_type = response
+            .headers()
+            .get(header::CONTENT_TYPE)
+            .and_then(|value| value.to_str().ok());
+        assert_eq!(content_type, Some("application/json"));
     }
 
     #[test]

@@ -3,6 +3,8 @@ use std::io::Cursor;
 pub struct OoxmlDocument {
     pub original_bytes: Vec<u8>,
     pub paragraphs: Vec<ParagraphInfo>,
+    /// Full editor HTML, including tables rendered by the shared import model.
+    pub html: String,
 }
 
 pub struct ParagraphInfo {
@@ -60,10 +62,18 @@ fn sdk_document_xml(bytes: &[u8]) -> Result<String, String> {
 pub fn load_docx_preserving(bytes: &[u8]) -> Result<OoxmlDocument, String> {
     let xml_str = main_document_xml(bytes).unwrap_or_else(|_| String::new());
     let paragraphs = extract_paragraphs(&xml_str);
+    let html = crate::storage_docx::convert_docx_to_html(bytes).unwrap_or_else(|_| {
+        let inline: Vec<String> = paragraphs
+            .iter()
+            .map(|paragraph| paragraph.html.clone())
+            .collect();
+        crate::storage_core::paragraphs_inner_html_to_html(&inline)
+    });
 
     Ok(OoxmlDocument {
         original_bytes: bytes.to_vec(),
         paragraphs,
+        html,
     })
 }
 

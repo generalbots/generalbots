@@ -2,6 +2,15 @@
     "use strict";
     var M = D.__git;
     var D = window.VibeDialogs;
+
+    function t(key, fallback, params) {
+        const value = window.gbT ? window.gbT(key, fallback, params) : fallback;
+        if (value !== fallback || !params) return value;
+        return Object.keys(params).reduce(function (text, name) {
+            return text.replace(new RegExp("\\{\\s*" + name + "\\s*\\}", "g"), params[name]);
+        }, fallback);
+    }
+
     function renderCrumb() {
         var crumb = document.getElementById("vibeGitCrumb");
         if (!crumb) return;
@@ -43,15 +52,36 @@
 
     function loadTree() {
         var grid = document.getElementById("vibeGitMain");
+        var repo = M.repoName();
+        if (!repo) {
+            if (grid) {
+                grid.innerHTML = '<div class="vibe-empty vibe-git-state-error" role="status" aria-live="polite" data-state="unavailable">' +
+                    D.esc(t("vibe-git-no-project", "Select a project before using Source Control.")) + "</div>";
+            }
+            return;
+        }
         if (grid) grid.innerHTML = '<div class="vibe-empty">Loading tree…</div>';
-        D.api("/api/git/tree?repo=" + encodeURIComponent(M.repoName()) +
+        D.api("/api/git/tree?repo=" + encodeURIComponent(repo) +
             "&path=" + encodeURIComponent(M.state.path))
             .then(function (data) {
+                if (M.repoName() !== repo) return;
+                if (data && (data.error || data.success === false)) {
+                    var reason = data.error || t("vibe-unknown-error", "unknown");
+                    if (grid) {
+                        grid.innerHTML = '<div class="vibe-empty vibe-git-state-error" role="status" aria-live="polite" data-state="error">' +
+                            D.esc(t("vibe-git-tree-load-failed", "Could not load the file tree: {reason}", { reason: reason })) +
+                            "</div>";
+                    }
+                    return;
+                }
                 M.state.tree = (data && data.entries) || [];
                 M.renderTree();
             })
             .catch(function (err) {
-                if (grid) grid.innerHTML = '<div class="vibe-empty">Tree error: ' + D.esc(err) + "</div>";
+                if (M.repoName() !== repo || !grid) return;
+                grid.innerHTML = '<div class="vibe-empty vibe-git-state-error" role="status" aria-live="polite" data-state="error">' +
+                    D.esc(t("vibe-git-tree-load-failed", "Could not load the file tree: {reason}", { reason: err })) +
+                    "</div>";
             });
     }
 
@@ -93,27 +123,58 @@
         return parts[parts.length - 1] || path;
     }
 
+    function emptyDiffMessage(data) {
+        var state = data && data.state ? String(data.state) : "";
+        if (state === "error" || (data && data.error)) {
+            return t("vibe-git-diff-git-error", "Git error: {reason}", {
+                reason: (data && data.error) || t("vibe-unknown-error", "unknown"),
+            });
+        }
+        switch (state) {
+            case "empty": return t("vibe-git-diff-empty", "This file is empty — nothing to review.");
+            case "binary": return t("vibe-git-diff-binary", "Binary file — no textual diff to display.");
+            case "unavailable": return t("vibe-git-diff-unavailable", "File unavailable — it may have been moved or deleted.");
+            case "oversized": return t("vibe-git-diff-oversized", "File is too large to preview.");
+            default: return t("vibe-git-diff-unchanged", "No textual changes.");
+        }
+    }
+
     function loadDiff() {
         var grid = document.getElementById("vibeGitMain");
+        var repo = M.repoName();
         if (!M.state.selected) {
             M.loadTree();
+            return;
+        }
+        if (!repo) {
+            if (grid) {
+                grid.innerHTML = '<div class="vibe-empty vibe-git-state-error" role="status" aria-live="polite" data-state="unavailable">' +
+                    D.esc(t("vibe-git-no-project", "Select a project before using Source Control.")) + "</div>";
+            }
             return;
         }
         M.renderCrumb();
         if (grid) grid.innerHTML = '<div class="vibe-empty">Loading diff…</div>';
         D.api("/api/git/diff/" + encodeURIComponent(M.state.selected) + "?repo=" +
-            encodeURIComponent(M.repoName()))
+            encodeURIComponent(repo))
             .then(function (data) {
-                if (data && data.diff != null && String(data.diff).trim()) {
+                if (M.repoName() !== repo || !grid) return;
+                var diff = data && data.diff != null ? String(data.diff) : "";
+                if (diff.trim()) {
                     grid.innerHTML = '<div class="vibe-diff"><pre>' +
-                        M.highlightDiff(String(data.diff)) + "</pre></div>";
-                } else if (data && data.error) {
-                    grid.innerHTML = '<div class="vibe-empty">' + D.esc(data.error) + "</div>";
+                        M.highlightDiff(diff) + "</pre></div>";
                 } else {
-                    grid.innerHTML = '<div class="vibe-empty">No textual changes (binary or untracked file).</div>';
+                    var state = data && data.state ? String(data.state) : "unchanged";
+                    grid.innerHTML = '<div class="vibe-empty vibe-git-diff-state" data-state="' +
+                        D.esc(state) + '">' + D.esc(emptyDiffMessage(data)) + "</div>";
                 }
             })
-            .catch(function () { M.loadTree(); });
+            .catch(function (err) {
+                if (M.repoName() !== repo || !grid) return;
+                grid.innerHTML = '<div class="vibe-empty vibe-git-diff-state" data-state="error">' +
+                    D.esc(t("vibe-git-diff-request-error", "Could not load the diff: {reason}", { reason: err })) +
+                    "</div>";
+            });
     }
 
     function highlightDiff(text) {
@@ -136,4 +197,5 @@
     M.fileName = fileName;
     M.loadDiff = loadDiff;
     M.highlightDiff = highlightDiff;
+    M.emptyDiffMessage = emptyDiffMessage;
 })(window.VibeDialogs);

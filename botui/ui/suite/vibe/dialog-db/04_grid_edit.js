@@ -104,7 +104,11 @@
     function saveCell(input) {
         var tableName = input.dataset.table;
         var ctx = { projectId: input.dataset.project || "", env: input.dataset.env || "" };
-        ctx.page = parseInt(input.dataset.page, 10);
+        var rawPage = input.dataset.page;
+        ctx.page = rawPage === undefined || rawPage === null || String(rawPage).trim() === ""
+            ? null
+            : Number(rawPage);
+        if (ctx.page !== null && (!isFinite(ctx.page) || Math.floor(ctx.page) !== ctx.page)) return;
         if (input.dataset.mode && input.dataset.mode !== "table") return;
         if (!tableName) return;
         var col = input.dataset.col;

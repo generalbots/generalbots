@@ -2,6 +2,13 @@
 
 use super::*;
 
+/// One plain completion attempt: provider failures stay in `content` or the
+/// outer error, while usage survives even when the payload is malformed.
+pub(crate) struct PlainLlmCall {
+    pub(crate) content: Result<String, String>,
+    pub(crate) usage: Option<LlmUsage>,
+}
+
 impl AgentLoop {
     pub(crate) async fn read_body_inner(
         resp: &mut reqwest::Response,
@@ -29,20 +36,33 @@ impl AgentLoop {
     }
 
     /// Plain (non-stream, no `tools`) fallback for providers that reject the
-    /// `tools` field (Issue #794).
+    /// `tools` field (Issue #794). The outer error is only a budget stop; HTTP
+    /// and payload failures stay in `content` so a billable malformed response
+    /// can still be metered with its provider usage (#4515).
     pub(crate) async fn call_llm_plain(
         &self,
+        run: &VibeRun,
         api_url: &str,
         api_key: &str,
         model: &str,
         system: &str,
         prompt: &str,
-    ) -> Result<(String, Option<LlmUsage>), String> {
+    ) -> Result<PlainLlmCall, LlmCallError> {
+        if self.budget_exceeded(run).await {
+            return Err(LlmCallError::BudgetReached);
+        }
+        #[cfg(test)]
+        if let Some(content) = self.next_scripted_completion() {
+            return Ok(PlainLlmCall {
+                content: Ok(content),
+                usage: None,
+            });
+        }
         let client = reqwest::Client::builder()
             .timeout(Duration::from_secs(LLM_REQUEST_TIMEOUT_SECS))
             .user_agent(LLM_USER_AGENT)
             .build()
-            .map_err(|e| format!("http client: {e}"))?;
+            .map_err(|e| LlmCallError::Failed(format!("http client: {e}")))?;
         let body = serde_json::json!({
             "model": model,
             "messages": [
@@ -59,18 +79,24 @@ impl AgentLoop {
             .json(&body)
             .send()
             .await
-            .map_err(|e| format!("HTTP request failed: {e}"))?;
+            .map_err(|e| LlmCallError::Failed(format!("HTTP request failed: {e}")))?;
         if !resp.status().is_success() {
             let status = resp.status();
             let text = resp.text().await.unwrap_or_else(|e| {
                 log::warn!("LLM response body unreadable: {e}");
                 String::new()
             });
-            return Err(format!("LLM returned status {status}: {text}"));
+            return Err(LlmCallError::Failed(format!(
+                "LLM returned status {status}: {text}"
+            )));
         }
-        let payload = self.read_body(resp).await?;
+        let payload = self
+            .read_body(resp)
+            .await
+            .map_err(LlmCallError::Failed)?;
         let usage = usage_from_payload(&payload);
-        Self::content_from_payload(&payload).map(|content| (content, usage))
+        let content = Self::content_from_payload(&payload);
+        Ok(PlainLlmCall { content, usage })
     }
 
     pub(crate) fn is_local_windows_llm(api_url: &str) -> bool {
@@ -157,15 +183,7 @@ impl AgentLoop {
     /// respected (and vice versa). Returns `None` when no explicit verdict token
     /// is present.
     pub(crate) fn last_verdict(response: &str) -> Option<bool> {
-        let last_failed = response.rfind("FAILED");
-        let last_verified = response.rfind("VERIFIED");
-        match (last_failed, last_verified) {
-            // VERIFIED appearing after FAILED (or only VERIFIED present) -> pass.
-            (Some(f), Some(v)) => Some(v > f),
-            (Some(_), None) => Some(false),
-            (None, Some(_)) => Some(true),
-            (None, None) => None,
-        }
+        super::verification::last_verdict(response)
     }
 
     pub(crate) fn parse_tool_calls(&self, llm_response: &str) -> Vec<ExtractedToolCall> {
@@ -252,45 +270,98 @@ impl AgentLoop {
         &self,
         context: &mut crate::types::VibeContext,
         run: &VibeRun,
-    ) -> bool {
-        let question = "Verify the latest tool results above are consistent and complete. Reply with exactly VERIFIED or FAILED.";
-        context.add_user_message(question.to_string());
+        cost_fallback_per_1m: f64,
+    ) -> Result<(), VerifyFailure> {
+        let question = "Review the latest tool results for the requested change. Reply exactly VERIFIED or FAILED. A review of tool results is not a test execution.";
+        let evidence = collect_verification_evidence(run, self.state.as_ref()).await;
         let (model, api_key, api_url) = self.resolve_llm(run);
-        let system = self
-            .prompt_manager
-            .system_prompt_for(run.use_case, &run.config.lang);
+        let system = self.prompt_manager.system_prompt_for(run.use_case, &run.config.lang);
         let prompt = self.prompt_manager.compose_prompt(context, question);
-        // Use the plain (no-tools) call so the model replies with text
-        // (VERIFIED/FAILED) instead of a tool-call JSON envelope.
-        let response = match self
-            .call_llm_plain(&api_url, &api_key, &model, &system, &prompt)
+        let started = std::time::Instant::now();
+        let plain = match self
+            .call_llm_plain(run, &api_url, &api_key, &model, &system, &prompt)
             .await
         {
-            Ok((response, _usage)) => response,
-            Err(e) => {
-                // Verification is a gate, not a blocker: when the LLM is
-                // unavailable, keep the run going instead of failing work.
-                warn!(
-                    "Vibe run {} self-verification LLM call failed: {e}",
-                    run.run_id
-                );
-                return true;
+            Ok(plain) => plain,
+            Err(LlmCallError::BudgetReached) => return Err(VerifyFailure::BudgetReached),
+            Err(LlmCallError::Failed(error)) => {
+                let latency = started.elapsed().as_millis() as u64;
+                let outcome = ModelReviewOutcome::from_error(&error);
+                warn!("Vibe run {} could not complete model review: {error}", run.run_id);
+                self.record_llm_usage(
+                    run,
+                    &model,
+                    "workspace_review",
+                    None,
+                    cost_fallback_per_1m,
+                    latency,
+                    false,
+                    Some(error),
+                    &[
+                        ("outcome", "provider_failure"),
+                        ("verdict", outcome.verdict_label()),
+                        ("verification", "true"),
+                    ],
+                )
+                .await;
+                let report = finalize_report(evidence, outcome);
+                return Err(VerifyFailure::Reason(report.failure_reason()));
             }
         };
-        context.add_assistant_message(response.clone());
-        match Self::last_verdict(&response) {
-            Some(false) => false,
-            Some(true) => true,
-            None => {
-                // Reasoning models (e.g. gpt-oss) may answer in prose instead of
-                // the literal VERIFIED/FAILED token. Equivalent to the LLM-error
-                // path below: a verification that produced no explicit verdict
-                // must not condemn real executed work.
-                warn!(
-                    "Vibe run {} self-verification replied without an explicit verdict; treating as verified",
-                    run.run_id
-                );
-                true
+        let latency = started.elapsed().as_millis() as u64;
+        let usage = plain.usage;
+        match plain.content {
+            Ok(response) => {
+                let verdict = Self::last_verdict(&response);
+                let outcome = ModelReviewOutcome::from_verdict(verdict);
+                let verdict_label = outcome.verdict_label();
+                self.record_llm_usage(
+                    run,
+                    &model,
+                    "workspace_review",
+                    usage,
+                    cost_fallback_per_1m,
+                    latency,
+                    true,
+                    None,
+                    &[
+                        ("verdict", verdict_label),
+                        ("verification", "true"),
+                    ],
+                )
+                .await;
+                let report = finalize_report(evidence, outcome);
+                let verdict_match = match verdict {
+                    Some(true) => Ok(()),
+                    Some(false) => Err(()),
+                    None => Err(()),
+                };
+                if verdict_match.is_err() || !report.verified() {
+                    return Err(VerifyFailure::Reason(report.failure_reason()));
+                }
+                Ok(())
+            }
+            Err(error) => {
+                let outcome = ModelReviewOutcome::Malformed;
+                warn!("Vibe run {} could not complete model review: {error}", run.run_id);
+                self.record_llm_usage(
+                    run,
+                    &model,
+                    "workspace_review",
+                    usage,
+                    cost_fallback_per_1m,
+                    latency,
+                    false,
+                    Some(error),
+                    &[
+                        ("outcome", "malformed_response"),
+                        ("verdict", outcome.verdict_label()),
+                        ("verification", "true"),
+                    ],
+                )
+                .await;
+                let report = finalize_report(evidence, outcome);
+                Err(VerifyFailure::Reason(report.failure_reason()))
             }
         }
     }

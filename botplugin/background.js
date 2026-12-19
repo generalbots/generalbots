@@ -1,3 +1,7 @@
+if (typeof importScripts === "function") {
+  importScripts("free-providers.js", "llm-router.js");
+}
+
 const DEFAULT_CONFIG = {
   serverUrl: "https://api.generalbots.com",
   gbServerUrl: "https://api.pragmatismo.com.br",
@@ -8,6 +12,9 @@ const DEFAULT_CONFIG = {
   whatsappNumber: "",
   authToken: "",
   instanceId: "",
+  llmRouterEnabled: true,
+  llmRouterServerUrl: "",
+  storeOriginals: false,
 };
 
 chrome.runtime.onInstalled.addListener(async (details) => {
@@ -54,12 +61,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
     case "correctGrammar":
       handleGrammarCorrection(message.text)
-        .then(sendResponse)
-        .catch((err) => sendResponse({ error: err.message }));
-      return true;
-
-    case "authenticate":
-      handleAuthentication(message.whatsappNumber)
         .then(sendResponse)
         .catch((err) => sendResponse({ error: err.message }));
       return true;
@@ -230,106 +231,9 @@ async function handleAutoReply(context, lastMessages = []) {
   }
 }
 
-async function handleAuthentication(whatsappNumber) {
-  const settings = await chrome.storage.sync.get(DEFAULT_CONFIG);
-
-  try {
-    const response = await fetch(
-      `${settings.gbServerUrl}/api/v1/auth/whatsapp/request`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          whatsappNumber,
-          extensionId: chrome.runtime.id,
-          timestamp: Date.now(),
-        }),
-      },
-    );
-
-    if (!response.ok) {
-      throw new Error(`Authentication request failed: ${response.status}`);
-    }
-
-    const data = await response.json();
-
-    await chrome.storage.sync.set({
-      whatsappNumber,
-      authPending: true,
-      authRequestId: data.requestId,
-    });
-
-    showNotification(
-      "Authentication Requested",
-      "Check your WhatsApp for a message from General Bots to complete authentication.",
-      "info",
-    );
-
-    pollAuthCompletion(data.requestId);
-
-    return { success: true, requestId: data.requestId };
-  } catch (error) {
-    console.error("General Bots: Authentication error", error);
-    return { success: false, error: error.message };
-  }
-}
-
-async function pollAuthCompletion(requestId, attempts = 0) {
-  if (attempts > 60) {
-    await chrome.storage.sync.set({ authPending: false });
-    showNotification("Authentication Timeout", "Please try again.", "error");
-    return;
-  }
-
-  const settings = await chrome.storage.sync.get(DEFAULT_CONFIG);
-
-  try {
-    const response = await fetch(
-      `${settings.gbServerUrl}/api/v1/auth/whatsapp/status/${requestId}`,
-    );
-
-    if (response.ok) {
-      const data = await response.json();
-
-      if (data.status === "completed") {
-        await chrome.storage.sync.set({
-          authToken: data.token,
-          instanceId: data.instanceId,
-          authPending: false,
-          authenticated: true,
-        });
-
-        showNotification(
-          "Authentication Complete",
-          "You are now connected to General Bots!",
-          "success",
-        );
-
-        broadcastSettingsUpdate({ authenticated: true });
-        return;
-      } else if (data.status === "failed") {
-        await chrome.storage.sync.set({ authPending: false });
-        showNotification(
-          "Authentication Failed",
-          data.message || "Please try again.",
-          "error",
-        );
-        return;
-      }
-    }
-  } catch (error) {
-    console.error("General Bots: Poll auth error", error);
-  }
-
-  setTimeout(() => pollAuthCompletion(requestId, attempts + 1), 5000);
-}
-
 async function getAuthStatus() {
   const settings = await chrome.storage.sync.get([
     "authToken",
-    "authenticated",
     "whatsappNumber",
     "instanceId",
   ]);
@@ -338,33 +242,11 @@ async function getAuthStatus() {
     return { authenticated: false };
   }
 
-  try {
-    const response = await fetch(
-      `${DEFAULT_CONFIG.gbServerUrl}/api/v1/auth/verify`,
-      {
-        headers: {
-          Authorization: `Bearer ${settings.authToken}`,
-        },
-      },
-    );
-
-    if (response.ok) {
-      return {
-        authenticated: true,
-        whatsappNumber: settings.whatsappNumber,
-        instanceId: settings.instanceId,
-      };
-    }
-  } catch (error) {
-    console.error("General Bots: Verify auth error", error);
-  }
-
-  await chrome.storage.sync.set({
-    authToken: "",
-    authenticated: false,
-  });
-
-  return { authenticated: false };
+  return {
+    authenticated: true,
+    whatsappNumber: settings.whatsappNumber,
+    instanceId: settings.instanceId,
+  };
 }
 
 async function checkAutoAuth(tabId) {
@@ -423,3 +305,4 @@ chrome.alarms?.onAlarm.addListener(async (alarm) => {
 });
 
 console.log("General Bots: Background service worker initialized");
+if (globalThis.LLMRouter) globalThis.LLMRouter.init();

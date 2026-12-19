@@ -1,6 +1,18 @@
 //! `vm_lifecycle::reap` — split per #1443 (AGENTS.md 450-line rule).
 
 use super::*;
+use super::lifecycle_model::{failed_provision_probe, FailedProvisionProbe};
+pub(super) use super::lifecycle_model::partial_cleanup_failure;
+use super::recovery::vm_operation;
+
+pub(crate) fn check_vm_reuse(vm: &VmInstance, branch_id: Uuid, requested_tier: Option<&str>) -> Result<(), String> {
+    crate::projects_api::workspace_run_tier_plan::check_vm_reuse_fields(
+        &vm.branch_id.to_string(),
+        &vm.tier,
+        &branch_id.to_string(),
+        requested_tier,
+    )
+}
 
 /// Containers already reported missing by the prod-VM guard. The guard runs on
 /// a timer, so without this it repeats the same warning for the same rows on
@@ -54,6 +66,12 @@ impl VmLifecycle {
         &self.pool
     }
 
+    /// Look up a project VM by its container name so terminal reconnect can
+    /// reconcile the persisted lifecycle state with the provider.
+    pub fn find_by_container(&self, container_name: &str) -> Result<Option<VmInstance>, String> {
+        self.lookup_by_container_name(container_name)
+    }
+
     pub(crate) fn conn(
         &self,
     ) -> Result<
@@ -77,7 +95,29 @@ impl VmLifecycle {
         project_name: &str,
         req: &CreateVmRequest,
     ) -> Result<VmInstance, String> {
+        self.ensure_project_vm(project_id, branch_id, project_name, req, false)
+    }
+
+    pub(crate) fn create_project_vm_at_tier(
+        &self,
+        project_id: Uuid,
+        branch_id: Uuid,
+        project_name: &str,
+        req: &CreateVmRequest,
+    ) -> Result<VmInstance, String> {
+        self.ensure_project_vm(project_id, branch_id, project_name, req, true)
+    }
+
+    fn ensure_project_vm(
+        &self,
+        project_id: Uuid,
+        branch_id: Uuid,
+        project_name: &str,
+        req: &CreateVmRequest,
+        require_requested_tier: bool,
+    ) -> Result<VmInstance, String> {
         let (env, tier) = Self::validate(req)?;
+        let _operation = vm_operation(&self.pool, project_id, &env)?;
         // #2648 — the container name embeds the tenant tag, so two branches
         // with an identically named project provision distinct instances.
         let container = Self::container_name(project_name, &env, req.runner_enabled, branch_id);
@@ -99,27 +139,13 @@ impl VmLifecycle {
             }
         }
 
-        if let Some(existing) = self.lookup_opt(&project_id, &env)? {
-            if self.linux_available() {
-                if !self.linux_exists(&existing.container_name)? {
-                    self.provision_container(&existing.container_name, &existing.tier)?;
-                } else if !self.linux_running(&existing.container_name)? {
-                    self.linux_start(&existing.container_name)?;
-                }
-                self.set_status(&existing.id, "running")?;
-            } else {
-                self.set_status(&existing.id, "skipped")?;
-            }
-            return self.lookup(&project_id, &env);
-        }
-
         // Idempotent upsert against the unique `(project_id, env)` index so
         // concurrent create requests converge on one row instead of racing a
         // check-then-act insert.
         let mut conn = self.conn()?;
         diesel::sql_query(
-            "INSERT INTO vm_instances (project_id, branch_id, project_name, env, tier, status, container_name, runner_enabled, created_at, updated_at)
-             VALUES ($1, $2, $3, $4, $5, 'created', $6, $7, NOW(), NOW())
+            "INSERT INTO vm_instances (project_id, branch_id, project_name, env, tier, status, container_name, runner_enabled, provision_attempted, created_at, updated_at)
+             VALUES ($1, $2, $3, $4, $5, 'created', $6, $7, FALSE, NOW(), NOW())
              ON CONFLICT (project_id, env) DO NOTHING",
         )
         .bind::<diesel::sql_types::Uuid, _>(project_id)
@@ -131,58 +157,73 @@ impl VmLifecycle {
         .bind::<diesel::sql_types::Bool, _>(req.runner_enabled)
         .execute(&mut conn)
         .map_err(|e| format!("insert vm: {e}"))?;
+        drop(conn);
 
         let inst = self.lookup(&project_id, &env)?;
+        check_vm_reuse(&inst, branch_id, require_requested_tier.then_some(tier.as_str()))?;
 
-        if !self.linux_available() {
-            self.set_status(&inst.id, "skipped")?;
-            return self.lookup(&project_id, &env);
+        if let Err(error) = self.skip_if_unavailable() {
+            self.mark_unavailable(&inst, &error)?;
+            return Err(error);
         }
+        let _activity = super::hold_vm_activity(&inst.container_name)?;
+        // #4462 — remember whether the container already existed so a failed
+        // first provision can release the partial instance it just created
+        // without touching a reused project VM. When the probe fails, assume
+        // it existed and let the next retry reconcile it.
+        let existed_before = match self.linux_exists(&inst.container_name) {
+            Ok(value) => value,
+            Err(error) => {
+                log::warn!(
+                    "Vibe provision: could not inspect {} before provisioning: {error}",
+                    inst.container_name
+                );
+                true
+            }
+        };
 
-        if let Err(e) = self.provision_container(&container, &tier) {
-            self.set_failed(&inst.id, &e)?;
-            return Err(e);
-        }
-        self.set_status(&inst.id, "running")?;
-        self.lookup(&project_id, &env)
-    }
-
-    pub fn delete(&self, vm_id: Uuid) -> Result<(), String> {
-        let inst = self.lookup_by_id(&vm_id)?;
-        if self.linux_available() && self.linux_exists(&inst.container_name)? {
-            self.linux_delete(&inst.container_name)?;
-        }
-        let mut conn = self.conn()?;
-        diesel::sql_query("DELETE FROM vm_instances WHERE id = $1")
-            .bind::<diesel::sql_types::Uuid, _>(vm_id)
-            .execute(&mut conn)
-            .map_err(|e| format!("delete vm: {e}"))?;
-        Ok(())
-    }
-
-    /// Deletes every VM (row + Incus container) belonging to a project.
-    /// Called when the project itself is removed so no orphaned containers
-    /// or `vm_instances` rows survive the project delete (#1266).
-    pub fn delete_all_for_project(&self, project_id: Uuid) -> Result<usize, String> {
-        let vms = self.list(project_id)?;
-        let mut deleted = 0usize;
-        for vm in &vms {
-            if self.linux_available() && self.linux_exists(&vm.container_name)? {
-                if let Err(e) = self.linux_delete(&vm.container_name) {
+        // A concurrent request may have inserted the winning row. Provision
+        // the persisted identity and tier, so every request converges on it.
+        let result = (|| {
+            // A running row whose container disappeared cannot bill through
+            // the interruption and into the newly provisioned instance.
+            if inst.status == "running" {
+                let observed = self.provider_state(&inst.container_name)?;
+                if observed != super::recovery::ProviderState::Running {
+                    self.reconcile_snapshot(inst.clone(), Ok(observed))?;
+                }
+            }
+            self.mark_provision_attempted(inst.id)?;
+            self.provision_container(&inst.container_name, &inst.tier, inst.id)?;
+            match self.provider_state(&inst.container_name)? {
+                super::recovery::ProviderState::Running => Ok(()),
+                _ => Err("The VM provider did not confirm startup".to_string()),
+            }
+        })();
+        if let Err(e) = result {
+            let mut failure = e;
+            if !existed_before {
+                let cleanup = match failed_provision_probe(
+                    existed_before,
+                    self.linux_exists(&inst.container_name),
+                ) {
+                    FailedProvisionProbe::Skip | FailedProvisionProbe::Absent => Ok(()),
+                    FailedProvisionProbe::Delete => self.linux_delete(&inst.container_name),
+                    FailedProvisionProbe::Unresolved(error) => Err(error),
+                };
+                if let Err(cleanup) = cleanup {
+                    failure = partial_cleanup_failure(&failure, &cleanup);
                     log::error!(
-                        "Vibe: delete container {} for project {project_id} failed: {e}",
-                        vm.container_name
+                        "Vibe provision: unresolved cleanup for {}: {cleanup}",
+                        inst.container_name
                     );
                 }
             }
-            let mut conn = self.conn()?;
-            diesel::sql_query("DELETE FROM vm_instances WHERE id = $1")
-                .bind::<diesel::sql_types::Uuid, _>(vm.id)
-                .execute(&mut conn)
-                .map_err(|e| format!("delete vm for project {project_id}: {e}"))?;
-            deleted += 1;
+            self.set_failed(&inst.id, &failure)?;
+            return Err(failure);
         }
-        Ok(deleted)
+        self.set_status(&inst.id, "running")?;
+        self.lookup(&project_id, &env)
     }
 
     /// Prod-VM guard (#1271): production VMs stay running forever once
@@ -200,6 +241,16 @@ impl VmLifecycle {
             if vm.env != "production" {
                 continue;
             }
+            let Ok(_operation) = vm_operation(&self.pool, vm.project_id, &vm.env) else {
+                continue;
+            };
+            let vm = match self.lookup_by_id(&vm.id) {
+                Ok(current) => current,
+                Err(error) => {
+                    log::warn!("Vibe prod-VM guard: could not reload VM {}: {error}", vm.id);
+                    continue;
+                }
+            };
             match self.linux_exists(&vm.container_name) {
                 Ok(false) => {
                     // #1444 M3 — a pruned prod container must fail honestly:
@@ -249,7 +300,12 @@ impl VmLifecycle {
                                 }
                             }
                         }
-                        Ok(false) => match self.linux_start(&vm.container_name) {
+                        Ok(false) => match self.update_vm_observation(&vm.id, "stopped", None)
+                            .and_then(|()| self.linux_start(&vm.container_name))
+                            .and_then(|()| match self.provider_state(&vm.container_name)? {
+                                super::recovery::ProviderState::Running => Ok(()),
+                                _ => Err("The provider did not confirm starting the VM".to_string()),
+                            }) {
                             Ok(()) => {
                                 if let Err(e) = self.set_status(&vm.id, "running") {
                                     log::error!(
@@ -292,9 +348,7 @@ impl VmLifecycle {
         Ok(rows.into_iter().map(|row| row.into_vm()).collect())
     }
 
-    /// Idle reaper (#1181 / #1167, corrected by #2570). Stops VMs that have been
-    /// idle (no `updated_at` change) longer than `idle_secs` and returns the
-    /// container names affected so the caller can log them.
+    /// Stops only running dev VMs without recent or in-flight activity.
     ///
     /// #2570 — a project is never destroyed by the clock. The previous sweep
     /// deleted every non-production VM older than seven days, so a user who
@@ -304,28 +358,21 @@ impl VmLifecycle {
     /// `delete_all_for_project`).
     pub fn reap(&self, idle_secs: i64) -> Result<Vec<String>, String> {
         let vms = self.list_all()?;
-        let now = chrono::Utc::now();
-        let mut reaped: Vec<String> = Vec::new();
+        let idle = std::time::Duration::from_secs(idle_secs.max(1) as u64);
+        let mut candidates = Vec::new();
         for vm in vms {
-            if vm.status == "stopped" {
+            if vm.status != "running" || vm.env == "production" {
                 continue;
             }
-            // #1271 — production VMs are never reaped: they run forever once
-            // deployed (the prod-VM guard keeps them up).
-            if vm.env == "production" {
-                continue;
-            }
-            let idle = now.signed_duration_since(vm.updated_at).num_seconds();
-            if idle > idle_secs {
-                // Idle: stop the container, keep the record and its disks.
-                match self.stop(vm.id) {
-                    Ok(_) => reaped.push(format!("{} (idle, stopped)", vm.container_name)),
-                    Err(e) => {
-                        log::error!("Vibe reaper: idle-stop {} failed: {e}", vm.container_name)
-                    }
-                }
-            }
+            candidates.push(vm);
         }
-        Ok(reaped)
+        let report = super::reap_runtime::run_lifecycle_reap(self, candidates, idle);
+        for warning in report.warnings {
+            log::warn!("Vibe reaper: {warning}");
+        }
+        for error in report.errors {
+            log::error!("Vibe reaper: {error}");
+        }
+        Ok(report.reaped)
     }
 }

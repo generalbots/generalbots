@@ -204,6 +204,15 @@ async fn preview(
         .probe_and_recover(pid, &query.env, false)
         .await;
     match probe {
+        Ok(report) if !report.ok => (
+            StatusCode::BAD_GATEWAY,
+            Json(json!({
+                "success": false,
+                "error": report.error.clone().unwrap_or_else(|| "preview probe failed".to_string()),
+                "probe": report,
+                "env": query.env,
+            })),
+        ),
         Ok(report) => ok(json!({
             "preview_url": deployed_url.clone().or_else(|| report.url.clone()),
             "deployed_url": deployed_url,

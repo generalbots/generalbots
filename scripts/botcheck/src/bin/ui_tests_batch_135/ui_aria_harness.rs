@@ -1,0 +1,27 @@
+//! Observed metric key inventory retained for the ARIA static audit assertions.
+
+pub const OBSERVED_KEYS: &[&str] = &[
+    "filesScanned",
+    "htmlFiles",
+    "jsFiles",
+    "vendorFiles",
+    "topSegments",
+    "ariaLiveMentions",
+    "ariaLiveFiles",
+    "ariaLiveDeclarations",
+    "livePolite",
+    "liveAssertive",
+    "liveOff",
+    "roleStatus",
+    "roleAlert",
+    "roleLog",
+    "roleStatusAlertFiles",
+    "dataI18nAttrs",
+    "htmlWithI18n",
+    "gbTCalls",
+    "jsWithGbt",
+    "dynamicWrites",
+    "writesInRegionFiles",
+    "writesOutsideRegionFiles",
+    "filesWithWritesNoRegion",
+];

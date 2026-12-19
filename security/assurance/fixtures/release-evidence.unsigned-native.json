@@ -1,0 +1,71 @@
+{
+  "schema": "generalbots.release-evidence/1.0",
+  "sample": true,
+  "channel": "product",
+  "release_tag": "v7.1.2",
+  "source_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "repository": "generalbots/generalbots",
+  "ref": "refs/tags/v7.1.2",
+  "build_run": {
+    "workflow": ".github/workflows/release.yml",
+    "run_id": "123456789",
+    "run_attempt": "1",
+    "conclusion": "success"
+  },
+  "verifier_run": {
+    "workflow": ".github/workflows/release-provenance.yml",
+    "run_id": "987654321",
+    "run_attempt": "1",
+    "job": "supply-chain",
+    "conclusion": "success"
+  },
+  "expected_assets": [
+    {
+      "name": "generalbots-7.1.2-linux-x86_64.deb",
+      "platform": "linux",
+      "architecture": "x86_64",
+      "required": true
+    }
+  ],
+  "assets": [
+    {
+      "name": "generalbots-7.1.2-linux-x86_64.deb",
+      "platform": "linux",
+      "architecture": "x86_64",
+      "produced": true,
+      "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "checks": {
+        "checksum": {
+          "state": "verified",
+          "reason": "SHA-256 matches MANIFEST.json and SHA256SUMS.",
+          "reference": "SHA256SUMS"
+        },
+        "tested_build": {
+          "state": "out_of_scope",
+          "reason": "TESTED.json records only the first-run Linux installer and its alias; this asset is not a tested-build subject.",
+          "reference": null
+        },
+        "artifact_signature": {
+          "state": "verified",
+          "reason": "cosign verify-blob passed for this asset digest in the release-provenance run.",
+          "reference": "generalbots-7.1.2-linux-x86_64.deb.bundle"
+        },
+        "provenance": {
+          "state": "verified",
+          "reason": "Subject digest, source commit and release run match MANIFEST.json.",
+          "reference": "provenance.slsa.json"
+        },
+        "sbom": {
+          "state": "verified",
+          "reason": "Release SBOM checks passed and the packaged inventory lists this asset.",
+          "reference": "sbom-source.cdx.json"
+        },
+        "native_platform_signing": {
+          "state": "unavailable",
+          "reason": "No Linux distribution package signature is applied or published for this package.",
+          "reference": null
+        }
+      }
+    }
+  ]
+}

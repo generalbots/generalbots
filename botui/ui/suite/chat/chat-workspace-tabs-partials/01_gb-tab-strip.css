@@ -375,6 +375,25 @@ sup.gb-cite-ref:hover {
     font-size: var(--text-2xs);
     color: var(--text-secondary, var(--id-muted));
 }
+
+.gb-consent-vibe-run {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+    color: var(--text, var(--id-ink));
+}
+
+.gb-consent-vibe-run-link {
+    color: var(--id-accent);
+    text-decoration: underline;
+}
+
+.gb-consent-vibe-run-status[data-state="failed"],
+.gb-consent-vibe-run-status[data-state="stale"] {
+    color: var(--error, var(--id-danger-text));
+}
 /* ── AutoTask draft consent card (#3228) ── */
 
 .gb-autotask-program {

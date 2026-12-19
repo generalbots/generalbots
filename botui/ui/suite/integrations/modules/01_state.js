@@ -16,6 +16,7 @@
         "startups",
         "small_business",
         "finance",
+        "banking",
         "social_messaging",
         "lifestyle"
     ];
@@ -88,8 +89,13 @@
     namespace.csrfToken = function () {
         try {
             if (window.GBSecurity && typeof window.GBSecurity.getCsrfToken === "function") {
-                return window.GBSecurity.getCsrfToken() || "";
+                var live = window.GBSecurity.getCsrfToken();
+                if (live) return live;
             }
+        } catch (ignore) {   }
+        try {
+            var match = String(document.cookie || "").match(/(?:^|;\s*)csrf_token=([^;]+)/);
+            if (match) return decodeURIComponent(match[1]);
         } catch (ignore) {   }
         return "";
     };
@@ -173,7 +179,10 @@
             auth: auth,
             actions: actions,
             action_count: Number.isFinite(count) ? count : actions.length,
-            llm_available: source.llm_available === true
+            llm_available: source.llm_available === true,
+            adapter_present: source.adapter_present === true,
+            adapter_action_count: Number(source.adapter_action_count) || 0,
+            banking: source.banking && typeof source.banking === "object" ? source.banking : null
         };
     };
 
@@ -205,7 +214,7 @@
                 categories.push({
                     value: value,
                     label: typeof category === "string" ? namespace.titleCase(category) : namespace.text(category.label || category.name, namespace.titleCase(value)),
-                    count: typeof category === "object" && Number.isFinite(Number(category.count)) ? Number(category.count) : providerCount
+                    count: providerCount
                 });
             }
             return categories;
@@ -233,7 +242,11 @@
         if (!Array.isArray(payload.providers)) {
             throw new Error("Catalog providers are unavailable");
         }
-        var providers = payload.providers.map(namespace.normalizeProvider);
+        var byId = {};
+        payload.providers.map(namespace.normalizeProvider).forEach(function (provider) {
+            byId[provider.id.toLowerCase()] = provider;
+        });
+        var providers = Object.keys(byId).map(function (key) { return byId[key]; });
         return {
             providers: providers,
             categories: normalizeCategories(payload.categories, providers),
@@ -254,24 +267,23 @@
                     detail = overlay.detail;
                 }
                 return {
-                    id: id,
-                    provider_slug: namespace.text(record.provider_slug, ""),
-                    display_name: namespace.text(record.display_name, ""),
-                    auth_kind: namespace.text(record.auth_kind, ""),
-                    status: namespace.text(record.status, ""),
-                    credential_version: Number.isFinite(version) ? version : 0,
-                    last_test_status: status,
-                    last_tested_at: namespace.text(record.last_tested_at, ""),
-                    expires_at: namespace.text(record.expires_at, ""),
-                    rotated_at: namespace.text(record.rotated_at || record.credential_rotated_at, ""),
+                    id: id, provider_slug: namespace.text(record.provider_slug, ""),
+                    display_name: namespace.text(record.display_name, ""), auth_kind: namespace.text(record.auth_kind, ""),
+                    status: namespace.text(record.status, ""), credential_version: Number.isFinite(version) ? version : 0,
+                    last_test_status: status, last_tested_at: namespace.text(record.last_tested_at, ""),
+                    expires_at: namespace.text(record.expires_at, ""), rotated_at: namespace.text(record.rotated_at || record.credential_rotated_at, ""),
                     rotated_by: namespace.text(record.rotated_by || record.credential_rotated_by, ""),
-                    updated_at: namespace.text(record.updated_at, ""),
-                    created_at: namespace.text(record.created_at, ""),
+                    updated_at: namespace.text(record.updated_at, ""), created_at: namespace.text(record.created_at, ""),
                     last_test_detail: detail,
-                    granted_scopes: Array.isArray(record.granted_scopes)
-                        ? record.granted_scopes.filter(function (scope) { return typeof scope === "string"; })
-                        : [],
-                    visibility: namespace.text(record.visibility, "")
+                    granted_scopes: Array.isArray(record.granted_scopes) ? record.granted_scopes.filter(function (scope) { return typeof scope === "string"; }) : [],
+                    visibility: namespace.text(record.visibility, ""),
+                    banking_consent: record.banking_consent && typeof record.banking_consent === "object" ? record.banking_consent : null,
+                    banking_authorization: record.banking_authorization && typeof record.banking_authorization === "object" ? record.banking_authorization : null,
+                    banking_import: record.banking_import && typeof record.banking_import === "object" ? record.banking_import : null,
+                    last_verified_sync: namespace.text(record.last_verified_sync || record.last_verified_sync_at || (record.banking_consent && (record.banking_consent.last_verified_sync || record.banking_consent.last_verified_sync_at)), ""),
+                    last_sync_attempt_at: namespace.text(record.last_sync_attempt_at || (record.banking_consent && record.banking_consent.last_sync_attempt_at), ""),
+                    last_sync_outcome: namespace.text(record.last_sync_outcome || (record.banking_consent && record.banking_consent.last_sync_outcome), ""),
+                    last_sync_error: namespace.text(record.last_sync_error || (record.banking_consent && record.banking_consent.last_sync_error), "")
                 };
             })
             .filter(function (row) { return row.id; });
@@ -362,7 +374,21 @@
         }
         var id = provider.id || provider;
         return state.connectors.find(function (row) {
-            return row.provider_slug === id && row.status !== "revoked";
+            if (row.provider_slug !== id) return false;
+            var status = String(row.status || "").trim().toLowerCase();
+            if (["active", "connected", "healthy", "ok", "ready"].indexOf(status) === -1) return false;
+            var consent = row.banking_consent;
+            if (consent) {
+                var consentState = String(consent.status || "").trim().toLowerCase();
+                if (consentState && ["active", "connected", "granted", "authorized", "ok", "ready"].indexOf(consentState) === -1) {
+                    return false;
+                }
+                var blocked = String(consent.blocked_reason || consent.missing_reason || consent.limitation || consent.unsupported_reason || "").trim();
+                if (consent.eligible === false || blocked) {
+                    return false;
+                }
+            }
+            return true;
         }) || null;
     };
 

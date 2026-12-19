@@ -1,6 +1,7 @@
 
 (function (app) {
   "use strict";
+  if (app._modules && app._modules.empty) return;
   const { Store, $, el } = app;
 
   const TOOLBAR = ["newTaskBtn", "aiAssistBtn", "exportBtn", "importBtn"];
@@ -22,7 +23,7 @@
   function syncChrome(state) {
     const usable = state === "ready" || state === "empty" || state === "first-use";
     TOOLBAR.forEach(function (id) {
-      const control = document.getElementById(id);
+      const control = $("#" + id);
       if (control) control.disabled = !usable;
     });
     const title = $("#planTitle");
@@ -64,7 +65,7 @@
     });
     if (typeof app.render === "function") app.render();
     renderEmptyState();
-    const next = document.getElementById("newTaskBtn");
+    const next = $("#newTaskBtn");
     if (next && typeof next.focus === "function") next.focus();
   }
 
@@ -72,8 +73,7 @@
     Store.load();
     if (typeof app.render === "function") app.render();
     renderEmptyState();
-    const host = document.getElementById("plan-empty-state");
-    focusAction(host);
+    focusAction($("#plan-empty-state"));
   }
 
   function onReset() {
@@ -81,13 +81,36 @@
     const run = function () {
       Store.reset();
       renderEmptyState();
-      focusAction(document.getElementById("plan-empty-state"));
+      focusAction($("#plan-empty-state"));
     };
     if (window.GBModal && typeof window.GBModal.confirm === "function") {
       window.GBModal.confirm(message, run);
       return;
     }
     if (window.console && typeof window.console.error === "function") window.console.error(message);
+  }
+
+  function onRetryServer() {
+    if (typeof app.retryServerConnection === "function") {
+      Promise.resolve(app.retryServerConnection()).then(renderEmptyState);
+    }
+  }
+
+  function renderServerState() {
+    const host = $("#plan-server-state");
+    if (!host) return;
+    if (Store.loadState !== "ready" || Store.serverState !== "unavailable") {
+      host.hidden = true;
+      host.innerHTML = "";
+      host.removeAttribute("data-state");
+      return;
+    }
+    host.hidden = false;
+    host.setAttribute("data-state", "unavailable");
+    host.innerHTML = "";
+    host.appendChild(el("span", { class: "plan-server-message" },
+      t("plan-server-unavailable", "Can't reach the server. Your plan is kept on this device.")));
+    host.appendChild(actionButton(t("plan-server-retry", "Retry connection"), false, onRetryServer));
   }
 
   function buildState(state) {
@@ -100,9 +123,12 @@
     panel.appendChild(el("h2", { class: "plan-start-title" }, unreadable
       ? t("plan-empty-unreadable-title", "Couldn't read this plan")
       : t("plan-empty-title", "No tasks yet")));
+    const firstUse = state === "first-use";
     panel.appendChild(el("p", { class: "plan-start-body" }, unreadable
       ? t("plan-empty-unreadable-body", "The saved plan on this device couldn't be read. Nothing was overwritten.")
-      : t("plan-empty-body", "Add your first task, or add sample work to explore the board.")));
+      : firstUse
+        ? t("plan-empty-body", "Add your first task, or add sample work to explore the board.")
+        : t("plan-empty-saved-body", "This saved plan has no tasks. Add a task or load sample work.")));
     const actions = el("div", { class: "plan-start-actions" });
     if (unreadable) {
       actions.appendChild(actionButton(t("plan-empty-retry", "Try again"), true, onRetry));
@@ -116,20 +142,28 @@
   }
 
   function renderEmptyState() {
-    const host = document.getElementById("plan-empty-state");
-    if (!host) return;
+    const host = $("#plan-empty-state");
+    if (!host) {
+      renderServerState();
+      return;
+    }
     const state = planState();
-    const content = document.getElementById("plan-content");
+    const content = $("#plan-content");
     host.hidden = state === "ready";
     if (content) content.hidden = state !== "ready";
     syncChrome(state);
+    if (host.dataset) host.dataset.state = state;
     host.innerHTML = "";
     if (state !== "ready") host.appendChild(buildState(state));
+    renderServerState();
   }
 
-  if (Store && typeof Store.subscribe === "function") Store.subscribe(renderEmptyState);
-  if (typeof window.addEventListener === "function") window.addEventListener("DOMContentLoaded", renderEmptyState);
+  if (Store && typeof Store.subscribe === "function") {
+    app._unsubscribers.push(Store.subscribe(renderEmptyState));
+  }
   renderEmptyState();
 
-  Object.assign(app, { renderEmptyState, planState });
+  app._modules.empty = true;
+  Object.assign(app, { renderEmptyState, planState, renderServerState });
+  if (typeof app.scheduleBoot === "function") app.scheduleBoot();
 })(window.__gbPlan);

@@ -54,7 +54,7 @@ pub(super) fn spawn_goal_runner(
                     break;
                 }
                 Ok(SlotReport::Recorded(outcome)) => {
-                    if outcome.status == "completed" {
+                    if outcome.status == "completed" || outcome.status == "paused" {
                         break;
                     }
                 }

@@ -9,7 +9,9 @@
 .plan-move-preview {
   position: sticky;
   bottom: 0;
-  z-index: 5;
+  /* The move preview can be opened from the task editor. Keep its decision
+     controls above the modal backdrop so Apply/Cancel remain mouse reachable. */
+  z-index: calc(var(--z-sticky) + 2);
   margin: var(--id-space-2) var(--id-space-3);
   padding: var(--id-space-3);
   background: var(--id-surface-solid);

@@ -64,20 +64,6 @@
     cursor: pointer;
 }
 
-.browser-find[hidden] { display: none; }
-.browser-find {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: var(--id-space-2);
-    padding: var(--id-space-2);
-    background: var(--id-paper);
-    color: var(--id-ink);
-}
-.browser-find input { flex: 1 1 12rem; min-width: 0; }
-.browser-find button { min-width: 44px; min-height: 44px; }
-.browser-find :focus-visible { outline: var(--id-focus); }
-
 .browser-tabs-scroll:hover {
     background: color-mix(in srgb, var(--b-dim) 8%, transparent);
     color: var(--b-text);
@@ -171,6 +157,20 @@ button.browser-quick-link {
 .browser-findbar button:hover,
 .browser-collections-panel button:hover,
 .browser-bookmark-recovery button:hover { border-color: var(--id-accent); }
+/* #4412 — :root raises specificity above the suite's
+   :is(.window-body, .window-body-glass) input:focus reset so the Find input
+   keeps the design-system focus ring inside floating app windows. */
+:root .browser-findbar :focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus);
+}
+@media (forced-colors: active) {
+    :root .browser-findbar :focus-visible {
+        outline: 2px solid Highlight;
+        outline-offset: 2px;
+        box-shadow: none;
+    }
+}
 .browser-collections-panel { display: block; }
 .browser-collections-head,
 .browser-collection-create,
@@ -202,3 +202,21 @@ button.browser-quick-link {
     .browser-go-btn { padding: 5px 10px; }
     .browser-nav-text, .browser-tool-text { display: none; }
 }
+/* #4450 — same compact browser chrome inside a narrow suite window. */
+.gb-window-narrow .browser-tool-text { display: none; }
+.gb-window-narrow .browser-toolbar-right .browser-nav-btn { padding: 0; }
+.gb-window-narrow .browser-nav-text { display: none; }
+.gb-window-narrow .browser-nav-btn { padding: 0; min-width: 36px; min-height: 36px; }
+.gb-window-narrow .browser-url-bar { min-width: 0; }
+.gb-window-narrow .browser-toolbar { flex-wrap: wrap; row-gap: 6px; gap: 4px; padding: 5px 6px; }
+.gb-window-narrow .browser-nav-group { order: 1; gap: 0; }
+.gb-window-narrow .browser-toolbar-right { order: 2; margin-left: auto; gap: 0; }
+.gb-window-narrow .browser-url-bar { order: 3; flex: 1 1 100%; min-width: 0; }
+.gb-window-narrow .browser-url-input { min-width: 0; width: 100%; }
+.gb-window-narrow .browser-go-btn { padding: 5px 10px; min-height: 36px; }
+.gb-window-narrow .browser-tabs-scroll { width: 22px; }
+.gb-window-narrow .browser-findbar,
+.gb-window-narrow .browser-collections-panel { flex-wrap: wrap; }
+.gb-window-narrow .browser-findbar label,
+.gb-window-narrow .browser-findbar input { flex-basis: 100%; }
+.gb-window-narrow .browser-collection-entry { align-items: flex-start; flex-direction: column; }

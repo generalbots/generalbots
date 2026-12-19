@@ -58,6 +58,8 @@ pub struct TableFrame {
     /// A cell carries `gridSpan`/`rowSpan`/`hMerge`/`vMerge`: rebuilding the
     /// grid would break the span, so a structural edit is refused.
     pub merged: bool,
+    /// Authored frame rotation in degrees (`p:xfrm/@rot`).
+    pub rotation: f64,
 }
 
 impl TableFrame {
@@ -116,6 +118,7 @@ pub fn scan_tables(xml: &str) -> Vec<TableFrame> {
             merged: ["gridSpan=", "rowSpan=", "hMerge=", "vMerge="]
                 .iter()
                 .any(|needle| frame.contains(needle)),
+            rotation: super::scan::xfrm_rotation(frame),
         });
     }
     out

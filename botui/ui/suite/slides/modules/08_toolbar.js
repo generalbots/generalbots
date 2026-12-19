@@ -11,7 +11,11 @@
   function selectedElement() {
     var id = window.SlideCanvas && window.SlideCanvas.selectedId;
     if (!id) return null;
-    return document.querySelector('#slide-canvas [data-id="' + id + '"]');
+    if (window.SlideCanvas && typeof window.SlideCanvas.elementById === "function") {
+      return window.SlideCanvas.elementById(id);
+    }
+    var escaped = String(id).replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+    return document.querySelector('#slide-canvas [data-id="' + escaped + '"]');
   }
 
   // A collapsed caret inside a text box is still a selection for formatting:
@@ -24,7 +28,8 @@
     var host = node.nodeType === 1 ? node : node.parentNode;
     if (!host || typeof host.closest !== "function") return null;
     var owner = host.closest(".sl-element");
-    var canvas = document.getElementById("slide-canvas");
+    var canvas = (window.SlideCanvas && window.SlideCanvas.activeCanvas && window.SlideCanvas.activeCanvas()) ||
+      document.getElementById("slide-canvas");
     return owner && canvas && canvas.contains(owner) ? owner : null;
   }
 
@@ -54,6 +59,143 @@
     if (button) button.setAttribute("aria-pressed", active ? "true" : "false");
   }
 
+  function colorHex(value) {
+    if (!value) return "";
+    var text = String(value).trim();
+    if (/^#[0-9a-fA-F]{3}$/.test(text)) {
+      text = "#" + text[1] + text[1] + text[2] + text[2] + text[3] + text[3];
+    }
+    if (/^#[0-9a-fA-F]{6}$/.test(text)) return text.toLowerCase();
+    var rgb = /^rgba?\(\s*(\d+(?:\.\d+)?)\s*[,\s]\s*(\d+(?:\.\d+)?)\s*[,\s]\s*(\d+(?:\.\d+)?)(?:\s*[,/]\s*([\d.]+%?))?\s*\)$/i.exec(text);
+    if (!rgb) return "";
+    if (rgb[4] !== undefined) {
+      var alpha = String(rgb[4]).slice(-1) === "%"
+        ? parseFloat(rgb[4]) / 100
+        : parseFloat(rgb[4]);
+      if (!isFinite(alpha) || alpha <= 0) return "";
+    }
+    return "#" + [rgb[1], rgb[2], rgb[3]].map(function (channel) {
+      var n = Math.max(0, Math.min(255, Math.round(parseFloat(channel) || 0)));
+      return ("0" + n.toString(16)).slice(-2);
+    }).join("");
+  }
+
+  function sameColor(left, right) {
+    var a = colorHex(left) || String(left || "").trim().toLowerCase();
+    var b = colorHex(right) || String(right || "").trim().toLowerCase();
+    return a === b;
+  }
+
+  function elementKind(el) {
+    if (!el) return "";
+    return (el.dataset && el.dataset.type) ||
+      (el.getAttribute && el.getAttribute("data-type")) || "";
+  }
+
+  function colorEligible(el, styleKey) {
+    if (!el) return false;
+    var type = elementKind(el);
+    if (!type) return true;
+    if (styleKey === "color") {
+      if (type === "text" || type === "title") return true;
+      return type === "shape" && !!(el.textContent && String(el.textContent).trim());
+    }
+    if (styleKey === "fill") return type === "shape" || type === "text" || type === "title";
+    return false;
+  }
+
+  function styleColorValue(el, styleKey) {
+    if (!el || !el.style) return "";
+    if (styleKey === "color") return el.style.color || "";
+    return el.style.backgroundColor || el.style.background || "";
+  }
+
+  function actualColor(el, styleKey) {
+    var hex = colorHex(styleColorValue(el, styleKey));
+    if (hex) return hex;
+    if (el && typeof window.getComputedStyle === "function") {
+      var computed = window.getComputedStyle(el);
+      if (computed) {
+        hex = colorHex(styleKey === "color"
+          ? computed.color
+          : (computed.backgroundColor || computed.background));
+        if (hex) return hex;
+      }
+    }
+    return "";
+  }
+
+  function toolbarRoot(node) {
+    if (node && node.closest) {
+      var root = node.closest('[data-gb-app="slides"], [id^="window-body-slides"]');
+      if (root) return root;
+    }
+    return document;
+  }
+
+  function scopedById(root, id) {
+    if (root && root !== document && root.querySelector) {
+      var found = root.querySelector("#" + id);
+      if (found) return found;
+    }
+    return document.getElementById ? document.getElementById(id) : null;
+  }
+
+  function scopedQuery(root, selector) {
+    if (root && root !== document && root.querySelector) {
+      var found = root.querySelector(selector);
+      if (found) return found;
+    }
+    return document.querySelector ? document.querySelector(selector) : null;
+  }
+
+  function findElementIn(container, id) {
+    if (!id || !container || !container.querySelectorAll) return null;
+    var list = container.querySelectorAll(".sl-element");
+    for (var i = 0; i < list.length; i += 1) {
+      var el = list[i];
+      var cls = " " + (el.className || "") + " ";
+      if (cls.indexOf(" sl-preview-element ") >= 0) continue;
+      if ((el.dataset && el.dataset.id === id) ||
+          (el.getAttribute && el.getAttribute("data-id") === id)) return el;
+    }
+    return null;
+  }
+
+  function colorTargetFor(input, fallbackRoot) {
+    var target = formatTarget();
+    var scope = toolbarRoot(input);
+    if (scope === document && fallbackRoot && fallbackRoot !== document) scope = fallbackRoot;
+    if (scope && scope !== document) {
+      if (target && scope.contains && scope.contains(target)) return target;
+      if (target) {
+        var selectedId = window.SlideCanvas && window.SlideCanvas.selectedId;
+        var canvas = scope.querySelector ? scope.querySelector("#slide-canvas") : null;
+        return findElementIn(canvas || scope, selectedId);
+      }
+    }
+    return target;
+  }
+
+  function syncColorControl(root, id, styleKey, el) {
+    var input = scopedById(root, id);
+    if (!input) return;
+    var hex = el ? actualColor(el, styleKey) : "";
+    if (!hex) return;
+    input.value = hex;
+    var trigger = scopedQuery(root, '[data-gb-color-for="' + id + '"]');
+    var swatch = trigger && trigger.querySelector ? trigger.querySelector(".gb-cp-swatch") : null;
+    if (swatch) swatch.style.background = hex;
+  }
+
+  function scriptRoot() {
+    if (document.currentScript && document.currentScript.closest) {
+      var root = document.currentScript.closest('[data-gb-app="slides"], [id^="window-body-slides"]');
+      if (root) return root;
+    }
+    return document;
+  }
+
   // The pressed state is read from the element every time, so it also follows
   // undo/redo, collaboration updates and a newly selected element.
   function syncToolbar() {
@@ -62,6 +204,22 @@
       var button = document.getElementById(spec.id);
       setPressed(button, !!el && isActive(currentValue(el, spec.key), spec.key));
     });
+    var size = document.getElementById("slFontSize");
+    if (size && document.activeElement !== size) {
+      if (!el) size.value = "";
+      else {
+        var rawSize = (el.style && el.style.fontSize) || "";
+        if (!rawSize && typeof window.getComputedStyle === "function") {
+          var computed = window.getComputedStyle(el);
+          rawSize = computed && computed.fontSize || "";
+        }
+        var numericSize = parseFloat(rawSize);
+        size.value = isFinite(numericSize) ? String(numericSize) : "";
+      }
+    }
+    var root = toolbarRoot(el);
+    syncColorControl(root, "slTextColor", "color", el);
+    syncColorControl(root, "slFillColor", "fill", el);
   }
   window.GBSlidesToolbar = { sync: syncToolbar };
 
@@ -72,17 +230,22 @@
     if (Object.prototype.hasOwnProperty.call(style, "font_style")) {
       el.style.fontStyle = style.font_style || "";
     }
-    if (style.text_align) el.style.textAlign = style.text_align;
-    if (style.color) el.style.color = style.color;
-    if (style.fill) el.style.background = style.fill;
-    if (style.font_size) el.style.fontSize = style.font_size + "px";
-    if (style.font_family !== undefined) el.style.fontFamily = style.font_family || "";
-  }
-
-  function applyLocalOnly(style) {
-    var el = selectedElement();
-    if (!el) return;
-    applyLocal(el, style);
+    if (Object.prototype.hasOwnProperty.call(style, "text_align")) {
+      el.style.textAlign = style.text_align || "";
+    }
+    if (Object.prototype.hasOwnProperty.call(style, "color")) {
+      el.style.color = style.color || "";
+    }
+    if (Object.prototype.hasOwnProperty.call(style, "fill")) {
+      el.style.background = style.fill || "";
+    }
+    if (Object.prototype.hasOwnProperty.call(style, "font_size")) {
+      var size = style.font_size;
+      el.style.fontSize = (size === null || size === undefined || size === "") ? "" : (size + "px");
+    }
+    if (Object.prototype.hasOwnProperty.call(style, "font_family")) {
+      el.style.fontFamily = style.font_family || "";
+    }
   }
 
   function readCurrentStyle(el, keys) {
@@ -91,8 +254,11 @@
       if (k === "font_weight") before[k] = el.style.fontWeight || "normal";
       else if (k === "font_style") before[k] = el.style.fontStyle || "normal";
       else if (k === "text_align") before[k] = el.style.textAlign || "left";
-      else if (k === "color") before[k] = el.style.color || "";
-      else if (k === "fill") before[k] = el.style.background || "";
+      else if (k === "color") before[k] = colorHex(el.style.color) || el.style.color || "";
+      else if (k === "fill") {
+        var fill = el.style.background || el.style.backgroundColor || "";
+        before[k] = colorHex(fill) || fill;
+      }
       else if (k === "font_size") {
         var v = parseFloat(el.style.fontSize);
         before[k] = isFinite(v) ? v : null;
@@ -105,18 +271,21 @@
     return before;
   }
 
-  function persist(style) {
-    var el = formatTarget();
+  function persist(style, beforeOverride, targetOverride) {
+    var el = targetOverride || formatTarget();
     if (!el) return;
     var keys = Object.keys(style || {});
-    var before = readCurrentStyle(el, keys);
+    var before = beforeOverride || readCurrentStyle(el, keys);
     applyLocal(el, style);
     var after = {};
     keys.forEach(function (k) { after[k] = style[k]; });
+    var undoEntry = null;
     if (window.SlidesUndo && typeof window.SlidesUndo.recordStyleChange === "function") {
-      window.SlidesUndo.recordStyleChange(el.dataset.id, before, after);
+      undoEntry = window.SlidesUndo.recordStyleChange(el.dataset.id, before, after);
     }
-    var canvas = document.getElementById("slide-canvas");
+    var canvas = (el.closest && el.closest(".sl-canvas")) ||
+      (window.SlideCanvas && window.SlideCanvas.activeCanvas && window.SlideCanvas.activeCanvas()) ||
+      document.getElementById("slide-canvas");
     var slide = canvas ? parseInt(canvas.dataset.slideId, 10) || 0 : 0;
     fetch("/api/slides/element/update", {
       method: "POST",
@@ -127,8 +296,15 @@
         element_id: el.dataset.id,
         style: style,
       }),
+    }).then(function (response) {
+      if (!response.ok) throw new Error("HTTP " + response.status);
     }).catch(function (err) {
       console.error("[gb-slides] Failed to save toolbar style:", err);
+      applyLocal(el, before);
+      if (undoEntry && window.SlidesUndo && typeof window.SlidesUndo.discard === "function") {
+        window.SlidesUndo.discard(undoEntry);
+      }
+      syncToolbar();
       if (window.GBToasts && window.GBToasts.show) {
         window.GBToasts.show("Slides", "Could not save style change", "error");
       }
@@ -158,27 +334,83 @@
     });
   }
 
-  function bindColor(id, styleKey) {
-    var input = document.getElementById(id);
+  function bindColor(id, styleKey, root) {
+    var input = scopedById(root, id);
     if (!input) return;
-    var trigger = document.querySelector('[data-gb-color-for="' + id + '"]');
+    if (input._gbColorBound) return;
+    input._gbColorBound = true;
+    var trigger = scopedQuery(root, '[data-gb-color-for="' + id + '"]');
     if (window.GBColorPicker) {
-      window.GBColorPicker.enhance(input, { trigger: trigger });
+      window.GBColorPicker.enhance(input, {
+        trigger: trigger,
+        getValue: function () {
+          var target = colorTargetFor(input, root);
+          return target ? actualColor(target, styleKey) : "";
+        },
+        canCommit: function () {
+          var target = colorTargetFor(input, root);
+          return !!(target && colorEligible(target, styleKey));
+        }
+      });
     }
-    input.addEventListener("gb-color-preview", function () {
+    var preview = null;
+    function targetOf() {
+      return colorTargetFor(input, root);
+    }
+    function revertPreview() {
+      if (preview && preview.el && preview.el.isConnected !== false) {
+        applyLocal(preview.el, preview.before);
+      }
+      preview = null;
+    }
+    input.addEventListener("gb-color-preview", function (event) {
+      var el = targetOf();
+      if (!el || !colorEligible(el, styleKey)) return;
+      var hex = colorHex((event && event.detail && event.detail.value) || input.value);
+      if (!hex) return;
+      if (!preview || preview.el !== el || preview.styleKey !== styleKey) {
+        preview = { el: el, styleKey: styleKey, before: readCurrentStyle(el, [styleKey]) };
+      }
       var style = {};
-      style[styleKey] = input.value;
-      applyLocalOnly(style);
+      style[styleKey] = hex;
+      applyLocal(el, style);
     });
-    input.addEventListener("gb-color-commit", function () {
+    input.addEventListener("gb-color-cancel", function () {
+      revertPreview();
+      syncToolbar();
+    });
+    input.addEventListener("gb-color-commit", function (event) {
+      var el = targetOf();
+      var hex = colorHex((event && event.detail && event.detail.value) || input.value);
+      if (!el || !hex || !colorEligible(el, styleKey)) {
+        revertPreview();
+        syncToolbar();
+        return;
+      }
+      var before = null;
+      if (preview && preview.el === el && preview.styleKey === styleKey) {
+        before = preview.before;
+        preview = null;
+      } else {
+        before = readCurrentStyle(el, [styleKey]);
+      }
+      if (sameColor(before[styleKey], hex)) {
+        applyLocal(el, before);
+        syncToolbar();
+        return;
+      }
       var style = {};
-      style[styleKey] = input.value;
-      persist(style);
+      style[styleKey] = hex;
+      persist(style, before, el);
     });
     input.addEventListener("change", function () {
       if (input._gbColorEnhanced) return;
+      var el = targetOf();
+      if (!el || !colorEligible(el, styleKey)) return;
+      var hex = colorHex(input.value);
+      if (!hex) return;
       var style = {};
-      style[styleKey] = input.value;
+      style[styleKey] = hex;
       persist(style);
     });
   }
@@ -190,6 +422,7 @@
     });
     syncToolbar();
 
+    var initRoot = scriptRoot();
     // #3675 — the shared catalogue advertises Control+B / Control+I, so the
     // shortcuts must really format the selected element, not only the buttons.
     if (!window.__slidesFormatKeysBound) {
@@ -235,18 +468,37 @@
 
     var size = document.getElementById("slFontSize");
     if (size) {
+      var originalSize = "";
       var applySize = function () {
-        var raw = String(size.value || "").replace(/[^0-9.]/g, "");
-        var value = parseFloat(raw);
-        if (!isFinite(value) || value <= 0) return;
+        var raw = String(size.value || "").trim();
+        // Accept a decimal point or one locale decimal comma; reject all
+        // other characters instead of silently deleting them (12,5 -> 125).
+        if (!/^(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(raw)) {
+          size.value = originalSize;
+          return;
+        }
+        var value = Number(raw.replace(",", "."));
+        if (!isFinite(value) || value <= 0) {
+          size.value = originalSize;
+          return;
+        }
         value = Math.round(value * 100) / 100;
         size.value = String(value);
+        var target = formatTarget();
+        if (!target || parseFloat(target.style.fontSize) === value) return;
         persist({ font_size: value });
+        originalSize = size.value;
       };
+      size.addEventListener("focus", function () { originalSize = size.value; });
       size.addEventListener("change", applySize);
       size.addEventListener("blur", applySize);
       size.addEventListener("keydown", function (e) {
         if (e.key === "Enter") { e.preventDefault(); applySize(); }
+        else if (e.key === "Escape") {
+          e.preventDefault();
+          size.value = originalSize;
+          size.blur();
+        }
       });
     }
     var family = document.getElementById("slFontFamily");
@@ -256,8 +508,29 @@
       });
     }
 
-    bindColor("slTextColor", "color");
-    bindColor("slFillColor", "fill");
+    bindColor("slTextColor", "color", initRoot);
+    bindColor("slFillColor", "fill", initRoot);
+    syncToolbar();
+
+    var savePptxButton = document.getElementById("slidesSavePptxBtn");
+    if (savePptxButton && !savePptxButton._gbSavePptxBound) {
+      savePptxButton._gbSavePptxBound = true;
+      savePptxButton.addEventListener("click", function () {
+        if (window.GBSlidesSavePptx) window.GBSlidesSavePptx();
+      });
+    }
+    if (!window.__slidesSavePptxKeyBound) {
+      window.__slidesSavePptxKeyBound = true;
+      document.addEventListener("keydown", function (event) {
+        var target = event.target;
+        if (target && target.nodeType === 1 && (target.isContentEditable ||
+          (target.closest && target.closest("input,textarea,select,[contenteditable='true']")))) return;
+        if (!(event.ctrlKey || event.metaKey) || !event.shiftKey || event.altKey) return;
+        if (String(event.key || "").toLowerCase() !== "s") return;
+        event.preventDefault();
+        if (window.GBSlidesSavePptx) window.GBSlidesSavePptx();
+      });
+    }
   }
 
   if (document.readyState === "loading") {
@@ -334,22 +607,307 @@ function gbBuildSlidesPrintDocument(html) {
   return doc;
 }
 
+var GB_SLIDES_PRINT_ASSET_TIMEOUT_MS = 15000;
+
+// #4193 — flatten the print document's pictures into slide/image ordinals so
+// a failed asset can be reported with its exact page and position.
+function gbSlidesPrintAssetEntries(holder) {
+  var entries = [];
+  if (!holder || typeof holder.querySelectorAll !== "function") return entries;
+  var slides = holder.querySelectorAll(".slide") || [];
+  for (var s = 0; s < slides.length; s += 1) {
+    var slide = slides[s];
+    var images = slide && typeof slide.querySelectorAll === "function"
+      ? slide.querySelectorAll("img") : [];
+    for (var i = 0; i < images.length; i += 1) {
+      entries.push({ el: images[i], slide: s + 1, index: i + 1 });
+    }
+  }
+  if (!entries.length) {
+    var all = holder.querySelectorAll("img") || [];
+    for (var a = 0; a < all.length; a += 1) {
+      entries.push({ el: all[a], slide: 1, index: a + 1 });
+    }
+  }
+  return entries;
+}
+
+// #4193 — wait for every image to load and decode and for document fonts to
+// be ready before printing. A slow/broken asset resolves with slide-scoped
+// failures instead of printing an empty box, and the timeout keeps a missing
+// font or unavailable image from blocking print forever.
+function gbWaitForSlidesPrintAssets(html, options) {
+  var opts = options || {};
+  return new Promise(function (resolve) {
+    var done = false;
+    var failures = [];
+    var timer = null;
+    var entries = [];
+    var timeoutMs = typeof opts.timeoutMs === "number" && opts.timeoutMs >= 0
+      ? opts.timeoutMs : GB_SLIDES_PRINT_ASSET_TIMEOUT_MS;
+
+    function record(entry) {
+      for (var i = 0; i < failures.length; i += 1) {
+        if (failures[i].slide === entry.slide && failures[i].index === entry.index) return;
+      }
+      failures.push({ slide: entry.slide, index: entry.index });
+    }
+    function finish(timedOut, fontsFailed) {
+      if (done) return;
+      done = true;
+      if (timer) clearTimeout(timer);
+      resolve({
+        failures: failures.slice(),
+        timedOut: !!timedOut,
+        fontsFailed: !!fontsFailed
+      });
+    }
+
+    timer = setTimeout(function () {
+      for (var i = 0; i < entries.length; i += 1) {
+        if (!entries[i].done) record(entries[i]);
+      }
+      finish(true, false);
+    }, timeoutMs);
+
+    if (typeof document === "undefined" || typeof document.createElement !== "function") {
+      finish(false, false);
+      return;
+    }
+    var holder = document.createElement("div");
+    holder.innerHTML = String(html == null ? "" : html);
+    entries = gbSlidesPrintAssetEntries(holder);
+    if (!entries.length) {
+      waitForFonts();
+      return;
+    }
+    var remaining = entries.length;
+
+    function waitForFonts() {
+      var fonts = document.fonts;
+      if (!fonts || !fonts.ready) {
+        finish(false, false);
+        return;
+      }
+      Promise.resolve(fonts.ready).then(function () {
+        finish(false, false);
+      }, function () {
+        finish(false, true);
+      });
+    }
+
+    entries.forEach(function (entry) {
+      var img = entry.el;
+      var src = img && typeof img.getAttribute === "function"
+        ? (img.getAttribute("src") || "") : ((img && img.src) || "");
+      function settle(failed) {
+        if (entry.done) return;
+        entry.done = true;
+        if (failed) record(entry);
+        remaining -= 1;
+        if (remaining <= 0) waitForFonts();
+      }
+      function afterLoaded() {
+        if (img && typeof img.decode === "function") {
+          var decoded;
+          try {
+            decoded = img.decode();
+          } catch (_) {
+            settle(false);
+            return;
+          }
+          Promise.resolve(decoded).then(function () {
+            settle(false);
+          }, function () {
+            settle(true);
+          });
+          return;
+        }
+        settle(false);
+      }
+      if (img && img.complete) {
+        if (src && typeof img.naturalWidth === "number" && img.naturalWidth === 0) {
+          settle(true);
+        } else {
+          afterLoaded();
+        }
+        return;
+      }
+      if (!img || typeof img.addEventListener !== "function") {
+        settle(true);
+        return;
+      }
+      img.addEventListener("load", afterLoaded, { once: true });
+      img.addEventListener("error", function () { settle(true); }, { once: true });
+    });
+  });
+}
+
 window.GBSlidesPrint = {
   pageNameFor: gbSlidePageName,
-  buildDocument: gbBuildSlidesPrintDocument
+  buildDocument: gbBuildSlidesPrintDocument,
+  waitForAssets: gbWaitForSlidesPrintAssets,
+  assetTimeoutMs: GB_SLIDES_PRINT_ASSET_TIMEOUT_MS
 };
 
+var __gbSlidesExportInFlight = window.__gbSlidesExportInFlight || (window.__gbSlidesExportInFlight = {});
+
+function gbSlidesExportT(key, fallback, params) {
+  var text = typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
+  if (text == null || text === key) text = fallback || key;
+  if (params && typeof text === "string") {
+    Object.keys(params).forEach(function (name) {
+      text = String(text).split("{" + name + "}").join(String(params[name]))
+        .split("{ $" + name + " }").join(String(params[name]));
+    });
+  }
+  return text;
+}
+
+function gbSlidesScopeFor(node) {
+  if (node && node.closest) {
+    var scope = node.closest('[data-gb-app="slides"]') ||
+      node.closest('[id^="window-body-slides"]');
+    if (scope) return scope;
+  }
+  if (typeof document.querySelector === "function") {
+    var found = document.querySelector('[id^="window-body-slides"]');
+    if (found) return found;
+  }
+  return document;
+}
+
+function gbSlidesActiveDeckId(form) {
+  function validId(value) {
+    var id = String(value || "").trim();
+    return id && id !== "current" && id !== "new" ? id : "";
+  }
+  var id = validId(form && form.dataset && form.dataset.presentationId);
+  if (id) return id;
+  if (typeof window.gbSlidesDeckMeta === "function") {
+    var meta = window.gbSlidesDeckMeta();
+    if (meta && meta.id) {
+      id = validId(meta.id);
+      if (id) return id;
+    }
+  }
+  id = validId(window.__SLIDES_PRESENTATION_ID);
+  if (id) return id;
+  if (typeof window.getSlidesPresentationId === "function") {
+    id = validId(window.getSlidesPresentationId());
+    if (id) return id;
+  }
+  return validId(form && form.dataset && form.dataset.presentationId);
+}
+
+function gbSlidesSetExportProgress(form, message, percent, state) {
+  if (!form || typeof form.querySelector !== "function") return null;
+  var host = form.querySelector('[data-slides-export-progress]') ||
+    form.querySelector('[data-slides-export-error]') ||
+    form.querySelector('[role="status"]');
+  if (!host) return null;
+  if (host.setAttribute) {
+    host.setAttribute("data-state", state || "busy");
+    host.setAttribute("role", "status");
+    host.setAttribute("aria-live", "polite");
+  }
+  if (typeof host === "object") host.textContent = message || "";
+  if (host.hidden !== undefined) host.hidden = false;
+  var bar = form.querySelector && form.querySelector('[data-slides-export-bar]');
+  if (bar && bar.setAttribute && percent != null) {
+    bar.setAttribute("value", String(percent));
+    bar.setAttribute("max", "100");
+  }
+  return host;
+}
+
+function gbSlidesSetExportBusy(form, busy) {
+  if (!form) return;
+  var submit = typeof form.querySelector === "function"
+    ? form.querySelector('[type="submit"]') : null;
+  if (submit) submit.disabled = !!busy;
+  var close = typeof form.querySelector === "function"
+    ? form.querySelector('[data-slides-export-close]') : null;
+  if (close) close.disabled = false;
+  if (form.setAttribute) form.setAttribute("aria-busy", busy ? "true" : "false");
+}
+
+function gbSlidesExportFailureMessage(error, format) {
+  var status = error && error.status ? error.status : 0;
+  var body = (error && error.body) || {};
+  var code = (error && error.code) || body.code || "";
+  if (code === "slides_export_unsaved") {
+    return gbSlidesExportT("slides-export-unsaved",
+      "Save the presentation before exporting it. Choose Save and continue to keep your deck, or Cancel to keep editing.");
+  }
+  if (code === "slides_export_not_found" || status === 404) {
+    return gbSlidesExportT("slides-export-not-found",
+      "This presentation was deleted or is no longer available. Your edits are kept here.");
+  }
+  if (status === 401 || status === 403) {
+    return gbSlidesExportT("slides-export-denied",
+      "You do not have permission to export this presentation.");
+  }
+  if (code === "slides_export_unavailable" || status === 503 || status === 408 ||
+      status === 429 || status >= 500) {
+    return gbSlidesExportT("slides-export-unavailable",
+      "Presentation storage is temporarily unavailable. Your deck is still here — try again.");
+  }
+  if (!status) {
+    return gbSlidesExportT("slides-export-offline",
+      "You appear to be offline. The export could not be generated — reconnect and try again.");
+  }
+  if (status === 413) {
+    return gbSlidesExportT("slides-export-too-large",
+      "This presentation is too large to export. Your deck is unchanged.");
+  }
+  if (status === 422) {
+    return gbSlidesExportT("slides-export-refused",
+      "This presentation cannot be exported in the selected format. Review the export notice and try another format.");
+  }
+  return gbSlidesExportT("slides-export-failed",
+    "The export could not be completed. Your deck is unchanged — try again.");
+}
+
+function gbSlidesReportExportFailure(form, message) {
+  gbSlidesSetExportBusy(form, false);
+  var inline = gbSlidesSetExportProgress(form, message, null, "error");
+  if (inline) return;
+  if (window.GBToasts && typeof window.GBToasts.show === "function") {
+    window.GBToasts.show(gbSlidesExportT("action-export", "Export"), message, "error");
+  }
+}
+
+function gbSlidesCloseExportForm(form) {
+  // The direct Save-copy action has no dialog of its own; never clear the
+  // shared modal container for it (it may hold an unrelated open modal).
+  if (form && form.id === "gb-slides-quick-pptx") return;
+  var modal = form && form.closest ? form.closest(".sl-modal") : null;
+  if (modal && modal.remove) {
+    modal.remove();
+    return;
+  }
+  var scope = gbSlidesScopeFor(form);
+  var container = form && form.closest ? form.closest("#slides-modal-container") : null;
+  if (!container && scope && scope.querySelector) container = scope.querySelector("#slides-modal-container");
+  if (container) container.innerHTML = "";
+}
+
 window.GBSlidesExport = function (event) {
-  event.preventDefault();
-  var form = event.target;
-  var formatSelect = form.querySelector('[name="format"]');
-  var format = formatSelect ? formatSelect.value : "pptx";
-  var deck = (form.dataset && form.dataset.presentationId) ||
-    window.__SLIDES_PRESENTATION_ID || "current";
+  if (event && event.preventDefault) event.preventDefault();
+  var form = (event && event.target) || null;
+  var formatSelect = form && typeof form.querySelector === "function"
+    ? form.querySelector('[name="format"]') : null;
+  var format = formatSelect && formatSelect.value ? formatSelect.value : "pptx";
+  var deck = gbSlidesActiveDeckId(form);
   var headers = { "Content-Type": "application/json" };
   var security = window.GBSecurity;
   if (security && typeof security.buildAuthHeaders === "function") {
     headers = security.buildAuthHeaders(headers);
+  }
+  if (!headers["X-CSRF-Token"] && !headers["x-csrf-token"]) {
+    var match = String(document.cookie || "").match(/(?:^|;\s*)csrf_token=([^;]+)/);
+    if (match) headers["X-CSRF-Token"] = decodeURIComponent(match[1]);
   }
 
   // #3410 — animation timing lives in the deck, not in any of the export
@@ -366,84 +924,355 @@ window.GBSlidesExport = function (event) {
   }
   function discloseAnimationExport() {
     if (!deckHasAnimationData() || !window.GBToasts) return;
-    var message = window.gbT
-      ? window.gbT("slides-export-animations-omitted",
-        "Animation timing and slide transitions stay in the deck; this export does not include them.")
-      : "Animation timing and slide transitions stay in the deck; this export does not include them.";
-    window.GBToasts.show(window.gbT ? window.gbT("action-export", "Export") : "Export", message, "warn");
+    var message = gbSlidesExportT("slides-export-animations-omitted",
+      "Animation timing and slide transitions stay in the deck; this export does not include them.");
+    window.GBToasts.show(gbSlidesExportT("action-export", "Export"), message, "warn");
   }
 
-  function closeExportModal() {
-    var modal = form.closest ? form.closest(".sl-modal") : null;
-    if (modal) modal.remove();
-    else {
-      var container = form.closest ? form.closest("#slides-modal-container") : null;
-      if (container) container.innerHTML = "";
+  // #4194 — the file name defaults to the deck's own name; a copied package
+  // keeps the same stem so the destination is unambiguous.
+  function exportFilename(format) {
+    var field = form && typeof form.querySelector === "function"
+      ? form.querySelector('[name="filename"]') : null;
+    var scope = gbSlidesScopeFor(form);
+    var titleEl = scope && scope.querySelector ? scope.querySelector("#presTitle") : null;
+    var raw = (field && field.value ? field.value : "") ||
+      ((titleEl && titleEl.value) || "") || "presentation";
+    var base = String(raw).trim().replace(/\.(pptx|pdf|html|svg|png|odp|md)$/i, "")
+      .replace(/[\\/:*?"<>|]+/g, "_").replace(/\s+/g, " ").slice(0, 120) || "presentation";
+    var ext = format === "md" ? "md" : format;
+    return base + "." + ext;
+  }
+
+  function headerValue(headers, name) {
+    if (!headers) return "";
+    if (typeof headers.get === "function") return headers.get(name) || "";
+    if (headers[name]) return headers[name];
+    var wanted = String(name).toLowerCase();
+    if (typeof headers === "object") {
+      var keys = Object.keys(headers);
+      for (var i = 0; i < keys.length; i += 1) {
+        if (String(keys[i]).toLowerCase() === wanted) return headers[keys[i]] || "";
+      }
+    }
+    return "";
+  }
+
+  function degradedExportDetails(headers, format) {
+    if (format !== "pptx") return null;
+    var fidelity = headerValue(headers, "x-gb-pptx-fidelity") || "preserved";
+    var reason = headerValue(headers, "x-gb-pptx-fidelity-reason") || "";
+    var codes = headerValue(headers, "x-gb-pptx-warning-codes") || "";
+    if (codes === "none") codes = "";
+    if (fidelity === "preserved" && !codes) return null;
+    var reasonLabel = {
+      structural_change: "the slide structure changed",
+      patch_refused: "the original package cannot hold this edit",
+      text_patch_failed: "the original package could not be patched",
+      source_unreadable: "the original package could not be read",
+      no_source_package: "no original package was retained"
+    }[reason] || reason || "some features cannot be written into PowerPoint";
+    var details = "This download will be rebuilt from the editor model (" + reasonLabel + ").";
+    if (codes) details += " Unsupported changes: " + codes.split(",").map(function (code) {
+      return code.trim();
+    }).filter(Boolean).join(", ") + ".";
+    details += " Choose Cancel to keep editing, or continue to save a separate copy.";
+    return details;
+  }
+
+  function confirmDegradedDownload(details) {
+    var title = gbSlidesExportT("slides-export-degraded-title", "Save a separate copy?");
+    var proceed = gbSlidesExportT("slides-export-degraded-confirm", "Save a separate copy");
+    var cancel = gbSlidesExportT("action-cancel", "Cancel");
+    if (window.GBModal && typeof window.GBModal.confirm === "function") {
+      return new Promise(function (resolve) {
+        var answered = false;
+        function finish(value) {
+          if (answered) return;
+          answered = true;
+          resolve(value === true);
+        }
+        var result = window.GBModal.confirm(details, {
+          title: title,
+          confirmLabel: proceed,
+          cancelLabel: cancel
+        }, function () { finish(true); }, function () { finish(false); });
+        if (result && typeof result.then === "function") {
+          result.then(finish, function () { finish(false); });
+        }
+      });
+    }
+    try {
+      return Promise.resolve(typeof window.confirm === "function" ? window.confirm(title + "\n\n" + details) : false);
+    } catch (_) {
+      return Promise.resolve(false);
     }
   }
 
-  discloseAnimationExport();
-  if (format === "pdf") {
-    if (typeof gbPrintHtml !== "function") {
-      if (window.gbLogError) gbLogError(new Error("gbPrintHtml unavailable"), "GBSlidesExport");
+  function formatPrintAssetFailures(failures) {
+    return failures.map(function (failure) {
+      return gbSlidesExportT("slides-export-asset-slide", "Slide {slide}, image {index}", {
+        slide: failure.slide,
+        index: failure.index
+      });
+    }).join("; ");
+  }
+
+  function printAssetFailureMessage(failures) {
+    return gbSlidesExportT("slides-export-images-warn",
+      "Some images could not be loaded for print: {assets}. Choose Retry print to try again.",
+      { assets: formatPrintAssetFailures(failures) });
+  }
+
+  function reportPrintAssetFailure(targetForm, message, retry) {
+    gbSlidesSetExportBusy(targetForm, false);
+    gbSlidesSetExportProgress(targetForm, message, null, "error");
+    if (window.GBToasts && typeof window.GBToasts.show === "function") {
+      window.GBToasts.show(gbSlidesExportT("action-export", "Export"), message, "warn", {
+        retry: retry,
+        retryLabel: gbSlidesExportT("slides-export-retry-print", "Retry print"),
+        persistent: true
+      });
+    }
+  }
+
+  async function retryPrint(documentHtml, targetForm) {
+    gbSlidesSetExportBusy(targetForm, true);
+    gbSlidesSetExportProgress(targetForm,
+      gbSlidesExportT("slides-export-preparing-print", "Preparing the print document…"), 75, "busy");
+    try {
+      var assets = await gbWaitForSlidesPrintAssets(documentHtml);
+      if (assets.failures && assets.failures.length) {
+        reportPrintAssetFailure(targetForm, printAssetFailureMessage(assets.failures),
+          function () { return retryPrint(documentHtml, targetForm); });
+        return false;
+      }
+      gbPrintHtml(documentHtml);
+      gbSlidesSetExportBusy(targetForm, false);
+      gbSlidesCloseExportForm(targetForm);
+      return true;
+    } catch (error) {
+      gbSlidesReportExportFailure(targetForm, gbSlidesExportFailureMessage(error, format));
       return false;
     }
-    fetch("/api/slides/export", {
-      method: "POST",
-      headers: headers,
-      body: JSON.stringify({ presentation_id: deck, format: "html" }),
-    })
-      .then(function (response) {
-        if (!response.ok) throw new Error("HTTP " + response.status);
-        return response.text();
-      })
-      .then(function (html) {
-        gbPrintHtml(window.GBSlidesPrint.buildDocument(html));
-        closeExportModal();
-      })
-      .catch(function (error) {
-        if (window.GBToasts && GBToasts.show) GBToasts.show("Export", error.message, "error");
+  }
+
+  function readResponseFailure(response) {
+    if (response && typeof response.json === "function") {
+      return response.json().catch(function () { return null; }).then(function (body) {
+        var error = new Error((body && (body.message || body.error)) || "export failed");
+        error.status = response.status;
+        error.body = body || {};
+        error.code = body && body.code;
+        return error;
       });
+    }
+    var error = new Error("export failed");
+    error.status = response && response.status ? response.status : 0;
+    error.body = {};
+    return Promise.resolve(error);
+  }
+
+  async function runExport(deckId, targetForm) {
+    discloseAnimationExport();
+    gbSlidesSetExportBusy(targetForm, true);
+    gbSlidesSetExportProgress(targetForm,
+      gbSlidesExportT("slides-export-preparing", "Preparing {format} export…", { format: format.toUpperCase() }),
+      15, "busy");
+    try {
+      if (format === "pdf") {
+        if (typeof gbPrintHtml !== "function") {
+          if (window.gbLogError) gbLogError(new Error("gbPrintHtml unavailable"), "GBSlidesExport");
+          gbSlidesReportExportFailure(targetForm,
+            gbSlidesExportT("slides-export-print-unavailable", "Printing is unavailable in this window. Try another format."));
+          return false;
+        }
+        try {
+          gbSlidesSetExportProgress(targetForm,
+            gbSlidesExportT("slides-export-generating-html", "Generating printable HTML…"), 35, "busy");
+          var response = await fetch("/api/slides/export", {
+            method: "POST",
+            headers: headers,
+            body: JSON.stringify({ presentation_id: deckId, format: "html" }),
+          });
+          if (!response.ok) throw await readResponseFailure(response);
+          var html = await response.text();
+          gbSlidesSetExportProgress(targetForm,
+            gbSlidesExportT("slides-export-preparing-print", "Preparing the print document…"), 75, "busy");
+          var documentHtml = window.GBSlidesPrint.buildDocument(html);
+          var assets = await gbWaitForSlidesPrintAssets(documentHtml);
+          if (assets.failures && assets.failures.length) {
+            reportPrintAssetFailure(targetForm, printAssetFailureMessage(assets.failures),
+              function () { return retryPrint(documentHtml, targetForm); });
+            return false;
+          }
+          gbPrintHtml(documentHtml);
+          gbSlidesSetExportBusy(targetForm, false);
+          gbSlidesCloseExportForm(targetForm);
+        } catch (error) {
+          gbSlidesReportExportFailure(targetForm, gbSlidesExportFailureMessage(error, format));
+        }
+        return false;
+      }
+
+      var exportHeaders = null;
+      try {
+        gbSlidesSetExportProgress(targetForm,
+          gbSlidesExportT("slides-export-generating", "Generating {format} export…", { format: format.toUpperCase() }),
+          45, "busy");
+        var exportResponse = await fetch("/api/slides/export", {
+          method: "POST",
+          headers: headers,
+          body: JSON.stringify({ presentation_id: deckId, format: format }),
+        });
+        if (!exportResponse.ok) throw await readResponseFailure(exportResponse);
+        exportHeaders = exportResponse.headers;
+        // #4194 — read the fidelity before the browser starts the download. A
+        // degraded package is named explicitly and can be cancelled so the user
+        // keeps editing instead of silently losing content.
+        var degraded = degradedExportDetails(exportHeaders, format);
+        if (degraded) {
+          gbSlidesSetExportProgress(targetForm, degraded, 70, "confirm");
+          var proceed = await confirmDegradedDownload(degraded);
+          if (!proceed) {
+            gbSlidesSetExportBusy(targetForm, false);
+            gbSlidesSetExportProgress(targetForm,
+              gbSlidesExportT("slides-export-cancelled", "Export cancelled — your deck is unchanged."), null, "idle");
+            return false;
+          }
+        }
+        gbSlidesSetExportProgress(targetForm,
+          gbSlidesExportT("slides-export-downloading", "Preparing the download…"), 85, "busy");
+        var blob = await exportResponse.blob();
+        var filename = exportFilename(format);
+        if (typeof document.createElement === "function") {
+          var link = document.createElement("a");
+          link.href = URL.createObjectURL(blob);
+          link.download = filename;
+          if (document.body && document.body.appendChild) document.body.appendChild(link);
+          if (typeof link.click === "function") link.click();
+          if (link.remove) link.remove();
+          else if (link.parentNode && link.parentNode.removeChild) link.parentNode.removeChild(link);
+          setTimeout(function () { URL.revokeObjectURL(link.href); }, 4000);
+        }
+        if (window.GBOfficeSaveNotice && exportHeaders) {
+          window.GBOfficeSaveNotice.fromHeaders(exportHeaders, {
+            filename: filename,
+            app: "slides"
+          });
+        }
+        gbSlidesSetExportBusy(targetForm, false);
+        gbSlidesCloseExportForm(targetForm);
+      } catch (error) {
+        gbSlidesReportExportFailure(targetForm, gbSlidesExportFailureMessage(error, format));
+      }
+    } finally {
+      gbSlidesSetExportBusy(targetForm, false);
+    }
     return false;
   }
 
-  var exportHeaders = null;
-  fetch("/api/slides/export", {
-    method: "POST",
-    headers: headers,
-    body: JSON.stringify({ presentation_id: deck, format: format }),
-  })
-    .then(function (response) {
-      if (!response.ok) throw new Error("HTTP " + response.status);
-      // #3270 — the PPTX export reports whether the package was preserved or
-      // rebuilt (and why) in headers; show it once the file is handed over.
-      exportHeaders = response.headers;
-      return response.blob();
-    })
-    .then(function (blob) {
-      var link = document.createElement("a");
-      link.href = URL.createObjectURL(blob);
-      link.download = "presentation." + format;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setTimeout(function () { URL.revokeObjectURL(link.href); }, 4000);
-      if (window.GBOfficeSaveNotice && exportHeaders) {
-        window.GBOfficeSaveNotice.fromHeaders(exportHeaders, {
-          filename: "presentation." + format,
-          app: "slides"
+  function clearExportInFlight() {
+    __gbSlidesExportInFlight[(form && form.id) || "quick-pptx"] = false;
+  }
+
+  function ensureThenExport() {
+    var local = ((typeof window.gbSlidesDeckIsLocal === "function" && window.gbSlidesDeckIsLocal()) ||
+      (!(window.gbSlidesDeckMeta && window.gbSlidesDeckMeta().persisted === true) &&
+        window.GBSlidesClose && typeof window.GBSlidesClose.notPersisted === "function" &&
+        window.GBSlidesClose.notPersisted()));
+    var ensure = (window.GBSlidesClose && typeof window.GBSlidesClose.ensurePersisted === "function")
+      ? window.GBSlidesClose.ensurePersisted
+      : (typeof window.gbSlidesEnsurePersisted === "function" ? window.gbSlidesEnsurePersisted : null);
+    if (ensure) {
+      gbSlidesSetExportProgress(form,
+        local ? gbSlidesExportT("slides-export-waiting-save", "Waiting for the presentation to be saved…")
+          : gbSlidesExportT("slides-export-flushing", "Saving pending changes…"),
+        10, "busy");
+      var pending = ensure({ purpose: format });
+      function finishEnsure(result) {
+        if (!result || !result.ok) {
+          clearExportInFlight();
+          if (result && result.cancelled) {
+            gbSlidesSetExportBusy(form, false);
+            gbSlidesSetExportProgress(form,
+              gbSlidesExportT("slides-export-cancelled", "Export cancelled — your deck is unchanged."), null, "idle");
+            return;
+          }
+          gbSlidesReportExportFailure(form,
+            (result && result.message) || gbSlidesExportFailureMessage(result, format));
+          return;
+        }
+        if (result.id) {
+          deck = result.id;
+          if (form && form.dataset) form.dataset.presentationId = deck;
+        }
+        runExport(deck, form).then(clearExportInFlight, function (error) {
+          clearExportInFlight();
+          gbSlidesReportExportFailure(form, gbSlidesExportFailureMessage(error, format));
         });
       }
-      closeExportModal();
-    })
-    .catch(function (error) {
-      if (window.GBOfficeSaveNotice) {
-        window.GBOfficeSaveNotice.show(
-          { success: false, message: error.message },
-          { kind: "export", app: "slides" }
-        );
+      if (pending && typeof pending.then === "function") {
+        pending.then(finishEnsure, function (error) {
+          clearExportInFlight();
+          gbSlidesReportExportFailure(form, gbSlidesExportFailureMessage(error, format));
+        });
+        return false;
       }
-      if (window.GBToasts && GBToasts.show) GBToasts.show("Export", error.message, "error");
+      if (pending) {
+        finishEnsure(pending);
+        return false;
+      }
+    } else if (local) {
+      clearExportInFlight();
+      gbSlidesReportExportFailure(form,
+        gbSlidesExportFailureMessage({ code: "slides_export_unsaved" }, format));
+      return false;
+    }
+    runExport(deck, form).then(clearExportInFlight, function (error) {
+      clearExportInFlight();
+      gbSlidesReportExportFailure(form, gbSlidesExportFailureMessage(error, format));
     });
+    return false;
+  }
+
+  // A double submit reuses the in-flight export instead of starting a second
+  // one; the format and filename fields keep their selection on retry.
+  var inFlightKey = (form && form.id) || "quick-pptx";
+  if (__gbSlidesExportInFlight[inFlightKey]) return false;
+  __gbSlidesExportInFlight[inFlightKey] = true;
+  ensureThenExport();
   return false;
+};
+
+// #4200 — the export dialog Close control is scoped to its own Slides window.
+if (typeof document !== "undefined" && typeof document.addEventListener === "function" &&
+    !window.__gbSlidesExportCloseBound) {
+  window.__gbSlidesExportCloseBound = true;
+  document.addEventListener("click", function (event) {
+    var target = event.target;
+    var close = target && target.closest ? target.closest("[data-slides-export-close]") : null;
+    if (!close) return;
+    if (event.preventDefault) event.preventDefault();
+    gbSlidesCloseExportForm(close.closest("form") || close);
+  });
+}
+
+// #4194/#4197 — a direct Save PPTX action (button and Ctrl/Cmd+Shift+S). It
+// flows through the same export implementation: resolves the active deck,
+// flushes or asks for a destination, reads fidelity before download, and keeps
+// the same copy confirmation as the export form.
+window.GBSlidesSavePptx = function () {
+  var quickForm = {
+    id: "gb-slides-quick-pptx",
+    dataset: {
+      presentationId: gbSlidesActiveDeckId(null)
+    },
+    querySelector: function (selector) {
+      if (selector.indexOf('name="format"') >= 0) return { value: "pptx" };
+      return null;
+    },
+    closest: function () { return null; }
+  };
+  return window.GBSlidesExport({ preventDefault: function () {}, target: quickForm });
 };

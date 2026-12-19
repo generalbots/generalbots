@@ -4,12 +4,8 @@
   var WM = window.__GBWindowManager;
   if (WM.resolveAppId) return;
 
-  // #3555 — one reconciliation table for every id a stored session, a saved
-  // pin, a deep link, the launcher, search or the App Store can carry.
-  //
-  // Compatibility links (APP_ALIASES in 01_registry.js) name an app id that
-  // was retired into a surviving app: templates/templates-app -> Campaigns,
-  // clock-widget -> Clock, crm/sales -> XRM, admin -> Settings.
+  // #3555 — one resolver for every id a stored session, a saved pin, a deep
+  // link, the launcher, search or the App Store can carry.
   //
   // The routes below are HOST-ONLY: the suite host serves them, but the
   // catalog never classified them as applications. `app` names the permitted
@@ -25,6 +21,10 @@
     snapshot: { url: "/suite/snapshot/snapshot.html" },
     widgets: { app: "clock" },
   };
+
+  var BANKING_RECORD_PARAMS = ["transaction_id", "account_id", "statement_id", "platform_id", "view", "period"];
+  var BANKING_SAFE_PARAMS = ["category", "provider", "transaction_id", "account_id", "statement_id",
+    "platform_id", "view", "period", "tab", "job", "file_key"];
 
   var unmatchedAppIds = [];
 
@@ -56,7 +56,7 @@
 
   /**
    * Resolves any stored/navigated id to the surface that owns it.
-   * Status: registered | alias | host-only | removed | unknown.
+   * Status: registered | host-only | unknown.
    * An unknown id is reported, never silently ignored.
    */
   function resolveAppId(appId, params, surface) {
@@ -66,15 +66,31 @@
       reportUnmatchedAppId("", surface);
       return { id: "", params: next, status: "unknown", from: raw };
     }
-    var aliases = WM.APP_ALIASES || {};
-    if (Object.prototype.hasOwnProperty.call(aliases, raw)) {
-      var aliasParams = (WM.APP_ALIAS_PARAMS || {})[raw];
-      return {
-        id: aliases[raw],
-        params: Object.assign({}, aliasParams || {}, next),
-        status: "alias",
-        from: raw,
-      };
+    // #4385 — a general Banking shortcut opens the Banking category in
+    // Integrations; only a record-specific Banking link keeps the legacy
+    // reconciliation view. Only an allowlist of navigation parameters is kept
+    // so credentials, tokens or balances can never enter route state.
+    if (raw === "banking") {
+      var safeParams = {};
+      Object.keys(next).forEach(function (key) {
+        var value = next[key];
+        if (BANKING_SAFE_PARAMS.indexOf(key) !== -1 &&
+            value !== undefined && value !== null && String(value).trim() !== "") {
+          safeParams[key] = value;
+        }
+      });
+      var hasRecordTarget = Object.keys(safeParams).some(function (key) {
+        return BANKING_RECORD_PARAMS.indexOf(key) !== -1;
+      });
+      if (!hasRecordTarget) {
+        return {
+          id: "integrations",
+          params: Object.assign({}, safeParams, { category: "banking" }),
+          status: "host-only",
+          from: raw,
+        };
+      }
+      return { id: "banking", params: safeParams, status: "registered", from: raw };
     }
     var hostOnly = HOST_ONLY_ROUTES[raw];
     if (hostOnly) {
@@ -89,9 +105,6 @@
         from: raw,
         url: hostOnly.url,
       };
-    }
-    if ((WM.REMOVED_APPS || {})[raw]) {
-      return { id: raw, params: next, status: "removed", from: raw };
     }
     if (registryEntry(raw) || (WM.isCoreAppId && WM.isCoreAppId(raw))) {
       return { id: raw, params: next, status: "registered", from: raw };
@@ -115,26 +128,17 @@
     return true;
   }
 
-  /** Migrates one stored pin; drops ids with no surviving surface. */
+  /** Drops stored pins whose app no longer exists. */
   WM.migratePinnedItem = function (item) {
     if (!item || typeof item !== "object") return null;
     if (item.kind === "app") {
       var id = String(item.appId || "");
       if (!id || id === "vibe" || id.indexOf("vibe-") === 0) return null;
-      var pinAliases = WM.PIN_ALIASES || {};
-      if (pinAliases[id] && pinAliases[id] !== id) {
-        return { kind: "app", appId: pinAliases[id], title: null };
-      }
       // Preview is a contextual viewer (#3378), never a stored pin.
       if (id === "preview") return null;
       var resolved = resolveAppId(id, {}, "pin");
-      if (resolved.status === "removed" || resolved.status === "unknown" || resolved.url) return null;
-      if (resolved.id !== id) return { kind: "app", appId: resolved.id, title: null };
+      if (resolved.status === "unknown" || resolved.url) return null;
       return item;
-    }
-    if (item.kind === "widget" && item.appId === "clock-widget") {
-      item.appId = "clock";
-      if (item.id === "app-clock-widget") item.id = "app-clock";
     }
     return item;
   };

@@ -1,49 +1,371 @@
 use super::*;
 
-/// Export a project to MS Project XML (default), CSV, or JSON as a file
-/// download.
-pub async fn export_project(
-    State(service): State<Arc<ProjectService>>,
-    Extension(user): Extension<AuthenticatedUser>,
-    Path(project_id): Path<Uuid>,
-    Query(query): Query<ExportQuery>,
-) -> Result<impl IntoResponse, ApiError> {
-    let project = require_project(&service, &user, project_id).await?;
-    let tasks = service.get_tasks_for_project(project_id).await;
-    let resources = service.get_resources_for_project(project_id).await;
-    let assignments = service.get_assignments_for_project(project_id).await;
-
-    let format = query.format.unwrap_or_else(|| "xml".to_string()).to_lowercase();
-
-    let (content_type, body) = match format.as_str() {
-        "xml" | "mpp" => (
-            "application/xml; charset=utf-8",
-            export::export_ms_project_xml(&project, &tasks, &resources, &assignments),
-        ),
-        "csv" => ("text/csv; charset=utf-8", export::export_csv(&project, &tasks)),
-        "json" => (
-            "application/json; charset=utf-8",
-            export::export_json(&project, &tasks),
-        ),
-        _ => return Err(bad_request("Unsupported export format (use xml, csv, or json)")),
-    };
-
-    let filename = format!(
-        "{}.{}",
-        sanitize_filename(&project.name),
-        if format.as_str() == "mpp" { "xml" } else { &format }
-    );
-
-    Ok((
+fn download_bytes_response(
+    content_type: &str,
+    filename: &str,
+    body: Vec<u8>,
+    extra_header: Option<(&'static str, &'static str)>,
+) -> axum::response::Response {
+    let mut response = (
         [
-            (axum::http::header::CONTENT_TYPE, content_type.to_string()),
+            (
+                axum::http::header::CONTENT_TYPE,
+                content_type.to_string(),
+            ),
             (
                 axum::http::header::CONTENT_DISPOSITION,
                 format!("attachment; filename=\"{filename}\""),
             ),
         ],
         body,
-    ))
+    )
+        .into_response();
+    if let Some((name, value)) = extra_header {
+        if let (Ok(header_name), Ok(header_value)) = (
+            axum::http::HeaderName::from_bytes(name.as_bytes()),
+            axum::http::HeaderValue::from_str(value),
+        ) {
+            response.headers_mut().insert(header_name, header_value);
+        }
+    }
+    response
+}
+
+fn download_response(
+    content_type: &str,
+    filename: &str,
+    body: String,
+    extra_header: Option<(&'static str, &'static str)>,
+) -> axum::response::Response {
+    download_bytes_response(content_type, filename, body.into_bytes(), extra_header)
+}
+
+/// Export a project to MS Project XML (default), CSV, or JSON as a file
+/// download. `format=capabilities` reports separate read/write/XML support;
+/// `format=mpp` is a native-only request and never silently returns XML.
+pub async fn export_project(
+    State(service): State<Arc<ProjectService>>,
+    Extension(user): Extension<AuthenticatedUser>,
+    Path(project_id): Path<Uuid>,
+    Query(query): Query<ExportQuery>,
+) -> Result<axum::response::Response, ApiError> {
+    let project = require_project(&service, &user, project_id).await?;
+    let tasks = service.get_tasks_for_project(project_id).await;
+    let resources = service.get_resources_for_project(project_id).await;
+    let assignments = service.get_assignments_for_project(project_id).await;
+
+    let format = query
+        .format
+        .unwrap_or_else(|| "xml".to_string())
+        .to_lowercase();
+    let base = sanitize_filename(&project.name);
+    let slot = query.slot.or(query.baseline).unwrap_or(0).min(10);
+
+    // #4278 — a chosen output that cannot carry baseline/actual fields must
+    // name every affected row and require an explicit decision.
+    if format == "csv" && query.acknowledge_loss != Some(true) {
+        let task_has_tracking = |task: &ProjectTask| {
+            task.actual_start.is_some()
+                || task.actual_finish.is_some()
+                || task.actual_hours.is_some()
+                || !task.actual_work.is_empty()
+                || task.remaining_duration_days.is_some()
+                || task.remaining_work_hours.is_some()
+                || task.physical_percent_complete.is_some()
+                || task.percent_work_complete.is_some()
+                || task.fixed_cost.is_some()
+        };
+        let baseline_task_ids: std::collections::HashSet<Uuid> = project
+            .baselines
+            .iter()
+            .flat_map(|slot| slot.revisions.iter())
+            .flat_map(|revision| revision.tasks.iter().map(|task| task.task_id))
+            .collect();
+        let unsupported_fields = !project.baselines.is_empty()
+            || project.status_date.is_some()
+            || tasks.iter().any(|task| task_has_tracking(task));
+        if unsupported_fields {
+            let mut affected_rows: Vec<String> = tasks
+                .iter()
+                .filter(|task| task_has_tracking(*task) || baseline_task_ids.contains(&task.id))
+                .map(|task| format!("{} — {}", task.wbs, task.name))
+                .collect();
+            if affected_rows.is_empty() {
+                affected_rows.push(format!("project — {}", project.name));
+            }
+            let mut fields = vec![
+                "baselines".to_string(),
+                "status_date".to_string(),
+                "actual_start".to_string(),
+                "actual_finish".to_string(),
+                "actual_work".to_string(),
+                "actual_hours".to_string(),
+                "remaining_duration_days".to_string(),
+                "remaining_work_hours".to_string(),
+                "physical_percent_complete".to_string(),
+                "percent_work_complete".to_string(),
+                "fixed_cost".to_string(),
+            ];
+            fields.retain(|field| match field.as_str() {
+                "baselines" => !project.baselines.is_empty(),
+                "status_date" => project.status_date.is_some(),
+                "actual_start" => tasks.iter().any(|task| task.actual_start.is_some()),
+                "actual_finish" => tasks.iter().any(|task| task.actual_finish.is_some()),
+                "actual_work" => tasks.iter().any(|task| !task.actual_work.is_empty()),
+                "actual_hours" => tasks.iter().any(|task| task.actual_hours.is_some()),
+                "remaining_duration_days" => tasks.iter().any(|task| task.remaining_duration_days.is_some()),
+                "remaining_work_hours" => tasks.iter().any(|task| task.remaining_work_hours.is_some()),
+                "physical_percent_complete" => tasks.iter().any(|task| task.physical_percent_complete.is_some()),
+                "percent_work_complete" => tasks.iter().any(|task| task.percent_work_complete.is_some()),
+                "fixed_cost" => tasks.iter().any(|task| task.fixed_cost.is_some()),
+                _ => true,
+            });
+            let payload = serde_json::json!({
+                "error": "CSV export does not carry approved baseline slots or status-date actuals.",
+                "unsupported_fields": fields,
+                "affected_rows": affected_rows,
+                "baseline_slots": project.baselines.iter().map(|value| value.slot).collect::<Vec<_>>(),
+                "required_decision": "Repeat the export with acknowledge_loss=true to export the reduced CSV, or choose XML/JSON to preserve these fields.",
+            });
+            return Ok((StatusCode::CONFLICT, Json(payload)).into_response());
+        }
+    }
+
+    match format.as_str() {
+        "capabilities" => {
+            return Ok(Json(export::mpp::capabilities_json()).into_response());
+        }
+        "mpp-preflight" | "mpp_preflight" => {
+            let preflight = export::mpp::mpp_save_preflight(
+                &project,
+                &tasks,
+                &resources,
+                query.source_present.unwrap_or(false),
+            );
+            let payload = serde_json::to_value(&preflight).unwrap_or_else(|_| {
+                serde_json::json!({
+                    "error": "preflight_unavailable",
+                    "message": "Could not encode the MPP save preflight; nothing was written."
+                })
+            });
+            return Ok(Json(payload).into_response());
+        }
+        "mpp" => {
+            let save_mode = query
+                .save_mode
+                .as_deref()
+                .unwrap_or("copy")
+                .to_lowercase();
+            if save_mode != "copy" && save_mode != "overwrite" {
+                return Err(bad_request(
+                    "Unsupported MPP save mode (use save_mode=copy or save_mode=overwrite)",
+                ));
+            }
+            let preflight = export::mpp::mpp_save_preflight(
+                &project,
+                &tasks,
+                &resources,
+                query.source_present.unwrap_or(false),
+            );
+            if save_mode == "overwrite" {
+                if let Err(refusal) =
+                    export::mpp::ensure_destructive_overwrite_allowed(&preflight)
+                {
+                    let payload = serde_json::json!({
+                        "error": "destructive_overwrite_refused",
+                        "format": "mpp",
+                        "save_mode": "overwrite",
+                        "message": refusal,
+                        "source_bytes_preserved": true,
+                        "preflight": preflight,
+                    });
+                    return Ok((StatusCode::CONFLICT, Json(payload)).into_response());
+                }
+            }
+            if export::mpp::native_write_verified() {
+                let generated = match export::mpp::export_mpp_copy(
+                    project_id,
+                    &project,
+                    &tasks,
+                    &resources,
+                    &assignments,
+                ) {
+                    Ok(bytes) => bytes,
+                    Err(error) => {
+                        let payload =
+                            serde_json::to_value(&error).unwrap_or(serde_json::Value::Null);
+                        return Ok((StatusCode::NOT_IMPLEMENTED, Json(payload)).into_response());
+                    }
+                };
+                if let Err(error) = export::mpp::validate_mpp_copy_output(
+                    project_id,
+                    None,
+                    &generated,
+                    true,
+                ) {
+                    let payload =
+                        serde_json::to_value(&error).unwrap_or(serde_json::Value::Null);
+                    return Ok((StatusCode::BAD_GATEWAY, Json(payload)).into_response());
+                }
+                if let Err(reason) =
+                    export::read_native_mpp_independently(&generated)
+                {
+                    let payload = serde_json::json!({
+                        "error": "not_native_mpp",
+                        "format": "mpp",
+                        "message": export::mpp::MPP_NATIVE_WRITE_REASON,
+                        "reason": reason,
+                        "source_bytes_preserved": true,
+                    });
+                    return Ok((StatusCode::BAD_GATEWAY, Json(payload)).into_response());
+                }
+                return Ok(download_bytes_response(
+                    "application/vnd.ms-project",
+                    &format!("{base}.mpp"),
+                    generated,
+                    Some(("x-gb-export-format", "ms-project-native-mpp")),
+                ));
+            }
+            let error = export::mpp::MppWriteError::unsupported(project_id);
+            let mut payload = serde_json::to_value(&error).unwrap_or_else(|_| {
+                serde_json::json!({
+                    "error": "unsupported_format",
+                    "format": "mpp",
+                    "read_supported": true,
+                    "write_supported": false,
+                    "message": export::mpp::MPP_NATIVE_WRITE_REASON
+                })
+            });
+            if let Some(object) = payload.as_object_mut() {
+                object.insert("save_mode".to_string(), serde_json::json!(save_mode));
+                object.insert(
+                    "unsupported_fields".to_string(),
+                    serde_json::to_value(&preflight.unsupported_fields)
+                        .unwrap_or(serde_json::Value::Null),
+                );
+                object.insert(
+                    "affected_total".to_string(),
+                    serde_json::json!(preflight.affected_total),
+                );
+                object.insert(
+                    "source_bytes_preserved".to_string(),
+                    serde_json::json!(preflight.source_bytes_preserved),
+                );
+                object.insert(
+                    "preflight".to_string(),
+                    serde_json::to_value(&preflight).unwrap_or(serde_json::Value::Null),
+                );
+            }
+            return Ok((StatusCode::NOT_IMPLEMENTED, Json(payload)).into_response());
+        }
+        "xml" => {
+            let body =
+                export::export_ms_project_xml(&project, &tasks, &resources, &assignments);
+            return Ok(download_response(
+                "application/xml; charset=utf-8",
+                &format!("{base}.xml"),
+                body,
+                Some(("x-gb-export-format", "ms-project-xml")),
+            ));
+        }
+        "mpp-legacy-xml" | "mpp_xml_v1" => {
+            // Versioned transition for documented consumers that used the old
+            // format=mpp XML fallback. The response says XML in both filename
+            // and headers; it is never presented as a native .mpp file.
+            let body =
+                export::export_ms_project_xml(&project, &tasks, &resources, &assignments);
+            return Ok(download_response(
+                "application/xml; charset=utf-8",
+                &format!("{base}.xml"),
+                body,
+                Some(("x-gb-export-format", "ms-project-xml-legacy-v1")),
+            ));
+        }
+        "csv" => {
+            let body = export::export_csv(&project, &tasks);
+            return Ok(download_response(
+                "text/csv; charset=utf-8",
+                &format!("{base}.csv"),
+                body,
+                None,
+            ));
+        }
+        "milestone-report" | "executive-milestone-report" => {
+            let report = crate::milestone_report::build_executive_milestone_report(
+                &project, &tasks,
+            );
+            let body = crate::milestone_report::export_executive_milestone_report_markdown(
+                &report,
+            );
+            return Ok(download_response(
+                "text/markdown; charset=utf-8",
+                &format!("{base}-milestone-report.md"),
+                body,
+                Some(("x-gb-export-format", "project-executive-milestone-report")),
+            ));
+        }
+        "json" => {
+            let body = export::export_json(&project, &tasks);
+            return Ok(download_response(
+                "application/json; charset=utf-8",
+                &format!("{base}.json"),
+                body,
+                None,
+            ));
+        }
+        "handover" => {
+            let variance = crate::tracking::calculate_variance(
+                &project,
+                &tasks,
+                &resources,
+                &assignments,
+                slot,
+            )
+            .map_err(|message| bad_request(&message))?;
+            let body = export::export_handover_report(&project, &tasks, &assignments, &variance);
+            return Ok(download_response(
+                "text/markdown; charset=utf-8",
+                &format!("{base}-handover.md"),
+                body,
+                Some(("x-gb-export-format", "project-handover-report")),
+            ));
+        }
+        "earned-value-snapshot" | "evm-snapshot" => {
+            let may_view_cost = user.is_admin()
+                || project.owner_id == user.user_id
+                || user.has_any_role(&[
+                    botsecurity_auth::auth_api::types::Role::Moderator,
+                    botsecurity_auth::auth_api::types::Role::Admin,
+                    botsecurity_auth::auth_api::types::Role::SuperAdmin,
+                    botsecurity_auth::auth_api::types::Role::Service,
+                ]);
+            if !may_view_cost {
+                return Err(forbidden());
+            }
+            let report = crate::tracking::calculate_earned_value(
+                &project,
+                &tasks,
+                &resources,
+                &assignments,
+                slot,
+                "constant_cpi",
+                None,
+            );
+            let snapshot = crate::reporting::build_reporting_snapshot(&project, &report, &[])
+                .map_err(|message| bad_request(&message))?;
+            let body = crate::reporting::export_reporting_snapshot_json(&snapshot)
+                .map_err(|message| bad_request(&message))?;
+            return Ok(download_response(
+                "application/json; charset=utf-8",
+                &format!("{base}-earned-value-snapshot.json"),
+                body,
+                Some(("x-gb-export-format", "project-earned-value-snapshot")),
+            ));
+        }
+        _ => Err(bad_request(
+            "Unsupported export format (use xml, csv, json, handover, milestone-report, earned-value-snapshot, or capabilities; native mpp requires a verified writer)",
+        )),
+    }
 }
 pub(super) fn sanitize_filename(name: &str) -> String {
     let cleaned: String = name

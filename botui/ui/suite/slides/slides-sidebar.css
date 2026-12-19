@@ -8,6 +8,82 @@
   border-right: 1px solid var(--id-line);
 }
 
+/* #4195 — the filmstrip is resizable on desktop; mobile owns the drawer. */
+@media (min-width: 761px) {
+  #slides-app .slides-main > .slides-sidebar {
+    resize: horizontal;
+    min-width: 160px;
+    max-width: 340px;
+  }
+}
+
+/* #4195 — server-rendered thumbs use neutral tokens, readable numbers and
+   clear current/selected/focus contrast (higher specificity than filmstrip). */
+#slides-app #sidebar-thumbs .sl-thumb {
+  background: var(--id-surface-solid) !important;
+  border: 1px solid var(--id-line) !important;
+  border-radius: var(--id-radius-control) !important;
+  color: var(--id-text) !important;
+  padding: var(--id-space-2) !important;
+  box-sizing: border-box;
+}
+#slides-app #sidebar-thumbs .sl-thumb > .sl-thumb-label,
+#slides-app #sidebar-thumbs .sl-thumb > .sl-thumb-num,
+#slides-app #sidebar-thumbs .sl-thumb > div:nth-child(2) {
+  color: var(--id-muted) !important;
+  font-size: var(--id-text-xs) !important;
+  font-weight: 600;
+  line-height: 1.4;
+}
+#slides-app #sidebar-thumbs .sl-thumb.active {
+  border-color: var(--id-accent) !important;
+  box-shadow: var(--id-shadow-card);
+}
+#slides-app #sidebar-thumbs .sl-thumb.active > .sl-thumb-label,
+#slides-app #sidebar-thumbs .sl-thumb.active > .sl-thumb-num,
+#slides-app #sidebar-thumbs .sl-thumb.active > div:nth-child(2) { color: var(--id-ink) !important; }
+#slides-app #sidebar-thumbs .sl-thumb-preview {
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  box-shadow: var(--id-shadow-card);
+}
+#slides-app #sidebar-thumbs .sl-thumb.is-selected {
+  outline: 2px solid var(--id-accent);
+  outline-offset: 1px;
+  box-shadow: var(--id-focus);
+}
+#slides-app #sidebar-thumbs .sl-thumb.is-selected .sl-thumb-preview { border-color: var(--id-accent); }
+#slides-app #sidebar-thumbs .sl-thumb:focus-visible { outline: none; box-shadow: var(--id-focus); }
+#slides-app #sidebar-thumbs .sl-thumb .sl-thumb-actions button {
+  background: var(--id-surface-solid) !important;
+  border: 1px solid var(--id-line) !important;
+  border-radius: var(--id-radius-sm) !important;
+  color: var(--id-muted) !important;
+}
+#slides-app #sidebar-thumbs .sl-thumb .sl-thumb-actions button:hover,
+#slides-app #sidebar-thumbs .sl-thumb .sl-thumb-actions button:focus-visible {
+  background: var(--id-fill) !important;
+  color: var(--id-ink) !important;
+  box-shadow: var(--id-focus);
+}
+
+#slides-app .slides-sidebar .sl-file-action,
+#slides-app .slides-sidebar .sl-files-search { min-height: 44px; }
+#slides-app .slides-sidebar .sl-file-action {
+  padding: 0 var(--id-space-2);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-surface-solid);
+  color: var(--id-ink);
+  font: inherit;
+  cursor: pointer;
+}
+#slides-app .slides-sidebar .sl-file-action:hover { background: var(--id-fill); }
+#slides-app .slides-sidebar :is(button, input, select, a):focus-visible {
+  outline: none;
+  box-shadow: var(--id-focus);
+}
+
 .sidebar-tabs {
   display: flex;
   border-bottom: 1px solid var(--id-line);
@@ -35,7 +111,8 @@
   color: var(--id-ink);
 }
 
-.sidebar-tab.active {
+.sidebar-tab.active,
+.sidebar-tab[aria-selected="true"] {
   background: var(--id-selected-bg);
   color: var(--id-selected-text);
 }
@@ -46,6 +123,17 @@
 }
 
 @media (max-width: 760px) {
+  #slides-app .slides-main > .slides-sidebar { resize: none; }
+  .sidebar-tab {
+    min-height: 44px;
+    padding: var(--id-space-3);
+  }
+}
+
+/* #4195 — narrow desktop windows are sized by the app container, not the
+   browser viewport, so the drawer must not stay resizable there. */
+@container gb-office (max-width: 760px) {
+  #slides-app .slides-main > .slides-sidebar { resize: none; }
   .sidebar-tab {
     min-height: 44px;
     padding: var(--id-space-3);

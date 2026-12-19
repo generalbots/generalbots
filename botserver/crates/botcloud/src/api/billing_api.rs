@@ -238,7 +238,25 @@ pub(crate) async fn handle_appstore_purchase(
 }
 
 /// `GET /api/cloud/offers`
-pub(crate) async fn list_offers() -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+pub(crate) async fn list_offers(
+    State(_service): State<Arc<SaasService>>,
+) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    #[cfg(feature = "saas")]
+    {
+        let projected = match botproducts::cloud_offers::global_cloud_offer_store().lock() {
+            Ok(store) => store.all_public_offers(chrono::Utc::now()),
+            Err(error) => {
+                tracing::error!("public offer projection lock failed: {error}");
+                Vec::new()
+            }
+        };
+        if !projected.is_empty() {
+            return Ok(Json(serde_json::json!({
+                "offers": projected,
+                "projection": "products_published_revisions",
+            })));
+        }
+    }
     let offers = serde_json::json!([
         {
             "id": "shared-solo",

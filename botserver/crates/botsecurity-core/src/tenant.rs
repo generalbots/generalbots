@@ -193,6 +193,42 @@ pub fn email_from_claims(headers: &HeaderMap) -> Option<String> {
     verified_claims(headers)?.email
 }
 
+/// Resolves the signed-in caller's email from either a verified JWT claim or
+/// an opaque suite session token resolved through the auth session cache.
+///
+/// #4307 — HR review role checks used `email_from_claims` alone, so cookie /
+/// opaque suite sessions resolved to an empty actor and every signed-in
+/// employee or reviewer was treated as HR (read-only).
+pub fn email_from_request(headers: &HeaderMap) -> Option<String> {
+    if let Some(email) = email_from_claims(headers) {
+        if !email.trim().is_empty() {
+            return Some(email);
+        }
+    }
+    let token = request_token(headers)?;
+    crate::lookup_session_cache(&token)
+        .map(|entry| entry.email)
+        .filter(|email| !email.trim().is_empty())
+}
+
+/// Resolves the signed-in caller's subject from a verified JWT claim or an
+/// opaque suite session cache entry.
+///
+/// Verified JWT claims keep precedence and preserve their subject string.
+/// Opaque suite sessions resolve the cached directory user id and fold it to
+/// the canonical `users.id` UUID so audit trails and read models can attribute
+/// the action to the real reviewer.
+pub fn user_id_from_request(headers: &HeaderMap) -> Option<String> {
+    if let Some(subject) = user_id_from_claims(headers) {
+        if !subject.trim().is_empty() {
+            return Some(subject);
+        }
+    }
+    let token = request_token(headers)?;
+    let entry = crate::lookup_session_cache(&token)?;
+    crate::canonical_identity::canonical_user_id(&entry.user_id).map(|id| id.to_string())
+}
+
 /// Resolves the user's workspace branch from their org membership binding
 /// (users → user_organizations → branches) when no server-minted claim and no
 /// XRM contact row are available. Returns `None` when the user has no verified

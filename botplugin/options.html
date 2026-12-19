@@ -3,7 +3,10 @@
     <head>
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <title>General Bots - Options</title>
+        <title>General Bots</title>
+        <script src="theme-init.js"></script>
+        <link rel="stylesheet" href="identity-tokens.css">
+        <link rel="stylesheet" href="fonts.css">
         <link rel="stylesheet" href="options/01_layout_forms.css">
         <link rel="stylesheet" href="options/02_controls_feedback.css">
     </head>
@@ -12,25 +15,24 @@
             <div class="header">
                 <img src="icons/icon128.png" alt="General Bots" />
                 <div class="header-text">
-                    <h1>General Bots Options</h1>
-                    <p>Configure advanced settings for the extension</p>
+                    <h1>General Bots</h1>
+                    <p>// BROWSER EXTENSION · FREE AI ROUTER &amp; WHATSAPP ASSISTANT</p>
                 </div>
             </div>
 
             <div class="tabs">
-                <button class="tab active" data-tab="connection">
-                    🔗 Connection
+                <button class="tab active" data-tab="connection">Connection
                 </button>
-                <button class="tab" data-tab="ai">🤖 AI Settings</button>
-                <button class="tab" data-tab="privacy">🔒 Privacy</button>
-                <button class="tab" data-tab="advanced">⚙️ Advanced</button>
+                <button class="tab" data-tab="ai">AI Settings</button>
+                <button class="tab" data-tab="privacy">Privacy</button>
+                <button class="tab" data-tab="advanced">Advanced</button>
             </div>
 
             <!-- Connection Tab -->
             <div class="tab-content active" id="connection">
                 <div class="card">
                     <h3 class="card-title">
-                        <span class="icon">🌐</span> Server Configuration
+                        <span class="icon"></span> Server Configuration
                     </h3>
 
                     <div class="form-group">
@@ -83,7 +85,7 @@
 
                 <div class="card">
                     <h3 class="card-title">
-                        <span class="icon">🔐</span> Authentication
+                        <span class="icon"></span> Connection
                     </h3>
 
                     <div class="setting-row">
@@ -98,23 +100,93 @@
                         >
                     </div>
 
+                    <p class="form-hint" style="margin-top: 14px">
+                        Pair by code in the Free AI Router section below
+                        (or from the toolbar popup): open General Bots web →
+                        Settings → AI accounts → Free AI → Connect and enter
+                        the code shown there.
+                    </p>
+                </div>
+
+                <div class="card" id="llm-router-card">
+                    <h3 class="card-title">
+                        <span class="icon"></span> Free AI Router
+                    </h3>
+                    <p class="form-hint" style="margin-bottom: 14px">
+                        Route GeneralBots chats through this person's free AI accounts and API keys.
+                        Credentials stay in this browser and are sent only to the selected provider.
+                    </p>
+
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">Enable free AI router</div>
+                            <div class="setting-hint">
+                                Keep this extension connected to General Bots as the free AI provider router
+                            </div>
+                        </div>
+                        <label class="switch">
+                            <input type="checkbox" id="llm-router-enabled" checked />
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+
                     <div class="form-group" style="margin-top: 16px">
-                        <label class="form-label">WhatsApp Number</label>
+                        <label class="form-label">Router server URL (optional)</label>
                         <input
-                            type="tel"
+                            type="text"
                             class="form-input"
-                            id="whatsapp-number"
-                            placeholder="+55 11 99999-9999"
+                            id="llm-router-server-url"
+                            placeholder="Uses the General Bots API URL above"
                         />
                     </div>
 
+                    <div class="form-group" style="margin-top: 16px">
+                        <label class="form-label">Pair with the General Bots web app</label>
+                        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                            <input
+                                type="text"
+                                class="form-input"
+                                id="llm-router-pairing-code"
+                                placeholder="ABCD-EFGH-1234"
+                                style="max-width:260px"
+                            />
+                            <button type="button" class="btn btn-primary" id="btn-llm-pair">
+                                 Pair extension
+                            </button>
+                        </div>
+                        <p class="form-hint">
+                            In General Bots web → Settings → AI accounts → Free AI, click Connect,
+                            copy the pairing code and enter it here. The extension receives its token
+                            automatically.
+                        </p>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">General Bots session token (manual)</label>
+                        <input
+                            type="password"
+                            class="form-input"
+                            id="llm-router-token"
+                            placeholder="Leave blank to keep the current token"
+                        />
+                        <p class="form-hint">
+                            The signed-in suite/cloud token for the SaaS account that owns this router.
+                        </p>
+                    </div>
+
+                    <div id="llm-router-providers"></div>
+
                     <div class="btn-group">
-                        <button class="btn btn-primary" id="btn-authenticate">
-                            🔗 Authenticate
+                        <button class="btn btn-primary" id="btn-llm-save">
+                             Save free AI providers
                         </button>
-                        <button class="btn btn-danger" id="btn-logout">
-                            🚪 Logout
+                        <button class="btn btn-danger" id="btn-llm-clear">
+                            Disconnect all providers
                         </button>
+                    </div>
+
+                    <div class="form-hint" id="llm-router-status" role="status" aria-live="polite" style="margin-top: 12px">
+                        Checking free AI router…
                     </div>
                 </div>
             </div>
@@ -123,7 +195,7 @@
             <div class="tab-content" id="ai">
                 <div class="card">
                     <h3 class="card-title">
-                        <span class="icon">✨</span> Grammar Correction
+                        <span class="icon"></span> Grammar Correction
                     </h3>
 
                     <div class="setting-row">
@@ -174,11 +246,11 @@
 
                 <div class="card">
                     <h3 class="card-title">
-                        <span class="icon">🤖</span> Auto-Reply Mode
+                        <span class="icon"></span> Auto-Reply Mode
                     </h3>
 
                     <div class="alert alert-warning">
-                        ⚠️ Auto-reply mode requires authentication and should be
+                         Auto-reply mode requires authentication and should be
                         used responsibly.
                     </div>
 
@@ -239,7 +311,7 @@
             <div class="tab-content" id="privacy">
                 <div class="card">
                     <h3 class="card-title">
-                        <span class="icon">👁️</span> Privacy Settings
+                        <span class="icon"></span> Privacy Settings
                     </h3>
 
                     <div class="setting-row">
@@ -287,7 +359,7 @@
 
                 <div class="card">
                     <h3 class="card-title">
-                        <span class="icon">📊</span> Data Management
+                        <span class="icon"></span> Data Management
                     </h3>
 
                     <div class="setting-row">
@@ -296,14 +368,13 @@
                                 Store Original Messages
                             </div>
                             <div class="setting-hint">
-                                Keep original messages for reference
+                                Off by default. Keep original messages for reference only when enabled.
                             </div>
                         </div>
                         <label class="switch">
                             <input
                                 type="checkbox"
                                 id="store-originals"
-                                checked
                             />
                             <span class="slider"></span>
                         </label>
@@ -313,7 +384,7 @@
                         <div class="setting-info">
                             <div class="setting-label">Analytics</div>
                             <div class="setting-hint">
-                                This extension never collects or sends usage
+                                Data collection is off by default. This extension never collects or sends usage
                                 analytics.
                             </div>
                         </div>
@@ -321,10 +392,10 @@
 
                     <div class="btn-group">
                         <button class="btn btn-secondary" id="btn-export">
-                            📤 Export Data
+                             Export Data
                         </button>
                         <button class="btn btn-danger" id="btn-clear">
-                            🗑️ Clear All Data
+                             Clear All Data
                         </button>
                     </div>
                 </div>
@@ -334,7 +405,7 @@
             <div class="tab-content" id="advanced">
                 <div class="card">
                     <h3 class="card-title">
-                        <span class="icon">🔧</span> Developer Options
+                        <span class="icon"></span> Developer Options
                     </h3>
 
                     <div class="setting-row">
@@ -384,7 +455,7 @@
 
                 <div class="card">
                     <h3 class="card-title">
-                        <span class="icon">📋</span> Activity Log
+                        <span class="icon"></span> Activity Log
                     </h3>
 
                     <div class="log-viewer" id="log-viewer">
@@ -399,17 +470,17 @@
 
                     <div class="btn-group">
                         <button class="btn btn-secondary" id="btn-copy-logs">
-                            📋 Copy Logs
+                             Copy Logs
                         </button>
                         <button class="btn btn-secondary" id="btn-clear-logs">
-                            🗑️ Clear Logs
+                             Clear Logs
                         </button>
                     </div>
                 </div>
 
                 <div class="card">
                     <h3 class="card-title">
-                        <span class="icon">🔄</span> Reset
+                        <span class="icon"></span> Reset
                     </h3>
 
                     <p style="color: var(--text-secondary); margin-bottom: 16px">
@@ -418,7 +489,7 @@
                     </p>
 
                     <button class="btn btn-danger" id="btn-reset">
-                        🔄 Reset All Settings
+                         Reset All Settings
                     </button>
                 </div>
             </div>
@@ -429,12 +500,14 @@
                     Cancel
                 </button>
                 <button class="btn btn-primary" id="btn-save">
-                    💾 Save All Settings
+                     Save All Settings
                 </button>
             </div>
         </div>
 
+        <script src="free-providers.js"></script>
         <script src="options/01_tabs_settings.js"></script>
         <script src="options/02_actions_boot.js"></script>
+        <script src="options/03_llm_router.js"></script>
     </body>
 </html>

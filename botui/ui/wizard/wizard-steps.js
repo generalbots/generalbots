@@ -272,6 +272,14 @@
         '<div class="summary-row"><span>' + esc(t("finish.connected")) + "</span><span>" + esc(connected.length ? connected.join(", ") : t("finish.none")) + "</span></div>" +
         '<div class="summary-row"><span>' + esc(t("finish.not-connected")) + "</span><span>" + esc(notConnected.length ? notConnected.join(", ") : t("finish.none")) + "</span></div>" +
         '<div class="summary-row"><span>' + esc(t("finish.crash")) + "</span><span>" + esc(t("finish.off")) + "</span></div>" +
+        (ctx && ctx.desktop_registration
+          ? '<div class="summary-row"><span>' + esc(t("finish.desktop-group")) + "</span><span data-desktop-registration-row=\"group\">" +
+              esc((ctx.desktop_registration.group_name || t("finish.desktop-group-default")) + " — " + (ctx.desktop_registration.group_path || "")) + "</span></div>" +
+            '<div class="summary-row"><span>' + esc(t("finish.desktop-shortcut")) + "</span><span data-desktop-registration-row=\"shortcut\">" +
+              esc(ctx.desktop_registration.desktop_shortcut || t("finish.none")) + "</span></div>" +
+            '<div class="summary-row"><span>' + esc(t("finish.desktop-status")) + "</span><span data-desktop-registration-row=\"status\">" +
+              esc(ctx.desktop_registration.registered ? t("finish.desktop-registered") : (ctx.desktop_registration.manual_step || t("finish.desktop-pending"))) + "</span></div>"
+          : "") +
       "</div>" +
       renderMediaCard(ctx) +
       '<p class="note wz-mt-16">' + esc(t("finish.change-later")) + "</p>" +

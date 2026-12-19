@@ -10,6 +10,7 @@
   }
   function sheetIdFor(ctx) {
     if (ctx && ctx.sheetId) return ctx.sheetId;
+    if (ctx && typeof ctx.id === "string" && Array.isArray(ctx.worksheets)) return ctx.id;
     var inst = ctxOf(ctx);
     if (inst) {
       if (inst.loadedSheet && inst.loadedSheet.id) return inst.loadedSheet.id;

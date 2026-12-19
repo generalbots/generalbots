@@ -6,12 +6,12 @@
 <link rel="stylesheet" href="/suite/vibe/vibe-dialogs.css?v=3" />
 <link rel="stylesheet" href="/suite/vibe/vibe-stage-panel.css?v=1" />
 <link rel="stylesheet" href="/suite/vibe/vibe-dialogs-git.css?v=1" />
-<link rel="stylesheet" href="/suite/vibe/vibe-run.css?v=10" />
-<link rel="stylesheet" href="/suite/vibe/vibe-run-review.css?v=1" />
-<link rel="stylesheet" href="/suite/vibe/vibe-windows.css?v=8" />
+<link rel="stylesheet" href="/suite/vibe/vibe-run.css?v=11" />
+<link rel="stylesheet" href="/suite/vibe/vibe-run-review.css?v=2" />
+<link rel="stylesheet" href="/suite/vibe/vibe-windows.css?v=9" />
 <link rel="stylesheet" href="/suite/vibe/vibe-canvas-views.css?v=2" />
 <link rel="stylesheet" href="/suite/css/components/09_diagram_outline.css" />
-<link rel="stylesheet" href="/suite/vibe/vibe-shell/90_shell.css?v=21" />
+<link rel="stylesheet" href="/suite/vibe/vibe-shell/90_shell.css?v=22" />
 
 <div class="vibe-container gb-app" id="vibeWindow" data-gb-app="vibe">
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="vibe-loading">Loading Vibe…</span></div>
@@ -28,7 +28,7 @@
 <div id="vibeRunDockHost"></div>
 
 <!-- #1190 animated execution overlay: shown while a run is executing. -->
-<div id="vibeExecOverlay" class="vibe-exec-overlay hidden" style="display:none">
+<div id="vibeExecOverlay" class="vibe-exec-overlay hidden" style="display:none" role="status" aria-live="polite" aria-hidden="true">
 <div class="vibe-exec-ring"></div>
 <span class="vibe-exec-label" data-i18n="vibe-agent-executing">AGENT EXECUTING…</span>
 </div>
@@ -116,8 +116,29 @@
   <div id="vibeMetricsBody" style="flex: 1; min-height: 0; overflow-y: auto; padding: 12px 14px; font-size: 12px; color: var(--text, var(--id-gray-100));"></div>
 </div>
 
+<!-- Vibe MCP Servers panel (#4338/#4339): one instance mounted by the shell palette. -->
+<link rel="stylesheet" href="/suite/vibe/mcp-panel.css?v=3" />
+<div class="mcp-panel" id="vibeMcpPanel">
+  <div class="mcp-panel-header">
+    <h3><span data-icon="terminal" aria-hidden="true"></span> <span data-i18n="vibe-mcp-servers">MCP Servers</span></h3>
+    <div class="mcp-panel-actions">
+      <button type="button" class="mcp-btn" onclick="vibeMcp.checkAll()" data-i18n="vibe-mcp-check-all">Check all</button>
+      <button type="button" class="mcp-btn-icon" onclick="vibeMcp.refreshServers()" title="Refresh List" data-i18n-title="action-refresh" aria-label="Refresh" data-i18n-aria-label="action-refresh">
+        <span data-icon="refresh" aria-hidden="true"></span>
+      </button>
+    </div>
+  </div>
+  <div id="vibeMcpBot" class="mcp-panel-bot" role="status" aria-live="polite" aria-atomic="true"></div>
+  <div id="mcpPanelStatus" class="mcp-panel-status" role="status" aria-live="polite" aria-atomic="true"></div>
+  <div class="mcp-list-container">
+    <div id="mcpServerList" class="mcp-server-list">
+      <div class="mcp-loading" data-i18n="vibe-loading-servers">Loading servers...</div>
+    </div>
+  </div>
+</div>
+
 <script src="/suite/vibe/vibe-state.js?v=5"></script>
-<script src="/suite/vibe/vibe-windows.js?v=26"></script>
+<script src="/suite/vibe/vibe-windows.js?v=27"></script>
 <script src="/suite/vibe/vibe-broadcast.js?v=1"></script>
 <!-- #3627: the vibe chat renders marked output, so the shared allowlist
      sanitizer must be present before vibe-helpers uses it. -->
@@ -130,9 +151,9 @@
 <script src="/suite/vibe/canvas/05_chat_llm.js?v=11"></script>
 <script src="/suite/vibe/vibe-canvas-views.js?v=2"></script>
 <script src="/suite/vibe/agents/01_api_helpers.js?v=22"></script>
-<script src="/suite/vibe/agents/02_projects.js?v=21"></script>
+<script src="/suite/vibe/agents/02_projects.js?v=22"></script>
 <script src="/suite/vibe/agents/03_project_info.js?v=21"></script>
-<script src="/suite/vibe/agents/04_project_delete.js?v=21"></script>
+<script src="/suite/vibe/agents/04_project_delete.js?v=22"></script>
 <script src="/suite/vibe/vibe-websocket.js?v=12"></script>
 <script src="/suite/vibe/vibe-autotask.js"></script>
 <script src="/suite/vibe/graph/01_graph_state.js?v=36"></script>
@@ -142,15 +163,15 @@
 <script src="/suite/js/diagram-outline.js?v=1"></script>
 <script src="/suite/vibe/graph/05_graph_outline.js?v=1"></script>
 <script src="/suite/vibe/vibe-metrics.js?v=3"></script>
-<script src="/suite/vibe/run/01_state.js?v=29"></script>
-<script src="/suite/vibe/run/02_render.js?v=28"></script>
-<script src="/suite/vibe/run/03_polling.js?v=28"></script>
-<script src="/suite/vibe/run/04_transport.js?v=29"></script>
-<script src="/suite/vibe/run/05_sessions.js?v=28"></script>
-<script src="/suite/vibe/run/06_wire.js?v=28"></script>
+<script src="/suite/vibe/run/01_state.js?v=33"></script>
+<script src="/suite/vibe/run/02_render.js?v=30"></script>
+<script src="/suite/vibe/run/03_polling.js?v=31"></script>
+<script src="/suite/vibe/run/04_transport.js?v=32"></script>
+<script src="/suite/vibe/run/05_sessions.js?v=31"></script>
+<script src="/suite/vibe/run/06_wire.js?v=31"></script>
 <script src="/suite/vibe/vibe-init.js?v=7"></script>
 <script src="/suite/vibe/vibe-deeplink.js?v=2"></script>
-<script src="/suite/vibe/vibe-new-project.js?v=12"></script>
+<script src="/suite/vibe/vibe-new-project.js?v=13"></script>
 <script src="/suite/vibe/vibe-members.js?v=5"></script>
 <script src="/suite/vibe/vibe-dialogs.js?v=4"></script>
 <script src="/suite/vibe/dialog-db/01_context.js?v=9"></script>
@@ -160,9 +181,9 @@
 <script src="/suite/vibe/dialog-db/05_grid.js?v=9"></script>
 <script src="/suite/vibe/dialog-db/99_register.js?v=9"></script>
 <script src="/suite/vibe/dialog-git/01_state_ui.js?v=3"></script>
-<script src="/suite/vibe/dialog-git/02_tree.js?v=3"></script>
+<script src="/suite/vibe/dialog-git/02_tree.js?v=4"></script>
 <script src="/suite/vibe/dialog-git/03_commit.js?v=3"></script>
-<script src="/suite/vibe/dialog-git/04_data.js?v=3"></script>
+<script src="/suite/vibe/dialog-git/04_data.js?v=4"></script>
 <script src="/suite/vibe/dialog-git/99_register.js?v=3"></script>
 <script src="/suite/vibe/vibe-dialog-terminal.js?v=7"></script>
 <script src="/suite/vibe/vibe-dialog-browser.js?v=5"></script>
@@ -171,20 +192,22 @@
 <script src="/suite/vibe/dialog-deploy/03_actions.js?v=47"></script>
 <script src="/suite/vibe/dialog-deploy/04_completion.js?v=47"></script>
 <script src="/suite/vibe/dialog-deploy/99_register.js?v=47"></script>
+<script src="/suite/js/vibe-mcp.js?v=3"></script>
 <script src="/suite/vibe/vibe-shell/00_shell_state.js?v=3"></script>
-<script src="/suite/vibe/vibe-shell/toolbar/01_shared.js?v=44"></script>
-<script src="/suite/vibe/vibe-shell/toolbar/02_chat_info.js?v=44"></script>
-<script src="/suite/vibe/vibe-shell/toolbar/03_controls.js?v=44"></script>
-<script src="/suite/vibe/vibe-shell/toolbar/04_status.js?v=45"></script>
-<script src="/suite/vibe/vibe-shell/toolbar/05_build.js?v=45"></script>
+<script src="/suite/vibe/vibe-shell/toolbar/01_shared.js?v=47"></script>
+<script src="/suite/vibe/vibe-shell/toolbar/02_chat_info.js?v=48"></script>
+<script src="/suite/vibe/vibe-shell/toolbar/03_controls.js?v=45"></script>
+<script src="/suite/vibe/vibe-shell/toolbar/03_dev_vm.js?v=1"></script>
+<script src="/suite/vibe/vibe-shell/toolbar/04_status.js?v=48"></script>
+<script src="/suite/vibe/vibe-shell/toolbar/05_build.js?v=48"></script>
 <script src="/suite/vibe/vibe-shell/20_palettes.js?v=3"></script>
 <script src="/suite/vibe/vibe-shell/30_canvas_flow.js?v=2"></script>
 <script src="/suite/vibe/vibe-shell/99_shell_init.js?v=4"></script>
 <script src="/suite/js/entity-chat.js?v=1"></script>
 <!-- #3472 — run context, split review, deploy confirmation and inline
      recovery. Loads after the shell so it can observe the live toolbar. -->
-<script src="/suite/vibe/vibe-run-context.js?v=1"></script>
-<script src="/suite/vibe/vibe-run-review.js?v=2"></script>
+<script src="/suite/vibe/vibe-run-context.js?v=2"></script>
+<script src="/suite/vibe/vibe-run-review.js?v=3"></script>
 <script src="/suite/js/vendor/xterm/xterm.js"></script>
 <script src="/suite/js/vendor/xterm/addon-fit.js"></script>
 
@@ -315,7 +338,7 @@
     }
     source.forEach(function (original) {
       var text = label(original);
-      if (!text) return;
+      if (!text || original.hidden) return;
       var item = document.createElement("button");
       item.type = "button";
       item.setAttribute("role", "menuitem");

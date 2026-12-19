@@ -10,9 +10,12 @@
 //! inserted before the invoice, so two concurrent approvals cannot both create
 //! one — the loser finds the winner's invoice and reuses it.
 
+use bigdecimal::BigDecimal;
+use botbilling::invoice_money::recalculate_invoice_totals;
 use chrono::{Duration, Utc};
 use diesel::{OptionalExtension, RunQueryDsl};
 use rust_decimal::Decimal;
+use std::str::FromStr;
 use uuid::Uuid;
 
 use crate::links::{claim_key, find_link};
@@ -233,15 +236,63 @@ fn billing_scope(
     }
 }
 
+/// Exact document amounts from the one Billing calculation shared with the
+/// invoice create/edit paths (#4383).
+pub(crate) struct DocumentTotals {
+    pub(crate) subtotal: Decimal,
+    pub(crate) tax_rate: Decimal,
+    pub(crate) tax_amount: Decimal,
+    pub(crate) total: Decimal,
+}
+
+fn document_currency(document: &Document) -> &str {
+    let trimmed = document.currency.trim();
+    if trimmed.is_empty() {
+        "USD"
+    } else {
+        trimmed
+    }
+}
+
+fn decimal_to_big(value: Decimal) -> Result<BigDecimal, diesel::result::Error> {
+    BigDecimal::from_str(&value.to_string()).map_err(|_| diesel::result::Error::RollbackTransaction)
+}
+
+fn big_to_decimal(value: &BigDecimal) -> Result<Decimal, diesel::result::Error> {
+    Decimal::from_str(&value.to_string()).map_err(|_| diesel::result::Error::RollbackTransaction)
+}
+
+pub(crate) fn document_totals(document: &Document) -> Result<DocumentTotals, diesel::result::Error> {
+    let subtotal = decimal_to_big(document.amount)?;
+    let tax_rate = decimal_to_big(document.tax_rate)?;
+    let zero = BigDecimal::from(0);
+    let totals = recalculate_invoice_totals(
+        document_currency(document),
+        &subtotal,
+        &zero,
+        &tax_rate,
+        &zero,
+    )
+    .map_err(|_| diesel::result::Error::RollbackTransaction)?;
+    Ok(DocumentTotals {
+        subtotal: big_to_decimal(&totals.subtotal)?,
+        tax_rate: big_to_decimal(&totals.tax_rate)?,
+        tax_amount: big_to_decimal(&totals.tax_amount)?,
+        total: big_to_decimal(&totals.total)?,
+    })
+}
+
 /// Ensures exactly one invoice exists for the document's reconciliation key.
 pub(crate) fn ensure_invoice(
     conn: &mut diesel::PgConnection,
     branch_id: Uuid,
     document: &Document,
 ) -> Result<InvoiceOutcome, ReconcileError> {
-    let subtotal = document.amount;
-    let tax_amount = (subtotal * document.tax_rate / Decimal::new(100, 0)).round_dp(2);
-    let total = subtotal + tax_amount;
+    let amounts = document_totals(document)?;
+    let subtotal = amounts.subtotal;
+    let tax_rate = amounts.tax_rate;
+    let tax_amount = amounts.tax_amount;
+    let total = amounts.total;
     let deal_key = document.deal_id.unwrap_or(document.id);
 
     if let Some(existing) = find_link(conn, branch_id, deal_key)? {
@@ -308,10 +359,10 @@ pub(crate) fn ensure_invoice(
     .bind::<diesel::sql_types::Date, _>(issue_date)
     .bind::<diesel::sql_types::Date, _>(due_date)
     .bind::<diesel::sql_types::Numeric, _>(subtotal)
-    .bind::<diesel::sql_types::Numeric, _>(document.tax_rate)
+    .bind::<diesel::sql_types::Numeric, _>(tax_rate)
     .bind::<diesel::sql_types::Numeric, _>(tax_amount)
     .bind::<diesel::sql_types::Numeric, _>(total)
-    .bind::<diesel::sql_types::Text, _>(&document.currency)
+    .bind::<diesel::sql_types::Text, _>(document_currency(document))
     .bind::<diesel::sql_types::Text, _>(&notes)
     .bind::<diesel::sql_types::Timestamptz, _>(now)
     .bind::<diesel::sql_types::Uuid, _>(invoice_branch)
@@ -333,7 +384,7 @@ pub(crate) fn ensure_invoice(
     .bind::<diesel::sql_types::Nullable<diesel::sql_types::Uuid>, _>(document.product_id)
     .bind::<diesel::sql_types::Text, _>(&description)
     .bind::<diesel::sql_types::Numeric, _>(subtotal)
-    .bind::<diesel::sql_types::Numeric, _>(document.tax_rate)
+    .bind::<diesel::sql_types::Numeric, _>(tax_rate)
     .bind::<diesel::sql_types::Numeric, _>(subtotal)
     .execute(conn)?;
 

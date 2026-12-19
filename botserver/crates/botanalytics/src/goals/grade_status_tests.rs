@@ -254,3 +254,48 @@ fn the_source_says_whether_a_human_decided() {
         (ObjectiveStatus::AtRisk, StatusSource::Manual)
     );
 }
+
+
+#[test]
+fn key_result_status_uses_unrounded_attainment() {
+    let nearly_done = KeyResultScoreInput::new(ScoringType::Linear, 0.0, 100.0, 99.999, 1.0);
+    assert_eq!(key_result_status_for_input(&nearly_done), KRStatus::InProgress);
+    let done = KeyResultScoreInput::new(ScoringType::Linear, 0.0, 100.0, 100.0, 1.0);
+    assert_eq!(key_result_status_for_input(&done), KRStatus::Completed);
+    let reduction = KeyResultScoreInput::new(ScoringType::Inverse, 60.0, 30.0, 45.0, 1.0);
+    assert_eq!(key_result_status_for_input(&reduction), KRStatus::InProgress);
+    let reduction_done = KeyResultScoreInput::new(ScoringType::Inverse, 60.0, 30.0, 30.0, 1.0);
+    assert_eq!(key_result_status_for_input(&reduction_done), KRStatus::Completed);
+}
+
+#[test]
+fn effective_status_filters_match_legacy_and_manual_labels() {
+    assert!(status_filter_matches(ObjectiveStatus::AtRisk, "at_risk"));
+    assert!(!status_filter_matches(ObjectiveStatus::AtRisk, "on_track"));
+    assert!(status_filter_matches(ObjectiveStatus::OffTrack, "behind"));
+    assert!(status_filter_matches(ObjectiveStatus::Behind, "off_track"));
+    assert!(status_filter_matches(ObjectiveStatus::Completed, "completed"));
+    assert!(status_filter_matches(ObjectiveStatus::OnTrack, "all"));
+    assert!(!status_filter_matches(ObjectiveStatus::Draft, "not-a-status"));
+}
+
+#[test]
+fn reduction_key_result_status_uses_unrounded_attainment() {
+    let nearly_there = KeyResultScoreInput::new(ScoringType::Inverse, 60.0, 30.0, 30.001, 1.0);
+    assert_eq!(
+        key_result_status_for_input(&nearly_there),
+        KRStatus::InProgress
+    );
+    let done = KeyResultScoreInput::new(ScoringType::Inverse, 60.0, 30.0, 30.0, 1.0);
+    assert_eq!(key_result_status_for_input(&done), KRStatus::Completed);
+    let missing = KeyResultScoreInput::new(ScoringType::Inverse, 60.0, 30.0, f64::NAN, 1.0);
+    assert_eq!(key_result_status_for_input(&missing), KRStatus::NotStarted);
+}
+
+#[test]
+fn status_filter_is_case_insensitive_and_trims_known_labels() {
+    assert!(status_filter_matches(ObjectiveStatus::Behind, " OFF_TRACK "));
+    assert!(status_filter_matches(ObjectiveStatus::Cancelled, "Cancelled"));
+    assert!(!status_filter_matches(ObjectiveStatus::Behind, "completed"));
+    assert!(status_filter_matches(ObjectiveStatus::AtRisk, ""));
+}

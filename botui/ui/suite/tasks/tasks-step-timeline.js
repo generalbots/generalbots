@@ -158,6 +158,9 @@
     if (window.GBTasksDependencies && typeof window.GBTasksDependencies.render === "function") {
       window.GBTasksDependencies.render(task);
     }
+    if (window.GBTasksReminders && typeof window.GBTasksReminders.render === "function") {
+      window.GBTasksReminders.render(task);
+    }
   }
 
   function cssEscape(value) {

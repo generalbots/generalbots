@@ -84,22 +84,60 @@ function gbSheetConsumePendingCell() {
 }
 function newSheet(arg) {
     var ctx = _sheetCtx(arg);
-    if (ctx.inst) ctx.inst.loadedSheet = null;
-    fetch('/api/sheet/new').then(function(r){ return r.json(); }).then(function(s){
-        if (ctx.inst) {
-            if (window.SheetDefaults && window.SheetDefaults.bindSheet) window.SheetDefaults.bindSheet(ctx.inst, s.id, s);
-            else { ctx.inst.loadedSheet = s; ctx.inst.sheetId = s.id; }
-            if (window.SheetDefaults) window.SheetDefaults.setActiveSheetInstance(ctx.inst);
-        }
-        var titleField = _q(ctx, '#sheetName') || document.getElementById('sheetName');
-        if (titleField) titleField.value = (s && s.name) || _t('sheet-untitled', 'Untitled Spreadsheet');
-        window.__LOADED_SHEET = s;
-        window.__SHEET_INITIAL_ID = s.id;
-        if (window.__gbSheetInitCollab) window.__gbSheetInitCollab(ctx.inst);
-        var host = _q(ctx, '#sheet-content') || document.getElementById('sheet-content');
+    var D = window.SheetDefaults || {};
+    if (!ctx.inst || !ctx.body || ctx.foreign) return Promise.resolve(false);
+    // A New request is scoped to its window. A later click supersedes an
+    // earlier request, while a failed request leaves that window untouched.
+    var inst = ctx.inst;
+    var body = ctx.body;
+    var requestSeq = inst.newSheetRequestSeq = (inst.newSheetRequestSeq || 0) + 1;
+    function isCurrent() {
+        return inst.newSheetRequestSeq === requestSeq && inst.body === body &&
+            body.isConnected !== false &&
+            (!D.getSheetInstance || D.getSheetInstance(ctx.winId || inst.windowId) === inst);
+    }
+    fetch('/api/sheet/new').then(function(r){
+        return r.json().then(function(s) {
+            if (!r.ok) throw new Error((s && s.error) || ('HTTP ' + r.status));
+            if (!s || typeof s !== 'object' || Array.isArray(s) ||
+                    typeof s.id !== 'string' || !s.id.trim() ||
+                    s.id === 'current' || s.id === 'loading' ||
+                    typeof s.name !== 'string' || !Array.isArray(s.worksheets) ||
+                    !s.worksheets.length || s.worksheets.some(function (ws) {
+                        return !ws || typeof ws !== 'object' || Array.isArray(ws) ||
+                            typeof ws.name !== 'string' || !ws.name.trim() ||
+                            !ws.data || typeof ws.data !== 'object' || Array.isArray(ws.data);
+                    })) {
+                throw new Error('The response did not contain a valid workbook');
+            }
+            return s;
+        });
+    }).then(function(s){
+        if (!isCurrent()) return;
+        var host = _q(ctx, '#sheet-content');
         if (!host) return;
+        if (typeof D.bindSheet === 'function') {
+            if (D.bindSheet(inst, s.id, s) === false) return;
+        } else { inst.loadedSheet = s; inst.sheetId = s.id; }
+        inst.loadError = null;
+        inst.openState = 'loaded';
+        inst.lastLoadedSheet = s;
+        var map = window.__SHEET_DATA_MAP || {};
+        var entry = map[ctx.winId || inst.windowId];
+        if (entry) { entry.loadError = null; entry.state = 'loaded'; entry.loadedSheet = s; }
+        var titleField = _q(ctx, '#sheetName');
+        if (titleField) titleField.value = s.name;
+        var recoveringBoot = body.dataset && body.dataset.__sheetBootFailed === '1';
+        if (recoveringBoot) delete body.dataset.__sheetBootFailed;
+        host.dataset.sheetId = s.id;
         host.innerHTML = '';
-        var VG = (ctx.inst && ctx.inst.grid) || window.SheetVirtualGrid;
+        var VG = inst.grid;
+        if (!VG && D.createVirtualGrid) {
+            VG = D.createVirtualGrid();
+            inst.grid = VG;
+            VG.instance = inst;
+        }
+        var active = !D.getActiveSheetInstance || D.getActiveSheetInstance() === inst;
         if (VG) {
             VG.cells = new Map();
             VG.pool = [];
@@ -112,12 +150,45 @@ function newSheet(arg) {
             VG.selectionOverlay = null;
             VG.headerColPool = [];
             VG.init(host);
-            if (window.SheetAdvanced && window.SheetAdvanced.sync) window.SheetAdvanced.sync();
-            if (window.SheetCore && window.SheetCore.refreshWidths) window.SheetCore.refreshWidths();
-            if (window.SheetNotes && window.SheetNotes.wire) window.SheetNotes.wire();
+            if (active) {
+                window.SheetVirtualGrid = VG;
+                window.SheetAPI = D.SheetAPI || window.SheetAPI;
+                if (window.SheetUndo && typeof window.SheetUndo.bindDocument === 'function') {
+                    window.SheetUndo.bindDocument();
+                    if (window.SheetUndo.updateButtons) window.SheetUndo.updateButtons();
+                }
+            }
+            if (window.SheetOpenPipeline && window.SheetOpenPipeline.prime) {
+                window.SheetOpenPipeline.prime(s, VG, { worksheetIndex: 0, reset: true });
+            } else {
+                var worksheet = s.worksheets[0];
+                Object.keys(worksheet.data).forEach(function (key) { VG.cells.set(key, worksheet.data[key]); });
+            }
+            VG.requestSeq = (VG.requestSeq || 0) + 1;
+            VG.totalRows = Math.max(VG.totalRows || 0, 50);
+            VG.render();
+            if (active && D.setActiveSheetInstance) D.setActiveSheetInstance(inst);
+            if (active) {
+                if (window.SheetAdvanced && window.SheetAdvanced.sync) window.SheetAdvanced.sync();
+                if (window.SheetCore && window.SheetCore.refreshWidths) window.SheetCore.refreshWidths();
+                if (window.SheetNotes && window.SheetNotes.wire) window.SheetNotes.wire();
+            }
+        }
+        if (active) {
+            window.__LOADED_SHEET = s;
+            window.__SHEET_INITIAL_ID = s.id;
+            window.__SHEET_LOAD_ERROR = null;
+            window.__SHEET_OPEN_STATE__ = 'loaded';
+        }
+        if (recoveringBoot) {
+            if (window.__gbSheetInitCollab) window.__gbSheetInitCollab(inst);
+            if (window.SheetAdvanced && window.SheetAdvanced.init) {
+                inst.advanced = window.SheetAdvanced.init(host, { sheetId: s.id });
+            }
         }
     })
       .catch(function (fetchError) {
+        if (!isCurrent()) return;
         window.gbLogError ? gbLogError(fetchError, "newSheet")
                             : console.error("newSheet", fetchError);
       });
@@ -353,19 +424,28 @@ function gbSheetRenderWorkbook(ctx, host, sheet, cell) {
     VG.editingCell = null;
     VG.selectionOverlay = null;
     VG.headerColPool = [];
+    var loaded = sheet || (ctx.inst && ctx.inst.loadedSheet) || window.__LOADED_SHEET;
+    var wsIndex = (ctx.inst && typeof ctx.inst.worksheetIndex === "number") ? ctx.inst.worksheetIndex : 0;
+    // #4180 — the supplied bounded first tile is already in `loaded`; skip the
+    // duplicate first-window/range request while the full model renders.
+    if (loaded && window.SheetOpenPipeline &&
+        typeof window.SheetOpenPipeline.coversFirstViewport === "function") {
+      if (window.SheetOpenPipeline.coversFirstViewport(loaded, VG, { worksheetIndex: wsIndex })) {
+        VG.skipFirstRange = true;
+      }
+    }
     VG.init(host);
     if (window.SheetAdvanced && window.SheetAdvanced.sync) window.SheetAdvanced.sync();
     if (window.SheetCore && window.SheetCore.refreshWidths) window.SheetCore.refreshWidths();
-    var loaded = sheet || (ctx.inst && ctx.inst.loadedSheet) || window.__LOADED_SHEET;
     if (loaded && loaded.worksheets && loaded.worksheets.length > 0) {
         // #3701 — do not walk every populated cell before the first paint.
         // The open pipeline reads only the visible rectangle out of the model
         // and marks those cells clean, so scrolling fetches bounded ranges.
         if (window.SheetOpenPipeline && typeof window.SheetOpenPipeline.prime === "function") {
-            window.SheetOpenPipeline.prime(loaded, VG, { worksheetIndex: 0, reset: true });
+            window.SheetOpenPipeline.prime(loaded, VG, { worksheetIndex: wsIndex, reset: true });
         } else {
-            var ws = loaded.worksheets[0];
-            if (ws.data) {
+            var ws = loaded.worksheets[wsIndex] || loaded.worksheets[0];
+            if (ws && ws.data) {
                 for (var cellRef in ws.data) { VG.cells.set(cellRef, ws.data[cellRef]); }
             }
         }
@@ -500,8 +580,13 @@ function getLiveSheetId(arg) {
     return (window.__LOADED_SHEET && window.__LOADED_SHEET.id) || window.__SHEET_INITIAL_ID || null;
 }
 document.addEventListener("htmx:configRequest", function (event) {
-    var parameters = (event.detail && event.detail.parameters) || {};
-    var ctx = _sheetCtx(event.detail && event.detail.elt);
+    var detail = event.detail || {};
+    var parameters = detail.parameters || {};
+    if (detail.headers && !detail.headers["X-CSRF-Token"]) {
+        var match = String(document.cookie || "").match(/(?:^|;\s*)csrf_token=([^;]+)/);
+        if (match) detail.headers["X-CSRF-Token"] = decodeURIComponent(match[1]);
+    }
+    var ctx = _sheetCtx(detail.elt);
     // #4133 — do not stamp sheet ids/worksheet indexes on another app's request.
     if (ctx.foreign) return;
     var live = getLiveSheetId(ctx);

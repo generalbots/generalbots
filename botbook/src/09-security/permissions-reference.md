@@ -786,7 +786,7 @@ group reaches members of its children (`utils.rs:6-31`).
 ```bash
 cargo test -p botsecurity-auth              # route table and wildcard matching
 cargo test -p bottest --features integration tenant_isolation
-python3 scripts/prod_readiness.py           # security-auth / security-mfa / security-webhooks rows
+cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin ops-tools -- prod_readiness --only security-auth --only security-mfa --only security-webhooks
 ```
 
 ## See also

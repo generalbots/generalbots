@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 use uuid::Uuid;
 
 use super::routes::authz::{verify_session_access, SessionAccessDenied, SessionScope};
-use super::TerminalSession;
+use super::{TerminalExit, TerminalSession};
 use crate::security::auth_api::types::AuthenticatedUser;
 
 pub struct TerminalManager {
@@ -148,9 +148,11 @@ impl TerminalManager {
                 }
             }
         }
-        if let Ok(mut exit) = session.exit_code.lock() {
-            *exit = Some(137);
-        }
+        session.record_exit(TerminalExit {
+            code: 137,
+            ok: false,
+            reason: Some("terminated".to_string()),
+        });
         self.sessions
             .lock()
             .map_err(|_| "sessions lock poisoned".to_string())?

@@ -9,9 +9,10 @@
         "invoice", "product", "price_list", "source", "metric", "list", "template"]);
     const excluded = new Set(["chat", "vault", "login", "auth", "terminal", "browser"]);
     const t = (key, fallback, params) => {
-        const text = window.gbT?.(key, fallback, params) || fallback;
-        return Object.keys(params || {}).reduce(
-            (out, name) => out.split("{" + name + "}").join(String(params[name])), text);
+        let text = window.gbT?.(key, fallback, params);
+        if (text == null) text = fallback == null ? key : fallback;
+        return String(text).replace(/\{\s*\$?\s*([^{}]+?)\s*\}/g, (token, name) =>
+            params && Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : token);
     };
     let pending;
     let handoffSequence = 0;
@@ -80,10 +81,15 @@
         const context = contextLine(record.context);
         if (context) prompt += (prompt ? "\n" : "") + t("entity-chat-context", "Context: {context}", { context });
         const anchorId = String(record.docsImproveAnchor || "");
-        return {
+        const reference = {
             kind: type, id, name: label, marker, prompt, noMention: record.noMention === true,
             docsImproveAnchor: /^docs-improve-\d+$/.test(anchorId) ? anchorId : ""
         };
+        ["projectId", "projectName", "branch", "file"].forEach((key) => {
+            const value = record[key] == null ? "" : String(record[key]).trim();
+            if (value) reference[key] = value.slice(0, 120);
+        });
+        return reference;
     }
 
     // A scoped draft belongs to one selected record, not to the Chat window.
@@ -168,6 +174,10 @@
             type: opts.entity.type,
             id: opts.entity.id,
             name: opts.entity.name,
+            projectId: opts.entity.projectId,
+            projectName: opts.entity.projectName,
+            branch: opts.entity.branch,
+            file: opts.entity.file,
             question: payload.question,
             context: payload.context,
             noMention: opts.noMention,
@@ -275,12 +285,30 @@
        existing draft and nothing is sent until the person presses Send. */
     function handoff(source, context, question, options) {
         const opts = options || {};
-        const payload = {
+        const entity = opts.entity || {};
+        const meta = {};
+        ["projectId", "projectName", "branch", "file"].forEach((key) => {
+            const value = contextLine(entity[key]);
+            if (value) meta[key] = value;
+        });
+        const payload = Object.assign({
             source: contextLine(source).slice(0, 120),
             context: contextLine(context),
             question: questionLine(question),
             createdAt: Date.now()
-        };
+        }, meta);
+        if (meta.projectId || meta.branch || meta.file) {
+            payload.entity = {
+                type: String(entity.type || "app"),
+                id: String(entity.id || ""),
+                name: contextLine(entity.name) || "",
+                projectId: meta.projectId || "",
+                projectName: meta.projectName || "",
+                branch: meta.branch || "",
+                file: meta.file || ""
+            };
+        }
+        if (typeof opts.recheck === "function") payload.recheck = opts.recheck;
         const notes = notesLine(opts.notes);
         if (notes.text) {
             payload.notes = notes.text;
@@ -651,6 +679,13 @@
             "Find the missing meeting details",
             "Suggest a safe next step"
         ],
+        goals: [
+            t("entity-chat-goals-breakdown", "Break down this goal into projects and tasks"),
+            t("entity-chat-goals-initiatives", "Create initiatives for this goal"),
+            t("entity-chat-goals-assign", "Assign the work for this goal"),
+            t("entity-chat-goals-objective", "Create a simple objective"),
+            t("entity-chat-goals-revenue", "How much did we bill?")
+        ],
         meet: [
             "Summarize this selected excerpt",
             "List the decisions with timestamps",
@@ -668,12 +703,12 @@
             "Summarize the selected task"
         ],
         project: [
-            "Explain the impact of this delay",
-            "List dependencies for this task",
-            "Summarize the selected milestone",
-            "Draft a status update",
-            "Suggest a test for this change",
-            "Show what is still unknown"
+            t("project-intake-suggest-schedule", "Build a schedule with AI"),
+            t("project-intake-suggest-allocate", "Allocate a team"),
+            t("project-intake-suggest-delay", "Explain a delay"),
+            t("project-intake-suggest-deadline", "Compare a revised deadline"),
+            t("project-intake-suggest-overloaded", "Who is overloaded?"),
+            t("project-intake-suggest-missing", "Show what is missing before publishing")
         ],
         analytics: [
             "Explain this selected variation",

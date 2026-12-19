@@ -184,11 +184,14 @@ pub async fn list_events(
         return Err(IntegrationError::NotFound);
     }
     let events = repo::list_events(&mut conn, &scope, connection_uuid)?;
-    let items = events
+    let mut items = events
         .into_iter()
         .map(serde_json::to_value)
         .collect::<Result<Vec<Value>, _>>()
         .map_err(|error| IntegrationError::Storage(format!("event encode failed: {error}")))?;
+    // #4390 — include sanitized receipt-trace events linked to this consented
+    // connection so the existing connection history also explains receipts.
+    crate::receipt_history::append_receipt_trace_events(&mut conn, &scope, connection_uuid, &mut items);
     Ok(Json(serde_json::json!({ "items": items })))
 }
 

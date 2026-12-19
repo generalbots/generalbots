@@ -13,7 +13,9 @@ var MEM_STATE_DEFAULTS = {
     loadingMoreVersion: 0,
     loadFailed: false, selectedId: null, pendingSelection: "",
     draft: "", forgetOpen: false, saving: false, forgetting: false, pinning: false,
-    lastFocus: null, assistContext: ""
+    lastFocus: null, assistContext: "",
+    saveRequests: {}, forgetRequests: {}, pinRequests: {},
+    draftRevision: 0, appliedDraftRevision: 0, selectionRevision: 0
 };
 var MemState = window.GBMemory && window.GBMemory.state;
 if (!MemState) MemState = {};
@@ -32,7 +34,9 @@ async function memApi(endpoint, options = {}) {
     const response = await request;
     if (!response.ok) {
         const body = await response.json().catch(() => ({}));
-        throw new Error(body.error || "Request failed (" + response.status + ")");
+        const error = new Error(body.error || "Request failed (" + response.status + ")");
+        error.status = response.status;
+        throw error;
     }
     return response.json();
 }
@@ -45,6 +49,13 @@ function memEsc(value) {
 
 function memT(key, fallback, params) {
     return window.gbT ? window.gbT(key, fallback, params) : fallback;
+}
+
+function memContextKey() {
+    const session = window.__GB_SESSION__ || window.GBSession && window.GBSession.getUser && window.GBSession.getUser() || {};
+    const workspace = session.workspace_id || session.workspace || session.organization_id || session.org_id || "";
+    const branch = session.branch_id || "";
+    return String(workspace) + "|" + String(branch);
 }
 
 function memSetState(message, isError) {
@@ -231,6 +242,9 @@ async function loadItems(reset) {
     const query = MemState.query;
     const kind = MemState.kindFilter;
     const offset = replace ? 0 : MemState.offset;
+    const previousSelection = MemState.selectedId;
+    const previousDraft = MemState.draft;
+    const previousRevision = MemState.draftRevision;
     const isCurrentRequest = function () {
         return requestVersion === MemState.requestVersion && filterVersion === MemState.filterVersion;
     };
@@ -253,7 +267,13 @@ async function loadItems(reset) {
         MemState.pendingSelection = MemState.selectedId === preferred ? "" : MemState.pendingSelection;
         memStoreSelection(MemState.selectedId);
         const selected = MemState.items.find(i => i.id === MemState.selectedId);
-        MemState.draft = selected ? String(selected.content || "") : "";
+        const keepDirtyDraft = selected && selected.id === previousSelection &&
+            MemState.draftRevision === previousRevision &&
+            String(previousDraft || "") !== String(selected.content || "");
+        if (!keepDirtyDraft) {
+            MemState.draft = selected ? String(selected.content || "") : "";
+            MemState.appliedDraftRevision = MemState.draftRevision;
+        }
         if (selected && window.GBMemoryReview) window.GBMemoryReview.rememberReturn(selected);
         MemState.loadFailed = false;
         if (replace) MemState.loading = false;
@@ -423,6 +443,7 @@ window.GBMemory = {
     api: memApi,
     esc: memEsc,
     t: memT,
+    contextKey: memContextKey,
     setState: memSetState,
     render: renderAll,
     renderList: renderList,

@@ -132,3 +132,8 @@ slides-om-size-apply = スライド サイズを適用
 slides-om-size-warn-title = スライドを再スケールしますか？
 slides-om-size-warn = スライド サイズを {from} から {to} に変更すると、すべてのオブジェクトが比例して再スケールされます。続けますか？
 slides-om-status-size-changed = スライド サイズを {size} に変更しました
+
+# Missing user-facing strings added for UI coverage
+slides-om-local-object-name = {type} {n}
+slides-om-local-more = 他 {n} 件
+slides-om-local-only-objects = ローカルのみ — サーバーに保存されていません: {objects}

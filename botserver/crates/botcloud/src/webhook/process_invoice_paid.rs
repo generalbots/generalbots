@@ -1,223 +1,327 @@
 use super::*;
+use super::invoice_repository::{
+    find_invoice_by_external_id, insert_provider_payment, insert_renewal_invoice,
+    resolve_recurring_for_event, update_recurring_after_invoice,
+};
+use super::processor_mapping::current_processor_identity;
+use botbilling::api_models::{bd, bd_to_f64};
+use botbilling::schema::{billing_invoices, billing_recurring};
+use diesel::Connection;
 
-/// Processes `invoice.paid` — recurring charge paid successfully.
-///
-/// 1. Generates new invoice for next period
-/// 2. Updates billing_recurring
-/// 3. Creates general ledger entry in GL
+/// Processes `invoice.paid` — recurring charge paid successfully. The
+/// subscription is resolved only through the verified customer mapping and
+/// external subscription marker, never through a shared buyer email.
 pub(super) async fn process_invoice_paid(
     service: &SaasService,
     stripe_invoice: &botbilling::stripe_integration::StripeInvoice,
 ) -> Result<(), String> {
     let now = chrono::Utc::now();
-    let customer_email = stripe_invoice
-        .customer_email
-        .as_deref()
-        .ok_or_else(|| "invoice has no customer_email".to_string())?;
-
+    let identity = current_processor_identity();
     let mut conn = service
         .pool()
         .get()
         .map_err(|e| format!("DB pool: {e}"))?;
 
-    // Find subscription by customer email (unique per email in single-tenant model)
-    let recurring = botbilling::schema::billing_recurring::table
-        .filter(botbilling::schema::billing_recurring::customer_email.eq(Some(customer_email.to_string())))
-        .filter(botbilling::schema::billing_recurring::status.eq("active"))
-        .first::<botbilling::api_models::BillingRecurring>(&mut conn)
-        .map_err(|_| format!("billing_recurring not found for email {customer_email}"))?;
-
-    let total = botbilling::api_models::bd_to_f64(&recurring.amount);
-
-    // Generate new invoice for the period
-    let new_invoice_id = Uuid::new_v4();
-    let invoice_number =
-        botbilling::api_models::generate_invoice_number(&mut conn, recurring.branch_id);
-
-    let (invoice_org_id, invoice_bot_id) = botbilling::scope_for_branch(&mut conn, recurring.branch_id);
-
-    let new_invoice = botbilling::api_models::BillingInvoice {
-        id: new_invoice_id,
-        branch_id: recurring.branch_id,
-        invoice_number,
-        customer_id: None,
-        customer_name: recurring.customer_name.clone(),
-        customer_email: recurring.customer_email.clone(),
-        customer_address: None,
-        status: "paid".to_string(),
-        issue_date: now.date_naive(),
-        due_date: (now + chrono::Duration::days(30)).date_naive(),
-        subtotal: recurring.amount.clone(),
-        tax_rate: botbilling::api_models::bd(0.0),
-        tax_amount: botbilling::api_models::bd(0.0),
-        discount_percent: botbilling::api_models::bd(0.0),
-        discount_amount: botbilling::api_models::bd(0.0),
-        total: recurring.amount.clone(),
-        amount_paid: recurring.amount.clone(),
-        amount_due: botbilling::api_models::bd(0.0),
-        currency: recurring.currency.clone(),
-        notes: Some(format!("Recurring charge - {}", recurring.description.as_deref().unwrap_or("subscription"))),
-        terms: None,
-        footer: None,
-        paid_at: Some(now),
-        sent_at: None,
-        voided_at: None,
-        created_at: now,
-        updated_at: now,
-    org_id: invoice_org_id, bot_id: invoice_bot_id,
+    let recurring = match resolve_recurring_for_event(
+        &mut conn,
+        &identity,
+        &stripe_invoice.customer,
+        stripe_invoice.subscription.as_deref(),
+    )? {
+        Some(recurring) => recurring,
+        None => {
+            tracing::warn!(
+                "invoice.paid {} has no verified subscription mapping (needs review)",
+                stripe_invoice.id
+            );
+            return Ok(());
+        }
     };
 
-    diesel::insert_into(botbilling::schema::billing_invoices::table)
-        .values(&new_invoice)
-        .execute(&mut conn)
-        .map_err(|e| format!("insert invoice: {e}"))?;
+    let outcome = conn
+        .build_transaction()
+        .read_write()
+        .run::<_, diesel::result::Error, _>(|tx| {
+            let existing = find_invoice_by_external_id(
+                tx,
+                &identity,
+                recurring.branch_id,
+                &stripe_invoice.id,
+            )?;
+            if let Some(existing_invoice) = existing.as_ref() {
+                if !recurring.org_id.is_nil() && !existing_invoice.org_id.is_nil() {
+                    if let Some(reason) =
+                        crate::api::checkout_binding::invoice_subscription_scope_failure(
+                            existing_invoice.org_id,
+                            existing_invoice.branch_id,
+                            recurring.org_id,
+                            recurring.branch_id,
+                        )
+                    {
+                        tracing::warn!(
+                            "invoice.paid scope mismatch for {}: {reason}",
+                            stripe_invoice.id
+                        );
+                        return Ok((existing_invoice.clone(), false));
+                    }
+                }
+            }
+            let already_paid = existing
+                .as_ref()
+                .map(|invoice| invoice.status == "paid")
+                .unwrap_or(false);
 
-    let line_item = botbilling::api_models::BillingInvoiceItem {
-        id: Uuid::new_v4(),
-        invoice_id: new_invoice_id,
-        product_id: None,
-        description: recurring.description.clone().unwrap_or_else(|| "Subscription".to_string()),
-        quantity: botbilling::api_models::bd(1.0),
-        unit_price: recurring.amount.clone(),
-        discount_percent: botbilling::api_models::bd(0.0),
-        tax_rate: botbilling::api_models::bd(0.0),
-        amount: recurring.amount.clone(),
-        sort_order: 0,
-        created_at: now,
-    };
+            let invoice = match existing {
+                Some(mut invoice) => {
+                    if !already_paid {
+                        let amount_paid = invoice.total.clone();
+                        let transitioned = diesel::update(
+                            billing_invoices::table
+                                .filter(billing_invoices::id.eq(invoice.id))
+                                .filter(billing_invoices::branch_id.eq(recurring.branch_id))
+                                .filter(billing_invoices::status.ne("paid"))
+                                .filter(billing_invoices::status.ne("void"))
+                                .filter(billing_invoices::status.ne("refunded")),
+                        )
+                        .set((
+                            billing_invoices::status.eq("paid"),
+                            billing_invoices::amount_paid.eq(amount_paid.clone()),
+                            billing_invoices::amount_due.eq(bd(0.0)),
+                            billing_invoices::paid_at.eq(Some(now)),
+                            billing_invoices::updated_at.eq(now),
+                        ))
+                        .execute(tx)?;
+                        if transitioned == 0 {
+                            return Ok((invoice, false));
+                        }
+                        invoice.amount_paid = amount_paid;
+                        invoice.amount_due = bd(0.0);
+                        invoice.status = "paid".to_string();
+                        invoice.paid_at = Some(now);
+                        invoice.updated_at = now;
+                    }
+                    invoice
+                }
+                None => insert_renewal_invoice(
+                    tx,
+                    &identity,
+                    &recurring,
+                    &stripe_invoice.id,
+                    None,
+                    "paid",
+                    &recurring.amount,
+                    now,
+                )?,
+            };
 
-    diesel::insert_into(botbilling::schema::billing_invoice_items::table)
-        .values(&line_item)
-        .execute(&mut conn)
-        .map_err(|e| format!("insert invoice item: {e}"))?;
+            let payment_reference = stripe_invoice.id.clone();
+            let inserted_payment = insert_provider_payment(
+                tx,
+                &invoice,
+                &payment_reference,
+                &invoice.total,
+                "completed",
+                now,
+            )?;
+            let count_invoice = recurring.last_invoice_id != Some(invoice.id);
+            update_recurring_after_invoice(tx, &recurring, invoice.id, now, count_invoice)?;
+            Ok((invoice, inserted_payment || !already_paid))
+        })
+        .map_err(|e| format!("invoice.paid transaction {}: {e}", stripe_invoice.id))?;
 
-    // Update billing_recurring
-    let _next_date = if recurring.frequency == "yearly" {
-        now.date_naive() + chrono::Duration::days(365)
-    } else {
-        now.date_naive() + chrono::Duration::days(30)
-    };
-
-    diesel::update(
-        botbilling::schema::billing_recurring::table
-            .filter(botbilling::schema::billing_recurring::id.eq(recurring.id)),
-    )
-    .set((
-        botbilling::schema::billing_recurring::last_invoice_date.eq(Some(now.date_naive())),
-        botbilling::schema::billing_recurring::last_invoice_id.eq(Some(new_invoice_id)),
-        botbilling::schema::billing_recurring::next_invoice_date.eq(now.date_naive()),
-        botbilling::schema::billing_recurring::invoices_generated
-            .eq(recurring.invoices_generated + 1),
-        botbilling::schema::billing_recurring::updated_at.eq(now),
-    ))
-    .execute(&mut conn)
-    .map_err(|e| format!("update recurring: {e}"))?;
-
-    // GL
-    if let Err(e) = integration::create_gl_entry_for_invoice(
-        service.pool(),
-        new_invoice_id,
-        total,
-        &recurring.customer_name,
-    ) {
-        tracing::warn!("GL entry for recurring failed: {e}");
+    let (invoice, newly_applied) = outcome;
+    if !newly_applied {
+        tracing::info!(
+            "invoice.paid replay ignored: stripe={}, local_invoice={}",
+            stripe_invoice.id,
+            invoice.id
+        );
+        return Ok(());
     }
 
-    // --- Notification: recurring charge ---
-    let mut vars = notifier::EmailVars::new(
-        &recurring.customer_name,
-        recurring.customer_email.as_deref().unwrap_or(""),
-        &recurring.description.clone().unwrap_or_else(|| "subscription".to_string()),
+    let total = bd_to_f64(&invoice.total);
+    if let Err(e) = integration::create_gl_entry_for_invoice(
+        service.pool(),
+        invoice.id,
         total,
-        recurring.currency.as_str(),
+        &invoice.customer_name,
+    ) {
+        tracing::warn!("GL entry for renewal failed: {e}");
+    }
+
+    let mut vars = notifier::EmailVars::new(
+        &invoice.customer_name,
+        invoice.customer_email.as_deref().unwrap_or(""),
+        recurring
+            .description
+            .as_deref()
+            .unwrap_or("Standard subscription"),
+        total,
+        &invoice.currency,
     );
-    vars.invoice_id = new_invoice_id.to_string();
+    vars.invoice_id = invoice.id.to_string();
     notifier::notify_recurring_charge(&vars);
 
     tracing::info!(
-        "invoice.paid: stripe={}, new_invoice={}, amount={}",
+        "invoice.paid: stripe={}, local_invoice={}, subscription={}, amount={total}",
         stripe_invoice.id,
-        new_invoice_id,
-        total
+        invoice.id,
+        recurring.id
     );
-
     Ok(())
 }
-/// Processes `invoice.payment_failed`.
-///
-/// Marks the invoice as "overdue" and the subscription as "past_due".
+
+/// Processes `invoice.payment_failed`. Only the mapped subscription and its
+/// exact invoice become overdue/past due; a stale failure never regresses an
+/// invoice that is already settled or refunded.
 pub(super) async fn process_invoice_payment_failed(
     service: &SaasService,
     stripe_invoice: &botbilling::stripe_integration::StripeInvoice,
 ) -> Result<(), String> {
     let now = chrono::Utc::now();
-    let customer_email = stripe_invoice
-        .customer_email
-        .as_deref()
-        .ok_or_else(|| "invoice has no customer_email".to_string())?;
-
+    let identity = current_processor_identity();
     let mut conn = service
         .pool()
         .get()
         .map_err(|e| format!("DB pool: {e}"))?;
 
-    let recurring = botbilling::schema::billing_recurring::table
-        .filter(botbilling::schema::billing_recurring::customer_email.eq(Some(customer_email.to_string())))
-        .filter(botbilling::schema::billing_recurring::status.eq("active"))
-        .first::<botbilling::api_models::BillingRecurring>(&mut conn)
-        .map_err(|_| format!("billing_recurring not found for email {customer_email}"))?;
-
-    // Mark last invoice as overdue
-    if let Some(last_inv_id) = recurring.last_invoice_id {
-        if let Err(e) = diesel::update(
-            botbilling::schema::billing_invoices::table
-                .filter(botbilling::schema::billing_invoices::id.eq(last_inv_id)),
-        )
-        .set((
-            botbilling::schema::billing_invoices::status.eq("overdue"),
-            botbilling::schema::billing_invoices::updated_at.eq(now),
-        ))
-        .execute(&mut conn)
-        {
-            tracing::warn!("invoice.payment_failed: mark last invoice overdue failed: {e}");
+    let recurring = match resolve_recurring_for_event(
+        &mut conn,
+        &identity,
+        &stripe_invoice.customer,
+        stripe_invoice.subscription.as_deref(),
+    )? {
+        Some(recurring) => recurring,
+        None => {
+            tracing::warn!(
+                "invoice.payment_failed {} has no verified subscription mapping (needs review)",
+                stripe_invoice.id
+            );
+            return Ok(());
         }
-    }
+    };
 
-    // Mark subscription as past_due
-    if let Err(e) = diesel::update(
-        botbilling::schema::billing_recurring::table
-            .filter(botbilling::schema::billing_recurring::id.eq(recurring.id)),
-    )
-    .set((
-        botbilling::schema::billing_recurring::status.eq("past_due"),
-        botbilling::schema::billing_recurring::updated_at.eq(now),
-    ))
-    .execute(&mut conn)
-    {
-        tracing::warn!("invoice.payment_failed: mark subscription past_due failed: {e}");
-    }
+    let outcome = conn
+        .build_transaction()
+        .read_write()
+        .run::<_, diesel::result::Error, _>(|tx| {
+            let existing = find_invoice_by_external_id(
+                tx,
+                &identity,
+                recurring.branch_id,
+                &stripe_invoice.id,
+            )?;
+            let invoice = match existing {
+                Some(invoice) => invoice,
+                None => insert_renewal_invoice(
+                    tx,
+                    &identity,
+                    &recurring,
+                    &stripe_invoice.id,
+                    None,
+                    "overdue",
+                    &bd(0.0),
+                    now,
+                )?,
+            };
 
-    let amount_f64 = botbilling::api_models::bd_to_f64(&recurring.amount);
+            if matches!(
+                invoice.status.as_str(),
+                "paid" | "refunded" | "partially_refunded" | "void" | "voided"
+            ) {
+                return Ok(None);
+            }
+
+            let marked_overdue = diesel::update(
+                billing_invoices::table
+                    .filter(billing_invoices::id.eq(invoice.id))
+                    .filter(billing_invoices::branch_id.eq(recurring.branch_id))
+                    .filter(billing_invoices::status.ne("paid"))
+                    .filter(billing_invoices::status.ne("void"))
+                    .filter(billing_invoices::status.ne("refunded")),
+            )
+            .set((
+                billing_invoices::status.eq("overdue"),
+                billing_invoices::updated_at.eq(now),
+            ))
+            .execute(tx)?;
+            if marked_overdue == 0 {
+                return Ok(None);
+            }
+
+            let failed_reference = format!("failed:{}", stripe_invoice.id);
+            let inserted_attempt = insert_provider_payment(
+                tx,
+                &invoice,
+                &failed_reference,
+                &invoice.total,
+                "failed",
+                now,
+            )?;
+            if !inserted_attempt {
+                return Ok(None);
+            }
+
+            diesel::update(
+                billing_recurring::table
+                    .filter(billing_recurring::id.eq(recurring.id))
+                    .filter(billing_recurring::branch_id.eq(recurring.branch_id)),
+            )
+            .set((
+                billing_recurring::status.eq("past_due"),
+                billing_recurring::updated_at.eq(now),
+            ))
+            .execute(tx)?;
+
+            if recurring.last_invoice_id != Some(invoice.id) {
+                update_recurring_after_invoice(tx, &recurring, invoice.id, now, true)?;
+                diesel::update(
+                    billing_recurring::table
+                        .filter(billing_recurring::id.eq(recurring.id))
+                        .filter(billing_recurring::branch_id.eq(recurring.branch_id)),
+                )
+                .set(billing_recurring::status.eq("past_due"))
+                .execute(tx)?;
+            }
+            Ok(Some(invoice))
+        })
+        .map_err(|e| format!("invoice.payment_failed transaction {}: {e}", stripe_invoice.id))?;
+
+    let Some(invoice) = outcome else {
+        tracing::info!(
+            "invoice.payment_failed replay/stale ignored: stripe={}, subscription={}",
+            stripe_invoice.id,
+            recurring.id
+        );
+        return Ok(());
+    };
+
+    let amount = bd_to_f64(&invoice.total);
     let mut vars = notifier::EmailVars::new(
         &recurring.customer_name,
         recurring.customer_email.as_deref().unwrap_or(""),
-        &recurring.description.clone().unwrap_or_else(|| "subscription".to_string()),
-        amount_f64,
-        recurring.currency.as_str(),
+        recurring
+            .description
+            .as_deref()
+            .unwrap_or("Standard subscription"),
+        amount,
+        &invoice.currency,
     );
-    vars.invoice_id = recurring.last_invoice_id.unwrap_or(Uuid::nil()).to_string();
+    vars.invoice_id = invoice.id.to_string();
     notifier::notify_payment_failed(&vars);
 
     tracing::warn!(
-        "invoice.payment_failed: stripe={}, email={customer_email}",
+        "invoice.payment_failed: stripe={}, local_invoice={}, subscription={}",
         stripe_invoice.id,
+        invoice.id,
+        recurring.id
     );
-
     Ok(())
 }
-/// Processes subscription lifecycle events.
-///
-/// Creates or updates `billing_recurring` with Stripe subscription data.
+
+/// Processes subscription lifecycle events. Updates exactly the mapped
+/// subscription row, including reactivation, and never all rows for a branch
+/// or every row sharing an email.
 pub(super) async fn process_subscription_lifecycle(
     service: &SaasService,
     stripe_subscription_id: &str,
@@ -226,43 +330,66 @@ pub(super) async fn process_subscription_lifecycle(
     status: &str,
 ) -> Result<(), String> {
     let now = chrono::Utc::now();
+    let metadata_keys = metadata.len();
+    let identity = current_processor_identity();
     let mut conn = service
         .pool()
         .get()
         .map_err(|e| format!("DB pool: {e}"))?;
 
-    // Try to find billing_recurring by stored stripe_subscription_id
-    // Since we don't have a column for this, use customer email from metadata
-    let account_email = metadata
-        .get("account_email")
-        .cloned()
-        .unwrap_or_else(String::new);
-
-    if status == "cancelled" || status == "past_due" || status == "paused" {
-        if let Err(e) = diesel::update(
-            botbilling::schema::billing_recurring::table
-                .filter(botbilling::schema::billing_recurring::customer_email.eq(Some(account_email.clone()))),
-        )
-        .set((
-            botbilling::schema::billing_recurring::status.eq(status),
-            botbilling::schema::billing_recurring::updated_at.eq(now),
-        ))
-        .execute(&mut conn)
-        {
-            tracing::warn!("subscription lifecycle: status update failed: {e}");
-        }
-
-        if status == "cancelled" && !account_email.is_empty() {
-            let vars = notifier::EmailVars::new(
-                &account_email, &account_email, "unknown", 0.0, "USD",
+    let recurring = match resolve_recurring_for_event(
+        &mut conn,
+        &identity,
+        stripe_customer_id,
+        Some(stripe_subscription_id),
+    )? {
+        Some(recurring) => recurring,
+        None => {
+            tracing::warn!(
+                "subscription lifecycle {stripe_subscription_id} has no verified mapping (needs review)"
             );
-            notifier::notify_subscription_cancelled(&vars);
+            return Ok(());
         }
+    };
+
+    let mapped_status = match status {
+        "active" | "trialing" => "active",
+        "past_due" => "past_due",
+        "paused" => "paused",
+        "cancelled" | "canceled" => "cancelled",
+        "incomplete" => "incomplete",
+        _ => status,
+    };
+
+    diesel::update(
+        billing_recurring::table
+            .filter(billing_recurring::id.eq(recurring.id))
+            .filter(billing_recurring::branch_id.eq(recurring.branch_id)),
+    )
+    .set((
+        billing_recurring::status.eq(mapped_status),
+        billing_recurring::updated_at.eq(now),
+    ))
+    .execute(&mut conn)
+    .map_err(|e| format!("subscription lifecycle update: {e}"))?;
+
+    if mapped_status == "cancelled" {
+        let vars = notifier::EmailVars::new(
+            &recurring.customer_name,
+            recurring.customer_email.as_deref().unwrap_or(""),
+            recurring
+                .description
+                .as_deref()
+                .unwrap_or("Standard subscription"),
+            0.0,
+            &recurring.currency,
+        );
+        notifier::notify_subscription_cancelled(&vars);
     }
 
     tracing::info!(
-        "subscription.lifecycle: stripe_sub={stripe_subscription_id}, customer={stripe_customer_id}, status={status}"
+        "subscription.lifecycle: stripe_sub={stripe_subscription_id}, customer={stripe_customer_id}, local_sub={}, status={mapped_status}, metadata_keys={metadata_keys}",
+        recurring.id
     );
-
     Ok(())
 }

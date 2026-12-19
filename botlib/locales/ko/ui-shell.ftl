@@ -432,3 +432,6 @@ palette-draft-keep = 계속 작성
 palette-draft-insert = 커서 위치에 삽입
 palette-draft-replace = 초안 바꾸기
 palette-draft-stale = 채팅 초안이 변경되어 프롬프트가 삽입되지 않았습니다.
+
+window-menu = 창 메뉴
+window-restore = 복원

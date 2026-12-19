@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="/suite/tasks/tasks-scoped-detail-layout.css?v=1" />
 <link rel="stylesheet" href="/suite/tasks/tasks-panes-contract.css?v=1" />
 <link rel="stylesheet" href="/suite/tasks/tasks-step-timeline.css?v=1" /><link rel="stylesheet" href="/suite/tasks/tasks-dependencies.css?v=1" />
+<link rel="stylesheet" href="/suite/tasks/tasks-deadline-response.css?v=1" />
 <link rel="stylesheet" href="/suite/tasks/tasks-assignees-capacity.css?v=1" />
 <link rel="stylesheet" href="/suite/css/entity-chat.css?v=1" />
 <link rel="stylesheet" href="/suite/css/gb-panes.css?v=2" />
@@ -44,11 +45,15 @@
 <script src="/suite/goals/modules/10_goal_picker_model.js?v=1"></script>
 <script src="/suite/goals/modules/11_goal_picker_dom.js?v=1"></script>
 <script src="/suite/goals/modules/12_goal_picker_surfaces.js?v=1"></script>
-<script src="/suite/tasks/tasks-scoped-decisions.js?v=1"></script><script src="/suite/tasks/tasks-edit-save.js?v=1"></script>
+<script src="/suite/tasks/tasks-deadline.js?v=1"></script><script src="/suite/tasks/tasks-deadline-response.js?v=1"></script><script src="/suite/tasks/tasks-reminders.js?v=1"></script><script src="/suite/tasks/tasks-scoped-decisions.js?v=2"></script><script src="/suite/tasks/tasks-edit-save.js?v=3"></script>
 <script src="/suite/tasks/tasks-scoped-actions.js?v=1"></script>
-<script src="/suite/tasks/tasks-scoped-filters.js?v=6"></script>
+<script src="/suite/tasks/tasks-filter-state.js?v=1"></script>
+<script src="/suite/tasks/tasks-scoped-splitter.js?v=1"></script>
+<script src="/suite/tasks/tasks-scoped-filters.js?v=7"></script>
 <script src="/suite/tasks/tasks-assignees-capacity.js?v=1"></script><script src="/suite/tasks/tasks-assignees-capacity-view.js?v=1"></script>
-<script src="/suite/tasks/tasks-assignees.js?v=1"></script><script src="/suite/tasks/tasks-recurrence-boot.js?v=1"></script>
+<script src="/suite/tasks/tasks-assignees.js?v=2"></script><script src="/suite/tasks/tasks-recurrence-boot.js?v=2"></script>
+<script src="/suite/tasks/tasks-redistribution-data.js?v=1"></script>
+<script src="/suite/tasks/tasks-redistribution.js?v=2"></script>
 <script src="/suite/tasks/tasks-pending-fill.js?v=1"></script>
 <script src="/suite/tasks/tasks-autotask-api.js?v=1"></script>
 <div class="gb-app tasks-app" data-gb-app="tasks">
@@ -104,10 +109,22 @@
 </button>
 <!-- #3211 — Tasks had no create affordance at all; a task could only be born
      from a chat intent. This opens the title + person picker modal. -->
-<button class="filter-pill tasks-new-task" type="button" id="tasks-new-task-btn" onclick="openTaskCreate()" >
+<button class="filter-pill" type="button" id="tasks-new-task-btn" onclick="openTaskCreate()" >
 <span class="pill-icon" data-icon="plus" aria-hidden="true"></span>
 <span class="pill-label" data-i18n="tasks-new-task">New task</span>
 </button>
+<button class="filter-pill" type="button" id="tasks-redistribute-btn" onclick="openTaskRedistribution()" >
+<span class="pill-icon" data-icon="refresh" aria-hidden="true"></span>
+<span class="pill-label" data-i18n="tasks-redistribute-action">Redistribute</span>
+</button>
+<div class="task-filter-controls">
+<label for="task-filter-owner" data-i18n="tasks-assignee">Assignee</label>
+<select id="task-filter-owner"><option value="" data-i18n="tasks-filter-any">Anyone</option><option value="me" data-i18n="tasks-assigned-to-me">Assigned to me</option></select>
+<label for="task-filter-priority" data-i18n="label-priority">Priority</label>
+<select id="task-filter-priority"><option value="" data-i18n="tasks-filter-any">Anyone</option><option value="low" data-i18n="tasks-priority-low">Low Priority</option><option value="medium" data-i18n="tasks-priority-medium">Medium Priority</option><option value="high" data-i18n="tasks-priority-high">High Priority</option><option value="urgent" data-i18n="tasks-priority-urgent">Urgent</option></select>
+<label for="task-filter-stage" data-i18n="tasks-filter-stage">Stage</label>
+<select id="task-filter-stage"><option value="" data-i18n="tasks-filter-any">Anyone</option><option value="plan" data-i18n="tasks-stage-plan">Plan</option><option value="build" data-i18n="tasks-stage-build">Build</option><option value="review" data-i18n="tasks-stage-review">Review</option><option value="deploy" data-i18n="tasks-stage-deploy">Deploy</option><option value="monitor" data-i18n="tasks-stage-monitor">Monitor</option></select>
+</div>
 <div class="time-saved-badge">
 <span class="time-label" data-i18n="tasks-time-saved" >Active Time Saved:</span >
 <span class="time-value" id="time-saved-value" aria-live="polite" aria-atomic="true">-</span>
@@ -227,6 +244,41 @@ and monitors work across all apps.
 <div class="status-text" id="monitor-last-value" role="status" aria-live="polite"></div>
 </div>
 </div>
+</div>
+<!-- #4304 — deadline follow-up: original commitment, replies, blockers,
+     revised ETA review and escalation exceptions. Kept outside the swapped
+     detail fragment so a late HTMX response cannot drop the reply controls. -->
+<div class="detail-section-box" id="task-deadline-section" style="display: none" role="region" aria-labelledby="task-deadline-heading">
+<div class="section-label" id="task-deadline-heading" data-i18n="tasks-deadline-response-title">Deadline follow-up</div>
+<div id="task-deadline-summary" role="status" aria-live="polite"></div>
+<div class="task-deadline-actions" id="task-deadline-actions" role="group" aria-labelledby="task-deadline-heading">
+<button type="button" class="btn-secondary" data-gb-deadline-action="acknowledge" data-i18n="tasks-deadline-action-acknowledge">Acknowledge</button>
+<button type="button" class="btn-secondary" data-gb-deadline-action="eta" data-i18n="tasks-deadline-action-eta">Give ETA</button>
+<button type="button" class="btn-secondary" data-gb-deadline-action="blocker" data-i18n="tasks-deadline-action-blocker">Report blocker</button>
+<button type="button" class="btn-secondary" data-gb-deadline-action="request_help" data-i18n="tasks-deadline-action-help">Request help</button>
+<button type="button" class="btn-secondary" data-gb-deadline-action="complete" data-i18n="tasks-deadline-action-complete">Mark done</button>
+</div>
+<form id="task-deadline-form" class="task-deadline-form" style="display:none">
+<input type="hidden" id="task-deadline-kind" />
+<div class="form-group" id="task-deadline-eta-group" style="display:none">
+<label for="task-deadline-eta" data-i18n="tasks-deadline-eta-label">Proposed ETA</label>
+<input id="task-deadline-eta" type="datetime-local" />
+</div>
+<div class="form-group" id="task-deadline-blocker-group" style="display:none">
+<label for="task-deadline-blocker" data-i18n="tasks-deadline-blocker-label">Blocking task</label>
+<select id="task-deadline-blocker"><option value="" data-i18n="tasks-deadline-blocker-unselected">Not a dependency blocker</option></select>
+</div>
+<div class="form-group">
+<label for="task-deadline-message" data-i18n="tasks-deadline-message-label">Message (optional)</label>
+<textarea id="task-deadline-message" rows="2"></textarea>
+</div>
+<div class="task-deadline-form-actions">
+<button type="button" class="btn-secondary" id="task-deadline-cancel" data-i18n="tasks-deadline-cancel">Cancel</button>
+<button type="submit" class="btn-primary" id="task-deadline-submit" data-i18n="tasks-deadline-submit">Send response</button>
+</div>
+</form>
+<div id="task-deadline-error" class="status-text task-capacity-error" role="status" aria-live="polite"></div>
+<div id="task-deadline-history" role="status" aria-live="polite"></div>
 </div>
 </aside>
 </main>
@@ -410,7 +462,71 @@ Confirm Decision
 <button class="btn-secondary" onclick="closeTaskEditor()" data-i18n="action-cancel">
 Cancel
 </button>
-<button class="btn-primary" onclick="saveTaskEdit()" data-i18n="action-save">Save</button>
+<button class="btn-primary" id="task-edit-save-btn" onclick="saveTaskEdit()" data-i18n="action-save">Save</button>
+</div>
+</div>
+</div>
+<!-- Redistribution Modal (#4311) -->
+<div class="modal" id="task-redistribute-modal" style="display:none">
+<div class="modal-backdrop" onclick="closeTaskRedistribution()"></div>
+<div class="modal-content">
+<div class="modal-header">
+<h3 data-i18n="tasks-redistribute-title">Redistribute overdue work</h3>
+<button class="btn-close" onclick="closeTaskRedistribution()" data-i18n-aria-label="action-close" aria-label="Close">×</button>
+</div>
+<div class="modal-div">
+<div class="form-group">
+<label for="task-redistribute-mode" data-i18n="tasks-redistribute-mode">Handoff mode</label>
+<select id="task-redistribute-mode">
+<option value="propose" data-i18n="tasks-redistribute-propose">Propose for approval</option>
+<option value="automatic" data-i18n="tasks-redistribute-automatic">Automatic handoff (delegated)</option>
+</select>
+</div>
+<label class="task-all-day-toggle"><input type="checkbox" id="task-redistribute-active" /> <span data-i18n="tasks-redistribute-active">Delegation active</span></label>
+<div class="form-group">
+<label for="task-redistribute-trigger" data-i18n="tasks-redistribute-trigger">Trigger</label>
+<select id="task-redistribute-trigger">
+<option value="overdue" data-i18n="tasks-redistribute-trigger-overdue">Overdue beyond grace</option>
+<option value="unanswered" data-i18n="tasks-redistribute-trigger-unanswered">Owner unanswered</option>
+</select>
+</div>
+<div class="form-group">
+<label for="task-redistribute-grace" data-i18n="tasks-redistribute-grace">Grace period (business days)</label>
+<input id="task-redistribute-grace" type="number" min="0" max="30" value="1" />
+</div>
+<div class="form-group">
+<label for="task-redistribute-skills" data-i18n="tasks-redistribute-skills">Required skills</label>
+<input id="task-redistribute-skills" type="text" data-i18n-placeholder="tasks-redistribute-skills-placeholder" placeholder="comma-separated" />
+</div>
+<div class="form-group">
+<label for="task-redistribute-teams" data-i18n="tasks-redistribute-teams">Permitted teams</label>
+<select id="task-redistribute-teams" multiple></select>
+</div>
+<div class="form-group">
+<label for="task-redistribute-projects" data-i18n="tasks-redistribute-projects">Permitted projects</label>
+<select id="task-redistribute-projects" multiple></select>
+</div>
+<div class="form-group">
+<label for="task-redistribute-pool" data-i18n="tasks-redistribute-pool">Backup pool</label>
+<select id="task-redistribute-pool" multiple></select>
+</div>
+<div class="form-group">
+<label for="task-redistribute-max-moves" data-i18n="tasks-redistribute-max-moves">Maximum moves</label>
+<input id="task-redistribute-max-moves" type="number" min="1" max="10" value="1" />
+</div>
+<div class="form-group">
+<label for="task-redistribute-cooldown" data-i18n="tasks-redistribute-cooldown">Cooldown (days)</label>
+<input id="task-redistribute-cooldown" type="number" min="0" max="90" value="7" />
+</div>
+<div id="task-redistribute-status" class="status-text" role="status" aria-live="polite"></div>
+<div id="task-redistribute-preview" class="task-capacity-panel" role="status" aria-live="polite"></div>
+</div>
+<div class="modal-footer">
+<button type="button" class="btn-secondary" onclick="rejectTaskRedistribution()" data-i18n="tasks-redistribute-reject">Reject</button>
+<button type="button" class="btn-secondary" onclick="deferTaskRedistribution()" data-i18n="tasks-redistribute-defer">Defer</button>
+<button type="button" class="btn-secondary" onclick="closeTaskRedistribution()" data-i18n="tasks-redistribute-close">Close</button>
+<button type="button" class="btn-secondary" id="task-redistribute-preview-btn" onclick="previewTaskRedistribution()" data-i18n="tasks-redistribute-preview">Preview</button>
+<button type="button" class="btn-primary" id="task-redistribute-accept-btn" onclick="acceptTaskRedistribution()" data-i18n="tasks-redistribute-accept">Move task</button>
 </div>
 </div>
 </div>
@@ -427,6 +543,12 @@ Cancel
 <div class="form-group">
 <label for="task-create-title" data-i18n="label-title">Title</label>
 <input id="task-create-title" name="title" type="text" required data-i18n-placeholder="tasks-new-task-title-placeholder" />
+</div>
+<div class="form-group">
+<label for="task-create-due" data-i18n="tasks-due-date">Due date</label>
+<input id="task-create-due" name="due_date" type="datetime-local" />
+<label class="task-all-day-toggle"><input type="checkbox" id="task-create-all-day" /> <span data-i18n="calendar-all-day">All day</span></label>
+<div class="status-text" id="task-create-due-hint" role="status" aria-live="polite"></div>
 </div>
 <div class="form-group">
 <label for="task-create-assignee" data-i18n="tasks-assignee">Assignee</label>

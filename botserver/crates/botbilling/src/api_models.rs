@@ -6,6 +6,7 @@ use diesel::prelude::*;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+use crate::invoice_money::DecimalInput;
 use crate::schema::{
     billing_invoice_items, billing_invoices, billing_payments, billing_quote_items,
     billing_quotes, billing_recurring, billing_tax_rates,
@@ -182,21 +183,22 @@ pub struct CreateInvoiceRequest {
     pub customer_id: Option<Uuid>,
     pub issue_date: Option<String>,
     pub due_date: Option<String>,
-    pub tax_rate: Option<f64>,
-    pub discount_percent: Option<f64>,
+    pub tax_rate: Option<DecimalInput>,
+    pub discount_percent: Option<DecimalInput>,
     pub currency: Option<String>,
     pub notes: Option<String>,
     pub terms: Option<String>,
     pub items: Option<Vec<InvoiceItemRequest>>,
+    pub operation_id: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
 pub struct InvoiceItemRequest {
     pub description: String,
-    pub quantity: f64,
-    pub unit_price: f64,
-    pub discount_percent: Option<f64>,
-    pub tax_rate: Option<f64>,
+    pub quantity: DecimalInput,
+    pub unit_price: DecimalInput,
+    pub discount_percent: Option<DecimalInput>,
+    pub tax_rate: Option<DecimalInput>,
     pub product_id: Option<Uuid>,
 }
 
@@ -206,8 +208,8 @@ pub struct UpdateInvoiceRequest {
     pub customer_email: Option<String>,
     pub customer_address: Option<String>,
     pub due_date: Option<String>,
-    pub tax_rate: Option<f64>,
-    pub discount_percent: Option<f64>,
+    pub tax_rate: Option<DecimalInput>,
+    pub discount_percent: Option<DecimalInput>,
     pub notes: Option<String>,
     pub terms: Option<String>,
 }
@@ -216,11 +218,40 @@ pub struct UpdateInvoiceRequest {
 pub struct RecordPaymentRequest {
     pub invoice_id: Option<Uuid>,
     pub amount: f64,
+    #[serde(default, alias = "method")]
     pub payment_method: Option<String>,
+    #[serde(
+        default,
+        alias = "reference",
+        alias = "source",
+        alias = "source_transaction_id",
+        alias = "source_reference"
+    )]
     pub payment_reference: Option<String>,
+    #[serde(default)]
     pub payer_name: Option<String>,
+    #[serde(default)]
     pub payer_email: Option<String>,
+    #[serde(default)]
     pub notes: Option<String>,
+    #[serde(default, alias = "idempotency_key", alias = "key")]
+    pub operation_key: Option<String>,
+    #[serde(default)]
+    pub currency: Option<String>,
+    #[serde(default, alias = "invoice_revision", alias = "expected_revision")]
+    pub expected_invoice_revision: Option<String>,
+    #[serde(default)]
+    pub reason: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ReversePaymentRequest {
+    #[serde(default, alias = "idempotency_key")]
+    pub operation_key: Option<String>,
+    #[serde(default)]
+    pub amount: Option<f64>,
+    #[serde(default)]
+    pub reason: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -231,8 +262,8 @@ pub struct CreateQuoteRequest {
     pub customer_id: Option<Uuid>,
     pub issue_date: Option<String>,
     pub valid_until: Option<String>,
-    pub tax_rate: Option<f64>,
-    pub discount_percent: Option<f64>,
+    pub tax_rate: Option<DecimalInput>,
+    pub discount_percent: Option<DecimalInput>,
     pub currency: Option<String>,
     pub notes: Option<String>,
     pub terms: Option<String>,

@@ -108,8 +108,8 @@ async function loadPublicTab() {
 }
 
 async function loadMyFilesTab() {
-    var path = buildPathMyFiles();
     if (!currentBucket) await discoverBuckets();
+    var path = buildPathMyFiles();
     if (path) {
         currentPath = path;
         currentScope = "bot";

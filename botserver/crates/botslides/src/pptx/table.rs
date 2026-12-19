@@ -5,7 +5,7 @@
 //! escaped, dimensions are bounded, and every indexed access is checked — the
 //! exporter runs on untrusted presentation JSON.
 
-use super::export::{emu, fill_xml, hex_color, xfrm_emu_xml, xml_escape};
+use super::export::{emu, fill_xml, hex_color, xfrm_emu_xml_with_rotation, xml_escape};
 use crate::types::SlideElement;
 
 const MAX_ROWS: usize = 50;
@@ -218,7 +218,13 @@ pub(super) fn table_shape_xml(element: &SlideElement, id: usize) -> String {
         .iter()
         .map(|width| format!("<a:gridCol w=\"{width}\"/>"))
         .collect::<String>();
-    let xfrm = xfrm_emu_xml(offset(element.x), offset(element.y), cx, cy);
+    let xfrm = xfrm_emu_xml_with_rotation(
+        offset(element.x),
+        offset(element.y),
+        cx,
+        cy,
+        element.rotation,
+    );
     format!(
         "<p:graphicFrame><p:nvGraphicFramePr>\
          <p:cNvPr id=\"{id}\" name=\"Table {id}\"/>\

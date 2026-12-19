@@ -1,0 +1,91 @@
+{
+  "schema": "https://generalbots.org/security/schema/dependency-audit-coverage-1.0.json",
+  "issue": 4164,
+  "status": "pass",
+  "reviewed_revision": "0ab7e8e9e0f1657e3f42f82ef148f78257259bfc",
+  "counts": {
+    "total_inputs": 32,
+    "reviewed_inputs": 30,
+    "fixture_only_inputs": 2,
+    "by_ecosystem": {
+      "cargo": 15,
+      "npm": 9,
+      "pip": 6
+    },
+    "by_purpose": {
+      "build": 8,
+      "optional": 2,
+      "runtime": 6,
+      "template": 5,
+      "test": 2,
+      "vendored": 7
+    },
+    "fixture_by_ecosystem": {
+      "npm": 2
+    },
+    "fixture_by_purpose": {
+      "template": 2
+    },
+    "missing_owner_decisions": 0
+  },
+  "missing_owner_decisions": [],
+  "workflows_checked": [
+    "github security",
+    "forgejo security",
+    "github advisory-draft",
+    "forgejo advisory-draft"
+  ],
+  "profiles": [
+    {
+      "id": "base",
+      "requirements": ["botmodels/requirements.txt"],
+      "optional": false,
+      "platforms": ["linux", "windows"]
+    },
+    {
+      "id": "barcode",
+      "requirements": ["botmodels/requirements-barcode.txt"],
+      "optional": true,
+      "platforms": ["linux", "windows"]
+    },
+    {
+      "id": "jupyter",
+      "requirements": ["botmodels/requirements-jupyter.txt"],
+      "optional": true,
+      "platforms": ["linux", "windows"]
+    }
+  ],
+  "dispositions": [
+    {
+      "path": "Cargo.toml",
+      "ecosystem": "cargo",
+      "purpose": "runtime",
+      "product": "platform",
+      "owner": "@rodrigorodriguez",
+      "fixture_only": false,
+      "audit_policy": ["cargo-deny", "osv-rust"],
+      "update_policy": "dependabot"
+    },
+    {
+      "path": "botmodels/requirements-jupyter.txt",
+      "ecosystem": "pip",
+      "purpose": "optional",
+      "product": "botmodels",
+      "owner": "@rodrigorodriguez",
+      "fixture_only": false,
+      "audit_policy": ["pip-audit"],
+      "update_policy": "dependabot"
+    },
+    {
+      "path": "bottemplates/bots/ai/customer-support-workflow.gbai/package.json",
+      "ecosystem": "npm",
+      "purpose": "template",
+      "product": "templates",
+      "owner": "@rodrigorodriguez",
+      "fixture_only": true,
+      "audit_policy": [],
+      "update_policy": "excluded"
+    }
+  ],
+  "problems": []
+}

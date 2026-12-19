@@ -9,8 +9,6 @@ document
             apiTimeout: parseInt(
                 document.getElementById("api-timeout").value,
             ),
-            whatsappNumber:
-                document.getElementById("whatsapp-number").value,
             grammarCorrection:
                 document.getElementById("grammar-correction")
                     .checked,
@@ -41,6 +39,19 @@ document
                 document.getElementById("show-panel").checked,
             shortcut: document.getElementById("shortcut").value,
         };
+
+        const llmEnabled = document.getElementById("llm-router-enabled");
+        if (llmEnabled) {
+            settings.llmRouterEnabled = llmEnabled.checked;
+        }
+        const llmServer = document.getElementById("llm-router-server-url");
+        if (llmServer) {
+            settings.llmRouterServerUrl = llmServer.value.trim();
+        }
+        const llmToken = document.getElementById("llm-router-token");
+        if (llmToken && llmToken.value.trim()) {
+            settings.authToken = llmToken.value.trim();
+        }
 
         chrome.storage.sync.set(settings, () => {
             showNotification("Settings saved successfully!");

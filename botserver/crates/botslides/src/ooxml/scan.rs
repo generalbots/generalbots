@@ -62,6 +62,10 @@ pub struct Shape {
     /// Run and paragraph formatting of the shape, with the byte ranges a
     /// formatting patch rewrites (#3268).
     pub format: ShapeFormat,
+    /// Authored rotation in degrees (`a:xfrm/@rot`), for change detection.
+    pub rotation: f64,
+    /// Nonvisual shape id (`p:cNvPr/@id`) when present (#4260).
+    pub id: Option<u32>,
 }
 
 /// Every paragraph of a slide (or of a shape fragment) in document order.
@@ -72,11 +76,29 @@ pub fn paragraphs(xml: &str) -> Vec<Paragraph> {
 /// Pictures (`p:pic`) of a slide: content the shape scan does not model, so a
 /// picture added by the editor makes the patch refuse instead of dropping it.
 pub fn count_pictures(xml: &str) -> usize {
+    if let Ok(document) = super::xml::Document::parse(xml) {
+        return document
+            .elements
+            .iter()
+            .filter(|element| {
+                super::xml::element_matches(element, "pic", super::xml::PRESENTATION_NS)
+            })
+            .count();
+    }
     block_ranges(xml, "<p:pic", "</p:pic>").len()
 }
 
 /// Chart references (`c:chart`) of a slide, counted the same way.
 pub fn count_charts(xml: &str) -> usize {
+    if let Ok(document) = super::xml::Document::parse(xml) {
+        return document
+            .elements
+            .iter()
+            .filter(|element| {
+                super::xml::element_matches(element, "chart", super::xml::CHART_NS)
+            })
+            .count();
+    }
     xml.matches("<c:chart ").count()
 }
 
@@ -127,9 +149,117 @@ pub fn scan_shapes(xml: &str) -> Vec<Shape> {
                 grouped: group_depth_before(xml, start) > 0,
                 placeholder: placeholder_type(block),
                 format: scan_format(xml, start, end),
+                rotation: shape_rotation(block),
+                id: shape_id(block),
             }
         })
         .collect()
+}
+
+fn shape_id(block: &str) -> Option<u32> {
+    super::xml::Document::parse(block)
+        .ok()
+        .and_then(|document| {
+            document
+                .elements
+                .iter()
+                .find(|element| element.local == "cNvPr")
+                .and_then(|element| super::xml::attr_unprefixed(element, "id"))
+                .and_then(|value| value.trim().parse::<u32>().ok())
+        })
+}
+
+fn shape_rotation(block: &str) -> f64 {
+    // A `p:sp` carries `a:xfrm`; a picture / table / chart graphic frame
+    // carries `p:xfrm` (or `a:xfrm` for the picture's own `p:spPr`).
+    let open = match (find_open(block, 0, "<a:xfrm"), find_open(block, 0, "<p:xfrm")) {
+        (Some(a), Some(p)) => Some(a.min(p)),
+        (Some(a), None) => Some(a),
+        (None, Some(p)) => Some(p),
+        (None, None) => None,
+    };
+    let Some(start) = open else {
+        return 0.0;
+    };
+    let Some(tag_end) = block[start..].find('>') else {
+        return 0.0;
+    };
+    attribute_text(&block[start..start + tag_end + 1], "rot")
+        .and_then(|value| value.trim().parse::<f64>().ok())
+        .filter(|value| value.is_finite())
+        .map(|value| value / 60_000.0)
+        .unwrap_or(0.0)
+}
+
+pub(super) fn xfrm_rotation(block: &str) -> f64 {
+    shape_rotation(block)
+}
+
+/// Authored rotation of every picture (`p:pic`) in a slide, in document order.
+pub fn scan_picture_rotations(xml: &str) -> Vec<f64> {
+    block_ranges(xml, "<p:pic", "</p:pic>")
+        .into_iter()
+        .map(|(start, end)| shape_rotation(&xml[start..end]))
+        .collect()
+}
+
+/// Authored rotation of every chart frame (`p:graphicFrame` with `c:chart`) in
+/// a slide, in document order.
+pub fn scan_chart_rotations(xml: &str) -> Vec<f64> {
+    block_ranges(xml, "<p:graphicFrame", "</p:graphicFrame>")
+        .into_iter()
+        .map(|(start, end)| &xml[start..end])
+        .filter(|block| block.contains("<c:chart"))
+        .map(shape_rotation)
+        .collect()
+}
+
+/// Authored frames of every picture (`p:pic`) in a slide, in document order.
+pub fn scan_picture_frames(xml: &str) -> Vec<crate::ooxml::GeometryPx> {
+    let mut frames = Vec::new();
+    for (start, end) in block_ranges(xml, "<p:pic", "</p:pic>") {
+        let block = &xml[start..end];
+        let Some(x) = picture_coord(block, "<a:off", "x") else {
+            continue;
+        };
+        let Some(y) = picture_coord(block, "<a:off", "y") else {
+            continue;
+        };
+        let Some(cx) = picture_coord(block, "<a:ext", "cx") else {
+            continue;
+        };
+        let Some(cy) = picture_coord(block, "<a:ext", "cy") else {
+            continue;
+        };
+        frames.push(crate::ooxml::GeometryPx {
+            x: x / crate::ooxml::EMU_PER_PX,
+            y: y / crate::ooxml::EMU_PER_PX,
+            width: extent_px(cx),
+            height: extent_px(cy),
+        });
+    }
+    frames
+}
+
+/// One `a:off`/`a:ext` coordinate of a picture, in raw EMU. Callers convert
+/// offsets to pixels and extents through `extent_px` once, never twice.
+fn picture_coord(block: &str, tag: &str, attr: &str) -> Option<f64> {
+    let start = find_open(block, 0, tag)?;
+    let tag_end = block[start..].find('>')?;
+    let value = attribute_text(&block[start..start + tag_end + 1], attr)?
+        .trim()
+        .parse::<f64>()
+        .ok()?;
+    Some(value)
+}
+
+fn extent_px(emu: f64) -> f64 {
+    let px = emu / crate::ooxml::EMU_PER_PX;
+    if px > 0.0 {
+        px
+    } else {
+        crate::ooxml::MIN_EXTENT_PX
+    }
 }
 
 /// The visible paragraph texts, trimmed, in document order. Empty paragraphs

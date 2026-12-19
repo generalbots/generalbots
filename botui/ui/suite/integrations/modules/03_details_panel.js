@@ -1,33 +1,44 @@
 "use strict";
 (function (namespace) {
     var helpers = namespace.detailsHelpers || {};
-    var isAwsProvider = helpers.isAwsProvider;
-    var collectGuidance = helpers.collectGuidance;
-    var renderFields = helpers.renderFields;
-    var renderProviderSourceSection = helpers.renderProviderSourceSection;
-    var renderGuidance = helpers.renderGuidance;
-    var renderSetupSteps = helpers.renderSetupSteps;
-    var renderActions = helpers.renderActions;
-    var renderConnectSection = helpers.renderConnectSection;
-    var providerMark = helpers.providerMark;
-    var authKindFor = helpers.authKindFor;
-    var collectFieldValues = helpers.collectFieldValues;
-    var validateConnectForm = helpers.validateConnectForm;
-    var requiredFieldLabel = helpers.requiredFieldLabel;
-    var clearFieldErrors = helpers.clearFieldErrors;
-    var clearFormInputs = helpers.clearFormInputs;
-    var connectErrorMessage = helpers.connectErrorMessage;
-    var canStoreCredentials = helpers.canStoreCredentials;
+    var isAwsProvider = helpers.isAwsProvider, collectGuidance = helpers.collectGuidance,
+        renderFields = helpers.renderFields, renderProviderSourceSection = helpers.renderProviderSourceSection,
+        renderGuidance = helpers.renderGuidance, renderSetupSteps = helpers.renderSetupSteps,
+        renderActions = helpers.renderActions, renderConnectSection = helpers.renderConnectSection,
+        providerMark = helpers.providerMark, authKindFor = helpers.authKindFor,
+        collectFieldValues = helpers.collectFieldValues, validateConnectForm = helpers.validateConnectForm,
+        requiredFieldLabel = helpers.requiredFieldLabel, clearFieldErrors = helpers.clearFieldErrors,
+        clearFormInputs = helpers.clearFormInputs, connectErrorMessage = helpers.connectErrorMessage,
+        canStoreCredentials = helpers.canStoreCredentials;
     namespace.cancelConnectForm = function (root, form) {
         if (!form || !form.matches("[data-connect-form]")) return;
+        if (form.__gbConnectSubmitting) return;
+        var state = root && typeof namespace.getState === "function" ? namespace.getState(root) : null;
+        var clearedRotate = false;
+        if (state && state.rotateTarget) {
+            var currentProvider = state.providerMap && state.selectedProviderId
+                ? state.providerMap.get(state.selectedProviderId) : null;
+            if (!currentProvider || state.rotateTarget.providerSlug === currentProvider.id) {
+                state.rotateTarget = null;
+                clearedRotate = true;
+            }
+        }
         form.querySelectorAll("input, textarea, select").forEach(function (field) {
             if (field.name !== "visibility" && field.name !== "display_name") field.value = "";
         });
+        if (typeof clearFieldErrors === "function") clearFieldErrors(form);
+        var progress = form.querySelector("[data-connect-progress]");
+        if (progress) progress.hidden = true;
+        var submitButton = form.querySelector('button[type="submit"]');
+        if (submitButton) submitButton.disabled = false;
         var errorLine = form.querySelector("[data-connect-error]");
         var successLine = form.querySelector("[data-connect-success]");
         if (errorLine) { errorLine.hidden = true; errorLine.textContent = ""; }
         if (successLine) { successLine.hidden = true; successLine.textContent = ""; }
         namespace.announce(root, "Connection setup cancelled; no connection was created.");
+        if (clearedRotate && root && typeof namespace.renderDetails === "function") {
+            namespace.renderDetails(root);
+        }
     };
     namespace.submitConnectForm = async function (root, form) {
         var state = namespace.getState(root);
@@ -37,7 +48,7 @@
         var canConnect = provider && (typeof canStoreCredentials === "function"
             ? canStoreCredentials(provider)
             : provider.llm_available === true);
-        if (!canConnect || !form.matches("[data-connect-form]")) {
+        if (!canConnect || !form.matches("[data-connect-form]") || form.__gbConnectSubmitting) {
             return;
         }
         var progress = form.querySelector("[data-connect-progress]");
@@ -80,6 +91,7 @@
             return;
         }
 
+        form.__gbConnectSubmitting = true;
         progress.hidden = false;
         if (submitButton) {
             submitButton.disabled = true;
@@ -155,6 +167,7 @@
             errorLine.hidden = false;
             namespace.announce(root, provider.name + (rotate ? " credential rotation failed" : " connection failed"));
         } finally {
+            form.__gbConnectSubmitting = false;
             if (submitButton) {
                 submitButton.disabled = false;
             }
@@ -240,7 +253,9 @@
         var setupNote = provider.auth.instructions ?
             '<p class="integrations-readonly-note">' + namespace.escapeHtml(provider.auth.instructions) + '</p>' : '';
         var adapterTitle = "Configuration requires adapter";
-        var adapterCopy = "Planned setup only. This control plane does not submit or persist credentials.";
+        var adapterCopy = provider.category === "banking"
+            ? (typeof window.gbT === "function" ? window.gbT("integrations-banking-unavailable", "No read adapter is available for this provider yet. Nothing will be requested.") : "No read adapter is available for this provider yet. Nothing will be requested.")
+            : "Planned setup only. This control plane does not submit or persist credentials.";
         // #3235 — a provider wired to a channel/carrier module (`botwhatsapp`,
         // `botmsteams`, `botbasic_comms`) declares no LLM action but still owns
         // credentials, so the connect form is offered for it; a provider with
@@ -264,10 +279,12 @@
         body.innerHTML = '<div class="integrations-detail-summary">' + providerMark(provider) + '<div><h3>' + namespace.escapeHtml(provider.name) + '</h3>' +
             '<p>' + namespace.escapeHtml(provider.strategy) + '</p></div></div>' +
             '<dl class="integrations-detail-meta"><div><dt data-i18n="integrations-source-detail-source">' + namespace.escapeHtml(sourceLabel) + '</dt><dd>' + namespace.escapeHtml(namespace.providerSourceLabel(provider.source)) + '</dd></div>' +
-            '<div><dt>Category</dt><dd>' + namespace.escapeHtml(namespace.titleCase(provider.category)) + '</dd></div>' +
+            '<div><dt>Category</dt><dd>' + namespace.escapeHtml(typeof namespace.categoryLabel === "function" ? namespace.categoryLabel(provider.category, namespace.titleCase(provider.category)) : namespace.titleCase(provider.category)) + '</dd></div>' +
             '<div><dt>Priority</dt><dd>' + namespace.escapeHtml(namespace.titleCase(provider.priority)) + '</dd></div>' +
             '<div><dt>Module</dt><dd>' + namespace.escapeHtml(provider.module) + '</dd></div></dl>' + warning + expiryBanner(root, provider) +
-            (typeof helpers.renderSetupGuide === 'function' ? helpers.renderSetupGuide(provider, state, root) : '') +
+            (typeof helpers.renderBankingConnectionDetail === "function" ? helpers.renderBankingConnectionDetail(provider, state) : "") +
+            (typeof namespace.renderBankingConsentPanel === "function" ? namespace.renderBankingConsentPanel(root, provider, state) : "") +
+            (typeof helpers.renderBankingSection === "function" ? helpers.renderBankingSection(provider) : "") + (typeof helpers.renderSetupGuide === 'function' ? helpers.renderSetupGuide(provider, state, root) : '') +
             (typeof renderProviderSourceSection === "function" ? renderProviderSourceSection(provider) : "") +
             credentialsBlock + adapterBlock +
             '<section class="integrations-detail-section"><div class="integrations-detail-section-head"><h4>Authentication</h4>' +

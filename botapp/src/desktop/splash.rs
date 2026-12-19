@@ -258,8 +258,10 @@ pub fn raise(app: &tauri::AppHandle) {
 
 /// Invisible title marker the suite appends to document.title when boot is
 /// complete (#4178). It must never be written to the URL, browser history or
-/// copied links; the main window removes it again after the splash closes.
-const BOOT_READY_MARKER: &str = "\u{200b}gb-boot-ready";
+/// copied links, and uses only zero-width characters so it is not visible in
+/// the OS window title while the splash watcher polls it. The main window
+/// removes it again after the splash closes.
+const BOOT_READY_MARKER: &str = "\u{200b}\u{200c}\u{200b}";
 const BOOT_WATCH_POLL: Duration = Duration::from_millis(400);
 const BOOT_WATCH_DEADLINE: Duration = Duration::from_millis(45_000);
 
@@ -458,9 +460,10 @@ mod tests {
     #[test]
     fn boot_ready_is_a_title_marker_not_a_url_fragment() {
         assert!(title_signals_boot_ready(
-            "General Bots\u{200b}gb-boot-ready"
+            "General Bots\u{200b}\u{200c}\u{200b}"
         ));
         assert!(!title_signals_boot_ready("General Bots"));
         assert!(!title_signals_boot_ready("http://localhost/suite/desktop.html#gb-boot-ready"));
+        assert!(!title_signals_boot_ready("General Bots gb-boot-ready"));
     }
 }

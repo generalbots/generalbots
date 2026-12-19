@@ -84,6 +84,7 @@ pub(crate) fn create_text_element(
             text: Some(text.to_string()),
             html: Some(format!("<p>{text}</p>")),
             src: None,
+            crop: None,
             shape_type: None,
             chart_data: None,
             table_data: None,

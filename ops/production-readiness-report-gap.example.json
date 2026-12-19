@@ -1,0 +1,67 @@
+{
+  "epic": 2121,
+  "ok": true,
+  "offline_checks_passing": true,
+  "execution_evidence_complete": false,
+  "context": {
+    "commit": "0123456789abcdef0123456789abcdef01234567",
+    "run_id": "1234567890"
+  },
+  "summary": {
+    "total": 1,
+    "PASS": 0,
+    "FAIL": 0,
+    "GAP": 1,
+    "PRESENT": 0,
+    "offline_checks_passing": true,
+    "offline_checks_passed": true,
+    "offline_checks": {
+      "total": 1,
+      "passed": 1,
+      "failed": 0,
+      "gap": 0
+    },
+    "execution_evidence_complete": false,
+    "execution": {
+      "required": 1,
+      "verified": 0,
+      "failed": 0,
+      "gap": 1
+    }
+  },
+  "checks": [
+    {
+      "id": "data-restore",
+      "title": "Restore drill proves migrations, tenancy and recovery together",
+      "owner": 2117,
+      "proves": "A production-like restore boots, stays tenant-isolated and the exercise evaluator fails closed",
+      "status": "GAP",
+      "detail": "self-test passed; no allowlisted `data-integrity` execution receipt for this run — drill unverified [source=PRESENT self-test=PASS execution=GAP]",
+      "source": {
+        "status": "PRESENT",
+        "detail": "source present: redacted-source-evidence"
+      },
+      "self_test": {
+        "status": "PASS",
+        "detail": "self-test passed"
+      },
+      "offline_check": {
+        "status": "NOT_REQUIRED",
+        "detail": "not required"
+      },
+      "execution": {
+        "status": "GAP",
+        "detail": "no allowlisted `data-integrity` execution receipt for this run — drill unverified",
+        "required": true,
+        "evidence_class": "ci-job"
+      },
+      "operator_exercise": {
+        "status": "GAP",
+        "detail": "no quarterly operator exercise record supplied (separate evidence class; CI receipts never satisfy it)",
+        "evidence_class": "operator-exercise"
+      },
+      "offline_checks_passing": true,
+      "execution_evidence_complete": false
+    }
+  ]
+}

@@ -88,3 +88,30 @@ fn vib2_the_refusal_names_the_meter_and_the_plan_of_every_plan() {
         assert!(err.contains("snapshot_count"), "{err}");
     }
 }
+
+#[test]
+fn legacy_vm_hour_rows_stay_intact_and_excluded_from_views_and_caps() {
+    let metering = include_str!("metering.rs");
+    assert!(metering.matches("vm_instance_id IS NOT NULL").count() >= 2);
+    assert!(metering.contains("usage_by_project_at"));
+    assert!(metering.contains("enforce_cap_at"));
+    let assessment = include_str!("../../../scripts/assess-legacy-vm-hours.sql");
+    assert!(assessment.contains("BEGIN TRANSACTION READ ONLY"));
+    assert!(assessment.contains("vm_instance_id IS NULL"));
+    assert!(assessment.contains("vm_instance_id IS NOT NULL"));
+    assert!(assessment.contains("SELECT"));
+    for mutation in ["UPDATE ", "DELETE ", "INSERT ", "ALTER "] {
+        assert!(
+            !assessment.contains(mutation),
+            "assessment must stay read-only: found {mutation:?}"
+        );
+    }
+    let fixture = include_str!("../../../scripts/assess-legacy-vm-hours.fixture.sql");
+    assert!(fixture.contains("CREATE TABLE metering_usage"));
+    assert!(fixture.contains("'vm_hours'"));
+    assert!(fixture.contains("'build_minutes'"));
+    let expected = include_str!("../../../scripts/assess-legacy-vm-hours.fixture.expected.txt");
+    assert_eq!(expected.lines().count(), 3);
+    assert!(expected.contains("|3.5"));
+    assert!(expected.contains("|1.5"));
+}

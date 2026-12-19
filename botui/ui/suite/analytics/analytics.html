@@ -103,7 +103,7 @@
             aria-selected="true"
             aria-controls="analytics-product-pane"
             tabindex="0"
-            onclick="showAnalyticsTab('product')"
+            onclick="showAnalyticsTab('product', this)"
             data-i18n="analytics-tab-product"
         >
             Product
@@ -117,7 +117,7 @@
             aria-selected="false"
             aria-controls="analytics-operations-pane"
             tabindex="-1"
-            onclick="showAnalyticsTab('operations')"
+            onclick="showAnalyticsTab('operations', this)"
             data-i18n="analytics-tab-operations"
         >
             Operations
@@ -131,7 +131,7 @@
             aria-selected="false"
             aria-controls="analytics-documents-pane"
             tabindex="-1"
-            onclick="showAnalyticsTab('documents')"
+            onclick="showAnalyticsTab('documents', this)"
             data-i18n="analytics-docs-tab"
         ></button>
     </nav>
@@ -483,14 +483,14 @@
     <div class="gb-state gb-state-loading" role="status" aria-live="polite" aria-atomic="true"><span class="gb-state-msg" data-i18n="status-loading">Loading…</span></div>
 <div class="gb-state gb-state-error" role="alert" aria-live="assertive" aria-atomic="true"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
 <script src="/suite/analytics/analytics-templates.js?v=1"></script>
-<script src="/suite/analytics/analytics-ops-templates.js?v=1"></script>
-<script src="/suite/analytics/analytics-ops.js?v=1"></script>
+<script src="/suite/analytics/analytics-ops-templates.js?v=2"></script>
+<script src="/suite/analytics/analytics-ops.js?v=2"></script>
 <script src="/suite/analytics/analytics-docs-01-schema.js?v=1"></script>
 <script src="/suite/analytics/analytics-docs-02-template.js?v=1"></script>
 <script src="/suite/analytics/analytics-docs-03-model.js?v=1"></script>
 <script src="/suite/analytics/analytics-docs-04-render.js?v=1"></script>
 <script src="/suite/analytics/analytics-docs-05-csv.js?v=1"></script>
-<script src="/suite/analytics/analytics-docs-06-controller.js?v=1"></script>
+<script src="/suite/analytics/analytics-docs-06-controller.js?v=2"></script>
 <script src="/suite/analytics/analytics.js?v=3"></script>
 <script src="/suite/js/entity-chat.js?v=1"></script>
 <script src="/suite/analytics/analytics-brush-rate.js?v=1"></script>

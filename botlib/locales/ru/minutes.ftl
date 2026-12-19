@@ -5,3 +5,26 @@ minutes-action-schedule = Запланировать встречу
 minutes-action-new = Новое действие
 minutes-action-attendance = Записать присутствующих
 minutes-action-create-document = Создать протокол
+
+# #4498 — Minutes tabs, dialogs and save feedback.
+minutes-tab-upcoming = Предстоящие
+minutes-tab-transcripts = Транскрипты
+minutes-tab-actions = Действия
+minutes-label-title = Название
+minutes-label-time = Время
+minutes-label-duration = Длительность (мин)
+minutes-action-schedule-submit = Запланировать
+minutes-label-meeting-id = ID встречи
+minutes-label-meeting-id-optional = ID встречи (необязательно)
+minutes-label-notes = Заметки
+minutes-action-create = Создать
+minutes-attendance-title = Подтверждение участия
+minutes-label-status = Статус
+minutes-label-type = Тип
+minutes-label-content = Содержание
+minutes-option-minutes = Протокол
+minutes-option-transcript = Расшифровка
+minutes-save-success = Успешно сохранено.
+minutes-save-error = Ошибка: {message}
+minutes-error-fallback = ошибка
+minutes-error-id-required = Введите ID.

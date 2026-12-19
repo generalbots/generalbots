@@ -145,7 +145,7 @@ pub(super) static XRM_SALES_AND_COMPLIANCE: &[ApiEndpoint] = &[
         ApiEndpoint {
             method: "GET",
             path: "/api/xrm/stats",
-            summary: "Branch-scoped XRM totals from real rows: contacts, accounts, open leads and opportunities, pipeline value, won this month (count and value), average open deal, conversion rate and money currency",
+            summary: "Branch-scoped XRM totals from real rows: contacts, accounts, open leads and opportunities, pipeline value, won this month (count and value), average open deal, conversion rate and per-metric currency groups",
         },
         ApiEndpoint {
             method: "GET",

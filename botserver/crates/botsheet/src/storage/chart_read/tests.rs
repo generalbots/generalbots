@@ -88,3 +88,19 @@ fn extracts_chart_from_workbook_package() {
     assert_eq!(c.datasets.len(), 1);
     assert_eq!(c.datasets[0].data, vec![110.0, 150.0, 130.0, 170.0]);
 }
+
+#[test]
+fn parses_scatter_x_and_y_series_references() {
+    let xml = br#"<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart">
+<c:chart><c:plotArea><c:scatterChart><c:ser>
+<c:tx><c:strRef><c:f>Plan1!$B$1</c:f></c:strRef></c:tx>
+<c:xVal><c:numRef><c:f>Plan1!$A$2:$A$3</c:f></c:numRef></c:xVal>
+<c:yVal><c:numRef><c:f>Plan1!$B$2:$B$3</c:f></c:numRef></c:yVal>
+</c:ser></c:scatterChart></c:plotArea></c:chart></c:chartSpace>"#;
+    let parsed = parse_chart(xml);
+    assert_eq!(parsed.raw_type, "scatterChart");
+    assert_eq!(parsed.series.len(), 1);
+    assert_eq!(parsed.series[0].name_ref, "Plan1!$B$1");
+    assert_eq!(parsed.series[0].cat_ref, "Plan1!$A$2:$A$3");
+    assert_eq!(parsed.series[0].val_ref, "Plan1!$B$2:$B$3");
+}

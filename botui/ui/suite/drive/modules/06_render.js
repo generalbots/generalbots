@@ -133,7 +133,7 @@ function renderFileRow(file) {
         ' onclick="event.stopPropagation(); DriveModule.toggleStarFromButton(this)">' +
         (starred ? "\u2605" : "\u2606") + '</button>';
     var kbTag = file.is_kb ? '<span class="kb-tag ' + (file.is_public ? "public" : "private") + '" title="' + (file.is_public ? "Public KB" : "Restricted KB") + '">' + (file.is_public ? "\uD83D\uDD13" : "\uD83D\uDD12") + ' KB</span>' : '';
-    return '<div class="drive-file-item ' + (file.is_dir ? "folder" : "") + ' ' + selected + '" data-path="' + escapeHtml(file.path) + '" data-name="' + escapeHtml(file.name) + '" data-bucket="' + escapeHtml(file.bucket || "") + '" data-type="' + (file.is_dir ? "folder" : "file") + '" data-size="' + (file.size || 0) + '"' + driveClassificationAttributes(file) + '><div class="file-col file-name-col"><input type="checkbox" class="file-checkbox" ' + checked + ' onclick="event.stopPropagation()" onchange="DriveModule.toggleSelection(\'' + escapeJs(file.path) + '\')">' + iconSvg + '<span>' + escapeHtml(file.name) + '</span>' + kbTag + '</div><div class="file-col file-modified-col">' + modifiedText + '</div><div class="file-col file-size-col">' + sizeText + '</div><div class="file-col file-actions-col">' + starBtn + downloadBtn + '<button class="btn-icon-sm" title="More" onclick="event.stopPropagation(); DriveModule.showContextMenuFor(event, \'' + escapeJs(file.path) + '\')">' + moreIcon + '</button></div></div>';
+    return '<div class="drive-file-item has-more ' + (file.is_dir ? "folder" : "") + ' ' + selected + '" data-path="' + escapeHtml(file.path) + '" data-name="' + escapeHtml(file.name) + '" data-bucket="' + escapeHtml(file.bucket || "") + '" data-type="' + (file.is_dir ? "folder" : "file") + '" data-size="' + (file.size || 0) + '"' + driveClassificationAttributes(file) + '><div class="file-col file-name-col"><input type="checkbox" class="file-checkbox" ' + checked + ' onclick="event.stopPropagation()" onchange="DriveModule.toggleSelection(\'' + escapeJs(file.path) + '\')">' + iconSvg + '<span class="file-item-name" title="' + escapeHtml(file.name) + '">' + escapeHtml(file.name) + '</span>' + kbTag + '</div><div class="file-col file-modified-col">' + modifiedText + '</div><div class="file-col file-size-col">' + sizeText + '</div><div class="file-col file-actions-col">' + starBtn + downloadBtn + '<button type="button" class="btn-icon-sm drive-more-btn" title="More" onclick="event.stopPropagation(); DriveModule.showContextMenuFor(event, \'' + escapeJs(file.path) + '\')">' + moreIcon + '</button></div></div>';
 }
 
 function bindFileEvents() {
@@ -212,16 +212,36 @@ function updateSelectionBar() {
     if (countEl) countEl.textContent = selectedFiles.size;
 }
 
+function driveBreadcrumbRootTarget() {
+    if (parseLocalBucket(currentBucket)) {
+        return {
+            label: typeof gbT === "function" ? gbT("nav-home", "Home") : "Home",
+            path: "",
+        };
+    }
+    if (typeof currentTab !== "undefined" && currentTab === "myfiles") {
+        var myFilesPath = typeof buildPathMyFiles === "function" ? buildPathMyFiles() : "";
+        return {
+            label: typeof gbT === "function" ? gbT("drive-my-files", "My Files") : "My Files",
+            path: myFilesPath || "",
+        };
+    }
+    if (currentGborgBucket && currentGborgBranch) {
+        return { label: currentGborgBranch, path: "" };
+    }
+    return {
+        label: typeof gbT === "function" ? gbT("drive-my-drive", "My Drive") : "My Drive",
+        path: "",
+    };
+}
+
 function updateBreadcrumb() {
     const breadcrumb = document.querySelector(".breadcrumb, .drive-breadcrumb");
     if (!breadcrumb) return;
     const parts = currentPath ? currentPath.split("/").filter(Boolean) : [];
+    const root = driveBreadcrumbRootTarget();
 
-    var rootLabel = "My Drive";
-    if (parseLocalBucket(currentBucket)) rootLabel = "Home";
-    else if (currentGborgBucket && currentGborgBranch) rootLabel = currentGborgBranch;
-
-    var html = '<button class="breadcrumb-item" onclick="DriveModule.loadFiles(\'\', \'' + currentBucket + '\')">' + escapeHtml(rootLabel) + '</button>';
+    var html = '<button class="breadcrumb-item" onclick="DriveModule.loadFiles(\'' + escapeJs(root.path) + '\', \'' + escapeJs(currentBucket) + '\')">' + escapeHtml(root.label) + '</button>';
     var cumulativePath = "";
     parts.forEach(function(part, idx) {
         cumulativePath += (cumulativePath ? "/" : "") + part;
@@ -229,7 +249,7 @@ function updateBreadcrumb() {
         html += '<span class="breadcrumb-sep">/</span>';
         html += isLast
             ? '<span class="breadcrumb-current">' + escapeHtml(part) + '</span>'
-            : '<button class="breadcrumb-item" onclick="DriveModule.loadFiles(\'' + escapeJs(cumulativePath) + '\', \'' + currentBucket + '\')">' + escapeHtml(part) + '</button>';
+            : '<button class="breadcrumb-item" onclick="DriveModule.loadFiles(\'' + escapeJs(cumulativePath) + '\', \'' + escapeJs(currentBucket) + '\')">' + escapeHtml(part) + '</button>';
     });
     breadcrumb.innerHTML = html;
 }

@@ -8,7 +8,8 @@
     "claude-code": "Claude Code",
     "codex-cli": "Codex",
     "antigravity": "Antigravity",
-    "chatgpt-plan": "ChatGPT"
+    "chatgpt-plan": "ChatGPT",
+    "free": "Free AI"
   };
 
   function picker() {

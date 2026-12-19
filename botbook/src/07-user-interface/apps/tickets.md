@@ -127,7 +127,8 @@ branch has no active `ticket_sla_policies` row.
 
 ## Focused Case Pane
 
-`tickets-pane.js` pins priority, owner, next due and state above the case body.
+`tickets-pane.js` pins priority, owner, next due, SLA state and case state above
+the case body from the server-rendered case fragment.
 The same strip offers **Summarize this case for handoff**, which opens Chat with
 a prepared question; nothing is sent automatically.
 

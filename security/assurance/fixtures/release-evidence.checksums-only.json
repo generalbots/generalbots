@@ -1,0 +1,65 @@
+{
+  "schema": "generalbots.release-evidence/1.0",
+  "sample": true,
+  "channel": "product",
+  "release_tag": "v7.1.2",
+  "source_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "repository": "generalbots/generalbots",
+  "ref": "refs/tags/v7.1.2",
+  "build_run": {
+    "workflow": ".github/workflows/release.yml",
+    "run_id": "123456789",
+    "run_attempt": "1",
+    "conclusion": "success"
+  },
+  "verifier_run": null,
+  "expected_assets": [
+    {
+      "name": "generalbots-7.1.2-linux-x86_64.tar.gz",
+      "platform": "linux",
+      "architecture": "x86_64",
+      "required": true
+    }
+  ],
+  "assets": [
+    {
+      "name": "generalbots-7.1.2-linux-x86_64.tar.gz",
+      "platform": "linux",
+      "architecture": "x86_64",
+      "produced": true,
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "checks": {
+        "checksum": {
+          "state": "verified",
+          "reason": "SHA-256 matches SHA256SUMS; this fixture ran checksum verification only.",
+          "reference": "SHA256SUMS"
+        },
+        "tested_build": {
+          "state": "pending",
+          "reason": "TESTED.json match was not evaluated in this checksums-only fixture.",
+          "reference": null
+        },
+        "artifact_signature": {
+          "state": "pending",
+          "reason": "Release supply chain signing has not run; no cosign bundle exists for this digest.",
+          "reference": null
+        },
+        "provenance": {
+          "state": "pending",
+          "reason": "No SLSA provenance verification result exists for this fixture.",
+          "reference": null
+        },
+        "sbom": {
+          "state": "pending",
+          "reason": "No SBOM verification result exists for this fixture.",
+          "reference": null
+        },
+        "native_platform_signing": {
+          "state": "unavailable",
+          "reason": "No Linux distribution package signature is applied or published for this tarball.",
+          "reference": null
+        }
+      }
+    }
+  ]
+}

@@ -98,6 +98,7 @@ xrm-cp-failed = Échecs
 xrm-cp-copy = Copie
 xrm-cp-error = Échec de l’action sur la campagne. Actualisez la page et réessayez.
 xrm-cp-conflict = La campagne ou l’audience a changé. Actualisez la page et recommencez la vérification.
+xrm-cp-transport-unavailable = Le transport de livraison n'est pas configuré. Le brouillon et l'audience ont été conservés ; configurez le canal et réessayez.
 xrm-cp-empty = Aucune campagne pour le moment. Créez un brouillon pour commencer.
 xrm-cp-none = Aucune campagne ne correspond à ces filtres.
 xrm-cp-legacy = Utilisez Campaign Studio pour les campagnes sans audience e-mail XRM.
@@ -178,3 +179,18 @@ xrm-record-created = { $entity } créé
 xrm-stage-move-failed = Le changement d’étape n’a pas été enregistré. Vérifiez votre accès et réessayez.
 xrm-stage-request-failed = La requête n’a pas atteint le serveur. Vérifiez votre connexion et réessayez.
 xrm-delete-confirm = Supprimer ce { $entity } ? L’action est enregistrée dans le journal d’audit.
+
+# #4448 — compact record details and activity form
+xrm-record-details = Détails de l’enregistrement
+xrm-activity-type = Type d’activité
+xrm-activity-timeline = Chronologie des activités
+xrm-activity-empty = Aucune activité enregistrée pour le moment
+xrm-activity-placeholder = Que s’est-il passé ?
+xrm-activity-log = Consigner
+xrm-activity-failed = Échec de l’activité ({ $status })
+xrm-deals-and-contacts = Affaires et contacts
+xrm-no-deals-linked = Aucune affaire liée pour le moment
+xrm-nothing-linked-account = Rien n’est encore lié à ce compte
+xrm-field-revenue = Revenus
+xrm-lost-reason-placeholder = Motif de perte (utilisé lorsque l’étape est perdue)
+xrm-save-reason = Enregistrer le motif

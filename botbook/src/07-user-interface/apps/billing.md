@@ -72,6 +72,22 @@ Record and track incoming payments:
 - **Amount** - Payment amount
 - **Method** - Payment method used
 
+Recording a payment against an invoice is one transaction on the server: the
+invoice row is locked, the payment, allocation and invoice balance move
+together, and the response is stored under the submission's operation key. An
+identical retry returns the committed receipt; reusing the key or an external
+reference with another invoice, amount or currency is refused. Zero, negative,
+non-cent, foreign-currency, wrong-branch and voided-invoice requests make no
+financial changes, and excess allocations are declined after rereading the
+locked balance. Unallocated payments keep their separate workflow.
+
+The balance panel sends the operation key and the invoice revision it showed.
+When the server answers with a stale revision, the panel refreshes the balance,
+shows the new amount and requires a new confirmation instead of reporting
+success. Each applied payment can be reversed from the payment history; the
+reversal restores the invoice balance, marks the payment and allocation as
+reversed, and keeps a linked `billing_payment_reversals` audit record.
+
 ### Payment Methods
 
 | Method | Description |
@@ -81,6 +97,29 @@ Record and track incoming payments:
 | **PIX** | Brazilian instant payment |
 | **Boleto** | Brazilian bank slip |
 | **Cash** | Cash payment |
+
+### Imported Bank Credit Review
+
+Opening the invoice balance panel also lists eligible posted incoming credits
+from the workspace bank feed in the invoice currency. Each candidate shows the
+masked account, booking date, amount and currency, safe payer reference and
+remaining amount. Selecting one previews the allocation and the exact
+outstanding balance before and after confirmation.
+
+Nothing is applied when the panel opens, when a preview runs, or when the
+review is cancelled. Confirmation revalidates the branch, account status,
+invoice revision, credit posting status, currency and open balance inside one
+transaction and records the reviewer, reason and allocation. A double click or
+retried response returns the same allocation through its idempotency key. When
+an existing manual or checkout payment already carries the credit reference,
+confirmation links that payment as evidence without posting revenue or reducing
+the balance again. A later bank correction keeps the allocation and raises a
+reviewable discrepancy. Provider setup remains in Integrations → Explore →
+Banking.
+
+Rollback of this feature is the `6.10.4-billing-credit-review` down migration:
+it removes only the review and discrepancy tables while preserving invoices,
+payments, allocations and reversals.
 
 ### Quotes
 
@@ -129,9 +168,16 @@ Real-time financial metrics:
 | `/api/billing/invoices/:id` | PUT | Update invoice |
 | `/api/billing/invoices/:id/send` | POST | Mark invoice as sent |
 | `/api/billing/invoices/:id/cancel` | POST | Cancel invoice |
+| `/api/billing/invoices/:id/credit-review` | GET | Preview imported bank credits and receipt trace |
+| `/api/billing/invoices/:id/credit-review/preview` | POST | Preview one allocation without writing |
+| `/api/billing/invoices/:id/credit-review/confirm` | POST | Atomically confirm an allocation |
+| `/api/billing/invoices/:id/credit-review/dismiss` | POST | Dismiss a suggested match |
+| `/api/billing/invoices/:id/credit-review/cancel` | POST | Cancel the review without writing |
+| `/api/billing/invoices/:id/credit-review/discrepancies/:discrepancy_id/resolve` | POST | Record a correction decision |
 | `/api/billing/invoices/export` | GET | Export invoices |
 | `/api/billing/payments` | GET | List payments |
-| `/api/billing/payments` | POST | Record new payment |
+| `/api/billing/payments` | POST | Record new payment atomically with an operation key |
+| `/api/billing/payments/:id/reverse` | POST | Reverse a payment and restore the invoice balance |
 | `/api/billing/quotes` | GET | List quotes |
 | `/api/billing/quotes` | POST | Create new quote |
 | `/api/billing/quotes/:id/accept` | POST | Convert quote to invoice |
@@ -227,6 +273,13 @@ Available in Analytics:
 | **Aging Report** | Overdue invoices by age |
 | **Payment History** | Payments received over time |
 | **Monthly Revenue** | Month-over-month comparison |
+| **Receipt trace** | Confirmed receipts linked to bank credit review, payment, invoice and ERP projection |
+
+Payments, invoice balances and the receipt trace distinguish received, applied,
+outstanding, unresolved and reversed amounts in words. Imported bank deposits,
+pending credits and dismissed candidates never count as confirmed collections.
+A receipt without a supported ERP mapping stays explicitly unposted; no synthetic
+ERP entry is created.
 
 ---
 

@@ -13,7 +13,9 @@ use botsheet_core::types::{
 use std::collections::HashMap;
 use std::io::{Cursor, Read};
 
-use super::xlsx_pivots_xml::{parse_cache, parse_definition, parse_relationships, CacheInfo};
+use super::xlsx_pivots_xml::{
+    normalize_path, parse_cache, parse_definition, parse_relationships, table_sources, CacheInfo,
+};
 
 /// A definition is small (a few KB); cap the retained copy so a hostile package
 /// cannot inflate the model. Everything above the cap stays in the package.
@@ -39,14 +41,17 @@ pub fn attach_pivots(bytes: &[u8], worksheets: &mut [Worksheet]) {
     };
     for mut pivot in pivots {
         let index = pivot
-            .worksheet_index
-            .filter(|index| *index < worksheets.len())
+            .worksheet_name
+            .as_deref()
+            .and_then(|name| {
+                worksheets
+                    .iter()
+                    .position(|worksheet| worksheet.name == name)
+            })
             .or_else(|| {
-                pivot.worksheet_name.as_deref().and_then(|name| {
-                    worksheets
-                        .iter()
-                        .position(|worksheet| worksheet.name == name)
-                })
+                pivot
+                    .worksheet_index
+                    .filter(|index| *index < worksheets.len())
             });
         let Some(index) = index else {
             log::debug!(
@@ -72,12 +77,17 @@ pub fn extract_pivots(bytes: &[u8]) -> Result<Vec<PivotTable>, String> {
         .ok_or_else(|| "missing xl/workbook.xml".to_string())?;
     let rels = files
         .get("xl/_rels/workbook.xml.rels")
-        .map(|xml| relationships_by_id(xml))
+        .map(|xml| parse_relationships(xml))
         .unwrap_or_default();
+    let rels_by_id: HashMap<String, super::xlsx_pivots_xml::Relationship> = rels
+        .into_iter()
+        .map(|relationship| (relationship.id.clone(), relationship))
+        .collect();
 
-    let sheets = sheet_parts(workbook, &rels);
-    let caches = cache_parts(workbook, &rels);
+    let sheets = sheet_parts(workbook, &rels_by_id);
+    let caches = cache_parts(workbook, &rels_by_id);
     let owners = pivot_owners(&files);
+    let table_ranges = table_sources(&files);
 
     let mut pivots = Vec::new();
     for (path, data) in &files {
@@ -107,6 +117,7 @@ pub fn extract_pivots(bytes: &[u8]) -> Result<Vec<PivotTable>, String> {
             cache_part.is_some(),
             records,
             &sheets,
+            &table_ranges,
         );
         let fields = build_fields(&definition, cache.as_ref());
 
@@ -136,6 +147,7 @@ fn build_source(
     cache_present: bool,
     has_records: bool,
     sheets: &HashMap<String, SheetRef>,
+    table_ranges: &HashMap<String, (String, String)>,
 ) -> PivotSource {
     let mut source = PivotSource {
         cache_id: definition.cache_id,
@@ -151,11 +163,24 @@ fn build_source(
     };
     source.sheet = cache.sheet.clone();
     source.range = cache.range.clone();
+    if (source.sheet.is_none() || source.range.is_none()) && cache.table_name.is_some() {
+        let table = cache
+            .table_name
+            .as_deref()
+            .map(str::to_ascii_lowercase)
+            .and_then(|name| table_ranges.get(&name));
+        if let Some((worksheet_part, range)) = table {
+            if let Some(known) = sheets.get(worksheet_part) {
+                source.sheet.get_or_insert_with(|| known.name.clone());
+                source.range.get_or_insert_with(|| range.clone());
+            }
+        }
+    }
     source.grouped = cache.grouped;
     source.status = if cache.external {
         PivotSourceStatus::External
     } else {
-        match (&cache.sheet, &cache.range) {
+        match (&source.sheet, &source.range) {
             (Some(sheet), Some(_)) if sheets.values().any(|known| known.name == *sheet) => {
                 PivotSourceStatus::Ok
             }
@@ -204,18 +229,22 @@ fn build_fields(
     fields
 }
 
-/// Keeps the definition XML verbatim when it fits the model budget.
+/// Keeps the definition XML verbatim when it fits the model budget. An
+/// oversized definition still leaves a path-only marker so the preserve save
+/// path never mistakes an existing native pivot for a newly created one.
 fn retained_parts(path: &str, data: &[u8]) -> Vec<PivotPart> {
-    if data.len() > MAX_DEFINITION_BYTES {
+    let xml = if data.len() > MAX_DEFINITION_BYTES {
         log::warn!(
             "pivot definition {path} ({} bytes) exceeds the model budget; kept in the package only",
             data.len()
         );
-        return Vec::new();
-    }
+        String::new()
+    } else {
+        String::from_utf8_lossy(data).into_owned()
+    };
     vec![PivotPart {
         path: path.to_string(),
-        xml: String::from_utf8_lossy(data).into_owned(),
+        xml,
     }]
 }
 
@@ -229,7 +258,8 @@ fn cache_has_records(files: &HashMap<String, Vec<u8>>, cache_part: &str) -> bool
         return false;
     };
     parse_relationships(rels).into_iter().any(|relationship| {
-        relationship.kind.ends_with("/pivotCacheRecords")
+        !relationship.external
+            && relationship.kind.ends_with("/pivotCacheRecords")
             && normalize_path("xl/pivotCache", &relationship.target)
                 .map(|part| files.contains_key(&part))
                 .unwrap_or(false)
@@ -257,36 +287,51 @@ fn read_entries(bytes: &[u8]) -> Result<HashMap<String, Vec<u8>>, String> {
     Ok(files)
 }
 
-fn relationships_by_id(xml: &[u8]) -> HashMap<String, String> {
-    parse_relationships(xml)
-        .into_iter()
-        .map(|relationship| (relationship.id, relationship.target))
-        .collect()
-}
-
 /// Maps each worksheet part path to its document position and sheet name.
-fn sheet_parts(workbook: &[u8], rels: &HashMap<String, String>) -> HashMap<String, SheetRef> {
+/// Chart/dialog/macro sheet relationships are not worksheets and are skipped
+/// so they are never misclassified as grid sheets (#4254).
+fn sheet_parts(
+    workbook: &[u8],
+    rels: &HashMap<String, super::xlsx_pivots_xml::Relationship>,
+) -> HashMap<String, SheetRef> {
     let mut sheets = HashMap::new();
-    for (index, (name, rid)) in sheet_entries(workbook).into_iter().enumerate() {
-        let Some(target) = rels.get(&rid) else {
+    let mut worksheet_index = 0usize;
+    for (name, rid) in sheet_entries(workbook) {
+        let Some(relationship) = rels.get(&rid) else {
             continue;
         };
-        let Some(part) = normalize_path("xl", target) else {
+        if relationship.external || !relationship.kind.ends_with("/worksheet") {
+            continue;
+        }
+        let Some(part) = normalize_path("xl", &relationship.target) else {
             continue;
         };
-        sheets.insert(part, SheetRef { index, name });
+        sheets.insert(
+            part,
+            SheetRef {
+                index: worksheet_index,
+                name,
+            },
+        );
+        worksheet_index += 1;
     }
     sheets
 }
 
 /// Maps each `cacheId` to its `pivotCacheDefinition` part path.
-fn cache_parts(workbook: &[u8], rels: &HashMap<String, String>) -> HashMap<u32, String> {
+fn cache_parts(
+    workbook: &[u8],
+    rels: &HashMap<String, super::xlsx_pivots_xml::Relationship>,
+) -> HashMap<u32, String> {
     let mut caches = HashMap::new();
     for (cache_id, rid) in cache_entries(workbook) {
-        let Some(target) = rels.get(&rid) else {
+        let Some(relationship) = rels.get(&rid) else {
             continue;
         };
-        if let Some(part) = normalize_path("xl", target) {
+        if relationship.external || !relationship.kind.ends_with("/pivotCacheDefinition") {
+            continue;
+        }
+        if let Some(part) = normalize_path("xl", &relationship.target) {
             caches.insert(cache_id, part);
         }
     }
@@ -396,37 +441,4 @@ fn cache_entries(workbook: &[u8]) -> Vec<(u32, String)> {
 
 fn local_name(name: &str) -> &str {
     name.rsplit(':').next().unwrap_or(name)
-}
-
-/// Normalizes a package-relative target against a base directory into a zip
-/// entry path (same helper as `chart_read` / `xlsx_external_links`).
-fn normalize_path(base_dir: &str, target: &str) -> Option<String> {
-    let mut parts: Vec<&str> = if let Some(rest) = target.strip_prefix('/') {
-        rest.split('/').filter(|part| !part.is_empty()).collect()
-    } else {
-        base_dir
-            .split('/')
-            .filter(|part| !part.is_empty())
-            .collect()
-    };
-    if target.starts_with('/') {
-        if parts.is_empty() {
-            return None;
-        }
-        return Some(parts.join("/"));
-    }
-    for component in target.split('/') {
-        match component {
-            "" | "." => {}
-            ".." => {
-                parts.pop();
-            }
-            part => parts.push(part),
-        }
-    }
-    if parts.is_empty() {
-        None
-    } else {
-        Some(parts.join("/"))
-    }
 }

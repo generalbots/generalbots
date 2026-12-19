@@ -101,6 +101,45 @@
     margin: 0 0 var(--id-space-3) 0;
 }
 
+[data-gb-app="social"] .person-item{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--id-space-2);
+    padding: var(--id-space-1) 0;
+}
+
+[data-gb-app="social"] .person-name{
+    min-width: 0;
+    color: var(--id-ink);
+    font-size: var(--id-text-sm);
+    overflow-wrap: anywhere;
+}
+
+[data-gb-app="social"] .btn-follow{
+    flex: 0 0 auto;
+    padding: var(--id-space-1) var(--id-space-3);
+    background: transparent;
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-pill);
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+    cursor: pointer;
+    transition: background var(--id-dur-fast) var(--id-ease), border-color var(--id-dur-fast) var(--id-ease), color var(--id-dur-fast) var(--id-ease);
+}
+
+[data-gb-app="social"] .btn-follow:disabled{
+    opacity: var(--id-disabled-opacity);
+    cursor: not-allowed;
+}
+
+[data-gb-app="social"] .person-follow-note{
+    margin: var(--id-space-2) 0 0 0;
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+    line-height: 1.4;
+}
+
 [data-gb-app="social"] .social-main{
     display: flex;
     flex-direction: column;

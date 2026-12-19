@@ -43,6 +43,8 @@ window.GBTranslation = (function () {
     "translation-drafts-empty": "No draft yet.",
     "translation-review": "Review",
     "translation-review-empty": "Start a draft or pick one from the list.",
+    "translation-review-complete": "Review complete. No unreviewed segments remain.",
+    "translation-review-wrap": "End of review reached. Back to the first unreviewed segment.",
     "translation-segments": "Segments",
     "translation-segments-empty": "This draft has no segment.",
     "translation-segments-count": "Segments: { $count }",
@@ -197,7 +199,11 @@ window.GBTranslation = (function () {
     saveSequence: 0,
     latestSaveBySegment: {},
     loadSequence: 0,
-    activeDraftId: null
+    activeDraftId: null,
+    reviewDraftId: null,
+    reviewSegmentId: null,
+    reviewHasDraft: false,
+    reviewHasSegments: false
   };
 
   return {

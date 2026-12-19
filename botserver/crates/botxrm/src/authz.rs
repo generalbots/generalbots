@@ -89,6 +89,21 @@ pub fn caller_visibility(conn: &mut PgConnection, headers: &HeaderMap) -> Visibi
     }
 }
 
+impl Visibility {
+    /// Whether this caller may modify a record with `record_owner`.
+    /// Mirrors [`ensure_can_modify`] so batch paths can decide once per request
+    /// from one batch-loaded visibility snapshot instead of re-querying per row.
+    pub fn can_modify(&self, record_owner: Option<Uuid>) -> bool {
+        if self.is_admin {
+            return true;
+        }
+        let Some(id) = self.user_id else {
+            return false;
+        };
+        record_owner.is_none() || record_owner == Some(id)
+    }
+}
+
 pub type Principal = Option<axum::Extension<botsecurity_auth::auth::AuthenticatedUser>>;
 type Denial = (StatusCode, String);
 

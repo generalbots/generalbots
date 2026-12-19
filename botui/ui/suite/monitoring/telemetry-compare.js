@@ -10,16 +10,30 @@
 (function (window) {
   if (window.GBTelemetryCompare) return;
 
+  function findNode(root, id) {
+    var host = root && typeof root.closest === "function"
+      ? root.closest(".window-element, .window-element-glass, .window, .monitoring-container")
+      : null;
+    var scope = host || document;
+    var node = scope && typeof scope.querySelector === "function" ? scope.querySelector("#" + id) : null;
+    if (node) return node;
+    if (typeof document.getElementById === "function") {
+      node = document.getElementById(id);
+      if (node) return node;
+    }
+    return root && typeof root.querySelector === "function" ? root.querySelector("#" + id) : null;
+  }
+
   function create(opts) {
     var root = opts.root || null;
     var t = opts.t || function (key, fallback) { return fallback; };
     var formatSample = opts.formatSample || function (sample) { return String(sample && sample.value); };
     var formatTime = opts.formatTime || function (value) { return String(value || ""); };
-    var openBtn = document.getElementById("telemetry-compare-open");
-    var panel = document.getElementById("telemetry-compare");
-    var timesEl = document.getElementById("telemetry-compare-times");
-    var bodyEl = document.getElementById("telemetry-compare-body");
-    var closeBtn = document.getElementById("telemetry-compare-close");
+    var openBtn = findNode(root, "telemetry-compare-open");
+    var panel = findNode(root, "telemetry-compare");
+    var timesEl = findNode(root, "telemetry-compare-times");
+    var bodyEl = findNode(root, "telemetry-compare-body");
+    var closeBtn = findNode(root, "telemetry-compare-close");
     var state = { baseline: null, latest: null, unavailable: false, open: false };
 
     if (!openBtn || !panel || !bodyEl) return null;
@@ -286,19 +300,43 @@
       render();
     }
 
-    openBtn.addEventListener("click", function () {
+    function onOpen() {
       if (!state.baseline || !(state.latest || state.unavailable)) return;
       state.open = !state.open;
       render();
-    });
-    if (closeBtn) {
-      closeBtn.addEventListener("click", function () {
-        state.open = false;
-        render();
-        if (openBtn && typeof openBtn.focus === "function") openBtn.focus();
-      });
     }
+
+    function onClose() {
+      state.open = false;
+      render();
+      if (openBtn && typeof openBtn.focus === "function") openBtn.focus();
+    }
+
+    if (openBtn) openBtn.addEventListener("click", onOpen);
+    if (closeBtn) closeBtn.addEventListener("click", onClose);
     render();
+
+    function destroy() {
+      if (openBtn) {
+        if (typeof openBtn.removeEventListener === "function") openBtn.removeEventListener("click", onOpen);
+        openBtn.hidden = true;
+        openBtn.setAttribute("aria-expanded", "false");
+      }
+      if (closeBtn && typeof closeBtn.removeEventListener === "function") closeBtn.removeEventListener("click", onClose);
+      if (panel) panel.hidden = true;
+      if (bodyEl) bodyEl.innerHTML = "";
+      if (timesEl) timesEl.textContent = "";
+      state.baseline = null;
+      state.latest = null;
+      state.unavailable = false;
+      state.open = false;
+      openBtn = null;
+      panel = null;
+      timesEl = null;
+      bodyEl = null;
+      closeBtn = null;
+      root = null;
+    }
 
     return {
       captureBaseline: captureBaseline,
@@ -306,6 +344,7 @@
       markUnavailable: markUnavailable,
       clear: clear,
       render: render,
+      destroy: destroy,
       state: state,
     };
   }

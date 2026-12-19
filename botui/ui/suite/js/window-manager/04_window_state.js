@@ -66,6 +66,7 @@
 
   _closeNow(id, opts) {
     opts = opts || {};
+    if (this._systemMenuId === id && typeof this.closeSystemMenu === "function") this.closeSystemMenu(false);
     const closing = this.openWindows.find((w) => w.id === id) || null;
     // #3378 — a contextual window (Preview) belongs to the app that opened it;
     // closing it returns focus to that caller instead of dropping the user on
@@ -239,9 +240,191 @@
     grip.setAttribute("tabindex", show ? "0" : "-1");
   },
 
+  _systemMenuEl(id) {
+    return document.getElementById("window-system-menu-" + id);
+  },
+
+  closeSystemMenu(restoreFocus) {
+    const openId = this._systemMenuId;
+    const menu = openId ? this._systemMenuEl(openId) : document.querySelector(".window-system-menu");
+    if (menu && menu.parentNode) menu.parentNode.removeChild(menu);
+    if (openId) {
+      const trigger = document.querySelector('.window-header-lead[data-system-menu-window="' + openId + '"]');
+      if (trigger) trigger.setAttribute("aria-expanded", "false");
+    }
+    document.querySelectorAll(".window-header-lead[aria-expanded='true']").forEach((t) => t.setAttribute("aria-expanded", "false"));
+    this._systemMenuId = null;
+    this._systemMenuTrigger = null;
+    if (this._systemMenuDocHandler) {
+      document.removeEventListener("click", this._systemMenuDocHandler, true);
+      this._systemMenuDocHandler = null;
+    }
+    if (this._systemMenuKeyHandler) {
+      document.removeEventListener("keydown", this._systemMenuKeyHandler, true);
+      this._systemMenuKeyHandler = null;
+    }
+    if (this._systemMenuBlurHandler) {
+      window.removeEventListener("blur", this._systemMenuBlurHandler);
+      this._systemMenuBlurHandler = null;
+    }
+    if (this._systemMenuFocusOutHandler) {
+      document.removeEventListener("blur", this._systemMenuFocusOutHandler, true);
+      this._systemMenuFocusOutHandler = null;
+    }
+    if (restoreFocus && this._systemMenuReturnFocus && typeof this._systemMenuReturnFocus.focus === "function") {
+      try { this._systemMenuReturnFocus.focus(); } catch (_e) { }
+    }
+    this._systemMenuReturnFocus = null;
+  },
+
+  _systemMenuAction(id, action) {
+    this.closeSystemMenu(false);
+    if (action === "minimize") this.toggleMinimize(id);
+    else if (action === "maximize") this.toggleMaximize(id);
+    else if (action === "close") this.close(id);
+  },
+
+  openSystemMenu(id, trigger) {
+    this.closeSystemMenu(false);
+    const obj = this.openWindows.find((w) => w.id === id);
+    if (!obj) return;
+    if (trigger && trigger.setAttribute) {
+      trigger.setAttribute("data-system-menu-window", id);
+      trigger.setAttribute("aria-expanded", "true");
+    }
+    const menu = document.createElement("div");
+    menu.id = "window-system-menu-" + id;
+    menu.className = "window-system-menu";
+    menu.setAttribute("role", "menu");
+    menu.setAttribute("aria-label", window.gbT ? window.gbT("window-menu", "Window menu") : "Window menu");
+    menu.setAttribute("data-window-id", id);
+    const rect = trigger && trigger.getBoundingClientRect ? trigger.getBoundingClientRect() : null;
+    const left = rect && rect.left ? Math.round(rect.left) : 12;
+    const top = rect && rect.bottom ? Math.round(rect.bottom + 2) : 40;
+    menu.style.position = "fixed";
+    menu.style.left = left + "px";
+    menu.style.top = top + "px";
+    const items = [];
+    items.push({ action: "minimize", key: obj.isMinimized ? "window-restore" : "window-minimize", fallback: obj.isMinimized ? "Restore" : "Minimize" });
+    if (!obj.noMaximize && !obj.tool) {
+      const maxed = obj.isMaximized;
+      items.push({ action: "maximize", key: maxed ? "window-restore" : "window-maximize", fallback: maxed ? "Restore" : "Maximize" });
+    }
+    items.push({ action: "close", key: "window-close", fallback: "Close", danger: true });
+    items.forEach((item) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "window-system-menu-item" + (item.danger ? " window-system-menu-danger" : "");
+      btn.setAttribute("role", "menuitem");
+      btn.setAttribute("data-system-action", item.action);
+      btn.textContent = window.gbT ? window.gbT(item.key, item.fallback) : item.fallback;
+      btn.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        this._systemMenuAction(id, item.action);
+      });
+      menu.appendChild(btn);
+    });
+    document.body.appendChild(menu);
+    this._systemMenuId = id;
+    this._systemMenuTrigger = trigger || null;
+    this._systemMenuReturnFocus = trigger || null;
+    const first = menu.querySelector("button");
+    if (first && typeof first.focus === "function") {
+      try { first.focus(); } catch (_e) { }
+    }
+    this._systemMenuDocHandler = (e) => {
+      const target = e && e.target;
+      if (menu.contains && target && menu.contains(target)) return;
+      if (target && target.closest && (target.closest(".window-system-menu") || target.closest(".window-header-lead"))) return;
+      this.closeSystemMenu(false);
+    };
+    this._systemMenuKeyHandler = (e) => {
+      if (!e) return;
+      if (e.key === "Escape" || e.key === "Esc") {
+        e.preventDefault();
+        e.stopPropagation();
+        this.closeSystemMenu(true);
+        return;
+      }
+      if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+      const buttons = Array.from(menu.querySelectorAll("button"));
+      if (!buttons.length) return;
+      const idx = buttons.indexOf(document.activeElement);
+      const next = e.key === "ArrowDown" ? (idx + 1) % buttons.length : (idx - 1 + buttons.length) % buttons.length;
+      e.preventDefault();
+      buttons[next].focus();
+    };
+    this._systemMenuBlurHandler = () => this.closeSystemMenu(false);
+    this._systemMenuFocusOutHandler = (e) => {
+      const next = e && e.relatedTarget;
+      if (next && menu.contains && menu.contains(next)) return;
+      if (next && trigger && (next === trigger || (trigger.contains && trigger.contains(next)))) return;
+      this.closeSystemMenu(false);
+    };
+    document.addEventListener("click", this._systemMenuDocHandler, true);
+    document.addEventListener("keydown", this._systemMenuKeyHandler, true);
+    window.addEventListener("blur", this._systemMenuBlurHandler);
+    document.addEventListener("blur", this._systemMenuFocusOutHandler, true);
+  },
+
+  toggleSystemMenu(id, trigger, event) {
+    if (event) {
+      if (event.__gbSystemMenuHandled) return;
+      event.__gbSystemMenuHandled = true;
+      if (typeof event.stopPropagation === "function") event.stopPropagation();
+      if (typeof event.preventDefault === "function") event.preventDefault();
+      if (Number(event.detail) > 1) {
+        this.handleSystemMenuDoubleClick(id, trigger);
+        return;
+      }
+    }
+    if (this._systemMenuId === id && this._systemMenuEl(id)) {
+      this.closeSystemMenu(true);
+      return;
+    }
+    this.openSystemMenu(id, trigger);
+  },
+
+  handleSystemMenuDoubleClick(id, trigger) {
+    if (!this._systemMenuEl(id)) this.openSystemMenu(id, trigger);
+  },
+
+  _bindSystemMenuTrigger(header) {
+    const trigger = header && header.querySelector ? header.querySelector(".window-header-lead") : null;
+    if (!trigger || typeof trigger.addEventListener !== "function") return;
+    trigger.addEventListener("click", (e) => {
+      if (e && e.__gbSystemMenuHandled) return;
+      const host = trigger.closest && trigger.closest(".window-element-glass, .window-element");
+      const id = String(trigger.getAttribute("data-system-menu-window") || "").trim()
+        || (host ? String(host.id || "").replace(/^window-/, "") : "");
+      if (!id) return;
+      this.toggleSystemMenu(id, trigger, e);
+    });
+    trigger.addEventListener("dblclick", (e) => {
+      if (e && typeof e.preventDefault === "function") e.preventDefault();
+      if (e && typeof e.stopPropagation === "function") e.stopPropagation();
+      const host = trigger.closest && trigger.closest(".window-element-glass, .window-element");
+      const id = String(trigger.getAttribute("data-system-menu-window") || "").trim()
+        || (host ? String(host.id || "").replace(/^window-/, "") : "");
+      if (id) this.handleSystemMenuDoubleClick(id, trigger);
+    });
+    trigger.addEventListener("keydown", (e) => {
+      if (!e) return;
+      if (e.key === "Escape") { e.preventDefault(); this.closeSystemMenu(true); return; }
+      if (e.key !== "Enter" && e.key !== " ") return;
+      e.preventDefault();
+      const host = trigger.closest && trigger.closest(".window-element-glass, .window-element");
+      const id = String(trigger.getAttribute("data-system-menu-window") || "").trim()
+        || (host ? String(host.id || "").replace(/^window-/, "") : "");
+      if (id) this.toggleSystemMenu(id, trigger, e);
+    });
+  },
+
   _makeDraggable(el) {
     const header = el.querySelector(".window-header-glass") || el.querySelector(".window-header");
     if (!header) return;
+    this._bindSystemMenuTrigger(header);
     let dragging = false, pointerId = null, startX = 0, startY = 0;
     let initialLeft = 0, initialTop = 0, moved = false, previousUserSelect = "", dragFloating;
 
@@ -262,7 +445,7 @@
 
     const onDown = (e) => {
       if (e.pointerType === "mouse" && e.button !== 0) return;
-      if (e.target.closest(".window-dot") || e.target.closest("button") || e.target.closest(".window-resize-grip")) return;
+      if (e.target.closest(".window-dot") || e.target.closest("button") || e.target.closest(".window-resize-grip") || e.target.closest(".window-header-lead")) return;
       const id = el.id.replace("window-", "");
       this.focus(id);
       if (this._isSheetMode() || (this._isCompactLayout && this._isCompactLayout())) return;
@@ -321,7 +504,7 @@
     header.style.touchAction = "none";
     header.addEventListener("pointerdown", onDown);
     header.addEventListener("dblclick", (e) => {
-      if (e.target.closest(".window-dot") || e.target.closest("button")) return;
+      if (e.target.closest(".window-dot") || e.target.closest("button") || e.target.closest(".window-header-lead") || e.target.closest(".window-system-menu")) return;
       if (this._isSheetMode()) return;
       const id = el.id.replace("window-", "");
       if (this.isFullscreen && this.isFullscreen(id)) return;

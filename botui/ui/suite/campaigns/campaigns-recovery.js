@@ -13,8 +13,12 @@
 // code untouched and upgrades the two entry points it exposes.
 
 (function (window, document) {
-  function t(key, fallback) {
-    return typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
+  function t(key, fallback, params) {
+    var text = typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
+    Object.keys(params || {}).forEach(function (name) {
+      text = text.replace(new RegExp("\\{\\s*\\$?" + name + "\\s*\\}", "g"), String(params[name]));
+    });
+    return text;
   }
 
   function appRoot() {
@@ -63,6 +67,10 @@
   // administrator can fix.
   function failure(error) {
     var status = error && error.status;
+    if (!status && error && error.message) {
+      var match = /(?:API error:|:)\s*(401|403)\b/.exec(String(error.message));
+      if (match) status = Number(match[1]);
+    }
     if (status === 401 || status === 403) {
       return {
         state: "permission",
@@ -105,7 +113,9 @@
           if (listFailure) {
             var denied = failure(listFailure);
             setState(denied.state);
-            messageRow(denied.text, true);
+            // Only a recoverable outage offers Retry; a permission denial needs
+            // an administrator, not another request.
+            messageRow(denied.text, denied.state !== "permission");
           } else {
             setState(null);
           }
@@ -115,11 +125,17 @@
           // list on screen and announce the partial failure instead of leaving
           // the loading row behind.
           api.list = originalList;
+          if (listFailure) {
+            // #4310 — never paint old campaign data or Instagram rows behind a
+            // permission denial; clear both collections before rendering.
+            studio.state.campaigns = [];
+            studio.state.igCampaigns = [];
+          }
           if (typeof studio.monitor.render === "function") studio.monitor.render();
           if (listFailure) {
             var denied = failure(listFailure);
             setState(denied.state);
-            messageRow(denied.text, true);
+            messageRow(denied.text, denied.state !== "permission");
           } else {
             setState(null);
             console.warn("Campaigns: Instagram feed unavailable", error);
@@ -163,8 +179,9 @@
             setPending(false);
             if (status) {
               status.style.display = "block";
-              status.textContent = t("campaigns-publish-failed", "Publish failed: {error}")
-                .replace("{error}", (error && error.message) || String(error));
+              status.textContent = t("campaigns-publish-failed", "Publish failed: {error}", {
+                error: (error && error.message) || String(error)
+              });
             }
             throw error;
           });

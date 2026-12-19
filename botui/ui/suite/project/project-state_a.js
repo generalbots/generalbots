@@ -4,6 +4,44 @@ var currentZoom = 'week';
 function projectT(key, fallback, params) {
     return window.gbT ? window.gbT(key, fallback, params) : fallback;
 }
+// #4273 — every project mutation carries the last acknowledged revision so the
+// server can reject a stale edit with a comparison instead of overwriting a
+// newer committed plan. A rejected edit keeps the current plan intact.
+function projectRevision() {
+    var project = currentProjectData ||
+        (typeof window !== 'undefined' ? window.currentProjectData : null);
+    if (!project || project.revision == null) return null;
+    var value = Number(project.revision);
+    return isFinite(value) ? value : null;
+}
+function projectMutationBody(payload) {
+    var body = Object.assign({}, payload || {});
+    if (body.base_revision == null) {
+        var revision = projectRevision();
+        if (revision != null) body.base_revision = revision;
+    }
+    return body;
+}
+function projectIsConflict(status, data) {
+    return status === 409 || !!(data && data.code === 'revision_conflict');
+}
+function projectConflictMessage(data) {
+    var message = projectT('project-edit-conflict',
+        'The project changed elsewhere. Your draft is kept; reload before saving.');
+    if (data && data.expected_revision != null && data.current_revision != null) {
+        message += ' ' + projectT('project-edit-conflict-revisions',
+            'Expected revision ' + data.expected_revision + ', current revision ' + data.current_revision + '.',
+            { expected: data.expected_revision, current: data.current_revision });
+    }
+    return message;
+}
+function projectReadError(resp) {
+    return resp.text().then(function (text) {
+        var data = null;
+        try { data = text ? JSON.parse(text) : null; } catch (error) { data = null; }
+        return { ok: resp.ok, status: resp.status, data: data };
+    });
+}
 
 function projectAlert(message, title) {
     if (window.GBModal && typeof window.GBModal.alert === 'function') {
@@ -17,13 +55,35 @@ function projectAlert(message, title) {
 
 var currentProjectId = null;
 var currentProjectData = null;
+var currentContractualMilestoneId = null;
 var projectLoadGeneration = 0;
 var taskNameCache = {};
 var currentTasks = [];
 var currentTasksLoaded = false;
+var projectLoadFailure = null;
 var currentProjectAnalysis = null;
 var resourceById = {};
 var resourceReadGeneration = 0;
+
+// #4272 — resolve the milestone the contract commits to. Prefer an explicit
+// project setting, then a task marked as contractual, then a dated milestone
+// deadline; the resource-load preview consumes this id instead of guessing.
+function resolveContractualMilestoneId(project, tasks) {
+    if (!project) return null;
+    const settings = project.settings || {};
+    const explicit = project.contractual_milestone_id || project.contractualMilestoneId ||
+        settings.contractual_milestone_id || settings.contractualMilestoneId || null;
+    if (explicit) return String(explicit);
+    const list = Array.isArray(tasks) ? tasks : [];
+    const marked = list.find((task) => task && (task.contractual_milestone || task.contractualMilestone ||
+        task.is_contractual_milestone || task.isContractualMilestone ||
+        (task.meta && (task.meta.contractual_milestone || task.meta.contractualMilestone))));
+    if (marked) return String(marked.id);
+    const dated = list.find((task) => task && (task.is_milestone || task.isMilestone ||
+        String(task.task_type || task.taskType || '').toLowerCase() === 'milestone') &&
+        (task.deadline || (task.meta && task.meta.deadline)));
+    return dated ? String(dated.id) : null;
+}
 
 // Edit and export may only act on a project whose load actually finished.
 // #3786 — the task list is required: a header alone is not a loaded schedule.
@@ -130,18 +190,30 @@ function switchView(view) {
         container.classList.toggle('active', container.id === `${view}-view`);
     });
 
+    var viewSelect = document.getElementById('project-view-select');
+    if (viewSelect && viewSelect.value !== view) viewSelect.value = view;
+
     // #3749 — the phone view picker mirrors every switch, including the
     // default list view applied at boot.
     if (window.ProjectMobile && typeof window.ProjectMobile.syncView === 'function') {
         window.ProjectMobile.syncView(view);
+    }
+    if (view === 'variance' && window.ProjectTrackingUI && typeof window.ProjectTrackingUI.renderVariance === 'function') {
+        window.ProjectTrackingUI.renderVariance();
+    }
+    if (view === 'earned-value' && window.ProjectTrackingUI && typeof window.ProjectTrackingUI.renderEarnedValue === 'function') {
+        window.ProjectTrackingUI.renderEarnedValue();
+    }
+    if (view === 'resource' && typeof renderResourceView === 'function' && currentProjectId) {
+        renderResourceView();
     }
 }
 
 function zoomGantt(level) {
     currentZoom = level;
 
-    document.querySelectorAll('.zoom-btn').forEach(btn => {
-        btn.classList.toggle('active', btn.textContent.toLowerCase() === level);
+    document.querySelectorAll('.zoom-btn[data-zoom]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.zoom === level);
     });
 
     renderGantt(currentTasks, currentZoom);
@@ -205,7 +277,14 @@ function toggleDetailsPanel() {
     }
 }
 
-async function loadProjectData(projectId) {
+function loadProjectStatusReason(status) {
+    if (status === 401 || status === 403) return 'inaccessible';
+    if (status === 404) return 'removed';
+    if (status === 410) return 'archived';
+    return 'failed';
+}
+
+async function loadProjectData(projectId, options) {
     // #3362 — a slow response for project A must not render over project B
     // (or authorize Edit/Export while A was denied). Only the latest selection
     // may commit.
@@ -213,9 +292,11 @@ async function loadProjectData(projectId) {
     // required task list has loaded as an array. A failed task read is an
     // error state, not an empty plan.
     const generation = ++projectLoadGeneration;
+    projectLoadFailure = null;
     resourceReadGeneration += 1;
     currentProjectId = projectId;
     currentProjectData = null;
+    currentContractualMilestoneId = null;
     currentTasksLoaded = false;
     currentTasks = [];
     currentProjectAnalysis = null;
@@ -233,6 +314,7 @@ async function loadProjectData(projectId) {
         const resp = await fetch(`/api/projects/${projectId}`);
         if (generation !== projectLoadGeneration) return;
         if (!resp.ok) {
+            projectLoadFailure = { projectId: String(projectId), status: resp.status, reason: loadProjectStatusReason(resp.status) };
             projectAlert(projectT('project-load-failed', 'Could not load the selected project.'));
             showTaskLoadError(null, projectId, generation,
                 'project-load-failed', 'Could not load the selected project.');
@@ -243,11 +325,18 @@ async function loadProjectData(projectId) {
         if (!stagedProject || String(stagedProject.id || '') !== String(projectId)) {
             throw new Error('project id mismatch');
         }
+        if (stagedProject.archived_at || stagedProject.archived === true || stagedProject.archived === 'true') {
+            projectLoadFailure = { projectId: String(projectId), status: 200, reason: 'archived' };
+            showTaskLoadError(null, projectId, generation,
+                'project-load-failed', 'Could not load the selected project.');
+            return;
+        }
 
         phase = 'tasks';
         const tasksResp = await fetch(`/api/projects/${projectId}/tasks`);
         if (generation !== projectLoadGeneration) return;
         if (!tasksResp.ok) {
+            projectLoadFailure = { projectId: String(projectId), status: tasksResp.status, reason: loadProjectStatusReason(tasksResp.status) };
             showTaskLoadError(stagedProject, projectId, generation,
                 'project-tasks-load-failed', 'Could not load this project\'s tasks.');
             return;
@@ -258,6 +347,7 @@ async function loadProjectData(projectId) {
             tasks = await tasksResp.json();
         } catch (invalidJson) {
             if (generation !== projectLoadGeneration) return;
+            projectLoadFailure = { projectId: String(projectId), status: tasksResp.status, reason: 'failed' };
             showTaskLoadError(stagedProject, projectId, generation,
                 'project-tasks-load-failed', 'Could not load this project\'s tasks.');
             return;
@@ -265,6 +355,7 @@ async function loadProjectData(projectId) {
         // Recheck the generation after parsing JSON, not just after the fetch.
         if (generation !== projectLoadGeneration) return;
         if (!Array.isArray(tasks)) {
+            projectLoadFailure = { projectId: String(projectId), status: tasksResp.status, reason: 'failed' };
             showTaskLoadError(stagedProject, projectId, generation,
                 'project-tasks-load-failed', 'Could not load this project\'s tasks.');
             return;
@@ -307,6 +398,7 @@ async function loadProjectData(projectId) {
         // Commit the staged project and rows only after every required read
         // completed, then paint every view.
         currentProjectData = stagedProject;
+        currentContractualMilestoneId = resolveContractualMilestoneId(stagedProject, tasks);
         currentTasksLoaded = true;
         currentProjectAnalysis = analysis;
         resources.forEach((r) => { resourceById[r.id] = r.name || r.email || r.id; });
@@ -322,16 +414,23 @@ async function loadProjectData(projectId) {
         renderBoardView(tasks);
         renderTimelineView(tasks);
         renderResourceView();
+        if (typeof window.syncProjectScheduleDirection === "function") window.syncProjectScheduleDirection();
+        if (window.ProjectTrackingUI) window.ProjectTrackingUI.refresh();
         if (window.ProjectStatusPanel) window.ProjectStatusPanel.render();
         bindProjectCommentsBadge();
+        if (window.ProjectNavigation && typeof window.ProjectNavigation.afterLoad === 'function') {
+            window.ProjectNavigation.afterLoad(projectId, options || {});
+        }
     } catch (e) {
         if (generation !== projectLoadGeneration) return;
         console.error('Failed to load project data:', e);
         if (phase === 'tasks') {
+            projectLoadFailure = { projectId: String(projectId), status: 0, reason: 'failed' };
             showTaskLoadError(stagedProject, projectId, generation,
                 'project-tasks-load-failed', 'Could not load this project\'s tasks.');
             return;
         }
+        projectLoadFailure = { projectId: String(projectId), status: 0, reason: 'failed' };
         projectAlert(projectT('project-load-failed', 'Could not load the selected project.'));
         showTaskLoadError(null, projectId, generation,
             'project-load-failed', 'Could not load the selected project.');
@@ -367,13 +466,21 @@ async function updateProjectStatus(status) {
         const resp = await fetch(`/api/projects/${currentProjectId}/status`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ status })
+            body: JSON.stringify(projectMutationBody({ status }))
         });
         if (resp.ok) {
             loadProjectData(currentProjectId);
+        } else {
+            const result = await projectReadError(resp);
+            projectAlert(projectIsConflict(result.status, result.data)
+                ? projectConflictMessage(result.data)
+                : projectT('project-status-rejected',
+                    'The status change was rejected: {error}. The project and its tasks are unchanged.',
+                    { error: (result.data && result.data.error) || ('HTTP ' + result.status) }));
         }
     } catch (e) {
         console.error('Failed to update project status:', e);
+        projectAlert(projectT('project-error', 'Error: ' + (e.message || String(e)), { error: e.message }));
     }
 }
 
@@ -411,8 +518,11 @@ function bindProjectCommentsBadge() {
     });
 }
 
-function selectProject(projectId) {
-    loadProjectData(projectId);
+function selectProject(projectId, options) {
+    if (window.ProjectNavigation && typeof window.ProjectNavigation.beforeSelect === 'function') {
+        window.ProjectNavigation.beforeSelect(projectId, options || {});
+    }
+    return loadProjectData(projectId, options || {});
 }
 
 function renderProjectHeader(project, tasks) {
@@ -437,7 +547,13 @@ function renderProjectHeader(project, tasks) {
     if (progressEl && tasks && tasks.length > 0) {
         const completed = tasks.filter(t => t.status === 'Completed' || t.percent_complete === 100).length;
         const pct = Math.round((completed / tasks.length) * 100);
-        progressEl.querySelector('.progress-value').textContent = `${pct}%`;
+        const workPct = Math.round(tasks.reduce((sum, t) => sum + Number(t.percent_complete != null ? t.percent_complete : (t.percentComplete || 0)), 0) / tasks.length);
+        const physical = tasks.some(t => t.physical_percent_complete != null)
+            ? Math.round(tasks.reduce((sum, t) => sum + Number(t.physical_percent_complete || 0), 0) / tasks.length)
+            : null;
+        progressEl.querySelector('.progress-value').textContent = physical != null
+            ? `${physical}% ${projectT('project-physical-short', 'phys')} · ${workPct}% ${projectT('project-work-short', 'work')}`
+            : `${pct}% (${completed}/${tasks.length})`;
     } else if (progressEl) {
         progressEl.querySelector('.progress-value').textContent = '--';
     }
@@ -449,6 +565,12 @@ function renderGanttTable(tasks) {
 
     if (!tasks || tasks.length === 0) {
         body.innerHTML = '<div class="empty-state-inline">' + projectT('project-empty-tasks', 'No tasks in this project') + '</div>';
+        return;
+    }
+
+    if (window.ProjectTaskSheet && typeof window.ProjectTaskSheet.render === 'function') {
+        window.ProjectTaskSheet.init();
+        if (window.currentTasks !== tasks) window.ProjectTaskSheet.render(tasks);
         return;
     }
 
@@ -583,10 +705,24 @@ async function renderResourceView() {
             return;
         }
         let html = '<table class="task-list-table resource-table"><thead><tr><th>Name</th><th>Type</th><th>Email</th><th>Max Units</th><th>Rate</th></tr></thead><tbody>';
+        const projectUnitsVersion = currentProjectData && currentProjectData.settings
+            ? (currentProjectData.settings.resource_units_version != null
+                ? currentProjectData.settings.resource_units_version
+                : currentProjectData.settings.resourceUnitsVersion)
+            : null;
+        const resourceUnitsText = (r, type) => {
+            const isWork = !type || String(type).toLowerCase() === 'work';
+            if (r.max_units == null) return isWork ? '100%' : '-';
+            let value = Number(r.max_units);
+            if (!isFinite(value)) return '-';
+            const version = r.units_version != null ? r.units_version : projectUnitsVersion;
+            if (version === 'ratio' || version === 1 || version === '1') value *= 100;
+            return isWork ? `${value}%` : String(value);
+        };
         for (const r of resources) {
             const type = (r.resource_type && typeof r.resource_type === 'string') ? r.resource_type : 'work';
             const rate = r.standard_rate != null ? r.standard_rate : '-';
-            const units = r.max_units != null ? `${r.max_units}%` : '100%';
+            const units = resourceUnitsText(r, type);
             html += `
                 <tr>
                     <td>${r.name || ''}</td>
@@ -636,14 +772,19 @@ function showTaskDetail(taskId) {
         .map((t) => `<option value="${t.id}">${t.name || t.id}</option>`)
         .join('');
     panel.innerHTML = `
-        <h4 class="td-title">${task.name || 'Task'}</h4>
+        <h4 class="td-title">${task.name || 'Task'}
+            <button type="button" class="btn-secondary td-inspect-btn" id="task-inspect-btn"
+                onclick="showTaskInspector('${taskId}')">${projectT('project-task-inspector', 'Task Inspector')}</button>
+        </h4>
         <div class="td-grid">
             <div><label>Start</label><span>${task.start_date || task.startDate || '-'}</span></div>
             <div><label>End</label><span>${task.end_date || task.endDate || '-'}</span></div>
             <div><label>Duration</label><span>${projectDurationText(task)}</span></div>
             <div><label>Status</label><span>${task.status || '-'}</span></div>
             <div><label>Assignee</label><span>${assigneeNames(task)}</span></div>
+            <div><label>${projectT('project-task-deadline', 'Deadline')}</label><span>${(task.deadline || (task.meta && task.meta.deadline)) || '-'}</span></div>
         </div>
+        ${typeof window.taskScheduleMarkup === 'function' ? window.taskScheduleMarkup(task) : ''}
         ${projectAnalysisSection(taskId)}
         <div class="form-group td-progress">
             <label for="td-progress-input">Progress: <span id="td-progress-label">${pct}%</span></label>
@@ -653,6 +794,9 @@ function showTaskDetail(taskId) {
                 onchange="updateTaskProgress('${taskId}', this.value)" />
             <span id="td-progress-val" class="td-progress-val" aria-hidden="true">${pct}%</span>
             <p id="td-progress-feedback" class="td-progress-feedback" role="status" aria-live="polite"></p>
+        </div>
+        <div class="td-section">
+            <button type="button" class="btn-secondary" id="td-record-actuals-btn" onclick="window.ProjectTrackingActuals && window.ProjectTrackingActuals.open('${taskId}')" data-i18n="project-record-actuals">${projectT('project-record-actuals', 'Record actuals')}</button>
         </div>
         <div class="td-section">
             <h5>Dependencies</h5>
@@ -672,6 +816,7 @@ function showTaskDetail(taskId) {
     `;
     const detailsPanel = document.getElementById('details-panel');
     if (detailsPanel) detailsPanel.classList.remove('collapsed');
+    if (typeof window.previewTaskScheduleRules === 'function') window.previewTaskScheduleRules(taskId);
     // #3749 — selecting a task opens the phone sheet and its scrim.
     if (window.ProjectMobile && typeof window.ProjectMobile.syncDetails === 'function') {
         window.ProjectMobile.syncDetails();

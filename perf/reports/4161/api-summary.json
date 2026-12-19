@@ -1,0 +1,60 @@
+{
+  "issue": 4161,
+  "redacted": true,
+  "evidence_source": "slo-api-report (synthetic k6 summary: rest.api_ms p95=210ms, http_req_failed=0.003)",
+  "summary": "SLO API summary: selected=2 evaluated=2 skipped=0 breached=0 completeness=complete ids=api_p95,rest_p95",
+  "ok": true,
+  "profile": "local-mock",
+  "class": "api",
+  "comparison": "threshold-validation",
+  "selected": 2,
+  "evaluated": 2,
+  "skipped": 0,
+  "breached": 0,
+  "complete": true,
+  "completeness": "complete",
+  "selected_ids": [
+    "api_p95",
+    "rest_p95"
+  ],
+  "evaluated_ids": [
+    "api_p95",
+    "rest_p95"
+  ],
+  "skipped_ids": [],
+  "breached_ids": [],
+  "snapshot": {
+    "profile": "local-mock",
+    "source": "k6",
+    "measured_at": "2026-12-17T00:00:00Z",
+    "window_days": 0,
+    "provisional": false
+  },
+  "warnings": [],
+  "slos": [
+    {
+      "id": "api_p95",
+      "source": "rest.api_ms",
+      "stat": "p95",
+      "op": "lte",
+      "target": 500.0,
+      "unit": "ms",
+      "window": "30d",
+      "profile": "local-mock",
+      "class": "api",
+      "met": true
+    },
+    {
+      "id": "rest_p95",
+      "source": "rest.api_ms",
+      "stat": "p95",
+      "op": "lte",
+      "target": 500.0,
+      "unit": "ms",
+      "window": "30d",
+      "profile": "local-mock",
+      "class": "api",
+      "met": true
+    }
+  ]
+}

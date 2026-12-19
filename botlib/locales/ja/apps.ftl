@@ -126,6 +126,7 @@ timer-custom-minutes = 分
 timer-custom-seconds = 秒
 timer-custom-name = ルーティン名（任意）
 timer-custom-apply = カウントダウンを使用
+timer-custom-invalid-duration = 分と秒は整数のみ入力してください（秒は0〜59）。小数や指数表記は使用できません。
 timer-routine-save = ルーティンを保存
 timer-routines-title = 保存した集中ルーティン
 timer-routines-empty = 名前付きルーティンを保存するとオフラインで再利用できます。
@@ -279,6 +280,34 @@ vibe-mcp-servers = 🔌 MCP サーバー
 
 # semantic i18n key (#2542)
 vibe-loading-servers = サーバーを読み込み中...
+
+vibe-mcp-toolbar = MCP
+vibe-mcp-check-all = すべて確認
+vibe-mcp-check = 確認
+vibe-mcp-select-project = MCP サーバーを管理するプロジェクトを選択してください。
+vibe-mcp-no-bot-mapping = このプロジェクトにリンクされたボットはありません。
+vibe-mcp-project-map-failed = このプロジェクトにリンクされたボットを解決できませんでした。
+vibe-mcp-load-failed = MCP サーバーを利用できません
+vibe-mcp-toggle-failed = MCP サーバーの更新に失敗しました
+vibe-mcp-check-failed = MCP の確認に失敗しました
+vibe-mcp-status-disabled = 無効
+vibe-mcp-status-connected = 接続済み
+vibe-mcp-status-unavailable = 利用不可
+vibe-mcp-status-stale = 古い情報
+vibe-mcp-status-unchecked = 未確認
+vibe-mcp-tools-unknown = ツール不明 — 未確認
+vibe-mcp-tools-unavailable = ツールを利用できません
+vibe-mcp-tools-stale = 以前の検出結果は古くなっています。再確認してください
+vibe-mcp-tools-zero = 0 個のツール
+vibe-mcp-tools-count = {count} 個のツール
+vibe-mcp-empty = 選択したボットに MCP サーバーは設定されていません。
+vibe-mcp-last-checked = 最終確認 {time}
+vibe-mcp-response-time = {ms} ms
+vibe-mcp-disabled-no-probe = MCP サーバーは無効です。確認は送信されませんでした
+vibe-mcp-invalid-response = サーバーが無効な応答を返しました
+vibe-mcp-request-failed = リクエストに失敗しました
+vibe-mcp-http-error = リクエストに失敗しました (HTTP {status})
+vibe-mcp-bot = ボット: {bot}
 
 # semantic i18n key (#2542)
 pos-title = POS
@@ -866,6 +895,7 @@ banking-tab-statements = 明細
 
 # semantic i18n key (#2542)
 banking-tab-reports = レポート
+banking-report-generation-unavailable = このビルドではレポート生成を利用できません
 
 # semantic i18n key (#2542)
 banking-transfer-title = 新しいPIX送金
@@ -1175,6 +1205,7 @@ o365-integration-managed = o365 連携はワークスペースによって管理
 
 # semantic i18n key (#2542)
 o365-create-meeting = 会議を作成
+o365-calendar-create-unavailable = カレンダーの予定作成は現在利用できません。
 
 # semantic i18n key (#2542)
 retail-management-title = 小売管理
@@ -1330,6 +1361,17 @@ retail-replenish-past = 受領済み
 retail-replenish-undated = 日付なし
 retail-replenish-invalid = 数量が無効です
 
+# #4443 mobile layout: table regions and stock columns
+retail-table-region-branches = 支店テーブル
+retail-table-region-stock = 在庫テーブル
+retail-table-region-promotions = プロモーションテーブル
+retail-table-region-suppliers = 仕入先テーブル
+retail-table-region-replenishment = 補充計画テーブル
+retail-col-on-hand = 手持在庫
+retail-col-reserved = 引当済み
+retail-col-available = 利用可能
+retail-col-min = 最小
+
 # semantic i18n key (#2542)
 
 # semantic i18n key (#2542)
@@ -1472,7 +1514,7 @@ goals-link-empty-search = 検索に一致する目標はありません。
 goals-link-detach = 目標のリンクを解除
 goals-link-load-failed = 現在、目標を利用できません。
 goals-link-saved = 目標をリンクしました。
-goals-link-removed = 目標のリンクを解除しました。
+goals-link-unlinked = 目標のリンクを解除しました。
 goals-link-attach-failed = 目標をリンクできませんでした。
 goals-link-detach-failed = 目標のリンクを解除できませんでした。
 chat-link-goal = 目標にリンク
@@ -1665,7 +1707,7 @@ timeclock-employees-failed = 従業員を読み込めませんでした。従業
 timeclock-request-failed = リクエストを送信できませんでした: {error}
 
 # #3362 — audit fixes
-plan-status-sync-failed = 同期に失敗しました — このデバイスにのみ保存されています
+plan-status-sync-failed = 保存されていません — 変更はここに保持されています。接続を確認して再試行してください。
 o365-connect = 接続
 o365-connecting = o365 に接続しています…
 o365-redirecting = 承認のために Microsoft へリダイレクトしています…
@@ -1690,8 +1732,6 @@ canvas-retry = 再試行
 
 # --- #3424/#3430/#3432/#3436 launcher cleanup ---
 app-removed-title = アプリは削除されました
-app-removed-concierge = Concierge は削除されました。Chat のアシスタントに目標の計画を依頼してください。
-app-removed-compliance = Compliance は削除されました。監査データは利用するサーバー機能で引き続き利用できます。
 app-admin-only-title = 管理者のみ
 app-admin-only-body = このコンソールは管理者アカウントのみ利用できます。
 
@@ -1889,6 +1929,10 @@ store-action-request = アクセスをリクエスト
 store-action-unavailable = 利用不可
 store-action-details = 詳細
 store-installs = {count} 件インストール
+store-action-enabling = 有効化中…
+store-action-removing = 削除中…
+store-enable-failed = ストアはこのアプリを有効化できませんでした。もう一度お試しください。
+store-remove-failed = ストアはこのアプリを削除できませんでした。もう一度お試しください。
 store-request-hint = このアプリはリクエストに応じて利用できます。管理者にこのアカウントでの有効化を依頼してください。
 store-unavailable-hint = このアプリは現在の配備では実行できません。
 store-detail-category = カテゴリ
@@ -2023,7 +2067,6 @@ notes-find-hidden = ボードを表示すると検索結果が見られます。
 # ---------------------------------------------------------------------------
 # #3533-#3547 utility app interaction improvements
 # ---------------------------------------------------------------------------
-concierge-planning-prompt = 目標を具体的なステップに分解するのを手伝ってください。
 
 # #3536 — resume at the exact lesson and trustworthy progress
 learn-app-ai-apply = 提案を使用
@@ -2172,3 +2215,12 @@ plan-empty-unreadable-body = このデバイスに保存されたプランを読
 plan-empty-retry = 再試行
 plan-empty-reset = 新しいプランを開始
 plan-empty-reset-confirm = 新しいプランを開始しますか？このデバイスに保存されたプランは置き換えられます。
+plan-empty-saved-body = この保存済みプランにはタスクがありません。タスクを追加するか、サンプルタスクを読み込んでください。
+plan-server-unavailable = サーバーに接続できません。プランはこのデバイスに保存されています。
+plan-server-retry = 接続を再試行
+
+learn-app-status-unavailable = 利用できません
+
+retail-replenish-unlimited = 在庫は無制限です。購入は提案されません。
+retail-replenish-supply-unavailable = 在庫供給が利用できないため、購入は提案されません。
+retail-replenish-stock-unavailable = 現在在庫データを利用できないため、補充を計画できません。

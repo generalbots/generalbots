@@ -1,0 +1,183 @@
+/* Calculator history pane: one visibility/layout contract for every mode. */
+
+.gb-calc-history {
+  box-sizing: border-box;
+  width: 220px;
+  max-width: 100%;
+  flex-shrink: 0;
+  min-width: 0;
+  min-height: 0;
+  border-left: 1px solid var(--id-line);
+  background: var(--id-surface-solid);
+  display: flex;
+  flex-direction: column;
+}
+
+.gb-calc.is-scientific .gb-calc-shell {
+  overflow: hidden;
+}
+
+.gb-calc.is-scientific .gb-calc-main {
+  flex: 0 1 auto;
+  overflow-y: auto;
+}
+
+.gb-calc.is-scientific .gb-calc-history {
+  width: auto;
+  max-height: min(50%, 220px);
+  border-left: 0;
+  border-top: 1px solid var(--id-line);
+}
+
+.gb-calc-history-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--id-space-2);
+  min-width: 0;
+  padding: 10px 12px;
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  color: var(--id-muted);
+  overflow-wrap: anywhere;
+}
+
+.gb-calc-history-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  margin: 0;
+  padding: 0 8px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.gb-calc-history-item {
+  min-width: 0;
+  padding: 7px 9px;
+  border-radius: var(--id-radius-sm);
+  cursor: pointer;
+  text-align: right;
+  overflow-wrap: anywhere;
+  transition: background 120ms;
+}
+
+.gb-calc-history-item:hover,
+.gb-calc-history-item.is-selected {
+  background: var(--id-hover-bg);
+}
+
+.gb-calc-history-item.is-selected {
+  box-shadow: inset 3px 0 0 var(--id-accent);
+}
+
+.gb-calc-history-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--id-space-1);
+  min-width: 0;
+}
+
+.gb-calc-history-item .h-meta {
+  display: block;
+  font-size: var(--text-2xs);
+  color: var(--id-muted);
+  overflow-wrap: anywhere;
+}
+
+.gb-calc-history-item .h-expr {
+  display: block;
+  max-width: 100%;
+  font-size: var(--text-2xs);
+  color: var(--id-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gb-calc-history-item .h-result {
+  display: block;
+  font-size: var(--id-text-md);
+  font-weight: 600;
+  color: var(--id-ink);
+  overflow-wrap: anywhere;
+}
+
+.gb-calc-history-empty {
+  padding: 18px 12px;
+  font-size: var(--text-2xs);
+  color: var(--id-muted);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.gb-calc-history-item .h-expr,
+.gb-calc-history-item .h-result {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: right;
+  cursor: pointer;
+}
+
+.gb-calc-history-item .h-expr:focus-visible,
+.gb-calc-history-item .h-result:focus-visible {
+  box-shadow: var(--id-focus);
+  outline: none;
+}
+
+@media (any-pointer: coarse) {
+  .gb-calc-history-item .h-expr,
+  .gb-calc-history-item .h-result {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    min-height: 44px;
+  }
+}
+
+/* One responsive contract for every mode: the pane follows its own
+   calculator width instead of hiding below a viewport media query. */
+@container gb-calc (max-width: 720px) {
+  .gb-calc .gb-calc-shell,
+  .gb-calc.is-scientific .gb-calc-shell {
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .gb-calc-main {
+    gap: var(--id-space-2);
+    padding: var(--id-space-2);
+  }
+  .gb-calc .gb-calc-main,
+  .gb-calc.is-scientific .gb-calc-main {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .gb-calc-main > .gb-calc-standard {
+    min-height: 44px;
+  }
+  .gb-calc-main > .gb-calc-converter {
+    flex-shrink: 0;
+  }
+  .gb-calc .gb-calc-history,
+  .gb-calc.is-scientific .gb-calc-history {
+    width: auto;
+    max-width: 100%;
+    max-height: min(50%, 20rem);
+    border-left: 0;
+    border-top: 1px solid var(--id-line);
+    border-radius: var(--id-radius-panel) var(--id-radius-panel) 0 0;
+    background: var(--id-surface-solid);
+    box-shadow: var(--id-shadow-float);
+  }
+  .gb-calc-conv-row {
+    grid-template-columns: minmax(0, 1fr) minmax(96px, 140px);
+  }
+}

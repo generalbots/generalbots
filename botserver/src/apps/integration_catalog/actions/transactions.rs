@@ -309,3 +309,45 @@ pub(crate) const BANKING_ACTIONS: &[ActionTemplate] = &[
         TRANSFER_CREATE,
     ),
 ];
+
+/// Read-only bank-feed action profile for the Banking category
+/// (#4387/#4388/#4391/#4392/#4393). Every action is a read: balances and
+/// transaction history are never paired with a transfer, payment initiation
+/// or mandate action, so a read-only feed grant can never inherit write risk.
+pub(crate) const BANKING_FEED_ACTIONS: &[ActionTemplate] = &[
+    read(
+        "accounts.list",
+        "list",
+        "List authorized accounts",
+        "List accounts covered by the read-only grant (masked references only).",
+        LIST_PARAMS,
+    ),
+    read(
+        "balances.get",
+        "get",
+        "Get account balance",
+        "Read booked and available balance for an authorized account.",
+        GET_PARAMS,
+    ),
+    read(
+        "transactions.list",
+        "list",
+        "List bank transactions",
+        "Fetch posted and pending transactions for an authorized account.",
+        REPORT_RANGE,
+    ),
+    read(
+        "transactions.search",
+        "search",
+        "Search bank transactions",
+        "Search imported transactions inside the authorized workspace scope.",
+        SEARCH_PARAMS,
+    ),
+    read(
+        "statements.list",
+        "list",
+        "List balance statements",
+        "List read-only balance statements for a selected account and period.",
+        REPORT_RANGE,
+    ),
+];

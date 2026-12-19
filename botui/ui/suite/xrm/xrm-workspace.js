@@ -1,8 +1,22 @@
 /* Shared navigation for suite deep links, the desktop rail and compact selector. */
 (() => {
     "use strict";
-    const root = document.querySelector('.xrm-container');
+    function findRoot() {
+        const script = document.currentScript;
+        const scope = script && script.parentNode;
+        if (scope && typeof scope.querySelector === 'function') {
+            const scoped = scope.querySelector('.xrm-container.gb-panes');
+            if (scoped) return scoped;
+        }
+        const roots = [...document.querySelectorAll('.xrm-container.gb-panes')];
+        for (let i = roots.length - 1; i >= 0; i -= 1) {
+            if (!roots[i].__xrmWorkspaceBound) return roots[i];
+        }
+        return roots[roots.length - 1] || null;
+    }
+    const root = findRoot();
     if (!root) return;
+    root.__xrmWorkspaceBound = true;
     const tabs = [...root.querySelectorAll('.xrm-tab')];
     const mobile = root.querySelector('.xrm-mobile-nav');
     const paths = {
@@ -42,20 +56,39 @@
         });
         root.querySelectorAll('.xrm-view').forEach(el => el.classList.toggle('active', panel === el));
         mobile.value = view;
-        if (view === 'relationships' && (category || !panel.firstElementChild)) window.loadXrmRelationships?.(category);
+        if (view === 'relationships' && (category || !panel.firstElementChild)) window.loadXrmRelationships?.(category, root);
         if (view === 'automation') window.loadXrmAutomation?.();
         if (view === 'campaigns' && category) window.openXrmCampaign?.(category);
         if (view === 'ideas') window.loadXrmIdeas?.();
         if (view === 'programs') window.loadXrmProgrammes?.();
         if (view === 'tasks') window.loadXrmTasks?.();
         if (view === 'intel') window.loadXrmIntel?.();
-        if (['deals','opportunities','contacts','accounts'].includes(view)) window.reloadXrmGrid?.(view);
+        if (['deals','opportunities','contacts','accounts'].includes(view)) window.reloadXrmGrid?.(view, root);
     }
-    window.openXrmView = (view, category) => {
+    const openView = (view, category) => {
         if (category) activate(view, category);
         else tabs.find(tab => tab.dataset.view === view)?.click();
     };
-    mobile.onchange = () => window.openXrmView(mobile.value);
+    root.__xrmOpenView = openView;
+    function visibleRoot(target) {
+        const scoped = target && typeof target.querySelector === 'function'
+            ? target.querySelector('.xrm-container.gb-panes')
+            : target && target.matches && target.matches('.xrm-container.gb-panes') ? target : null;
+        if (scoped && typeof scoped.__xrmOpenView === 'function') return scoped;
+        const activeId = window.WindowManager && window.WindowManager.activeWindowId;
+        const activeWindow = activeId ? document.getElementById('window-' + activeId) : null;
+        const activeRoot = activeWindow && activeWindow.querySelector
+            ? activeWindow.querySelector('.xrm-container.gb-panes') : null;
+        if (activeRoot && typeof activeRoot.__xrmOpenView === 'function') return activeRoot;
+        const roots = [...document.querySelectorAll('.xrm-container.gb-panes')];
+        return roots.find(item => typeof item.__xrmOpenView === 'function') || null;
+    }
+    window.openXrmView = (view, category, targetRoot) => {
+        const owner = targetRoot && typeof targetRoot.__xrmOpenView === 'function'
+            ? targetRoot : visibleRoot(targetRoot);
+        if (owner) owner.__xrmOpenView(view, category);
+    };
+    mobile.onchange = () => openView(mobile.value);
     // #3658 — the frame labels the rail after this module has set the mask
     // icons, so a collapsed rail keeps the destination glyphs.
     if (window.GBFrame && typeof window.GBFrame.autoInit === "function") window.GBFrame.autoInit();
@@ -109,9 +142,10 @@
         }
     });
     function boot() {
-        const params = window.__gbAppParams__ || {};
+        const host = root.closest('.window-element-glass, .window-element') || root.closest('.window-body');
+        const params = (host && host.__gbWindowParams) || window.__gbAppParams__ || {};
         const view = params.view || new URLSearchParams(location.search).get('view');
-        if (tabs.some(t => t.dataset.view === view)) window.openXrmView(view, params.category);
+        if (tabs.some(t => t.dataset.view === view)) openView(view, params.category);
         else if (mobile.value === 'relationships') activate('relationships', params.category);
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, {once:true});

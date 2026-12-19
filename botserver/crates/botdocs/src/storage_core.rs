@@ -210,6 +210,8 @@ pub fn parse_html_to_paragraphs(html: &str) -> Vec<ParagraphData> {
     let mut tag_name = String::new();
     let mut is_closing = false;
     let mut text_buffer = String::new();
+    let mut skip_tag: Option<String> = None;
+    let mut skip_depth: usize = 0;
 
     let mut bold_stack: i32 = 0;
     let mut italic_stack: i32 = 0;
@@ -231,6 +233,30 @@ pub fn parse_html_to_paragraphs(html: &str) -> Vec<ParagraphData> {
                 in_tag = false;
                 let tag = tag_name.to_lowercase();
                 let tag_trimmed = tag.split_whitespace().next().unwrap_or("");
+
+                if let Some(active) = skip_tag.clone() {
+                    if is_closing {
+                        if tag_trimmed == active {
+                            skip_depth = skip_depth.saturating_sub(1);
+                            if skip_depth == 0 {
+                                skip_tag = None;
+                            }
+                        }
+                    } else if tag_trimmed == active {
+                        skip_depth += 1;
+                    }
+                    tag_name.clear();
+                    continue;
+                }
+                if !is_closing
+                    && (tag_trimmed == "caption"
+                        || (tag_trimmed == "div" && tag.contains("gb-docx-compat-note")))
+                {
+                    skip_tag = Some(tag_trimmed.to_string());
+                    skip_depth = 1;
+                    tag_name.clear();
+                    continue;
+                }
 
                 if is_closing {
                     match tag_trimmed {
@@ -308,6 +334,7 @@ pub fn parse_html_to_paragraphs(html: &str) -> Vec<ParagraphData> {
             _ if in_tag => {
                 tag_name.push(ch);
             }
+            _ if skip_tag.is_some() => {}
             _ => {
                 text_buffer.push(ch);
             }
@@ -351,6 +378,16 @@ pub async fn load_docx_from_drive(
     .await
     {
         log::warn!("docs: could not persist the opened DOCX: {error}");
+        if let Err(marker_error) = crate::storage_docx_source::mark_docx_source_history(
+            state,
+            user_identifier,
+            &doc.id,
+            &doc.content,
+        )
+        .await
+        {
+            log::warn!("docs: could not persist the opened DOCX origin marker: {marker_error}");
+        }
     }
     Ok(doc)
 }
@@ -372,12 +409,16 @@ pub async fn load_docx_from_bytes(
 
     let html_content = match crate::ooxml::load_docx_preserving(bytes) {
         Ok(ooxml_doc) => {
-            let paragraphs: Vec<String> = ooxml_doc
-                .paragraphs
-                .iter()
-                .map(|p| p.html.clone())
-                .collect();
-            paragraphs_inner_html_to_html(&paragraphs)
+            if !ooxml_doc.html.is_empty() {
+                ooxml_doc.html
+            } else {
+                let paragraphs: Vec<String> = ooxml_doc
+                    .paragraphs
+                    .iter()
+                    .map(|p| p.html.clone())
+                    .collect();
+                paragraphs_inner_html_to_html(&paragraphs)
+            }
         }
         Err(_) => convert_docx_to_html(bytes)?,
     };

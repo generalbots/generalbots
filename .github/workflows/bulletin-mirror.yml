@@ -50,7 +50,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Prove the checksum gate fails closed
-        run: python3 scripts/bulletin_mirror.py --self-test
+        run: cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin content-tools -- bulletin_mirror --self-test
 
   publish:
     name: Build, sign and publish immutable mirror
@@ -94,10 +94,10 @@ jobs:
       - name: Build and verify content-addressed bundle
         run: |
           set -euo pipefail
-          python3 scripts/bulletin_mirror.py build \
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin content-tools -- bulletin_mirror build \
             --source website --revision "$WEBSITE_REF" --out /tmp/bulletin
-          python3 scripts/bulletin_mirror.py verify --bundle /tmp/bulletin
-          prefix=$(python3 -c 'import json; print(json.load(open("/tmp/bulletin/manifest.json"))["tree_digest"][:16])')
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin content-tools -- bulletin_mirror verify --bundle /tmp/bulletin
+          prefix=$(jq -r '.tree_digest[:16]' /tmp/bulletin/manifest.json)
           echo "BULLETIN_PREFIX=$prefix" >> "$GITHUB_ENV"
           {
             echo "### Bulletin mirror"
@@ -135,7 +135,7 @@ jobs:
           tag="bulletin-${BULLETIN_PREFIX}"
           gh release create "$tag" /tmp/bulletin/* \
             --repo "$GH_REPO" --title "Security bulletin $tag" \
-            --notes "Immutable advisory tree, revision $WEBSITE_REF. Verify with scripts/bulletin_mirror.py."
+            --notes "Immutable advisory tree, revision $WEBSITE_REF. Verify with the Rust content-tools bulletin_mirror verify command."
           echo "published $tag to $GH_REPO"
       - name: Publish to independent second surface
         env:
@@ -167,7 +167,7 @@ jobs:
           set -euo pipefail
           url_a="${SURFACE_A/<PREFIX>/$BULLETIN_PREFIX}"
           url_b="${SURFACE_B/<PREFIX>/$BULLETIN_PREFIX}"
-          python3 scripts/bulletin_mirror.py check-mirrors \
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin content-tools -- bulletin_mirror check-mirrors \
             --url "$url_a" --url "$url_b" --expected-revision "$WEBSITE_REF"
 
   verify:
@@ -207,7 +207,7 @@ jobs:
           set -euo pipefail
           url_a="${SURFACE_A/<PREFIX>/$PREFIX}"
           url_b="${SURFACE_B/<PREFIX>/$PREFIX}"
-          python3 scripts/bulletin_mirror.py check-mirrors \
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin content-tools -- bulletin_mirror check-mirrors \
             --url "$url_a" --url "$url_b" --expected-revision "$REVISION"
       - name: Uptime probe from outside the primary provider
         env:

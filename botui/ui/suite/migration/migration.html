@@ -178,7 +178,8 @@
             <h2 data-i18n="migration-unmatched-title">Unmatched queue</h2>
             <span data-unmatched-count role="status" aria-live="polite"></span>
           </div>
-          <div class="gb-mig-viewport" data-unmatched-queue></div>
+          <div class="gb-mig-viewport" data-unmatched-queue tabindex="0" role="region"
+            aria-label="Unmatched queue" data-i18n-aria-label="migration-unmatched-title"></div>
           <p class="gb-mig-note" data-i18n="migration-unmatched-note">
             A job cannot be scheduled while this queue has rows. Map, create a
             target user or skip each row with a reason.
@@ -189,7 +190,8 @@
             <h2 data-i18n="migration-identity-title">Identity map</h2>
             <span data-identity-count role="status" aria-live="polite"></span>
           </div>
-          <div class="gb-mig-viewport" data-identity-table></div>
+          <div class="gb-mig-viewport" data-identity-table tabindex="0" role="region"
+            aria-label="Identity map" data-i18n-aria-label="migration-identity-title"></div>
         </div>
       </div>
 
@@ -255,6 +257,7 @@
 <script src="/suite/migration/modules/01_state.js"></script>
 <script src="/suite/migration/modules/00_preview.js"></script>
 <script src="/suite/migration/modules/02_api.js?v=2"></script>
+<script src="/suite/migration/modules/03a_virtual_list.js"></script>
 <script src="/suite/migration/modules/03_inventory.js"></script>
 <script src="/suite/migration/modules/03b_inventory_export.js"></script>
 <script src="/suite/migration/modules/04_mapping.js"></script>

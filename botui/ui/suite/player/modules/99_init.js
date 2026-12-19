@@ -3,33 +3,112 @@
 /* Composition root: DOM wiring, drawers, keyboard/touch and lifecycle. Only
    this file runs on load. */
 
+let plDrawerTrigger = null;
+
 function plOn(id, event, handler) {
     const node = document.getElementById(id);
     if (node) node.addEventListener(event, handler);
 }
 
+function plPaneWidth() {
+    const app = document.getElementById("player-app");
+    if (app && app.clientWidth) return app.clientWidth;
+    const host = app && app.closest ? app.closest(".window-element, .window-element-glass, .window") : null;
+    if (host && host.clientWidth) return host.clientWidth;
+    return window.innerWidth || 0;
+}
+
 function plIsWide() {
-    return !window.matchMedia || window.matchMedia("(min-width: 1025px)").matches;
+    return plPaneWidth() >= 1025;
+}
+
+function plSyncPaneLayout() {
+    const app = document.getElementById("player-app");
+    if (!app) return;
+    const width = plPaneWidth();
+    const wasNarrow = app.classList.contains("player-pane-le1024");
+    app.classList.toggle("player-pane-le1180", width <= 1180);
+    app.classList.toggle("player-pane-le1024", width <= 1024);
+    app.classList.toggle("player-pane-le768", width <= 768);
+    app.classList.toggle("player-pane-le420", width <= 420);
+    const narrow = width <= 1024;
+    if (!narrow) {
+        if (wasNarrow) plCloseDrawers();
+        const button = document.getElementById("btn-queue");
+        if (button) button.setAttribute("aria-expanded", app.classList.contains("queue-collapsed") ? "false" : "true");
+        return;
+    }
+    const library = document.getElementById("playerDrawerToggle");
+    if (library) library.setAttribute("aria-expanded", app.classList.contains("library-open") ? "true" : "false");
+    const queue = document.getElementById("btn-queue");
+    if (queue) queue.setAttribute("aria-expanded", app.classList.contains("queue-open") ? "true" : "false");
+}
+
+function plBindPaneLayout(owner) {
+    plSyncPaneLayout();
+    if (typeof window.ResizeObserver === "function") {
+        const observer = new window.ResizeObserver(function () {
+            if (!owner || !owner.active) return;
+            plSyncPaneLayout();
+        });
+        const app = document.getElementById("player-app");
+        if (app) observer.observe(app);
+        owner.cleanups.push(function () { observer.disconnect(); });
+    }
+    plBindOwnerEvent(owner, window, "resize", function () {
+        if (!owner || !owner.active) return;
+        plSyncPaneLayout();
+    });
+}
+
+function plSetDrawerVisibility(node, open) {
+    if (!node || !node.style) return;
+    // Drop visibility from the transition only while opening so focus can
+    // enter the drawer in the same click frame; closing keeps the CSS slide.
+    node.style.transitionProperty = open ? "transform" : "";
+    node.style.visibility = open ? "visible" : "";
 }
 
 function plCloseDrawers() {
     const app = document.getElementById("player-app");
     if (!app) return;
-    app.classList.remove("library-open", "queue-open");
+    const active = document.activeElement;
+    const sidebar = document.getElementById("playerSidebar");
+    const panel = document.getElementById("playlist-panel");
     const backdrop = document.getElementById("playerDrawerBackdrop");
+    plSetDrawerVisibility(sidebar, false);
+    plSetDrawerVisibility(panel, false);
+    const focusWasInDrawer = !!(active && (
+        (sidebar && sidebar.contains(active)) ||
+        (panel && panel.contains(active))
+    ));
+    const focusWasLost = !active || !app.contains(active);
+    app.classList.remove("library-open", "queue-open");
     if (backdrop) backdrop.hidden = true;
     const library = document.getElementById("playerDrawerToggle");
     if (library) library.setAttribute("aria-expanded", "false");
     const queue = document.getElementById("btn-queue");
     if (queue) queue.setAttribute("aria-expanded", "false");
+    const restore = plDrawerTrigger;
+    plDrawerTrigger = null;
+    if (restore && document.contains(restore) && typeof restore.focus === "function" &&
+        (focusWasInDrawer || focusWasLost)) {
+        const queueButton = document.getElementById("btn-queue");
+        const target = restore.getClientRects().length > 0
+            ? restore
+            : (queueButton && queueButton.getClientRects().length > 0 ? queueButton : null);
+        if (target) target.focus();
+    }
 }
 
 function plToggleLibrary(force) {
     const app = document.getElementById("player-app");
     if (!app) return;
     const open = typeof force === "boolean" ? force : !app.classList.contains("library-open");
+    plSetDrawerVisibility(document.getElementById("playerSidebar"), open);
     app.classList.toggle("library-open", open);
     if (open) {
+        plDrawerTrigger = document.getElementById("playerDrawerToggle");
         app.classList.remove("queue-open");
         const backdrop = document.getElementById("playerDrawerBackdrop");
         if (backdrop) backdrop.hidden = false;
@@ -46,17 +125,20 @@ function plToggleQueue(force) {
     const app = document.getElementById("player-app");
     if (!app) return;
     const button = document.getElementById("btn-queue");
+    const panel = document.getElementById("playlist-panel");
     if (plIsWide()) {
         const collapsed = force === true ? false : force === false ? true : !app.classList.contains("queue-collapsed");
+        plSetDrawerVisibility(panel, false);
         app.classList.toggle("queue-collapsed", collapsed);
-        const panel = document.getElementById("playlist-panel");
         if (panel) panel.classList.toggle("collapsed", collapsed);
         if (button) button.setAttribute("aria-expanded", collapsed ? "false" : "true");
         return;
     }
     const open = typeof force === "boolean" ? force : !app.classList.contains("queue-open");
+    plSetDrawerVisibility(panel, open);
     app.classList.toggle("queue-open", open);
     if (open) {
+        plDrawerTrigger = button || document.getElementById("btn-queue");
         app.classList.remove("library-open");
         const backdrop = document.getElementById("playerDrawerBackdrop");
         if (backdrop) backdrop.hidden = false;
@@ -175,52 +257,6 @@ function plAskAboutPlayback() {
     });
 }
 
-function plBindKeyboard() {
-    document.addEventListener("keydown", (event) => {
-        const target = event.target;
-        if (target && typeof target.closest === "function" && target.closest("input, textarea, select, [contenteditable]")) return;
-        if (event.key === "Escape") {
-            plCloseDrawers();
-            return;
-        }
-        if (!PL.player) return;
-        switch (event.key) {
-            case " ":
-                event.preventDefault();
-                plTogglePlayPause();
-                break;
-            case "ArrowLeft":
-                plSeekBy(-10);
-                break;
-            case "ArrowRight":
-                plSeekBy(10);
-                break;
-            case "ArrowUp":
-                event.preventDefault();
-                plSetVolume(Math.min(100, (PL.player.volume || 0) * 100 + 10));
-                break;
-            case "ArrowDown":
-                event.preventDefault();
-                plSetVolume(Math.max(0, (PL.player.volume || 0) * 100 - 10));
-                break;
-            case "f":
-                plToggleFullscreen();
-                break;
-            case "m":
-                plToggleMute();
-                break;
-            case "n":
-                plQueueStep(1, false);
-                break;
-            case "p":
-                plQueueStep(-1, false);
-                break;
-            default:
-                break;
-        }
-    });
-}
-
 function plBindActions() {
     plOn("btn-queue", "click", () => plToggleQueue());
     plOn("playlist-close", "click", () => {
@@ -269,78 +305,30 @@ function plBindActions() {
     });
 }
 
-function plBindLifecycle() {
-    window.addEventListener("pagehide", plStopPlayback);
-    window.addEventListener("beforeunload", plStopPlayback);
-    document.addEventListener("visibilitychange", () => {
-        if (document.hidden && PL.player && !PL.player.paused) PL.player.pause();
-    });
-    window.addEventListener("online", () => {
-        plAnnounce(plTr("player-back-online", "Back online."));
-        plLoadLibrary();
-        plLoadRecent();
-    });
-    window.addEventListener("offline", () => {
-        plAnnounce(plTr("player-offline", "You are offline. Reconnect to browse your media."), "error");
-    });
-    if (typeof MutationObserver === "function") {
-        PL.observer = new MutationObserver(() => {
-            if (!document.getElementById("player-app")) {
-                plStopPlayback();
-                if (PL.observer) PL.observer.disconnect();
-                PL.observer = null;
-            }
-        });
-        PL.observer.observe(document.body, { childList: true, subtree: true });
-    }
-}
-
-async function plStartDeepLink() {
-    let path = "";
-    let scope = "";
-    try {
-        const params = new URLSearchParams(window.location.search);
-        path = params.get("path") || "";
-        scope = params.get("scope") || "";
-        const hash = window.location.hash || "";
-        const mark = hash.indexOf("?");
-        if (hash && mark !== -1) {
-            const hashParams = new URLSearchParams(hash.slice(mark + 1));
-            path = path || hashParams.get("path") || "";
-            scope = scope || hashParams.get("scope") || "";
-        }
-    } catch (e) {
-        return;
-    }
-    if (!path || (scope && scope !== PL_SCOPE)) return;
-    const wanted = path.replace(/^\/+/, "");
-    const entry = PL.media.find((item) => item.path === wanted || item.path === path);
-    if (entry) {
-        await plPlayEntry(entry);
-    } else {
-        plAnnounce(
-            plTr("player-deep-link-missing", "That file is not in your Drive library: {path}", { path: wanted }),
-            "error",
-        );
-    }
-}
-
 async function plInit() {
-    if (document.getElementById("player-app")) {
+    const app = document.getElementById("player-app");
+    if (app) {
         document.documentElement.classList.add("player-ready");
     }
+    if (window.GBAppLifecycle && typeof window.GBAppLifecycle.begin === "function") {
+        window.GBAppLifecycle.begin("player");
+    }
+    const owner = plClaimOwner(app);
     plBindActions();
     plBindProgress();
     plBindSeekPreview();
-    plBindKeyboard();
-    plBindLifecycle();
+    plBindKeyboard(owner);
+    plBindLifecycle(owner);
+    plBindLifecycleDisposer(owner);
+    plBindPaneLayout(owner);
     if (plIsWide()) plToggleQueue(true);
     plSyncActions(false);
     plSyncControls();
     const type = document.getElementById("file-type");
     if (type) type.textContent = "--";
-    await Promise.allSettled([plLoadLibrary(), plLoadRecent(), plLoadPlaylists()]);
-    await plStartDeepLink();
+    await Promise.allSettled([plLoadLibrary(owner), plLoadRecent(owner), plLoadPlaylists(owner)]);
+    if (!plOwnerCanRender(owner)) return;
+    await plStartDeepLink(owner);
 }
 
 if (document.readyState === "loading") {

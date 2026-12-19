@@ -3,15 +3,18 @@ use axum::{
     http::StatusCode,
     response::Json,
 };
-use botlib::security::SafeCommand;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 
 use botcore::shared::state::AppState;
 
+use crate::command::run_git;
+use crate::commit;
+use crate::diff;
 use crate::path_guard::{
     ensure_git_path_contained, resolve_repo, validate_git_path, validate_ref_name,
 };
+use crate::porcelain;
 
 #[derive(Deserialize)]
 pub struct GitQuery {
@@ -34,6 +37,8 @@ pub struct GitStatusResponse {
     pub repo: String,
     pub branch: Option<String>,
     pub files: Vec<GitFileStatus>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -65,6 +70,8 @@ pub struct GitTreeEntry {
 pub struct GitLogResponse {
     pub repo: String,
     pub commits: Vec<GitLogEntry>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -81,59 +88,54 @@ pub struct GitBranch {
     pub current: bool,
 }
 
-fn run_git(repo: &str, args: &[&str]) -> Result<String, String> {
-    let mut cmd = SafeCommand::new("git").map_err(|e| e.to_string())?;
-    cmd = cmd.arg("-C")?;
-    cmd = cmd.trusted_arg(repo)?;
-    for a in args {
-        cmd = cmd.trusted_arg(a)?;
-    }
-    let out = cmd.execute().map_err(|e| e.to_string())?;
-    let stdout = String::from_utf8_lossy(&out.stdout).to_string();
-    let stderr = String::from_utf8_lossy(&out.stderr).to_string();
-    if !out.status.success() {
-        return Err(if stderr.is_empty() { stdout } else { stderr });
-    }
-    Ok(stdout)
+fn failure_json(operation: &str, error: String) -> Json<serde_json::Value> {
+    log::warn!("git {operation} unavailable: {error}");
+    Json(serde_json::json!({
+        "success": false,
+        "status": "failure",
+        "error": error,
+    }))
 }
 
 pub async fn git_status(
     State(_state): State<Arc<AppState>>,
     Query(params): Query<GitStatusQuery>,
 ) -> Result<Json<GitStatusResponse>, StatusCode> {
-    let repo = resolve_repo(params.repo.as_deref());
-    let branch_out = run_git(&repo, &["rev-parse", "--abbrev-ref", "HEAD"]);
-    let branch = branch_out.ok();
-    let status_out = match run_git(&repo, &["status", "--porcelain=v1"]) {
-        Ok(s) => s,
-        Err(e) => {
-            log::warn!("git status failed for {repo}: {e}");
-            String::new()
+    let repo = match resolve_repo(params.repo.as_deref()) {
+        Ok(repo) => repo,
+        Err(error) => {
+            log::warn!("git status unavailable: {error}");
+            return Ok(Json(GitStatusResponse {
+                repo: String::new(),
+                branch: None,
+                files: Vec::new(),
+                error: Some(error),
+            }));
         }
     };
-    let files = status_out.lines().filter_map(|line| {
-        if line.len() < 3 {
-            return None;
+    let branch_out = run_git(&repo, &["rev-parse", "--abbrev-ref", "HEAD"]);
+    let branch = branch_out.ok();
+    let (files, error) = match porcelain::collect_status(&repo) {
+        Ok(entries) => (
+            entries
+                .into_iter()
+                .map(|entry| GitFileStatus {
+                    file: entry.path,
+                    status: entry.status,
+                })
+                .collect(),
+            None,
+        ),
+        Err(e) => {
+            log::warn!("git status failed for {repo}: {e}");
+            (Vec::new(), Some(e))
         }
-        let code = &line[..2];
-        let file = line[3..].trim();
-        let status = match code {
-            " M" | "M " | "MM" => "modified",
-            "??" => "untracked",
-            "A" => "added",
-            "D" | " D" => "deleted",
-            "R" => "renamed",
-            _ => "changed",
-        };
-        Some(GitFileStatus {
-            file: file.to_string(),
-            status: status.to_string(),
-        })
-    }).collect();
+    };
     Ok(Json(GitStatusResponse {
         repo,
         branch,
         files,
+        error,
     }))
 }
 
@@ -146,84 +148,67 @@ pub async fn git_diff(
         log::warn!("rejected diff path {file:?}: {error}");
         StatusCode::BAD_REQUEST
     })?;
-    let repo = resolve_repo(params.repo.as_deref());
-    ensure_git_path_contained(&repo, file).map_err(|_| StatusCode::BAD_REQUEST)?;
-    let out = run_git(&repo, &["diff", "HEAD", "--", file]);
-    let diff = match out {
-        Ok(d) => d,
-        Err(_) => run_git(&repo, &["diff", "--cached", "--", file]).unwrap_or_else(|e| {
-            log::warn!("git diff --cached failed for {repo} {file}: {e}");
-            String::new()
-        }),
+    let repo = match resolve_repo(params.repo.as_deref()) {
+        Ok(repo) => repo,
+        Err(error) => {
+            log::warn!("git diff unavailable: {error}");
+            return Ok(Json(serde_json::json!({
+                "file": file,
+                "diff": "",
+                "state": "error",
+                "success": false,
+                "error": error,
+            })));
+        }
     };
-    Ok(Json(serde_json::json!({ "file": file, "diff": diff })))
+    ensure_git_path_contained(&repo, file).map_err(|_| StatusCode::BAD_REQUEST)?;
+    let outcome = diff::build_file_diff(&repo, file);
+    if let Some(error) = &outcome.error {
+        log::warn!("git diff failed for {repo} {file}: {error}");
+    }
+    let mut body = serde_json::json!({
+        "file": file,
+        "diff": outcome.diff,
+        "state": outcome.state,
+    });
+    if let Some(error) = outcome.error {
+        body["error"] = serde_json::Value::String(error);
+    }
+    Ok(Json(body))
 }
 
 pub async fn git_commit(
     State(_state): State<Arc<AppState>>,
     Json(payload): Json<CommitRequest>,
 ) -> Result<Json<serde_json::Value>, StatusCode> {
-    let repo = resolve_repo(payload.repo.as_deref());
-    // #1506 — stage the selected files when a pathspec list is given, else
-    // persist everything (legacy single-panel behavior). #2862 — every staged
-    // pathspec is validated and containment-checked before reaching git.
-    let mut staged: Vec<&str> = Vec::with_capacity(payload.files.len());
-    for f in &payload.files {
-        let safe = validate_git_path(f, false).map_err(|error| {
-            log::warn!("rejected commit path {f:?}: {error}");
-            StatusCode::BAD_REQUEST
-        })?;
-        ensure_git_path_contained(&repo, safe).map_err(|_| StatusCode::BAD_REQUEST)?;
-        staged.push(safe);
-    }
-    let add = if staged.is_empty() {
-        run_git(&repo, &["add", "-A"])
-    } else {
-        let mut args: Vec<&str> = vec!["add", "--"];
-        args.extend(staged);
-        run_git(&repo, &args)
+    let repo = match resolve_repo(payload.repo.as_deref()) {
+        Ok(repo) => repo,
+        Err(error) => return Ok(failure_json("commit", error)),
     };
-    let mut results = serde_json::Map::new();
-    results.insert("add".into(), serde_json::Value::String(add.unwrap_or_else(|e| e)));
-    let message = if payload.message.trim().is_empty() {
-        "wip".to_string()
-    } else {
-        payload.message.trim().to_string()
+    // #1506 — selected pathspecs stage only those files; empty selects the
+    // legacy whole-tree operation. #2862 validates each pathspec before git.
+    // #4503 — staging runs in an isolated index and any add failure aborts
+    // before commit so unchecked or unrelated staged files are never included.
+    let runner = |repo: &str, args: &[&str], env: Option<(&str, &str)>| {
+        commit::run_git_command(repo, args, env)
     };
-    // Project workspaces are not configured with a git identity (the agent
-    // harness passes `-c user.*` for its own commits), so committing without
-    // one fails with "Please tell me who you are". Supply the same identity
-    // the Vibe agent uses so the Source Control dialog commit always works.
-    let commit = run_git(
-        &repo,
-        &[
-            "-c",
-            "user.name=Vibe Agent",
-            "-c",
-            "user.email=vibe@gbo.local",
-            "commit",
-            "-m",
-            &message,
-        ],
-    );
-    match commit {
-        Ok(out) => {
-            results.insert("status".into(), serde_json::Value::String("success".into()));
-            results.insert("output".into(), serde_json::Value::String(out.trim().to_string()));
-        }
-        Err(e) => {
-            results.insert("status".into(), serde_json::Value::String("failure".into()));
-            results.insert("error".into(), serde_json::Value::String(e));
+    match commit::commit_request(&repo, &payload.message, &payload.files, &runner) {
+        Ok(results) => Ok(Json(serde_json::Value::Object(results))),
+        Err(commit::CommitError::InvalidPath(error)) => {
+            log::warn!("rejected commit paths for {repo}: {error}");
+            Err(StatusCode::BAD_REQUEST)
         }
     }
-    Ok(Json(serde_json::Value::Object(results)))
 }
 
 pub async fn git_push(
     State(_state): State<Arc<AppState>>,
     Query(params): Query<GitQuery>,
 ) -> Result<Json<serde_json::Value>, StatusCode> {
-    let repo = resolve_repo(params.repo.as_deref());
+    let repo = match resolve_repo(params.repo.as_deref()) {
+        Ok(repo) => repo,
+        Err(error) => return Ok(failure_json("push", error)),
+    };
     let out = run_git(&repo, &["push", "origin", "HEAD"]);
     match out {
         Ok(_) => Ok(Json(serde_json::json!({ "status": "success", "message": "Pushed to origin/HEAD" }))),
@@ -235,17 +220,26 @@ pub async fn git_branches(
     State(_state): State<Arc<AppState>>,
     Query(params): Query<GitQuery>,
 ) -> Result<Json<serde_json::Value>, StatusCode> {
-    let repo = resolve_repo(params.repo.as_deref());
-    let out = run_git(&repo, &["branch", "--format=%(refname:short)"]);
+    let repo = match resolve_repo(params.repo.as_deref()) {
+        Ok(repo) => repo,
+        Err(error) => return Ok(failure_json("branches", error)),
+    };
     let current = run_git(&repo, &["rev-parse", "--abbrev-ref", "HEAD"]).unwrap_or_else(|e| {
         log::warn!("git rev-parse HEAD failed for {repo}: {e}");
         String::new()
     });
-    let branches: Vec<GitBranch> = out
-        .unwrap_or_else(|e| {
+    let out = match run_git(&repo, &["branch", "--format=%(refname:short)"]) {
+        Ok(out) => out,
+        Err(e) => {
             log::warn!("git branch listing failed for {repo}: {e}");
-            String::new()
-        })
+            return Ok(Json(serde_json::json!({
+                "success": false,
+                "error": e,
+                "branches": [],
+            })));
+        }
+    };
+    let branches: Vec<GitBranch> = out
         .lines()
         .map(|b| b.trim().to_string())
         .filter(|b| !b.is_empty())
@@ -254,7 +248,7 @@ pub async fn git_branches(
             current: b == current.trim(),
         })
         .collect();
-    Ok(Json(serde_json::json!({ "branches": branches })))
+    Ok(Json(serde_json::json!({ "success": true, "branches": branches })))
 }
 
 pub async fn git_create_or_switch_branch(
@@ -266,7 +260,10 @@ pub async fn git_create_or_switch_branch(
         log::warn!("rejected branch name {name:?}: {error}");
         StatusCode::BAD_REQUEST
     })?;
-    let repo = resolve_repo(params.repo.as_deref());
+    let repo = match resolve_repo(params.repo.as_deref()) {
+        Ok(repo) => repo,
+        Err(error) => return Ok(failure_json("branch switch", error)),
+    };
     let exists = run_git(&repo, &["rev-parse", "--verify", &format!("refs/heads/{name}")]);
     let cmd: &[&str] = if exists.is_ok() {
         &["checkout", name]
@@ -284,7 +281,17 @@ pub async fn git_log(
     State(_state): State<Arc<AppState>>,
     Query(params): Query<GitQuery>,
 ) -> Result<Json<GitLogResponse>, StatusCode> {
-    let repo = resolve_repo(params.repo.as_deref());
+    let repo = match resolve_repo(params.repo.as_deref()) {
+        Ok(repo) => repo,
+        Err(error) => {
+            log::warn!("git log unavailable: {error}");
+            return Ok(Json(GitLogResponse {
+                repo: String::new(),
+                commits: Vec::new(),
+                error: Some(error),
+            }));
+        }
+    };
     let out = run_git(
         &repo,
         &["log", "-20", "--pretty=format:%H%x00%s%x00%an%x00%ad", "--date=short"],
@@ -304,7 +311,7 @@ pub async fn git_log(
             Some(GitLogEntry { hash, message, author, date })
         })
         .collect();
-    Ok(Json(GitLogResponse { repo, commits }))
+    Ok(Json(GitLogResponse { repo, commits, error: None }))
 }
 
 /// #1506 — list a repo subtree with per-entry git status, feeding the
@@ -315,7 +322,17 @@ pub async fn git_tree(
     State(_state): State<Arc<AppState>>,
     Query(params): Query<TreeQuery>,
 ) -> Result<Json<serde_json::Value>, StatusCode> {
-    let repo = resolve_repo(params.repo.as_deref());
+    let repo = match resolve_repo(params.repo.as_deref()) {
+        Ok(repo) => repo,
+        Err(error) => {
+            log::warn!("git tree unavailable: {error}");
+            return Ok(Json(serde_json::json!({
+                "success": false,
+                "error": error,
+                "entries": [],
+            })));
+        }
+    };
     let dir = validate_git_path(params.path.as_deref().unwrap_or(""), true).map_err(|error| {
         log::warn!("rejected tree path {:?}: {error}", params.path);
         StatusCode::BAD_REQUEST
@@ -328,30 +345,29 @@ pub async fn git_tree(
     if !dir.is_empty() {
         ls_args.push(dir);
     }
-    let listing = run_git(&repo, &ls_args).unwrap_or_else(|e| {
-        log::warn!("git ls-files failed for {repo}: {e}");
-        String::new()
-    });
+    let listing = match run_git(&repo, &ls_args) {
+        Ok(listing) => listing,
+        Err(e) => {
+            log::warn!("git ls-files failed for {repo}: {e}");
+            return Ok(Json(serde_json::json!({
+                "success": false,
+                "error": format!("could not read repository tree: {e}"),
+                "entries": [],
+            })));
+        }
+    };
     let mut seen: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
-    let status_out = run_git(&repo, &["status", "--porcelain=v1", "-z"]).unwrap_or_else(|e| {
-        log::warn!("git status failed for {repo}: {e}");
-        String::new()
-    });
-    let mut status_by_path: std::collections::HashMap<String, String> =
-        std::collections::HashMap::new();
-    for record in status_out.split('\0').filter(|r| r.len() > 3) {
-        let code = record[..2].trim().to_string();
-        let path = record[3..].trim().to_string();
-        let letter = match code.as_str() {
-            "M" | "MM" | "AM" => "M",
-            "??" => "U",
-            "A" => "A",
-            "D" => "D",
-            "R" => "R",
-            _ => "M",
-        };
-        status_by_path.insert(path, letter.to_string());
-    }
+    let status_by_path = match porcelain::collect_status(&repo) {
+        Ok(entries) => porcelain::status_letter_map(&entries),
+        Err(e) => {
+            log::warn!("git status failed for {repo}: {e}");
+            return Ok(Json(serde_json::json!({
+                "success": false,
+                "error": format!("could not read repository status: {e}"),
+                "entries": [],
+            })));
+        }
+    };
     for path in listing.split('\0').filter(|p| !p.is_empty()) {
         let rel = path.trim().to_string();
         if rel.is_empty() {
@@ -400,7 +416,7 @@ pub async fn git_tree(
         }
     }
     entries.sort_by(|a, b| b.is_dir.cmp(&a.is_dir).then(a.path.cmp(&b.path)));
-    Ok(Json(serde_json::json!({ "entries": entries })))
+    Ok(Json(serde_json::json!({ "success": true, "entries": entries })))
 }
 
 /// #1506 — pull the current branch from origin (editor toolbar button);
@@ -409,7 +425,10 @@ pub async fn git_pull(
     State(_state): State<Arc<AppState>>,
     Query(params): Query<GitQuery>,
 ) -> Result<Json<serde_json::Value>, StatusCode> {
-    let repo = resolve_repo(params.repo.as_deref());
+    let repo = match resolve_repo(params.repo.as_deref()) {
+        Ok(repo) => repo,
+        Err(error) => return Ok(failure_json("pull", error)),
+    };
     match run_git(&repo, &["pull", "--ff-only", "origin"])
     {
         Ok(out) => Ok(Json(serde_json::json!({ "status": "success", "output": out.trim() }))),

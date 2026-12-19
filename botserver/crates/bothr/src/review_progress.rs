@@ -255,7 +255,7 @@ pub async fn list_review_roster(
     })?;
     let wanted = cycle_from_query(&query)?;
     let cycle = resolve_cycle(&mut conn, branch, wanted)?;
-    let actor = botcore::shared::tenant::email_from_claims(&headers).unwrap_or_default();
+    let actor = botcore::shared::tenant::email_from_request(&headers).unwrap_or_default();
     let Some(cycle) = cycle else {
         return Ok(Json(serde_json::json!({
             "cycle": serde_json::Value::Null,

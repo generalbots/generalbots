@@ -7,6 +7,10 @@ use crate::security::auth_api::types::AuthenticatedUser;
 use botcore::shared::utils::DbPool;
 use uuid::Uuid;
 
+#[path = "vm_refusal_model.rs"]
+mod vm_refusal_model;
+use vm_refusal_model::{terminal_refusal_kind, TerminalRefusalKind};
+
 /// SECURITY gate for container attachment: the requested container must be a
 /// `vm_instances` row for a project the caller can access (direct or group
 /// membership with at least the `viewer` role).
@@ -129,6 +133,59 @@ fn is_viewer_or_above(role: &str) -> bool {
         role.to_ascii_lowercase().as_str(),
         "viewer" | "developer" | "admin" | "owner"
     )
+}
+
+/// Maps the reconciled stored VM lifecycle state to a terminal response.
+/// Missing, stopped, failed and unavailable instances get distinct codes and
+/// recovery guidance instead of promising that an instance row is healthy.
+pub(super) fn vm_status_refusal(
+    status: &str,
+    stored_error: Option<&str>,
+    is_own_agent_vm: bool,
+) -> Option<(axum::http::StatusCode, &'static str, String)> {
+    let recover = if is_own_agent_vm {
+        "Send a message in Chat to start your workspace, then reopen Terminal."
+    } else {
+        "Use Run in the Vibe project to start its VM, then reopen Terminal."
+    };
+    match terminal_refusal_kind(status) {
+        TerminalRefusalKind::None => None,
+        TerminalRefusalKind::Stopped => Some((
+            axum::http::StatusCode::CONFLICT,
+            "vm_stopped",
+            format!("The VM is stopped. {recover}"),
+        )),
+        TerminalRefusalKind::Missing => Some((
+            axum::http::StatusCode::CONFLICT,
+            "vm_not_found",
+            format!("The VM instance is missing from the provider. {recover}"),
+        )),
+        TerminalRefusalKind::Failed => {
+            let detail = stored_error.unwrap_or("the provider did not confirm startup");
+            let safe = botsecurity_core::error_sanitizer::ErrorSanitizer::production()
+                .sanitize_message(detail);
+            Some((
+                axum::http::StatusCode::CONFLICT,
+                "vm_failed",
+                format!("The VM failed to start: {safe}. {recover}"),
+            ))
+        }
+        TerminalRefusalKind::Unavailable => Some((
+            axum::http::StatusCode::SERVICE_UNAVAILABLE,
+            "vm_unavailable",
+            format!("The VM provider is unavailable. {recover}"),
+        )),
+        TerminalRefusalKind::NotRunning => Some((
+            axum::http::StatusCode::CONFLICT,
+            "vm_not_running",
+            format!("The VM has not started yet. {recover}"),
+        )),
+        TerminalRefusalKind::Other => Some((
+            axum::http::StatusCode::SERVICE_UNAVAILABLE,
+            "terminal_unavailable",
+            format!("The VM is not ready ({status}). {recover}"),
+        )),
+    }
 }
 
 /// Exact user + tenant scope captured when a PTY session is created.
@@ -361,5 +418,23 @@ mod tests {
             None,
             &["guest".to_string(), String::new()]
         ));
+    }
+
+    #[test]
+    fn terminal_refusal_distinguishes_missing_stopped_failed_and_unavailable() {
+        assert!(vm_status_refusal("running", None, false).is_none());
+        let missing = vm_status_refusal("missing", None, false).expect("missing");
+        assert_eq!(missing.1, "vm_not_found");
+        let stopped = vm_status_refusal("stopped", None, false).expect("stopped");
+        assert_eq!(stopped.1, "vm_stopped");
+        let failed = vm_status_refusal("failed", Some("quota exceeded"), false).expect("failed");
+        assert_eq!(failed.1, "vm_failed");
+        assert!(failed.2.contains("quota exceeded"), "{}", failed.2);
+        let unavailable =
+            vm_status_refusal("unavailable", Some("provider offline"), false).expect("unavailable");
+        assert_eq!(unavailable.1, "vm_unavailable");
+        assert_ne!(missing.0, unavailable.0);
+        let created = vm_status_refusal("created", None, false).expect("created");
+        assert_eq!(created.1, "vm_not_running");
     }
 }

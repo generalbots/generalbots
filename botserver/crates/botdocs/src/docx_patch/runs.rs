@@ -6,6 +6,7 @@
 //! written safely returns `None`, and the caller refuses the whole patch.
 
 use super::scan::{ParagraphSpan, descendants, qualified_name};
+use crate::docx_fidelity::fields::{complex_field_depth_before, toggle_on};
 use crate::math_omml_scan::next_tag;
 use crate::storage_core::decode_html_entities;
 
@@ -24,6 +25,7 @@ struct TextRun {
     text_end: usize,
     text: String,
     has_preserve: bool,
+    writeable: bool,
 }
 
 /// Every `w:t` run of one paragraph, skipping the runs of its textbox children.
@@ -36,6 +38,13 @@ fn text_runs(xml: &str, spans: &[ParagraphSpan], index: usize) -> Vec<TextRun> {
         .collect();
     let mut runs = Vec::new();
     let mut pos = span.start;
+    let mut deleted_depth = 0usize;
+    let mut revision_depth = 0usize;
+    let mut simple_depth = 0usize;
+    let mut complex_depth = complex_field_depth_before(xml, span.start);
+    let mut run_context_protected = false;
+    let mut run_hidden = false;
+    let mut run_special = false;
     while let Some(tag) = next_tag(xml, pos) {
         if tag.start >= span.end || tag.end > span.end {
             break;
@@ -48,13 +57,84 @@ fn text_runs(xml: &str, spans: &[ParagraphSpan], index: usize) -> Vec<TextRun> {
             continue;
         }
         pos = tag.end;
-        if !tag.opening || qualified_name(tag.body) != "w:t" {
+        let name = qualified_name(tag.body);
+        if name == "w:r" {
+            if tag.closing {
+                run_context_protected = false;
+                run_hidden = false;
+                run_special = false;
+            } else if !tag.self_closing {
+                run_context_protected =
+                    revision_depth > 0 || simple_depth > 0 || complex_depth > 0;
+                run_hidden = false;
+                run_special = false;
+            }
+            continue;
+        }
+        if name == "w:ins" || name == "w:del" || name == "w:moveFrom" || name == "w:moveTo" {
+            let deleted = name == "w:del" || name == "w:moveFrom";
+            if tag.closing {
+                revision_depth = revision_depth.saturating_sub(1);
+                if deleted {
+                    deleted_depth = deleted_depth.saturating_sub(1);
+                }
+            } else if !tag.self_closing {
+                revision_depth += 1;
+                if deleted {
+                    deleted_depth += 1;
+                }
+            }
+            continue;
+        }
+        if deleted_depth > 0 {
+            continue;
+        }
+        if name == "w:fldSimple" {
+            if tag.closing {
+                simple_depth = simple_depth.saturating_sub(1);
+            } else if !tag.self_closing {
+                simple_depth += 1;
+            }
+            continue;
+        }
+        if name == "w:fldChar" && !tag.closing {
+            run_special = true;
+            match crate::math_omml_scan::tag_attr(tag.body, "w:fldCharType").unwrap_or("") {
+                "begin" => complex_depth += 1,
+                "end" => complex_depth = complex_depth.saturating_sub(1),
+                _ => {}
+            }
+            continue;
+        }
+        if matches!(
+            name,
+            "w:instrText"
+                | "w:delInstrText"
+                | "w:drawing"
+                | "w:pict"
+                | "w:object"
+        ) && !tag.closing
+        {
+            run_special = true;
+            continue;
+        }
+        if matches!(name, "w:vanish" | "w:webHidden" | "w:specVanish") && !tag.closing {
+            run_hidden |= toggle_on(tag.body);
+            continue;
+        }
+        if !tag.opening || name != "w:t" {
             continue;
         }
         let Some(close_rel) = xml[tag.end..span.end].find("</w:t>") else {
             break;
         };
         let close = tag.end + close_rel;
+        let writeable = !(run_context_protected
+            || run_hidden
+            || run_special
+            || revision_depth > 0
+            || simple_depth > 0
+            || complex_depth > 0);
         runs.push(TextRun {
             open_start: tag.start,
             open_end: tag.end,
@@ -62,6 +142,7 @@ fn text_runs(xml: &str, spans: &[ParagraphSpan], index: usize) -> Vec<TextRun> {
             text_end: close,
             text: decode_html_entities(&xml[tag.end..close]),
             has_preserve: xml[tag.start..tag.end].contains("xml:space"),
+            writeable,
         });
         pos = close + "</w:t>".len();
     }
@@ -109,7 +190,9 @@ pub(crate) fn paragraph_splices(
 
     let mut plan: Vec<Option<String>> = vec![None; runs.len()];
     if changed_start >= changed_end {
-        plan_insertion(&mut plan, &offsets, &old_text, changed_start, middle);
+        if !plan_insertion(&mut plan, &offsets, &runs, &old_text, changed_start, middle) {
+            return None;
+        }
     } else {
         apply_replacement(
             &mut plan,
@@ -119,6 +202,14 @@ pub(crate) fn paragraph_splices(
             changed_end,
             middle,
         )?;
+    }
+
+    for (index, planned) in plan.iter().enumerate() {
+        if let Some(content) = planned {
+            if content != &runs[index].text && !runs[index].writeable {
+                return None;
+            }
+        }
     }
 
     let mut splices = Vec::new();
@@ -196,34 +287,43 @@ fn apply_replacement(
 }
 
 /// Pure insertion (`old` is fully covered by prefix+suffix): the new middle
-/// joins the run at the insertion point, so the surrounding formatting stays.
+/// joins the writeable run at the insertion point, so field results, hidden
+/// runs and the surrounding formatting stay untouched.
 fn plan_insertion(
     plan: &mut [Option<String>],
     offsets: &[(usize, usize)],
+    runs: &[TextRun],
     old_text: &str,
     position: usize,
     middle: &str,
-) {
+) -> bool {
     for (idx, (start, end)) in offsets.iter().enumerate() {
         if *start < position && position < *end {
+            if !runs[idx].writeable {
+                return false;
+            }
             plan[idx] = Some(format!(
                 "{}{}{}",
                 &old_text[*start..position],
                 middle,
                 &old_text[position..*end]
             ));
-            return;
+            return true;
         }
     }
     for (idx, (start, end)) in offsets.iter().enumerate() {
-        if *start == position {
+        if *start == position && runs[idx].writeable {
             plan[idx] = Some(format!("{middle}{}", &old_text[*start..*end]));
-            return;
+            return true;
         }
     }
-    if let Some((idx, (start, end))) = offsets.iter().enumerate().last() {
-        plan[idx] = Some(format!("{}{}", &old_text[*start..*end], middle));
+    for (idx, (start, end)) in offsets.iter().enumerate().rev() {
+        if *end == position && runs[idx].writeable {
+            plan[idx] = Some(format!("{}{}", &old_text[*start..*end], middle));
+            return true;
+        }
     }
+    false
 }
 
 fn common_prefix_len(old: &str, new: &str) -> usize {
@@ -253,8 +353,10 @@ fn common_suffix_len(old: &str, new: &str, prefix: usize) -> usize {
 fn needs_preserve(content: &str) -> bool {
     content.starts_with(char::is_whitespace)
         || content.ends_with(char::is_whitespace)
+        || content.contains('\u{00A0}')
         || content.contains('\n')
         || content.contains('\t')
+        || content.contains("  ")
 }
 
 fn preserve_open_tag(xml: &str, run: &TextRun) -> String {

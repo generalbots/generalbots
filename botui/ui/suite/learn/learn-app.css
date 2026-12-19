@@ -213,6 +213,7 @@
   min-width: 0;
   font-size: var(--id-text-xs);
   font-weight: 500;
+  overflow-wrap: anywhere;
 }
 
 .learn-app-outline-duration {
@@ -229,12 +230,14 @@
 .learn-app-lesson-title {
   margin: 0 0 var(--id-space-2);
   font-size: var(--id-text-md);
+  overflow-wrap: anywhere;
 }
 
 .learn-app-lesson-body {
   margin: 0 0 var(--id-space-3);
   font-size: var(--id-text-sm);
   line-height: 1.6;
+  overflow-wrap: anywhere;
 }
 
 .learn-app-lesson-actions {
@@ -298,10 +301,15 @@
 [data-gb-app="learn"] { container: learn-content / inline-size; }
 [data-gb-app="learn"] .learn-app-stats { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
 @container learn-content (max-width: 700px) {
+  .learn-app-header { padding: 12px; flex-wrap: wrap; gap: 8px; }
   .learn-app-stats { padding: 12px; }
+  .learn-app-continue { margin: 12px 0; }
   .learn-app-tabs { flex-wrap: wrap; padding: 0 12px; }
   .learn-app-tab { padding: 8px 10px; }
+  .learn-app-content { padding: 14px 12px; }
   .learn-app-grid { grid-template-columns: minmax(0, 1fr); }
+  .learn-app-card-header { flex-wrap: wrap; gap: 6px; }
+  .learn-app-card-actions { flex-wrap: wrap; }
 }
 @container learn-content (max-width: 420px) {
   .learn-app-stats { grid-template-columns: minmax(0, 1fr); }

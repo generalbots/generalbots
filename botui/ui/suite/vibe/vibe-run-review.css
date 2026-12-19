@@ -3,6 +3,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  flex: 0 1 auto;
   min-width: 0;
   padding: 0 4px;
   font-size: var(--id-text-xs);
@@ -10,7 +11,9 @@
 }
 
 .vibe-run-context-text {
-  max-width: 260px;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: clamp(64px, 8vw, 110px);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -209,6 +212,11 @@
 
 .vibe-rd-collapsible[aria-expanded="false"] .vibe-rd-arrow {
   transform: rotate(-90deg);
+}
+
+#vibeReviewWrap[hidden],
+#vibeOutputWrap[hidden] {
+  display: none !important;
 }
 
 @media (max-width: 640px) {

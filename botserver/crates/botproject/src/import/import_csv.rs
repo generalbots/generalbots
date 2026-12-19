@@ -76,6 +76,11 @@ impl ProjectImportService {
             created_at: Utc::now(),
             updated_at: Utc::now(),
             settings: ProjectSettings::default(),
+            status_date: None,
+            revision: 0,
+            baselines: Vec::new(),
+            reporting_publications: Vec::new(),
+            revision_rollbacks: Vec::new(),
         };
 
         let mut stats = ImportStats {
@@ -169,6 +174,7 @@ impl ProjectImportService {
                 .and_then(parse_percent)
                 .unwrap_or(0);
 
+            let source_uid = (tasks.len() as i64).saturating_add(1);
             tasks.push(ProjectTask {
                 id: Uuid::new_v4(),
                 project_id: project.id,
@@ -196,6 +202,23 @@ impl ProjectImportService {
                 is_critical: false,
                 created_at: Utc::now(),
                 updated_at: Utc::now(),
+                actual_start: None,
+                actual_finish: None,
+                remaining_duration_days: None,
+                remaining_work_hours: None,
+                physical_percent_complete: None,
+                percent_work_complete: None,
+                actual_work: Vec::new(),
+                fixed_cost: None,
+                is_manual: None,
+                meta: TaskMeta {
+                    source: SourceIdentity {
+                        source_plan_id: None,
+                        source_uid: Some(source_uid),
+                        sibling_order: Some((source_uid - 1) as u32),
+                    },
+                    ..TaskMeta::default()
+                },
             });
             stats.tasks_imported += 1;
         }

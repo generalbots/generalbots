@@ -66,7 +66,7 @@ pub async fn check_in_form(
 <div class="form-hint">Target {target}{unit_label} · current {current}{unit_label}</div>
 <div class="form-group">
 <label for="check-in-value">New value{unit_label}</label>
-<input id="check-in-value" name="new_value" type="number" step="any" value="{current}" required />
+<input id="check-in-value" name="new_value" type="text" inputmode="decimal" autocomplete="off" value="{current}" required />
 </div>
 <div class="form-group">
 <label for="check-in-confidence">Confidence</label>

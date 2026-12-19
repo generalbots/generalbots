@@ -46,9 +46,10 @@ struct RawKeyResult {
     start_value: Option<f64>,
 }
 
-/// One validated suggestion before it is ranked.
-/// Most suggestions one answer may carry before the contract rejects it.
-const MAX_RAW_SUGGESTIONS: usize = 6;
+/// Most raw suggestions one answer may carry before the contract rejects it.
+/// Kept above `MAX_SUGGESTIONS` so duplicate filtering can still leave a full
+/// bounded cascade for more than three departments.
+const MAX_RAW_SUGGESTIONS: usize = 24;
 /// Upper bound of a numeric target, so a typo cannot poison a score.
 const MAX_TARGET_ABS: f64 = 1.0e12;
 

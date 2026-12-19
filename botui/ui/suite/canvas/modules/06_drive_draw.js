@@ -1,5 +1,7 @@
 (function () {
     "use strict";
+    var board = window.GBCanvasBoards ? window.GBCanvasBoards.current() : window._canvasApp;
+    if (!board) return;
 
     var __canvasRoot = (function () { var s = document.currentScript; return s && s.closest ? s.closest('[id^="window-body-canvas"]') : null; })();
     var __canvasWinId = __canvasRoot ? (__canvasRoot.dataset.windowId || __canvasRoot.id.replace("window-body-", "")) : "";
@@ -21,7 +23,7 @@
         var folder = p ? (p.indexOf("/") === -1 ? "" : p.substring(0, p.lastIndexOf("/"))) : "";
         return { path: p, bucket: b, scope: s, folder: folder, name: p ? p.split("/").pop() : "" };
     }
-    if (window._canvasApp) window._canvasApp._fileCtx = __canvasFileCtx;
+    if (board) board._fileCtx = __canvasFileCtx;
 
     function driveFileOpen() {
         var f = currentCanvasFile();
@@ -38,11 +40,34 @@
             method: opts.method || "GET",
             headers: headers,
             body: opts.body || undefined,
-        }).then(function (r) { return r.json(); });
+        }).then(function (r) {
+            if (!r.ok) throw new Error("Drive request failed (" + r.status + ")");
+            return r.json();
+        });
+    }
+
+    function encodeDraw(text) {
+        var bytes = new TextEncoder().encode(text);
+        var chunks = [];
+        for (var i = 0; i < bytes.length; i += 8192) {
+            chunks.push(String.fromCharCode.apply(null, bytes.subarray(i, i + 8192)));
+        }
+        return btoa(chunks.join(""));
+    }
+
+    function decodeDraw(content) {
+        var binary = atob(content);
+        var bytes = Uint8Array.from(binary, function (ch) { return ch.charCodeAt(0); });
+        try {
+            return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+        } catch (error) {
+            // Earlier Canvas versions wrote a Latin-1 byte per character.
+            return binary;
+        }
     }
 
     function setStatus(text) {
-        var status = document.getElementById("save-status");
+        var status = board.byId("save-status");
         if (status) status.textContent = text;
     }
 
@@ -99,7 +124,7 @@
     }
 
     function canvasTitle() {
-        var el = document.getElementById("canvas-name");
+        var el = board.byId("canvas-name");
         var t = ((el && el.value) || "Untitled Canvas").trim();
         return t.replace(/\.draw$/i, "");
     }
@@ -107,16 +132,16 @@
     function importSvgAsElements(svgText) {
         if (window.GBCanvasSvgImport && typeof window.GBCanvasSvgImport.importAsElements === "function") {
             window.GBCanvasSvgImport.importAsElements(svgText, {
-                app: window._canvasApp,
-                bg: document.getElementById("canvas-bg-svg"),
+                app: board,
+                bg: board.byId("canvas-bg-svg"),
                 setStatus: setStatus,
             });
             return;
         }
-        var bg = document.getElementById("canvas-bg-svg");
+        var bg = board.byId("canvas-bg-svg");
         if (bg) bg.innerHTML = svgText;
-        if (window._canvasApp && typeof window._canvasApp.setCanvasBackgroundHidden === "function") {
-            window._canvasApp.setCanvasBackgroundHidden();
+        if (board && typeof board.setCanvasBackgroundHidden === "function") {
+            board.setCanvasBackgroundHidden();
         }
         setStatus("SVG kept as background");
     }
@@ -133,7 +158,7 @@
             .then(function (d) {
                 if (!d || !d.content) return;
                 var text;
-                try { text = atob(d.content); } catch (e) { return; }
+                try { text = decodeDraw(d.content); } catch (e) { return; }
                 if (/\.svg$/i.test(f.path || "")) {
                     __setCanvasPath(f.path.replace(/\.svg$/i, ".draw"));
                     importSvgAsElements(text);
@@ -146,7 +171,7 @@
                         : JSON.parse(text);
                 } catch (e) { return; }
                 var items = Array.isArray(parsed.elements) ? parsed.elements : [];
-                var app = window._canvasApp;
+                var app = board;
                 if (app && typeof app.setDocumentLayers === "function") {
                     app.setDocumentLayers(parsed.layers, parsed.activeLayerId);
                 }
@@ -155,13 +180,13 @@
                     app.setCanvasElements(items.map(toCanvasElement).filter(Boolean));
                 }
                 if (parsed.generated && parsed.generated.svg) {
-                    var bg = document.getElementById("canvas-bg-svg");
+                    var bg = board.byId("canvas-bg-svg");
                     if (bg) bg.innerHTML = parsed.generated.svg;
                     if (app && typeof app.setCanvasBackgroundHidden === "function") {
                         app.setCanvasBackgroundHidden();
                     }
                 }
-                var nameEl = document.getElementById("canvas-name");
+                var nameEl = board.byId("canvas-name");
                 if (nameEl) nameEl.value = parsed.title || f.name.replace(/\.draw$/i, "");
                 setStatus("Loaded · " + f.name);
             })
@@ -170,7 +195,7 @@
 
     function saveDriveDraw() {
         var f = currentCanvasFile();
-        var app = window._canvasApp;
+        var app = board;
         var els = app && typeof app.getCanvasElements === "function" ? app.getCanvasElements() : [];
         var drawDocument = {
             kind: "canvas-draw",
@@ -179,7 +204,7 @@
             elements: els,
             connectors: app && Array.isArray(app.connectors) ? app.connectors : [],
             generated: window.GBCanvasDrawCodec && typeof window.GBCanvasDrawCodec.generatedBackgroundSnapshot === "function"
-                ? window.GBCanvasDrawCodec.generatedBackgroundSnapshot() : null,
+                ? window.GBCanvasDrawCodec.generatedBackgroundSnapshot(board) : null,
             layers: app && Array.isArray(app.layers) ? app.layers : undefined,
             activeLayerId: app ? app.activeLayerId : undefined,
         };
@@ -207,12 +232,13 @@
         }
 
         function writeDraw(path, scope, bucket) {
-            var writeBody = { path: path, content: btoa(content), scope: scope };
+            var writeBody = { path: path, content: encodeDraw(content), scope: scope };
             if (bucket) writeBody.bucket = bucket;
             return api("/api/files/write", {
                 method: "POST",
                 body: JSON.stringify(writeBody),
-            }).then(function () {
+            }).then(function (result) {
+                if (!result || result.success !== true) throw new Error("Drive write not confirmed");
                 __setCanvasPath(path);
                 setStatus("Saved · " + path.split("/").pop() + " ✓");
             });
@@ -257,53 +283,64 @@
     }
 
     function newCanvas() {
-        var app = window._canvasApp;
+        var app = board;
         if (app && typeof app.resetDrawDocument === "function") app.resetDrawDocument();
         if (app && typeof app.setCanvasElements === "function") app.setCanvasElements([]);
-        var nameEl = document.getElementById("canvas-name");
+        var nameEl = board.byId("canvas-name");
         if (nameEl) nameEl.value = "Untitled Canvas";
         __setCanvasPath("");
         setStatus("New canvas — press Save");
     }
 
-    var prevClear = window._canvasApp && window._canvasApp.clearCanvas;
-    var prevUndo = window._canvasApp && window._canvasApp.undo;
-    var prevRedo = window._canvasApp && window._canvasApp.redo;
+    var prevClear = board && board.clearCanvas;
+    var prevUndo = board && board.undo;
+    var prevRedo = board && board.redo;
+
+    function isPromiseLike(value) {
+        return !!value && typeof value.then === "function";
+    }
 
     function driveSync(fn) {
         return function () {
-            var r = fn ? fn.apply(this, arguments) : undefined;
+            var result = fn ? fn.apply(this, arguments) : undefined;
+            if (isPromiseLike(result)) {
+                return result.then(function (cleared) {
+                    if (cleared !== false && driveFileOpen()) saveDriveDraw();
+                    return cleared;
+                }, function () {
+                    return false;
+                });
+            }
             if (driveFileOpen()) saveDriveDraw();
-            return r;
+            return result;
         };
     }
 
-    function hasVibeProject() {
-        var p = (window.__gbAppParams__ || {}).project;
-        if (!p) {
-            try { p = new URLSearchParams(window.location.search).get("project"); } catch (e) { p = null; }
-        }
-        return !!p;
-    }
-
     function saveCanvasDispatch() {
+        if (board.signal && board.signal.aborted) return;
         if (driveFileOpen()) { saveDriveDraw(); return; }
-        if (hasVibeProject() && window.saveProjectDraw) { window.saveProjectDraw(); return; }
+        if (board.projectId && board.saveProjectDraw) { board.saveProjectDraw(); return; }
         saveDriveDraw();  
     }
 
-    if (window._canvasApp) {
-        window._canvasApp.saveCanvas = saveCanvasDispatch;
-        window._canvasApp.clearCanvas = driveSync(prevClear);
-        window._canvasApp.undo = driveSync(prevUndo);
-        window._canvasApp.redo = driveSync(prevRedo);
-        window._canvasApp.newCanvas = newCanvas;
+    if (board) {
+        board.saveCanvas = saveCanvasDispatch;
+        board.clearCanvas = driveSync(prevClear);
+        board.undo = driveSync(prevUndo);
+        board.redo = driveSync(prevRedo);
+        board.newCanvas = newCanvas;
     }
-    window.saveCanvas = saveCanvasDispatch;
-    window.newCanvas = newCanvas;
+    window.saveCanvas = function () { return window._canvasApp && window._canvasApp.saveCanvas(); };
+    window.newCanvas = function () { return window._canvasApp && window._canvasApp.newCanvas(); };
+    window.clearCanvas = function canvasClearHandler() {
+        var handler = window._canvasApp && window._canvasApp.clearCanvas;
+        if (typeof handler !== "function") return Promise.resolve(false);
+        return handler.apply(window._canvasApp, arguments);
+    };
 
     (function waitBoot() {
-        if (document.getElementById("main-canvas")) {
+        if (board.signal && board.signal.aborted) return;
+        if (board.byId("main-canvas")) {
             var pending = null;
             var pendingName = "";
             try {
@@ -315,7 +352,7 @@
                     localStorage.removeItem("gb-canvas-pending-svg");
                     localStorage.removeItem("gb-canvas-pending-name");
                 } catch (e) {   }
-                var nameEl = document.getElementById("canvas-name");
+                var nameEl = board.byId("canvas-name");
                 if (nameEl && pendingName) nameEl.value = pendingName;
                 importSvgAsElements(pending);
             } else {

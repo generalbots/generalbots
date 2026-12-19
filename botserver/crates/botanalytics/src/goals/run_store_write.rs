@@ -78,8 +78,17 @@ pub(super) fn write_check_in(
     .bind::<Text, _>(source)
     .execute(conn)?;
     let key_result_status = match run.target_value {
-        Some(target) if super::run_policy::reached(value, target) => "completed",
-        _ => "in_progress",
+        Some(target) => {
+            let input = KeyResultScoreInput::new(
+                run.scoring_type,
+                run.start_value.unwrap_or(target),
+                target,
+                value,
+                1.0,
+            );
+            key_result_status_for_input(&input).to_str()
+        }
+        None => "in_progress",
     };
     diesel::sql_query(
         "UPDATE okr_key_results SET current_value = $2, status = $3, updated_at = NOW() \

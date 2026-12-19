@@ -111,7 +111,6 @@ compliance-coverage = Охват
 compliance-no-frameworks = Пока никаких структур.
 
 # semantic i18n key (#2542)
-admin-compliance-dashboard-title = Сетка для проверки соответствия
 
 # semantic i18n key (#2542)
 admin-compliance-subtitle = СЗ 2 Состояние соблюдения требований типа II, контроль за контролем и аудиторские доказательства

@@ -16,6 +16,20 @@ pub struct VibeProgressEvent {
     pub total_steps: u8,
     pub current_step: u8,
     pub timestamp: String,
+    /// Structured illustration of the pipeline stage event when this frame is
+    /// a stage lifecycle update (kept alongside the message for older
+    /// clients). The live dock reads these fields directly so it reconstructs
+    /// the same state as the persisted telemetry replay.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stage_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stage_name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stage_status: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stage_sequence: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stage_error: Option<String>,
 }
 
 impl VibeProgressEvent {
@@ -29,6 +43,11 @@ impl VibeProgressEvent {
             total_steps,
             current_step: 0,
             timestamp: chrono::Utc::now().to_rfc3339(),
+            stage_id: None,
+            stage_name: None,
+            stage_status: None,
+            stage_sequence: None,
+            stage_error: None,
         }
     }
 }
@@ -93,6 +112,10 @@ pub struct VibeRunConfig {
     /// otherwise the development agent loop. Persisted so the UI can tell
     /// a prod run from a dev run (e.g. skip auto-opening the dev browser).
     pub pipeline_mode: Option<String>,
+    /// Original run this child run explicitly retries (#4335). The retry
+    /// preserves the earlier run's results and copies its budget unchanged.
+    #[serde(default)]
+    pub retry_of: Option<Uuid>,
 }
 
 impl Default for VibeRunConfig {
@@ -114,6 +137,7 @@ impl Default for VibeRunConfig {
             project_id: None,
             project_name: None,
             pipeline_mode: None,
+            retry_of: None,
         }
     }
 }
@@ -137,6 +161,19 @@ pub struct VibeRun {
     /// runs still executing or terminated by a tool/while-loop failure.
     #[serde(default)]
     pub final_response: Option<String>,
+    /// Tool requests the loop refused to dispatch because the configured
+    /// tool-call limit was already exhausted. Kept separate from
+    /// `tool_calls` so executed history stays truthful while the skipped work
+    /// remains visible to the terminal API, MCP result and durable record.
+    #[serde(default)]
+    pub skipped_tool_calls: Vec<String>,
+    /// Operation currently executing, published in the live run snapshot so
+    /// a poll or reconnect can show it without relying on WebSocket replay.
+    #[serde(default)]
+    pub current_operation: Option<String>,
+    /// What the run is waiting for (for example the next model response).
+    #[serde(default)]
+    pub waiting_condition: Option<String>,
 }
 
 impl VibeRun {
@@ -163,7 +200,37 @@ impl VibeRun {
             completed_at: None,
             error: None,
             final_response: None,
+            skipped_tool_calls: Vec::new(),
+            current_operation: None,
+            waiting_condition: None,
         }
+    }
+
+    /// Marks the snapshot as changed so clients can reject out-of-order reads.
+    pub fn touch(&mut self) {
+        let now = chrono::Utc::now();
+        self.updated_at = if now > self.updated_at {
+            now
+        } else {
+            self.updated_at + chrono::Duration::milliseconds(1)
+        };
+    }
+
+    /// Records one completed logical tool call and publishes its timestamp.
+    pub fn record_tool_call(&mut self, call: VibeToolCall) {
+        self.tool_calls.push(call);
+        self.touch();
+    }
+
+    /// Records tool requests skipped because the tool-call limit was reached.
+    pub fn record_skipped_tool_calls(&mut self, skipped: impl IntoIterator<Item = String>) {
+        self.skipped_tool_calls.extend(skipped);
+        self.touch();
+    }
+
+    /// Executed commands only: validation/cap skips never contribute.
+    pub fn executed_tool_calls(&self) -> impl Iterator<Item = &VibeToolCall> {
+        self.tool_calls.iter().filter(|call| !call.skipped)
     }
 
     pub fn transition(&mut self, new_state: VibeRunState) {
@@ -178,9 +245,11 @@ impl VibeRun {
         }
         if new_state.is_terminal() {
             self.completed_at = Some(chrono::Utc::now());
+            self.current_operation = None;
+            self.waiting_condition = None;
         }
         self.state = new_state;
-        self.updated_at = chrono::Utc::now();
+        self.touch();
     }
 }
 
@@ -237,7 +306,73 @@ impl VibeToolCall {
             requires_approval,
             approved: false,
             internal: false,
+            skipped: false,
+            attempts: 1,
             created_at: chrono::Utc::now(),
+        }
+    }
+
+    /// True only when the executor recorded a handler result that explicitly
+    /// reported success. Dispatch completion (`execute -> Ok(())`) alone is
+    /// not success, and a missing result is never treated as success.
+    pub fn handler_succeeded(&self) -> bool {
+        !self.skipped && self.result.as_ref().is_some_and(|result| result.success)
+    }
+
+    /// True when this call actually ran (not a pre-execution skip).
+    pub fn executed(&self) -> bool {
+        !self.skipped
+    }
+
+    /// Number of retries after the first dispatch attempt.
+    pub fn retry_count(&self) -> u32 {
+        self.attempts.saturating_sub(1)
+    }
+
+    /// True when the executor was invoked and the handler did not succeed.
+    pub fn executed_failure(&self) -> bool {
+        self.executed() && !self.handler_succeeded()
+    }
+
+    /// Actionable, caller-safe reason the recorded handler result is not a
+    /// success. `None` means a successful handler result was recorded.
+    pub fn recorded_failure(&self) -> Option<String> {
+        match self.result.as_ref() {
+            None => Some(format!(
+                "tool '{}' completed dispatch without recording a result",
+                self.tool_name
+            )),
+            Some(result) if result.success => None,
+            Some(result) => Some(
+                result
+                    .error
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|message| !message.is_empty())
+                    .map(str::to_string)
+                    .unwrap_or_else(|| {
+                        format!(
+                            "tool '{}' reported failure without a diagnostic",
+                            self.tool_name
+                        )
+                    }),
+            ),
+        }
+    }
+
+    /// Stable outcome kind for a non-successful tool call. Missing results and
+    /// handler-reported failures stay distinguishable in API responses,
+    /// telemetry and persisted history.
+    pub fn recorded_failure_kind(&self) -> Option<&'static str> {
+        if self.handler_succeeded() {
+            return None;
+        }
+        if self.skipped {
+            return Some("skipped");
+        }
+        match self.result.as_ref() {
+            None => Some("missing_result"),
+            Some(_) => Some("handler_failed"),
         }
     }
 }
@@ -267,6 +402,7 @@ pub enum VibeTelemetryEventType {
     ToolCallStarted,
     ToolCallCompleted,
     ToolCallFailed,
+    ToolCallSkipped,
     ApprovalRequested,
     ApprovalGranted,
     ApprovalDenied,

@@ -59,17 +59,18 @@ fn stack_ends_with(stack: &[Vec<u8>], expected: &[&[u8]]) -> bool {
         .all(|(i, exp)| stack[start + i].as_slice() == *exp)
 }
 
-fn series_index(stack: &[Vec<u8>]) -> usize {
-    stack.iter().filter(|s| s.as_slice() == b"ser").count()
-}
-
 /// Returns the series that owns the current element path, when there is one.
 fn current_series<'a>(
     chart: &'a mut ParsedChart,
     stack: &[Vec<u8>],
 ) -> Option<&'a mut ParsedSeries> {
-    let idx = series_index(stack).checked_sub(1)?;
-    chart.series.get_mut(idx)
+    // Series elements are siblings, never nested. The active series is the
+    // most recently opened one, not index 0 for every sibling (which merged
+    // multi-series chart references into the first series).
+    if !stack.iter().any(|s| s.as_slice() == b"ser") {
+        return None;
+    }
+    chart.series.last_mut()
 }
 
 /// Records decoded text against the title, a series reference or a literal
@@ -98,17 +99,24 @@ fn append_text(
         Target::Name
     } else if stack_ends_with(stack, &[b"ser", b"cat", b"strRef", b"f"])
         || stack_ends_with(stack, &[b"ser", b"cat", b"numRef", b"f"])
+        || stack_ends_with(stack, &[b"ser", b"xVal", b"numRef", b"f"])
+        || stack_ends_with(stack, &[b"ser", b"xVal", b"strRef", b"f"])
     {
         Target::CatRef
     } else if stack_ends_with(stack, &[b"ser", b"cat", b"strLit", b"pt", b"v"])
         || stack_ends_with(stack, &[b"ser", b"cat", b"numLit", b"pt", b"v"])
+        || stack_ends_with(stack, &[b"ser", b"xVal", b"numLit", b"pt", b"v"])
     {
         Target::LiteralCategory
     } else if stack_ends_with(stack, &[b"ser", b"val", b"numRef", b"f"])
         || stack_ends_with(stack, &[b"ser", b"val", b"strRef", b"f"])
+        || stack_ends_with(stack, &[b"ser", b"yVal", b"numRef", b"f"])
+        || stack_ends_with(stack, &[b"ser", b"yVal", b"strRef", b"f"])
     {
         Target::ValRef
-    } else if stack_ends_with(stack, &[b"ser", b"val", b"numLit", b"pt", b"v"]) {
+    } else if stack_ends_with(stack, &[b"ser", b"val", b"numLit", b"pt", b"v"])
+        || stack_ends_with(stack, &[b"ser", b"yVal", b"numLit", b"pt", b"v"])
+    {
         Target::LiteralValue
     } else {
         return;

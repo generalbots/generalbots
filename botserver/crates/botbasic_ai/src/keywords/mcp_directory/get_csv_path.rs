@@ -203,6 +203,7 @@ impl McpCsvLoader {
             return None;
         }
 
+        let server_type = Self::infer_server_type(&name, &conn_type, &command);
         let connection = match conn_type.as_str() {
             "stdio" => {
                 let args_vec: Vec<String> = if args.is_empty() {
@@ -212,7 +213,11 @@ impl McpCsvLoader {
                 };
                 McpConnection {
                     connection_type: ConnectionType::Stdio,
-                    url: format!("{}:{}", command, args_vec.join(" ")),
+                    url: if args_vec.is_empty() {
+                        command
+                    } else {
+                        format!("{} {}", command, args_vec.join(" "))
+                    },
                     port: None,
                     timeout_seconds: 30,
                     max_retries: 3,
@@ -294,8 +299,6 @@ impl McpCsvLoader {
             }
             _ => McpAuth::default(),
         };
-
-        let server_type = Self::infer_server_type(&name, &conn_type, &command);
 
         let status = if enabled {
             McpServerStatus::Active

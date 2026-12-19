@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape" xmlns:v="urn:schemas-microsoft-com:vml">
+  <w:body>
+    <w:p>
+      <w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr>
+      <w:r><w:t xml:space="preserve">1. Clause </w:t></w:r>
+      <w:bookmarkStart w:id="1" w:name="Term"/>
+      <w:r><w:t>TERM-12</w:t></w:r>
+      <w:bookmarkEnd w:id="1"/>
+      <w:r><w:t xml:space="preserve"> applies.</w:t></w:r>
+    </w:p>
+    <w:p>
+      <w:r><w:t xml:space="preserve">See </w:t></w:r>
+      <w:r><w:fldChar w:fldCharType="begin" w:rsidR="00REF1BEGIN"/></w:r>
+      <w:r><w:instrText xml:space="preserve"> REF </w:instrText></w:r>
+      <w:r><w:instrText xml:space="preserve">Term </w:instrText></w:r>
+      <w:r><w:instrText>\h</w:instrText></w:r>
+      <w:r><w:fldChar w:fldCharType="separate" w:rsidR="00REF1SEP"/></w:r>
+      <w:r><w:t>TERM-12</w:t></w:r>
+      <w:r><w:fldChar w:fldCharType="end" w:rsidR="00REF1END"/></w:r>
+      <w:r><w:t xml:space="preserve"> and </w:t></w:r>
+      <w:hyperlink w:anchor="Term" w:history="1"><w:r><w:t>go to term</w:t></w:r></w:hyperlink>
+    </w:p>
+    <w:p>
+      <w:r><w:t xml:space="preserve">Stale: </w:t></w:r>
+      <w:r><w:fldChar w:fldCharType="begin" w:rsidR="00REF2BEGIN"/></w:r>
+      <w:r><w:instrText xml:space="preserve"> REF </w:instrText></w:r>
+      <w:r><w:instrText xml:space="preserve">Term </w:instrText></w:r>
+      <w:r><w:instrText>\* MERGEFORMAT</w:instrText></w:r>
+      <w:r><w:fldChar w:fldCharType="separate" w:rsidR="00REF2SEP"/></w:r>
+      <w:r><w:t>TERM-STALE-00</w:t></w:r>
+      <w:r><w:fldChar w:fldCharType="end" w:rsidR="00REF2END"/></w:r>
+    </w:p>
+    <w:p>
+      <w:r><w:t xml:space="preserve">Page </w:t></w:r>
+      <w:r><w:fldChar w:fldCharType="begin" w:rsidR="00PAGEREFBEGIN"/></w:r>
+      <w:r><w:instrText> PAGEREF Term \h </w:instrText></w:r>
+      <w:r><w:fldChar w:fldCharType="separate" w:rsidR="00PAGEREFSEP"/></w:r>
+      <w:r><w:t>1</w:t></w:r>
+      <w:r><w:fldChar w:fldCharType="end" w:rsidR="00PAGEREFEND"/></w:r>
+      <w:r><w:t xml:space="preserve"> locked </w:t></w:r>
+      <w:r><w:fldChar w:fldCharType="begin" w:fldLock="true" w:rsidR="00LOCKEDBEGIN"/></w:r>
+      <w:r><w:instrText> DATE \@ "yyyy-MM-dd" </w:instrText></w:r>
+      <w:r><w:fldChar w:fldCharType="separate" w:rsidR="00LOCKEDSEP"/></w:r>
+      <w:r><w:t>2020-01-01</w:t></w:r>
+      <w:r><w:fldChar w:fldCharType="end" w:rsidR="00LOCKEDEND"/></w:r>
+    </w:p>
+    <w:p>
+      <w:r><w:t xml:space="preserve">Nested: </w:t></w:r>
+      <w:r><w:fldChar w:fldCharType="begin" w:rsidR="00IFBEGIN"/></w:r>
+      <w:r><w:instrText xml:space="preserve"> IF </w:instrText></w:r>
+      <w:r><w:fldChar w:fldCharType="begin" w:rsidR="00NESTEDBEGIN"/></w:r>
+      <w:r><w:instrText xml:space="preserve"> REF </w:instrText></w:r>
+      <w:r><w:instrText xml:space="preserve">Term </w:instrText></w:r>
+      <w:r><w:fldChar w:fldCharType="separate" w:rsidR="00NESTEDSEP"/></w:r>
+      <w:r><w:t>TERM-12</w:t></w:r>
+      <w:r><w:fldChar w:fldCharType="end" w:rsidR="00NESTEDEND"/></w:r>
+      <w:r><w:instrText xml:space="preserve"> = "TERM-18" "YES" "NO" </w:instrText></w:r>
+      <w:r><w:fldChar w:fldCharType="separate" w:rsidR="00IFSEP"/></w:r>
+      <w:r><w:t>NO</w:t></w:r>
+      <w:r><w:fldChar w:fldCharType="end" w:rsidR="00IFEND"/></w:r>
+    </w:p>
+    <w:p>
+      <w:r><w:t xml:space="preserve">Simple: </w:t></w:r>
+      <w:fldSimple w:instr=" REF Term \h " w:fldLock="false"><w:r><w:t>TERM-12</w:t></w:r></w:fldSimple>
+      <w:r><w:t xml:space="preserve"> </w:t></w:r>
+      <w:bookmarkStart w:id="2" w:name="Other"/>
+      <w:r><w:t>OTHER-BOOKMARK</w:t></w:r>
+      <w:bookmarkEnd w:id="2"/>
+    </w:p>
+    <w:p>
+      <w:r><w:t xml:space="preserve">Unrelated paragraph </w:t></w:r>
+      <w:r><w:rPr><w:b/></w:rPr><w:t>text</w:t></w:r>
+      <w:r><w:t>.</w:t></w:r>
+    </w:p>
+    <w:p>
+      <w:r><w:t xml:space="preserve">Visible </w:t></w:r>
+      <w:r><w:rPr><w:vanish/></w:rPr><w:t>hidden marker</w:t></w:r>
+      <w:r><w:t xml:space="preserve"> end</w:t></w:r>
+    </w:p>
+    <w:tbl>
+      <w:tblPr><w:tblStyle w:val="TableGrid"/></w:tblPr>
+      <w:tblGrid><w:gridCol w:w="4000"/></w:tblGrid>
+      <w:tr>
+        <w:tc>
+          <w:tcPr><w:tcW w:w="4000" w:type="dxa"/></w:tcPr>
+          <w:p>
+            <w:r><w:t xml:space="preserve">Table note anchor </w:t></w:r>
+            <w:r><w:rPr><w:rStyle w:val="FootnoteReference"/></w:rPr><w:footnoteReference w:id="2"/></w:r>
+          </w:p>
+        </w:tc>
+      </w:tr>
+    </w:tbl>
+    <w:p>
+      <w:r><w:t xml:space="preserve">Body endnote marker </w:t></w:r>
+      <w:r><w:rPr><w:rStyle w:val="EndnoteReference"/></w:rPr><w:endnoteReference w:id="3"/></w:r>
+    </w:p>
+    <w:p>
+      <w:r><w:t xml:space="preserve">Textbox host </w:t></w:r>
+      <w:r>
+        <w:pict>
+          <v:shape id="TextBoxShape">
+            <v:textbox>
+              <w:txbxContent>
+                <w:p>
+                  <w:bookmarkStart w:id="4" w:name="BoxTerm"/>
+                  <w:r><w:t>BOX-TERM-1</w:t></w:r>
+                  <w:bookmarkEnd w:id="4"/>
+                </w:p>
+              </w:txbxContent>
+            </v:textbox>
+          </v:shape>
+        </w:pict>
+      </w:r>
+    </w:p>
+    <w:sectPr>
+      <w:headerReference w:type="default" r:id="rIdHeader1"/>
+      <w:footerReference w:type="default" r:id="rIdFooter1"/>
+      <w:pgSz w:w="12240" w:h="15840"/>
+      <w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/>
+    </w:sectPr>
+  </w:body>
+</w:document>

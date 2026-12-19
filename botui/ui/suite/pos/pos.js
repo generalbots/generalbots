@@ -43,8 +43,19 @@ const PosApp = {
     },
 
     t(key, fallback, params) {
-        try { return window.gbT ? (window.gbT(key, fallback, params) || fallback) : fallback; }
-        catch (e) { return fallback; }
+        var text = fallback;
+        try { text = window.gbT ? (window.gbT(key, fallback, params) || fallback) : fallback; }
+        catch (e) { text = fallback; }
+        if (text == null || text === '') text = fallback;
+        text = String(text);
+        if (params && typeof params === 'object') {
+            Object.keys(params).forEach(function(name) {
+                var escaped = String(name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                var value = params[name] == null ? '' : String(params[name]);
+                text = text.replace(new RegExp('\\{\\s*\\$?\\s*' + escaped + '\\s*\\}', 'g'), function() { return value; });
+            });
+        }
+        return text;
     },
 
     taxCents(subtotalCents) {
@@ -59,10 +70,10 @@ const PosApp = {
         if (!label) return;
         if (this.state.taxRate > 0) {
             label.removeAttribute('data-i18n');
-            label.textContent = window.gbT ? window.gbT('pos-tax-with-rate', 'Tax ({rate}%)', { rate: this.state.taxRate }) : 'Tax (' + this.state.taxRate + '%)';
+            label.textContent = this.t('pos-tax-with-rate', 'Tax ({rate}%)', { rate: this.state.taxRate });
         } else {
             label.setAttribute('data-i18n', 'pos-tax');
-            label.textContent = window.gbT ? window.gbT('pos-tax', 'Tax') : 'Tax';
+            label.textContent = this.t('pos-tax', 'Tax');
         }
     },
 
@@ -89,9 +100,25 @@ const PosApp = {
         const headers = Object.assign({ 'Content-Type': 'application/json' }, options.headers || {});
         const token = this.authToken();
         if (token) headers.Authorization = 'Bearer ' + token;
+        const method = String(options.method || 'GET').toUpperCase();
+        if (method !== 'GET' && method !== 'HEAD') {
+            let csrf = '';
+            try {
+                if (window.GBSecurity && typeof window.GBSecurity.getCsrfToken === 'function') {
+                    csrf = window.GBSecurity.getCsrfToken() || '';
+                }
+            } catch (e) { /* shared security unavailable */ }
+            if (!csrf) {
+                const match = String(document.cookie || '').match(/(?:^|;\s*)csrf_token=([^;]+)/);
+                if (match) csrf = decodeURIComponent(match[1]);
+            }
+            if (csrf && !headers['X-CSRF-Token'] && !headers['x-csrf-token']) {
+                headers['X-CSRF-Token'] = csrf;
+            }
+        }
         options.headers = headers;
         const res = await fetch(path, options);
-        if (!res.ok) throw new Error('API error: ' + res.status);
+        if (!res.ok) throw await this.httpError(res);
         return res.json();
     },
 
@@ -179,13 +206,19 @@ const PosApp = {
             grid.innerHTML = '<div class="loading-row">' + this.esc(empty) + '</div>';
             return;
         }
-        const goalLabel = (window.gbT ? window.gbT('goals-link-add', 'Link to objective') : 'Link to objective');
+        const goalLabel = this.t('goals-link-add', 'Link to objective');
         grid.innerHTML = products.map(p => {
             const stock = p.stock || 0;
-            const stockClass = stock <= 0 ? 'out' : stock <= 5 ? 'low' : 'in';
-            const stockText = stock <= 0 ? this.t('pos-out-of-stock', 'Out of stock') : stock <= 5 ? this.t('pos-left', '{count} left', { count: stock }) : this.t('pos-in-stock', '{count} in stock', { count: stock });
+            const unavailable = p.active === false || p.availability === 'unavailable';
+            const unlimited = this.isUnlimited(p);
+            const stockClass = unavailable || (!unlimited && stock <= 0) ? 'out' : unlimited ? 'in' : stock <= 5 ? 'low' : 'in';
+            const stockText = unavailable
+                ? this.t('pos-unavailable', 'Unavailable')
+                : unlimited
+                    ? this.t('pos-unlimited', 'Unlimited')
+                    : stock <= 0 ? this.t('pos-out-of-stock', 'Out of stock') : stock <= 5 ? this.t('pos-left', '{count} left', { count: stock }) : this.t('pos-in-stock', '{count} in stock', { count: stock });
             return `
-                <div class="pos-product-card ${stock <= 0 ? 'out-of-stock' : ''}" role="button" tabindex="0" data-product-id="${this.esc(p.id)}" onclick="PosApp.addToCart('${this.escAttr(p.id)}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();PosApp.addToCart('${this.escAttr(p.id)}')}">
+                <div class="pos-product-card ${unavailable || (!unlimited && stock <= 0) ? 'out-of-stock' : ''}" role="button" tabindex="0" data-product-id="${this.esc(p.id)}" onclick="PosApp.addToCart('${this.escAttr(p.id)}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();PosApp.addToCart('${this.escAttr(p.id)}')}">
                     <div class="pos-product-img">
                         <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
                     </div>
@@ -197,7 +230,6 @@ const PosApp = {
             `;
         }).join('');
     },
-
     linkGoal(id) {
         const panel = document.getElementById('pos-goal-panel');
         if (!panel || !id) return;
@@ -210,13 +242,13 @@ const PosApp = {
     filterProducts() {
         this.renderProducts();
     },
-
     addToCart(id) {
         const product = this.state.products.find(p => p.id === id);
-        if (!product || (product.stock || 0) <= 0) return;
+        if (!this.hasStock(product)) return;
         const existing = this.state.cart.find(i => i.id === id);
         if (existing) {
-            if (existing.qty < (product.stock || 0)) existing.qty++;
+            const unlimited = this.isUnlimited(product);
+            if (unlimited || existing.qty < (Number(product.stock) || 0)) existing.qty++;
         } else {
             this.state.cart.push({ id: product.id, name: product.name, price: product.price || 0, qty: 1 });
         }
@@ -238,7 +270,6 @@ const PosApp = {
         this.state.cart = this.state.cart.filter(i => i.id !== id);
         this.renderCart();
     },
-
     renderCart() {
         const items = this.state.cart;
         // Re-rendering shows committed quantities, so any inline edit that is
@@ -271,8 +302,10 @@ const PosApp = {
                         <span class="pos-qty-range" id="pos-qty-hint-${this.escAttr(i.id)}">${this.esc(range)}</span>
                         <p class="pos-qty-error" id="pos-qty-error-${this.escAttr(i.id)}" hidden></p>
                     </div>
-                    <span class="pos-cart-item-total">${this.fmt(this.lineCents(i.price, i.qty) / 100)}</span>
-                    <button type="button" class="pos-cart-item-remove" aria-label="${this.esc(this.t('pos-remove-item', 'Remove item'))}" onclick="PosApp.removeFromCart('${this.escAttr(i.id)}')">&times;</button>
+                    <div class="pos-cart-item-amount">
+                        <span class="pos-cart-item-total">${this.fmt(this.lineCents(i.price, i.qty) / 100)}</span>
+                        <button type="button" class="pos-cart-item-remove" aria-label="${this.esc(this.t('pos-remove-item', 'Remove item'))}" onclick="PosApp.removeFromCart('${this.escAttr(i.id)}')">&times;</button>
+                    </div>
                 </div>
             `;
             }).join('');
@@ -331,15 +364,17 @@ const PosApp = {
         const confirmBtn = document.getElementById('pos-confirm');
         if (confirmBtn) { confirmBtn.disabled = true; confirmBtn.textContent = this.t('pos-checking-sale', 'Checking whether the sale was recorded…'); }
         const order = this.buildOrder();
+        // Persist the immutable pending attempt and exact reference before the request leaves.
+        this.state.pendingOrder = { order, at: Date.now() }; if (typeof this.persistCart === 'function') this.persistCart();
         try {
             const saved = await this.api('/api/pos/orders', { method: 'POST', body: JSON.stringify(order) });
-            this.markSold(saved && saved.id ? saved.id : '');
+            if (this.isDraftOrder(saved)) {
+                this.announce(this.t('pos-draft-pending', 'The sale is still pending and has not been finalized.'), 'alert');
+                return;
+            }
+            this.markSold(saved && saved.id ? saved.id : '', saved);
         } catch (e) {
-            // A lost response is not proof of failure. Keep the cart and ask the
-            // server whether the sale exists before allowing another charge.
-            this.state.pendingOrder = { order, at: Date.now() };
-            this.announce(this.t('pos-unconfirmed', 'The last confirmation has no response. The cart was preserved.'), 'alert');
-            await this.checkSaleStatus();
+            await this.handleCheckoutError(e, order);
         } finally {
             this.state.submitting = false;
             if (confirmBtn) {
@@ -353,28 +388,37 @@ const PosApp = {
 
     async checkSaleStatus() {
         const pending = this.state.pendingOrder;
-        if (!pending) return;
+        if (!pending || !pending.order) return;
+        if (this.state.sampleMode || (this.state.cart || []).some((line) => line.sample === true || /^sample-/.test(String(line.id || '')))) return;
+        const reference = pending.order.client_reference || this.state.checkoutReference || '';
+        const sequence = (this.state.statusSequence || 0) + 1;
+        this.state.statusSequence = sequence;
+        const cartSnapshot = JSON.stringify(this.state.cart || []);
+        const url = '/api/pos/orders' + (reference ? '?client_reference=' + encodeURIComponent(reference) : '');
         this.announce(this.t('pos-checking-sale', 'Checking whether the sale was recorded…'), 'status');
         try {
-            const data = await this.api('/api/pos/orders');
+            const data = await this.api(url);
+            if (this.state.statusSequence !== sequence || this.state.pendingOrder !== pending) return;
+            if (this.state.sampleMode || JSON.stringify(this.state.cart || []) !== cartSnapshot) return;
             const orders = Array.isArray(data) ? data : (data.items || []);
-            const wanted = pending.order.total;
-            const match = orders.filter((o) => {
-                const total = Number(o.total);
-                return Number.isFinite(total) && Math.abs(total - Number(wanted)) < 0.005;
-            })[0];
+            const match = reference ? orders.find((o) => String(o.client_reference || '') === String(reference)) : null;
             if (match) {
-                this.markSold(match.id);
+                if (this.isDraftOrder(match)) {
+                    this.announce(this.t('pos-draft-pending', 'The sale is still pending and has not been finalized.'), 'alert');
+                    return;
+                }
+                this.markSold(match.id, match);
                 return;
             }
             this.state.pendingOrder = null;
             this.announce(this.t('pos-sale-not-found', 'No sale was found for this cart. You can retry the confirmation.'), 'status');
         } catch (e) {
+            if (this.state.statusSequence !== sequence) return;
             this.announce(this.t('pos-check-failed', 'The sale status could not be checked. The cart is preserved.'), 'alert');
         }
     },
 
-    markSold(orderId) {
+    markSold(orderId, order) {
         const key = String(orderId || 'pending');
         if (this.state.receiptFor === key) return;
         this.state.receiptFor = key;
@@ -404,7 +448,6 @@ const PosApp = {
         this.state.cart = [];
         this.renderCart();
     },
-
     announce(text, kind) {
         const el = document.getElementById('pos-live-status');
         if (!el) return;

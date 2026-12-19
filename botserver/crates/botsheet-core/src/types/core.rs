@@ -164,11 +164,7 @@ pub struct Spreadsheet {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub source_path: Option<String>,
     /// Original xlsx package bytes for the save-back merge (#788); base64.
-    #[serde(
-        skip_serializing_if = "Option::is_none",
-        with = "base64_opt_bytes",
-        default
-    )]
+    #[serde(skip_serializing_if = "Option::is_none", with = "base64_opt_bytes", default)]
     pub source_bytes: Option<Vec<u8>>,
     /// Per-user access map: user id -> permission ("view" | "edit").
     /// Owner access is implicit; legacy `default-user` sheets stay open (#789).
@@ -188,6 +184,9 @@ pub struct TableConfig {
     /// Whether the first row contains headers used for column filtering.
     #[serde(default = "default_true")]
     pub has_header_row: bool,
+    /// Column header names in table order, when known from the raw package.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub columns: Option<Vec<String>>,
 }
 
 fn default_true() -> bool {
@@ -356,6 +355,12 @@ pub struct ValidationRule {
     pub value2: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub allowed_values: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub list_source: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub list_expression: Option<String>,
+    #[serde(default)]
+    pub allow_blank: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error_title: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -377,6 +382,8 @@ pub struct ConditionalFormatRule {
     pub condition: String,
     pub style: CellStyle,
     pub priority: u32,
+    #[serde(default)]
+    pub stop_if_true: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

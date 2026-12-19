@@ -10,13 +10,115 @@
 //!   (`in_place: true`), like Docs (#3267) and Sheets (#3272);
 //! * a regenerated package never replaces the original — it goes to the
 //!   `{stem}.gbslides.pptx` sibling;
-//! * a bucket that is not the bot's Drive bucket, or a path in another member's
-//!   namespace, is refused with the typed code `source_not_writable`.
+//! * a bucket the caller's tenant may not write, or a path in another
+//!   member's namespace, is refused with the typed code `source_not_writable`.
 
+use crate::storage::{
+    content_digest, storage_failure_kind, write_source_object, ConditionalWriteError, DriveOps,
+    StorageFailureKind, PRESENTATION_NOT_FOUND,
+};
+use crate::types::{
+    SaveTargetInfo, SourceBinding, SourceConflict, SourceVersion, SOURCE_VERSION_CONFLICT,
+};
+use axum::http::StatusCode;
+use axum::Json;
 use botdrive::tenant_access::path_belongs_to_owner;
+use uuid::Uuid;
 
 /// Machine code for a destination the caller may not write.
 pub const SOURCE_NOT_WRITABLE: &str = "source_not_writable";
+
+/// #3734/#4201 — read rejection for save/rename: missing stays 404,
+/// inaccessible is a distinct non-retryable 403, and a temporary failure stays
+/// a retryable 503 so an edited deck is never replaced by a blank one.
+pub fn save_read_rejection(error: String) -> (StatusCode, Json<serde_json::Value>) {
+    if error == PRESENTATION_NOT_FOUND {
+        return (
+            StatusCode::NOT_FOUND,
+            Json(serde_json::json!({ "error": error })),
+        );
+    }
+    match storage_failure_kind(&error) {
+        StorageFailureKind::Inaccessible => (
+            StatusCode::FORBIDDEN,
+            Json(serde_json::json!({
+                "error": "The presentation storage is inaccessible",
+                "code": "storage_inaccessible",
+                "retryable": false
+            })),
+        ),
+        StorageFailureKind::Missing => (
+            StatusCode::NOT_FOUND,
+            Json(serde_json::json!({ "error": PRESENTATION_NOT_FOUND })),
+        ),
+        StorageFailureKind::Temporary => {
+            log::warn!("slides save: deck read failed, refusing to treat it as missing: {error}");
+            (
+                StatusCode::SERVICE_UNAVAILABLE,
+                Json(serde_json::json!({
+                    "error": "Could not read the presentation. Your current deck was not changed — try again.",
+                    "code": "deck_read_failed",
+                    "retryable": true
+                })),
+            )
+        }
+    }
+}
+
+/// `409 stale_revision` when a client save was built against an older model
+/// revision than the stored deck (#4201).
+pub fn stale_revision_rejection(
+    expected: u64,
+    current: u64,
+) -> (StatusCode, Json<serde_json::Value>) {
+    (
+        StatusCode::CONFLICT,
+        Json(serde_json::json!({
+            "error": "stale revision: the deck changed after this save was created",
+            "code": "stale_revision",
+            "revision": expected,
+            "current_revision": current,
+            "retryable": false
+        })),
+    )
+}
+
+/// Result of a conditional source write-back.
+#[derive(Debug, Clone)]
+pub struct SourceWriteOutcome {
+    pub target: SaveTargetInfo,
+    pub version: SourceVersion,
+    pub in_place: bool,
+    /// True when the opened object could not be conditionally replaced and a
+    /// unique safe copy was written instead.
+    pub used_unique_copy: bool,
+}
+
+/// Refusal/failure of a source write-back, with the conflict details for the
+/// client and whether retrying is meaningful.
+#[derive(Debug, Clone)]
+pub struct SourceWriteError {
+    pub code: &'static str,
+    pub detail: String,
+    pub conflict: Option<SourceConflict>,
+    pub retryable: bool,
+}
+
+impl SourceWriteError {
+    fn failed(detail: String) -> Self {
+        let retryable = storage_failure_kind(&detail) == StorageFailureKind::Temporary;
+        Self {
+            code: if retryable {
+                "source_write_retry"
+            } else {
+                "write_failed"
+            },
+            detail,
+            conflict: None,
+            retryable,
+        }
+    }
+}
 
 /// The key a save-back writes and whether it is the opened object.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -67,189 +169,215 @@ pub fn destination(
     })
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use std::collections::HashMap;
-    use std::sync::{Arc, Mutex};
+/// `dir/deck.pptx` → `dir/deck.gbslides-{suffix}.pptx`: a copy that cannot
+/// collide with an existing object, used when a backend cannot guarantee a
+/// conditional write or when the sibling itself changed underneath the save.
+pub fn unique_copy_path(path: &str) -> String {
+    let (dir, name) = match path.rsplit_once('/') {
+        Some((dir, name)) => (format!("{dir}/"), name),
+        None => (String::new(), path),
+    };
+    let stem = name.rsplit_once('.').map(|(stem, _)| stem).unwrap_or(name);
+    let suffix = Uuid::new_v4().simple().to_string();
+    let short: String = suffix.chars().take(8).collect();
+    format!("{dir}{stem}.gbslides-{short}.pptx")
+}
 
-    use crate::storage::{write_source_object, DriveOps};
+/// Writes the exported package with an atomic conditional check against the
+/// opened version (#4201). A genuine version conflict refuses without touching
+/// the newer object; a backend that cannot guarantee the conditional write (or
+/// a sibling that already changed) falls back to a unique safe copy.
+pub async fn write_source_back<D: DriveOps>(
+    drive: &D,
+    source_bucket: &str,
+    source_path: &str,
+    owner_id: &str,
+    presentation_id: &str,
+    bot_bucket: Option<&str>,
+    preserved: bool,
+    bytes: Vec<u8>,
+    binding: &mut Option<SourceBinding>,
+    revoke: impl Fn(&str, &str) -> Result<(), String>,
+) -> Result<SourceWriteOutcome, SourceWriteError> {
+    let source_bucket = source_bucket.trim();
+    let source_path = source_path.trim();
+    let destination =
+        destination(source_bucket, source_path, owner_id, bot_bucket, preserved).map_err(
+            |code| SourceWriteError {
+                code,
+                detail: "the opened object cannot be re-authorised for this save".to_string(),
+                conflict: None,
+                retryable: false,
+            },
+        )?;
+    let content_type =
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation";
 
-    const OWNER: &str = "user-1";
-    const BUCKET: &str = "bot.gbai";
-
-    #[derive(Clone, Default)]
-    struct MemoryDrive {
-        objects: Arc<Mutex<HashMap<String, Vec<u8>>>>,
-    }
-
-    impl MemoryDrive {
-        /// Bytes stored at `key` inside the bot bucket, empty when absent.
-        fn get(&self, key: &str) -> Vec<u8> {
-            let objects = self.objects.lock().expect("objects");
-            objects
-                .get(&format!("{BUCKET}/{key}"))
-                .cloned()
-                .unwrap_or_default()
-        }
-    }
-
-    impl DriveOps for MemoryDrive {
-        async fn put_object(
-            &self,
-            bucket: &str,
-            key: &str,
-            body: Vec<u8>,
-            _content_type: &str,
-        ) -> Result<(), String> {
-            let mut objects = self.objects.lock().map_err(|e| e.to_string())?;
-            objects.insert(format!("{bucket}/{key}"), body);
-            Ok(())
-        }
-
-        async fn get_object(&self, bucket: &str, key: &str) -> Result<Vec<u8>, String> {
-            let objects = self.objects.lock().map_err(|e| e.to_string())?;
-            objects
-                .get(&format!("{bucket}/{key}"))
-                .cloned()
-                .ok_or_else(|| "404 Not Found".to_string())
-        }
-
-        async fn list_objects(&self, _bucket: &str, _prefix: &str) -> Result<Vec<String>, String> {
-            Ok(Vec::new())
-        }
-
-        async fn delete_object(&self, _bucket: &str, _key: &str) -> Result<(), String> {
-            Ok(())
-        }
-    }
-
-    #[test]
-    fn a_preserved_package_goes_back_to_the_opened_object() {
-        let destination = destination(
-            BUCKET,
-            "users/user-1/docs/deck.pptx",
-            OWNER,
-            Some(BUCKET),
-            true,
-        )
-        .expect("destination");
-        assert_eq!(destination.key, "users/user-1/docs/deck.pptx");
-        assert!(destination.in_place);
-    }
-
-    #[test]
-    fn a_rebuilt_package_goes_to_the_sibling() {
-        let destination = destination(
-            BUCKET,
-            "users/user-1/docs/deck.pptx",
-            OWNER,
-            Some(BUCKET),
-            false,
-        )
-        .expect("destination");
-        assert_eq!(destination.key, "users/user-1/docs/deck.gbslides.pptx");
-        assert!(!destination.in_place);
-    }
-
-    #[test]
-    fn another_bucket_is_refused_with_a_typed_code() {
-        assert_eq!(
-            destination(
-                BUCKET,
-                "users/user-1/deck.pptx",
-                OWNER,
-                Some("other.gbai"),
-                true
-            ),
-            Err(SOURCE_NOT_WRITABLE)
-        );
-        assert_eq!(
-            destination("", "users/user-1/deck.pptx", OWNER, Some(BUCKET), true),
-            Err(SOURCE_NOT_WRITABLE)
-        );
-    }
-
-    #[test]
-    fn another_members_path_is_refused_even_in_the_bot_bucket() {
-        assert_eq!(
-            destination(BUCKET, "users/user-2/deck.pptx", OWNER, Some(BUCKET), true),
-            Err(SOURCE_NOT_WRITABLE)
-        );
-        assert_eq!(
-            destination(BUCKET, "   ", OWNER, Some(BUCKET), false),
-            Err(SOURCE_NOT_WRITABLE)
-        );
-    }
-
-    #[test]
-    fn a_shared_root_path_stays_writable() {
-        let destination = destination(BUCKET, "shared/team/deck.pptx", OWNER, Some(BUCKET), true)
-            .expect("destination");
-        assert!(destination.in_place);
-    }
-
-    #[tokio::test]
-    async fn an_in_place_save_overwrites_the_opened_key_and_leaves_the_sibling() {
-        let drive = MemoryDrive::default();
-        let source = "users/user-1/deck.pptx";
-        let sibling = "users/user-1/deck.gbslides.pptx";
-        drive
-            .put_object(BUCKET, source, b"old deck".to_vec(), "application/pptx")
+    if destination.in_place {
+        let expected = binding
+            .as_ref()
+            .map(SourceBinding::source_version)
+            .filter(SourceVersion::is_known);
+        if let Some(expected) = expected {
+            match write_source_object(
+                drive,
+                source_bucket,
+                &destination.key,
+                bytes.clone(),
+                Some(&expected),
+                &revoke,
+            )
             .await
-            .expect("seed source");
-        drive
-            .put_object(BUCKET, sibling, b"old sibling".to_vec(), "application/pptx")
-            .await
-            .expect("seed sibling");
-
-        let destination = destination(BUCKET, source, OWNER, Some(BUCKET), true).expect("in place");
-        write_source_object(
-            &drive,
-            BUCKET,
-            &destination.key,
-            b"patched deck".to_vec(),
-            |_, _| Ok(()),
+            {
+                Ok(version) => {
+                    if let Some(binding) = binding.as_mut() {
+                        binding.apply_source_version(&version);
+                    }
+                    return Ok(SourceWriteOutcome {
+                        target: SaveTargetInfo {
+                            bucket: source_bucket.to_string(),
+                            path: destination.key,
+                            in_place: true,
+                        },
+                        version,
+                        in_place: true,
+                        used_unique_copy: false,
+                    });
+                }
+                Err(ConditionalWriteError::Conflict { current }) => {
+                    return Err(SourceWriteError {
+                        code: SOURCE_VERSION_CONFLICT,
+                        detail: "the Drive file changed after it was opened".to_string(),
+                        conflict: Some(SourceConflict::for_save_conflict(
+                            presentation_id,
+                            source_bucket,
+                            &destination.key,
+                            &expected,
+                            &current,
+                            binding.as_ref().and_then(|b| b.model_revision),
+                        )),
+                        retryable: false,
+                    });
+                }
+                Err(ConditionalWriteError::Unsupported)
+                | Err(ConditionalWriteError::MissingPrecondition) => {}
+                Err(ConditionalWriteError::Failed(detail)) => {
+                    return Err(SourceWriteError::failed(detail));
+                }
+            }
+        }
+        // The opened version cannot be guaranteed: write a unique copy rather
+        // than risking a stale in-place overwrite.
+        return write_unique_copy(
+            drive,
+            source_bucket,
+            source_path,
+            presentation_id,
+            content_type,
+            bytes,
+            binding,
+            &revoke,
         )
-        .await
-        .expect("write");
-
-        assert_eq!(drive.get(source), b"patched deck");
-        assert_eq!(
-            drive.get(sibling),
-            b"old sibling",
-            "the sibling is untouched"
-        );
+        .await;
     }
 
-    #[tokio::test]
-    async fn a_rebuilt_save_writes_the_sibling_and_keeps_the_opened_file() {
-        let drive = MemoryDrive::default();
-        let source = "users/user-1/deck.pptx";
-        drive
-            .put_object(BUCKET, source, b"old deck".to_vec(), "application/pptx")
+    let expected = binding
+        .as_ref()
+        .filter(|b| b.sibling_path.as_deref() == Some(destination.key.as_str()))
+        .map(SourceBinding::sibling_version)
+        .filter(SourceVersion::is_known);
+    match write_source_object(
+        drive,
+        source_bucket,
+        &destination.key,
+        bytes.clone(),
+        expected.as_ref(),
+        &revoke,
+    )
+    .await
+    {
+        Ok(version) => {
+            if let Some(binding) = binding.as_mut() {
+                binding.sibling_path = Some(destination.key.clone());
+                binding.apply_sibling_version(&version);
+            }
+            Ok(SourceWriteOutcome {
+                target: SaveTargetInfo {
+                    bucket: source_bucket.to_string(),
+                    path: destination.key,
+                    in_place: false,
+                },
+                version,
+                in_place: false,
+                used_unique_copy: false,
+            })
+        }
+        // A sibling that already changed is a derived copy, not the opened
+        // object: write a unique safe copy instead of overwriting it.
+        Err(ConditionalWriteError::Conflict { .. })
+        | Err(ConditionalWriteError::Unsupported)
+        | Err(ConditionalWriteError::MissingPrecondition) => {
+            write_unique_copy(
+                drive,
+                source_bucket,
+                source_path,
+                presentation_id,
+                content_type,
+                bytes,
+                binding,
+                &revoke,
+            )
             .await
-            .expect("seed source");
-
-        let destination = destination(BUCKET, source, OWNER, Some(BUCKET), false).expect("sibling");
-        write_source_object(
-            &drive,
-            BUCKET,
-            &destination.key,
-            b"rebuilt deck".to_vec(),
-            |_, _| Ok(()),
-        )
-        .await
-        .expect("write");
-
-        assert_eq!(
-            drive.get(source),
-            b"old deck",
-            "the opened file is untouched"
-        );
-        assert_eq!(
-            drive.get("users/user-1/deck.gbslides.pptx"),
-            b"rebuilt deck"
-        );
+        }
+        Err(ConditionalWriteError::Failed(detail)) => Err(SourceWriteError::failed(detail)),
     }
 }
+
+async fn write_unique_copy<D: DriveOps>(
+    drive: &D,
+    source_bucket: &str,
+    source_path: &str,
+    presentation_id: &str,
+    content_type: &str,
+    bytes: Vec<u8>,
+    binding: &mut Option<SourceBinding>,
+    revoke: &impl Fn(&str, &str) -> Result<(), String>,
+) -> Result<SourceWriteOutcome, SourceWriteError> {
+    let key = unique_copy_path(source_path);
+    revoke(source_bucket, &key).map_err(SourceWriteError::failed)?;
+    drive
+        .put_object(source_bucket, &key, bytes.clone(), content_type)
+        .await
+        .map_err(SourceWriteError::failed)?;
+    let version = SourceVersion {
+        version: None,
+        etag: None,
+        digest: Some(content_digest(&bytes)),
+    };
+    if let Some(binding) = binding.as_mut() {
+        binding.sibling_path = Some(key.clone());
+        binding.apply_sibling_version(&version);
+    }
+    log::warn!(
+        "slides save-back: wrote unique copy {key} for {presentation_id} instead of replacing the opened object"
+    );
+    Ok(SourceWriteOutcome {
+        target: SaveTargetInfo {
+            bucket: source_bucket.to_string(),
+            path: key,
+            in_place: false,
+        },
+        version,
+        in_place: false,
+        used_unique_copy: true,
+    })
+}
+
+
+#[cfg(test)]
+#[path = "save_target_tests.rs"]
+mod save_target_tests;
+
+#[cfg(test)]
+#[path = "save_conditional_tests.rs"]
+mod save_conditional_tests;

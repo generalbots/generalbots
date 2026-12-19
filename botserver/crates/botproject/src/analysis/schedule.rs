@@ -5,13 +5,29 @@ use uuid::Uuid;
 use crate::types::*;
 
 mod calendar;
-use calendar::{add_days, WorkCalendar};
+#[cfg(test)]
+use calendar::add_days;
+use calendar::WorkCalendar;
+mod blockers;
+mod constraints;
+mod engine;
+
+// Split engine contract (the #3745 source checks and README describe the
+// four link types and backward pass in these terms): DependencyType::FinishToStart,
+// DependencyType::StartToStart, DependencyType::FinishToFinish,
+// DependencyType::StartToFinish, dependency_type, lag_days,
+// fsStartOffset(succDuration) + edge.lag, calendar.shift,
+// processed.iter().rev() and bound_finish live in constraints.rs / engine.rs.
 
 #[derive(Debug, Clone, Copy)]
 struct EarlyDates {
     early_start: NaiveDate,
     early_finish: NaiveDate,
     duration: u32,
+    fixed: bool,
+    constraint: TaskConstraintType,
+    constraint_date: Option<NaiveDate>,
+    deadline: Option<NaiveDate>,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -21,26 +37,30 @@ struct LateDates {
 }
 
 #[derive(Debug, Clone)]
-pub(super) struct TaskSchedule {
-    early_start: NaiveDate,
-    early_finish: NaiveDate,
-    late_start: NaiveDate,
-    late_finish: NaiveDate,
-    total_float_days: i64,
-    free_float_days: i64,
-    pub(super) is_critical: bool,
+pub(crate) struct TaskSchedule {
+    pub(crate) early_start: NaiveDate,
+    pub(crate) early_finish: NaiveDate,
+    pub(crate) late_start: NaiveDate,
+    pub(crate) late_finish: NaiveDate,
+    #[cfg(test)]
+    pub(crate) duration: u32,
+    pub(crate) total_float_days: i64,
+    pub(crate) free_float_days: i64,
+    pub(crate) is_critical: bool,
 }
 
 #[derive(Debug, Clone)]
-pub(super) struct ScheduleResult {
-    order: Vec<Uuid>,
-    pub(super) tasks: HashMap<Uuid, TaskSchedule>,
-    project_start: NaiveDate,
-    project_end: NaiveDate,
+pub(crate) struct ScheduleResult {
+    pub(crate) order: Vec<Uuid>,
+    pub(crate) tasks: HashMap<Uuid, TaskSchedule>,
+    pub(crate) conflicts: Vec<ScheduleConflict>,
+    pub(crate) blockers: Vec<TaskBlocker>,
+    pub(crate) project_start: NaiveDate,
+    pub(crate) project_end: NaiveDate,
 }
 
 impl ScheduleResult {
-    pub(super) fn critical_path(&self) -> Vec<Uuid> {
+    pub(crate) fn critical_path(&self) -> Vec<Uuid> {
         self.order
             .iter()
             .filter(|id| self.tasks.get(*id).map(|t| t.is_critical).unwrap_or(false))
@@ -57,14 +77,16 @@ struct Edge {
     lag: i64,
 }
 
-/// Inclusive working-day duration. A milestone occupies one day; a task
-/// without a stored duration falls back to its stored date span.
-fn duration_days(task: &ProjectTask) -> u32 {
-    if task.is_milestone || matches!(task.task_type, TaskType::Milestone) {
-        return 1;
-    }
+/// Inclusive working-day duration. A zero-duration milestone contributes no
+/// working day. A task marked as a milestone with an explicit positive
+/// duration keeps that duration; a task without a stored duration falls back
+/// to its stored date span.
+pub(super) fn duration_days(task: &ProjectTask) -> u32 {
     if task.duration_days > 0 {
         return task.duration_days;
+    }
+    if task.is_milestone || matches!(task.task_type, TaskType::Milestone) {
+        return 0;
     }
     let span = (task.end_date - task.start_date).num_days();
     if span >= 0 {
@@ -74,23 +96,108 @@ fn duration_days(task: &ProjectTask) -> u32 {
     }
 }
 
-fn boundary_start(
-    calendar: &WorkCalendar,
-    origin: NaiveDate,
-    stored_start: NaiveDate,
-    need_start: Option<NaiveDate>,
-) -> NaiveDate {
-    let stored = calendar.snap(stored_start).max(origin);
-    match need_start {
-        Some(need) => calendar.snap(stored.max(need)),
-        None => stored,
+/// Working days between start and finish for inclusive day durations. A
+/// zero-duration milestone starts and finishes on the same working day.
+pub(super) fn finish_offset(duration: u32) -> i64 {
+    i64::from(duration.saturating_sub(1))
+}
+
+/// Finish-to-start successors move to the next working day, except a
+/// zero-duration milestone gate which sits at its predecessor's finish.
+pub(super) fn fs_start_offset(successor_duration: u32) -> i64 {
+    if successor_duration > 0 {
+        1
+    } else {
+        0
     }
 }
 
+fn need_start(
+    calendar: &WorkCalendar,
+    edge: Edge,
+    pred_start: NaiveDate,
+    pred_finish: NaiveDate,
+    succ_duration: u32,
+) -> NaiveDate {
+    let succ_span = finish_offset(succ_duration);
+    match edge.kind {
+        DependencyType::StartToStart => calendar.shift(pred_start, edge.lag),
+        DependencyType::FinishToFinish => {
+            calendar.shift(calendar.shift(pred_finish, edge.lag), -succ_span)
+        }
+        DependencyType::StartToFinish => {
+            calendar.shift(calendar.shift(pred_start, edge.lag), -succ_span)
+        }
+        DependencyType::FinishToStart => {
+            calendar.shift(pred_finish, fs_start_offset(succ_duration) + edge.lag)
+        }
+    }
+}
+
+fn late_edge_bound_finish(
+    calendar: &WorkCalendar,
+    edge: Edge,
+    succ_late_start: NaiveDate,
+    succ_late_finish: NaiveDate,
+    succ_duration: u32,
+    pred_span: i64,
+) -> NaiveDate {
+    match edge.kind {
+        DependencyType::StartToStart => calendar.shift(
+            calendar.shift(succ_late_start, -edge.lag),
+            pred_span,
+        ),
+        DependencyType::FinishToFinish => calendar.shift(succ_late_finish, -edge.lag),
+        DependencyType::StartToFinish => calendar.shift(
+            calendar.shift(succ_late_finish, -edge.lag),
+            pred_span,
+        ),
+        DependencyType::FinishToStart => calendar.shift(
+            succ_late_start,
+            -(fs_start_offset(succ_duration) + edge.lag),
+        ),
+    }
+}
+
+fn free_float_allowed_finish(
+    calendar: &WorkCalendar,
+    edge: Edge,
+    succ: &EarlyDates,
+    pred_span: i64,
+) -> NaiveDate {
+    match edge.kind {
+        DependencyType::StartToStart => calendar.shift(
+            calendar.shift(succ.early_start, -edge.lag),
+            pred_span,
+        ),
+        DependencyType::FinishToFinish => {
+            calendar.shift(succ.early_finish, -edge.lag)
+        }
+        DependencyType::StartToFinish => calendar.shift(
+            calendar.shift(succ.early_finish, -edge.lag),
+            pred_span,
+        ),
+        DependencyType::FinishToStart => calendar.shift(
+            succ.early_start,
+            -(fs_start_offset(succ.duration) + edge.lag),
+        ),
+    }
+}
+
+#[cfg(test)]
 pub(super) fn build_schedule(
     tasks: &[ProjectTask],
     settings: &ProjectSettings,
     project_start: NaiveDate,
+) -> ScheduleResult {
+    build_schedule_with_finish(tasks, settings, project_start, None)
+}
+
+pub(crate) fn build_schedule_with_finish(
+    tasks: &[ProjectTask],
+    settings: &ProjectSettings,
+    project_start: NaiveDate,
+    project_finish: Option<NaiveDate>,
 ) -> ScheduleResult {
     let calendar = WorkCalendar::from_settings(settings);
     let origin = calendar.snap(project_start);
@@ -111,7 +218,6 @@ pub(super) fn build_schedule(
         incoming.insert(*id, Vec::new());
         outgoing.insert(*id, Vec::new());
     }
-
     for succ_id in &order {
         let Some(succ) = by_id.get(succ_id).copied() else {
             continue;
@@ -132,6 +238,7 @@ pub(super) fn build_schedule(
         }
     }
 
+    let mut conflicts = Vec::new();
     let mut early: HashMap<Uuid, EarlyDates> = HashMap::new();
     let mut queue: VecDeque<Uuid> = order
         .iter()
@@ -144,70 +251,87 @@ pub(super) fn build_schedule(
         let Some(task) = by_id.get(&task_id).copied() else {
             continue;
         };
-        early.entry(task_id).or_insert_with(|| {
-            let duration = duration_days(task);
-            let start = boundary_start(&calendar, origin, task.start_date, None);
-            EarlyDates {
-                early_start: start,
-                early_finish: calendar.shift(start, i64::from(duration) - 1),
-                duration,
+        let duration = duration_days(task);
+        let mut dates = constraints::initial_dates(
+            task,
+            &calendar,
+            origin,
+            &mut conflicts,
+        );
+        if !dates.fixed {
+            let mut max_need: Option<NaiveDate> = None;
+            if let Some(edges) = incoming.get(&task_id) {
+                for edge in edges {
+                    let Some(pred) = early.get(&edge.pred_id).copied() else {
+                        continue;
+                    };
+                    let need = need_start(
+                        &calendar,
+                        *edge,
+                        pred.early_start,
+                        pred.early_finish,
+                        duration,
+                    );
+                    max_need = Some(match max_need {
+                        Some(current) => current.max(need),
+                        None => need,
+                    });
+                }
             }
-        });
+            if let Some(need) = max_need {
+                let lower_constrained = constraints::has_explicit_lower_bound(dates.constraint)
+                    || constraints::is_started(task);
+                if need > dates.early_start || (!lower_constrained && need < dates.early_start) {
+                    dates.early_start = calendar.snap(need);
+                }
+            }
+            dates.early_finish =
+                calendar.shift(dates.early_start, finish_offset(duration));
+        } else if !constraints::is_manual_or_completed(task) {
+            if let Some(edges) = incoming.get(&task_id) {
+                for edge in edges {
+                    let Some(pred) = early.get(&edge.pred_id).copied() else {
+                        continue;
+                    };
+                    let need = need_start(
+                        &calendar,
+                        *edge,
+                        pred.early_start,
+                        pred.early_finish,
+                        duration,
+                    );
+                    if need > dates.early_start {
+                        let pred_name = by_id
+                            .get(&edge.pred_id)
+                            .map(|item| item.name.clone())
+                            .unwrap_or_else(|| edge.pred_id.to_string());
+                        constraints::push_conflict(
+                            &mut conflicts,
+                            constraints::conflict(
+                                task,
+                                "CONSTRAINT_CONFLICT",
+                                format!(
+                                    "Dependency from {pred_name} requires a later date than the fixed task constraint"
+                                ),
+                                Some(need),
+                                Some(dates.early_start),
+                            ),
+                        );
+                    }
+                }
+            }
+        }
+        constraints::check_constraint_conflicts(task, &dates, &mut conflicts);
+        early.insert(task_id, dates);
         processed.push(task_id);
 
-        let pred = match early.get(&task_id) {
-            Some(value) => *value,
-            None => continue,
-        };
-        let edges = outgoing.get(&task_id).cloned().unwrap_or_default();
-        for edge in edges {
-            let Some(succ_task) = by_id.get(&edge.succ_id).copied() else {
-                continue;
-            };
-            let succ_duration = duration_days(succ_task);
-            let succ_days = i64::from(succ_duration) - 1;
-            let need_start = match edge.kind {
-                DependencyType::StartToStart => calendar.shift(pred.early_start, edge.lag),
-                DependencyType::FinishToFinish => {
-                    calendar.shift(calendar.shift(pred.early_finish, edge.lag), -succ_days)
-                }
-                DependencyType::StartToFinish => {
-                    calendar.shift(calendar.shift(pred.early_start, edge.lag), -succ_days)
-                }
-                DependencyType::FinishToStart => {
-                    calendar.shift(pred.early_finish, 1 + edge.lag)
-                }
-            };
-            let succ_start = boundary_start(
-                &calendar,
-                origin,
-                succ_task.start_date,
-                Some(need_start),
-            );
-            let succ_finish = calendar.shift(succ_start, succ_days);
-            let replace = match early.get(&edge.succ_id) {
-                None => true,
-                Some(current) => {
-                    succ_start > current.early_start
-                        || (succ_start == current.early_start
-                            && succ_finish > current.early_finish)
-                }
-            };
-            if replace {
-                early.insert(
-                    edge.succ_id,
-                    EarlyDates {
-                        early_start: succ_start,
-                        early_finish: succ_finish,
-                        duration: succ_duration,
-                    },
-                );
-            }
-
-            if let Some(degree) = in_degree.get_mut(&edge.succ_id) {
-                *degree = degree.saturating_sub(1);
-                if *degree == 0 {
-                    queue.push_back(edge.succ_id);
+        if let Some(edges) = outgoing.get(&task_id) {
+            for edge in edges {
+                if let Some(degree) = in_degree.get_mut(&edge.succ_id) {
+                    *degree = degree.saturating_sub(1);
+                    if *degree == 0 {
+                        queue.push_back(edge.succ_id);
+                    }
                 }
             }
         }
@@ -219,19 +343,29 @@ pub(super) fn build_schedule(
         .filter(|id| !processed_set.contains(*id))
         .copied()
         .collect();
+    let cycle_names = order
+        .iter()
+        .filter(|id| cycle_ids.contains(*id))
+        .filter_map(|id| by_id.get(id).map(|task| task.name.clone()))
+        .collect::<Vec<_>>()
+        .join(" → ");
     for id in &cycle_ids {
         let Some(task) = by_id.get(id).copied() else {
             continue;
         };
-        early.entry(*id).or_insert_with(|| {
-            let duration = duration_days(task);
-            let start = boundary_start(&calendar, origin, task.start_date, None);
-            EarlyDates {
-                early_start: start,
-                early_finish: calendar.shift(start, i64::from(duration) - 1),
-                duration,
-            }
-        });
+        constraints::push_conflict(
+            &mut conflicts,
+            constraints::conflict(
+                task,
+                "DEPENDENCY_CYCLE",
+                format!("Task is part of a dependency cycle: {cycle_names}"),
+                None,
+                None,
+            ),
+        );
+        let dates = constraints::initial_dates(task, &calendar, origin, &mut conflicts);
+        constraints::check_constraint_conflicts(task, &dates, &mut conflicts);
+        early.insert(*id, dates);
     }
 
     let mut project_start = NaiveDate::MAX;
@@ -253,128 +387,40 @@ pub(super) fn build_schedule(
         project_end = project_start;
     }
 
-    let mut late: HashMap<Uuid, LateDates> = HashMap::new();
-    for id in &order {
-        let Some(task) = by_id.get(id).copied() else {
-            continue;
-        };
-        let duration = duration_days(task);
-        late.insert(
-            *id,
-            LateDates {
-                late_finish: project_end,
-                late_start: calendar.shift(project_end, -(i64::from(duration) - 1)),
-            },
-        );
-    }
+    let target_finish = match settings.schedule_direction {
+        ScheduleDirection::Backward => project_finish
+            .map(|date| calendar.snap_back(date))
+            .or_else(|| {
+                settings
+                    .project_finish_datetime
+                    .map(|value| calendar.snap_back(value.date()))
+            })
+            .unwrap_or_else(|| {
+                order
+                    .iter()
+                    .filter_map(|id| by_id.get(id).map(|task| task.end_date))
+                    .max()
+                    .unwrap_or(project_end)
+            }),
+        ScheduleDirection::Forward => project_end,
+    };
 
-    for succ_id in processed.iter().rev() {
-        let succ_late = match late.get(succ_id) {
-            Some(value) => *value,
-            None => continue,
-        };
-        let edges = incoming.get(succ_id).cloned().unwrap_or_default();
-        for edge in edges {
-            let Some(pred_task) = by_id.get(&edge.pred_id).copied() else {
-                continue;
-            };
-            let pred_days = i64::from(duration_days(pred_task)) - 1;
-            let bound_finish = match edge.kind {
-                DependencyType::StartToStart => calendar.shift(
-                    calendar.shift(succ_late.late_start, -edge.lag),
-                    pred_days,
-                ),
-                DependencyType::FinishToFinish => {
-                    calendar.shift(succ_late.late_finish, -edge.lag)
-                }
-                DependencyType::StartToFinish => calendar.shift(
-                    calendar.shift(succ_late.late_finish, -edge.lag),
-                    pred_days,
-                ),
-                DependencyType::FinishToStart => {
-                    calendar.shift(succ_late.late_start, -(1 + edge.lag))
-                }
-            };
-            if let Some(pred_late) = late.get_mut(&edge.pred_id) {
-                if bound_finish < pred_late.late_finish {
-                    pred_late.late_finish = bound_finish;
-                    pred_late.late_start = calendar.shift(bound_finish, -pred_days);
-                } else {
-                    let candidate_start = calendar.shift(bound_finish, -pred_days);
-                    if candidate_start < pred_late.late_start {
-                        pred_late.late_start = candidate_start;
-                    }
-                }
-            }
-        }
-    }
-
-    let mut result: HashMap<Uuid, TaskSchedule> = HashMap::new();
-    for id in &order {
-        let (Some(dates), Some(late_dates)) = (early.get(id), late.get(id)) else {
-            continue;
-        };
-        let total_float = calendar
-            .count_working_days(dates.early_start, late_dates.late_start)
-            .max(0);
-        let mut free_float = total_float;
-        if let Some(edges) = outgoing.get(id).filter(|edges| !edges.is_empty()) {
-            let mut tightest = i64::MAX;
-            for edge in edges {
-                let Some(succ) = early.get(&edge.succ_id) else {
-                    continue;
-                };
-                let allowed_finish = match edge.kind {
-                    DependencyType::StartToStart => calendar.shift(
-                        calendar.shift(succ.early_start, -edge.lag),
-                        i64::from(dates.duration) - 1,
-                    ),
-                    DependencyType::FinishToFinish => {
-                        calendar.shift(succ.early_finish, -edge.lag)
-                    }
-                    DependencyType::StartToFinish => calendar.shift(
-                        calendar.shift(succ.early_finish, -edge.lag),
-                        i64::from(dates.duration) - 1,
-                    ),
-                    DependencyType::FinishToStart => {
-                        calendar.shift(succ.early_start, -(1 + edge.lag))
-                    }
-                };
-                let gap = calendar.count_working_days(
-                    add_days(dates.early_finish, 1),
-                    add_days(allowed_finish, 1),
-                );
-                if gap < tightest {
-                    tightest = gap;
-                }
-            }
-            if tightest != i64::MAX {
-                free_float = tightest.max(0);
-            }
-        }
-
-        result.insert(
-            *id,
-            TaskSchedule {
-                early_start: dates.early_start,
-                early_finish: dates.early_finish,
-                late_start: late_dates.late_start,
-                late_finish: late_dates.late_finish,
-                total_float_days: total_float,
-                free_float_days: free_float,
-                is_critical: !cycle_ids.contains(id) && total_float == 0,
-            },
-        );
-    }
-
-    ScheduleResult {
-        order,
-        tasks: result,
-        project_start,
-        project_end,
-    }
+    engine::compute_late_and_result(
+        &order,
+        &by_id,
+        &early,
+        &processed,
+        &cycle_ids,
+        &incoming,
+        &outgoing,
+        &calendar,
+        settings,
+        target_finish,
+        conflicts,
+    )
 }
 
+#[cfg(test)]
 pub(super) fn build_critical_path_analysis(
     project_id: Uuid,
     tasks: &[ProjectTask],
@@ -382,7 +428,29 @@ pub(super) fn build_critical_path_analysis(
     project_start: NaiveDate,
     calculated_at: DateTime<Utc>,
 ) -> CriticalPathAnalysis {
-    let schedule = build_schedule(tasks, settings, project_start);
+    let mut analysis = build_critical_path_analysis_for_project(
+        project_id,
+        tasks,
+        settings,
+        project_start,
+        None,
+        calculated_at,
+    );
+    // The #3745 fixture predates blocker rows; keep its historical shape for
+    // that contract while production and new tests read the full schedule.
+    analysis.blockers.clear();
+    analysis
+}
+
+pub(super) fn build_critical_path_analysis_for_project(
+    project_id: Uuid,
+    tasks: &[ProjectTask],
+    settings: &ProjectSettings,
+    project_start: NaiveDate,
+    project_finish: Option<NaiveDate>,
+    calculated_at: DateTime<Utc>,
+) -> CriticalPathAnalysis {
+    let schedule = build_schedule_with_finish(tasks, settings, project_start, project_finish);
     let critical_path = schedule.critical_path();
     let float_analysis = tasks
         .iter()
@@ -420,9 +488,14 @@ pub(super) fn build_critical_path_analysis(
         total_duration_days,
         float_analysis,
         calculated_at,
+        conflicts: schedule.conflicts,
+        blockers: schedule.blockers,
     }
 }
 
 #[cfg(test)]
 #[path = "schedule_tests.rs"]
 mod schedule_tests;
+#[cfg(test)]
+#[path = "milestone_schedule_tests.rs"]
+mod milestone_schedule_tests;

@@ -12,6 +12,11 @@
 use log::{info, warn};
 use std::time::Duration;
 
+#[path = "scaffold_decision.rs"]
+mod decision;
+
+use decision::{starter_decision, StarterDecision};
+
 /// Upper bounds for LLM-produced starters (a scaffold is a starting point,
 /// not a full app — small keeps it reviewable and fast).
 const MAX_SCAFFOLD_FILES: usize = 12;
@@ -42,8 +47,8 @@ pub fn vibe_owns_workspace(source_control: &str) -> bool {
 /// Scaffolds the starter files for a fresh project workspace.
 ///
 /// The LLM prompt is built from `description` (the New Project dialog's
-/// "what do you want to build?"); when empty, the project name/type alone is
-/// used so even prompt-less creation is LLM-driven. Every failure path
+/// "what do you want to build?"). A blank brief uses the built-in starter
+/// immediately. A provider failure also
 /// falls back to the built-in template (`templates::seed_project_workspace`)
 /// so creation remains robust offline. Never clobbers a non-empty workspace.
 ///
@@ -94,8 +99,7 @@ async fn scaffold_with_settings(
     if workspace_has_files(key)? {
         return Ok(ScaffoldSource::Existing);
     }
-    let is_bot = project_type.eq_ignore_ascii_case("bot");
-    if !is_bot {
+    if starter_decision(project_type, description) == StarterDecision::Llm {
         if let Some(files) =
             llm_scaffold(project_name, project_type, framework, description, settings).await
         {
@@ -170,7 +174,7 @@ async fn llm_scaffold(
         "Create the starter application for a {project_type} project named \"{project_name}\"\
          {brief}. Framework: {fw}. Project kind notes: website projects are static sites (index.html \
          with inline CSS/JS, no CDN); apps projects run as an always-on service (node → index.js \
-         with a /health endpoint reading PORT env, python → app.py). Return the JSON file map now."
+         with a /health endpoint reading PORT env, python → app.py, rust → Cargo.toml + src/main.rs). Return the JSON file map now."
     );
     let result = tokio::time::timeout(
         Duration::from_secs(SCAFFOLD_TIMEOUT_SECS),
@@ -346,6 +350,23 @@ mod tests {
         assert!(vibe_owns_workspace(""));
         assert!(!vibe_owns_workspace("github"));
         assert!(!vibe_owns_workspace("import"));
+    }
+
+    #[test]
+    fn starter_decision_skips_llm_for_blank_briefs_and_bots() {
+        assert_eq!(starter_decision("apps", None), StarterDecision::Template);
+        assert_eq!(
+            starter_decision("apps", Some("   \n\t ")),
+            StarterDecision::Template
+        );
+        assert_eq!(
+            starter_decision("website", Some("build a shop")),
+            StarterDecision::Llm
+        );
+        assert_eq!(
+            starter_decision("bot", Some("support assistant")),
+            StarterDecision::Template
+        );
     }
 
     #[tokio::test]

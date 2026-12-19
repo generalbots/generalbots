@@ -1,4 +1,6 @@
 use super::*;
+use axum::extract::Extension;
+use botsecurity_auth::auth_api::{AuthenticatedUser, Role};
 
 pub(crate) async fn create_page(
     state: WorkspaceScope,
@@ -140,44 +142,115 @@ pub(crate) async fn update_page(
 
 pub(crate) async fn delete_page(
     state: WorkspaceScope,
+    Extension(user): Extension<AuthenticatedUser>,
     Path(page_id): Path<Uuid>,
-) -> Result<StatusCode, WorkspacesError> {
+    headers: axum::http::HeaderMap,
+) -> Result<axum::response::Response, WorkspacesError> {
+    use axum::response::IntoResponse;
+
+    if user.roles.contains(&Role::Anonymous) {
+        return Err(WorkspacesError::PermissionDenied);
+    }
+
     let mut conn = state
         .pool
         .get()
         .map_err(|e| WorkspacesError::DbError(e.to_string()))?;
 
-    if let Err(e) = diesel::delete(aiworkspace_comments::table.filter(aiworkspace_comments::page_id.eq(page_id)))
-        .execute(&mut conn)
-    {
-        log::warn!("failed to delete page comments: {e}");
-    }
+    let workspace_id = conn
+        .transaction::<Uuid, WorkspacesError, _>(|conn| {
+            let page: DbWorkspacePage = aiworkspace_pages::table
+                .filter(aiworkspace_pages::id.eq(page_id))
+                .for_update()
+                .first(conn).optional().map_err(|e| WorkspacesError::DbError(e.to_string()))?
+                .ok_or(WorkspacesError::PageNotFound)?;
+            let workspace: DbWorkspace = aiworkspaces::table
+                .filter(aiworkspaces::id.eq(page.workspace_id))
+                .first(conn).optional().map_err(|e| WorkspacesError::DbError(e.to_string()))?
+                .ok_or(WorkspacesError::WorkspaceNotFound)?;
 
-    if let Err(e) = diesel::delete(aiworkspace_page_versions::table.filter(aiworkspace_page_versions::page_id.eq(page_id)))
-        .execute(&mut conn)
-    {
-        log::warn!("failed to delete page versions: {e}");
-    }
+            if workspace.branch_id != state.branch_id {
+                return Err(WorkspacesError::PermissionDenied);
+            }
+            if let Some(claimed_branch) = scope::branch_from_jwt(&headers, conn) {
+                if workspace.branch_id != claimed_branch {
+                    return Err(WorkspacesError::PermissionDenied);
+                }
+            }
 
-    if let Err(e) = diesel::delete(aiworkspace_pages::table
-        .filter(aiworkspace_pages::parent_id.eq(page_id))
-        .filter(aiworkspace_pages::workspace_id.eq_any(
-            aiworkspaces::table.filter(aiworkspaces::branch_id.eq(state.branch_id)).select(aiworkspaces::id)
-        )))
-        .execute(&mut conn)
-    {
-        log::warn!("failed to delete child pages: {e}");
-    }
+            let member_role: Option<String> = aiworkspace_members::table
+                .filter(aiworkspace_members::workspace_id.eq(workspace.id))
+                .filter(aiworkspace_members::user_id.eq(user.user_id))
+                .select(aiworkspace_members::role)
+                .first::<String>(conn).optional().map_err(|e| WorkspacesError::DbError(e.to_string()))?;
+            let role = match member_role {
+                Some(label) => WorkspaceRole::from_label(&label),
+                None if workspace.created_by == user.user_id => WorkspaceRole::Owner,
+                None => return Err(WorkspacesError::PermissionDenied),
+            };
+            let permission_page = db_to_page(page.clone(), Vec::new());
+            if !check_page_permission(&permission_page, user.user_id, role, PagePermissionType::Delete) {
+                return Err(WorkspacesError::PermissionDenied);
+            }
 
-    let deleted = diesel::delete(aiworkspace_pages::table.filter(aiworkspace_pages::id.eq(page_id)))
-        .execute(&mut conn)
-        .map_err(|e| WorkspacesError::DbError(e.to_string()))?;
+            let cross_workspace_children: i64 = aiworkspace_pages::table
+                .filter(aiworkspace_pages::parent_id.eq(page_id))
+                .filter(aiworkspace_pages::workspace_id.ne(workspace.id))
+                .count().get_result(conn).map_err(|e| WorkspacesError::DbError(e.to_string()))?;
+            if cross_workspace_children > 0 {
+                return Err(WorkspacesError::InvalidOperation("Page deletion crosses workspace boundary".to_string()));
+            }
+            let child_ids: Vec<Uuid> = aiworkspace_pages::table
+                .filter(aiworkspace_pages::workspace_id.eq(workspace.id))
+                .filter(aiworkspace_pages::parent_id.eq(page_id))
+                .select(aiworkspace_pages::id)
+                .load(conn).map_err(|e| WorkspacesError::DbError(e.to_string()))?;
+            if !child_ids.is_empty() {
+                let grandchild_count: i64 = aiworkspace_pages::table
+                    .filter(aiworkspace_pages::parent_id.eq_any(&child_ids))
+                    .count().get_result(conn).map_err(|e| WorkspacesError::DbError(e.to_string()))?;
+                if grandchild_count > 0 {
+                    return Err(WorkspacesError::InvalidOperation("Cannot delete a page with nested subpages".to_string()));
+                }
+            }
 
-    if deleted > 0 {
-        Ok(StatusCode::NO_CONTENT)
-    } else {
-        Err(WorkspacesError::PageNotFound)
+            let mut affected_page_ids = child_ids.clone();
+            affected_page_ids.push(page_id);
+            diesel::delete(
+                aiworkspace_comments::table
+                    .filter(aiworkspace_comments::workspace_id.eq(workspace.id))
+                    .filter(aiworkspace_comments::page_id.eq_any(&affected_page_ids)),
+            ).execute(conn).map_err(|e| WorkspacesError::DbError(e.to_string()))?;
+            diesel::delete(
+                aiworkspace_page_versions::table
+                    .filter(aiworkspace_page_versions::page_id.eq_any(&affected_page_ids)),
+            ).execute(conn).map_err(|e| WorkspacesError::DbError(e.to_string()))?;
+            if !child_ids.is_empty() {
+                diesel::delete(
+                    aiworkspace_pages::table
+                        .filter(aiworkspace_pages::workspace_id.eq(workspace.id))
+                        .filter(aiworkspace_pages::id.eq_any(&child_ids)),
+                ).execute(conn).map_err(|e| WorkspacesError::DbError(e.to_string()))?;
+            }
+            let deleted = diesel::delete(
+                aiworkspace_pages::table
+                    .filter(aiworkspace_pages::workspace_id.eq(workspace.id))
+                    .filter(aiworkspace_pages::id.eq(page_id)),
+            ).execute(conn).map_err(|e| WorkspacesError::DbError(e.to_string()))?;
+            if deleted != 1 {
+                return Err(WorkspacesError::PageNotFound);
+            }
+            Ok(workspace.id)
+        })?;
+
+    let mut response = StatusCode::NO_CONTENT.into_response();
+    let trigger = serde_json::json!({
+        "pageDeleted": { "id": page_id, "workspaceId": workspace_id }
+    });
+    if let Ok(value) = axum::http::HeaderValue::from_str(&trigger.to_string()) {
+        response.headers_mut().insert("HX-Trigger", value);
     }
+    Ok(response)
 }
 
 pub(crate) async fn add_member(

@@ -91,6 +91,7 @@
         });
         var windowDays = finite(input.windowDays);
         if (windowDays === null) windowDays = finite(input.assumptions && input.assumptions.windowDays);
+        if (windowDays === null) windowDays = DEFAULTS.windowDays;
         if (windowDays !== null && windowDays > measured.length) {
             missingDays = Math.max(missingDays, windowDays - measured.length);
         }
@@ -125,9 +126,10 @@
             basis.confidence = "medium";
         }
         if (!measured.length) return basis;
-        if (values.every(function (value) { return value === 0; }) && missingDays === 0) {
+        if (values.every(function (value) { return value === 0; }) &&
+            missingDays === 0 && measured.length >= minHistoryDays) {
             basis.state = "zero"; basis.confidence = "confirmed"; basis.demandPerDay = 0;
-        } else if (measured.length < minHistoryDays) {
+        } else if (measured.length < minHistoryDays || missingDays > 0) {
             basis.state = "insufficient";
             basis.confidence = basis.source === "provided" ? "medium" : "low";
         } else {
@@ -218,7 +220,19 @@
         var available = finite(pick(row, ["available"]));
         var onHand = finite(pick(row, ["on_hand", "onHand", "quantity", "quantity_on_hand"]));
         var reserved = finite(pick(row, ["reserved", "quantity_reserved"]));
-        if (available === null && onHand !== null) available = onHand - (reserved === null ? 0 : reserved);
+        var availability = String(pick(row, ["availability"]) || "").trim().toLowerCase();
+        var unavailable = availability === "unavailable";
+        var unlimited = availability === "unlimited" ||
+            (available !== null && available < 0) ||
+            (onHand !== null && onHand < 0);
+        if (unavailable || unlimited) {
+            available = null;
+            onHand = null;
+        } else if (available === null && onHand !== null) {
+            available = onHand - (reserved === null ? 0 : reserved);
+        }
+        var supplyState = unlimited ? "unlimited" : unavailable ? "unavailable"
+            : available === null ? "missing" : "finite";
         var sku = String(pick(row, ["sku", "product_id", "id"]) || "");
         var branch = String(pick(row, ["branch_id", "branch_code", "branch", "branch_name"]) || "");
         var horizonEnd = nowDay + Math.round(leadDays) + Math.round(reviewDays);
@@ -228,7 +242,7 @@
         var usable = available === null ? null : available + dueInbound;
         var demand = basis.demandPerDay;
         var target = demand === null ? null : demand * (leadDays + reviewDays) + safety;
-        var deficit = target === null || usable === null ? null : Math.max(0, target - usable);
+        var deficit = unlimited ? 0 : (target === null || usable === null ? null : Math.max(0, target - usable));
         var suggested = deficit === null ? null : (deficit > 0 && caseSize > 0 ? Math.ceil(deficit / caseSize) * caseSize : 0);
         var stockoutDate = projectStockout(nowDay, available, demand, arrivals.counted);
         var stockoutDay = dayValue(stockoutDate);
@@ -241,6 +255,8 @@
             branch: branch,
             branchName: String(pick(row, ["branch_name", "branch"]) || branch),
             onHand: onHand, reserved: reserved, available: available,
+            availability: unlimited ? "unlimited" : unavailable ? "unavailable" : null,
+            supplyState: supplyState, unlimited: unlimited,
             leadDays: leadDays, reviewDays: reviewDays, safety: safety, caseSize: caseSize,
             minHistoryDays: minHistoryDays,
             target: target, dueInbound: dueInbound, usableSupply: usable,
@@ -318,12 +334,12 @@
             if (!row || !matchesBranch(row, keys)) return;
             var sku = String(pick(row, ["sku", "product_id", "id"]) || "");
             if (!sku) return;
-            var inlineArrivals = Array.isArray(row.arrivals) ? row.arrivals
-                : Array.isArray(row.inbound) ? row.inbound
-                : Array.isArray(row.confirmed_arrivals) ? row.confirmed_arrivals : null;
-            var inlineSales = Array.isArray(row.sales) ? row.sales
-                : Array.isArray(row.sales_history) ? row.sales_history
-                : Array.isArray(row.history) ? row.history : null;
+            var inlineArrivals = Array.isArray(row.arrivals) && row.arrivals.length ? row.arrivals
+                : Array.isArray(row.inbound) && row.inbound.length ? row.inbound
+                : Array.isArray(row.confirmed_arrivals) && row.confirmed_arrivals.length ? row.confirmed_arrivals : null;
+            var inlineSales = Array.isArray(row.sales) && row.sales.length ? row.sales
+                : Array.isArray(row.sales_history) && row.sales_history.length ? row.sales_history
+                : Array.isArray(row.history) && row.history.length ? row.history : null;
             plans.push(calculate({
                 row: row, now: source.now, assumptions: source.assumptions,
                 windowDays: source.windowDays, spikeFactor: source.spikeFactor,

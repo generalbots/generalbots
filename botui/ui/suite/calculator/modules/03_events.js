@@ -21,12 +21,14 @@
     var expr = app.state.expr || "";
     if (!input || typeof input.selectionStart !== "number") {
       app.state.expr = expr + text;
+      app.state.justEvaluated = false;
       app.renderScreen();
       return;
     }
     var start = input.selectionStart;
     var end = input.selectionEnd;
     app.state.expr = expr.slice(0, start) + text + expr.slice(end);
+    app.state.justEvaluated = false;
     app.renderScreen();
     try {
       input.focus();
@@ -72,6 +74,7 @@
       app.renderTabs();
     }
     app.state.selectedHistory = index;
+    app.state.justEvaluated = false;
     app.renderAngle();
     app.renderScreen();
     app.renderHistory();
@@ -84,6 +87,7 @@
     var item = app.history[index];
     if (!item) return;
     app.state.selectedHistory = index;
+    app.state.justEvaluated = false;
     insertAtCaret(historyValue(item));
     app.renderHistory();
   }
@@ -136,6 +140,10 @@
   }
   app.toggleSignExpression = toggleSignExpression;
 
+  function isContinuationOperator(value) {
+    return /^[+\-*/^]$/.test(value);
+  }
+
   function pressKey(value) {
     var expr = app.state.expr;
     if (value === "C") {
@@ -170,8 +178,7 @@
       app.state.lastResult = null;
       app.state.justEvaluated = false;
     } else {
-      var isOperator = /^[+\-*/^]$/.test(value);
-      if (isOperator && app.state.justEvaluated && typeof app.state.lastResult === "number" && isFinite(app.state.lastResult)) {
+      if (isContinuationOperator(value) && app.state.justEvaluated && typeof app.state.lastResult === "number" && isFinite(app.state.lastResult)) {
         expr = String(app.state.lastResult) + value;
       } else {
         expr += value;
@@ -201,6 +208,7 @@
       case "mr":
         if (engine) {
           app.state.expr += String(app.state.memory);
+          app.state.justEvaluated = false;
           app.renderScreen();
         }
         break;
@@ -218,6 +226,14 @@
     }
     app.writeStore("memory", app.state.memory);
     app.renderMemory();
+  }
+
+  function closeHistory() {
+    app.state.historyOpen = false;
+    app.renderHistory();
+    var box = root();
+    var toggle = box ? box.querySelector("#gb-calc-history-btn") : null;
+    if (toggle && typeof toggle.focus === "function") toggle.focus();
   }
 
   function bindPadClicks(box) {
@@ -247,6 +263,15 @@
       }
     });
     box.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && app.state.historyOpen) {
+        var boxEl = root();
+        var panel = boxEl ? boxEl.querySelector("#gb-calc-history") : null;
+        if (panel && e.target && typeof panel.contains === "function" && panel.contains(e.target)) {
+          e.preventDefault();
+          closeHistory();
+          return;
+        }
+      }
       var item = e.target.closest ? e.target.closest(".gb-calc-history-item") : null;
       if (!item) return;
       var index = parseInt(item.getAttribute("data-index"), 10);
@@ -340,7 +365,10 @@
         app.state.historyOpen = !app.state.historyOpen;
         app.renderHistory();
         if (app.state.historyOpen && app.state.tab === "scientific") {
-          box.querySelector("#gb-calc-history").scrollIntoView({ block: "nearest" });
+          var panel = box.querySelector("#gb-calc-history");
+          if (panel && typeof panel.scrollIntoView === "function") {
+            panel.scrollIntoView({ block: "nearest" });
+          }
         }
       });
     }
@@ -386,6 +414,11 @@
       } else if (e.key === "Escape") {
         e.preventDefault();
         clearEntry();
+      } else if (app.state.justEvaluated && isContinuationOperator(e.key) &&
+        !e.ctrlKey && !e.metaKey && !e.altKey &&
+        input.selectionStart === input.value.length && input.selectionEnd === input.value.length) {
+        e.preventDefault();
+        pressKey(e.key);
       } else if (
         e.key.length === 1 &&
         !"0123456789+-*/.()%^!,".includes(e.key) &&

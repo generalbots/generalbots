@@ -18,6 +18,7 @@
   if (window.GBTicketsPane) return;
 
   var pendingFocus = null;
+  var submittingForms = new WeakSet();
 
   function t(key, fallback, params) {
     return window.gbT ? window.gbT(key, fallback, params) : fallback;
@@ -50,10 +51,18 @@
     return raw;
   }
 
+  function slaLabel(raw) {
+    if (raw === "breached") return t("tickets-queue-breached", "Breached");
+    if (raw === "at_risk") return t("tickets-queue-at-risk", "At risk");
+    if (raw === "on_track") return t("tickets-queue-on-track", "On track");
+    return t("tickets-context-none", "Not set");
+  }
+
   // The one JSON body the note editor sends. `is_internal` stays a boolean
   // because the REST route's `CreateCommentRequest` expects `Option<bool>`;
   // htmx's json-enc would stringify it, which only the UI route tolerates.
   function commentRequest(ticketId, content, internal, author) {
+    var requestId = arguments.length > 4 ? arguments[4] : "";
     return {
       url: "/api/tickets/" + ticketId + "/comments",
       options: {
@@ -66,7 +75,8 @@
         body: JSON.stringify({
           content: content,
           is_internal: internal === true,
-          author_name: author || "User"
+          author_name: author || "User",
+          client_request_id: requestId
         })
       }
     };
@@ -102,11 +112,13 @@
   // The real containers: the pane is #ticket-detail, the list is
   // #tickets-list-body and the triage queue is #sla-queue-body.
   function refreshCase(ticketId) {
+    var detailRefresh = null;
     if (window.htmx && ticketId && currentTicketId() === ticketId) {
-      window.htmx.ajax("GET", "/api/ui/tickets/" + ticketId, "#ticket-detail");
+      detailRefresh = window.htmx.ajax("GET", "/api/ui/tickets/" + ticketId, "#ticket-detail");
     }
     var listed = refreshList();
     if (!listed && typeof window.refreshSlaQueue === "function") window.refreshSlaQueue();
+    return detailRefresh;
   }
 
   // Only the swap that owns the pending selector may restore focus: the list
@@ -136,7 +148,7 @@
   }
 
   function submitComment(form) {
-    if (!form) return Promise.resolve(false);
+    if (!form || submittingForms.has(form)) return Promise.resolve(false);
     var textarea = form.querySelector("textarea");
     var checkbox = form.querySelector('input[name="is_internal"]');
     if (!textarea || !checkbox) return Promise.resolve(false);
@@ -147,31 +159,88 @@
       return Promise.resolve(false);
     }
     var internal = checkbox.checked === true;
+    var replyState = window.GBTicketsReplyState;
+    var sent = { content: content, internal: internal };
+    if (replyState) replyState.saveDraft(ticketId, textarea.value, internal);
+    var attempt = replyState ? replyState.beginAttempt(ticketId, sent)
+      : { requestId: "", uncertain: false };
+    var requestId = attempt.requestId;
     var submit = form.querySelector('button[type="submit"]');
     var bannerStatus = form.querySelector(".ticket-audience-text");
+    var originalStatus = bannerStatus ? bannerStatus.textContent : "";
+    submittingForms.add(form);
+    textarea.readOnly = true;
+    checkbox.disabled = true;
     if (submit) submit.disabled = true;
     if (bannerStatus) bannerStatus.textContent = t("tickets-saving", "Saving…");
     var request = commentRequest(ticketId, content, internal,
-      (window.gbCurrentUser && window.gbCurrentUser.email) || "User");
-    return fetch(request.url, request.options).then(function (response) {
-      if (!response.ok) throw new Error("HTTP " + response.status);
-      textarea.value = "";
-      pendingFocus = "#ticket-detail .comment-form textarea";
-      refreshCase(ticketId);
-      return true;
-    }).catch(function (fetchError) {
-      if (submit) submit.disabled = false;
+      (window.gbCurrentUser && window.gbCurrentUser.email) || "User", requestId);
+    function reportRejected(fetchError) {
       var banner = form.querySelector(".ticket-audience");
       if (banner && banner.dataset) banner.dataset.mode = internal ? "internal" : "reply";
-      if (bannerStatus) {
-        bannerStatus.textContent = t("tickets-reply-failed", "Could not save the reply");
+      if (bannerStatus) bannerStatus.textContent = t("tickets-reply-failed", "Could not save the reply");
+      var statusMatch = /^HTTP (\d+)$/.exec(fetchError && fetchError.message ? fetchError.message : "");
+      var status = statusMatch ? Number(statusMatch[1]) : 0;
+      if (!status || status >= 500 || status === 408 || status === 429) {
+        if (replyState) replyState.markUncertain(ticketId, requestId);
+        if (bannerStatus) {
+          bannerStatus.textContent = t("tickets-reply-uncertain",
+            "Could not confirm the reply. Your text is kept; send again to check.");
+        }
+      } else if (replyState) {
+        replyState.clearAttempt(ticketId, requestId);
       }
-      if (window.gbLogError) {
-        window.gbLogError(fetchError, "submitTicketReply");
-      } else {
-        console.error("submitTicketReply", fetchError);
-      }
+      if (window.gbLogError) window.gbLogError(fetchError, "submitTicketReply");
+      else console.error("submitTicketReply", fetchError);
       return false;
+    }
+    function reconcile() {
+      if (!attempt.uncertain || !replyState) return Promise.resolve(false);
+      var fetchImpl = window.fetch ? window.fetch.bind(window) : fetch;
+      return replyState.findRecordedComment(fetchImpl, ticketId, requestId).then(function (found) {
+        return !!found;
+      });
+    }
+    function sendRequest() {
+      return fetch(request.url, request.options).then(function (response) {
+        if (!response.ok) throw new Error("HTTP " + response.status);
+      });
+    }
+    function saved() {
+      if (replyState) {
+        replyState.clearDraftIf(ticketId, sent);
+        replyState.clearAttempt(ticketId, requestId);
+      }
+      if (form.isConnected && currentTicketId() === ticketId && textarea.value.trim() === content) {
+        textarea.value = "";
+      }
+      if (bannerStatus) bannerStatus.textContent = originalStatus;
+      if (form.isConnected && currentTicketId() === ticketId) {
+        pendingFocus = "#ticket-detail .comment-form textarea";
+      }
+      return Promise.resolve().then(function () {
+        return refreshCase(ticketId);
+      }).then(function () {
+        return true;
+      }, function (refreshError) {
+        if (bannerStatus) {
+          bannerStatus.textContent = t("tickets-reply-refresh-failed", "Reply saved. Refresh the ticket to see it.");
+        }
+        if (window.gbLogError) window.gbLogError(refreshError, "refreshTicketAfterReply");
+        else console.error("refreshTicketAfterReply", refreshError);
+        return true;
+      });
+    }
+    return reconcile().then(function (recorded) {
+      if (recorded) return true;
+      return sendRequest().then(function () { return true; });
+    }).then(function () {
+      return saved();
+    }, reportRejected).finally(function () {
+      submittingForms.delete(form);
+      textarea.readOnly = false;
+      checkbox.disabled = false;
+      if (submit) submit.disabled = false;
     });
   }
 
@@ -212,19 +281,25 @@
     var detail = document.querySelector("#ticket-detail .ticket-detail");
     if (!detail || detail.querySelector(".ticket-pane-context")) return;
     var card = selectedCard();
+    var server = detail.dataset || {};
     var number = detail.querySelector("h2");
     var reference = card && card.querySelector(".ticket-number") ? card.querySelector(".ticket-number").textContent : (number ? number.textContent : "");
     if (!card && reference) {
       var token = String(reference).split(":")[0].trim();
-      card = Array.prototype.find.call(document.querySelectorAll(".ticket-card"), function (item) {
+      card = Array.prototype.find.call(document.querySelectorAll(".ticket-card, .sla-queue-item"), function (item) {
         var label = item.querySelector(".ticket-number");
         return label && label.textContent.trim() === token;
       }) || null;
     }
-    var priority = card ? card.dataset.priority : "";
-    var status = card ? card.dataset.status : "";
-    var due = card ? card.dataset.due : "";
-    var owner = card ? card.dataset.assignee : "";
+    function field(name) {
+      if (server[name]) return server[name];
+      return card && card.dataset ? card.dataset[name] || "" : "";
+    }
+    var priority = field("priority");
+    var status = field("status");
+    var due = field("due");
+    var owner = field("assignee");
+    var slaState = field("slaState");
     var strip = document.createElement("div");
     strip.className = "ticket-pane-context";
     strip.setAttribute("role", "group");
@@ -235,6 +310,9 @@
         esc(ownerLabel(owner)) + "</strong></span>" +
       '<span class="ticket-context-item">' + esc(t("tickets-context-due", "Next due")) + ": <strong>" +
         esc(fmtDate(due)) + "</strong></span>" +
+      '<span class="ticket-context-item ticket-context-sla" data-sla-state="' + esc(slaState) + '">' +
+        esc(t("tickets-context-sla", "SLA state")) + ": <strong>" +
+        esc(slaLabel(slaState)) + "</strong></span>" +
       '<span class="ticket-context-item">' + esc(t("tickets-context-state", "State")) + ": <strong>" +
         esc(status || t("tickets-context-none", "Not set")) + "</strong></span>" +
       '<button type="button" class="btn btn-sm ticket-handoff" id="ticketHandoff">' +
@@ -261,6 +339,13 @@
     var textarea = form.querySelector("textarea");
     var checkbox = form.querySelector('input[name="is_internal"]');
     if (!textarea || !checkbox) return;
+    var ticketId = form.dataset ? form.dataset.ticketId || "" : "";
+    var replyState = window.GBTicketsReplyState;
+    var draft = replyState && ticketId ? replyState.readDraft(ticketId) : null;
+    if (draft && !textarea.value) {
+      textarea.value = draft.content;
+      checkbox.checked = draft.internal === true;
+    }
     var banner = document.createElement("div");
     banner.className = "ticket-audience";
     banner.dataset.mode = checkbox.checked ? "internal" : "reply";
@@ -299,7 +384,15 @@
         textarea.focus();
       });
     });
-    checkbox.addEventListener("change", paint);
+    textarea.addEventListener("input", function () {
+      if (replyState && ticketId) replyState.saveDraft(ticketId, textarea.value, checkbox.checked);
+    });
+    checkbox.addEventListener("change", function () {
+      paint();
+      if (replyState && ticketId && textarea.value) {
+        replyState.saveDraft(ticketId, textarea.value, checkbox.checked);
+      }
+    });
     paint();
   }
 

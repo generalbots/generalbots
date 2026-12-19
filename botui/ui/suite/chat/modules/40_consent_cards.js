@@ -1,16 +1,10 @@
 "use strict";
-
 (function () {
   function escapeHtml(value) {
     if (typeof window.escapeHtml === "function") return window.escapeHtml(value);
-    return String(value == null ? "" : value)
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
-      .replace(/'/g, "&#39;");
+    return String(value == null ? "" : value).replace(/&/g, "&amp;").replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
-
   var DECISIONS = {
     allow_once: { label: "Allow once", outcome: "Allowed once" },
     allow_run: { label: "Allow for this run", outcome: "Allowed for this run" },
@@ -19,13 +13,10 @@
     deny: { label: "Deny", outcome: "Denied" },
   };
   var CONFIRM_WIRE_DECISION = "allow_once", CANCEL_WIRE_DECISION = "deny";
-  function wireDecision(d) {
-    return d === "confirm" ? CONFIRM_WIRE_DECISION : (d === "cancel" ? CANCEL_WIRE_DECISION : d);
-  }
+  function wireDecision(d) { return d === "confirm" ? CONFIRM_WIRE_DECISION : (d === "cancel" ? CANCEL_WIRE_DECISION : d); }
   function isConfirmGate(r) {
     return !!(r && (r.confirm_required === true || r.action_class === "delete"));
   }
-
   var lastConsentRequest = null;
   function batchIdFrom(req) {
     if (!req || !isConfirmGate(req)) return "";
@@ -33,7 +24,6 @@
     return typeof id === "string" && id.trim() ? id.trim() : "";
   }
   window.GBConsentBatchId = batchIdFrom;
-
   document.addEventListener("gb-ws-frame", function (e) {
     var d = e.detail || {};
     if (d.message_type === 2 && d.consent_request && d.consent_request.request_id) {
@@ -72,22 +62,25 @@
       var parts = [];
       var command = detail.command || detail.tool || detail.name;
       if (command && typeof command === "string") parts.push(command);
+      var projectLabel = detail.project_name || detail.project_id;
+      if (projectLabel) parts.push(t("chat-consent-project", "Project") + ": " + String(projectLabel).slice(0, 120));
+      if (detail.scope) parts.push(t("chat-consent-scope", "Scope") + ": " + String(detail.scope).slice(0, 80));
+      if (detail.operation) parts.push(t("chat-consent-operation", "Operation") + ": " + String(detail.operation).slice(0, 160));
+      if (detail.intent) parts.push(t("chat-consent-intent", "Intent") + ": " + String(detail.intent).slice(0, 200));
       var params = detail.params;
       if (params && typeof params === "object") {
         var method = params.method ? String(params.method).toUpperCase() + " " : "";
         var path = params.path || params.url || params.endpoint || params.route || "";
-        if (method || path) parts.push((parts.length ? " → " : "") + method + path);
+        if (method || path) parts.push(method + path);
         var inner = params.params;
         if (inner && typeof inner === "object") {
           var keys = Object.keys(inner);
-          if (keys.length) {
-            parts.push((parts.length ? " " : "") + JSON.stringify(inner).slice(0, 200));
-          }
+          if (keys.length) parts.push(JSON.stringify(inner).slice(0, 200));
         } else if (typeof inner === "string" && inner) {
-          parts.push((parts.length ? " " : "") + inner.slice(0, 200));
+          parts.push(inner.slice(0, 200));
         }
       }
-      var text = parts.join("").replace(/\s+/g, " ").trim();
+      var text = parts.filter(function (part) { return part && String(part).trim(); }).join(" \u00B7 ");
       if (text) return text;
       return JSON.stringify(detail).slice(0, 300).replace(/\s+/g, " ");
     } catch (e) {
@@ -95,7 +88,17 @@
     }
   }
   var PREVIEW_MAX_ROWS = 10, PREVIEW_VALUE_CHARS = 80;
-  function t(k, fb) { return typeof gbT === "function" ? gbT(k, fb) : fb; }
+  function t(k, fb, params) {
+    var text = typeof gbT === "function" ? gbT(k, fb, params) : fb;
+    if (text && params && typeof params === "object") {
+      Object.keys(params).forEach(function (name) {
+        text = text.split("{" + name + "}").join(String(params[name]))
+          .split("{$" + name + "}").join(String(params[name]))
+          .split("{ $" + name + " }").join(String(params[name]));
+      });
+    }
+    return text;
+  }
   function pv(v) {
     var s = v === null || v === undefined ? "" : (typeof v === "object" ? JSON.stringify(v) : String(v));
     return s.length > PREVIEW_VALUE_CHARS ? s.slice(0, PREVIEW_VALUE_CHARS - 1) + "\u2026" : s;
@@ -136,6 +139,7 @@
     var card = document.createElement("div");
     card.className = "gb-consent-card" + (confirmGate ? " gb-consent-confirm-gate" : "");
     card.setAttribute("data-request-id", String(req.request_id));
+    card._consentReq = req;
     var b = batchIdFrom(req);
     if (b) card.setAttribute("data-batch-id", b);
     card.innerHTML =
@@ -215,16 +219,41 @@
       } catch (e) {   }
     }, 200);
   }
+  window.GBConsentUi = { authHeaders: authHeaders, swapOutcome: swapToOutcome };
   function resolve(card, requestId, decision) {
+    if (!card || card.dataset.resolving === "1" || card.classList.contains("resolved")) return;
+    card.dataset.resolving = "1";
     var buttons = card.querySelectorAll(".gb-consent-btn");
     buttons.forEach(function (b) { b.disabled = true; });
+    var currentRequest = card._consentReq ||
+      (lastConsentRequest && lastConsentRequest.request_id === requestId ? lastConsentRequest : null);
+    var vibe = window.GBConsentVibe && typeof window.GBConsentVibe.detail === "function"
+      ? window.GBConsentVibe : null;
+    var vibeDetail = vibe ? vibe.detail(currentRequest) : null;
     fetch("/api/consent/resolve", {
       method: "POST",
+      credentials: "same-origin",
       headers: authHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ request_id: requestId, decision: wireDecision(decision) }),
     })
       .then(function (r) {
-        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.json().catch(function () { return {}; }).then(function (data) {
+          return { ok: r.ok, status: r.status, data: data || {} };
+        });
+      })
+      .then(function (result) {
+        if (!result.ok || result.data.status !== "resolved") {
+          throw new Error(String(result.data.error || ("HTTP " + result.status)));
+        }
+        card.dataset.resolving = "0";
+        var declined = decision === "deny" || decision === "cancel";
+        if (vibeDetail) {
+          swapToOutcome(card, decision, true);
+          if (declined) vibe.onDeclined(card);
+          else vibe.onApproved(card, currentRequest, decision);
+          lastConsentRequest = null;
+          return;
+        }
         swapToOutcome(card, decision, true);
         if (decision === "cancel") {
           lastConsentRequest = null;
@@ -237,8 +266,10 @@
           resumeAfterGrant(decision);
         }
       })
-      .catch(function () {
+      .catch(function (error) {
+        card.dataset.resolving = "0";
         swapToOutcome(card, decision, false);
+        if (vibeDetail) vibe.onFailed(card, error);
       });
   }
   window.GBRenderConsentCard = function (msgEl, req) {
@@ -291,7 +322,6 @@
       .catch(function () {   });
   }
   var MARKER = "GB-CONSENT-REQUEST:";
-
   function decodeMarker(content) {
     if (typeof content !== "string") return null;
     var idx = content.indexOf(MARKER);
@@ -312,9 +342,7 @@
       return null;
     }
   }
-
   var MARKER_RE = /GB-CONSENT-REQUEST:[A-Za-z0-9+/=_-]+/g;
-
   window.GBConsentExtract = decodeMarker;
   window.GBConsentStrip = function (content) {
     if (typeof content !== "string") return content;
@@ -324,7 +352,6 @@
       .replace(/\n{3,}/g, "\n\n")
       .trim();
   };
-
   function installHook() {
     if (typeof window.addMessage !== "function" || window.addMessage.__gbConsentHooked) {
       return;
@@ -366,7 +393,6 @@
     wrapped.__gbConsentHooked = true;
     window.addMessage = wrapped;
   }
-
   function installHookWhenReady(attempt) {
     var tries = attempt || 0;
     if (typeof window.addMessage === "function") {
@@ -378,13 +404,11 @@
     }
     setTimeout(function () { installHookWhenReady(tries + 1); }, 250);
   }
-
   installHook();
   installHookWhenReady(0);
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", function () { installHookWhenReady(0); });
   }
-
   function renderMessageMarker(msgEl) {
     if (!msgEl || msgEl.dataset.gbConsentDone === "1") return;
     var body = msgEl.querySelector(".message-content") || msgEl;
@@ -396,12 +420,10 @@
     body.innerHTML = lead ? '<div class="gb-message-text">' + escapeHtml(lead) + "</div>" : "";
     if (req) body.appendChild(buildCard(req));
   }
-
   function sweepConsentMarkers() {
     var nodes = document.querySelectorAll("#messages .message, .chat-messages .message");
     for (var i = 0; i < nodes.length; i++) renderMessageMarker(nodes[i]);
   }
-
   function observeConsentMarkers() {
     sweepConsentMarkers();
     if (typeof window.MutationObserver !== "function") return;
@@ -415,7 +437,6 @@
     });
     observer.observe(document.body, { childList: true, subtree: true });
   }
-
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", function () {
       observeConsentMarkers();

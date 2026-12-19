@@ -12,7 +12,7 @@ mod handlers;
 mod jwt;
 mod navigation;
 mod pages;
-mod session;
+pub(crate) mod session;
 
 // #3312 — the suite's `GB_LOGIN_URL` injection escapes its value with the
 // same JS string literal helper the SSO hand-off pages use.

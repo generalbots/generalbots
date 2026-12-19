@@ -108,7 +108,7 @@
   right: 12px;
   bottom: 34px;
   z-index: 20;
-  width: min(380px, calc(100vw - 24px));
+  width: min(380px, calc(100% - 24px));
 }
 
 .browser-chat-inline {

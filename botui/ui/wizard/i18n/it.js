@@ -310,4 +310,10 @@ window.GBWizardLocales["it"] = {
   "agent.state-paused": "the installation was paused",
   "agent.state-stalled": "the installation stopped making progress",
   "install.comp.unknown": "Component",
+  "finish.desktop-group": "Gruppo di applicazioni",
+  "finish.desktop-group-default": "General Bots",
+  "finish.desktop-shortcut": "Collegamento sul desktop",
+  "finish.desktop-status": "Registrazione dei collegamenti",
+  "finish.desktop-registered": "Registrato",
+  "finish.desktop-pending": "Non ancora registrato",
 };

@@ -52,6 +52,29 @@ pub fn merge_into_original_report(
     //    workbook.xml, relationships and content-types.
     super::xlsx_workbook_patch::apply_workbook_changes(&mut entries, &resolution)?;
 
+    // 5b. Emit native pivot definition/cache parts for newly saved pivots (#4216).
+    #[cfg(feature = "xlsx")]
+    super::xlsx_pivots_write::patch_entries(&mut entries, sheet, false)?;
+
+    // 5c. Patch intentional chart edits and attach new chart parts (#4214).
+    // Renames are forwarded so the model's retained chart references are
+    // compared/emitted under the new sheet names instead of reverting them.
+    #[cfg(feature = "xlsx")]
+    let renames = resolution.renames();
+    #[cfg(feature = "xlsx")]
+    super::xlsx_chart_patch::patch_chart_entries(&mut entries, sheet, &renames)?;
+    // A rename save may not ship a chart that still names a missing local tab,
+    // even when its cached series points would render a plausible picture.
+    #[cfg(feature = "xlsx")]
+    if !renames.is_empty() {
+        let sheet_names: Vec<String> = sheet
+            .worksheets
+            .iter()
+            .map(|worksheet| worksheet.name.clone())
+            .collect();
+        super::xlsx_rename::validate_chart_sheet_references(&entries, &sheet_names)?;
+    }
+
     // 6. Write the new package: every untouched part is copied as raw
     //    compressed data, so its bytes and metadata survive the save (#3266).
     Ok(MergeOutcome {
@@ -105,10 +128,15 @@ fn patch_package(
     let shared_xml = entry_text(&entries, "xl/sharedStrings.xml").ok();
     let mut shared = SharedStrings::from_xml(shared_xml.as_deref());
     let mut report = PassthroughReport::new();
+    let mut changed_cells: std::collections::HashSet<(String, u32, u32)> =
+        std::collections::HashSet::new();
 
     // 3. Rewrite only the worksheet cell data; everything else stays verbatim.
     for (index, worksheet) in sheet.worksheets.iter().enumerate() {
         let binding = &resolution.bindings[index];
+        if !binding.is_new && binding.target.is_empty() {
+            continue;
+        }
         let (xml, is_new) = if binding.is_new {
             (fresh_worksheet_xml(), true)
         } else {
@@ -136,6 +164,9 @@ fn patch_package(
         }
         report.cells_preserved = report.cells_preserved.saturating_add(patch.preserved);
         report.cells_reemitted = report.cells_reemitted.saturating_add(patch.reemitted);
+        for (row, col) in patch.changed_cells {
+            changed_cells.insert((worksheet.name.clone(), row, col));
+        }
         report.patched_sheet();
         let text = String::from_utf8_lossy(&patch.xml);
         let patched = super::xlsx_layout_patch::patch_layout(&text, worksheet).into_bytes();
@@ -159,6 +190,11 @@ fn patch_package(
                 entry.1 = rewritten.into_bytes();
             }
         }
+    }
+
+    if !changed_cells.is_empty() {
+        super::xlsx_chart_cache::reconcile_chart_caches(&mut entries, sheet, &changed_cells)?;
+        super::xlsx_pivot_refresh::reconcile_pivot_caches(&mut entries, sheet, &changed_cells)?;
     }
 
     // 5. Apply workbook-level changes: rename/add/delete sheets, rewiring

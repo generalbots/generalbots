@@ -1,0 +1,248 @@
+/* Drive — mobile/narrow file listing (#4328).
+ *
+ * The desktop list is a four-column grid (name, modified, size, actions).
+ * With 56px of rail on a 360px screen its fixed columns overflow the row and
+ * squeeze the name column to zero. On phones and narrow windows the name owns
+ * the row, metadata becomes a quiet second line and secondary row actions move
+ * into the More overflow menu. Desktop rules stay untouched. */
+
+@media (max-width: 720px) {
+    #drive-app .drive-content {
+        padding: 8px 10px 20px;
+        min-width: 0;
+        overflow-x: hidden;
+    }
+
+    #drive-app .file-list {
+        min-width: 0;
+        overflow-x: hidden;
+    }
+
+    #drive-app .file-list-header {
+        display: none;
+    }
+
+    #drive-app .drive-file-item {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto 44px;
+        grid-template-areas:
+            "name name actions"
+            "modified size actions";
+        gap: 2px 8px;
+        align-items: center;
+        min-width: 0;
+        min-height: 56px;
+        padding: 10px 8px;
+        box-sizing: border-box;
+        touch-action: manipulation;
+    }
+
+    #drive-app .drive-file-item .file-name-col {
+        grid-area: name;
+        gap: 8px;
+        min-width: 0;
+    }
+
+    #drive-app .drive-file-item .file-name-col > span:not(.kb-tag) {
+        flex: 1 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    #drive-app .drive-file-item .file-name-col > svg,
+    #drive-app .drive-file-item .file-name-col > .file-checkbox,
+    #drive-app .drive-file-item .file-name-col > .kb-tag {
+        flex: 0 0 auto;
+    }
+
+    #drive-app .drive-file-item .file-checkbox {
+        width: 20px;
+        height: 20px;
+        margin: 0;
+    }
+
+    #drive-app .drive-file-item .file-modified-col {
+        grid-area: modified;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    #drive-app .drive-file-item .file-size-col {
+        grid-area: size;
+        min-width: 0;
+        white-space: nowrap;
+    }
+
+    #drive-app .drive-file-item .file-actions-col {
+        grid-area: actions;
+        gap: 0;
+        justify-content: flex-end;
+        align-self: center;
+    }
+
+    #drive-app .drive-file-item .file-actions-col .btn-icon-sm {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex: 0 0 44px;
+        inline-size: 44px;
+        min-inline-size: 44px;
+        block-size: 44px;
+        min-block-size: 44px;
+    }
+
+    #drive-app .drive-file-item .file-actions-col .btn-icon-sm:focus-visible {
+        outline: none;
+        box-shadow: var(--id-focus);
+    }
+
+    /* Main rows keep every action in the More menu (Open, Download, Star,
+     * rename, delete…); hiding the inline duplicates keeps the name readable
+     * and leaves a single 44px overflow target. */
+    #drive-app .drive-file-item.has-more .file-actions-col > .btn-icon-sm:not(.drive-more-btn) {
+        display: none;
+    }
+
+    #drive-app .file-card {
+        min-width: 0;
+    }
+
+    #drive-app .file-card-info,
+    #drive-app .file-card-name,
+    #drive-app .file-card-meta {
+        min-width: 0;
+        max-width: 100%;
+    }
+
+    #drive-app .file-card-name {
+        overflow-wrap: anywhere;
+    }
+}
+
+:is(.gb-window-narrow #drive-app, #drive-app.drive-sidebar-narrow) .drive-content {
+    padding: 8px 10px 20px;
+    min-width: 0;
+    overflow-x: hidden;
+}
+
+:is(.gb-window-narrow #drive-app, #drive-app.drive-sidebar-narrow) .file-list {
+    min-width: 0;
+    overflow-x: hidden;
+}
+
+:is(.gb-window-narrow #drive-app, #drive-app.drive-sidebar-narrow) .file-list-header {
+    display: none;
+}
+
+:is(.gb-window-narrow #drive-app, #drive-app.drive-sidebar-narrow) .drive-file-item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto 44px;
+    grid-template-areas:
+        "name name actions"
+        "modified size actions";
+    gap: 2px 8px;
+    align-items: center;
+    min-width: 0;
+    min-height: 56px;
+    padding: 10px 8px;
+    box-sizing: border-box;
+    touch-action: manipulation;
+}
+
+:is(.gb-window-narrow #drive-app, #drive-app.drive-sidebar-narrow)
+    .drive-file-item .file-name-col {
+    grid-area: name;
+    gap: 8px;
+    min-width: 0;
+}
+
+:is(.gb-window-narrow #drive-app, #drive-app.drive-sidebar-narrow)
+    .drive-file-item .file-name-col > span:not(.kb-tag) {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+:is(.gb-window-narrow #drive-app, #drive-app.drive-sidebar-narrow)
+    .drive-file-item .file-name-col > svg,
+:is(.gb-window-narrow #drive-app, #drive-app.drive-sidebar-narrow)
+    .drive-file-item .file-name-col > .file-checkbox,
+:is(.gb-window-narrow #drive-app, #drive-app.drive-sidebar-narrow)
+    .drive-file-item .file-name-col > .kb-tag {
+    flex: 0 0 auto;
+}
+
+:is(.gb-window-narrow #drive-app, #drive-app.drive-sidebar-narrow)
+    .drive-file-item .file-checkbox {
+    width: 20px;
+    height: 20px;
+    margin: 0;
+}
+
+:is(.gb-window-narrow #drive-app, #drive-app.drive-sidebar-narrow)
+    .drive-file-item .file-modified-col {
+    grid-area: modified;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+:is(.gb-window-narrow #drive-app, #drive-app.drive-sidebar-narrow)
+    .drive-file-item .file-size-col {
+    grid-area: size;
+    min-width: 0;
+    white-space: nowrap;
+}
+
+:is(.gb-window-narrow #drive-app, #drive-app.drive-sidebar-narrow)
+    .drive-file-item .file-actions-col {
+    grid-area: actions;
+    gap: 0;
+    justify-content: flex-end;
+    align-self: center;
+}
+
+:is(.gb-window-narrow #drive-app, #drive-app.drive-sidebar-narrow)
+    .drive-file-item .file-actions-col .btn-icon-sm {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 44px;
+    inline-size: 44px;
+    min-inline-size: 44px;
+    block-size: 44px;
+    min-block-size: 44px;
+}
+
+:is(.gb-window-narrow #drive-app, #drive-app.drive-sidebar-narrow)
+    .drive-file-item .file-actions-col .btn-icon-sm:focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus);
+}
+
+:is(.gb-window-narrow #drive-app, #drive-app.drive-sidebar-narrow)
+    .drive-file-item.has-more .file-actions-col > .btn-icon-sm:not(.drive-more-btn) {
+    display: none;
+}
+
+:is(.gb-window-narrow #drive-app, #drive-app.drive-sidebar-narrow) .file-card {
+    min-width: 0;
+}
+
+:is(.gb-window-narrow #drive-app, #drive-app.drive-sidebar-narrow) .file-card-info,
+:is(.gb-window-narrow #drive-app, #drive-app.drive-sidebar-narrow) .file-card-name,
+:is(.gb-window-narrow #drive-app, #drive-app.drive-sidebar-narrow) .file-card-meta {
+    min-width: 0;
+    max-width: 100%;
+}
+
+:is(.gb-window-narrow #drive-app, #drive-app.drive-sidebar-narrow) .file-card-name {
+    overflow-wrap: anywhere;
+}

@@ -184,20 +184,25 @@
     }
   }
 
+  function formatKeyResultLine(kr) {
+    return [
+      kr.title,
+      (kr.metric_type || "number"),
+      kr.suggested_target == null ? "" : kr.suggested_target,
+      kr.weight == null ? 1 : kr.weight,
+      kr.scoring_type || "linear",
+    ].join(" | ");
+  }
+
   function openEditor(template) {
     const host = document.getElementById("goals-modal");
     if (!host) return;
     const isEdit = Boolean(template && template.id);
+    const originalKeyResults = isEdit
+      ? (template.key_result_templates || []).map(function (kr) { return Object.assign({}, kr); })
+      : [];
     const keyResults = isEdit
-      ? (template.key_result_templates || []).map(function (kr) {
-          return [
-            kr.title,
-            (kr.metric_type || "number"),
-            kr.suggested_target == null ? "" : kr.suggested_target,
-            kr.weight == null ? 1 : kr.weight,
-            kr.scoring_type || "linear",
-          ].join(" | ");
-        }).join("\n")
+      ? originalKeyResults.map(formatKeyResultLine).join("\n")
       : "First key result | number | 100 | 1 | linear";
     host.classList.add("open");
     host.innerHTML =
@@ -220,10 +225,14 @@
       button.addEventListener("click", function () { host.innerHTML = ""; host.classList.remove("open"); });
     });
     const form = document.getElementById("goal-template-form");
-    if (form) form.addEventListener("submit", function (event) {
-      event.preventDefault();
-      saveTemplate(isEdit ? template.id : null, form);
-    });
+    if (form) {
+      form.__templateKeyResults = originalKeyResults;
+      form.__initialKeyResults = keyResults;
+      form.addEventListener("submit", function (event) {
+        event.preventDefault();
+        saveTemplate(isEdit ? template.id : null, form);
+      });
+    }
   }
 
   function field(label, input) {
@@ -243,25 +252,131 @@
     }).join("") + "</select>";
   }
 
-  function parseKeyResults(raw) {
-    return String(raw || "").split("\n").map(function (line) { return line.trim(); })
-      .filter(Boolean)
-      .map(function (line) {
-        const parts = line.split("|").map(function (part) { return part.trim(); });
-        const target = parseFloat(parts[2]);
-        const weight = parseFloat(parts[3]);
-        return {
-          title: parts[0] || "",
-          metric_type: parts[1] || "number",
-          suggested_target: Number.isFinite(target) ? target : null,
-          weight: Number.isFinite(weight) ? weight : 1,
-          scoring_type: parts[4] || "linear",
-        };
+  function optionalNumber(raw, fallback) {
+    const text = String(raw == null ? "" : raw).trim();
+    if (text === "") return fallback;
+    const value = Number(text);
+    return Number.isFinite(value) ? value : fallback;
+  }
+
+  function splitKeyResultLine(line) {
+    const raw = String(line || "");
+    let rest = raw;
+    const tail = [];
+    for (let i = 0; i < 4; i += 1) {
+      const at = rest.lastIndexOf(" | ");
+      if (at === -1) break;
+      tail.unshift(rest.slice(at + 3).trim());
+      rest = rest.slice(0, at);
+    }
+    if (tail.length === 4) {
+      return {
+        title: rest.trim(),
+        metric_type: tail[0] || "number",
+        suggested_target: optionalNumber(tail[1], null),
+        weight: optionalNumber(tail[2], 1),
+        scoring_type: tail[3] || "linear",
+      };
+    }
+    const parts = raw.split("|").map(function (part) { return part.trim(); });
+    return {
+      title: parts[0] || raw,
+      metric_type: parts[1] || "number",
+      suggested_target: optionalNumber(parts[2], null),
+      weight: optionalNumber(parts[3], 1),
+      scoring_type: parts[4] || "linear",
+    };
+  }
+
+  function keyResultProjection(item) {
+    return [
+      String(item.title || "").trim(),
+      item.metric_type || "number",
+      item.suggested_target == null ? "" : Number(item.suggested_target),
+      item.weight == null ? 1 : Number(item.weight),
+      item.scoring_type || "linear",
+    ].join("|");
+  }
+
+  function keyResultMatch(row, original) {
+    const nonTitle = [
+      (original.metric_type || "number") === row.metric_type,
+      (original.suggested_target == null ? "" : Number(original.suggested_target)) ===
+        (row.suggested_target == null ? "" : Number(row.suggested_target)),
+      (original.weight == null ? 1 : Number(original.weight)) === Number(row.weight),
+      (original.scoring_type || "linear") === row.scoring_type,
+    ].filter(Boolean).length;
+    const title = String(original.title || "").trim() === String(row.title || "").trim();
+    return { score: nonTitle + (title ? 1 : 0), nonTitle: nonTitle };
+  }
+
+  function parseKeyResults(raw, originals) {
+    const rows = String(raw || "").replace(/\r\n?/g, "\n").split("\n")
+      .map(function (line) { return line.trim(); })
+      .filter(Boolean).map(splitKeyResultLine);
+    const remaining = (originals || []).map(function (kr, index) {
+      return { kr: kr || {}, index: index, used: false };
+    });
+    const matches = new Array(rows.length).fill(null);
+    // Exact visible projections first, independent of row order. Nearest
+    // original index breaks ties between duplicate rows so editing one of
+    // them keeps the hidden metadata on the other one intact.
+    rows.forEach(function (row, rowIndex) {
+      const key = keyResultProjection(row);
+      let best = null;
+      let bestDistance = Infinity;
+      remaining.forEach(function (entry) {
+        if (entry.used || keyResultProjection(entry.kr) !== key) return;
+        const distance = Math.abs(entry.index - rowIndex);
+        if (!best || distance < bestDistance) { best = entry; bestDistance = distance; }
       });
+      if (best) { best.used = true; matches[rowIndex] = best.kr; }
+    });
+    // Changed rows are paired one-to-one by resemblance; a title match alone
+    // never counts, so a replaced row cannot silently inherit hidden fields.
+    const candidates = [];
+    rows.forEach(function (row, rowIndex) {
+      if (matches[rowIndex]) return;
+      remaining.forEach(function (entry) {
+        if (entry.used) return;
+        const match = keyResultMatch(row, entry.kr);
+        if (match.nonTitle < 2) return;
+        candidates.push({
+          rowIndex: rowIndex,
+          entry: entry,
+          score: match.score,
+          distance: Math.abs(entry.index - rowIndex),
+        });
+      });
+    });
+    candidates.sort(function (left, right) {
+      return (right.score - left.score) ||
+        (left.distance - right.distance) ||
+        (left.rowIndex - right.rowIndex) ||
+        (left.entry.index - right.entry.index);
+    });
+    candidates.forEach(function (candidate) {
+      if (matches[candidate.rowIndex] || candidate.entry.used) return;
+      candidate.entry.used = true;
+      matches[candidate.rowIndex] = candidate.entry.kr;
+    });
+    return rows.map(function (row, index) {
+      const original = matches[index];
+      if (!original) return row;
+      return Object.assign({}, original, {
+        title: row.title,
+        metric_type: row.metric_type,
+        suggested_target: row.suggested_target,
+        weight: row.weight,
+        scoring_type: row.scoring_type,
+      });
+    });
   }
 
   async function saveTemplate(id, form) {
     const data = new FormData(form);
+    const rawKeyResults = data.get("key_results");
+    const keyResults = parseKeyResults(rawKeyResults, form.__templateKeyResults);
     const payload = {
       name: String(data.get("name") || "").trim(),
       description: String(data.get("description") || "").trim(),
@@ -272,8 +387,8 @@
         title: String(data.get("objective_title") || "").trim(),
         description: String(data.get("objective_description") || "").trim(),
       },
-      key_results: parseKeyResults(data.get("key_results")),
     };
+    if (!id || rawKeyResults !== form.__initialKeyResults) payload.key_results = keyResults;
     try {
       const response = await fetch(id ? "/api/goals/templates/" + id : "/api/goals/templates", {
         method: id ? "PUT" : "POST",

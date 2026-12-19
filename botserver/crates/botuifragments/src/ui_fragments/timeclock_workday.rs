@@ -21,10 +21,10 @@ fn parse_employee(q: &PunchQuery) -> Option<Uuid> {
         .and_then(|raw| Uuid::parse_str(raw).ok())
 }
 
-fn timeline_for(employee_id: Uuid) -> Result<WorkdayTimeline, (StatusCode, String)> {
+fn timeline_for(branch: Uuid, employee_id: Uuid) -> Result<WorkdayTimeline, (StatusCode, String)> {
     let now = Utc::now();
-    let day = bottimeclock::workday_date_for(Uuid::nil(), employee_id, now)?;
-    bottimeclock::timeline_for_day(Uuid::nil(), employee_id, day)
+    let day = bottimeclock::workday_date_for(branch, employee_id, now)?;
+    bottimeclock::timeline_for_day(branch, employee_id, day)
 }
 
 fn format_minutes(minutes: i64) -> String {
@@ -156,11 +156,11 @@ fn no_employee() -> String {
 }
 
 /// Full dashboard body: totals, the next valid punch and the day timeline.
-pub(super) fn dashboard_markup(q: &PunchQuery) -> Result<String, (StatusCode, String)> {
+pub(super) fn dashboard_markup(q: &PunchQuery, branch: Uuid) -> Result<String, (StatusCode, String)> {
     let Some(employee_id) = parse_employee(q) else {
         return Ok(no_employee());
     };
-    let timeline = timeline_for(employee_id)?;
+    let timeline = timeline_for(branch, employee_id)?;
     Ok(format!(
         r##"<section class="tc-dashboard" hx-get="/suite/timeclock/fragments/dashboard" hx-trigger="every 30s, tc-punch-changed from:body" hx-swap="outerHTML" hx-include="#tc-punch-employee, #tc-punch-employee-manual">
 {kpis}
@@ -177,11 +177,11 @@ pub(super) fn dashboard_markup(q: &PunchQuery) -> Result<String, (StatusCode, St
 }
 
 /// The reconciled timeline on its own, for the auto-refreshing region.
-pub(super) fn today_markup(q: &PunchQuery) -> Result<String, (StatusCode, String)> {
+pub(super) fn today_markup(q: &PunchQuery, branch: Uuid) -> Result<String, (StatusCode, String)> {
     let Some(employee_id) = parse_employee(q) else {
         return Ok(no_employee());
     };
-    let timeline = timeline_for(employee_id)?;
+    let timeline = timeline_for(branch, employee_id)?;
     Ok(format!(
         r#"<h3 data-i18n="timeclock-timeline-title">Workday timeline</h3>{timeline_html}"#,
         timeline_html = render_timeline(&timeline),

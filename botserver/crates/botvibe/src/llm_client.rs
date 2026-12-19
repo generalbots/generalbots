@@ -37,6 +37,13 @@ fn non_empty(value: Option<&str>) -> Option<String> {
         .filter(|value| !value.is_empty())
 }
 
+/// Non-streaming completion text plus provider-reported token usage when
+/// present.
+pub struct ChatCompletion {
+    pub content: String,
+    pub usage: Option<(u32, u32)>,
+}
+
 /// Runs a single non-streaming chat completion and returns the assistant
 /// text. Errors are strings so callers can surface them in API responses
 /// without panicking (security directive: no unwrap in production paths).
@@ -45,6 +52,18 @@ pub async fn chat_completion(
     system: &str,
     prompt: &str,
 ) -> Result<String, String> {
+    chat_completion_with_usage(settings, system, prompt)
+        .await
+        .map(|completion| completion.content)
+}
+
+/// Same completion as [`chat_completion`], preserving provider usage so a
+/// caller that meters budget (Vibe planner, #4515) can account for it.
+pub async fn chat_completion_with_usage(
+    settings: &LlmSettings,
+    system: &str,
+    prompt: &str,
+) -> Result<ChatCompletion, String> {
     if settings.url.is_empty() {
         return Err("no LLM URL configured in Settings > Model".to_string());
     }
@@ -92,6 +111,18 @@ pub async fn chat_completion(
         .json()
         .await
         .map_err(|e| format!("response json: {e}"))?;
+    let usage = json.get("usage").map(|usage| {
+        (
+            usage
+                .get("prompt_tokens")
+                .and_then(Value::as_u64)
+                .unwrap_or(0) as u32,
+            usage
+                .get("completion_tokens")
+                .and_then(Value::as_u64)
+                .unwrap_or(0) as u32,
+        )
+    });
     let message = &json["choices"][0]["message"];
     let mut content = message["content"].as_str().unwrap_or("").trim().to_string();
     if content.is_empty() {
@@ -105,7 +136,7 @@ pub async fn chat_completion(
     if content.is_empty() {
         return Err("LLM returned empty content".to_string());
     }
-    Ok(content)
+    Ok(ChatCompletion { content, usage })
 }
 
 /// Strips markdown fences and extracts the first `{...}` or `[...]` block

@@ -39,6 +39,9 @@ pub struct PrintSetup {
     /// Rows/columns repeated on each printed page (`_xlnm.Print_Titles`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub print_titles: Option<PrintTitles>,
+    /// Whether `<pageSetUpPr fitToPage="1"/>` selects fit-to-page over scale.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fit_to_page: Option<bool>,
 }
 
 /// Repeated print rows/columns (E11).

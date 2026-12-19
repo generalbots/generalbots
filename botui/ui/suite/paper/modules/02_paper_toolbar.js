@@ -9,10 +9,41 @@
 
     const moduleRoot = appScope(document.currentScript);
 
+    function ownerRootFor(editor) {
+        if (editor && editor.closest) {
+            const scope = editor.closest('#paper-app, .paper-container, [data-app-id], [data-gb-window-app], [id^="window-body-"], .gb-app');
+            if (scope) return scope;
+        }
+        return moduleRoot || document;
+    }
+
     app.bindToolbar = function (ctx) {
         const { editor, sidebar, aiPanel, slashMenu, hideSlashMenu, executeSlashCommand, insertTodo, insertTable, insertImage } = ctx;
+        const ownRoot = moduleRoot && moduleRoot !== document &&
+            typeof moduleRoot.querySelector === "function" && moduleRoot.querySelector("#editor-content")
+            ? moduleRoot
+            : null;
+        const scope = ownRoot || ownerRootFor(editor);
+        const colorEditor = (scope && typeof scope.querySelector === "function" &&
+            (scope.querySelector(".editor-content") || scope.querySelector("#editor-content"))) || editor;
+        const query = function (selector) {
+            if (scope && typeof scope.querySelector === "function") return scope.querySelector(selector);
+            return document.querySelector ? document.querySelector(selector) : null;
+        };
+        const queryAll = function (selector) {
+            if (scope && typeof scope.querySelectorAll === "function") return scope.querySelectorAll(selector);
+            return document.querySelectorAll ? document.querySelectorAll(selector) : [];
+        };
 
-        document.querySelectorAll("[data-cmd]").forEach((btn) => {
+        // #4489 — bind only the buttons owned by this Paper toolbar. A
+        // document-wide selector also bound Docs toolbars and Paper's own
+        // slash-menu items, dispatching every slash command twice and acting
+        // on another window.
+        const toolbar = query("#editor-toolbar") || query(".editor-toolbar");
+        const toolbarButtons = toolbar && typeof toolbar.querySelectorAll === "function"
+            ? Array.from(toolbar.querySelectorAll("[data-cmd]"))
+            : [];
+        toolbarButtons.forEach((btn) => {
             btn.addEventListener("click", function () {
                 const cmd = this.dataset.cmd;
                 // #3506 — a toolbar click must act on the selection the writer
@@ -82,13 +113,16 @@
                         gbFormat("redo");
                         break;
                 }
-                editor.focus();
+                // Modal commands own focus until the dialog settles; stealing
+                // focus back to the editor makes the prompt unusable and can
+                // run a second insertion on Enter.
+                if (cmd !== "image" && cmd !== "link") editor.focus();
             });
         });
 
-        document
-            .getElementById("heading-select")
-            .addEventListener("change", function () {
+        const headingSelect = query("#heading-select");
+        if (headingSelect) {
+            headingSelect.addEventListener("change", function () {
                 const value = this.value;
                 if (window.PaperActions && window.PaperActions.restore) window.PaperActions.restore();
                 if (value === "p") {
@@ -98,44 +132,48 @@
                 }
                 editor.focus();
             });
+        }
 
-        document
-            .getElementById("toggle-sidebar")
-            .addEventListener("click", function () {
+        const toggleSidebar = query("#toggle-sidebar");
+        if (toggleSidebar && sidebar) {
+            toggleSidebar.addEventListener("click", function () {
                 sidebar.classList.toggle("collapsed");
             });
+        }
 
-        document
-            .getElementById("ai-assist-btn")
-            .addEventListener("click", function () {
+        const aiAssist = query("#ai-assist-btn");
+        if (aiAssist) {
+            aiAssist.addEventListener("click", function () {
                 const selectedText = window.getSelection().toString();
-                document.getElementById("selected-text-input").value =
-                    selectedText;
-                aiPanel.classList.toggle("hidden");
+                const input = query("#selected-text-input");
+                if (input) input.value = selectedText;
+                if (aiPanel) aiPanel.classList.toggle("hidden");
             });
+        }
 
-        document
-            .getElementById("close-ai-panel")
-            .addEventListener("click", function () {
+        const closeAiPanel = query("#close-ai-panel");
+        if (closeAiPanel && aiPanel) {
+            closeAiPanel.addEventListener("click", function () {
                 aiPanel.classList.add("hidden");
             });
+        }
 
-        document
-            .getElementById("export-btn")
-            .addEventListener("click", function () {
-                document
-                    .getElementById("export-modal")
-                    .classList.remove("hidden");
+        const exportBtn = query("#export-btn");
+        if (exportBtn) {
+            exportBtn.addEventListener("click", function () {
+                const modal = query("#export-modal");
+                if (modal) modal.classList.remove("hidden");
             });
+        }
 
-        moduleRoot.querySelectorAll(".close-modal").forEach((btn) => {
+        queryAll(".close-modal").forEach((btn) => {
             btn.addEventListener("click", function () {
                 const modal = this.closest(".modal");
                 if (modal) modal.classList.add("hidden");
             });
         });
 
-        moduleRoot.querySelectorAll(".modal").forEach((modal) => {
+        queryAll(".modal").forEach((modal) => {
             modal.addEventListener("click", function (e) {
                 if (e.target === this) {
                     this.classList.add("hidden");
@@ -144,28 +182,27 @@
         });
 
         document.addEventListener("click", function (e) {
-            if (!slashMenu.contains(e.target) && !editor.contains(e.target)) {
+            if (slashMenu && !slashMenu.contains(e.target) && !editor.contains(e.target)) {
                 hideSlashMenu();
             }
         });
 
-        slashMenu.querySelectorAll(".slash-item").forEach((item) => {
-            item.addEventListener("click", function () {
-                executeSlashCommand(this.dataset.cmd);
+        if (slashMenu) {
+            slashMenu.querySelectorAll(".slash-item").forEach((item) => {
+                item.addEventListener("click", function () {
+                    executeSlashCommand(this.dataset.cmd);
+                });
             });
-        });
+        }
 
-        document.querySelectorAll(".tone-btn").forEach((btn) => {
+        queryAll(".tone-btn").forEach((btn) => {
             btn.addEventListener("click", function () {
-                document
-                    .querySelectorAll(".tone-btn")
-                    .forEach((b) => b.classList.remove("active"));
+                queryAll(".tone-btn").forEach((b) => b.classList.remove("active"));
                 this.classList.add("active");
 
                 const tone = this.dataset.tone;
-                const selectedText = document.getElementById(
-                    "selected-text-input",
-                ).value;
+                const input = query("#selected-text-input");
+                const selectedText = input ? input.value : "";
 
                 htmx.ajax("POST", "/api/ui/paper/ai/tone", {
                     target: "#ai-response-content",
@@ -174,40 +211,45 @@
                         text: selectedText,
                     },
                 }).then(() => {
-                    document
-                        .getElementById("ai-response")
-                        .classList.remove("hidden");
+                    const response = query("#ai-response");
+                    if (response) response.classList.remove("hidden");
                 });
             });
         });
 
-        document
-            .getElementById("copy-ai-response")
-            ?.addEventListener("click", function () {
-                const content = document.getElementById(
-                    "ai-response-content",
-                ).innerText;
-                navigator.clipboard.writeText(content);
+        const copyAi = query("#copy-ai-response");
+        if (copyAi) {
+            copyAi.addEventListener("click", function () {
+                const content = query("#ai-response-content");
+                if (content) navigator.clipboard.writeText(content.innerText);
             });
+        }
 
-        document
-            .getElementById("insert-ai-response")
-            ?.addEventListener("click", function () {
-                const content = document.getElementById(
-                    "ai-response-content",
-                ).innerHTML;
+        const insertAi = query("#insert-ai-response");
+        if (insertAi) {
+            insertAi.addEventListener("click", function () {
+                const content = query("#ai-response-content");
+                if (!content) return;
                 editor.focus();
-                gbFormat("insertHTML", content);
+                gbFormat("insertHTML", content.innerHTML);
             });
+        }
 
-        document
-            .getElementById("replace-ai-response")
-            ?.addEventListener("click", function () {
-                const content = document.getElementById(
-                    "ai-response-content",
-                ).innerHTML;
-                gbFormat("insertHTML", content);
+        const replaceAi = query("#replace-ai-response");
+        if (replaceAi) {
+            replaceAi.addEventListener("click", function () {
+                const content = query("#ai-response-content");
+                if (!content) return;
+                gbFormat("insertHTML", content.innerHTML);
             });
+        }
+
+        // #4490 — the native colour input is a commit control: only a change
+        // event writes to the owning editor, through the shared format/history path.
+        const colorControl = query("#text-color");
+        if (window.__gbPaperTextColor && typeof window.__gbPaperTextColor.bind === "function") {
+            window.__gbPaperTextColor.bind(colorEditor, colorControl);
+        }
 
     };
 

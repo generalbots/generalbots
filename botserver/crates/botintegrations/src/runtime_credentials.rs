@@ -182,6 +182,15 @@ pub fn provider_field(pool: &DbPool, bot_id: &Uuid, provider: &str, field: &str)
         })
         .ok()?;
     let row = row?;
+    let now = chrono::Utc::now().timestamp();
+    if crate::banking_core::is_banking_provider(provider)
+        && crate::banking::active_consent_for_connection(&mut conn, row.id, now)
+            .ok()
+            .flatten()
+            .is_none()
+    {
+        return None;
+    }
     if let Some(value) = read_vault_value(&row.vault_path, field) {
         return Some(value);
     }

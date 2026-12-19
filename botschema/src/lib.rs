@@ -133,6 +133,10 @@ pub use self::channels::*;
 pub mod cloud;
 #[cfg(feature = "cloud")]
 pub use self::cloud::*;
+#[cfg(feature = "cloud")]
+pub mod commercial;
+#[cfg(feature = "cloud")]
+pub use self::commercial::*;
 pub mod drive;
 pub use self::drive::*;
 pub mod email_integration;
@@ -141,6 +145,8 @@ pub mod desktop;
 pub use self::desktop::*;
 pub mod database_manager;
 pub use self::database_manager::*;
+pub mod banking;
+pub use self::banking::*;
 pub mod weba;
 pub use self::weba::*;
 

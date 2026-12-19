@@ -1,6 +1,6 @@
 .lists-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
     gap: 16px;
     padding: 24px;
 }
@@ -362,6 +362,16 @@
     .gb-segment-row { grid-template-columns: 1fr 1fr; }
     .gb-segment-footer { flex-wrap: wrap; }
 }
+/* #4450 — narrow suite windows keep list cards and the segment dialog inside the pane. */
+.gb-window-narrow .lists-grid { padding: 12px; gap: 12px; }
+.gb-window-narrow .gb-segment-backdrop { padding: 12px; }
+.gb-window-narrow .gb-segment-dialog { width: 100%; max-height: calc(100dvh - 24px); }
+.gb-window-narrow .gb-segment-body { grid-template-columns: minmax(0, 1fr); padding: 0 12px 12px; }
+.gb-window-narrow .gb-segment-preview { border-left: none; border-top: 1px solid var(--border, var(--id-line)); padding: 12px 0 0; }
+.gb-window-narrow .gb-segment-row { grid-template-columns: minmax(0, 1fr); }
+.gb-window-narrow .gb-segment-footer { flex-wrap: wrap; padding: 12px; }
+.gb-window-narrow .gb-segment-header { padding: 12px; }
+.gb-window-narrow .gb-segment-subtitle { padding: 10px 12px; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

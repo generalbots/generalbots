@@ -212,6 +212,8 @@ pub struct ProvisionOutcome {
     pub cost_variance_pct: Option<f64>,
 }
 
+pub use crate::compute_constraints::ProvisioningConstraints;
+
 /// Walks a SKU's candidate chain until one provider provisions the machine.
 ///
 /// Capacity and authentication failures move on to the next candidate — a busy
@@ -270,6 +272,87 @@ pub async fn provision_with_fallback(
     }
     Err(format!(
         "every provider in the chain failed: {}",
+        errors.join("; ")
+    ))
+}
+
+/// Provisioning constrained by an approved Private Cloud order.
+///
+/// The fallback chain is restricted to the approved region, hardware and
+/// infrastructure vendor names, and the resulting cost is reconciled against
+/// the contractual monthly price. The commercial seller is never changed.
+pub async fn provision_with_constraints(
+    sku: &SkuSpec,
+    region: &str,
+    settings: &OrgComputeSettings,
+    constraints: &ProvisioningConstraints,
+) -> Result<ProvisionOutcome, String> {
+    constraints.validate(sku, region)?;
+    let ordered = settings.order_candidates(sku.candidates);
+    let candidates = constraints.effective_candidates(&ordered);
+    let seller = constraints
+        .commercial_seller
+        .as_deref()
+        .filter(|name| !name.trim().is_empty())
+        .unwrap_or("seller of record");
+    let mut errors: Vec<String> = Vec::new();
+
+    for name in candidates {
+        let Some(provider) = registry::provider_for_name(name) else {
+            errors.push(format!("{name}: not compiled into this build"));
+            continue;
+        };
+        let Some(key) = settings.key_for(name) else {
+            errors.push(format!("{name}: no credential for this organization"));
+            continue;
+        };
+
+        match provider.provision(&sku.machine, region, key).await {
+            Ok(result) => {
+                let provider_name = provider.name().to_string();
+                let mut outcome = ProvisionOutcome {
+                    result,
+                    provider_name,
+                    cost_variance_pct: None,
+                };
+                if let Some(cents) = constraints.approved_monthly_cents {
+                    outcome.cost_variance_pct =
+                        reconcile_cost(outcome.result.hourly_cost, cents as f64 / 100.0);
+                }
+                if let Some(variance) = outcome.cost_variance_pct {
+                    warn!(
+                        "Constrained provider {} billed {variance:.1}% above the approved price for {seller}",
+                        outcome.provider_name
+                    );
+                }
+                info!(
+                    "Provisioned {} for {seller}: instance={} region={}",
+                    outcome.provider_name, outcome.result.instance_id, outcome.result.region
+                );
+                return Ok(outcome);
+            }
+            Err(ProviderError::Capacity(message)) => {
+                warn!("{name} has no capacity, trying the next approved candidate: {message}");
+                errors.push(format!("{name}: {message}"));
+            }
+            Err(ProviderError::Auth(message)) => {
+                warn!("{name} rejected the credential, trying the next approved candidate: {message}");
+                errors.push(format!("{name}: {message}"));
+            }
+            Err(err) => {
+                return Err(format!("{name}: {err} (seller of record remains {seller})"));
+            }
+        }
+    }
+
+    if errors.is_empty() {
+        return Err(format!(
+            "no approved provider for {seller} among [{}]",
+            sku.candidates.join(", ")
+        ));
+    }
+    Err(format!(
+        "every approved provider failed for {seller}: {}",
         errors.join("; ")
     ))
 }

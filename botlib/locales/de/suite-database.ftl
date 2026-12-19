@@ -35,3 +35,5 @@ database-import-done = Imported
 database-import-summary = Import {file} into {table}: {accepted} accepted, {failed} failed, {pending} pending
 database-import-failed = Import failed
 database-import-done-rows = Imported {count} rows into {table}.
+
+db-composite-key-unsupported = Diese Tabelle hat einen zusammengesetzten Primärschlüssel. Zeilen sind schreibgeschützt, weil der Editor keine Zeile sicher identifizieren kann.

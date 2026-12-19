@@ -74,7 +74,7 @@ pub fn run() {
     let tray_manager = TrayManager::with_mode(RunningMode::Desktop);
     let service_monitor = tokio::sync::Mutex::new(ServiceMonitor::new());
 
-    let mut builder = tauri::Builder::default()
+    let mut builder = crate::desktop::single_instance::register(tauri::Builder::default())
         .plugin(tauri_plugin_dialog::init());
     // #2697 — guard the privileged main WebView against redirects to external
     // origins. Registered before any window is created, so it also covers the
@@ -86,7 +86,13 @@ pub fn run() {
     }
     #[cfg(target_os = "linux")]
     { builder = builder.plugin(crate::desktop::webkit_permissions::plugin()); }
-    let builder = builder.manage(tray_manager).manage(service_monitor);
+    let builder = builder
+        .manage(tray_manager)
+        .manage(service_monitor)
+        .manage(crate::desktop::requests::DesktopLaunchQueue::from_env())
+        .manage(crate::desktop::windows::WindowInbox::default())
+        .manage(std::sync::Arc::new(crate::desktop::quit::QuitCoordinator::default()))
+        .manage(crate::desktop::local_files::ApprovedLocalFiles::default());
 
     #[cfg(feature = "desktop-local")]
     let builder = builder
@@ -130,6 +136,21 @@ pub fn run() {
         crate::desktop::commands::create_tray_with_mode,
         crate::desktop::update::check_release_update,
         crate::desktop::update::open_release_url,
+        crate::desktop::requests::desktop_take_requests,
+        crate::desktop::windows::desktop_take_window_requests,
+        crate::desktop::windows::desktop_open_app_window,
+        crate::desktop::windows::desktop_open_launcher_window,
+        crate::desktop::windows::desktop_open_settings_window,
+        crate::desktop::windows::desktop_focus_main_window,
+        crate::desktop::windows::desktop_broadcast_session_cleared,
+        crate::desktop::windows::desktop_is_native_window_host,
+        crate::desktop::quit::desktop_request_quit,
+        crate::desktop::quit::desktop_quit_response,
+        crate::desktop::local_files::desktop_read_local_file,
+        crate::desktop::local_files::desktop_pick_local_file,
+        crate::desktop::associations::desktop_file_association_status,
+        crate::desktop::associations::desktop_set_file_associations,
+        crate::desktop::associations::desktop_open_file_association_settings,
         crate::desktop::wizard::wizard_context,
         crate::desktop::wizard::wizard_save_draft,
         crate::desktop::wizard::wizard_load_draft,
@@ -152,6 +173,8 @@ pub fn run() {
         crate::desktop::wizard::wizard_ai_disconnect,
         crate::desktop::wizard::wizard_ai_code,
         crate::desktop::wizard::wizard_ai_use_chat,
+        crate::desktop::wizard::wizard_desktop_registration,
+        crate::desktop::wizard::wizard_register_desktop_integration,
         crate::desktop::wizard::wizard_finish,
     ]);
 
@@ -192,6 +215,21 @@ pub fn run() {
         crate::desktop::commands::create_tray_with_mode,
         crate::desktop::update::check_release_update,
         crate::desktop::update::open_release_url,
+        crate::desktop::requests::desktop_take_requests,
+        crate::desktop::windows::desktop_take_window_requests,
+        crate::desktop::windows::desktop_open_app_window,
+        crate::desktop::windows::desktop_open_launcher_window,
+        crate::desktop::windows::desktop_open_settings_window,
+        crate::desktop::windows::desktop_focus_main_window,
+        crate::desktop::windows::desktop_broadcast_session_cleared,
+        crate::desktop::windows::desktop_is_native_window_host,
+        crate::desktop::quit::desktop_request_quit,
+        crate::desktop::quit::desktop_quit_response,
+        crate::desktop::local_files::desktop_read_local_file,
+        crate::desktop::local_files::desktop_pick_local_file,
+        crate::desktop::associations::desktop_file_association_status,
+        crate::desktop::associations::desktop_set_file_associations,
+        crate::desktop::associations::desktop_open_file_association_settings,
     ]);
 
     // #2450 — under cage the main window is the only client the compositor
@@ -286,6 +324,16 @@ pub fn run() {
             let sidecar = app.state::<Sidecar>().inner().clone();
 
             app.run(move |app, event| {
+                if let tauri::RunEvent::WindowEvent {
+                    label,
+                    event: tauri::WindowEvent::CloseRequested { .. },
+                    ..
+                } = &event
+                {
+                    if let Some(window) = app.get_webview_window(label) {
+                        crate::desktop::windows::remember_window_bounds(&window);
+                    }
+                }
                 #[cfg(feature = "desktop-local")]
                 if let tauri::RunEvent::ExitRequested { api, .. } = &event {
                     // #1826 — an explicit Quit from the tray must terminate the
@@ -311,6 +359,17 @@ pub fn run() {
                         );
                         api.prevent_exit();
                         crate::desktop::wizard::ensure_suite_window(app);
+                    } else if !crate::desktop::wizard::is_first_run()
+                        && app
+                            .try_state::<TrayManager>()
+                            .map(|tray| tray.active_now())
+                            .unwrap_or(false)
+                    {
+                        // #4179 — closing the final view only hides the host;
+                        // the shared runtime stays reachable from the tray.
+                        // An explicit Quit (handled above) stops the sidecar.
+                        info!("keeping the host alive for tray activation");
+                        api.prevent_exit();
                     } else {
                         sidecar.stop();
                     }

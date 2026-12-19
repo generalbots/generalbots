@@ -6,6 +6,37 @@
  * that order and share the preserved MemState object. */
 
 var MEM_RETURN_KEY = "gb-chat-return-context";
+var MEM_REVIEW_INSTANCE = Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
+var memTokenSequence = 0;
+var memDeepLinkSequence = 0;
+
+function memEnsureMaps() {
+    if (!MemState.saveRequests) MemState.saveRequests = {};
+    if (!MemState.forgetRequests) MemState.forgetRequests = {};
+    if (!MemState.pinRequests) MemState.pinRequests = {};
+}
+memEnsureMaps();
+
+function memContext() {
+    return window.GBMemory && typeof window.GBMemory.contextKey === "function" ? window.GBMemory.contextKey() : "";
+}
+
+function memTokenKind(kind, itemId, revision) {
+    memTokenSequence += 1;
+    return [kind, memContext(), MEM_REVIEW_INSTANCE, String(itemId), String(revision || 0), String(memTokenSequence)].join("|");
+}
+
+function memOwns(map, itemId, token, context) {
+    return Boolean(map && map[itemId] === token && memContext() === context);
+}
+
+function memSyncBusy() {
+    memEnsureMaps();
+    const id = MemState.selectedId;
+    MemState.saving = Boolean(id != null && MemState.saveRequests[id]);
+    MemState.forgetting = Boolean(id != null && MemState.forgetRequests[id]);
+    MemState.pinning = Boolean(id != null && MemState.pinRequests[id]);
+}
 
 function memSelectedItem() {
     return MemState.items.find(function (item) { return item.id === MemState.selectedId; });
@@ -39,6 +70,18 @@ function memFocusRow(id) {
 function memFocusList() {
     const search = document.getElementById("mem-search");
     if (search && typeof search.focus === "function") search.focus();
+}
+
+function memSelectionIsIdle() {
+    memEnsureMaps();
+    const id = MemState.selectedId;
+    if (id == null) return true;
+    return !MemState.saveRequests[id] && !MemState.forgetRequests[id] && !MemState.pinRequests[id];
+}
+
+function memRefreshListOnly() {
+    if (typeof renderList === "function") renderList();
+    else if (MemState.selectedId == null) renderAll();
 }
 
 function memRememberReturn(item) {
@@ -78,6 +121,7 @@ function renderDetail() {
     const detail = document.getElementById("mem-detail");
     if (!detail) return;
     const item = memSelectedItem();
+    memSyncBusy();
     if (!item) {
         detail.dataset.state = "empty";
         detail.innerHTML = '<div class="mem-detail-empty" role="status">' +
@@ -88,8 +132,11 @@ function renderDetail() {
         }
         return;
     }
-    const busy = MemState.saving || MemState.forgetting;
-    detail.dataset.state = MemState.forgetting ? "forgetting" : MemState.saving ? "saving" : "ready";
+    memEnsureMaps();
+    const savingItem = Boolean(MemState.saveRequests[item.id]);
+    const forgettingItem = Boolean(MemState.forgetRequests[item.id]);
+    const busy = savingItem || forgettingItem;
+    detail.dataset.state = forgettingItem ? "forgetting" : savingItem ? "saving" : "ready";
     const disabled = busy ? " disabled" : "";
     detail.innerHTML =
         '<header class="mem-detail-head">' +
@@ -110,7 +157,7 @@ function renderDetail() {
         '<button type="button" class="mem-btn ghost" data-mem-cancel' + disabled + '>' +
         memIcon("close") + "<span>" + memEsc(memT("action-cancel", "Cancel")) + "</span></button>" +
         '<button type="button" class="mem-btn primary" data-mem-save' + disabled +
-        ' aria-keyshortcuts="Control+S Meta+S"' + (MemState.saving ? ' aria-busy="true"' : "") + '>' +
+        ' aria-keyshortcuts="Control+S Meta+S"' + (savingItem ? ' aria-busy="true"' : "") + '>' +
         memIcon("check") + "<span>" + memEsc(memT("action-save", "Save")) + "</span></button>" +
         '<span class="mem-spacer"></span>' +
         '<button type="button" class="mem-btn danger" data-mem-forget' + disabled + '>' +
@@ -135,7 +182,9 @@ function renderDetail() {
 function memSetDetailBusy(mode) {
     const detail = document.getElementById("mem-detail");
     if (!detail || !detail.querySelector) return;
-    const busy = !!mode;
+    memEnsureMaps();
+    const item = memSelectedItem();
+    const busy = Boolean(mode && item && (MemState.saveRequests[item.id] || MemState.forgetRequests[item.id]));
     detail.dataset.state = mode || "ready";
     ["[data-mem-save]", "[data-mem-cancel]", "[data-mem-forget]",
         "[data-mem-forget-confirm]", "[data-mem-forget-cancel]"].forEach(function (selector) {
@@ -149,9 +198,15 @@ function memSetDetailBusy(mode) {
 function memSelect(id) {
     const item = MemState.items.find(function (entry) { return entry.id === id; });
     if (!item) return;
+    MemState.pendingSelection = "";
+    memDeepLinkSequence += 1;
     MemState.selectedId = id;
     MemState.draft = String(item.content || "");
+    MemState.draftRevision = (MemState.draftRevision || 0) + 1;
+    MemState.appliedDraftRevision = MemState.draftRevision;
+    MemState.selectionRevision = (MemState.selectionRevision || 0) + 1;
     MemState.forgetOpen = false;
+    memSetState("");
     memStoreSelection(id);
     memRememberReturn(item);
     renderAll();
@@ -160,24 +215,53 @@ function memSelect(id) {
 
 async function memSelectUnlisted(id) {
     if (!id) return;
-    if (MemState.items.some(function (item) { return item.id === id; })) {
-        memSelect(id);
-        return;
-    }
+    // A Chat reference always resolves against the current workspace through
+    // the single-item route. A cached row may have been removed or belong to
+    // an older workspace, so it is never shown without that confirmation.
+    const context = memContext();
+    const sequence = ++memDeepLinkSequence;
+    MemState.pendingSelection = id;
     try {
         const data = await memApi("/api/memory/items/" + encodeURIComponent(id));
+        if (sequence !== memDeepLinkSequence || memContext() !== context || MemState.pendingSelection !== id) return;
         const item = data && data.memory;
-        if (!item) return;
-        if (!MemState.items.some(function (entry) { return entry.id === item.id; })) {
-            MemState.items = MemState.items.concat([item]);
-        }
+        if (!item || item.id == null) throw new Error("Memory not found");
+        const index = MemState.items.findIndex(function (entry) {
+            return String(entry.id) === String(item.id);
+        });
+        if (index >= 0) MemState.items[index] = item;
+        else MemState.items = MemState.items.concat([item]);
+        if (MemState.pendingSelection === id) MemState.pendingSelection = "";
         memSelect(item.id);
-    } catch (e) { /* unavailable: keep the current selection */ }
+    } catch (e) {
+        if (sequence !== memDeepLinkSequence || memContext() !== context) return;
+        if (e && e.status === 404) {
+            MemState.requestVersion = (MemState.requestVersion || 0) + 1;
+            MemState.loading = false;
+            MemState.loadingMore = false;
+            MemState.items = MemState.items.filter(function (entry) {
+                return String(entry.id) !== String(id);
+            });
+            if (MemState.selectedId != null && String(MemState.selectedId) === String(id)) {
+                MemState.selectedId = null;
+                MemState.draft = "";
+                MemState.draftRevision = (MemState.draftRevision || 0) + 1;
+                MemState.selectionRevision = (MemState.selectionRevision || 0) + 1;
+                MemState.forgetOpen = false;
+                memStoreSelection(null);
+            }
+            renderAll();
+        }
+        if (MemState.pendingSelection === id) MemState.pendingSelection = "";
+    }
 }
 
 async function memSaveDraft() {
     const item = memSelectedItem();
-    if (!item || MemState.saving) return;
+    if (!item) return;
+    memEnsureMaps();
+    const itemId = item.id;
+    if (MemState.saveRequests[itemId]) return;
     const next = String(MemState.draft || "").trim();
     if (!next) {
         memSetState(memT("memory-content-required", "Content is required."), true);
@@ -191,7 +275,12 @@ async function memSaveDraft() {
         memFocusText();
         return;
     }
-    MemState.saving = true;
+    const context = memContext();
+    const revision = MemState.draftRevision || 0;
+    const selectionRevision = MemState.selectionRevision || 0;
+    const token = memTokenKind("save", itemId, revision);
+    MemState.saveRequests[itemId] = token;
+    memSyncBusy();
     memSetDetailBusy("saving");
     memSetState(memT("memory-saving", "Saving…"), false);
     try {
@@ -199,18 +288,41 @@ async function memSaveDraft() {
             method: "PUT",
             body: JSON.stringify({ content: next })
         });
+        if (!memOwns(MemState.saveRequests, itemId, token, context)) return;
+        delete MemState.saveRequests[itemId];
         if (data && data.memory) Object.assign(item, data.memory);
         else item.content = next;
-        MemState.draft = String(item.content || next);
-        MemState.saving = false;
-        memSetState(memT("memory-saved", "Memory saved."), false);
-        renderAll();
-        memFocusText();
+        const stillOwns = MemState.selectedId === itemId &&
+            (MemState.draftRevision || 0) === revision &&
+            (MemState.selectionRevision || 0) === selectionRevision;
+        if (stillOwns) {
+            MemState.draft = String(item.content || next);
+            MemState.appliedDraftRevision = MemState.draftRevision;
+            memSetState(memT("memory-saved", "Memory saved."), false);
+        }
+        memSyncBusy();
+        if (stillOwns) {
+            renderAll();
+            memFocusText();
+        } else {
+            if (memSelectionIsIdle()) memSetState("");
+            memRefreshListOnly();
+        }
     } catch (err) {
-        MemState.saving = false;
-        memSetState(memT("memory-save-failed", "Save failed: {error}", { error: err.message }), true);
-        renderDetail();
-        memFocusText();
+        if (!memOwns(MemState.saveRequests, itemId, token, context)) return;
+        delete MemState.saveRequests[itemId];
+        const stillOwns = MemState.selectedId === itemId &&
+            (MemState.draftRevision || 0) === revision &&
+            (MemState.selectionRevision || 0) === selectionRevision;
+        memSyncBusy();
+        if (stillOwns) {
+            memSetState(memT("memory-save-failed", "Save failed: {error}", { error: err.message }), true);
+            renderDetail();
+            memFocusText();
+        } else {
+            if (memSelectionIsIdle()) memSetState("");
+            memRefreshListOnly();
+        }
     }
 }
 
@@ -218,6 +330,8 @@ function memCancelDraft() {
     const item = memSelectedItem();
     if (!item) return;
     MemState.draft = String(item.content || "");
+    MemState.draftRevision = (MemState.draftRevision || 0) + 1;
+    MemState.appliedDraftRevision = MemState.draftRevision;
     MemState.forgetOpen = false;
     memSetState("");
     renderDetail();
@@ -225,7 +339,9 @@ function memCancelDraft() {
 }
 
 function memOpenForget() {
-    if (!memSelectedItem() || MemState.forgetting) return;
+    const item = memSelectedItem();
+    memEnsureMaps();
+    if (!item || MemState.forgetRequests[item.id]) return;
     MemState.forgetOpen = true;
     renderDetail();
     const confirm = document.querySelector("[data-mem-forget-confirm]");
@@ -241,61 +357,112 @@ function memCancelForget() {
 
 async function memForgetSelected() {
     const item = memSelectedItem();
-    if (!item || MemState.forgetting) return;
-    const index = MemState.items.findIndex(function (entry) { return entry.id === item.id; });
-    MemState.forgetting = true;
+    if (!item) return;
+    memEnsureMaps();
+    const itemId = item.id;
+    if (MemState.forgetRequests[itemId]) return;
+    const index = MemState.items.findIndex(function (entry) { return entry.id === itemId; });
+    const context = memContext();
+    const revision = MemState.draftRevision || 0;
+    const selectionRevision = MemState.selectionRevision || 0;
+    const token = memTokenKind("forget", itemId, revision);
+    MemState.forgetRequests[itemId] = token;
+    memSyncBusy();
     memSetDetailBusy("forgetting");
     memSetState(memT("memory-forgetting", "Removing…"), false);
     try {
         await memApi("/api/memory/items/" + encodeURIComponent(item.id), { method: "DELETE" });
-        MemState.items = MemState.items.filter(function (entry) { return entry.id !== item.id; });
-        const next = MemState.items.length
-            ? MemState.items[Math.min(Math.max(index, 0), MemState.items.length - 1)]
-            : null;
-        MemState.selectedId = next ? next.id : null;
-        MemState.draft = next ? String(next.content || "") : "";
-        MemState.forgetOpen = false;
-        MemState.forgetting = false;
-        memStoreSelection(MemState.selectedId);
-        if (next) memRememberReturn(next);
-        memSetState(memT("memory-forgotten", "Memory forgotten."), false);
-        renderAll();
-        if (next) memFocusRow(next.id);
-        else memFocusList();
+        if (!memOwns(MemState.forgetRequests, itemId, token, context)) return;
+        delete MemState.forgetRequests[itemId];
+        MemState.requestVersion = (MemState.requestVersion || 0) + 1;
+        MemState.loading = false;
+        MemState.loadingMore = false;
+        MemState.items = MemState.items.filter(function (entry) { return entry.id !== itemId; });
+        const stillOwns = MemState.selectedId === itemId &&
+            (MemState.draftRevision || 0) === revision &&
+            (MemState.selectionRevision || 0) === selectionRevision;
+        if (stillOwns) {
+            const next = MemState.items.length
+                ? MemState.items[Math.min(Math.max(index, 0), MemState.items.length - 1)]
+                : null;
+            MemState.selectedId = next ? next.id : null;
+            MemState.draft = next ? String(next.content || "") : "";
+            MemState.draftRevision = (MemState.draftRevision || 0) + 1;
+            MemState.appliedDraftRevision = MemState.draftRevision;
+            MemState.selectionRevision = (MemState.selectionRevision || 0) + 1;
+            MemState.forgetOpen = false;
+            memStoreSelection(MemState.selectedId);
+            if (next) memRememberReturn(next);
+            memSyncBusy();
+            memSetState(memT("memory-forgotten", "Memory forgotten."), false);
+            renderAll();
+            if (next) memFocusRow(next.id);
+            else memFocusList();
+        } else {
+            memSyncBusy();
+            if (memSelectionIsIdle()) memSetState("");
+            memRefreshListOnly();
+        }
     } catch (err) {
-        MemState.forgetting = false;
-        memSetState(memT("memory-forget-failed", "Could not forget this memory: {error}", { error: err.message }), true);
-        MemState.forgetOpen = true;
-        renderDetail();
-        const confirm = document.querySelector("[data-mem-forget-confirm]");
-        if (confirm && typeof confirm.focus === "function") confirm.focus();
+        if (!memOwns(MemState.forgetRequests, itemId, token, context)) return;
+        delete MemState.forgetRequests[itemId];
+        const stillOwns = MemState.selectedId === itemId &&
+            (MemState.draftRevision || 0) === revision &&
+            (MemState.selectionRevision || 0) === selectionRevision;
+        memSyncBusy();
+        if (stillOwns) {
+            MemState.forgetOpen = true;
+            memSetState(memT("memory-forget-failed", "Could not forget this memory: {error}", { error: err.message }), true);
+            renderDetail();
+            const confirm = document.querySelector("[data-mem-forget-confirm]");
+            if (confirm && typeof confirm.focus === "function") confirm.focus();
+        } else {
+            if (memSelectionIsIdle()) memSetState("");
+            memRefreshListOnly();
+        }
     }
 }
 
 async function togglePin(itemId) {
     const item = MemState.items.find(function (entry) { return entry.id === itemId; });
-    if (!item || MemState.pinning) return;
-    MemState.pinning = true;
+    memEnsureMaps();
+    if (!item || MemState.pinRequests[itemId]) return;
+    const context = memContext();
+    const selectionRevision = MemState.selectionRevision || 0;
+    const token = memTokenKind("pin", itemId, 0);
+    const wasSelected = MemState.selectedId === itemId;
+    MemState.pinRequests[itemId] = token;
+    memSyncBusy();
     try {
         const data = await memApi("/api/memory/items/" + encodeURIComponent(itemId), {
             method: "PUT",
             body: JSON.stringify({ pinned: !item.pinned })
         });
+        if (!memOwns(MemState.pinRequests, itemId, token, context)) return;
+        delete MemState.pinRequests[itemId];
         if (data && data.memory) Object.assign(item, data.memory);
         else item.pinned = !item.pinned;
+        memSyncBusy();
         renderAll();
-        const button = document.querySelector('[data-mem-pin="' + String(itemId).replace(/"/g, "") + '"]');
-        if (button && typeof button.focus === "function") button.focus();
+        if (wasSelected && MemState.selectedId === itemId && (MemState.selectionRevision || 0) === selectionRevision) {
+            const button = document.querySelector('[data-mem-pin="' + String(itemId).replace(/"/g, "") + '"]');
+            if (button && typeof button.focus === "function") button.focus();
+        }
     } catch (err) {
-        memSetState(memT("memory-pin-failed", "Pin failed: {error}", { error: err.message }), true);
-    } finally {
-        MemState.pinning = false;
+        if (!memOwns(MemState.pinRequests, itemId, token, context)) return;
+        delete MemState.pinRequests[itemId];
+        memSyncBusy();
+        if (MemState.selectedId === itemId && (MemState.selectionRevision || 0) === selectionRevision) {
+            memSetState(memT("memory-pin-failed", "Pin failed: {error}", { error: err.message }), true);
+        }
+        renderDetail();
     }
 }
 
 function memReviewInput(event) {
     if (!event || !event.target || event.target.id !== "mem-detail-text") return;
     MemState.draft = event.target.value;
+    MemState.draftRevision = (MemState.draftRevision || 0) + 1;
     updateCompare();
 }
 

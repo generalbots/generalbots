@@ -44,11 +44,19 @@ pub async fn export_presentation_pptx<D: DriveOps>(
     presentation: &Presentation,
 ) -> Result<ExportedPptx, String> {
     let original = load_presentation_pptx(drive, user_id, &presentation.id).await;
+    export_pptx_with_original(presentation, original.as_deref())
+}
+
+/// Export using an already loaded source package, if available.
+pub fn export_pptx_with_original(
+    presentation: &Presentation,
+    original: Option<&[u8]>,
+) -> Result<ExportedPptx, String> {
     let mut reason: Option<&'static str> = None;
     let mut patch = PptxPatchReport::new();
     let mut refused = false;
 
-    if let Some(original) = original.as_deref() {
+    if let Some(original) = original {
         match load_pptx_preserving(original) {
             Ok(parsed) => {
                 let source = SourceTexts::of(&parsed);
@@ -90,12 +98,17 @@ pub async fn export_presentation_pptx<D: DriveOps>(
                     presentation.id
                 );
                 reason = Some("source_unreadable");
+                // The source manifest could not be validated (a missing part,
+                // duplicate relationship id or non-slide target). A regenerated
+                // recovery preview may still be downloaded, but it must never
+                // be written back as an authoritative sequence.
+                refused = true;
             }
         }
     }
 
     let regenerated = crate::pptx::export_to_pptx(presentation)?;
-    if let Some(original) = original.as_deref() {
+    if let Some(original) = original {
         if let Some(merged) = keep_original_theme(&regenerated, original) {
             return Ok(ExportedPptx {
                 bytes: merged,

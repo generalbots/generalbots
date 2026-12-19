@@ -1,0 +1,207 @@
+{
+  "schema": "generalbots.release-evidence/1.0",
+  "sample": true,
+  "channel": "product",
+  "release_tag": "v7.1.2",
+  "source_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "repository": "generalbots/generalbots",
+  "ref": "refs/tags/v7.1.2",
+  "build_run": {
+    "workflow": ".github/workflows/release.yml",
+    "run_id": "123456789",
+    "run_attempt": "1",
+    "conclusion": "success"
+  },
+  "verifier_run": {
+    "workflow": ".github/workflows/release-provenance.yml",
+    "run_id": "987654321",
+    "run_attempt": "1",
+    "job": "supply-chain",
+    "conclusion": "in_progress"
+  },
+  "expected_assets": [
+    {
+      "name": "generalbots-7.1.2-linux-x86_64.tar.gz",
+      "platform": "linux",
+      "architecture": "x86_64",
+      "required": true
+    },
+    {
+      "name": "generalbots-linux-x86_64.tar.gz",
+      "platform": "linux",
+      "architecture": "x86_64",
+      "required": true,
+      "reason": "Stable download alias copied from the versioned Linux tarball."
+    },
+    {
+      "name": "generalbots-7.1.2-linux-x86_64.deb",
+      "platform": "linux",
+      "architecture": "x86_64",
+      "required": true
+    },
+    {
+      "name": "generalbots-x64.msi",
+      "platform": "windows",
+      "architecture": "x86_64",
+      "required": true
+    }
+  ],
+  "assets": [
+    {
+      "name": "generalbots-7.1.2-linux-x86_64.tar.gz",
+      "platform": "linux",
+      "architecture": "x86_64",
+      "produced": true,
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "checks": {
+        "checksum": {
+          "state": "verified",
+          "reason": "SHA-256 matches MANIFEST.json and SHA256SUMS.",
+          "reference": "SHA256SUMS"
+        },
+        "tested_build": {
+          "state": "verified",
+          "reason": "TESTED.json records this installer digest from first-run provisioning.",
+          "reference": "TESTED.json"
+        },
+        "artifact_signature": {
+          "state": "verified",
+          "reason": "cosign verify-blob passed for this digest in the release-provenance run.",
+          "reference": "generalbots-7.1.2-linux-x86_64.tar.gz.bundle"
+        },
+        "provenance": {
+          "state": "verified",
+          "reason": "Subject digest, source commit and build run match MANIFEST.json.",
+          "reference": "provenance.slsa.json"
+        },
+        "sbom": {
+          "state": "verified",
+          "reason": "Release SBOM checks passed and the packaged inventory lists this asset.",
+          "reference": "sbom-source.cdx.json"
+        },
+        "native_platform_signing": {
+          "state": "out_of_scope",
+          "reason": "The Linux tarball is not an OS-signed package; its cosign artifact signature is a separate claim.",
+          "reference": null
+        }
+      }
+    },
+    {
+      "name": "generalbots-linux-x86_64.tar.gz",
+      "platform": "linux",
+      "architecture": "x86_64",
+      "produced": true,
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "checks": {
+        "checksum": {
+          "state": "verified",
+          "reason": "Stable alias bytes match the versioned tarball and both manifest entries.",
+          "reference": "SHA256SUMS"
+        },
+        "tested_build": {
+          "state": "verified",
+          "reason": "TESTED.json aliases this stable name to the tested installer digest.",
+          "reference": "TESTED.json"
+        },
+        "artifact_signature": {
+          "state": "verified",
+          "reason": "cosign verify-blob passed for the alias bytes in the release-provenance run.",
+          "reference": "generalbots-linux-x86_64.tar.gz.bundle"
+        },
+        "provenance": {
+          "state": "verified",
+          "reason": "The alias is a manifest subject with the same digest, commit and build run.",
+          "reference": "provenance.slsa.json"
+        },
+        "sbom": {
+          "state": "verified",
+          "reason": "Release SBOM checks passed and the packaged inventory lists this asset.",
+          "reference": "sbom-source.cdx.json"
+        },
+        "native_platform_signing": {
+          "state": "out_of_scope",
+          "reason": "The Linux tarball is not an OS-signed package; its cosign artifact signature is a separate claim.",
+          "reference": null
+        }
+      }
+    },
+    {
+      "name": "generalbots-7.1.2-linux-x86_64.deb",
+      "platform": "linux",
+      "architecture": "x86_64",
+      "produced": true,
+      "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "checks": {
+        "checksum": {
+          "state": "verified",
+          "reason": "SHA-256 matches MANIFEST.json and SHA256SUMS.",
+          "reference": "SHA256SUMS"
+        },
+        "tested_build": {
+          "state": "out_of_scope",
+          "reason": "TESTED.json records only the first-run Linux installer and its alias; this package is not a tested-build subject.",
+          "reference": null
+        },
+        "artifact_signature": {
+          "state": "verified",
+          "reason": "cosign verify-blob passed for this package digest, separately from the native package signature claim.",
+          "reference": "generalbots-7.1.2-linux-x86_64.deb.bundle"
+        },
+        "provenance": {
+          "state": "verified",
+          "reason": "Subject digest, source commit and build run match MANIFEST.json.",
+          "reference": "provenance.slsa.json"
+        },
+        "sbom": {
+          "state": "verified",
+          "reason": "Release SBOM checks passed and the packaged inventory lists this asset.",
+          "reference": "sbom-source.cdx.json"
+        },
+        "native_platform_signing": {
+          "state": "unavailable",
+          "reason": "No Linux distribution package signature is applied or published for this package.",
+          "reference": null
+        }
+      }
+    },
+    {
+      "name": "generalbots-x64.msi",
+      "platform": "windows",
+      "architecture": "x86_64",
+      "produced": true,
+      "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "checks": {
+        "checksum": {
+          "state": "verified",
+          "reason": "SHA-256 matches MANIFEST.json and SHA256SUMS.",
+          "reference": "SHA256SUMS"
+        },
+        "tested_build": {
+          "state": "out_of_scope",
+          "reason": "TESTED.json records only the first-run Linux installer and its alias; this installer is not a tested-build subject.",
+          "reference": null
+        },
+        "artifact_signature": {
+          "state": "pending",
+          "reason": "Expected sibling asset; release-provenance verification has not completed for this digest.",
+          "reference": null
+        },
+        "provenance": {
+          "state": "pending",
+          "reason": "Provenance verification has not completed for this asset.",
+          "reference": null
+        },
+        "sbom": {
+          "state": "pending",
+          "reason": "Release SBOM verification has not completed for this run.",
+          "reference": null
+        },
+        "native_platform_signing": {
+          "state": "unavailable",
+          "reason": "No Windows Authenticode signature is applied or published for this installer.",
+          "reference": null
+        }
+      }
+    }
+  ]
+}

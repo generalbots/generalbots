@@ -223,6 +223,12 @@ pub struct UpdateCampaignRequest {
     pub budget: Option<f64>,
 }
 
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct CurrencyAmount {
+    pub currency: String,
+    pub amount: f64,
+}
+
 #[derive(Debug, Serialize)]
 pub struct XrmStats {
     pub total_contacts: i64,
@@ -230,16 +236,26 @@ pub struct XrmStats {
     pub total_leads: i64,
     pub total_opportunities: i64,
     pub total_campaigns: i64,
-    pub pipeline_value: f64,
+    /// #4405 — single-currency pipeline scalar; `null` when mixed or when a
+    /// qualifying open deal lacks a value/currency. `pipeline_value_groups`
+    /// carries the per-currency totals in the same response.
+    pub pipeline_value: Option<f64>,
+    pub pipeline_value_groups: Vec<CurrencyAmount>,
     pub won_this_month: i64,
-    /// #3081 — value of the same deals `won_this_month` counts, so the money
-    /// card and the aggregate can never disagree.
-    pub won_this_month_value: f64,
-    /// #3081 — pipeline value over open deals, the "Avg Deal Size" card.
-    pub avg_deal_value: f64,
+    /// #4405 — single-currency won-this-month scalar; see the groups field.
+    /// #4407 — the same deals `won_this_month` counts (current calendar month
+    /// in the reporting timezone).
+    pub won_this_month_value: Option<f64>,
+    pub won_this_month_value_groups: Vec<CurrencyAmount>,
+    /// #4405 — average open deal per currency (single scalar only when one
+    /// currency is open), the "Avg Deal Size" card.
+    pub avg_deal_value: Option<f64>,
+    pub avg_deal_value_groups: Vec<CurrencyAmount>,
     pub conversion_rate: f64,
-    /// #3081 — branch currency of the money fields above.
-    pub currency: String,
+    /// #4405 — the single currency shared by the available money metrics, or
+    /// `null` when they span currencies. Never used to relabel another
+    /// metric's amount.
+    pub currency: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]

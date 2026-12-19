@@ -10,7 +10,7 @@
      * so grouped objects snap as one block. Panned canvases use the visible
      * world rectangle, never the fixed 0..width area.
      */
-    var C = window._canvasApp;
+    var C = window.GBCanvasBoards ? window.GBCanvasBoards.current() : window._canvasApp;
     if (!C) return;
 
     var SNAP_PX = 6;

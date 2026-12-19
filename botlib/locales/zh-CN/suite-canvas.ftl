@@ -19,6 +19,7 @@ canvas-chat-group-q = 解释此组及其组合方式。
 canvas-drag-cancelled = 移动已取消
 canvas-selection-locked = 图层或元素已锁定。请解锁后再移动或删除。
 canvas-selection-hint = 方向键微移 · Shift 移动 10 px
+canvas-text-prompt = 文本内容：
 
 # Missing keys restored from the UI fallbacks (#i18n gate)
 outline-title = Outline

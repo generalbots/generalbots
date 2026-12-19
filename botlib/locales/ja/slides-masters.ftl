@@ -132,3 +132,11 @@ slides-masters-review-contrast = {layout}: {role} のコントラスト {ratio}:
 slides-masters-review-font = {theme}: {key} は「{font}」を使用していますが、承認されたブランドフォントに含まれていません
 slides-masters-review-media = スライド {n}: {role} のメディア「{src}」が見つかりません
 slides-masters-review-alignment = {layout}: {role} の開始位置は x={x} で、{margin} ではありません
+
+# Missing user-facing strings added for UI coverage
+slides-masters-theme-preview = テーマのライブプレビュー
+slides-masters-theme-sample-title = スライドのタイトル
+slides-masters-theme-sample-body = 本文テキストのサンプル
+slides-masters-theme-usage = 明示的なテーマ割り当てがある {n} 枚のスライドに継承されています。
+slides-masters-layout-gallery = レイアウト
+slides-masters-layout-usage = {n} 枚のスライド

@@ -73,14 +73,20 @@ async fn serve_ui_asset(path: &str) -> Option<Response> {
     ) {
         return None;
     }
-    if path
-        .split('/')
-        .any(|part| part.is_empty() || part == "." || part == "..")
+    if path.contains('\\')
+        || path
+            .split('/')
+            .any(|part| part.is_empty() || part == "." || part == ".." || part.contains('\0'))
     {
         return None;
     }
     let full = ui_root()?.join("slides").join(path);
-    let bytes = tokio::fs::read(&full).await.ok()?;
+    let canonical_root = tokio::fs::canonicalize(ui_root()?.join("slides")).await.ok()?;
+    let canonical_full = tokio::fs::canonicalize(&full).await.ok()?;
+    if !canonical_full.starts_with(&canonical_root) {
+        return None;
+    }
+    let bytes = tokio::fs::read(&canonical_full).await.ok()?;
     let mime = match ext.as_str() {
         "html" => "text/html; charset=utf-8",
         "css" => "text/css; charset=utf-8",
@@ -136,6 +142,7 @@ pub(crate) fn blank_presentation(owner_id: &str, id: &str) -> Presentation {
         updated_at: chrono::Utc::now(),
         source_bucket: None,
         source_path: None,
+        slide_size: None,
         classification: Some(serde_json::json!({
             "level": "internal",
             "label": "Internal",
@@ -219,19 +226,32 @@ fn thumbnail_html(pres: &Presentation, index: usize, total: usize) -> String {
     } else {
         slide.id.clone()
     };
+    // #4192 — the rail is a miniature of the authored page, scaled once as a
+    // scene instead of letting full-size nodes spill through the rail.
+    let page = crate::layouts::page_for_slide_in(pres, slide);
+    let page_w = page.width.max(1.0);
+    let page_h = page.height.max(1.0);
+    let thumb_w = 160.0_f64;
+    let scale = thumb_w / page_w;
+    let bg = super::sidebars::slide_background_css(slide, &pres.theme.colors.background);
+    let bg_css = html_escape(&bg);
     format!(
-        r#"<div class="sl-thumb" data-index="{index}" data-slide="{index}" data-thumb-key="{key}" data-thumb-total="{total}"{classification} style="position:relative;background:#0f172a;border:1px solid #334155;border-radius:6px;padding:6px;cursor:pointer;">
+        r#"<div class="sl-thumb" data-index="{index}" data-slide="{index}" data-thumb-key="{key}" data-thumb-total="{total}" data-page-width="{pw}" data-page-height="{ph}"{classification} style="position:relative;background:#0f172a;border:1px solid #334155;border-radius:6px;padding:6px;cursor:pointer;">
 <div style="position:absolute;top:4px;right:4px;display:flex;gap:2px;z-index:2;">
 <button type="button" title="Duplicate slide" onclick="event.stopPropagation()" hx-post="/api/slides/slide/duplicate" hx-vals='{{"presentation_id":"{id}","slide_index":{index}}}' hx-swap="none" hx-on::after-request="if(event.detail.successful) refreshSlideView()" style="background:#1e3a8a;color:#bfdbfe;border:1px solid #1d4ed8;border-radius:3px;cursor:pointer;font-size:11px;line-height:1;padding:2px 4px;">⧉</button>
 {delete}
 </div>
 <div style="font-size:10px;color:#94a3b8;margin-bottom:4px;">Slide {n}</div>
-<div style="background:#fff;border-radius:4px;overflow:hidden;aspect-ratio:16/9;">{preview}</div>
+<div class="sl-thumb-preview" style="position:relative;background:{bg_css};border-radius:4px;overflow:hidden;aspect-ratio:{pw}/{ph};width:100%;"><div class="sl-scene sl-preview-scene" aria-hidden="true" style="position:absolute;top:0;left:0;width:{pw}px;height:{ph}px;transform:scale({scale});transform-origin:top left;pointer-events:none;">{preview}</div></div>
 </div>"#,
         index = index,
         n = index + 1,
         total = total,
-        preview = super::sidebars::render_slide(slide),
+        pw = page_w,
+        ph = page_h,
+        scale = scale,
+        bg_css = bg_css,
+        preview = super::sidebars::render_slide_preview(slide),
         id = html_escape(&pres.id),
         key = html_escape(&key),
         classification = classification_attrs(pres),

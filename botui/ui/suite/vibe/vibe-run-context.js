@@ -3,25 +3,52 @@
    project switcher and an explicit inline Deploy confirmation. */
 (function () {
   function t(key, fallback, params) {
-    var value = window.gbT ? window.gbT(key, fallback) : fallback;
-    if (!params) return value;
-    Object.keys(params).forEach(function (name) {
-      value = value.split("{" + name + "}").join(String(params[name]));
-    });
-    return value;
+    var value = window.gbT ? window.gbT(key, fallback, params) : fallback;
+    if (value == null) value = fallback == null ? key : fallback;
+    if (!params) return String(value);
+    return Object.keys(params).reduce(function (out, name) {
+      var pattern = new RegExp("\\{\\s*\\$?\\s*" + name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*\\}", "g");
+      return out.replace(pattern, String(params[name] == null ? "" : params[name]));
+    }, String(value));
   }
 
   function projectName() {
-    return String(window.currentProject || "").trim();
+    var name = String(window.currentProject || "").trim();
+    if (name) return name;
+    if (window.VibeShell && typeof window.VibeShell.projectName === "function") {
+      var shellName = String(window.VibeShell.projectName() || "").trim();
+      if (shellName && shellName !== "vibe") return shellName;
+      if (window.VibeShell.toolbar) return "";
+    }
+    try {
+      return String(sessionStorage.getItem("gb-vibe-project-name") || "").trim();
+    } catch (e) {
+      return "";
+    }
   }
 
   function projectId() {
-    return window.currentProjectId || "";
+    if (window.currentProjectId) return String(window.currentProjectId);
+    if (window.VibeShell && typeof window.VibeShell.projectId === "function") {
+      var shellId = window.VibeShell.projectId();
+      if (shellId) return String(shellId);
+      if (window.VibeShell.toolbar) return "";
+    }
+    try {
+      return String(sessionStorage.getItem("gb-vibe-project-id") || "");
+    } catch (e) {
+      return "";
+    }
+  }
+
+  function selectionLoading() {
+    var tb = window.VibeShell && window.VibeShell.toolbar;
+    return !!(tb && typeof tb.selectionPending === "function" && tb.selectionPending());
   }
 
   function branchName() {
     var select = document.getElementById("vibeShellBranchSelect");
-    return select && select.value ? String(select.value) : "main";
+    return select && !select.disabled && select.value ? String(select.value) : "main";
   }
 
   function activeFile() {
@@ -80,18 +107,32 @@
     syncQuickProjects();
   }
 
+  function sameProjectOptions(quick, main) {
+    if (quick.options.length !== main.options.length) return false;
+    for (var i = 0; i < main.options.length; i++) {
+      var left = quick.options[i];
+      var right = main.options[i];
+      if (!left || !right) return false;
+      if (String(left.value) !== String(right.value)) return false;
+      if (String(left.textContent) !== String(right.textContent)) return false;
+    }
+    return true;
+  }
+
   function syncQuickProjects() {
     var quick = document.getElementById("vibeRunQuickProject");
     var main = document.getElementById("vibeShellProjectSelect");
     if (!quick || !main) return;
-    quick.textContent = "";
-    Array.prototype.forEach.call(main.options, function (option) {
-      var copy = document.createElement("option");
-      copy.value = option.value;
-      copy.textContent = option.textContent;
-      quick.appendChild(copy);
-    });
-    quick.disabled = main.disabled || !main.options.length;
+    if (!sameProjectOptions(quick, main)) {
+      quick.textContent = "";
+      Array.prototype.forEach.call(main.options, function (option) {
+        var copy = document.createElement("option");
+        copy.value = option.value;
+        copy.textContent = option.textContent;
+        quick.appendChild(copy);
+      });
+    }
+    quick.disabled = main.disabled || !main.options.length || !projectId() || selectionLoading();
     quick.value = main.value || "";
   }
 
@@ -112,10 +153,18 @@
     text.appendChild(branchSpan);
     text.appendChild(fileSpan);
     text.title = projectSpan.textContent + branchSpan.textContent + fileSpan.textContent;
-    if (quick) quick.disabled = !projectId();
+    if (quick) {
+      var main = document.getElementById("vibeShellProjectSelect");
+      quick.disabled = !projectId() || selectionLoading() ||
+        !!(main && (main.disabled || !main.options.length));
+    }
   }
 
   function deployConfirmation(button) {
+    var tb = window.VibeShell && window.VibeShell.toolbar;
+    if (button.disabled || (tb && typeof tb.selectionReady === "function" && !tb.selectionReady())) {
+      return false;
+    }
     if (button.dataset.vibeDeployConfirmed === "1") {
       delete button.dataset.vibeDeployConfirmed;
       return true;
@@ -142,7 +191,10 @@
     cancel.textContent = t("action-cancel", "Cancel");
     confirm.addEventListener("click", function () {
       row.remove();
-      if (!sameDeployTarget(snapshot, deployTarget())) {
+      var ready = !window.VibeShell || !window.VibeShell.toolbar ||
+        typeof window.VibeShell.toolbar.selectionReady !== "function" ||
+        window.VibeShell.toolbar.selectionReady();
+      if (!ready || !sameDeployTarget(snapshot, deployTarget())) {
         delete button.dataset.vibeDeployConfirmed;
         button.focus();
         return;
@@ -201,6 +253,7 @@
 
   function tick() {
     ensureContextBar();
+    syncQuickProjects();
     updateContext();
   }
 
@@ -232,6 +285,7 @@
     projectId: projectId,
     branchName: branchName,
     activeFile: activeFile,
+    syncProjects: syncQuickProjects,
     refresh: tick
   };
 })();

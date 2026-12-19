@@ -92,3 +92,6 @@ slides-export-animations-omitted = 动画计时和幻灯片切换效果保留在
 
 # Missing keys restored from the UI fallbacks (#i18n gate)
 slides-anim-save-failed = Could not save to the deck
+slides-export-images-warn = 部分图像无法加载以进行打印：{ $assets }。请选择“重试打印”再试一次。
+slides-export-asset-slide = 幻灯片 { $slide }，图像 { $index }
+slides-export-retry-print = 重试打印

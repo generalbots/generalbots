@@ -16,6 +16,23 @@
         window.__xrmNewMenuReturnFocus = null;
         if (returnFocus && returnFocus.isConnected) returnFocus.focus();
     };
+    // #4308 — record-form rejections stay inside the open form so the message
+    // is visible (and announced) while the entered values remain intact.
+    window.xrmFormError = function(form, text) {
+        if (!form) return;
+        var box = form.querySelector('[data-xrm-form-error]');
+        if (!box) {
+            if (!text) return;
+            box = document.createElement('p');
+            box.className = 'xrm-form-error';
+            box.setAttribute('data-xrm-form-error', '');
+            box.setAttribute('role', 'alert'); box.setAttribute('aria-live', 'assertive');
+            box.setAttribute('aria-atomic', 'true');
+            form.insertBefore(box, form.querySelector('.xrm-form-actions'));
+        }
+        box.textContent = text || '';
+        box.hidden = !text;
+    };
 
     function authHeaders(extra) {
         var headers = Object.assign({}, extra || {});

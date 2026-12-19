@@ -107,6 +107,19 @@ pub(crate) fn admin_routes() -> Vec<RoutePermission> {
             "SuperAdmin".into(),
             "Moderator".into(),
         ]),
+        // #4425 — the session/queue/agent write routes are PUT/DELETE. Without
+        // these rules default-deny returns 403 before the handlers run, so
+        // transfers, assignment, end/rate and queue cleanup were unreachable.
+        RoutePermission::new("/api/attendant/**", "PUT", "").with_roles(vec![
+            "Admin".into(),
+            "SuperAdmin".into(),
+            "Moderator".into(),
+        ]),
+        RoutePermission::new("/api/attendant/**", "DELETE", "").with_roles(vec![
+            "Admin".into(),
+            "SuperAdmin".into(),
+            "Moderator".into(),
+        ]),
         RoutePermission::new("/api/ui/attendant/**", "GET", "").with_roles(vec![
             "Admin".into(),
             "SuperAdmin".into(),
@@ -273,6 +286,10 @@ pub(crate) fn admin_routes() -> Vec<RoutePermission> {
         RoutePermission::new("/api/hr/candidates", "GET", "")
             .with_roles(vec!["Admin".into(), "SuperAdmin".into()]),
         RoutePermission::new("/api/hr/candidates/**", "GET", "")
+            .with_roles(vec!["Admin".into(), "SuperAdmin".into()]),
+        // #4442 — public applications contain candidate contact details, so
+        // this read stays HR-administrator-only ahead of the broad GET rule.
+        RoutePermission::new("/api/hr/recruitment/{id}/applications", "GET", "")
             .with_roles(vec!["Admin".into(), "SuperAdmin".into()]),
         RoutePermission::new("/api/hr/**", "GET", ""),
         RoutePermission::new("/api/hr/**", "POST", "")

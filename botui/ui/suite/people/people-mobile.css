@@ -1,0 +1,39 @@
+/* #4450 — the same phone contract for a narrow People pane inside a wide desktop. */
+@container people-content (max-width: 480px) {
+    .people-header { padding: 12px 14px; }
+    .people-header h1 { font-size: 1.25rem; }
+    .header-actions { flex-direction: row; flex-wrap: wrap; gap: 8px; }
+    .header-actions .btn { flex: 1 1 auto; justify-content: center; }
+    .search-box { flex: 1 1 100%; }
+    .search-box input { width: 100%; min-height: 44px; }
+    .tab-nav {
+        padding: 8px 12px;
+        overflow-x: auto;
+        flex-wrap: nowrap;
+        -webkit-overflow-scrolling: touch;
+    }
+    .tab-btn {
+        flex: 0 0 auto;
+        min-height: 44px;
+        white-space: nowrap;
+    }
+    .alphabet-filter { padding: 8px 12px; gap: 2px; }
+    .contacts-list { padding: 12px 14px; }
+    .contact-actions { opacity: 1; }
+    .btn,
+    .tab-btn,
+    .icon-btn,
+    .close-btn,
+    .alpha-btn { min-height: 44px; min-width: 44px; }
+    .contact-panel {
+        width: 100%;
+        max-width: 100%;
+        border-left: 0;
+        box-shadow: none;
+    }
+    .panel-header, .panel-content { padding: 12px 14px; }
+    .contact-avatar.large { width: 64px; height: 64px; font-size: 1.4rem; }
+    .back-btn { display: inline-flex; }
+    .people-status { padding: 8px 14px 0; }
+    .contact-quick-actions .action-btn { min-height: 44px; }
+}

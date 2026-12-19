@@ -42,13 +42,13 @@
     }
   };
 
-  var BOOT_READY_MARKER = "\u200bgb-boot-ready";
+  var BOOT_READY_MARKER = "\u200b\u200c\u200b";
   var bootRestoreTimer = 0;
 
   /* #4178 — signal boot completion without writing a fragment into the URL
    * (which leaked into the address bar, copied links and history). The splash
-   * watcher reads the window title marker and JS restores the title shortly
-   * after the splash closes. */
+   * watcher reads this invisible zero-width-only title marker and JS restores
+   * the title shortly after the splash closes. */
   function signalBootReady() {
     if (!(window.__TAURI_INTERNALS__ || (window.GBTAURI && window.GBTAURI.available))) {
       return false;

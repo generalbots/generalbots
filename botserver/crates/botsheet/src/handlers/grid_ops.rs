@@ -290,6 +290,7 @@ pub async fn handle_table_create(
         end_row: req.end_row,
         end_col: req.end_col,
         has_header_row: true,
+        columns: None,
     });
 
     sheet.updated_at = Utc::now();

@@ -98,6 +98,7 @@ xrm-cp-failed = Fehlgeschlagen
 xrm-cp-copy = Kopie
 xrm-cp-error = Kampagnenaktion fehlgeschlagen. Aktualisieren Sie die Ansicht und versuchen Sie es erneut.
 xrm-cp-conflict = Kampagne oder Zielgruppe geändert. Aktualisieren Sie die Ansicht und prüfen Sie die Kampagne erneut.
+xrm-cp-transport-unavailable = Der Zustelltransport ist nicht konfiguriert. Entwurf und Zielgruppe wurden beibehalten; konfigurieren Sie den Kanal und versuchen Sie es erneut.
 xrm-cp-empty = Noch keine Kampagnen. Erstellen Sie zunächst einen Entwurf.
 xrm-cp-none = Keine Kampagnen entsprechen diesen Filtern.
 xrm-cp-legacy = Verwenden Sie Campaign Studio für Kampagnen ohne XRM-E-Mail-Zielgruppe.
@@ -178,3 +179,18 @@ xrm-record-created = { $entity } erstellt
 xrm-stage-move-failed = Die Phasenänderung wurde nicht gespeichert. Prüfen Sie Ihren Zugriff und versuchen Sie es erneut.
 xrm-stage-request-failed = Die Anfrage hat den Server nicht erreicht. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.
 xrm-delete-confirm = Diesen { $entity } löschen? Die Aktion wird im Prüfprotokoll festgehalten.
+
+# #4448 — compact record details and activity form
+xrm-record-details = Datensatzdetails
+xrm-activity-type = Aktivitätstyp
+xrm-activity-timeline = Aktivitätsverlauf
+xrm-activity-empty = Noch keine Aktivitäten erfasst
+xrm-activity-placeholder = Was ist passiert?
+xrm-activity-log = Erfassen
+xrm-activity-failed = Aktivität fehlgeschlagen ({ $status })
+xrm-deals-and-contacts = Deals und Kontakte
+xrm-no-deals-linked = Noch keine Deals verknüpft
+xrm-nothing-linked-account = Noch nichts mit diesem Konto verknüpft
+xrm-field-revenue = Umsatz
+xrm-lost-reason-placeholder = Verlustgrund (wird verwendet, wenn die Phase verloren ist)
+xrm-save-reason = Grund speichern

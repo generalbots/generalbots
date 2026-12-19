@@ -13,6 +13,9 @@
 
 pub mod api;
 pub mod antigravity;
+mod bridge_tools;
+#[cfg(test)]
+mod test_peer;
 pub mod claude;
 pub mod cli_models;
 mod cli_turn;

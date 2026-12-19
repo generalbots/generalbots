@@ -1,7 +1,7 @@
 use axum::extract::{Json, Path};
 use axum::http::{HeaderMap, StatusCode};
 use chrono::Utc;
-use diesel::RunQueryDsl;
+use diesel::{OptionalExtension, RunQueryDsl};
 use rust_decimal::Decimal;
 use uuid::Uuid;
 
@@ -95,23 +95,65 @@ pub async fn authorize_nfe(headers: HeaderMap, Path(id): Path<String>) -> Result
     let branch = resolve_branch(&headers)?;
     let pool = db::pool()?;
     let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
-    let now = Utc::now();
-    let n = diesel::sql_query(
-        "UPDATE brazil_nfe SET status = 'authorized', authorized_at = $1 WHERE id = $2 AND branch_id = $3",
+    #[derive(diesel::QueryableByName)]
+    struct Row {
+        #[diesel(sql_type = diesel::sql_types::Uuid)] id: Uuid,
+        #[diesel(sql_type = diesel::sql_types::Text)] number: String,
+        #[diesel(sql_type = diesel::sql_types::Text)] series: String,
+        #[diesel(sql_type = diesel::sql_types::Text)] emitter_cnpj: String,
+        #[diesel(sql_type = diesel::sql_types::Text)] recipient_cnpj: String,
+        #[diesel(sql_type = diesel::sql_types::Numeric)] total: Decimal,
+        #[diesel(sql_type = diesel::sql_types::Text)] status: String,
+        #[diesel(sql_type = diesel::sql_types::Timestamptz)] created_at: chrono::DateTime<Utc>,
+        #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>)] authorized_at: Option<chrono::DateTime<Utc>>,
+    }
+    let row: Option<Row> = diesel::sql_query(
+        "SELECT id, number, series, emitter_cnpj, recipient_cnpj, total, status, created_at, authorized_at
+         FROM brazil_nfe WHERE id = $1 AND branch_id = $2 LIMIT 1",
     )
-    .bind::<diesel::sql_types::Timestamptz, _>(now)
     .bind::<diesel::sql_types::Uuid, _>(parsed)
     .bind::<diesel::sql_types::Uuid, _>(branch)
-    .execute(&mut conn)
+    .get_result(&mut conn)
+    .optional()
     .map_err(db::map_diesel_err)?;
-    if n == 0 {
-        return Err((StatusCode::NOT_FOUND, format!("NFe {id} not found")));
+    let row = row.ok_or_else(|| (StatusCode::NOT_FOUND, format!("NFe {id} not found")))?;
+    let document = NFe {
+        id: row.id,
+        number: row.number,
+        series: row.series,
+        emitter_cnpj: row.emitter_cnpj,
+        recipient_cnpj: row.recipient_cnpj,
+        total: row.total.to_string(),
+        status: row.status.clone(),
+        created_at: row.created_at,
+        authorized_at: row.authorized_at,
+    };
+    let status = row.status.trim().to_ascii_lowercase();
+    if matches!(status.as_str(), "authorized" | "autorizada" | "autorizado") {
+        return Ok(Json(document));
     }
-    Ok(Json(NFe {
-        id: parsed, number: String::new(), series: String::new(), emitter_cnpj: String::new(),
-        recipient_cnpj: String::new(), total: "0".to_string(),
-        status: "authorized".to_string(), created_at: now, authorized_at: Some(now),
-    }))
+    if matches!(
+        status.as_str(),
+        "rejected" | "rejeitada" | "refused" | "denied" | "cancelled" | "canceled"
+    ) {
+        return Err((
+            StatusCode::CONFLICT,
+            format!(
+                "NF-e authorization was refused or cancelled (status '{}'); the document was not reissued",
+                row.status
+            ),
+        ));
+    }
+    // No fiscal authority/transport is configured in this build. An
+    // authorization command must not fabricate an authorized state or receipt,
+    // so the document is returned to the caller unchanged.
+    Err((
+        StatusCode::SERVICE_UNAVAILABLE,
+        format!(
+            "NF-e authorization is unavailable: no fiscal authority is configured; the document remains '{}'",
+            row.status
+        ),
+    ))
 }
 
 pub async fn list_nfse(headers: HeaderMap) -> Result<Json<Vec<NFSe>>, (StatusCode, String)> {

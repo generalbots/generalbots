@@ -91,10 +91,10 @@ impl ProjectKind {
             "bot" => Ok(Self::Bot),
             // Static-site aliases: HTMX/HTML pages, no VM.
             "website" | "web" | "site" | "static" | "html" | "htmx" => Ok(Self::Website),
-            // VM-backed custom-app aliases: node (and python) run in a VM.
-            "apps" | "app" | "custom" | "node" | "nodejs" => Ok(Self::Apps),
+            // VM-backed custom-app aliases: node (and python/rust) run in a VM.
+            "apps" | "app" | "custom" | "node" | "nodejs" | "rust" | "cargo" => Ok(Self::Apps),
             _ => Err(format!(
-                "unknown project_type '{s}': valid values are bot, website (aliases: web, site, static, html, htmx) and apps (aliases: app, custom, node, nodejs)"
+                "unknown project_type '{s}': valid values are bot, website (aliases: web, site, static, html, htmx) and apps (aliases: app, custom, node, nodejs, rust, cargo)"
             )),
         }
     }
@@ -144,11 +144,32 @@ pub struct CreateProjectRequest {
     /// External repository URL for `source_control = "github"` (the
     /// repository is cloned into the workspace at creation).
     pub clone_url: Option<String>,
+    /// Optional shallow-clone depth for external checkouts (`github`/`import`).
+    /// Absent means a full clone; `1` keeps only the default branch tip.
+    pub clone_depth: Option<u32>,
+    /// Shortcut for `clone_depth = 1` when creating a large-repository import.
+    pub shallow_clone: Option<bool>,
+    /// Per-project external clone timeout override (60..=86400 seconds).
+    pub clone_timeout_secs: Option<u64>,
+    /// Per-project import push timeout override (60..=86400 seconds).
+    pub import_push_timeout_secs: Option<u64>,
     /// Free-form "what do you want to build?" prompt from the New Project
     /// dialog. When present, the LLM scaffolds the starter files from it
     /// instead of a hardcoded template; the built-in template remains the
     /// offline fallback (#1312).
     pub description: Option<String>,
+    /// Optional project payload supplied at creation (`env_tier`, `creator`,
+    /// `publish_root`, ...).
+    #[serde(default)]
+    pub payload: Option<serde_json::Value>,
+    /// Optional directory inside the checkout to publish from (stored as
+    /// `payload.publish_root`, #4518).
+    #[serde(default)]
+    pub publish_root: Option<String>,
+    /// Structured, allowlisted Caddy directives for a website project
+    /// (stored as `payload.site_config`, #4519).
+    #[serde(default, alias = "siteConfig")]
+    pub site_config: Option<serde_json::Value>,
     pub org_id: Option<Uuid>,
     pub branch_id: Option<Uuid>,
 }
@@ -164,6 +185,14 @@ pub struct UpdateProjectRequest {
     pub source_control: Option<String>,
     pub status: Option<String>,
     pub payload: Option<serde_json::Value>,
+    /// Optional directory inside the checkout to publish from; merged into
+    /// `payload.publish_root` without replacing the rest of the payload (#4518).
+    #[serde(default)]
+    pub publish_root: Option<String>,
+    /// Structured, allowlisted Caddy directives merged into
+    /// `payload.site_config` without clobbering the rest of the payload (#4519).
+    #[serde(default, alias = "siteConfig")]
+    pub site_config: Option<serde_json::Value>,
     pub limits: Option<serde_json::Value>,
 }
 

@@ -261,12 +261,7 @@ async fn handle_models(
         .map_err(|_| api_error(StatusCode::BAD_REQUEST, "invalid_endpoint_url"))?;
     let mut key = req.api_key.unwrap_or_else(String::new).trim().to_string();
     if key.is_empty() {
-        key = load()
-            .await
-            .into_iter()
-            .find(|a| a.id == req.id && a.url == req.url)
-            .map(|a| a.key)
-            .unwrap_or_else(String::new);
+        key = select_key(&load().await, &req.url, Some(&req.id)).unwrap_or_default();
     }
     if key.is_empty() {
         key = configured_key(&state, &req.url);

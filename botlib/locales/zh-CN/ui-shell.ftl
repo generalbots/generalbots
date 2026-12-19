@@ -430,3 +430,6 @@ palette-draft-keep = 继续写作
 palette-draft-insert = 在光标处插入
 palette-draft-replace = 替换草稿
 palette-draft-stale = 聊天草稿已更改，因此未插入提示。
+
+window-menu = 窗口菜单
+window-restore = 还原

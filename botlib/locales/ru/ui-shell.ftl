@@ -431,3 +431,6 @@ palette-draft-keep = Продолжить писать
 palette-draft-insert = Вставить в позицию курсора
 palette-draft-replace = Заменить черновик
 palette-draft-stale = Черновик чата изменился, поэтому запрос не был вставлен.
+
+window-menu = Меню окна
+window-restore = Восстановить

@@ -7,9 +7,10 @@
 
 use crate::core::bot::api_catalog::ApiEndpoint;
 
-mod access_and_reporting;
 mod meetings_and_channels;
 mod people_and_products;
+mod project_planning_routes;
+mod access_and_reporting;
 mod security_and_settings;
 mod sheets;
 mod slides_and_office;
@@ -22,6 +23,7 @@ pub(crate) fn all_routes() -> impl Iterator<Item = &'static ApiEndpoint> {
         .iter()
         .chain(people_and_products::ROUTES)
         .chain(access_and_reporting::ROUTES)
+        .chain(project_planning_routes::ROUTES)
         .chain(security_and_settings::ROUTES)
         .chain(sheets::ROUTES)
         .chain(slides_and_office::ROUTES)

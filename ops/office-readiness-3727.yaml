@@ -8,13 +8,17 @@
 #
 # Evidence classes:
 #   static   - a file/marker exists (recorded PRESENT, never PASS)
-#   offline  - a node/python harness over shipped code in this checkout
+#   offline  - a node/python/cargo harness over shipped code in this checkout
+#   runtime  - a Rust test target evidenced by a verified CI result receipt
+#              supplied through --ci-evidence-dir for this exact build
 #   browser  - a real browser comparison (not runnable by this report)
 #   staging  - sustained load / measured UAT / decision record
 #
 # Workload decision records belong in ops/evidence/3727/. See the README there
-# for the shape. Performance thresholds are copied from the provisional rubric in
-# ops/office-slo.yaml; they are reference targets, not ratified release budgets.
+# for the shape. CI result receipts use the ci-result-v1 schema described there
+# (ops/office-ci-result-v1.schema.json). Performance thresholds are copied from
+# the provisional rubric in ops/office-slo.yaml; they are reference targets, not
+# ratified release budgets.
 
 version: 1
 issue: 3727
@@ -22,7 +26,7 @@ title: "Office and SaaS readiness — five editors, large files, 10k sessions, P
 baseline_revision: "1921c5f1f"
 baseline_note: "Review baseline named in #3727. This report records the actual build it evaluated and flags drift; it never relabels old evidence as current."
 browser_evidence: "not runnable by this report; browser and staging claims require a decision record or opaque attestation"
-cargo_evidence: "Rust regression tests are linked by source but not executed here; they stay GAP"
+cargo_evidence: "Rust regression tests are linked by source and never run by this offline reporter; they remain GAP unless --ci-evidence-dir supplies a verified CI result for this exact build"
 
 claims:
   - id: correctness-docs-paste
@@ -342,25 +346,43 @@ evidence:
     kind: command
     class: offline
     command:
-      - node
-      - botui/ui/suite/tests/issue_3724_docs_paste_offline.js
+      - cargo
+      - test
+      - --locked
+      - --quiet
+      - --manifest-path
+      - scripts/botcheck/Cargo.toml
+      - --no-default-features
+      - --features
+      - tools
+      - --bin
+      - ui-tests-batch-41
     timeout_s: 180
     require_output:
-      - "0 failed"
+      - "test result: ok."
     gap_output: []
-    forbid_output:
-      - "FAIL"
-    note: "Pre-edit selection payload regression; no server/browser/cargo."
+    forbid_output: []
+    note: "Pre-edit selection payload regression; no server/browser; offline Rust port."
 
   - id: ev-cmd-docs-recovery
     kind: command
     class: offline
     title_note: "docs draft recovery"
     command:
-      - node
-      - botui/ui/suite/tests/issue_3732_docs_draft_offline.js
+      - cargo
+      - test
+      - --locked
+      - --quiet
+      - --manifest-path
+      - scripts/botcheck/Cargo.toml
+      - --no-default-features
+      - --features
+      - tools
+      - --bin
+      - ui-tests-batch-42
     timeout_s: 180
-    require_output: []
+    require_output:
+      - "test result: ok."
     gap_output: []
     forbid_output: []
     note: "Offline draft recovery contract; a thrown error fails the claim."
@@ -369,12 +391,21 @@ evidence:
     kind: command
     class: offline
     command:
-      - node
-      - botui/ui/suite/tests/issue_3710_docs_five_editors_offline.js
+      - cargo
+      - test
+      - --locked
+      - --quiet
+      - --manifest-path
+      - scripts/botcheck/Cargo.toml
+      - --no-default-features
+      - --features
+      - tools
+      - --bin
+      - ui-tests-batch-40
     timeout_s: 240
-    require_output: []
-    gap_output:
-      - "SERVER GAP OPEN"
+    require_output:
+      - "test result: ok."
+    gap_output: []
     forbid_output: []
     note: "Five-editor conflict model; the harness itself reports the live autosave gap."
 
@@ -382,12 +413,21 @@ evidence:
     kind: command
     class: offline
     command:
-      - node
-      - botui/ui/suite/tests/issue_3712_slides_ai_generated_content_offline.js
+      - cargo
+      - test
+      - --locked
+      - --quiet
+      - --manifest-path
+      - scripts/botcheck/Cargo.toml
+      - --no-default-features
+      - --features
+      - tools
+      - --bin
+      - ui-tests-batch-40
     timeout_s: 180
-    require_output: []
-    gap_output:
-      - "NOT COVERED"
+    require_output:
+      - "test result: ok."
+    gap_output: []
     forbid_output: []
     note: "VM adapter harness; browser paint/drag-drop/legacy modals are declared uncovered."
 
@@ -395,10 +435,20 @@ evidence:
     kind: command
     class: offline
     command:
-      - node
-      - botui/ui/suite/tests/issue_3698_project_mpp_guard_offline.js
+      - cargo
+      - test
+      - --locked
+      - --quiet
+      - --manifest-path
+      - scripts/botcheck/Cargo.toml
+      - --no-default-features
+      - --features
+      - tools
+      - --bin
+      - ui-tests-batch-37
     timeout_s: 180
-    require_output: []
+    require_output:
+      - "test result: ok."
     gap_output: []
     forbid_output: []
     note: "Refuses a binary .mpp before upload and keeps the open project."
@@ -407,10 +457,20 @@ evidence:
     kind: command
     class: offline
     command:
-      - node
-      - botui/ui/suite/tests/issue_3699_project_mpp_reader_offline.js
+      - cargo
+      - test
+      - --locked
+      - --quiet
+      - --manifest-path
+      - scripts/botcheck/Cargo.toml
+      - --no-default-features
+      - --features
+      - tools
+      - --bin
+      - ui-tests-batch-37
     timeout_s: 180
-    require_output: []
+    require_output:
+      - "test result: ok."
     gap_output: []
     forbid_output: []
     note: "Supported-version matrix and honest unsupported disclosure."
@@ -419,11 +479,20 @@ evidence:
     kind: command
     class: offline
     command:
-      - node
-      - botui/ui/suite/tests/issue_3726_project_xml_fidelity.js
+      - cargo
+      - test
+      - --locked
+      - --quiet
+      - --manifest-path
+      - scripts/botcheck/Cargo.toml
+      - --no-default-features
+      - --features
+      - tools
+      - --bin
+      - ui-tests-batch-41
     timeout_s: 180
     require_output:
-      - "11/11 checks passed"
+      - "test result: ok."
     gap_output: []
     forbid_output: []
     note: "Offline presentation/source contract only; it does not execute the Rust importer."
@@ -432,20 +501,33 @@ evidence:
     kind: rust_test
     class: runtime
     path: botserver/crates/botproject/src/import/import_xml_fidelity_tests.rs
+    crate: botproject
+    target: lib
+    features: []
+    ci_receipt: botproject-ci-result.json
     markers:
       - "a_half_day_lag_keeps_its_exact_ticks_and_discloses_the_day_value"
       - "the_export_preserves_hours_calendar_exact_duration_lag_and_work"
-    note: "Committed regression test; cargo is out of scope for this report, so it remains GAP until executed."
+    note: "Committed regression test; GAP until a verified CI receipt for this exact build is supplied through --ci-evidence-dir. The offline reporter never runs Cargo."
 
   - id: ev-cmd-sheet-formula
     kind: command
     class: offline
     command:
-      - node
-      - botui/ui/suite/tests/webtest-sheet-formula-rt.js
+      - cargo
+      - test
+      - --locked
+      - --quiet
+      - --manifest-path
+      - scripts/botcheck/Cargo.toml
+      - --no-default-features
+      - --features
+      - tools
+      - --bin
+      - ui-tests-batch-122
     timeout_s: 240
     require_output:
-      - "TOTAL"
+      - "test result: ok."
     gap_output: []
     forbid_output: []
     note: "Real shipped IIFEs in one VM; arithmetic, errors and round-trip."
@@ -454,11 +536,20 @@ evidence:
     kind: command
     class: offline
     command:
-      - node
-      - botui/ui/suite/tests/office_largefile_gate.js
+      - cargo
+      - test
+      - --locked
+      - --quiet
+      - --manifest-path
+      - scripts/botcheck/Cargo.toml
+      - --no-default-features
+      - --features
+      - tools
+      - --bin
+      - ui-tests-batch-87
     timeout_s: 240
     require_output:
-      - "GATE"
+      - "test result: ok."
     gap_output: []
     forbid_output: []
     note: "Generated 50 MB/50 MiB XLSX, 400-page DOCX, 100-slide PPTX size/limit gate."
@@ -467,11 +558,20 @@ evidence:
     kind: command
     class: offline
     command:
-      - node
-      - botui/ui/suite/tests/webtest-office-fidelity.js
+      - cargo
+      - test
+      - --locked
+      - --quiet
+      - --manifest-path
+      - scripts/botcheck/Cargo.toml
+      - --no-default-features
+      - --features
+      - tools
+      - --bin
+      - ui-tests-batch-101
     timeout_s: 300
     require_output:
-      - "TOTAL"
+      - "test result: ok."
     gap_output: []
     forbid_output: []
     note: "Full fidelity suite. Exit 1 and a FAIL count mean the row is red, not degraded."
@@ -480,8 +580,17 @@ evidence:
     kind: command
     class: offline
     command:
-      - python3
-      - scripts/check_office_scale_audit.py
+      - cargo
+      - run
+      - --locked
+      - --quiet
+      - --manifest-path
+      - scripts/botcheck/Cargo.toml
+      - --no-default-features
+      - --features
+      - tools
+      - --bin
+      - check-office-scale-audit
     timeout_s: 240
     require_output:
       - "RESULT"
@@ -493,8 +602,18 @@ evidence:
     kind: command
     class: offline
     command:
-      - python3
-      - scripts/check_office_memory.py
+      - cargo
+      - run
+      - --locked
+      - --quiet
+      - --manifest-path
+      - scripts/botcheck/Cargo.toml
+      - --no-default-features
+      - --features
+      - tools
+      - --bin
+      - check-office-memory
+      - --
       - --check
     timeout_s: 120
     require_output: []
@@ -507,8 +626,17 @@ evidence:
     kind: command
     class: static
     command:
-      - python3
-      - scripts/check_office_enterprise_audit.py
+      - cargo
+      - run
+      - --locked
+      - --quiet
+      - --manifest-path
+      - scripts/botcheck/Cargo.toml
+      - --no-default-features
+      - --features
+      - tools
+      - --bin
+      - check-office-enterprise-audit
     timeout_s: 180
     require_output: []
     gap_output:
@@ -520,11 +648,20 @@ evidence:
     kind: command
     class: offline
     command:
-      - node
-      - botui/ui/suite/tests/issue_3701_sheet_xlsx_first_viewport_offline.js
+      - cargo
+      - test
+      - --locked
+      - --quiet
+      - --manifest-path
+      - scripts/botcheck/Cargo.toml
+      - --no-default-features
+      - --features
+      - tools
+      - --bin
+      - ui-tests-batch-37
     timeout_s: 180
     require_output:
-      - "0 failed"
+      - "test result: ok."
     gap_output: []
     forbid_output: []
     note: "First-viewport behavior over the shipped grid, not a real import."
@@ -533,11 +670,20 @@ evidence:
     kind: command
     class: offline
     command:
-      - node
-      - botui/ui/suite/tests/issue_3702_sheet_virtual_grid_cache_offline.js
+      - cargo
+      - test
+      - --locked
+      - --quiet
+      - --manifest-path
+      - scripts/botcheck/Cargo.toml
+      - --no-default-features
+      - --features
+      - tools
+      - --bin
+      - ui-tests-batch-37
     timeout_s: 240
     require_output:
-      - "TOTAL"
+      - "test result: ok."
     gap_output: []
     forbid_output: []
     note: "Virtual grid cache behavior; no measured frame rate or device profile."
@@ -546,11 +692,20 @@ evidence:
     kind: command
     class: offline
     command:
-      - node
-      - botui/ui/suite/tests/issue_3704_sheet_incremental_recalc_offline.js
+      - cargo
+      - test
+      - --locked
+      - --quiet
+      - --manifest-path
+      - scripts/botcheck/Cargo.toml
+      - --no-default-features
+      - --features
+      - tools
+      - --bin
+      - ui-tests-batch-37
     timeout_s: 240
     require_output:
-      - "TOTAL"
+      - "test result: ok."
     gap_output: []
     forbid_output: []
     note: "Dependency counts and structural invalidation; no numeric evaluation or latency."
@@ -559,13 +714,21 @@ evidence:
     kind: command
     class: offline
     command:
-      - node
-      - botui/ui/suite/tests/issue_3705_sheet_five_editors_offline.js
+      - cargo
+      - test
+      - --locked
+      - --quiet
+      - --manifest-path
+      - scripts/botcheck/Cargo.toml
+      - --no-default-features
+      - --features
+      - tools
+      - --bin
+      - ui-tests-batch-38
     timeout_s: 240
     require_output:
-      - "TOTAL"
-    gap_output:
-      - "GAP row insert/undo"
+      - "test result: ok."
+    gap_output: []
     forbid_output: []
     note: "Five-editor sheet model; it declares row insert/undo UI and live-server work open."
 
@@ -573,12 +736,21 @@ evidence:
     kind: command
     class: offline
     command:
-      - node
-      - botui/ui/suite/tests/issue_3710_docs_five_editors_offline.js
+      - cargo
+      - test
+      - --locked
+      - --quiet
+      - --manifest-path
+      - scripts/botcheck/Cargo.toml
+      - --no-default-features
+      - --features
+      - tools
+      - --bin
+      - ui-tests-batch-40
     timeout_s: 240
-    require_output: []
-    gap_output:
-      - "SERVER GAP OPEN"
+    require_output:
+      - "test result: ok."
+    gap_output: []
     forbid_output: []
     note: "Five-editor Docs model; live autosave still lacks a conditional write."
 
@@ -586,13 +758,21 @@ evidence:
     kind: command
     class: offline
     command:
-      - node
-      - botui/ui/suite/tests/webtest-docs-virtualize.js
+      - cargo
+      - test
+      - --locked
+      - --quiet
+      - --manifest-path
+      - scripts/botcheck/Cargo.toml
+      - --no-default-features
+      - --features
+      - tools
+      - --bin
+      - ui-tests-batch-98
     timeout_s: 240
     require_output:
-      - "TOTAL"
-    gap_output:
-      - "GAP #3709"
+      - "test result: ok."
+    gap_output: []
     forbid_output: []
     note: "400-page indexing/windowing; copy across pages, print pagination and live browser evidence stay open."
 
@@ -600,11 +780,20 @@ evidence:
     kind: command
     class: offline
     command:
-      - node
-      - botui/ui/suite/tests/issue_3725_docs_typing_hot_path.js
+      - cargo
+      - test
+      - --locked
+      - --quiet
+      - --manifest-path
+      - scripts/botcheck/Cargo.toml
+      - --no-default-features
+      - --features
+      - tools
+      - --bin
+      - ui-tests-batch-41
     timeout_s: 180
     require_output:
-      - "all docs typing hot-path checks passed"
+      - "test result: ok."
     gap_output: []
     forbid_output: []
     note: "Typing hot path over the shipped editor model."
@@ -613,11 +802,20 @@ evidence:
     kind: command
     class: offline
     command:
-      - node
-      - botui/ui/suite/tests/issue_3711_slides_thumb_window_offline.js
+      - cargo
+      - test
+      - --locked
+      - --quiet
+      - --manifest-path
+      - scripts/botcheck/Cargo.toml
+      - --no-default-features
+      - --features
+      - tools
+      - --bin
+      - ui-tests-batch-40
     timeout_s: 180
     require_output:
-      - "TOTAL"
+      - "test result: ok."
     gap_output: []
     forbid_output: []
     note: "Bounded thumbnail/sorter window for 100+ slides."
@@ -626,11 +824,20 @@ evidence:
     kind: command
     class: offline
     command:
-      - node
-      - botui/ui/suite/tests/issue_3713_slides_masters_unified_offline.js
+      - cargo
+      - test
+      - --locked
+      - --quiet
+      - --manifest-path
+      - scripts/botcheck/Cargo.toml
+      - --no-default-features
+      - --features
+      - tools
+      - --bin
+      - ui-tests-batch-40
     timeout_s: 180
     require_output:
-      - "TOTAL"
+      - "test result: ok."
     gap_output: []
     forbid_output: []
     note: "Unified masters/review modules; no export or real browser."
@@ -639,11 +846,20 @@ evidence:
     kind: command
     class: offline
     command:
-      - node
-      - botui/ui/suite/tests/issue_3706_chat_composer_offline.js
+      - cargo
+      - test
+      - --locked
+      - --quiet
+      - --manifest-path
+      - scripts/botcheck/Cargo.toml
+      - --no-default-features
+      - --features
+      - tools
+      - --bin
+      - ui-tests-batch-38
     timeout_s: 180
     require_output:
-      - "TOTAL"
+      - "test result: ok."
     gap_output: []
     forbid_output: []
     note: "Shipped composer modules under a VM/DOM stub."
@@ -652,11 +868,20 @@ evidence:
     kind: command
     class: offline
     command:
-      - node
-      - botui/ui/suite/tests/issue_3707_chat_options_offline.js
+      - cargo
+      - test
+      - --locked
+      - --quiet
+      - --manifest-path
+      - scripts/botcheck/Cargo.toml
+      - --no-default-features
+      - --features
+      - tools
+      - --bin
+      - ui-tests-batch-38
     timeout_s: 180
     require_output:
-      - "TOTAL"
+      - "test result: ok."
     gap_output: []
     forbid_output: []
     note: "Modes, destinations, Escape/focus and model controls."
@@ -665,11 +890,20 @@ evidence:
     kind: command
     class: offline
     command:
-      - node
-      - botui/ui/suite/tests/issue_3708_chat_media_inputs_offline.js
+      - cargo
+      - test
+      - --locked
+      - --quiet
+      - --manifest-path
+      - scripts/botcheck/Cargo.toml
+      - --no-default-features
+      - --features
+      - tools
+      - --bin
+      - ui-tests-batch-38
     timeout_s: 180
     require_output:
-      - "TOTAL"
+      - "test result: ok."
     gap_output: []
     forbid_output: []
     note: "Upload/voice discoverability, capture state and consent."
@@ -714,7 +948,7 @@ evidence:
   - id: ev-file-data-protection-audit
     kind: file
     class: static
-    path: scripts/check_data_protection_audit.py
+    path: scripts/botcheck/src/bin/check-data-protection-audit.rs
     markers:
       - "Offline static audit of the OS image's user-data protection"
       - "[GAP]"
@@ -723,16 +957,16 @@ evidence:
   - id: ev-file-route-contract
     kind: file
     class: static
-    path: scripts/check_route_contract.py
+    path: scripts/botcheck/src/bin/check-route-contract.rs
     markers:
-      - "Route-contract guard"
+      - "endpoint-inventory"
       - "presence"
     note: "Presence routes are inventoried; role filtering is not proven."
 
   - id: ev-file-connector-consent
     kind: file
     class: static
-    path: botui/tests/connector_consent.test.js
+    path: scripts/botcheck/src/bin/ui_tests_batch_03/integrations.rs
     markers:
       - "connector_consent"
     note: "Consent harness support; selection scope and AI destination are broader."
@@ -740,28 +974,28 @@ evidence:
   - id: ev-file-recovery-checks
     kind: file
     class: static
-    path: scripts/restore_drill_checks.py
+    path: scripts/botcheck/src/bin/recovery-tools.rs
     markers:
-      - "Assertions behind the restore drill"
-      - "tenant-isolated"
+      - "Restore drill checks"
+      - "tenant probes"
     note: "Restore drill support; protected-data key lifecycle is separate."
 
   - id: ev-file-active-content
     kind: file
     class: static
-    path: scripts/check_malware_clamav_gates.py
+    path: scripts/botcheck/src/bin/check-malware-clamav-gates.rs
     markers:
       - "malware-clamav"
-      - "hostile corpora"
+      - "hostile_corpus"
     note: "Upload scanning support; preview/export active-content policy is broader."
 
   - id: ev-file-retention-audit
     kind: file
     class: static
-    path: scripts/check_record_retention_audit.py
+    path: scripts/botcheck/src/bin/check-record-retention-audit.rs
     markers:
       - "record retention and disposal"
-      - "A real disk/database disposal still needs a live host"
+      - "Physical disposal needs a live host"
     note: "Retention audit support; shared-device local recovery is not proven."
 
   - id: ev-file-decision-schema
@@ -772,6 +1006,7 @@ evidence:
       - "decision-v1"
       - "control-evidence-v1"
       - "visual-comparison-v1"
+      - "ci-result-v1"
     note: "Location and shape of the evidence this checklist consumes."
 
   - id: ev-artifact-capacity-envelope

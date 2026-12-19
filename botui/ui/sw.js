@@ -1,4 +1,4 @@
-var CACHE = "gb-desktop-shell-v51";
+var CACHE = "gb-desktop-shell-v52";
 var CORE = [
   "/suite/desktop.html",
   "/suite/desktop-inline/01_boot_flags.js",
@@ -127,17 +127,9 @@ self.addEventListener("fetch", function (e) {
   if (url.pathname.startsWith("/api/") || e.request.method !== "GET") return;
   if (self.location.hostname === "tauri.localhost" || self.location.protocol === "tauri:") return;
 
-  if (isCore(url)) {
-    e.respondWith(
-      caches.match(e.request).then(function (hit) {
-        return hit || fetch(e.request);
-      }).catch(function () {
-        return fetch(e.request);
-      })
-    );
-    return;
-  }
-
+  // Network-first for the shell too: a cache-first desktop.html kept older
+  // sessions on stale asset versions (?v=...) after deploys. The precache
+  // below is only the offline fallback.
   e.respondWith(
     fetch(e.request)
       .then(function (resp) {

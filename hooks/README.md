@@ -48,8 +48,21 @@ it.
 }
 ```
 
-`$CLAUDE_PROJECT_DIR` keeps the path valid on every machine; `python3` is
-required (the script reads the JSON with it).
+`$CLAUDE_PROJECT_DIR` keeps the path valid on every machine. The wrapper runs
+the built Rust `pre-tool-use` binary from `scripts/botcheck/target/debug` (or
+`CARGO_TARGET_DIR`, or `BOTCHECK_PRE_TOOL_USE`). When the binary is not built it
+runs the standalone botcheck package offline through Cargo; if neither the
+binary nor Cargo is available it fails closed with exit 2. Build it explicitly
+with:
+
+```bash
+cargo build --offline --locked --manifest-path scripts/botcheck/Cargo.toml \
+  --no-default-features --features tools --bin pre-tool-use
+cargo run --offline --locked --manifest-path scripts/botcheck/Cargo.toml \
+  --no-default-features --features tools --bin pre-tool-use -- --self-test
+```
+
+No Python or Node runtime is required.
 
 ### What it does not do
 

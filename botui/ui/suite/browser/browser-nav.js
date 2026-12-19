@@ -94,13 +94,22 @@
                 core.setPageStatus(page, t("browser-done", "Done"), "ready");
                 core.setPageInfo(page, page.title);
                 ctx.updateTabs();
+                if (page === activePage()) core.defaultContext();
             };
             iframe.onerror = function () {
                 if (page.loadToken !== token) return;
+                iframe.onload = null;
+                iframe.onerror = null;
+                if (page.timer) { clearTimeout(page.timer); page.timer = null; }
+                cancelPage(page);
                 core.showEmbedFailure(host, "unavailable", t("browser-embed-failed", "The page did not load."), url, page);
             };
             page.timer = setTimeout(function () {
                 if (page.loadToken !== token) return;
+                iframe.onload = null;
+                iframe.onerror = null;
+                page.timer = null;
+                cancelPage(page);
                 core.showEmbedFailure(host, "unavailable", t("browser-load-timeout", "The page did not respond. Loading has stopped."), url, page);
             }, LOAD_TIMEOUT_MS);
             iframe.removeAttribute("srcdoc");
@@ -194,6 +203,12 @@
                 core.setSecurityInfo(url);
                 if (urlInput) urlInput.value = url;
             }
+            page.timer = setTimeout(function () {
+                if (page.loadToken !== token) return;
+                page.timer = null;
+                cancelPage(page);
+                core.showEmbedFailure(host, "unavailable", t("browser-load-timeout", "The page did not respond. Loading has stopped."), url, page);
+            }, LOAD_TIMEOUT_MS);
             try {
                 var response = await fetch(API_BASE + "/proxy?url=" + encodeURIComponent(url), {
                     headers: authHeaders(),
@@ -245,7 +260,7 @@
                     core.setSecurityInfo(page.url);
                 }
                 ctx.updateTabs();
-                core.defaultContext();
+                if (page === activePage()) core.defaultContext();
             } catch (error) {
                 if (page.loadToken !== token) return;
                 if (error && error.name === "AbortError") {
@@ -255,6 +270,7 @@
                 }
                 core.showEmbedFailure(host, "unavailable", error && error.message, url, page);
             } finally {
+                if (page.timer) { clearTimeout(page.timer); page.timer = null; }
                 if (page.abort === controller) page.abort = null;
             }
         }
@@ -275,6 +291,20 @@
             syncHistory();
         }
 
+        function currentFrameUrl(page) {
+            var host = pageEl(state.pages.indexOf(page));
+            var iframe = host ? host.querySelector("iframe.browser-canvas") : null;
+            if (!iframe || !iframe.contentWindow) return "";
+            try {
+                var loc = iframe.contentWindow.location;
+                if (loc && loc.href && loc.href !== "about:blank" &&
+                    loc.origin === window.location.origin) return loc.href;
+            } catch (error) {
+                void error;
+            }
+            return "";
+        }
+
         function reload() {
             var page = activePage();
             if (!page) return;
@@ -284,6 +314,11 @@
             }
             if (!page.url) {
                 core.setBrowserStatus(t("browser-nothing-to-reload", "Nothing to reload yet."), "warn");
+                return;
+            }
+            var frameUrl = currentFrameUrl(page);
+            if (frameUrl) {
+                navigateTo(frameUrl, true, page);
                 return;
             }
             navigateTo(page.url, true, page);

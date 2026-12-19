@@ -10,22 +10,44 @@ function docsInlineMarkCommand(command) {
 function docsFormat(command, value) {
   var article = getActiveArticle();
   if (!article) return;
-  article.focus();
+  var saved = typeof docsSavedSelection === "function" ? docsSavedSelection(article) : null;
+  if (saved && typeof docsRestoreSelection === "function") docsRestoreSelection(article, saved, false);
+  if (typeof article.focus === "function") article.focus();
+  if (saved && typeof docsRestoreSelection === "function") docsRestoreSelection(article, saved, false);
   var mark = docsInlineMarkCommand(command);
   var range = mark && typeof getSelectionCharacterOffsets === "function" ? getSelectionCharacterOffsets(article) : null;
   article.__docsPendingFormat = range && range.end > range.start
     ? { mark: mark, position: range.start, length: range.end - range.start }
     : null;
+  var clearBefore = command === "removeFormat" && typeof docsClearFormatSnapshot === "function"
+    ? docsClearFormatSnapshot(article)
+    : null;
   var applied = false;
   try {
     gbFormat("styleWithCSS", true);
-    applied = gbFormat(command, value);
+    var virtual = article.__docsVirtualCtrl;
+    if (command === "removeFormat" && typeof docsClearFormatting === "function") {
+      var clear = function () { return docsClearFormatting(article); };
+      applied = virtual && typeof virtual.formatTransaction === "function"
+        ? virtual.formatTransaction(clear)
+        : clear();
+    } else {
+      applied = virtual && typeof virtual.formatTransaction === "function" && !window.__docsVirtualFormatWrapped
+        ? virtual.formatTransaction(function () { return gbFormat(command, value); })
+        : gbFormat(command, value);
+    }
   } catch (e) {
     article.__docsPendingFormat = null;
+    if (clearBefore && typeof docsClearFormatCommit === "function") docsClearFormatCommit(article, clearBefore, false);
     return;
   }
   if (applied === false) article.__docsPendingFormat = null;
   article.dispatchEvent(new Event("input", { bubbles: true }));
+  if (saved && typeof docsRestoreSelection === "function") docsRestoreSelection(article, saved, false);
+  if (typeof article.focus === "function") article.focus();
+  if (saved && typeof docsRestoreSelection === "function") docsRestoreSelection(article, saved, false);
+  if (typeof docsRememberSelection === "function") docsRememberSelection(article);
+  if (clearBefore && typeof docsClearFormatCommit === "function") docsClearFormatCommit(article, clearBefore, applied);
   docsSyncFormatState();
 }
 
@@ -60,6 +82,42 @@ function docsNormalizeLegacyFontSize(article, ptValue) {
   }
 }
 
+// Apply an inline property to selected text runs instead of wrapping the Range
+// fragment as a whole: a cross-paragraph fragment can contain block elements,
+// which must never become children of an inline span. Character offsets keep
+// the operation independent of the current markup (links and existing marks).
+function docsApplyInlineTextStyle(article, start, end, property, value) {
+  var walker = document.createTreeWalker(article, NodeFilter.SHOW_TEXT, null);
+  var nodes = [];
+  var textOffset = 0;
+  var node;
+  while ((node = walker.nextNode())) {
+    var nodeStart = textOffset;
+    var nodeEnd = nodeStart + (node.nodeValue || "").length;
+    textOffset = nodeEnd;
+    if (nodeEnd > start && nodeStart < end) {
+      nodes.push({ node: node, start: Math.max(0, start - nodeStart), end: Math.min(nodeEnd - nodeStart, end - nodeStart) });
+    }
+  }
+  for (var i = nodes.length - 1; i >= 0; i--) {
+    var part = nodes[i];
+    var selected = part.node;
+    if (part.end < selected.nodeValue.length) selected.splitText(part.end);
+    if (part.start > 0) selected = selected.splitText(part.start);
+    var span = document.createElement("span");
+    span.style[property] = value;
+    selected.parentNode.insertBefore(span, selected);
+    span.appendChild(selected);
+  }
+}
+
+function docsCommitInlineStyle(article, start, end, property, value) {
+  var apply = function () { docsApplyInlineTextStyle(article, start, end, property, value); };
+  var virtual = article.__docsVirtualCtrl;
+  if (virtual && typeof virtual.formatTransaction === "function") virtual.formatTransaction(apply);
+  else apply();
+}
+
 function docsApplyFontSize(value) {
   if (!value) return;
   var raw = String(value).replace(/pt$/i, "").trim();
@@ -68,6 +126,8 @@ function docsApplyFontSize(value) {
   n = Math.round(n * 100) / 100;
   var article = getActiveArticle();
   if (!article) return;
+  var saved = typeof docsSavedSelection === "function" ? docsSavedSelection(article) : null;
+  if (saved && typeof docsRestoreSelection === "function") docsRestoreSelection(article, saved, false);
   article.focus();
   var sel = window.getSelection ? window.getSelection() : null;
   if (!sel || sel.rangeCount === 0) return;
@@ -77,54 +137,10 @@ function docsApplyFontSize(value) {
     if (sizeInput0) sizeInput0.value = String(n);
     return;
   }
-  try {
-    var anc = range.commonAncestorContainer;
-    var el = anc && anc.nodeType === 1 ? anc : (anc ? anc.parentNode : null);
-    if (el && el !== article && article.contains(el)) {
-      var er = document.createRange();
-      er.selectNodeContents(el);
-      if (range.compareBoundaryPoints(Range.START_TO_START, er) >= 0 &&
-          range.compareBoundaryPoints(Range.END_TO_END, er) <= 0) {
-        el.style.fontSize = n + "pt";
-        var sizeInput1 = document.getElementById("docFontSize") || (document.querySelector("#window-body-docs #docFontSize"));
-        if (sizeInput1) sizeInput1.value = String(n);
-        article.dispatchEvent(new Event("input", { bubbles: true }));
-        docsSyncFormatState();
-        return;
-      }
-    }
-  } catch (e0) { window.gbLogError ? gbLogError(e0, "docsApplyFontSize") : console.error("docsApplyFontSize", e0); }
-  var span = document.createElement('span');
-  span.style.fontSize = n + "pt";
-  try {
-    range.surroundContents(span);
-  } catch (e) {
-    try {
-      var contents = range.extractContents();
-      span.appendChild(contents);
-      range.insertNode(span);
-    } catch (e2) {
-      return;
-    }
-  }
-  try {
-    var fonts = span.querySelectorAll('font[size]');
-    for (var i = 0; i < fonts.length; i++) {
-      var f = fonts[i];
-      var inner = document.createElement('span');
-      if (f.getAttribute('style')) inner.setAttribute('style', f.getAttribute('style'));
-      if (f.face && !inner.style.fontFamily) inner.style.fontFamily = f.face;
-      if (f.color && !inner.style.color) inner.style.color = f.color;
-      while (f.firstChild) inner.appendChild(f.firstChild);
-      if (f.parentNode) f.parentNode.replaceChild(inner, f);
-    }
-  } catch (e3) { window.gbLogError ? gbLogError(e3, "docsApplyFontSize") : console.error("docsApplyFontSize", e3); }
-  try {
-    var nr = document.createRange();
-    nr.selectNodeContents(span);
-    sel.removeAllRanges();
-    sel.addRange(nr);
-  } catch (e4) { window.gbLogError ? gbLogError(e4, "docsApplyFontSize") : console.error("docsApplyFontSize", e4); }
+  var offsets = typeof docsSelectionOffsets === "function" ? docsSelectionOffsets(article) : null;
+  if (!offsets || offsets.end <= offsets.start) return;
+  docsCommitInlineStyle(article, offsets.start, offsets.end, "fontSize", n + "pt");
+  if (typeof docsRestoreSelection === "function") docsRestoreSelection(article, saved || offsets, false);
   var sizeInput = document.getElementById("docFontSize") || (document.querySelector("#window-body-docs #docFontSize"));
   if (sizeInput) sizeInput.value = String(n);
   article.dispatchEvent(new Event("input", { bubbles: true }));
@@ -135,53 +151,18 @@ function docsApplyFontFamily(value) {
   if (!value) return;
   var article = getActiveArticle();
   if (!article) return;
+  var saved = typeof docsSavedSelection === "function" ? docsSavedSelection(article) : null;
+  if (saved && typeof docsRestoreSelection === "function") docsRestoreSelection(article, saved, false);
   article.focus();
   try {
     var sel = window.getSelection ? window.getSelection() : null;
     if (!sel || sel.rangeCount === 0) return;
     var range = sel.getRangeAt(0);
     if (range.collapsed) return;
-    try {
-      var anc = range.commonAncestorContainer;
-      var el = anc && anc.nodeType === 1 ? anc : (anc ? anc.parentNode : null);
-      if (el && el !== article && article.contains(el)) {
-        var er = document.createRange();
-        er.selectNodeContents(el);
-        if (range.compareBoundaryPoints(Range.START_TO_START, er) >= 0 &&
-            range.compareBoundaryPoints(Range.END_TO_END, er) <= 0) {
-          el.style.fontFamily = value;
-          article.dispatchEvent(new Event("input", { bubbles: true }));
-          docsSyncFormatState();
-          return;
-        }
-      }
-    } catch (e0) { window.gbLogError ? gbLogError(e0, "docsApplyFontFamily") : console.error("docsApplyFontFamily", e0); }
-    var span = document.createElement('span');
-    span.style.fontFamily = value;
-    try {
-      range.surroundContents(span);
-    } catch (e2) {
-      var contents = range.extractContents();
-      if (!contents || !contents.childNodes || !contents.childNodes.length) return;
-      span.appendChild(contents);
-      range.insertNode(span);
-    }
-    try {
-      var fonts = span.querySelectorAll('font[face]');
-      for (var i = 0; i < fonts.length; i++) {
-        var f = fonts[i];
-        var inner = document.createElement('span');
-        if (f.getAttribute('style')) inner.setAttribute('style', f.getAttribute('style'));
-        if (f.size && !inner.style.fontSize) inner.style.fontSize = '';
-        if (f.color && !inner.style.color) inner.style.color = f.color;
-        while (f.firstChild) inner.appendChild(f.firstChild);
-        if (f.parentNode) f.parentNode.replaceChild(inner, f);
-      }
-    } catch (e4) { window.gbLogError ? gbLogError(e4, "docsApplyFontFamily") : console.error("docsApplyFontFamily", e4); }
-    var nr = document.createRange();
-    nr.selectNodeContents(span);
-    sel.removeAllRanges();
-    sel.addRange(nr);
+    var offsets = typeof docsSelectionOffsets === "function" ? docsSelectionOffsets(article) : null;
+    if (!offsets || offsets.end <= offsets.start) return;
+    docsCommitInlineStyle(article, offsets.start, offsets.end, "fontFamily", value);
+    if (typeof docsRestoreSelection === "function") docsRestoreSelection(article, saved || offsets, false);
   } catch (e3) {
     return;
   }
@@ -191,14 +172,22 @@ function docsApplyFontFamily(value) {
 
 function docsSyncFormatState() {
   var host = document.getElementById("window-body-docs") || document;
+  var article = typeof getActiveArticle === "function" ? getActiveArticle() : null;
   var buttons = host.querySelectorAll("[data-cmd]");
   for (var i = 0; i < buttons.length; i++) {
     var command = buttons[i].getAttribute("data-cmd");
     var active = false;
-    try {
-      active = document.queryCommandState(command);
-    } catch (e) {
-      active = false;
+    var effective = typeof docsEffectiveCommandState === "function"
+      ? docsEffectiveCommandState(article, command)
+      : null;
+    if (effective !== null) {
+      active = effective;
+    } else {
+      try {
+        active = document.queryCommandState(command);
+      } catch (e) {
+        active = false;
+      }
     }
     buttons[i].setAttribute("aria-pressed", active ? "true" : "false");
   }
@@ -214,23 +203,32 @@ function bindFormatToolbar(host) {
       event.preventDefault();
       docsFormat(button.getAttribute("data-cmd"));
     });
+    scope.addEventListener("mousedown", function (event) {
+      var control = event.target && event.target.closest ? event.target.closest("button,select,input,[data-cmd],[data-gb-color-for]") : null;
+      if (!control || !scope.contains(control) || !control.closest(".docs-toolbar")) return;
+      var article = getActiveArticle();
+      if (article && typeof docsRememberSelection === "function") docsRememberSelection(article);
+      if (control.tagName !== "SELECT" && control.tagName !== "INPUT" && event.preventDefault) event.preventDefault();
+    }, true);
+    scope.addEventListener("change", function (event) {
+      if (!event.target || !event.target.closest || !event.target.closest(".docs-toolbar")) return;
+      var article = getActiveArticle();
+      var saved = article && article.__docsLastSelection;
+      if (saved && typeof docsRestoreSelection === "function") docsRestoreSelection(article, saved, false);
+    }, true);
     var color = scope.querySelector("#fmtColor");
     if (color) {
       var colorTrigger = scope.querySelector('[data-gb-color-for="fmtColor"]');
       if (window.GBColorPicker) window.GBColorPicker.enhance(color, { trigger: colorTrigger });
       color.addEventListener("gb-color-commit", function () { docsFormat("foreColor", color.value); });
-      color.addEventListener("change", function () {
-        if (!color._gbColorEnhanced) docsFormat("foreColor", color.value);
-      });
+      color.addEventListener("change", function () { if (!color._gbColorEnhanced) docsFormat("foreColor", color.value); });
     }
     var highlight = scope.querySelector("#fmtHighlight");
     if (highlight) {
       var highlightTrigger = scope.querySelector('[data-gb-color-for="fmtHighlight"]');
       if (window.GBColorPicker) window.GBColorPicker.enhance(highlight, { trigger: highlightTrigger });
       highlight.addEventListener("gb-color-commit", function () { docsFormat("hiliteColor", highlight.value); });
-      highlight.addEventListener("change", function () {
-        if (!highlight._gbColorEnhanced) docsFormat("hiliteColor", highlight.value);
-      });
+      highlight.addEventListener("change", function () { if (!highlight._gbColorEnhanced) docsFormat("hiliteColor", highlight.value); });
     }
     scope.addEventListener("keyup", docsSyncFormatState);
     scope.addEventListener("mouseup", docsSyncFormatState);

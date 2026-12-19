@@ -2,7 +2,7 @@
 //! public types and this state machine stay small enough to review.
 
 use super::blocks::{Block, BlockKind, InlineRun};
-use super::table::{Table, TableRow};
+use super::table::{CellBlockKind, Table};
 use super::tags::{
     attribute_value, is_page_break, is_unsupported_embed, parse_start, tag_name, trim_runs,
 };
@@ -12,6 +12,9 @@ struct ListContext {
     ordered: bool,
     counter: usize,
 }
+
+#[path = "builder_table.rs"]
+mod builder_table;
 
 #[derive(Default)]
 struct Builder {
@@ -27,11 +30,13 @@ struct Builder {
     link: Option<String>,
     table: Option<Table>,
     cell: Option<usize>,
+    cell_block_kind: CellBlockKind,
+    cell_lists: Vec<ListContext>,
 }
 
 impl Builder {
     fn flush_run(&mut self) {
-        if self.text.is_empty() || self.table.is_some() {
+        if self.text.is_empty() {
             return;
         }
         let text = std::mem::take(&mut self.text);
@@ -135,78 +140,9 @@ impl Builder {
         });
     }
 
-    fn commit_cell(&mut self) {
-        let text = self.text.trim().to_string();
-        self.text.clear();
-        if let (Some(table), Some(index)) = (self.table.as_mut(), self.cell) {
-            if let Some(row) = table.rows.last_mut() {
-                if let Some(cell) = row.cells.get_mut(index) {
-                    *cell = text;
-                }
-            }
-        }
-        self.cell = None;
-    }
-
-    fn open_table_row(&mut self, header: bool) {
-        if let Some(table) = self.table.as_mut() {
-            table.rows.push(TableRow {
-                header,
-                cells: Vec::new(),
-            });
-            self.cell = None;
-        }
-    }
-
-    fn open_table_cell(&mut self, header: bool) {
-        self.commit_cell();
-        if self.table.is_none() {
-            return;
-        }
-        if self
-            .table
-            .as_ref()
-            .is_some_and(|table| table.rows.is_empty())
-        {
-            self.open_table_row(false);
-        }
-        if let Some(table) = self.table.as_mut() {
-            if let Some(row) = table.rows.last_mut() {
-                if header {
-                    row.header = true;
-                }
-                let index = row.cells.len();
-                row.cells.push(String::new());
-                self.cell = Some(index);
-            }
-        }
-    }
-
-    fn close_table(&mut self, out: &mut Vec<Block>) {
-        self.commit_cell();
-        if let Some(table) = self.table.take() {
-            if !table.rows.is_empty() {
-                out.push(Block {
-                    kind: BlockKind::Table(table),
-                    runs: Vec::new(),
-                    anchor: None,
-                    link: None,
-                });
-            }
-        }
-        self.text.clear();
-    }
-
     fn open(&mut self, name: &str, tag: &str, out: &mut Vec<Block>) {
         if self.table.is_some() {
-            match name {
-                "tr" => {
-                    self.commit_cell();
-                    self.open_table_row(false);
-                }
-                "td" | "th" => self.open_table_cell(name == "th"),
-                _ => {}
-            }
+            self.open_in_table(name, tag);
             return;
         }
         match name {
@@ -304,11 +240,7 @@ impl Builder {
 
     fn close(&mut self, name: &str, out: &mut Vec<Block>) {
         if self.table.is_some() {
-            match name {
-                "td" | "th" | "tr" => self.commit_cell(),
-                "table" => self.close_table(out),
-                _ => {}
-            }
+            self.close_in_table(name, out);
             return;
         }
         match name {
@@ -401,25 +333,25 @@ pub(crate) fn parse(html: &str) -> Vec<Block> {
         }
 
         if closing {
-            if matches!(name, "style" | "script" | "head") {
+            if matches!(name.as_str(), "style" | "script" | "head") {
                 continue;
             }
-            builder.close(name, &mut out);
+            builder.close(&name, &mut out);
         } else {
-            if matches!(name, "style" | "script" | "head") {
-                skip_until = Some(name.to_string());
+            if matches!(name.as_str(), "style" | "script" | "head") {
+                skip_until = Some(name);
                 continue;
             }
-            if is_unsupported_embed(name) {
-                builder.push_unsupported(name, &mut out);
+            if is_unsupported_embed(&name) {
+                builder.push_unsupported(&name, &mut out);
                 if !self_closing {
-                    skip_until = Some(name.to_string());
+                    skip_until = Some(name);
                 }
                 continue;
             }
-            builder.open(name, body, &mut out);
+            builder.open(&name, body, &mut out);
             if self_closing {
-                builder.close(name, &mut out);
+                builder.close(&name, &mut out);
             }
         }
     }

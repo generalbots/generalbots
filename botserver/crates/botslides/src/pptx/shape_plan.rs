@@ -2,25 +2,26 @@
 //!
 //! Import builds one editor element per `p:sp`, so the two lists line up when
 //! nothing structural happened. A shape added or deleted shifts that positional
-//! agreement, so the planner aligns the two lists by text first
-//! ([`align_entries`]): matched shapes keep the in-place text/rectangle/
+//! agreement, so the planner aligns the two lists by content and geometry
+//! ([`align_shapes`]): matched shapes keep the in-place text/rectangle/
 //! formatting patch, a shape only the model has is inserted as a clone of its
 //! neighbour, and a shape only the package has is dropped.
 //!
-//! Refused: a new shape on a slide with no ungrouped shape to clone (there is no
-//! XML to derive, and a group's offsets are group coordinates).
+//! Refused: a matched shape missing from the package, or an edit that would
+//! break an animation dependency. A new shape clones the nearest ungrouped
+//! shape; when a slide holds only grouped shapes it is written as a fresh
+//! top-level text box with its own nonvisual id (#4260).
 
 use crate::ooxml::format::diff;
-use crate::ooxml::paragraphs::plan_shape;
+use crate::ooxml::paragraphs::{common_pairs, plan_shape};
 use crate::ooxml::plan::{
     extent_px, GeometryPx, ShapeInsert, ShapePatch, ShapeStructure, EMU_PER_PX,
 };
 use crate::ooxml::scan::Shape;
 use crate::types::{PptxPatchReport, PptxPatchWarning};
 
-use super::alignment::align_entries;
-use super::import::{TEXT_MIN_HEIGHT_PX, TEXT_MIN_WIDTH_PX};
 use super::model::{ModelShape, ModelSlide};
+use super::planning::rotation_differs;
 use super::source::SourceSlide;
 
 /// The in-place patches and the structural edits of one slide's shapes.
@@ -39,23 +40,29 @@ pub fn plan_shapes(
     report: &mut PptxPatchReport,
 ) -> Option<PlannedShapes> {
     let (mapping, removed) =
-        align_entries(&source_keys(&source.shapes), &model_keys(&model.shapes));
+        align_shapes(&source.shapes, &model.shapes);
     let mut patches = Vec::new();
     let mut inserted = Vec::new();
 
     for (model_index, model_shape) in model.shapes.iter().enumerate() {
         let Some(source_index) = mapping.get(model_index).copied().flatten() else {
-            let Some(anchor) = insert_anchor(&mapping, model_index, &source.shapes) else {
-                report.warn(PptxPatchWarning::ShapeInsertUnanchored {
+            let anchor = insert_anchor(&mapping, model_index, &source.shapes);
+            let anchor_rotation = anchor
+                .as_ref()
+                .and_then(|anchor| source.shapes.get(anchor.index))
+                .map(|shape| shape.rotation)
+                .unwrap_or(0.0);
+            if rotation_differs(anchor_rotation, model_shape.rotation) {
+                report.warn(PptxPatchWarning::ShapeRotationUnsupported {
                     slide: index,
                     shape: model_index,
                 });
                 return None;
-            };
+            }
             report.re_emitted = report.re_emitted.saturating_add(model_shape.paragraphs.len());
             inserted.push(ShapeInsert {
-                anchor: anchor.index,
-                after: anchor.after,
+                anchor: anchor.as_ref().map(|anchor| anchor.index).unwrap_or(usize::MAX),
+                after: anchor.map(|anchor| anchor.after).unwrap_or(true),
                 paragraphs: model_shape.paragraphs.clone(),
                 geometry: Some(model_shape.rect),
                 format: Some(model_shape.format.clone()),
@@ -69,6 +76,13 @@ pub fn plan_shapes(
             });
             return None;
         };
+        if rotation_differs(source_shape.rotation, model_shape.rotation) {
+            report.warn(PptxPatchWarning::ShapeRotationUnsupported {
+                slide: index,
+                shape: model_index,
+            });
+            return None;
+        }
         let plan = plan_shape(source_shape, &model_shape.paragraphs);
         if let Some(paragraph) = plan.unanchored {
             report.warn(PptxPatchWarning::ParagraphUnanchored {
@@ -202,22 +216,14 @@ fn moved_geometry(
 /// The rectangle as import reports it, so an untouched deck is never seen as a
 /// resized one. Text keeps the importer's default room; every other shape keeps
 /// its authored extent, with only a zero one lifted to a hairline (#3812).
-fn model_rect(shape: &Shape) -> Option<GeometryPx> {
+pub(super) fn model_rect(shape: &Shape) -> Option<GeometryPx> {
     let geometry = shape.geometry.as_ref()?;
     let (x, y, cx, cy) = geometry.emu;
-    let (width, height) = if shape.text_shape {
-        (
-            px(cx).max(TEXT_MIN_WIDTH_PX),
-            px(cy).max(TEXT_MIN_HEIGHT_PX),
-        )
-    } else {
-        (extent_px(cx), extent_px(cy))
-    };
     Some(GeometryPx {
         x: px(x),
         y: px(y),
-        width,
-        height,
+        width: extent_px(cx),
+        height: extent_px(cy),
     })
 }
 
@@ -225,32 +231,176 @@ fn px(value: i64) -> f64 {
     value as f64 / EMU_PER_PX
 }
 
+/// Matches source `p:sp` entries to model shapes. Exact text anchors are kept
+/// first; inside a gap whose sizes differ, shapes are paired by content/geometry
+/// similarity instead of blindly taking the first sibling. Two matching labels
+/// in nested groups therefore keep their own ids/effects when a neighbouring
+/// shape is added or one label is edited.
+pub(super) fn align_shapes(source: &[Shape], model: &[ModelShape]) -> (Vec<Option<usize>>, Vec<usize>) {
+    let source_texts = source_keys(source);
+    let model_texts = model_keys(model);
+    let source_refs: Vec<&str> = source_texts.iter().map(String::as_str).collect();
+    let model_refs: Vec<&str> = model_texts.iter().map(String::as_str).collect();
+    let anchors = common_pairs(&source_refs, &model_refs);
+    let mut mapping: Vec<Option<usize>> = vec![None; model.len()];
+    let mut paired: Vec<bool> = vec![false; source.len()];
+    let mut source_cursor = 0usize;
+    let mut model_cursor = 0usize;
+    for (source_index, model_index) in anchors
+        .iter()
+        .copied()
+        .chain(std::iter::once((source.len(), model.len())))
+    {
+        let source_gap: Vec<usize> = (source_cursor..source_index).collect();
+        let model_gap: Vec<usize> = (model_cursor..model_index).collect();
+        if !source_gap.is_empty() || !model_gap.is_empty() {
+            let gap_pairs = pair_gap(source, model, &source_gap, &model_gap);
+            for (source_pos, model_pos) in gap_pairs {
+                if let (Some(slot), Some(flag)) =
+                    (mapping.get_mut(model_pos), paired.get_mut(source_pos))
+                {
+                    *slot = Some(source_pos);
+                    *flag = true;
+                }
+            }
+        }
+        if source_index < source.len() && model_index < model.len() {
+            if let Some(slot) = mapping.get_mut(model_index) {
+                *slot = Some(source_index);
+            }
+            if let Some(flag) = paired.get_mut(source_index) {
+                *flag = true;
+            }
+        }
+        source_cursor = source_index.saturating_add(1);
+        model_cursor = model_index.saturating_add(1);
+    }
+    let removed = paired
+        .iter()
+        .enumerate()
+        .filter(|(_, used)| !**used)
+        .map(|(index, _)| index)
+        .collect();
+    (mapping, removed)
+}
+
+/// Pairs the source/model entries between two LCS anchors. Equal-size gaps keep
+/// the positional contract (an edited entry keeps its slot); unequal gaps pick
+/// content/geometry matches first and only fall back to positional pairing when
+/// no similarity evidence exists.
+fn pair_gap(
+    source: &[Shape],
+    model: &[ModelShape],
+    source_gap: &[usize],
+    model_gap: &[usize],
+) -> Vec<(usize, usize)> {
+    if source_gap.len() == model_gap.len() {
+        return source_gap
+            .iter()
+            .copied()
+            .zip(model_gap.iter().copied())
+            .collect();
+    }
+    let n = source_gap.len();
+    let m = model_gap.len();
+    if n == 0 || m == 0 {
+        return Vec::new();
+    }
+    let width = m.saturating_add(1);
+    let mut table = vec![0i32; n.saturating_add(1).saturating_mul(width)];
+    for i in (0..n).rev() {
+        for j in (0..m).rev() {
+            let mut best = table[(i + 1) * width + j].max(table[i * width + j + 1]);
+            if let Some(score) = shape_match_score(source, model, source_gap[i], model_gap[j]) {
+                let diagonal = score.saturating_add(table[(i + 1) * width + j + 1]);
+                best = best.max(diagonal);
+            }
+            table[i * width + j] = best;
+        }
+    }
+    let mut pairs = Vec::new();
+    let (mut i, mut j) = (0usize, 0usize);
+    while i < n && j < m {
+        if let Some(score) = shape_match_score(source, model, source_gap[i], model_gap[j]) {
+            if table[i * width + j] == score.saturating_add(table[(i + 1) * width + j + 1]) {
+                pairs.push((source_gap[i], model_gap[j]));
+                i = i.saturating_add(1);
+                j = j.saturating_add(1);
+                continue;
+            }
+        }
+        if table[(i + 1) * width + j] >= table[i * width + j + 1] {
+            i = i.saturating_add(1);
+        } else {
+            j = j.saturating_add(1);
+        }
+    }
+    if pairs.is_empty() {
+        // No content/geometry evidence: keep the legacy positional pairing
+        // (shared prefix) so a wholesale retyped shape is still an edit.
+        pairs.extend(
+            source_gap
+                .iter()
+                .copied()
+                .zip(model_gap.iter().copied()),
+        );
+    }
+    pairs
+}
+
+fn shape_match_score(
+    source: &[Shape],
+    model: &[ModelShape],
+    source_pos: usize,
+    model_pos: usize,
+) -> Option<i32> {
+    let source_shape = source.get(source_pos)?;
+    let model_shape = model.get(model_pos)?;
+    let text_equal = source_text(source_shape) == model_text(model_shape);
+    let geometry_close = model_rect(source_shape)
+        .is_some_and(|rect| !rect.differs_from(&model_shape.rect));
+    if !text_equal && !geometry_close {
+        return None;
+    }
+    let mut score = 0i32;
+    if text_equal {
+        score = score.saturating_add(10);
+    }
+    if geometry_close {
+        score = score.saturating_add(6);
+    }
+    if rotation_differs(source_shape.rotation, model_shape.rotation) {
+        score = score.saturating_sub(1);
+    } else {
+        score = score.saturating_add(1);
+    }
+    Some(score)
+}
+
 /// The alignment key of a package shape: its visible paragraphs.
 fn source_keys(shapes: &[Shape]) -> Vec<String> {
-    shapes
+    shapes.iter().map(source_text).collect()
+}
+
+fn source_text(shape: &Shape) -> String {
+    shape
+        .paragraphs
         .iter()
-        .map(|shape| {
-            shape
-                .paragraphs
-                .iter()
-                .map(|paragraph| paragraph.text.trim())
-                .collect::<Vec<_>>()
-                .join("\n")
-        })
-        .collect()
+        .map(|paragraph| paragraph.text.trim())
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 /// The same key for a model shape.
 fn model_keys(shapes: &[ModelShape]) -> Vec<String> {
-    shapes
+    shapes.iter().map(model_text).collect()
+}
+
+fn model_text(shape: &ModelShape) -> String {
+    shape
+        .paragraphs
         .iter()
-        .map(|shape| {
-            shape
-                .paragraphs
-                .iter()
-                .map(|line| line.trim())
-                .collect::<Vec<_>>()
-                .join("\n")
-        })
-        .collect()
+        .map(|line| line.trim())
+        .collect::<Vec<_>>()
+        .join("\n")
 }

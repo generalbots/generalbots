@@ -3,7 +3,10 @@ use super::oidc_callback::{create_callback_url, valid_auth_request};
 
 #[path = "login_cookie.rs"]
 mod login_cookie;
-use login_cookie::{login_success_response, scoping_host, LOGIN_TOKEN_TTL_SECS};
+use login_cookie::{complete_login_response, LOGIN_TOKEN_TTL_SECS};
+pub(crate) use login_cookie::{
+    body_token_allowed, session_cookie_header, signup_resume_cookie,
+};
 
 #[path = "login_directory.rs"]
 mod login_directory;
@@ -251,6 +254,7 @@ pub(crate) async fn handle_login(
     // 2) dev-only bootstrap admin (admin-credentials.json, present only in dev).
     // NEVER fall back to an unverified XRM contact row.
     let sub = zitadel_user_id
+        .clone()
         .map(|zid| {
             let subject_email = if full_email_verified {
                 login_email.as_str()
@@ -436,13 +440,11 @@ pub(crate) async fn handle_login(
         cache.insert(token.clone(), session_user.clone());
         persist_session(&token, &session_user);
     }
-    // A successful login lands the caller in their own workspace, never cloud.
-    Ok(login_success_response(
-        &token,
-        scoping_host(&headers).as_deref(),
-        &claim_email,
-        &user_name,
-        !found,
-        branch_scope.and_then(|b| workspace_url_for_branch(&mut conn, b)).as_deref(),
+    // Completing verification on another browser reconciles this attempt
+    // (#4230); pending setup withholds the workspace landing URL.
+    Ok(complete_login_response(
+        &token, &headers, &service, &mut conn, &login_email,
+        zitadel_user_id.as_deref().or(Some(sub.as_str())), full_email_verified,
+        &claim_email, &user_name, !found, branch_scope,
     ))
 }

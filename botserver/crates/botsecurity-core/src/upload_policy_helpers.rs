@@ -34,6 +34,13 @@ pub(super) fn declared_matches(declared: &str, expected: &str) -> bool {
     if expected == "text/csv" && declared == "application/vnd.ms-excel" {
         return true;
     }
+    // Some Linux browsers read `.mpp` as Musepack audio from the shared MIME
+    // database. The extension, allowlist and OLE2 magic bytes still decide.
+    if expected == "application/vnd.ms-project"
+        && matches!(declared, "audio/x-musepack" | "audio/musepack")
+    {
+        return true;
+    }
     // Office/ODF packages are zip files, and some clients say so.
     is_zip_container(expected)
         && matches!(declared, "application/zip" | "application/x-zip-compressed")

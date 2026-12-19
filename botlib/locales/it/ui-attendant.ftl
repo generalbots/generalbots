@@ -394,6 +394,7 @@ attendant-select-attendant = Seleziona prima un operatore.
 attendant-select-first = Seleziona prima una conversazione.
 attendant-toast-joined = Sei online come operatore.
 attendant-toast-message-sent = Messaggio inviato
+attendant-toast-message-accepted = Messaggio accettato per la consegna
 attendant-toast-new-conversation = Nuova conversazione in coda
 attendant-toast-new-message = Nuovo messaggio da {name}
 attendant-toast-transfer-in = Una conversazione è stata trasferita a te

@@ -113,33 +113,7 @@ pub(crate) fn estimate_llm_cost(
     completion_tokens: u32,
     fallback_per_1m: f64,
 ) -> f64 {
-    let m = model.to_ascii_lowercase();
-    let (input, output): (f64, f64) = if m.contains("gpt-5.6") || m.contains("gpt-5.") {
-        (1.25, 10.0)
-    } else if m.contains("claude-sonnet-5") || m.contains("claude-opus-5") {
-        (4.0, 20.0)
-    } else if m.contains("gpt-4o-mini") {
-        (0.15, 0.60)
-    } else if m.contains("gpt-4o") {
-        (2.50, 10.0)
-    } else if m.contains("gpt-3.5") {
-        (0.50, 1.50)
-    } else if m.contains("claude-3-5")
-        || m.contains("claude-3-7")
-        || m.contains("claude-3.5")
-        || m.contains("claude-3.7")
-    {
-        (3.0, 15.0)
-    } else if m.contains("claude") {
-        (15.0, 75.0)
-    } else if m.contains("llama-3.3") || m.contains("llama-3.1-70b") {
-        (0.59, 0.79)
-    } else if m.contains("llama") {
-        (0.10, 0.30)
-    } else {
-        return (prompt_tokens as f64 + completion_tokens as f64) / 1_000_000.0 * fallback_per_1m;
-    };
-    (prompt_tokens as f64) / 1_000_000.0 * input + (completion_tokens as f64) / 1_000_000.0 * output
+    super::metering::estimate_cost_usd(model, prompt_tokens, completion_tokens, fallback_per_1m)
 }
 
 /// #1276 — provider-agnostic tool-name encoding for the LLM boundary.

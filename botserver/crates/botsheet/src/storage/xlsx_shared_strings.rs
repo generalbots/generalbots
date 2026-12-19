@@ -1,4 +1,4 @@
-//! Shared-string table handling for the xlsx preserve-and-passthrough (#788, E1).
+//! Shared-string table handling for the xlsx preserve-and-passthrough (#788, E1, #4249).
 //!
 //! Text cells in an xlsx are normally stored as `t="s"` with an index into
 //! `xl/sharedStrings.xml`. This module parses that table into a
@@ -10,8 +10,14 @@
 //! `Mês`; comparing raw bytes would make every such cell look edited and append
 //! a duplicate (#3265). Existing `<si>` entries are never rewritten — an append
 //! only inserts the new ones and bumps the table attributes.
+//!
+//! SpreadsheetML may be serialized with a namespace prefix (`x:sst`, `x:si`,
+//! `x:t`); elements are resolved by expanded name, and appended entries keep the
+//! table's existing prefix (#4249).
 
 use std::collections::HashMap;
+
+use super::xlsx_xml::{is_spreadsheet_ns, xml_unescape, XmlScanner, XmlTag};
 
 /// The shared-string table, plus the state needed to append during a merge.
 pub(crate) struct SharedStrings {
@@ -32,32 +38,19 @@ impl SharedStrings {
         let mut index_of = HashMap::new();
         let mut texts = Vec::new();
         let mut unique = 0usize;
-        // A table without its closing tag cannot be appended to; treat it as
-        // absent so text cells fall back to inline strings instead of making
-        // the save fail later (#3265).
-        let usable = xml.is_some_and(|xml| xml.contains("<sst") && xml.contains("</sst>"));
-        if let Some(xml) = xml.filter(|_| usable) {
-            // Phonetic runs (`<rPh>`) are not part of the cell text the model
-            // keeps; their `<t>` children must not leak into the comparison.
-            let xml = strip_phonetic_runs(xml);
-            let si_re = crate::re_cache::cached_re!(r"(?s)<si>(.*?)</si>");
-            let t_re = crate::re_cache::cached_re!(r"(?s)<t(?: [^>]*)?>(.*?)</t>");
-            if let Some(si_re) = si_re {
-                for si in si_re.captures_iter(&xml) {
-                    let mut text = String::new();
-                    if let (Some(body), Some(t_re)) = (si.get(1), t_re) {
-                        for t in t_re.captures_iter(body.as_str()) {
-                            if let Some(m) = t.get(1) {
-                                text.push_str(m.as_str());
-                            }
-                        }
-                    }
-                    let text = super::xlsx_cell_emit::xml_unescape(&text);
-                    index_of.entry(text.clone()).or_insert(unique);
-                    texts.push(text);
-                    unique += 1;
-                }
-            }
+        let usable = match xml {
+            Some(xml) => collect_entries(
+                xml,
+                &mut index_of,
+                &mut texts,
+                &mut unique,
+            ),
+            None => false,
+        };
+        if !usable {
+            index_of.clear();
+            texts.clear();
+            unique = 0;
         }
         SharedStrings {
             index_of,
@@ -97,12 +90,99 @@ impl SharedStrings {
     }
 }
 
-/// Removes `<rPh …>…</rPh>` (and self-closing) blocks from a table.
-fn strip_phonetic_runs(xml: &str) -> String {
-    let Some(re) = crate::re_cache::cached_re!(r"(?s)<rPh\b[^>]*/>|<rPh\b[^>]*>.*?</rPh>") else {
-        return xml.to_string();
-    };
-    re.replace_all(xml, "").to_string()
+/// Reads every `<si>` entry in a namespace-aware way. Returns `false` when the
+/// part is not a complete `<sst>...</sst>` table; the caller then treats the
+/// table as absent instead of failing the save (#3265).
+fn collect_entries(
+    xml: &str,
+    index_of: &mut HashMap<String, usize>,
+    texts: &mut Vec<String>,
+    unique: &mut usize,
+) -> bool {
+    let mut scanner = XmlScanner::new(xml);
+    let mut in_sst = false;
+    let mut saw_sst_close = false;
+    let mut in_si = false;
+    let mut si_text = String::new();
+    let mut pending_t: Option<usize> = None;
+    let mut phonetic_depth = 0usize;
+    loop {
+        let tag = match scanner.next_tag() {
+            Ok(Some(tag)) => tag,
+            Ok(None) | Err(_) => break,
+        };
+        if !is_spreadsheet_ns(tag.ns.as_deref()) {
+            continue;
+        }
+        if tag.local == "sst" {
+            if !tag.closing && !tag.self_closing {
+                in_sst = true;
+            } else if tag.closing && in_sst {
+                saw_sst_close = true;
+            }
+            continue;
+        }
+        if !in_sst {
+            continue;
+        }
+        // Phonetic runs (`<rPh>`) are not part of the cell text the model
+        // keeps; their `<t>` children must not leak into the comparison.
+        if tag.local == "rPh" {
+            if tag.closing {
+                phonetic_depth = phonetic_depth.saturating_sub(1);
+            } else if !tag.self_closing {
+                phonetic_depth += 1;
+            }
+            continue;
+        }
+        if phonetic_depth > 0 {
+            continue;
+        }
+        if tag.local == "si" {
+            if tag.closing {
+                if in_si {
+                    push_entry(&si_text, index_of, texts, unique);
+                    in_si = false;
+                    si_text.clear();
+                    pending_t = None;
+                }
+            } else if tag.self_closing {
+                push_entry("", index_of, texts, unique);
+            } else {
+                in_si = true;
+                si_text.clear();
+                pending_t = None;
+            }
+            continue;
+        }
+        if !in_si || tag.local != "t" {
+            continue;
+        }
+        if tag.closing {
+            if let Some(start) = pending_t.take() {
+                if start <= tag.start {
+                    si_text.push_str(&xml[start..tag.start]);
+                }
+            }
+        } else if tag.self_closing {
+            pending_t = None;
+        } else {
+            pending_t = Some(tag.end);
+        }
+    }
+    saw_sst_close
+}
+
+fn push_entry(
+    raw_text: &str,
+    index_of: &mut HashMap<String, usize>,
+    texts: &mut Vec<String>,
+    unique: &mut usize,
+) {
+    let text = xml_unescape(raw_text);
+    index_of.entry(text.clone()).or_insert(*unique);
+    texts.push(text);
+    *unique += 1;
 }
 
 /// Appends new `<si>` entries to `xl/sharedStrings.xml` and bumps the
@@ -115,55 +195,94 @@ pub(crate) fn rewrite_shared_strings(
     appended: &[String],
     old_unique: usize,
 ) -> Result<String, String> {
-    let close = xml.rfind("</sst>").ok_or("missing </sst>")?;
+    let mut scanner = XmlScanner::new(xml);
+    let mut open: Option<XmlTag> = None;
+    let mut close_start: Option<usize> = None;
+    loop {
+        let tag = match scanner.next_tag() {
+            Ok(Some(tag)) => tag,
+            Ok(None) => break,
+            Err(reason) => return Err(reason),
+        };
+        if !is_spreadsheet_ns(tag.ns.as_deref()) || tag.local != "sst" {
+            continue;
+        }
+        if !tag.closing && open.is_none() {
+            open = Some(tag);
+        } else if tag.closing && open.is_some() {
+            close_start = Some(tag.start);
+            break;
+        }
+    }
+    let open = open.ok_or_else(|| "missing <sst>".to_string())?;
+    let close = close_start.ok_or_else(|| "missing </sst>".to_string())?;
 
+    let si = qualified(&open.prefix, "si");
+    let t = qualified(&open.prefix, "t");
     let mut new_si = String::new();
     for text in appended {
         new_si.push_str(&format!(
-            r#"<si><t xml:space="preserve">{}</t></si>"#,
+            r#"<{si}><{t} xml:space="preserve">{}</{t}></{si}>"#,
             super::xlsx_cell_emit::xml_escape(text)
         ));
     }
 
-    let mut out = String::with_capacity(xml.len() + new_si.len());
-    out.push_str(&xml[..close]);
-    out.push_str(&new_si);
-    out.push_str(&xml[close..]);
-
     let new_unique = old_unique + appended.len();
-    out = bump_int_attr(&out, "uniqueCount", new_unique);
-    out = bump_int_attr_add(&out, "count", appended.len());
+    let mut edits: Vec<(usize, usize, String)> = vec![(close, close, new_si)];
+    let mut has_unique = false;
+    let mut has_count = false;
+    for attr in &open.attrs {
+        if attr.ns.is_some() {
+            continue;
+        }
+        if attr.local == "uniqueCount" {
+            has_unique = true;
+            edits.push((
+                attr.value_start,
+                attr.value_end,
+                new_unique.to_string(),
+            ));
+        } else if attr.local == "count" {
+            has_count = true;
+            let base = attr.value.parse::<usize>().unwrap_or(0);
+            edits.push((
+                attr.value_start,
+                attr.value_end,
+                (base + appended.len()).to_string(),
+            ));
+        }
+    }
+    let mut missing = String::new();
+    if !has_unique {
+        missing.push_str(&format!(r#" uniqueCount="{new_unique}""#));
+    }
+    if !has_count {
+        missing.push_str(&format!(r#" count="{}""#, appended.len()));
+    }
+    if !missing.is_empty() {
+        let insert = if open.self_closing {
+            open.end.saturating_sub(2)
+        } else {
+            open.end.saturating_sub(1)
+        };
+        edits.push((insert, insert, missing));
+    }
+    edits.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| b.1.cmp(&a.1)));
+    let mut out = xml.to_string();
+    for (start, end, replacement) in edits {
+        if start > end || end > out.len() {
+            return Err("sharedStrings.xml rewrite produced an invalid range".to_string());
+        }
+        out.replace_range(start..end, &replacement);
+    }
     Ok(out)
 }
 
-/// Replaces `attr="N"` with the given value, or inserts the attribute after the
-/// opening `<sst` tag when it is absent.
-fn bump_int_attr(xml: &str, attr: &str, value: usize) -> String {
-    let pattern = format!(r#"\b{attr}="(\d+)""#);
-    let Some(re) = crate::re_cache::dynamic(&pattern) else {
-        return xml.to_string();
-    };
-    if re.is_match(xml) {
-        re.replace(xml, format!(r#"{attr}="{value}""#)).to_string()
+fn qualified(prefix: &str, local: &str) -> String {
+    if prefix.is_empty() {
+        local.to_string()
     } else {
-        xml.replacen("<sst", &format!(r#"<sst {attr}="{value}""#), 1)
+        format!("{prefix}:{local}")
     }
 }
 
-/// Like [`bump_int_attr`] but ADDS `delta` to the existing value (used for
-/// `count`, whose base is read from the original document).
-fn bump_int_attr_add(xml: &str, attr: &str, delta: usize) -> String {
-    let pattern = format!(r#"\b{attr}="(\d+)""#);
-    let Some(re) = crate::re_cache::dynamic(&pattern) else {
-        return xml.to_string();
-    };
-    if re.is_match(xml) {
-        re.replace(xml, |caps: &regex::Captures| {
-            let base: usize = caps[1].parse().unwrap_or(0);
-            format!(r#"{attr}="{}""#, base + delta)
-        })
-        .to_string()
-    } else {
-        xml.replacen("<sst", &format!(r#"<sst {attr}="{delta}""#), 1)
-    }
-}

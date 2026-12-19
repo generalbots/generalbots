@@ -11,6 +11,23 @@ pub struct Case {
     pub engine: &'static str,
 }
 
+// Reviewed migration metadata. Every registered case carries the fields required
+// to inventory and retire its Node-era predecessor without discovery-by-name.
+#[derive(Serialize, Debug)]
+pub struct ManifestEntry {
+    pub id: &'static str,
+    pub category: &'static str,
+    pub fixtures: &'static [&'static str],
+    pub services: &'static [&'static str],
+    pub selection: &'static str,
+    pub expected: &'static str,
+    pub replacement: &'static str,
+    pub owner: &'static str,
+    pub status: &'static str,
+    pub required: bool,
+    pub reason: &'static str,
+}
+
 // Registration is intentionally separate from discovery. This table is the ONLY dispatch list.
 macro_rules! suite {
     ($id:literal, $file:literal, $issue:literal, $engine:literal, $($input:literal),+ $(,)?) => {
@@ -88,6 +105,133 @@ pub static CASES: &[Case] = &[
     ),
 ];
 
+macro_rules! manifest {
+    ($id:literal, $category:literal, $fixtures:expr, $selection:literal, $expected:literal, $replacement:literal, $owner:literal $(,)?) => {
+        ManifestEntry {
+            id: $id,
+            category: $category,
+            fixtures: $fixtures,
+            services: &["none"],
+            selection: $selection,
+            expected: $expected,
+            replacement: $replacement,
+            owner: $owner,
+            status: "scheduled",
+            required: true,
+            reason: "",
+        }
+    };
+}
+
+pub static MANIFEST: &[ManifestEntry] = &[
+    manifest!("chat.composer", "shared-ui-contract",
+        &["scripts/botcheck/src/ui/chat-composer-contract.js", "botui/ui/suite/chat/"],
+        "id chat.composer or feature prefix chat", "chat composer source contract passes",
+        "Rust QuickJS shared-ui worker (retires legacy chat composer contract)", "suite-chat"),
+    manifest!("chat.render", "shared-ui-contract",
+        &["scripts/botcheck/src/ui/chat-render-contract.js", "botui/ui/suite/chat/"],
+        "id chat.render or feature prefix chat", "chat render source contract passes",
+        "Rust QuickJS shared-ui worker (retires legacy chat render contract)", "suite-chat"),
+    manifest!("settings.model-key", "settings-pilot",
+        &[ "botui/ui/suite/settings/partials/12_model.html", "botui/ui/suite/settings/settings-model.js", "botui/ui/suite/settings/settings-model-tuning.js", "botserver/crates/botsettings/src/model_config/mod.rs", ],
+        "id settings.model-key or feature prefix settings", "48 Settings assertions pass",
+        "Rust QuickJS settings worker (retires legacy settings-model-key test)", "suite-settings"),
+    manifest!("mail.narrow", "suite-offline-port",
+        &["botui/ui/suite/tests/issue_3680_mail_narrow_offline.js", "botui/ui/suite/mail/"],
+        "id mail.narrow or feature prefix mail", "mail narrow offline regression passes in QuickJS",
+        "Rust QuickJS shared-ui worker (retires legacy mail narrow test)", "suite-mail"),
+    manifest!("notepad.more", "suite-offline-port",
+        &["botui/ui/suite/tests/issue_3684_notepad_more_offline.js", "botui/ui/suite/notepad/"],
+        "id notepad.more or feature prefix notepad", "notepad more-menu offline regression passes in QuickJS",
+        "Rust QuickJS shared-ui worker (retires legacy notepad more test)", "suite-office"),
+    manifest!("campaigns.social-narrow", "suite-offline-port",
+        &[ "botui/ui/suite/tests/issue_3686_narrow_offline.js", "botui/ui/suite/campaigns/", "botui/ui/suite/social/", ],
+        "id campaigns.social-narrow or feature prefix campaigns", "campaigns and social narrow offline regression passes in QuickJS",
+        "Rust QuickJS shared-ui worker (retires legacy campaigns social narrow test)", "suite-offline"),
+    manifest!("learn.narrow", "suite-offline-port",
+        &["botui/ui/suite/tests/issue_3688_learn_narrow_offline.js", "botui/ui/suite/learn/"],
+        "id learn.narrow or feature prefix learn", "learn narrow offline regression passes in QuickJS",
+        "Rust QuickJS shared-ui worker (retires legacy learn narrow test)", "suite-offline"),
+    manifest!("fraud.narrow", "suite-offline-port",
+        &["botui/ui/suite/tests/issue_3690_fraud_narrow_offline.js", "botui/ui/suite/fraud/"],
+        "id fraud.narrow or feature prefix fraud", "fraud narrow offline regression passes in QuickJS",
+        "Rust QuickJS shared-ui worker (retires legacy fraud narrow test)", "suite-xrm"),
+    manifest!("browser.narrow", "suite-offline-port",
+        &["botui/ui/suite/tests/issue_3694_browser_narrow_offline.js", "botui/ui/suite/browser/"],
+        "id browser.narrow or feature prefix browser", "browser narrow offline regression passes in QuickJS",
+        "Rust QuickJS shared-ui worker (retires legacy browser narrow test)", "suite-offline"),
+];
+
+const MANIFEST_STATUSES: &[&str] = &["scheduled", "skipped", "unavailable"];
+
+fn check_manifest_ids<'a>(
+    ids: impl IntoIterator<Item = &'a str>,
+    entries: &[ManifestEntry],
+) -> Result<(), String> {
+    let case_ids: BTreeSet<&str> = ids.into_iter().collect();
+    let mut manifest_ids = BTreeSet::new();
+    for entry in entries {
+        if !manifest_ids.insert(entry.id) {
+            return Err(format!("duplicate manifest id: {}", entry.id));
+        }
+        if !case_ids.contains(entry.id) {
+            return Err(format!("orphaned manifest entry: {}", entry.id));
+        }
+        for (label, value) in [
+            ("category", entry.category),
+            ("selection", entry.selection),
+            ("expected", entry.expected),
+            ("replacement", entry.replacement),
+            ("owner", entry.owner),
+            ("status", entry.status),
+        ] {
+            if value.trim().is_empty() || value.trim() == "-" {
+                return Err(format!("missing manifest {label} for {}", entry.id));
+            }
+        }
+        if !MANIFEST_STATUSES.contains(&entry.status) {
+            return Err(format!(
+                "unknown manifest status {:?} for {}",
+                entry.status, entry.id
+            ));
+        }
+        if entry.fixtures.is_empty()
+            || entry
+                .fixtures
+                .iter()
+                .any(|value| value.trim().is_empty() || value.trim() == "-")
+        {
+            return Err(format!("missing manifest fixtures for {}", entry.id));
+        }
+        if entry.services.is_empty()
+            || entry
+                .services
+                .iter()
+                .any(|value| value.trim().is_empty() || value.trim() == "-")
+        {
+            return Err(format!("missing manifest services for {}", entry.id));
+        }
+        if entry.status == "scheduled" {
+            if !entry.reason.trim().is_empty() {
+                return Err(format!("scheduled manifest entry has a reason: {}", entry.id));
+            }
+        } else if entry.reason.trim().is_empty() {
+            return Err(format!(
+                "{} manifest entry needs a reason: {}",
+                entry.status, entry.id
+            ));
+        }
+    }
+    if let Some(missing) = case_ids.difference(&manifest_ids).next() {
+        return Err(format!("registered case has no manifest entry: {missing}"));
+    }
+    Ok(())
+}
+
+pub fn manifest_entry(id: &str) -> Option<&'static ManifestEntry> {
+    MANIFEST.iter().find(|entry| entry.id == id)
+}
+
 pub fn inventory(paths: &[String]) -> BTreeSet<&str> {
     paths
         .iter()
@@ -101,6 +245,7 @@ pub fn inventory(paths: &[String]) -> BTreeSet<&str> {
 }
 
 pub fn validate<'a>(paths: &'a [String], root: &Path) -> Result<BTreeSet<&'a str>, String> {
+    check_manifest_ids(CASES.iter().map(|case| case.id), MANIFEST)?;
     let candidates = inventory(paths);
     let mut pending = candidates.clone();
     let mut ids = BTreeSet::new();
@@ -168,6 +313,15 @@ pub fn select(selector: &str, changes: &[String]) -> Result<Vec<&'static Case>, 
     }
 }
 
+pub fn shard<'a>(cases: Vec<&'a Case>, part: usize, total: usize) -> Vec<&'a Case> {
+    cases
+        .into_iter()
+        .enumerate()
+        .filter(|(index, _)| index % total == part.saturating_sub(1))
+        .map(|(_, case)| case)
+        .collect()
+}
+
 pub fn execute(root: &Path, id: &str) -> Result<String, String> {
     let case = CASES
         .iter()
@@ -214,4 +368,82 @@ mod tests {
         assert_eq!(select("settings.model-key", &[]).unwrap().len(), 1);
         assert!(execute(Path::new("."), "../../file.js").is_err());
     }
+
+    #[test]
+    fn shards_partition_registered_cases_exactly_once() {
+        for total in 1..=5 {
+            let mut ids = BTreeSet::new();
+            for part in 1..=total {
+                for case in shard(CASES.iter().collect(), part, total) {
+                    assert!(ids.insert(case.id), "duplicate case in shard partition");
+                }
+            }
+            assert_eq!(ids.len(), CASES.len());
+        }
+        let empty = shard(CASES.iter().collect(), 99, 100);
+        assert!(empty.is_empty());
+    }
+
+    fn manifest_entry(id: &'static str) -> ManifestEntry {
+        ManifestEntry {
+            id,
+            category: "test",
+            fixtures: &["fixture"],
+            services: &["none"],
+            selection: "id",
+            expected: "pass",
+            replacement: "Rust port",
+            owner: "suite-test",
+            status: "scheduled",
+            required: true,
+            reason: "",
+        }
+    }
+
+    #[test]
+    fn manifest_records_reviewed_fields_for_every_registered_case() {
+        assert!(check_manifest_ids(CASES.iter().map(|case| case.id), MANIFEST).is_ok());
+        assert_eq!(MANIFEST.len(), CASES.len());
+        let settings = MANIFEST
+            .iter()
+            .find(|entry| entry.id == "settings.model-key")
+            .expect("settings manifest row");
+        assert_eq!(settings.category, "settings-pilot");
+        assert_eq!(settings.expected, "48 Settings assertions pass");
+        assert!(settings.fixtures.contains(&"botui/ui/suite/settings/partials/12_model.html"));
+        for entry in MANIFEST {
+            assert!(!entry.category.is_empty());
+            assert!(!entry.fixtures.is_empty());
+            assert!(!entry.services.is_empty());
+            assert!(!entry.selection.is_empty());
+            assert!(!entry.expected.is_empty());
+            assert!(!entry.replacement.is_empty());
+            assert!(!entry.owner.is_empty());
+            assert_eq!(entry.status, "scheduled");
+            assert!(entry.required);
+        }
+    }
+
+    #[test]
+    fn manifest_rejects_duplicate_orphan_missing_and_unavailable_without_reason() {
+        let good = manifest_entry("a");
+        assert!(check_manifest_ids(["a"], std::slice::from_ref(&good)).is_ok());
+        let duplicate = [manifest_entry("a"), manifest_entry("a")];
+        assert!(check_manifest_ids(["a"], &duplicate).is_err());
+        let orphan = [manifest_entry("b")];
+        assert!(check_manifest_ids(["a"], &orphan).is_err());
+        let missing = [manifest_entry("a")];
+        assert!(check_manifest_ids(["a", "b"], &missing).is_err());
+        let mut bad = manifest_entry("a");
+        bad.status = "unavailable";
+        assert!(check_manifest_ids(["a"], &[bad]).is_err());
+        let mut skipped = manifest_entry("a");
+        skipped.status = "skipped";
+        skipped.reason = "requires live provider";
+        assert!(check_manifest_ids(["a"], &[skipped]).is_ok());
+        let mut empty = manifest_entry("a");
+        empty.fixtures = &[];
+        assert!(check_manifest_ids(["a"], &[empty]).is_err());
+    }
+
 }

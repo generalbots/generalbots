@@ -40,9 +40,10 @@ as a sign-in requirement rather than an empty console.
 
 The **Transfer** dialog keeps its reason and internal note with the conversation
 they were typed for: opening another conversation shows that conversation's own
-draft or the default fields, and a successful transfer clears only its draft.
-A workspace change discards the drafts, and the conversation thread shows the
-transfer reason without the internal note.
+draft or the default fields, and a successful transfer clears only the submitted
+draft (edits typed while it was pending stay). A workspace, branch, account,
+session or bot change discards drafts, thread and briefing, and the conversation
+thread shows the transfer reason without the internal note.
 
 ### Analytics
 

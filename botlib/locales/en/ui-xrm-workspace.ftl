@@ -89,6 +89,7 @@ xrm-cp-failed = Failed
 xrm-cp-copy = Copy
 xrm-cp-error = Campaign action failed. Refresh and try again.
 xrm-cp-conflict = Campaign or audience changed. Refresh and review again.
+xrm-cp-transport-unavailable = Delivery transport is not configured. The draft and audience were kept; configure the channel and try again.
 xrm-cp-empty = No campaigns yet. Create a draft to start.
 xrm-cp-none = No campaigns match these filters.
 xrm-cp-legacy = Use Campaign Studio for campaigns without an XRM email audience.
@@ -172,3 +173,18 @@ xrm-record-created = Created { $entity }
 xrm-stage-move-failed = The stage change was not saved. Check your access and try again.
 xrm-stage-request-failed = The request did not reach the server. Check your connection and try again.
 xrm-delete-confirm = Delete this { $entity }? The action is recorded in the audit trail.
+
+# #4448 — compact record details and activity form
+xrm-record-details = Record details
+xrm-activity-type = Activity type
+xrm-activity-timeline = Activity timeline
+xrm-activity-empty = No activities recorded yet
+xrm-activity-placeholder = What happened?
+xrm-activity-log = Log
+xrm-activity-failed = Activity failed ({ $status })
+xrm-deals-and-contacts = Deals & contacts
+xrm-no-deals-linked = No deals linked yet
+xrm-nothing-linked-account = Nothing linked to this account yet
+xrm-field-revenue = Revenue
+xrm-lost-reason-placeholder = Lost reason (used when the stage is lost)
+xrm-save-reason = Save reason

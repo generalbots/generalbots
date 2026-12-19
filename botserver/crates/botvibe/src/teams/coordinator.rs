@@ -67,6 +67,7 @@ impl TeamCoordinator {
             project_id: None,
             project_name: None,
             pipeline_mode: None,
+            retry_of: None,
         };
         let mut run = VibeRun::new(
             runtime.bot_id,

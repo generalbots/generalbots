@@ -1,0 +1,580 @@
+{
+  "schema_version": 1,
+  "corpus": "botsampledocs",
+  "revision": "2026-12-17.1",
+  "issue": 4245,
+  "status": "offline-verified-native-pending",
+  "matrix_kind": "per-file-per-stage",
+  "allowed_outcomes": [
+    "open verified",
+    "round-trip verified",
+    "protected read-only",
+    "failed",
+    "not run"
+  ],
+  "compatibility_claim": {
+    "kind": "per-case-only",
+    "blanket_format_or_percentage_claim": false,
+    "desktop_office_certified": false,
+    "statement": "Each file is reported separately. Offline structural, semantic and LibreOffice render checks are recorded; Microsoft Office desktop reopen and product open -> edit -> save stages are NOT RUN. No percentage or format-wide compatibility claim overrides any individual data-loss failure."
+  },
+  "offline_render_environment": {
+    "tool": "LibreOffice 26.8.2.2 680(Build:2)",
+    "os": "Linux 6.12.113+deb13-amd64 x86_64",
+    "mode": "headless PDF export and pdftotext extraction",
+    "limitations": "Environment-specific render evidence only; not Microsoft Word/Excel/PowerPoint and not a reviewed pixel baseline."
+  },
+  "cases": [
+    {
+      "id": "DOCX-AGREEMENT-01",
+      "format": "docx",
+      "role": "combined-complex-case",
+      "issues": [
+        4245,
+        4246,
+        4247,
+        4248,
+        4255,
+        4256,
+        4257,
+        4258
+      ],
+      "required_checks": [
+        {
+          "issue": 4246,
+          "check": "combined fixture is pinned by SHA-256 with required parts, relationships and structural counts"
+        },
+        {
+          "issue": 4247,
+          "check": "negative controls reject damaged copies and no semantic delta is hidden by similarity"
+        },
+        {
+          "issue": 4248,
+          "check": "underline/significant spaces survive no-edit and TERM-12 -> TERM-18 edits"
+        },
+        {
+          "issue": 4255,
+          "check": "failed reads and restarts keep pristine original bytes and corpus revision intact"
+        },
+        {
+          "issue": 4256,
+          "check": "revisions, comments and comment anchors stay attached across save"
+        },
+        {
+          "issue": 4257,
+          "check": "live fields, bookmarks and footnote references remain intact"
+        },
+        {
+          "issue": 4258,
+          "check": "section layout, page fields, headers, inherited footer, lists and anchors remain intact"
+        }
+      ],
+      "input_sha256": "a0d12d7f4cca997726c382decd05ae6a5ae8c1b2ea0aec2e18c41c161a73ff1e",
+      "unmodified_output_sha256": "a0d12d7f4cca997726c382decd05ae6a5ae8c1b2ea0aec2e18c41c161a73ff1e",
+      "edited_output_sha256": "36dddd709f27ac855987f50d5391e6e25c147abdcdde74a14a0f1e1b45abb451",
+      "result_report": "botsampledocs/results/2026-12-17.1/DOCX-AGREEMENT-01.json",
+      "stages": {
+        "structure_verification": {
+          "status": "PASS",
+          "evidence": "verify-manifest pinned parts/relationships/counts"
+        },
+        "unmodified_offline_semantic": {
+          "status": "PASS",
+          "minimal_diff": []
+        },
+        "edited_offline_semantic": {
+          "status": "PASS",
+          "allowed_deltas": [
+            {
+              "kind": "text_token_replacement",
+              "part": "word/document.xml",
+              "from": "TERM-12",
+              "to": "TERM-18",
+              "count": 1
+            }
+          ]
+        },
+        "libreoffice_render": {
+          "status": "PASS",
+          "unmodified_pages": 3,
+          "edited_pages": 3,
+          "tool": "LibreOffice 26.8.2.2 680(Build:2)"
+        },
+        "open_verified": "not run",
+        "round_trip_verified": "not run",
+        "protected_read_only": "not run",
+        "failed": false,
+        "native_desktop_reopen": "not run",
+        "product_open_edit_save": "not run"
+      },
+      "known_failures": [],
+      "notes": "Offline evidence is per-file; Microsoft Office desktop reopen and product routes remain not run."
+    },
+    {
+      "id": "XLSX-CLOSE-01",
+      "format": "xlsx",
+      "role": "combined-complex-case",
+      "issues": [
+        4245,
+        4246,
+        4247,
+        4249,
+        4251,
+        4252,
+        4253,
+        4254,
+        4262,
+        4264
+      ],
+      "required_checks": [
+        {
+          "issue": 4246,
+          "check": "combined fixture is pinned by SHA-256 with required parts, relationships and structural counts"
+        },
+        {
+          "issue": 4247,
+          "check": "negative controls reject damaged formula caches and semantic deltas"
+        },
+        {
+          "issue": 4249,
+          "check": "prefixed cells and sheets bind to their original parts"
+        },
+        {
+          "issue": 4251,
+          "check": "chart dependencies rewrite on sheet rename"
+        },
+        {
+          "issue": 4252,
+          "check": "one-unit B7 correction reconciles recalculated totals and chart series"
+        },
+        {
+          "issue": 4253,
+          "check": "shared formula group remains live when one member changes"
+        },
+        {
+          "issue": 4254,
+          "check": "two native PivotTables share one cache and the chart sheet survives save"
+        },
+        {
+          "issue": 4262,
+          "check": "named validation list and formula conditional formatting stay resolved"
+        },
+        {
+          "issue": 4264,
+          "check": "print ranges/titles, panes and quoted worksheet names survive save"
+        }
+      ],
+      "input_sha256": "b25570f87999e86a9bffe3729ce0b348899da8d1d89ba426d91961ae0c245722",
+      "unmodified_output_sha256": "b25570f87999e86a9bffe3729ce0b348899da8d1d89ba426d91961ae0c245722",
+      "edited_output_sha256": "2f279871aa1e798d56482d5087883aff8376095978381c410f5f8afff299fe56",
+      "result_report": "botsampledocs/results/2026-12-17.1/XLSX-CLOSE-01.json",
+      "stages": {
+        "structure_verification": {
+          "status": "PASS",
+          "evidence": "verify-manifest pinned parts/relationships/counts"
+        },
+        "unmodified_offline_semantic": {
+          "status": "PASS",
+          "minimal_diff": []
+        },
+        "edited_offline_semantic": {
+          "status": "PASS",
+          "allowed_deltas": [
+            {
+              "kind": "xlsx_value_change",
+              "sheet": "Transactions",
+              "cell": "B7",
+              "delta": 1
+            }
+          ]
+        },
+        "libreoffice_render": {
+          "status": "PASS",
+          "unmodified_pages": 5,
+          "edited_pages": 5,
+          "tool": "LibreOffice 26.8.2.2 680(Build:2)"
+        },
+        "open_verified": "not run",
+        "round_trip_verified": "not run",
+        "protected_read_only": "not run",
+        "failed": false,
+        "native_desktop_reopen": "not run",
+        "product_open_edit_save": "not run"
+      },
+      "known_failures": [],
+      "notes": "Offline evidence is per-file; Microsoft Office desktop reopen and product routes remain not run."
+    },
+    {
+      "id": "PPTX-BOARD-01",
+      "format": "pptx",
+      "role": "combined-complex-case",
+      "issues": [
+        4245,
+        4246,
+        4247,
+        4250,
+        4259,
+        4260,
+        4261,
+        4263
+      ],
+      "required_checks": [
+        {
+          "issue": 4246,
+          "check": "combined fixture is pinned by SHA-256 with required parts, relationships and structural counts"
+        },
+        {
+          "issue": 4247,
+          "check": "negative controls reject swapped picture bindings and semantic deltas"
+        },
+        {
+          "issue": 4250,
+          "check": "complete slide order resolves identically under equivalent XML syntax"
+        },
+        {
+          "issue": 4259,
+          "check": "slide, notes and comment identity survives identical titles and save"
+        },
+        {
+          "issue": 4260,
+          "check": "timing and build targets stay attached to the intended grouped shape"
+        },
+        {
+          "issue": 4261,
+          "check": "editable chart, embedded workbook and SmartArt parts remain intact"
+        },
+        {
+          "issue": 4263,
+          "check": "multiple masters/themes and inherited placeholder behavior remain intact"
+        }
+      ],
+      "input_sha256": "2b68d35182d3aff298a71695b85b87d8ded16a66dea5359a9efc25768d6507b8",
+      "unmodified_output_sha256": "2b68d35182d3aff298a71695b85b87d8ded16a66dea5359a9efc25768d6507b8",
+      "edited_output_sha256": "6a1a975fdde8bdbbd04a4d9952ac6d6bf171e010215d76291e70bb4b4e8d1ad9",
+      "result_report": "botsampledocs/results/2026-12-17.1/PPTX-BOARD-01.json",
+      "stages": {
+        "structure_verification": {
+          "status": "PASS",
+          "evidence": "verify-manifest pinned parts/relationships/counts"
+        },
+        "unmodified_offline_semantic": {
+          "status": "PASS",
+          "minimal_diff": []
+        },
+        "edited_offline_semantic": {
+          "status": "PASS",
+          "allowed_deltas": [
+            {
+              "kind": "text_token_replacement",
+              "part": "ppt/slides/slide2.xml",
+              "from": "Q3 review",
+              "to": "Q4 review",
+              "count": 1
+            }
+          ]
+        },
+        "libreoffice_render": {
+          "status": "PASS",
+          "unmodified_pages": 3,
+          "edited_pages": 3,
+          "tool": "LibreOffice 26.8.2.2 680(Build:2)"
+        },
+        "open_verified": "not run",
+        "round_trip_verified": "not run",
+        "protected_read_only": "not run",
+        "failed": false,
+        "native_desktop_reopen": "not run",
+        "product_open_edit_save": "not run"
+      },
+      "known_failures": [],
+      "notes": "Offline evidence is per-file; Microsoft Office desktop reopen and product routes remain not run."
+    },
+    {
+      "id": "DOCX-RESUME-01",
+      "format": "docx",
+      "role": "pinned-starter-no-edit-control",
+      "issues": [
+        4245,
+        4246,
+        4247,
+        4248,
+        4255,
+        4256,
+        4257,
+        4258
+      ],
+      "required_checks": [
+        {
+          "issue": 4246,
+          "check": "pinned starter hash, parts, relationships and counts verified"
+        },
+        {
+          "issue": 4247,
+          "check": "no-edit save control has zero semantic deltas; negative controls reject data loss"
+        },
+        {
+          "issue": 4248,
+          "check": "underline and significant spaces preserved"
+        },
+        {
+          "issue": 4255,
+          "check": "pristine original bytes remain immutable across failed reads/restarts"
+        },
+        {
+          "issue": 4256,
+          "check": "revisions, comments and anchors preserved"
+        },
+        {
+          "issue": 4257,
+          "check": "live fields, bookmarks and note references retained"
+        },
+        {
+          "issue": 4258,
+          "check": "section layout, headers, page numbers, lists and anchors preserved"
+        }
+      ],
+      "input_sha256": "6c4bd777d19cad248c570ecbcca3e18159ba7665aff13379ea3297657c43310d",
+      "unmodified_output_sha256": "6c4bd777d19cad248c570ecbcca3e18159ba7665aff13379ea3297657c43310d",
+      "edited_output_sha256": null,
+      "result_report": "botsampledocs/results/2026-12-17.1/DOCX-RESUME-01.json",
+      "stages": {
+        "structure_verification": {
+          "status": "PASS",
+          "evidence": "verify-manifest pinned parts/relationships/counts"
+        },
+        "unmodified_offline_semantic": {
+          "status": "PASS",
+          "minimal_diff": []
+        },
+        "edited_offline_semantic": {
+          "status": "not applicable",
+          "reason": "no-edit starter control; target combined case runs the edit"
+        },
+        "libreoffice_render": {
+          "status": "PASS",
+          "unmodified_pages": 2,
+          "tool": "LibreOffice 26.8.2.2 680(Build:2)"
+        },
+        "open_verified": "not run",
+        "round_trip_verified": "not run",
+        "protected_read_only": "not run",
+        "failed": false,
+        "native_desktop_reopen": "not run",
+        "product_open_edit_save": "not run"
+      },
+      "known_failures": [],
+      "notes": "Pinned starter no-edit control; combined complex case is the target for edited checks."
+    },
+    {
+      "id": "XLSX-PAINEL-01",
+      "format": "xlsx",
+      "role": "pinned-starter-no-edit-control",
+      "issues": [
+        4245,
+        4246,
+        4247,
+        4249,
+        4251,
+        4252,
+        4253,
+        4254,
+        4262,
+        4264
+      ],
+      "required_checks": [
+        {
+          "issue": 4246,
+          "check": "pinned starter hash, parts, relationships and counts verified"
+        },
+        {
+          "issue": 4247,
+          "check": "no-edit save control has zero semantic deltas; negative controls reject stale caches"
+        },
+        {
+          "issue": 4249,
+          "check": "prefixed cells/sheets bind to original parts"
+        },
+        {
+          "issue": 4251,
+          "check": "chart dependencies rewrite on sheet rename"
+        },
+        {
+          "issue": 4252,
+          "check": "one-unit correction reconciles totals and charts"
+        },
+        {
+          "issue": 4253,
+          "check": "shared formulas stay live when one member changes"
+        },
+        {
+          "issue": 4254,
+          "check": "native pivots, cache sharing and chart sheet preserved"
+        },
+        {
+          "issue": 4262,
+          "check": "named validation lists and formula-based formatting preserved"
+        },
+        {
+          "issue": 4264,
+          "check": "print ranges and repeated titles preserved"
+        }
+      ],
+      "input_sha256": "39e3e650a0fd430cb76424c947acb028344a2d0d402df499d548923b6192a33b",
+      "unmodified_output_sha256": "39e3e650a0fd430cb76424c947acb028344a2d0d402df499d548923b6192a33b",
+      "edited_output_sha256": null,
+      "result_report": "botsampledocs/results/2026-12-17.1/XLSX-PAINEL-01.json",
+      "stages": {
+        "structure_verification": {
+          "status": "PASS",
+          "evidence": "verify-manifest pinned parts/relationships/counts"
+        },
+        "unmodified_offline_semantic": {
+          "status": "PASS",
+          "minimal_diff": []
+        },
+        "edited_offline_semantic": {
+          "status": "not applicable",
+          "reason": "no-edit starter control; target combined case runs the edit"
+        },
+        "libreoffice_render": {
+          "status": "PASS",
+          "unmodified_pages": 49,
+          "tool": "LibreOffice 26.8.2.2 680(Build:2)"
+        },
+        "open_verified": "not run",
+        "round_trip_verified": "not run",
+        "protected_read_only": "not run",
+        "failed": false,
+        "native_desktop_reopen": "not run",
+        "product_open_edit_save": "not run"
+      },
+      "known_failures": [],
+      "notes": "Pinned starter no-edit control; combined complex case is the target for edited checks."
+    },
+    {
+      "id": "PPTX-NUTRITION-01",
+      "format": "pptx",
+      "role": "pinned-starter-no-edit-control",
+      "issues": [
+        4245,
+        4246,
+        4247,
+        4250,
+        4259,
+        4260,
+        4261,
+        4263
+      ],
+      "required_checks": [
+        {
+          "issue": 4246,
+          "check": "pinned starter hash, parts, relationships and counts verified"
+        },
+        {
+          "issue": 4247,
+          "check": "no-edit save control has zero semantic deltas; negative controls reject swapped pictures"
+        },
+        {
+          "issue": 4250,
+          "check": "complete slide order resolved under equivalent XML syntax"
+        },
+        {
+          "issue": 4259,
+          "check": "slide/notes/comment identity preserved when titles match"
+        },
+        {
+          "issue": 4260,
+          "check": "timing and build targets stay attached to grouped shapes"
+        },
+        {
+          "issue": 4261,
+          "check": "editable charts, embedded workbooks and SmartArt preserved"
+        },
+        {
+          "issue": 4263,
+          "check": "multiple template designs and inherited placeholders retained"
+        }
+      ],
+      "input_sha256": "c93cbd2f6e7d9bb98350ba26c9af23a1674f33908316f33d0cff1c25ae4eeeb0",
+      "unmodified_output_sha256": "c93cbd2f6e7d9bb98350ba26c9af23a1674f33908316f33d0cff1c25ae4eeeb0",
+      "edited_output_sha256": null,
+      "result_report": "botsampledocs/results/2026-12-17.1/PPTX-NUTRITION-01.json",
+      "stages": {
+        "structure_verification": {
+          "status": "PASS",
+          "evidence": "verify-manifest pinned parts/relationships/counts"
+        },
+        "unmodified_offline_semantic": {
+          "status": "PASS",
+          "minimal_diff": []
+        },
+        "edited_offline_semantic": {
+          "status": "not applicable",
+          "reason": "no-edit starter control; target combined case runs the edit"
+        },
+        "libreoffice_render": {
+          "status": "PASS",
+          "unmodified_pages": 11,
+          "tool": "LibreOffice 26.8.2.2 680(Build:2)"
+        },
+        "open_verified": "not run",
+        "round_trip_verified": "not run",
+        "protected_read_only": "not run",
+        "failed": false,
+        "native_desktop_reopen": "not run",
+        "product_open_edit_save": "not run"
+      },
+      "known_failures": [],
+      "notes": "Pinned starter no-edit control; combined complex case is the target for edited checks."
+    }
+  ],
+  "negative_controls": [
+    {
+      "id": "NEG-DOCX-CHANGED-HEADER",
+      "expected": "rejected",
+      "evidence": "bottest-fidelity negative-controls"
+    },
+    {
+      "id": "NEG-XLSX-WRONG-FORMULA",
+      "expected": "rejected",
+      "evidence": "bottest-fidelity negative-controls"
+    },
+    {
+      "id": "NEG-PPTX-SWAPPED-PICTURES",
+      "expected": "rejected",
+      "evidence": "bottest-fidelity negative-controls"
+    }
+  ],
+  "known_failures": [],
+  "unverified_stages": [
+    {
+      "stages": [
+        "open_verified",
+        "round_trip_verified",
+        "protected_read_only"
+      ],
+      "reason": "No Microsoft Office desktop or built product route is available offline; not run, not counted as pass.",
+      "cases": [
+        "DOCX-AGREEMENT-01",
+        "XLSX-CLOSE-01",
+        "PPTX-BOARD-01",
+        "DOCX-RESUME-01",
+        "XLSX-PAINEL-01",
+        "PPTX-NUTRITION-01"
+      ]
+    }
+  ],
+  "summary": {
+    "cases_total": 6,
+    "combined_cases_total": 3,
+    "starter_controls_total": 3,
+    "offline_structure_passed": 6,
+    "offline_unmodified_semantic_passed": 6,
+    "offline_edited_semantic_passed": 3,
+    "offline_libreoffice_render_passed": 6,
+    "native_desktop_verified": 0,
+    "product_route_verified": 0,
+    "individual_data_loss_failures": 0,
+    "blanket_percentage_override": false
+  }
+}

@@ -64,6 +64,34 @@ Banking is a financial reconciliation system within General Bots Suite. Connect 
 | **Reference** | Match by invoice or reference |
 | **Manual** | User-assigned matches |
 
+### Pluggy Open Finance Pilot (Brazilian Business Accounts)
+
+Integrations → Explore → Banking includes a single **Pluggy** entry for
+Brazilian business accounts. The setup flow discovers eligible institutions
+(Banco do Brasil, Itaú, Bradesco, Santander and Nubank) and returns only
+selected BRL business checking accounts; unsupported account types and
+currencies stay disabled with an explicit limitation. Item, connector, consent
+and account identifiers stay distinct, and the read-only scopes cover accounts,
+balances and transactions only. The importer maps posted and pending BRL
+entries, bank references, booking times, fees and Pix receipt identifiers into
+the shared bank-feed ledger; importing never posts a Billing payment.
+
+Only workspaces listed in `GB_PLUGGY_PILOT_WORKSPACES` (or
+`PLUGGY_PILOT_WORKSPACES`) can use the pilot; an empty list denies every
+workspace. **Production permissions are pending provider confirmation**: every
+production matrix entry stays disabled with `production_permissions_pending`,
+activation and sync reject production, and the UI labels sandbox and production
+explicitly. **A sandbox fixture does not establish bank coverage.**
+
+The partial-payment journey is covered offline by
+`scripts/botcheck/tests/issue_4388_billing_review.rs` using the sanitized
+fixture `scripts/botcheck/tests/fixtures/issue_4388/pluggy_partial_payment_journey.json`:
+importing a duplicated BRL 600 credit and a distinct BRL 400 credit yields two
+posted credits, and the Billing credit review child (#4389) previews and
+confirms the BRL 600 credit as a partial payment (R$ 600 paid, R$ 400 due,
+status `partial`) before the BRL 400 credit settles the remainder. Replaying a
+confirmation is idempotent and no payment is posted during import.
+
 ---
 
 ## Keyboard Shortcuts

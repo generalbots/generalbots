@@ -104,7 +104,13 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
     var backToAnalysis = document.getElementById("btnBackToAnalysis");
     if (extract) extract.hidden = !state.file || Boolean(settings.fromReview);
     if (backToAnalysis) backToAnalysis.hidden = true;
-    if (!settings.fromReview) setStatus(evidenceModule() ? evidenceModule().statusKey(data && data.status) : "unknown");
+    if (!settings.fromReview) {
+      var resultsTitle = document.getElementById("resultsTitle");
+      if (resultsTitle) {
+        resultsTitle.textContent = tabLabel(state.runTab || state.tab) + " · " + t("vision-results", "Results");
+      }
+      setStatus(evidenceModule() ? evidenceModule().statusKey(data && data.status) : "unknown");
+    }
     body.innerHTML = (settings.fromReview ? "" : areaNote()) + (evidenceModule()
       ? evidenceModule().renderAnalysis(data, settings)
       : '<div class="empty-state" role="status">' + escapeHtml(t("vision-status-unknown", "Not recorded")) + "</div>");
@@ -162,6 +168,10 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
   function renderBarcodeResults(data) {
     var body = document.getElementById("resultsBody");
     if (!body) return;
+    var resultsTitle = document.getElementById("resultsTitle");
+    if (resultsTitle) {
+      resultsTitle.textContent = tabLabel(state.runTab || state.tab) + " · " + t("vision-results", "Results");
+    }
     var codes = data && Array.isArray(data.barcodes) ? data.barcodes : [];
     var html = '<div class="barcode-results" role="list" aria-label="Detected codes">';
     if (!codes.length) {
@@ -965,8 +975,10 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
         else if (state.file) selection.enable();
       }
       // Switching mode is browsing, not a request: show the editable panel
-      // without asking the caption service for a draft.
-      if (state.tab === "describe" && state.file && state.reviewId === null) {
+      // without asking the caption service for a draft. Keep the pending
+      // analysis pane intact while a request for this upload is still running.
+      if (state.tab === "describe" && state.file && state.reviewId === null &&
+          state.status !== "checking") {
         runAltText({ token: state.token, file: state.file, tab: state.tab }, state.file, false);
       } else if (state.status !== "idle") {
         setStatus(state.status);
@@ -1063,8 +1075,13 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
       resultsBody.innerHTML = '<div class="empty-state">' +
         escapeHtml(t("vision-upload-prompt", "Upload an image to analyze")) + "</div>";
     }
+    var resultsTitle = document.getElementById("resultsTitle");
+    if (resultsTitle) resultsTitle.textContent = t("vision-results", "Results");
     var resultsArea = document.getElementById("resultsArea");
-    if (resultsArea) resultsArea.style.display = "none";
+    if (resultsArea) {
+      resultsArea.style.display = "none";
+      resultsArea.classList.remove("vision-mobile-source", "vision-mobile-grid");
+    }
     var preview = previewNodes().preview;
     if (preview) preview.hidden = true;
     var back = document.getElementById("btnBackToUpload");
@@ -1077,10 +1094,8 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
     if (state.previewUrl) URL.revokeObjectURL(state.previewUrl);
     state.previewUrl = null;
     if (fileInput) fileInput.value = "";
+    setStatus("idle");
     if (chooseImage) chooseImage.focus();
-    if (window.__visionAssistant) {
-      window.__visionAssistant.update({ context: tabLabel(state.tab) + " · " + statusLabel("idle") });
-    }
   });
 
   loadHistory();

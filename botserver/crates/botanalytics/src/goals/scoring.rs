@@ -40,7 +40,7 @@ pub enum ScoringType {
 }
 
 impl ScoringType {
-    pub(crate) fn from_label(label: &str) -> Self {
+    pub fn from_label(label: &str) -> Self {
         match label {
             "percentage" => Self::Percentage,
             "inverse" => Self::Inverse,
@@ -49,7 +49,7 @@ impl ScoringType {
         }
     }
 
-    pub(crate) fn as_str(self) -> &'static str {
+    pub fn as_str(self) -> &'static str {
         match self {
             Self::Linear => "linear",
             Self::Percentage => "percentage",
@@ -134,9 +134,14 @@ pub(crate) fn score_from_progress(progress: f32) -> f32 {
     round_score(f64::from(progress) / 100.0)
 }
 
-/// One key result on the 0–1 scale.
-pub(crate) fn key_result_score(input: &KeyResultScoreInput) -> f32 {
-    let raw = match input.scoring_type {
+/// Unrounded attainment of one key result: `1.0` means the target is met.
+///
+/// Kept separate from [`key_result_score`] so lifecycle decisions (stopping a
+/// run, a key-result badge) use the exact ratio, not the four-decimal value the
+/// API publishes. A value such as `99.99999` of `100` rounds to `1.0` for
+/// display but has not reached the target.
+pub(crate) fn raw_attainment(input: &KeyResultScoreInput) -> f64 {
+    match input.scoring_type {
         ScoringType::Linear => interpolated(
             input.start_value,
             input.target_value,
@@ -156,9 +161,65 @@ pub(crate) fn key_result_score(input: &KeyResultScoreInput) -> f32 {
             input.current_value,
             Direction::Lower,
         ),
-        ScoringType::Binary => reached(input.current_value, input.target_value, Direction::Higher),
-    };
-    round_score(raw)
+        ScoringType::Binary => {
+            let direction = if input.target_value < input.start_value {
+                Direction::Lower
+            } else {
+                Direction::Higher
+            };
+            reached(input.current_value, input.target_value, direction)
+        }
+    }
+}
+
+/// Shared unrounded attainment for any metric source, program outcome,
+/// check-in or run. Mirrors [`ScoringType`] rules; `NaN` stays non-finite.
+pub fn key_result_attainment(
+    scoring_type: ScoringType,
+    start_value: f64,
+    target_value: f64,
+    current_value: f64,
+) -> f64 {
+    raw_attainment(&KeyResultScoreInput::new(
+        scoring_type,
+        start_value,
+        target_value,
+        current_value,
+        1.0,
+    ))
+}
+
+/// True when the measured value has reached its target under the key result's
+/// scoring semantics. Uses the unrounded attainment, so rounding near the
+/// threshold can never complete a goal halfway.
+pub fn key_result_reached(
+    scoring_type: ScoringType,
+    start_value: f64,
+    target_value: f64,
+    current_value: f64,
+) -> bool {
+    let attainment = key_result_attainment(scoring_type, start_value, target_value, current_value);
+    attainment.is_finite() && attainment >= 1.0
+}
+
+/// Display progress (0–100) under the same scoring semantics as the score.
+pub fn key_result_progress_percent(
+    scoring_type: ScoringType,
+    start_value: f64,
+    target_value: f64,
+    current_value: f64,
+) -> u8 {
+    let attainment = key_result_attainment(scoring_type, start_value, target_value, current_value);
+    if !attainment.is_finite() {
+        return 0;
+    }
+    let percent = (attainment.clamp(0.0, 1.0) * 100.0).round();
+    u8::try_from(percent as i64).unwrap_or(100)
+}
+
+/// One key result on the 0–1 scale.
+pub(crate) fn key_result_score(input: &KeyResultScoreInput) -> f32 {
+    round_score(raw_attainment(input))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

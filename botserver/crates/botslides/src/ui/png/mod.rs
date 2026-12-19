@@ -225,12 +225,20 @@ fn draw_element(canvas: &mut Canvas, element: &SlideElement, scale_x: f64, scale
 /// page's aspect ratio, so a deck slide stays 16:9 and a poster comes out tall
 /// instead of squashed (#3095).
 pub fn export_slide_to_png(slide: &Slide, width: u32) -> Result<Vec<u8>, String> {
+    let page = crate::layouts::page_for_slide(slide);
+    export_slide_to_png_on_page(slide, width, page)
+}
+
+fn export_slide_to_png_on_page(
+    slide: &Slide,
+    width: u32,
+    page: crate::layouts::SlidePage,
+) -> Result<Vec<u8>, String> {
     if width == 0 || width > MAX_PNG_SIDE {
         return Err(format!(
             "PNG width must be between 1 and {MAX_PNG_SIDE}, got {width}"
         ));
     }
-    let page = crate::layouts::page_for_slide(slide);
     let mut output_width = width;
     let mut height = (page.height * f64::from(width) / page.width)
         .round()
@@ -283,14 +291,16 @@ pub fn export_slide_index_to_png(
         .slides
         .get(slide_index)
         .ok_or_else(|| "Slide not found".to_string())?;
-    export_slide_to_png(slide, width)
+    let page = crate::layouts::page_for_slide_in(presentation, slide);
+    export_slide_to_png_on_page(slide, width, page)
 }
 
 /// Exports every slide as its own PNG, in deck order.
 pub fn export_deck_to_png(presentation: &Presentation, width: u32) -> Result<Vec<Vec<u8>>, String> {
     let mut pages = Vec::with_capacity(presentation.slides.len());
     for slide in &presentation.slides {
-        pages.push(export_slide_to_png(slide, width)?);
+        let page = crate::layouts::page_for_slide_in(presentation, slide);
+        pages.push(export_slide_to_png_on_page(slide, width, page)?);
     }
     Ok(pages)
 }
@@ -313,6 +323,7 @@ mod tests {
                 text: Some(text.to_string()),
                 html: None,
                 src: None,
+                crop: None,
                 shape_type: None,
                 chart_data: None,
                 table_data: None,
@@ -418,6 +429,7 @@ mod tests {
             updated_at: chrono::Utc::now(),
             source_bucket: None,
             source_path: None,
+            slide_size: None,
             classification: None,
         };
         let pages = export_deck_to_png(&presentation, 320).expect("pages");

@@ -8,7 +8,7 @@
 //! * from `POST /api/goals/alerts/evaluate` (admin-only, used by UAT);
 //! * from the background loop `spawn_alert_pass` (every 15 minutes).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use super::alerts::{
     key_result_signal, objective_signal, AlertRuleKind, AlertScope, AlertState, KeyResultSignal,
@@ -27,6 +27,7 @@ pub(crate) fn load_objectives(
     okr_objectives::table
         .filter(okr_objectives::org_id.eq(org_id))
         .filter(okr_objectives::branch_id.eq(branch_id))
+        .filter(okr_objectives::archived_at.is_null())
         .select((
             okr_objectives::id,
             okr_objectives::owner_id,
@@ -237,7 +238,11 @@ pub(crate) fn evaluate_branch(
     super::alerts_store::seed_default_rules(conn, org_id, bot_id, branch_id)?;
     let rules = load_enabled_rules(conn, org_id, branch_id)?;
     let objectives = load_objectives(conn, org_id, branch_id)?;
-    let key_results = load_key_results(conn, org_id, branch_id)?;
+    let active_objectives: HashSet<Uuid> = objectives.iter().map(|objective| objective.id).collect();
+    let key_results: Vec<KeyResultScope> = load_key_results(conn, org_id, branch_id)?
+        .into_iter()
+        .filter(|key_result| active_objectives.contains(&key_result.objective_id))
+        .collect();
     let last_check_ins = load_last_check_ins(conn, org_id, branch_id)?;
     let mut summary = EvaluationSummary {
         branch_id,

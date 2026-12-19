@@ -26,15 +26,34 @@ fn ensure_within_cell_cap(retained: usize, sheet_name: &str) -> Result<(), Strin
 /// Counts `marker` occurrences across a chunked byte stream using only a
 /// `marker.len() - 1` byte carry. A marker split across two reads is still
 /// counted; memory is constant regardless of the part size (#2530 streaming).
+///
+/// Tag-name markers (`<row`, `<c`) require an XML name boundary after the name
+/// so `<row>`, `<row/>`, `<c>`, `<c/>` and attributed forms all count while
+/// `<cols>` or `<cfRule>` do not.
 fn count_marker_in_chunk(chunk: &[u8], marker: &[u8], carry: &mut Vec<u8>) -> u64 {
+    let boundary_required = marker
+        .last()
+        .is_some_and(|byte| byte.is_ascii_alphanumeric() || *byte == b'_' || *byte == b'-' || *byte == b':');
     let mut combined = Vec::with_capacity(carry.len().saturating_add(chunk.len()));
     combined.extend_from_slice(carry);
     combined.extend_from_slice(chunk);
 
     let mut count = 0u64;
     let mut index = 0usize;
+    let mut pending_start = None;
     while index + marker.len() <= combined.len() {
         if &combined[index..index + marker.len()] == marker {
+            if boundary_required {
+                let next = index + marker.len();
+                if next == combined.len() {
+                    pending_start = Some(index);
+                    break;
+                }
+                if !matches!(combined[next], b' ' | b'\t' | b'\r' | b'\n' | b'>' | b'/') {
+                    index += 1;
+                    continue;
+                }
+            }
             count = count.saturating_add(1);
             index += marker.len();
         } else {
@@ -43,9 +62,13 @@ fn count_marker_in_chunk(chunk: &[u8], marker: &[u8], carry: &mut Vec<u8>) -> u6
     }
 
     carry.clear();
-    let keep = marker.len().saturating_sub(1).min(combined.len());
-    let start = combined.len() - keep;
-    carry.extend_from_slice(&combined[start..]);
+    if let Some(start) = pending_start {
+        carry.extend_from_slice(&combined[start..]);
+    } else {
+        let keep = marker.len().saturating_sub(1).min(combined.len());
+        let start = combined.len() - keep;
+        carry.extend_from_slice(&combined[start..]);
+    }
     count
 }
 
@@ -78,7 +101,7 @@ fn count_rows_streaming(bytes: &[u8], limit: u64) -> u64 {
                 Err(_) => break,
             };
             total =
-                total.saturating_add(count_marker_in_chunk(&buffer[..read], b"<row ", &mut carry));
+                total.saturating_add(count_marker_in_chunk(&buffer[..read], b"<row", &mut carry));
             if total > limit {
                 return total;
             }
@@ -90,6 +113,23 @@ fn count_rows_streaming(bytes: &[u8], limit: u64) -> u64 {
 pub fn parse_xlsx_to_worksheets(
     bytes: &[u8],
     ext: &str,
+) -> Result<Vec<crate::types::Worksheet>, String> {
+    parse_xlsx_to_worksheets_inner(bytes, ext, false)
+}
+
+/// Same parser for callers that already ran the row/cell preflight
+/// (`needs_first_window`) and must not repeat the streaming row pass.
+pub(crate) fn parse_xlsx_to_worksheets_after_preflight(
+    bytes: &[u8],
+    ext: &str,
+) -> Result<Vec<crate::types::Worksheet>, String> {
+    parse_xlsx_to_worksheets_inner(bytes, ext, true)
+}
+
+fn parse_xlsx_to_worksheets_inner(
+    bytes: &[u8],
+    ext: &str,
+    preflight_done: bool,
 ) -> Result<Vec<crate::types::Worksheet>, String> {
     if ext == "ods" {
         // #2463 — route the drive-open path through the hardened ODF parser
@@ -105,23 +145,36 @@ pub fn parse_xlsx_to_worksheets(
         // the worksheet parts, so the check costs kilobytes, not the hundreds
         // of megabytes the parse would allocate.
         let budget = crate::handlers::admission::import_budget(WorkClass::SheetsImport);
-        let rows = count_rows_streaming(bytes, budget.max_rows);
-        if let Err(error) = budget.check(ImportSize {
-            bytes: bytes.len() as u64,
-            rows,
-            ..ImportSize::default()
-        }) {
-            return Err(error.message());
+        if !preflight_done {
+            let rows = count_rows_streaming(bytes, budget.max_rows);
+            if let Err(error) = budget.check(ImportSize {
+                bytes: bytes.len() as u64,
+                rows,
+                ..ImportSize::default()
+            }) {
+                return Err(error.message());
+            }
         }
 
         // Repair the OOXML forms the reader cannot parse (self-closing
         // `<mergeCell/>`, emitted by our own export) and never let a library
         // panic escape into a request handler (#2152).
-        let package = match super::super::xlsx_normalize::normalise_merge_cells(bytes) {
-            Ok(package) => package,
+        // #4249 — legacy reader matches unprefixed SpreadsheetML tags; supply
+        // it a read-only view with equivalent prefixed names normalised.
+        let package = match super::super::xlsx_normalize::normalise_spreadsheetml_namespaces(bytes)
+        {
+            Ok(Some(normalised)) => normalised,
+            Ok(None) => bytes.to_vec(),
+            Err(error) => {
+                log::warn!("xlsx namespace normalisation skipped: {error}");
+                bytes.to_vec()
+            }
+        };
+        let package = match super::super::xlsx_normalize::normalise_merge_cells(&package) {
+            Ok(patched) => patched,
             Err(error) => {
                 log::warn!("xlsx normalisation skipped: {error}");
-                bytes.to_vec()
+                package
             }
         };
         let parsed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -131,8 +184,17 @@ pub fn parse_xlsx_to_worksheets(
         .ok();
         if let Some(Ok(workbook)) = parsed {
             let mut worksheets = Vec::new();
+            // Chart/dialog/macro sheets are not grid worksheets: umya adds
+            // every <sheet> entry to its collection, so filter by the raw
+            // workbook relationship type (#4254).
+            let worksheet_names = super::super::xlsx_workbook::worksheet_sheet_names(bytes);
 
             for sheet in workbook.sheet_collection() {
+                if let Some(names) = &worksheet_names {
+                    if !names.iter().any(|name| name == sheet.name()) {
+                        continue;
+                    }
+                }
                 let mut data: HashMap<String, crate::types::CellData> = HashMap::new();
 
                 // Iterate actual cells (umya's map), not the 1..=max bounding box.
@@ -141,10 +203,6 @@ pub fn parse_xlsx_to_worksheets(
                 // referenced mirrored cells and pivots summed the wrong columns
                 // (#2152).
                 for ((row, col), cell) in sheet.collection_to_hashmap() {
-                    // #2530 — fail closed before the per-cell allocations push
-                    // RSS past the admission ceiling. Count only cells that
-                    // would be retained (the empty/no-formula check below).
-                    ensure_within_cell_cap(data.len(), sheet.name())?;
                     let cell = cell.as_ref();
                     let value = cell.value().to_string();
                     let formula = if cell.formula().is_empty() {
@@ -156,6 +214,10 @@ pub fn parse_xlsx_to_worksheets(
                     if value.is_empty() && formula.is_none() {
                         continue;
                     }
+                    // #2530 — fail closed before the per-cell allocations push
+                    // RSS past the admission ceiling. Count only cells that
+                    // are actually retained (the empty/no-formula check above).
+                    ensure_within_cell_cap(data.len(), sheet.name())?;
 
                     let key = format!("{},{}", row - 1, col - 1);
                     let style = super::super::xlsx_write::extract_cell_style(cell);
@@ -276,17 +338,19 @@ pub fn parse_xlsx_to_worksheets(
                 }
 
                 // Print areas + titles live in workbook defined names (#788 E11).
-                let print_areas = super::super::xlsx_layout::extract_print_areas(&workbook);
-                for (sheet_index, areas) in print_areas {
-                    if let Some(ws) = worksheets.get_mut(sheet_index) {
-                        ws.print_areas = Some(areas);
+                // Read the raw workbook.xml because local names are attached to
+                // worksheets by umya and a comma in a quoted sheet name must not
+                // split the range union (#4264).
+                match botcore::office_zip::read_part_text(bytes, "xl/workbook.xml") {
+                    Ok(Some(xml)) => {
+                        super::super::xlsx_layout::apply_print_definitions_from_xml(
+                            &xml,
+                            &mut worksheets,
+                        );
                     }
-                }
-                let print_titles = super::super::xlsx_layout::extract_print_titles(&workbook);
-                for (sheet_index, titles) in print_titles {
-                    if let Some(ws) = worksheets.get_mut(sheet_index) {
-                        let setup = ws.print_setup.get_or_insert_with(Default::default);
-                        setup.print_titles = Some(titles);
+                    Ok(None) => {}
+                    Err(error) => {
+                        log::warn!("xlsx print definition extraction skipped: {error}");
                     }
                 }
 
@@ -429,5 +493,18 @@ mod budget_streaming_tests {
             total += count_marker_in_chunk(chunk, b"<row ", &mut carry);
         }
         assert_eq!(total, 2);
+    }
+
+    #[test]
+    fn counts_attribute_free_and_self_closing_rows_across_chunks() {
+        let text = b"<worksheet><rows><row><row/><row r=\"3\"></rows></worksheet>";
+        for size in [1usize, 2, 3, 5] {
+            let mut carry = Vec::new();
+            let mut total = 0u64;
+            for chunk in text.chunks(size) {
+                total += count_marker_in_chunk(chunk, b"<row", &mut carry);
+            }
+            assert_eq!(total, 3, "chunk size {size}");
+        }
     }
 }

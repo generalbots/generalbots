@@ -102,6 +102,44 @@ start an automation retry (`tasks/tasks-dependencies.js`).
 A goal-linked task also opens the goal picker, and a task can carry links to
 other resources through the shared links surface.
 
+## Deadline reminders
+
+The task inspector also shows a **Deadline follow-up** panel with the original
+commitment, current deadline, latest proposed ETA, blocker and next check.
+The current owner can acknowledge, give an ETA, report a blocker, request help
+or mark the task done; each response carries a stable request id and the task
+revision, and duplicate submissions leave one history entry. A proposed ETA is
+reviewed separately from the committed date: accepting it changes the deadline
+under the configured lead's permission and keeps the original date next to the
+new one, rejecting it preserves the original date, and acknowledging receipt
+never completes the task (`deadline_handlers.rs`, `tasks/tasks-deadline-response.js`).
+A reported dependency blocker is shown with the blocking task, routes one
+request to its owner (or the configured lead when no owner is reachable), and
+pauses follow-up until the dependency clears. Expired reminder links, replies
+from a former owner and replies after closure are refused without mutating the
+task.
+
+The task inspector also shows the reminder policy and its next action. The rule
+defines an advance notice, a post-deadline grace period, maximum attempts with
+retry backoff, business hours, time zone, holidays, an optional escalation lead
+and a pause or expiry instant. Preview computes the send times without writing;
+approving, pausing or resuming the rule saves the policy and reconciles its
+pending jobs in the same transaction (`deadline_handlers.rs`,
+`deadline_store.rs`). Tasks without an assignee or deadline are called out and
+send nothing.
+
+Delivery runs in the background scheduler, not in the browser tab. Each job is
+keyed by task occurrence, due revision, recipient, policy and stage, claimed
+with a worker lease, and rechecked immediately before dispatch for the current
+owner, task state, deadline revision, blockers, replies, active policy,
+recipient authorization and notification preference. Transient faults retry
+with backoff up to the policy limit; invalid destinations and permanent
+refusals fail without counting as owner silence, and exceptions route to the
+authorized lead. The panel shows queued, provider-accepted, delivered, failed,
+suppressed and acknowledged jobs separately with the attempt count, next retry
+and reason; a provider replay with the same delivery key never creates a second
+visible notice (`deadline_delivery.rs`, `tasks/tasks-reminders.js`).
+
 ## Autotask runs
 
 Active intents appear in the board with a live progress tree. The progress

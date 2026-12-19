@@ -9,14 +9,13 @@
             </svg>
         </button>
     </div>
-
     <!-- Customer Section -->
     <div class="form-section">
         <div class="form-section-title" data-i18n="billing-customer">Customer</div>
         <div class="form-row">
             <div class="form-group">
                 <label class="form-label" for="invoice-account-id" data-i18n="billing-account">Account *</label>
-                <select id="invoice-account-id" name="account_id" class="form-select" required hx-get="/api/xrm/accounts/search" hx-trigger="load">
+                <select id="invoice-account-id" name="account_id" class="form-select" required hx-get="/api/xrm/accounts/search" hx-trigger="load" hx-swap="beforeend">
                     <option value="" data-i18n="billing-select-account">Select account...</option>
                 </select>
             </div>
@@ -28,7 +27,6 @@
             </div>
         </div>
     </div>
-
     <!-- Invoice Details -->
     <div class="form-section">
         <div class="form-section-title" data-i18n="billing-details">Invoice Details</div>
@@ -64,7 +62,6 @@
             </div>
         </div>
     </div>
-
     <!-- Line Items -->
     <div class="form-section">
         <div class="form-section-title" data-i18n="billing-line-items">Line Items</div>
@@ -78,15 +75,28 @@
             </div>
             <div id="invoice-line-items">
                 <div class="line-item" data-index="0">
-                    <input type="text" name="items[0][description]" class="form-input" placeholder="Product or service description" data-i18n-placeholder="billing-item-description-placeholder" required aria-label="Item description" data-i18n-aria-label="forms-a11y-item-description">
-                    <input type="number" name="items[0][quantity]" class="form-input" value="1" min="1" step="1" onchange="updateLineTotal(this)" aria-label="Item quantity" data-i18n-aria-label="forms-a11y-item-quantity">
-                    <input type="number" name="items[0][unit_price]" class="form-input" placeholder="0.00" data-i18n-placeholder="xrm-placeholder-amount" min="0" step="0.01" onchange="updateLineTotal(this)" aria-label="Item unit price" data-i18n-aria-label="forms-a11y-item-unit-price">
-                    <span class="line-item-total">$0.00</span>
+                    <div class="line-field line-field-description">
+                        <label class="line-field-label" for="invoice-item-0-description" data-i18n="billing-line-description">Description</label>
+                        <input id="invoice-item-0-description" type="text" name="items[0][description]" class="form-input" placeholder="Product or service description" data-i18n-placeholder="billing-item-description-placeholder" required aria-label="Item description" data-i18n-aria-label="forms-a11y-item-description">
+                    </div>
+                    <div class="line-field line-field-quantity">
+                        <label class="line-field-label" for="invoice-item-0-quantity" data-i18n="billing-line-quantity">Quantity</label>
+                        <input id="invoice-item-0-quantity" type="number" name="items[0][quantity]" class="form-input" value="1" min="1" step="1" inputmode="numeric" onchange="updateLineTotal(this)" aria-label="Item quantity" data-i18n-aria-label="forms-a11y-item-quantity">
+                    </div>
+                    <div class="line-field line-field-unit-price">
+                        <label class="line-field-label" for="invoice-item-0-unit-price" data-i18n="billing-line-unit-price">Unit price</label>
+                        <input id="invoice-item-0-unit-price" type="number" name="items[0][unit_price]" class="form-input" placeholder="0.00" data-i18n-placeholder="xrm-placeholder-amount" min="0" step="0.01" inputmode="decimal" onchange="updateLineTotal(this)" aria-label="Item unit price" data-i18n-aria-label="forms-a11y-item-unit-price">
+                    </div>
+                    <div class="line-field line-field-total">
+                        <label class="line-field-label" for="invoice-item-0-total" data-i18n="billing-line-total">Line total</label>
+                        <output id="invoice-item-0-total" class="line-item-total" aria-live="polite" aria-atomic="true" aria-label="Line total: $0.00">$0.00</output>
+                    </div>
                     <button type="button" class="line-item-remove" onclick="removeLineItem(this)" title="Remove" data-i18n-title="action-remove" aria-label="Remove line item" data-i18n-aria-label="billing-remove-line-item">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                             <line x1="18" y1="6" x2="6" y2="18"></line>
                             <line x1="6" y1="6" x2="18" y2="18"></line>
                         </svg>
+                        <span class="line-item-remove-label" data-i18n="action-remove">Remove</span>
                     </button>
                 </div>
             </div>
@@ -99,7 +109,6 @@
             </button>
         </div>
     </div>
-
     <!-- Totals -->
     <div class="invoice-totals">
         <div class="invoice-total-row">
@@ -115,81 +124,142 @@
             <span class="value" id="invoice-total" role="status" aria-live="polite" aria-atomic="true">$0.00</span>
         </div>
     </div>
-
     <!-- Notes -->
     <div class="form-group">
         <label class="form-label" for="invoice-notes" data-i18n="billing-notes">Notes</label>
         <textarea id="invoice-notes" name="notes" class="form-textarea" rows="2" placeholder="Payment instructions or additional notes..." data-i18n-placeholder="billing-invoice-notes-placeholder"></textarea>
     </div>
-
     <div id="invoice-form-status" class="form-status" role="status" aria-live="polite" aria-atomic="true"></div>
-
     <div class="form-actions">
         <button type="button" class="form-btn secondary" onclick="closeBillingModal()" data-i18n="common-cancel">Cancel</button>
         <button type="submit" name="action" value="draft" class="form-btn secondary" data-i18n="billing-save-draft">Save as Draft</button>
         <button type="submit" name="action" value="send" class="form-btn primary" data-i18n="billing-create-send">Create & Send</button>
     </div>
 </form>
-
 <script>
 (function() {
     let lineItemIndex = 1;
-
+    function parseMinor(value) {
+        const raw = String(value === undefined || value === null ? '' : value).trim();
+        const match = /^([+-]?)(\d*)(?:\.(\d*))?$/.exec(raw);
+        if (!match || (!match[2] && !match[3])) return 0;
+        const whole = Number(match[2] || '0');
+        if (!Number.isSafeInteger(whole)) return 0;
+        const fraction = (match[3] || '') + '000';
+        let minor = whole * 100 + Number(fraction.slice(0, 2));
+        if (Number(fraction.charAt(2)) >= 5) minor += 1;
+        return match[1] === '-' ? -minor : minor;
+    }
     function toCents(value) {
-        const n = Number(value);
-        if (!Number.isFinite(n)) return 0;
-        return Math.round(n * 100);
+        return parseMinor(value);
     }
-
     function lineCents(qty, unitPrice) {
-        const q = Number(qty);
-        const safeQty = Number.isFinite(q) ? Math.round(q) : 0;
-        return toCents(unitPrice) * safeQty;
+        const unitCents = toCents(unitPrice);
+        const quantityHundredths = parseMinor(qty);
+        if (unitCents < 0 || quantityHundredths < 0) return 0;
+        return Math.floor((unitCents * quantityHundredths + 50) / 100);
     }
-
     function formatMoney(cents) {
         return '$' + (cents / 100).toFixed(2);
     }
-
+    function createOperationId() {
+        if (window.crypto && typeof window.crypto.randomUUID === 'function') return 'invoice-' + window.crypto.randomUUID();
+        return 'invoice-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
+    }
+    function applyAcceptedTotals(invoice) {
+        if (!invoice) return;
+        [['invoice-subtotal', invoice.subtotal], ['invoice-tax', invoice.tax_amount], ['invoice-total', invoice.total]].forEach(function(entry) {
+            const target = document.getElementById(entry[0]);
+            if (target && entry[1] !== undefined && entry[1] !== null) target.textContent = formatMoney(toCents(entry[1]));
+        });
+    }
+    function t(key, fallback, params) {
+        let text = window.gbT ? window.gbT(key, fallback, params) : fallback;
+        if (!window.gbT && params && typeof text === 'string') {
+            Object.keys(params).forEach(function(name) {
+                text = text.replace(new RegExp('\\{\\s*\\$?' + name + '\\s*\\}', 'g'), params[name]);
+            });
+        }
+        return text;
+    }
+    function refreshLineTotalLabel(totalEl) {
+        if (!totalEl || typeof totalEl.setAttribute !== 'function') return;
+        const amount = totalEl.textContent || formatMoney(0);
+        totalEl.setAttribute('aria-label', t('billing-line-total-amount', 'Line total: {amount}', { amount: amount }));
+    }
+    function refreshAllLineTotalLabels() {
+        const form = document.getElementById('invoice-form');
+        if (!form || typeof form.querySelectorAll !== 'function') return;
+        form.querySelectorAll('.line-item-total').forEach(refreshLineTotalLabel);
+    }
+    function focusLineItem(row) {
+        if (!row || typeof row.querySelector !== 'function') return;
+        const target = row.querySelector('input[name*="description"], input, button');
+        if (target && typeof target.focus === 'function') target.focus();
+    }
+    function createLineItem(index) {
+        const container = document.getElementById('invoice-line-items');
+        const first = container && container.querySelector ? container.querySelector('.line-item') : null;
+        if (!first || typeof first.cloneNode !== 'function') return null;
+        const row = first.cloneNode(true);
+        const prefix = 'invoice-item-' + index + '-';
+        row.dataset.index = String(index);
+        row.querySelectorAll('[id]').forEach(function(node) {
+            node.id = String(node.id || '').replace(/^invoice-item-\d+-/, prefix);
+        });
+        row.querySelectorAll('label[for]').forEach(function(label) {
+            const target = label.getAttribute('for') || '';
+            label.setAttribute('for', target.replace(/^invoice-item-\d+-/, prefix));
+        });
+        row.querySelectorAll('input').forEach(function(input) {
+            const name = input.getAttribute('name') || '';
+            input.setAttribute('name', name.replace(/^items\[\d+\]/, 'items[' + index + ']'));
+            if (name.indexOf('[description]') !== -1) input.value = '';
+            else if (name.indexOf('[quantity]') !== -1) input.value = '1';
+            else if (name.indexOf('[unit_price]') !== -1) input.value = '';
+            input.removeAttribute('aria-invalid');
+        });
+        const total = row.querySelector('.line-item-total');
+        if (total) {
+            total.textContent = formatMoney(0);
+            refreshLineTotalLabel(total);
+        }
+        return row;
+    }
     window.addLineItem = function() {
         const container = document.getElementById('invoice-line-items');
-        const newItem = document.createElement('div');
-        newItem.className = 'line-item';
-        newItem.dataset.index = lineItemIndex;
-        newItem.innerHTML = `
-            <input type="text" name="items[${lineItemIndex}][description]" class="form-input" placeholder="Product or service description" data-i18n-placeholder="billing-item-description-placeholder" required aria-label="Item description" data-i18n-aria-label="forms-a11y-item-description">
-            <input type="number" name="items[${lineItemIndex}][quantity]" class="form-input" value="1" min="1" step="1" onchange="updateLineTotal(this)" aria-label="Item quantity" data-i18n-aria-label="forms-a11y-item-quantity">
-            <input type="number" name="items[${lineItemIndex}][unit_price]" class="form-input" placeholder="0.00" data-i18n-placeholder="xrm-placeholder-amount" min="0" step="0.01" onchange="updateLineTotal(this)" aria-label="Item unit price" data-i18n-aria-label="forms-a11y-item-unit-price">
-            <span class="line-item-total">$0.00</span>
-            <button type="button" class="line-item-remove" onclick="removeLineItem(this)" title="Remove" data-i18n-title="action-remove" aria-label="Remove line item" data-i18n-aria-label="billing-remove-line-item">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                    <line x1="18" y1="6" x2="6" y2="18"></line>
-                    <line x1="6" y1="6" x2="18" y2="18"></line>
-                </svg>
-            </button>
-        `;
-        container.appendChild(newItem);
+        if (!container) return;
+        const row = createLineItem(lineItemIndex);
+        if (!row) return;
+        container.appendChild(row);
         lineItemIndex++;
+        updateInvoiceTotals();
+        if (window.__gbI18nShared && typeof window.__gbI18nShared.translatePage === 'function') {
+            window.__gbI18nShared.translatePage(row);
+        }
+        focusLineItem(row);
     };
-
     window.removeLineItem = function(btn) {
         const form = btn.closest('#invoice-form');
-        const items = form ? form.querySelectorAll('.line-item') : [];
-        if (items.length > 1) {
-            btn.closest('.line-item').remove();
+        const lineItems = form ? form.querySelectorAll('.line-item') : [];
+        if (lineItems.length > 1) {
+            const row = btn.closest('.line-item');
+            const next = row.nextElementSibling || row.previousElementSibling;
+            row.remove();
             updateInvoiceTotals();
+            focusLineItem(next);
         }
     };
-
     window.updateLineTotal = function(input) {
         const lineItem = input.closest('.line-item');
         const qty = lineItem.querySelector('input[name*="quantity"]').value;
         const price = lineItem.querySelector('input[name*="unit_price"]').value;
         const cents = lineCents(qty, price);
-        lineItem.querySelector('.line-item-total').textContent = formatMoney(cents);
+        const total = lineItem.querySelector('.line-item-total');
+        total.textContent = formatMoney(cents);
+        refreshLineTotalLabel(total);
         updateInvoiceTotals();
     };
-
     function updateInvoiceTotals() {
         let subtotalCents = 0;
         const form = document.getElementById('invoice-form');
@@ -197,27 +267,31 @@
         lineItems.forEach(item => {
             const qty = item.querySelector('input[name*="quantity"]').value;
             const price = item.querySelector('input[name*="unit_price"]').value;
-            subtotalCents += lineCents(qty, price);
+            const cents = lineCents(qty, price);
+            const total = item.querySelector('.line-item-total');
+            if (total) {
+                total.textContent = formatMoney(cents);
+                refreshLineTotalLabel(total);
+            }
+            subtotalCents += cents;
         });
         const taxCents = 0; // Could add tax calculation
         const totalCents = subtotalCents + taxCents;
-
         document.getElementById('invoice-subtotal').textContent = formatMoney(subtotalCents);
         document.getElementById('invoice-tax').textContent = formatMoney(taxCents);
         document.getElementById('invoice-total').textContent = formatMoney(totalCents);
     }
-
-    function t(key, fallback) {
-        return window.gbT ? window.gbT(key, fallback) : fallback;
+    refreshAllLineTotalLabels();
+    if (typeof window.addEventListener === 'function') {
+        window.addEventListener('localeChanged', refreshAllLineTotalLabels);
+        window.addEventListener('i18n:localeChanged', refreshAllLineTotalLabels);
     }
-
     function setFormStatus(message, isError) {
         const el = document.getElementById('invoice-form-status');
         if (!el) return;
         el.textContent = message || '';
         el.classList.toggle('error', Boolean(isError));
     }
-
     function collectLineItems(form) {
         const items = [];
         form.querySelectorAll('.line-item').forEach(item => {
@@ -225,21 +299,75 @@
             const quantity = Number(item.querySelector('input[name*="quantity"]').value);
             const unitPrice = Number(item.querySelector('input[name*="unit_price"]').value);
             if (!description) return;
-            items.push({
-                description,
-                quantity: Number.isFinite(quantity) ? quantity : 0,
-                unit_price: Number.isFinite(unitPrice) ? unitPrice : 0
-            });
+            items.push({ description, quantity: Number.isFinite(quantity) ? quantity : 0, unit_price: Number.isFinite(unitPrice) ? unitPrice : 0 });
         });
         return items;
     }
-
     const invoiceForm = document.getElementById('invoice-form');
     if (invoiceForm) {
+        let submitting = false;
+        let savedInvoiceId = null;
+        const operationId = createOperationId();
+        const submitButtons = invoiceForm.querySelectorAll('button[type="submit"]');
+        invoiceForm.dataset.operationId = operationId;
+        function setSubmitting(value) {
+            submitting = value;
+            if (submitButtons && typeof submitButtons.forEach === 'function') {
+                submitButtons.forEach(function (button) { button.disabled = value; });
+            }
+            if (typeof invoiceForm.setAttribute === 'function') {
+                invoiceForm.setAttribute('aria-busy', value ? 'true' : 'false');
+            }
+        }
+        function refreshInvoiceListAndClose() {
+            closeBillingModal();
+            if (window.htmx) {
+                htmx.ajax('GET', '/api/ui/billing/invoices', { target: '#invoices-table-body', swap: 'innerHTML' });
+            }
+        }
+        function sendSavedInvoice(id) {
+            return fetch('/api/billing/invoices/' + encodeURIComponent(id) + '/send', { method: 'PUT' }).then(function (response) {
+                if (!response.ok) {
+                    const error = new Error('HTTP ' + response.status);
+                    error.status = response.status;
+                    throw error;
+                }
+                return response.json();
+            });
+        }
+        function showSendFailure(invoice) {
+            setSubmitting(false);
+            const number = invoice && (invoice.invoice_number || invoice.id) ? (invoice.invoice_number || invoice.id) : savedInvoiceId;
+            setFormStatus(t('billing-invoice-saved-send-failed', 'Invoice saved as {number}, but it could not be sent. Use Create & Send to retry without saving another invoice.', { number: number }), true);
+        }
+        invoiceForm.addEventListener('input', function (event) {
+            const target = event && event.target;
+            if (!target || typeof target.matches !== 'function') return;
+            if (target.matches('input[name*="quantity"], input[name*="unit_price"]')) {
+                updateLineTotal(target);
+            }
+        });
         // The REST endpoint expects JSON (not the form-encoded body HTMX sends)
         // and answers with the created invoice, so the list reloads explicitly.
         invoiceForm.addEventListener('submit', function (event) {
             event.preventDefault();
+            if (submitting) return;
+            const action = event.submitter && event.submitter.value === 'send' ? 'send' : 'draft';
+            if (savedInvoiceId) {
+                if (action !== 'send') {
+                    refreshInvoiceListAndClose();
+                    return;
+                }
+                setSubmitting(true);
+                setFormStatus(t('billing-invoice-saved-sending', 'Invoice saved. Sending...'), false);
+                sendSavedInvoice(savedInvoiceId).then(function () {
+                    setSubmitting(false);
+                    refreshInvoiceListAndClose();
+                }).catch(function () {
+                    showSendFailure(null);
+                });
+                return;
+            }
             const account = document.getElementById('invoice-account-id');
             const selected = account && account.value ? account.options[account.selectedIndex] : null;
             const items = collectLineItems(invoiceForm);
@@ -248,6 +376,7 @@
                 return;
             }
             const payload = {
+                operation_id: operationId,
                 customer_id: account.value,
                 customer_name: selected ? selected.textContent.trim() : null,
                 issue_date: document.getElementById('invoice-date').value || null,
@@ -257,7 +386,7 @@
                 notes: document.getElementById('invoice-notes').value || null,
                 items: items
             };
-            const action = event.submitter && event.submitter.value === 'send' ? 'send' : 'draft';
+            setSubmitting(true);
             setFormStatus(t('billing-invoice-saving', 'Saving invoice...'), false);
             fetch('/api/billing/invoices', {
                 method: 'POST',
@@ -265,31 +394,41 @@
                 body: JSON.stringify(payload)
             })
                 .then(function (response) {
-                    if (!response.ok) throw new Error('HTTP ' + response.status);
+                    if (!response.ok) {
+                        return response.text().then(function (text) {
+                            const error = new Error(text && text.trim() ? text.trim() : 'HTTP ' + response.status);
+                            error.status = response.status;
+                            throw error;
+                        });
+                    }
                     return response.json();
                 })
                 .then(function (invoice) {
+                    savedInvoiceId = invoice && invoice.id ? String(invoice.id) : null;
+                    applyAcceptedTotals(invoice);
                     if (action === 'send' && invoice && invoice.id) {
-                        return fetch('/api/billing/invoices/' + encodeURIComponent(invoice.id) + '/send', { method: 'PUT' });
+                        setFormStatus(t('billing-invoice-saved-sending', 'Invoice saved. Sending...'), false);
+                        return sendSavedInvoice(invoice.id)
+                            .then(function () {
+                                setSubmitting(false);
+                                refreshInvoiceListAndClose();
+                                return null;
+                            })
+                            .catch(function () {
+                                showSendFailure(invoice);
+                                return null;
+                            });
                     }
+                    setSubmitting(false);
+                    refreshInvoiceListAndClose();
                     return null;
                 })
-                .then(function (sent) {
-                    if (sent && !sent.ok) throw new Error('HTTP ' + sent.status);
-                    closeBillingModal();
-                    if (window.htmx) {
-                        htmx.ajax('GET', '/api/ui/billing/invoices', {
-                            target: '#invoices-table-body',
-                            swap: 'innerHTML'
-                        });
-                    }
-                })
                 .catch(function (error) {
-                    setFormStatus(t('billing-invoice-save-failed', 'Could not save the invoice') + ': ' + error.message, true);
+                    setSubmitting(false);
+                    setFormStatus(t('billing-invoice-save-failed', 'Could not save the invoice') + ': ' + (error && error.status === 409 ? t('billing-invoice-operation-conflict', 'This invoice was already saved with different values. Reopen the form to edit it.') : (error && error.message ? error.message : String(error))), true);
                 });
         });
     }
-
     // Default dates are civil days in the billing time zone (#3990). Slicing
     // the UTC instant would offer tomorrow late in the evening west of UTC.
     if (window.GBBillingDates) {

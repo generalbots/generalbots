@@ -132,3 +132,11 @@ slides-masters-review-contrast = {layout}: контраст {role} {ratio}:1 н�
 slides-masters-review-font = {theme}: {key} использует «{font}», которого нет среди утверждённых фирменных шрифтов
 slides-masters-review-media = Слайд {n}: медиа «{src}» для {role} отсутствует
 slides-masters-review-alignment = {layout}: {role} начинается с x={x}, а не с {margin}
+
+# Missing user-facing strings added for UI coverage
+slides-masters-theme-preview = Интерактивный предпросмотр темы
+slides-masters-theme-sample-title = Заголовок слайда
+slides-masters-theme-sample-body = Пример основного текста
+slides-masters-theme-usage = Наследуется {n} слайдом(ами) с явным назначением темы.
+slides-masters-layout-gallery = Макеты
+slides-masters-layout-usage = {n} слайд(ов)

@@ -97,12 +97,20 @@
 
 .gb-mig-map-row .gb-mig-pill { justify-self: start; }
 
-.gb-mig-check { margin: 0; accent-color: var(--id-accent); }
+.gb-mig-check {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--id-accent);
+}
 
 .gb-mig-arrow { color: var(--id-muted); text-align: center; }
 
+.gb-mig-map-target-value { display: none; }
+
 .gb-mig-row select {
   width: 100%;
+  min-height: 32px;
   padding: 2px var(--id-space-1);
   border: 1px solid var(--id-line);
   border-radius: var(--id-radius-sm);
@@ -110,6 +118,7 @@
   color: var(--id-ink);
   font-family: inherit;
   font-size: var(--id-text-xs);
+  box-sizing: border-box;
 }
 
 .gb-mig-row select:focus-visible,
@@ -124,6 +133,93 @@
 .gb-mig-row[data-unresolved="true"] .gb-mig-name { color: var(--id-warn-text); }
 
 .gb-mig-sub { display: block; font-size: var(--id-text-xs); color: var(--id-muted); }
+
+/* Narrow mapping rows (#4454): stacked cards keep both full identities,
+ * direction, status and checkbox together. The virtualizer measures these
+ * rows because their height follows the wrapped values. */
+@container gb-migration (max-width: 860px) {
+  .gb-mig-map-row,
+  .gb-mig-unmatched-row {
+    height: auto;
+    min-height: 0;
+    padding-top: var(--id-space-2);
+    padding-bottom: var(--id-space-2);
+    align-items: start;
+  }
+
+  .gb-mig-map-row {
+    grid-template-columns: 24px minmax(0, 1fr) auto;
+    grid-template-areas:
+      "check source status"
+      "check arrow arrow"
+      "check target-value target-value"
+      "check target target";
+    gap: var(--id-space-1) var(--id-space-2);
+  }
+
+  .gb-mig-map-row .gb-mig-check {
+    grid-area: check;
+    width: 24px;
+    height: 24px;
+    align-self: start;
+  }
+
+  .gb-mig-map-row .gb-mig-map-source { grid-area: source; }
+
+  .gb-mig-map-row .gb-mig-arrow {
+    grid-area: arrow;
+    justify-self: start;
+    line-height: 1;
+    transform: rotate(90deg);
+  }
+
+  .gb-mig-map-row .gb-mig-pill {
+    grid-area: status;
+    justify-self: end;
+    align-self: start;
+  }
+
+  .gb-mig-map-row select { grid-area: target; }
+  .gb-mig-map-row .gb-mig-map-target-value { grid-area: target-value; }
+
+  .gb-mig-unmatched-row {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "source"
+      "target-value"
+      "target";
+    gap: var(--id-space-1);
+  }
+
+  .gb-mig-unmatched-row .gb-mig-map-source { grid-area: source; }
+  .gb-mig-unmatched-row select { grid-area: target; }
+  .gb-mig-unmatched-row .gb-mig-map-target-value { grid-area: target-value; }
+
+  .gb-mig-map-row .gb-mig-map-target-value,
+  .gb-mig-unmatched-row .gb-mig-map-target-value {
+    display: block;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .gb-mig-map-row .gb-mig-name,
+  .gb-mig-map-row .gb-mig-sub,
+  .gb-mig-unmatched-row .gb-mig-name,
+  .gb-mig-unmatched-row .gb-mig-sub {
+    min-width: 0;
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.35;
+  }
+
+  .gb-mig-map-row select,
+  .gb-mig-unmatched-row select {
+    min-height: 44px;
+    font-size: var(--id-text-sm);
+  }
+}
 
 /* Conflict rows ---------------------------------------------------------- */
 

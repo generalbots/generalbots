@@ -201,16 +201,29 @@ fn a_half_day_lag_keeps_its_exact_ticks_and_discloses_the_day_value() {
 }
 
 #[test]
-fn times_holidays_extra_calendars_and_unknown_xml_are_disclosed() {
+fn times_and_calendars_are_preserved_while_unrepresentable_xml_is_disclosed() {
     let result = import(FIXTURE);
-    assert!(has_warning(&result, "PROJECT_START_TIME_DROPPED"));
-    assert!(has_warning(&result, "TASK_TIME_OF_DAY_DROPPED"));
+    assert!(!has_warning(&result, "PROJECT_START_TIME_DROPPED"));
+    assert!(!has_warning(&result, "TASK_TIME_OF_DAY_DROPPED"));
     assert!(has_warning(&result, "TIMEZONE_OFFSET_DROPPED"));
     assert!(has_warning(&result, "SUBDAY_DURATION_KEPT"));
+    // The fixture exception carries only a name, with no date range.
     assert!(has_warning(&result, "CALENDAR_EXCEPTIONS_IGNORED"));
-    assert!(has_warning(&result, "CALENDAR_OTHER_IGNORED"));
-    assert!(has_warning(&result, "RESOURCE_CALENDAR_IGNORED"));
-    assert!(has_warning(&result, "UNSUPPORTED_XML_IGNORED"));
+    assert!(!has_warning(&result, "CALENDAR_OTHER_IGNORED"));
+    assert!(!has_warning(&result, "RESOURCE_CALENDAR_IGNORED"));
+    let start = chrono::NaiveDate::from_ymd_opt(2026, 9, 1)
+        .and_then(|date| date.and_hms_opt(9, 30, 0));
+    assert_eq!(result.project.settings.project_start_datetime, start);
+    assert_eq!(result.project.settings.calendars.len(), 2);
+    assert_eq!(result.project.settings.working_windows.len(), 10);
+    assert_eq!(result.resources[0].meta.calendar_uid, Some(1));
+    let design = result
+        .tasks
+        .iter()
+        .find(|task| task.name == "Design")
+        .expect("design task");
+    assert_eq!(design.meta.start_datetime, start);
+    assert_eq!(design.meta.end_datetime, start.map(|at| at + chrono::Duration::hours(4)));
 }
 
 #[test]
@@ -228,6 +241,9 @@ fn the_export_preserves_hours_calendar_exact_duration_lag_and_work() {
     assert!(xml.contains("<Duration>PT4H</Duration>"));
     assert!(xml.contains("<LinkLag>1800</LinkLag>"));
     assert!(xml.contains("<Work>PT4H</Work>"));
+    assert!(xml.contains("<Start>2026-09-01T09:30:00</Start>"));
+    assert!(xml.contains("<Finish>2026-09-01T13:30:00</Finish>"));
+    assert!(xml.contains("<WorkingTimes><WorkingTime><FromTime>08:00:00</FromTime><ToTime>11:00:00</ToTime></WorkingTime>"));
 }
 
 #[test]
@@ -252,6 +268,8 @@ fn the_fixture_round_trips_import_export_import() {
         .find(|task| task.name == "Design")
         .expect("design task");
     assert_eq!(design.duration_working_minutes, Some(240));
+    assert_eq!(design.meta.start_datetime, first.tasks.iter().find(|task| task.name == "Design").and_then(|task| task.meta.start_datetime));
+    assert_eq!(design.meta.end_datetime, first.tasks.iter().find(|task| task.name == "Design").and_then(|task| task.meta.end_datetime));
     let milestone = second
         .tasks
         .iter()

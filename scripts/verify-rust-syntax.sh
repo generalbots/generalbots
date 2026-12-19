@@ -16,7 +16,7 @@
 set -uo pipefail
 
 if [ "${1:-}" = "--self-test" ]; then
-    exec python3 "$(dirname "$0")/gate_selftests.py" --gate rust-syntax
+    exec cargo run --locked --quiet --manifest-path "$(dirname "$0")/botcheck/Cargo.toml" --no-default-features --features tools --bin ci-tools -- gate_selftests --gate rust-syntax
 fi
 
 base="${1:-origin/main}"

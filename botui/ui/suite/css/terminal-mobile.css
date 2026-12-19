@@ -1,0 +1,24 @@
+/* #4450 — pane-width terminal toolbar and touch targets inside a narrow window. */
+.term-root {
+    min-width: 0;
+    max-width: 100%;
+    container: term-root / inline-size;
+}
+@container term-root (max-width: 520px) {
+  .term-toolbar { flex-wrap: wrap; align-items: stretch; gap: 4px; padding: 4px 0; }
+  .term-tabs { flex: 1 1 100%; min-width: 0; }
+  .term-actions { flex: 1 1 100%; flex-wrap: wrap; padding: 0 6px; }
+  .term-vm-picker { flex: 1 1 100%; min-width: 0; }
+  #termVmSelect { max-width: 100%; min-width: 0; flex: 1; }
+  .term-tab-select, .term-tab-close, .term-tab-add,
+  .term-action-btn { min-height: 44px; min-width: 44px; }
+  .term-statusbar { flex-wrap: wrap; }
+  .term-status-note, .term-live-count { display: none; }
+  #termFindInput { width: 120px; }
+  .botcoder-term-tab { max-width: 150px; }
+  .botcoder-term-tab-label { overflow: hidden; text-overflow: ellipsis; }
+  .botcoder-terminal-header { flex-wrap: wrap; padding: 4px 6px; }
+  .botcoder-terminal-toolbar { gap: 4px; }
+  .term-toolbar-btn { min-height: 44px; }
+  .term-toolbar-btn.icon, .botcoder-term-tab-close, .botcoder-term-tab-add { min-width: 44px; min-height: 44px; }
+}

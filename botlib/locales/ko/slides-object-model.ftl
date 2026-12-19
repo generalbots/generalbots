@@ -132,3 +132,8 @@ slides-om-size-apply = 슬라이드 크기 적용
 slides-om-size-warn-title = 슬라이드를 다시 크기 조정할까요?
 slides-om-size-warn = 슬라이드 크기를 {from}에서 {to}(으)로 변경하면 모든 개체가 비례하여 크기 조정됩니다. 계속하시겠습니까?
 slides-om-status-size-changed = 슬라이드 크기가 {size}(으)로 변경됨
+
+# Missing user-facing strings added for UI coverage
+slides-om-local-object-name = {type} {n}
+slides-om-local-more = +{n}개 더
+slides-om-local-only-objects = 로컬 전용 — 서버에 저장되지 않음: {objects}

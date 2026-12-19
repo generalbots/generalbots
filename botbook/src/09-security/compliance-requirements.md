@@ -86,6 +86,26 @@ the deployed revision **cannot** count as operating evidence. A code reference,
 a green CI result and an approved process are three separate claims; none of
 them promotes a control to operating over time.
 
+### Candidate release evidence inventory (#4172)
+
+Candidate release evidence is recorded in
+`security/assurance/release-evidence-inventory.schema.json`
+(`generalbots.release-evidence-inventory/1.0`) with a synthetic partial example
+in `security/assurance/release-evidence-inventory.example.json`. The record is
+bound to one exact candidate revision and build run and uses the explicit
+`collected`, `missing` and `stale` states. The Rust gate
+`scripts/botcheck/src/bin/check-release-evidence-inventory.rs` derives the
+expected inventory from the candidate checkout — the root `Cargo.toml`
+workspace members and the app registry ownership/entries tables — and requires
+collected, current, passing evidence for every package and app plus
+availability, recovery and deployment component evidence.
+
+A missing, skipped, failed or stale observation fails closed; a written
+procedure, workflow name or previous candidate's result cannot satisfy required
+evidence. Entries record owner, supported status, required evidence class,
+selected check, revision, result, date and a sanitized reference only. The
+committed example is synthetic and proves no release or execution result.
+
 ---
 
 ## Network & Web Server (Caddy)
@@ -526,9 +546,9 @@ index; this page publishes no names, customer data, raw logs or artifacts.
 | Claim | Code reference | CI result | Approved process | Operating record | Status in this repository | Owner role | Review period | Restricted reference |
 |-------|----------------|-----------|------------------|------------------|---------------------------|------------|---------------|----------------------|
 | Access control | `botserver/crates/botsecurity-auth/src/rbac_middleware/` | Unit tests for RBAC and tenant isolation | `09-security/security-policy-admin.md` access review | Quarterly access-review record | Implemented and independently tested; operating evidence not in this repository | Security lead | 2026-07-01..2026-09-30 | `restricted://assurance/AC-2026Q3` |
-| Release signing | `.github/workflows/release-provenance.yml` and `scripts/release_supply_chain.py` | Release-provenance workflow: manifest, SBOM, provenance and signatures | `09-security/signed-releases-provenance.md` release approval | Published release record with verified signatures | Implemented and independently tested; operating evidence not in this repository | Release manager | 2026-07-01..2026-09-30 | `restricted://assurance/REL-2026Q3` |
-| Backups | `scripts/restore_drill.sh` and `08-data/backup-restore` runbook | Static guard only; the restore drill is an explicit GAP in `check_data_protection_audit.py` | Backup and quarterly restore process | Completed restore drill for the period | Implemented; independently tested and operating evidence unverified here | Operations lead | 2026-07-01..2026-09-30 | `restricted://assurance/BAK-2026Q3` |
-| Monitoring | `scripts/check_metrics_wiring.py` and the `/metrics` route | Metrics-router and RBAC wiring checks | `09-security/security-policy-admin.md` monitoring review | SIEM or alert record for the period | Implemented and independently tested; operating evidence not in this repository | Operations lead | 2026-07-01..2026-09-30 | `restricted://assurance/MON-2026Q3` |
+| Release signing | `.github/workflows/release-provenance.yml` and `ops-tools release_supply_chain` | Release-provenance workflow: manifest, SBOM, provenance and signatures | `09-security/signed-releases-provenance.md` release approval | Published release record with verified signatures | Implemented and independently tested; operating evidence not in this repository | Release manager | 2026-07-01..2026-09-30 | `restricted://assurance/REL-2026Q3` |
+| Backups | `scripts/restore_drill.sh` and `08-data/backup-restore` runbook | Static guard only; the restore drill is an explicit GAP in `check-data-protection-audit` | Backup and quarterly restore process | Completed restore drill for the period | Implemented; independently tested and operating evidence unverified here | Operations lead | 2026-07-01..2026-09-30 | `restricted://assurance/BAK-2026Q3` |
+| Monitoring | `check-metrics-wiring` and the `/metrics` route | Metrics-router and RBAC wiring checks | `09-security/security-policy-admin.md` monitoring review | SIEM or alert record for the period | Implemented and independently tested; operating evidence not in this repository | Operations lead | 2026-07-01..2026-09-30 | `restricted://assurance/MON-2026Q3` |
 
 A green CI result is not an operating record. The backups row is deliberately
 kept at **unverified** because a static source guard proves the script exists,

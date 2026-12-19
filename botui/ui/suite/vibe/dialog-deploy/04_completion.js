@@ -36,36 +36,37 @@
             var runState = data && (data.state || (data.data && data.data.state));
             var reportedProject = data && (data.project_id || (data.data && data.data.project_id));
             if (reportedProject && reportedProject !== destination.projectId) {
+                M.state.pendingDeployment = null;
                 showGrid('<div class="vibe-empty" role="alert" aria-live="assertive">Run #' + D.esc(runId) +
                     ' belongs to another project — stopped before any promotion. Review the Run Dock.</div>');
                 return;
             }
-            if (String(M.state.projectId || "") !== String(destination.projectId) &&
-                ["completed", "failed", "cancelled", "aborted"].indexOf(String(runState)) !== -1) {
-                M.state.pendingDeployment = { runId: runId, destination: destination };
+            if (runState === "completed" || runState === "failed" || runState === "cancelled" || runState === "aborted") {
+                if (!M.state.completedRuns) M.state.completedRuns = {};
+                var runKey = String(runId) + "|" + String(destination.projectId);
+                if (M.state.completedRuns[runKey]) return;
+                if (runState === "completed") {
+                    M.state.completedRuns[runKey] = "dispatching";
+                    M.state.pendingDeployment = null;
+                    M.state.lastRun = { runId: runId, destination: destination };
+                    showGrid('<div class="vibe-empty" role="status" aria-live="polite">Pipeline completed for <b>' +
+                        D.esc(destination.projectName) + '</b> (run #' + D.esc(runId) + ') — promoting the reviewed release…</div>');
+                    if (destination.kind === "bot") {
+                        M.promoteBotProd(destination, runId);
+                    } else {
+                        M.openAppTab("production", destination, runId);
+                    }
+                    setTimeout(M.loadHistory, 2500);
+                } else {
+                    M.state.completedRuns[runKey] = "terminal";
+                    M.state.pendingDeployment = null;
+                    showGrid('<div class="vibe-empty" role="alert" aria-live="assertive">Pipeline ' + D.esc(runState) +
+                        ' for <b>' + D.esc(destination.projectName) + '</b> (run #' + D.esc(runId) + '): ' +
+                        D.esc((data && data.error) || "see Runner Log for details.") + '</div>');
+                }
                 return;
             }
-            if (runState === "completed") {
-                M.state.lastRun = { runId: runId, destination: destination };
-                if (String(M.state.projectId || "") !== String(destination.projectId)) {
-                    M.state.pendingDeployment = { runId: runId, destination: destination };
-                    return;
-                }
-                showGrid('<div class="vibe-empty" role="status" aria-live="polite">Pipeline completed for <b>' +
-                    D.esc(destination.projectName) + '</b> (run #' + D.esc(runId) + ') — promoting the reviewed release…</div>');
-                if (destination.kind === "bot") {
-                    M.promoteBotProd(destination, runId);
-                } else {
-                    M.openAppTab("production", destination, runId);
-                }
-                setTimeout(M.loadHistory, 2500);
-            } else if (runState === "failed" || runState === "cancelled" || runState === "aborted") {
-                showGrid('<div class="vibe-empty" role="alert" aria-live="assertive">Pipeline ' + D.esc(runState) +
-                    ' for <b>' + D.esc(destination.projectName) + '</b> (run #' + D.esc(runId) + '): ' +
-                    D.esc((data && data.error) || "see Runner Log for details.") + '</div>');
-            } else {
-                setTimeout(function () { M.waitDeployFinished(runId, attempt + 1, destination); }, 5000);
-            }
+            setTimeout(function () { M.waitDeployFinished(runId, attempt + 1, destination); }, 5000);
         }).catch(function () {
             setTimeout(function () { M.waitDeployFinished(runId, attempt + 1, destination); }, 5000);
         });
@@ -88,10 +89,6 @@
     function promoteBotProd(destination, runId) {
         if (!destination || !destination.projectId) {
             showGrid('<div class="vibe-empty" role="status" aria-live="polite">Promotion needs the completed run\'s project destination. Review the Run Dock.</div>');
-            return;
-        }
-        if (String(M.state.projectId || "") !== String(destination.projectId)) {
-            M.state.pendingPromotion = { runId: runId || destination.runId || "", destination: destination };
             return;
         }
         var reference = runId || destination.runId || "";
@@ -134,10 +131,6 @@
     function openAppTab(envName, destination, runId) {
         if (!destination || !destination.projectId) {
             showGrid('<div class="vibe-empty" role="status" aria-live="polite">Deploy completed, but the run has no stored project destination. Review the Run Dock.</div>');
-            return;
-        }
-        if (String(M.state.projectId || "") !== String(destination.projectId)) {
-            M.state.pendingDeployment = { runId: runId || destination.runId || "", destination: destination };
             return;
         }
         var reference = runId || destination.runId || "";

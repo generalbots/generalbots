@@ -211,10 +211,15 @@ pub struct RollOutcome {
     pub items: Vec<RollItem>,
 }
 
-/// `GET /api/goals/dashboard?period=` — the same resolver the list and the
-/// export use, so every surface agrees on what "current" means.
+/// `GET /api/goals/dashboard?period=&level=&owner_id=` — the same resolver and
+/// scope filters the list and the export use, so every surface agrees on what
+/// "current" means and which objectives are in view.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct DashboardQuery {
     #[serde(default)]
     pub period: Option<String>,
+    #[serde(default)]
+    pub level: Option<String>,
+    #[serde(default)]
+    pub owner_id: Option<Uuid>,
 }

@@ -14,8 +14,11 @@ CREATE TABLE IF NOT EXISTS metering_usage (
     period_end TIMESTAMPTZ NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+ALTER TABLE metering_usage ADD COLUMN IF NOT EXISTS vm_instance_id UUID;
 CREATE INDEX IF NOT EXISTS idx_metering_usage_lookup
     ON metering_usage(org_id, meter, period_start);
+CREATE INDEX IF NOT EXISTS idx_metering_usage_end
+    ON metering_usage(org_id, meter, period_end);
 CREATE INDEX IF NOT EXISTS idx_metering_usage_project
     ON metering_usage(project_id) WHERE project_id IS NOT NULL;
 

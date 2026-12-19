@@ -46,6 +46,7 @@ fn deck(elements: Vec<SlideElement>) -> Presentation {
         updated_at: Utc::now(),
         source_bucket: None,
         source_path: None,
+        slide_size: None,
         classification: None,
     }
 }
@@ -157,6 +158,61 @@ fn table_exports_as_native_graphic_frame_without_flattened_text() {
     assert!(
         !slide.contains("<p:sp>"),
         "no text-box fallback shape for a table"
+    );
+}
+
+#[test]
+fn picture_crop_round_trips_through_regenerated_pptx() {
+    let mut picture = element(
+        "image",
+        ElementContent {
+            src: Some("data:image/png;base64,bm90".to_string()),
+            crop: Some(ImageCrop {
+                top: 0.25758,
+                bottom: 0.25758,
+                ..Default::default()
+            }),
+            ..Default::default()
+        },
+    );
+    picture.width = 340.0;
+    picture.height = 120.0;
+    let bytes = exported(vec![picture]);
+    let slide = part_text(&bytes, "ppt/slides/slide1.xml");
+    assert!(
+        slide.contains("<a:srcRect l=\"0\" t=\"25758\" r=\"0\" b=\"25758\"/>"),
+        "the authored crop must survive a regenerated package: {slide}"
+    );
+}
+
+#[test]
+fn table_exports_authored_rotation() {
+    let mut table = element(
+        "table",
+        ElementContent {
+            table_data: Some(TableData {
+                rows: 1,
+                cols: 1,
+                cells: vec![vec![TableCell {
+                    content: "Rotated".to_string(),
+                    ..Default::default()
+                }]],
+                col_widths: Vec::new(),
+                row_heights: Vec::new(),
+            }),
+            ..Default::default()
+        },
+    );
+    table.rotation = -30.0;
+    let bytes = exported(vec![table]);
+    let slide = part_text(&bytes, "ppt/slides/slide1.xml");
+    assert!(
+        slide.contains("<p:graphicFrame>"),
+        "table must stay a native graphic frame"
+    );
+    assert!(
+        slide.contains("rot=\"-1800000\""),
+        "the authored table rotation must reach the rebuilt package: {slide}"
     );
 }
 

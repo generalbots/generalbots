@@ -22,6 +22,7 @@
     var VERSION = 1;
     var undo = [];
     var recording = 0;
+    var statusSequence = 0;
 
     function t(key, fallback, params) {
         try { return window.gbT ? (window.gbT(key, fallback, params) || fallback) : fallback; }
@@ -36,6 +37,18 @@
 
     function isSampleLine(item) {
         return Boolean(item && (item.sample === true || /^sample-/.test(String(item.id || ''))));
+    }
+
+    function storageUndo(entries) {
+        var out = [];
+        (entries || []).forEach(function (entry) {
+            if (!entry || entry.mode !== 'normal') return;
+            out.push({
+                cart: cloneCart(entry.cart).filter(function (line) { return !isSampleLine(line); }),
+                mode: 'normal'
+            });
+        });
+        return out.slice(-20);
     }
 
     function applyPaymentMethod(target) {
@@ -57,6 +70,7 @@
 
     function snapshot(target) {
         if (recording) return;
+        statusSequence += 1;
         undo.push({ cart: cloneCart(target.state.cart), mode: target.state.sampleMode ? 'sample' : 'normal' });
         if (undo.length > 20) undo.shift();
         // A changed cart is a new sale: the next confirmation gets a new key.
@@ -86,9 +100,10 @@
 
     function restoredLine(item) {
         if (!item || typeof item.id !== 'string' || isSampleLine(item)) return null;
-        var qty = Math.floor(Number(item.qty));
-        if (!Number.isFinite(qty) || qty <= 0) return null;
-        return { id: item.id, name: String(item.name || ''), price: Number(item.price) || 0, qty: qty };
+        var qty = Number(item.qty);
+        if (!Number.isSafeInteger(qty) || qty <= 0) return null;
+        var price = Number(item.price);
+        return { id: item.id, name: String(item.name || ''), price: Number.isFinite(price) ? price : 0, qty: qty };
     }
 
     app.bindSearch = function () {
@@ -177,8 +192,9 @@
             this.announce(t('pos-scan-no-match', 'No product matches {query}.', { query: raw }), 'alert');
             return;
         }
-        if ((exact.stock || 0) <= 0) {
-            this.announce(t('pos-out-of-stock', 'Out of stock') + ' — ' + exact.name, 'alert');
+        if (typeof this.hasStock === 'function' ? !this.hasStock(exact) : (exact.stock || 0) <= 0) {
+            var unavailable = exact.active === false || exact.availability === 'unavailable';
+            this.announce((unavailable ? t('pos-unavailable', 'Unavailable') : t('pos-out-of-stock', 'Out of stock')) + ' — ' + exact.name, 'alert');
             return;
         }
         this.addToCart(exact.id);
@@ -186,12 +202,16 @@
 
     var baseAdd = app.addToCart;
     app.addToCart = function (id) {
+        if (this.state.submitting) {
+            this.announce(t('pos-sale-submitting', 'The sale is being submitted. Wait for it to finish before changing the cart.'), 'alert');
+            return;
+        }
         if (this.state.pendingOrder) {
             this.announce(t('pos-cart-locked', 'Check the pending sale status before changing this cart.'), 'alert');
             return;
         }
         var product = this.state.products.find(function (item) { return item.id === id; });
-        if (!product || (product.stock || 0) <= 0) return baseAdd.call(this, id);
+        if (!product || (typeof this.hasStock === 'function' ? !this.hasStock(product) : (product.stock || 0) <= 0)) return baseAdd.call(this, id);
         mutate(this, function () {
             var result = baseAdd.call(this, id);
             if (this.state.sampleMode) {
@@ -205,6 +225,10 @@
 
     var baseRemove = app.removeFromCart;
     app.removeFromCart = function (id) {
+        if (this.state.submitting) {
+            this.announce(t('pos-sale-submitting', 'The sale is being submitted. Wait for it to finish before changing the cart.'), 'alert');
+            return;
+        }
         if (this.state.pendingOrder) {
             this.announce(t('pos-cart-locked', 'Check the pending sale status before changing this cart.'), 'alert');
             return;
@@ -215,16 +239,34 @@
 
     var baseUpdate = app.updateQty;
     app.updateQty = function (id, delta) {
+        if (this.state.submitting) {
+            this.announce(t('pos-sale-submitting', 'The sale is being submitted. Wait for it to finish before changing the cart.'), 'alert');
+            return;
+        }
         if (this.state.pendingOrder) {
             this.announce(t('pos-cart-locked', 'Check the pending sale status before changing this cart.'), 'alert');
             return;
         }
-        if (!this.state.cart.some(function (item) { return item.id === id; })) return;
+        var item = this.state.cart.find(function (line) { return line.id === id; });
+        if (!item) return;
+        var product = this.state.products.find(function (line) { return line.id === id; });
+        var stock = product ? Number(product.stock) : NaN;
+        var max = Number.isSafeInteger(stock) && stock > 0 ? stock : null;
+        if (max !== null && item.qty + delta > max) {
+            // Let the base handler announce the stock limit without recording
+            // an undo snapshot for a change that never happened.
+            baseUpdate.call(this, id, delta);
+            return;
+        }
         mutate(this, function () { return baseUpdate.call(this, id, delta); });
     };
 
     var baseSetQty = app.setQty;
     app.setQty = function (id, value) {
+        if (this.state.submitting) {
+            this.announce(t('pos-sale-submitting', 'The sale is being submitted. Wait for it to finish before changing the cart.'), 'alert');
+            return;
+        }
         if (this.state.pendingOrder) {
             this.announce(t('pos-cart-locked', 'Check the pending sale status before changing this cart.'), 'alert');
             return;
@@ -242,6 +284,10 @@
 
     var baseClear = app.clearCart;
     app.clearCart = function () {
+        if (this.state.submitting) {
+            this.announce(t('pos-sale-submitting', 'The sale is being submitted. Wait for it to finish before changing the cart.'), 'alert');
+            return;
+        }
         if (this.state.pendingOrder) return baseClear.call(this);
         mutate(this, function () {
             this.state.checkoutReference = null;
@@ -250,6 +296,10 @@
     };
 
     app.undoCart = function () {
+        if (this.state.submitting) {
+            this.announce(t('pos-sale-submitting', 'The sale is being submitted. Wait for it to finish before changing the cart.'), 'alert');
+            return;
+        }
         if (this.state.pendingOrder) {
             this.announce(t('pos-cart-locked', 'Check the pending sale status before changing this cart.'), 'alert');
             return;
@@ -272,6 +322,14 @@
 
     var basePayment = app.setPayment;
     app.setPayment = function (method, el) {
+        if (this.state.submitting) {
+            this.announce(t('pos-sale-submitting', 'The sale is being submitted. Wait for it to finish before changing the cart.'), 'alert');
+            return;
+        }
+        if (this.state.pendingOrder) {
+            this.announce(t('pos-cart-locked', 'Check the pending sale status before changing this cart.'), 'alert');
+            return;
+        }
         var result = basePayment.call(this, method, el);
         this.persistCart();
         return result;
@@ -300,37 +358,51 @@
             this.renderCart();
             return Promise.resolve();
         }
+        if (this.state.sampleMode) {
+            this.announce(t('pos-sample-banner', 'Sample mode is on: these products are synthetic and no sale is recorded.'), 'alert');
+            return Promise.resolve();
+        }
+        statusSequence += 1;
         return baseConfirm.call(this);
     };
 
     var baseMarkSold = app.markSold;
-    app.markSold = function (orderId) {
+    app.markSold = function (orderId, order) {
+        statusSequence += 1;
+        if (this.state.sampleMode || (this.state.cart || []).some(isSampleLine)) return;
         undo.length = 0;
         this.state.checkoutReference = null;
-        baseMarkSold.call(this, orderId);
+        baseMarkSold.call(this, orderId, order);
     };
 
     app.checkSaleStatus = async function () {
         var pending = this.state.pendingOrder;
         if (!pending || !pending.order) return;
-        var reference = pending.order.client_reference || this.state.checkoutReference;
+        if (this.state.sampleMode || (this.state.cart || []).some(isSampleLine)) return;
+        var reference = pending.order.client_reference || this.state.checkoutReference || '';
+        var sequence = ++statusSequence;
+        var cartSnapshot = JSON.stringify(cloneCart(this.state.cart));
         var url = '/api/pos/orders' + (reference ? '?client_reference=' + encodeURIComponent(reference) : '');
         this.announce(t('pos-checking-sale', 'Checking whether the sale was recorded…'), 'status');
         try {
             var data = await this.api(url);
+            if (sequence !== statusSequence) return;
+            if (this.state.pendingOrder !== pending) return;
+            if (this.state.sampleMode || (this.state.cart || []).some(isSampleLine)) return;
+            if (JSON.stringify(cloneCart(this.state.cart)) !== cartSnapshot) {
+                this.announce(t('pos-cart-locked', 'Check the pending sale status before changing this cart.'), 'alert');
+                return;
+            }
             var orders = Array.isArray(data) ? data : (data.items || []);
             var match = reference ? orders.filter(function (order) {
                 return String(order.client_reference || '') === String(reference);
             })[0] : null;
-            if (!match) {
-                var wanted = Number(pending.order.total);
-                match = orders.filter(function (order) {
-                    var total = Number(order.total);
-                    return Number.isFinite(total) && Math.abs(total - wanted) < 0.005;
-                })[0] || null;
-            }
             if (match) {
-                this.markSold(match.id);
+                if (match.status === 'created' || match.status === 'draft') {
+                    this.announce(t('pos-draft-pending', 'The sale is still pending and has not been finalized.'), 'alert');
+                    return;
+                }
+                this.markSold(match.id, match);
                 return;
             }
             this.state.pendingOrder = null;
@@ -338,6 +410,8 @@
             this.renderCart();
             this.announce(t('pos-sale-not-found', 'No sale was found for this cart. You can retry the confirmation.'), 'status');
         } catch (error) {
+            if (sequence !== statusSequence) return;
+            if (typeof this.persistCart === 'function') this.persistCart();
             this.announce(t('pos-check-failed', 'The sale status could not be checked. The cart is preserved.'), 'alert');
         }
     };
@@ -350,7 +424,13 @@
             this.announce(t('pos-sample-locked', 'Check the pending sale status before switching sample mode.'), 'alert');
             return;
         }
+        var mode = this.state.sampleMode ? 'sample' : 'normal';
+        if (mode === 'normal' && (this.state.cart || []).some(isSampleLine)) {
+            this.announce(t('pos-sample-lines-blocked', 'Sample lines cannot be confirmed. Exit sample mode first.'), 'alert');
+            return;
+        }
         if (!this.state.sampleMode) {
+            statusSequence += 1;
             // The demonstration owns an empty basket; everything the operator
             // built before it is parked here and restored on exit.
             this.state.sampleBackup = {
@@ -403,12 +483,14 @@
                 cart: this.state.cart,
                 pendingOrder: this.state.pendingOrder,
                 checkoutReference: this.state.checkoutReference || null,
-                paymentMethod: this.state.paymentMethod || 'cash'
+                paymentMethod: this.state.paymentMethod || 'cash',
+                undo: storageUndo(undo)
             }));
         } catch (error) { /* storage unavailable: the in-memory cart still works */ }
     };
 
     app.restoreCart = function () {
+        statusSequence += 1;
         var data;
         try {
             data = JSON.parse(sessionStorage.getItem(KEY) || 'null');
@@ -427,6 +509,16 @@
         }
         if (data.pendingOrder && data.pendingOrder.order) this.state.pendingOrder = data.pendingOrder;
         if (!this.state.cart.length && !this.state.pendingOrder) return;
+        undo.length = 0;
+        if (Array.isArray(data.undo)) {
+            data.undo.slice(-20).forEach(function (entry) {
+                if (!entry || entry.mode === 'sample' || !Array.isArray(entry.cart)) return;
+                undo.push({
+                    cart: entry.cart.map(restoredLine).filter(Boolean),
+                    mode: 'normal'
+                });
+            });
+        }
         this.renderCart();
         if (this.state.pendingOrder) {
             this.announce(t('pos-pending-restored',

@@ -22,7 +22,7 @@ fn provider_ids_and_names_are_unique() {
     assert_eq!(catalog.provider_count, catalog.providers.len());
     assert_eq!(catalog.totals.providers, catalog.provider_count);
     assert_eq!(catalog.totals.actions, catalog.action_count);
-    assert_eq!(catalog.categories.len(), 9);
+    assert_eq!(catalog.categories.len(), 10);
     // Slices 1-2 (#950): AWS, GitHub and Stripe have live adapters; all of
     // their catalog actions are implemented when the integrations feature
     // compiles the registry in (13 + 9 + 10), and none otherwise. Instagram
@@ -30,7 +30,10 @@ fn provider_ids_and_names_are_unique() {
     #[cfg(feature = "integrations")]
     // #2049/#2050 — Basecamp (2 advertised actions) and Twitch (3) were
     // registered (+5). #2057 removed Dropbox's *unimplemented* upload action,
-    // which never counted here: the total stays 325.
+    // which never counted here. #4393 moved Wise to the read-only Banking
+    // feed profile, so `wise.transfers.create` is no longer advertised (-1),
+    // while the read-only `wise.statements.list` action is now implemented
+    // (+1): 325 - 1 + 1 = 325.
     assert_eq!(catalog.totals.implemented_actions, 325);
     #[cfg(not(feature = "integrations"))]
     assert_eq!(catalog.totals.implemented_actions, 0);

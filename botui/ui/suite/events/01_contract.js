@@ -15,8 +15,16 @@
     "sheets.exported", "sheets.deleted"
   ];
 
+  function interpolate(text, params) {
+    if (!params || typeof params !== "object") return text;
+    return String(text).replace(/\{\s*\$?\s*([^{}]+?)\s*\}/g, function (token, name) {
+      return Object.prototype.hasOwnProperty.call(params, name)
+        ? String(params[name]) : token;
+    });
+  }
   function tr(key, fallback, params) {
-    return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
+    if (typeof window.gbT === "function") return window.gbT(key, fallback, params);
+    return interpolate(fallback == null ? "" : fallback, params);
   }
   function canonical(type) {
     return ALIASES[type] || type;

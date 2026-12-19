@@ -53,11 +53,11 @@
     "font-colour": { labelKey: "docs-command-font-colour", fallback: "Font colour", tooltip: "Font colour", tooltipKey: "docs-command-font-colour", shortcut: "" },
     highlight: { labelKey: "docs-command-highlight", fallback: "Highlight", tooltip: "Highlight", tooltipKey: "docs-command-highlight", shortcut: "" },
     "align-justify": { labelKey: "docs-command-align-justify", fallback: "Justify", tooltip: "Justify", tooltipKey: "docs-command-align-justify", shortcut: "" },
-    "bulleted-list": { labelKey: "docs-command-bulleted-list", fallback: "Bulleted list", tooltip: "Bulleted list", tooltipKey: "docs-command-bulleted-list", shortcut: "" },
-    "numbered-list": { labelKey: "docs-command-numbered-list", fallback: "Numbered list", tooltip: "Numbered list", tooltipKey: "docs-command-numbered-list", shortcut: "" },
+    "bulleted-list": { labelKey: "docs-command-bulleted-list", fallback: "Bulleted list", tooltip: "Bulleted list", tooltipKey: "docs-command-bulleted-list", shortcut: "Control+Shift+8" },
+    "numbered-list": { labelKey: "docs-command-numbered-list", fallback: "Numbered list", tooltip: "Numbered list", tooltipKey: "docs-command-numbered-list", shortcut: "Control+Shift+7" },
     "insert-table": { labelKey: "docs-command-insert-table", fallback: "Insert table", tooltip: "Insert table", tooltipKey: "docs-command-insert-table", shortcut: "" },
     "insert-image": { labelKey: "docs-command-insert-image", fallback: "Insert image", tooltip: "Insert image", tooltipKey: "docs-command-insert-image", shortcut: "" },
-    "insert-link": { labelKey: "docs-command-insert-link", fallback: "Insert link", tooltip: "Insert link", tooltipKey: "docs-command-insert-link", shortcut: "" },
+    "insert-link": { labelKey: "docs-command-insert-link", fallback: "Insert link", tooltip: "Insert link", tooltipKey: "docs-command-insert-link", shortcut: "Control+K" },
     "ai-assistant": { labelKey: "docs-command-ai-assistant", fallback: "AI assistant", tooltip: "AI assistant", tooltipKey: "docs-command-ai-assistant", shortcut: "" }
   };
 
@@ -80,6 +80,10 @@
     "mail.insert-signature": { labelKey: "mail-command-insert-signature", shortcut: "", tooltipKey: "mail-command-insert-signature", fallback: "Insert signature", tooltip: "Insert signature" }
   };
 
+  var VIBE_ONLY = {
+    "vibe.mcp": { labelKey: "vibe-mcp-servers", fallback: "MCP Servers", tooltipKey: "vibe-mcp-servers", tooltip: "MCP Servers", shortcut: "" }
+  };
+
   var COMMANDS = {};
   Object.keys(SHARED).forEach(function (name) {
     var definition = SHARED[name];
@@ -96,6 +100,7 @@
   });
   Object.keys(DOCS_ONLY).forEach(function (name) { COMMANDS["docs." + name] = DOCS_ONLY[name]; });
   Object.keys(MAIL_ONLY).forEach(function (id) { COMMANDS[id] = MAIL_ONLY[id]; });
+  Object.keys(VIBE_ONLY).forEach(function (id) { COMMANDS[id] = VIBE_ONLY[id]; });
 
   function get(id) {
     return Object.prototype.hasOwnProperty.call(COMMANDS, id) ? COMMANDS[id] : null;

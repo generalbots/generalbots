@@ -10,6 +10,7 @@ aws-credential-types = { workspace = true }
 aws-sigv4 = { workspace = true }
 axum = { workspace = true }
 base64 = { workspace = true }
+botbanking = { workspace = true }
 botcore = { workspace = true }
 botcoresecrets = { workspace = true }
 botlib = { workspace = true }
@@ -33,6 +34,7 @@ urlencoding = { workspace = true }
 uuid = { workspace = true, features = ["v4", "v7", "serde"] }
 hmac = { workspace = true }
 sha2 = { workspace = true }
+ring = { workspace = true }
 
 [lints]
 workspace = true

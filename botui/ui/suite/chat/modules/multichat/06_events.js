@@ -45,6 +45,7 @@
       MC.connectTab(t);
       if (tab.sessionId) MC.replayHistory(t);
       MC.installSendRouter();
+      if (typeof MC.syncActiveSession === "function") MC.syncActiveSession(t);
       return;
     }
     if (MC.activeId !== tab.id) MC.switchTo(tab.id);
@@ -52,8 +53,10 @@
   });
 
   window.addEventListener("gb-chat-session-changed", function (e) {
-    var sid = e && e.detail && e.detail.session_id;
+    var d = (e && e.detail) || {};
+    var sid = d.session_id;
     if (!sid || !window.GBTabs) return;
+    if (d.source === "tab" && d.tab_id && d.tab_id !== "tab-default") return;
     var def = MC.tabs["tab-default"];
     if (def) def.sessionId = sid;
     GBTabs.state.tabs.forEach(function (st) {
@@ -67,6 +70,76 @@
     }
     if (typeof GBTabs.schedulePersist === "function") GBTabs.schedulePersist();
   });
+
+  function defaultSessionId() {
+    if (window.GBTabs && GBTabs.state && Array.isArray(GBTabs.state.tabs)) {
+      var st = GBTabs.state.tabs.find(function (tab) { return tab.id === "tab-default"; });
+      if (st && st.sessionId) return String(st.sessionId);
+    }
+    var def = MC.tabs["tab-default"];
+    if (def && def.sessionId) return String(def.sessionId);
+    return "";
+  }
+
+  function stockSurface() {
+    var wrap = MC.wrapper();
+    if (!wrap || !wrap.querySelector) return null;
+    return wrap.querySelector("[data-mc-stock][data-chat-messages]") ||
+      wrap.querySelector('[data-chat-messages="stock"]');
+  }
+
+  MC.routeToDefaultTab = function (fn, sidOverride) {
+    var stock = stockSurface();
+    if (!stock) return fn();
+    if (document.getElementById("messages") === stock) return fn();
+    var wrap = MC.wrapper();
+    var stockSugg = wrap && wrap.querySelector
+      ? (wrap.querySelector("footer .suggestions-container[data-mc-stock]") ||
+         wrap.querySelector("footer .suggestions-container:not([id])"))
+      : null;
+    var active = document.getElementById("messages");
+    var activeSugg = document.getElementById("suggestions");
+    var prevSession = window.ChatState ? ChatState.currentSessionId : null;
+    var sid = sidOverride || defaultSessionId();
+    if (active && active !== stock) active.removeAttribute("id");
+    if (stockSugg && activeSugg !== stockSugg) {
+      if (activeSugg) activeSugg.removeAttribute("id");
+      stockSugg.id = "suggestions";
+    }
+    stock.id = "messages";
+    if (window.ChatState && sid) ChatState.currentSessionId = sid;
+    try {
+      return fn();
+    } finally {
+      if (stock.id === "messages") stock.removeAttribute("id");
+      if (active && active !== stock) active.id = "messages";
+      if (stockSugg && stockSugg.id === "suggestions") stockSugg.removeAttribute("id");
+      if (activeSugg && activeSugg !== stockSugg) activeSugg.id = "suggestions";
+      if (window.ChatState) ChatState.currentSessionId = prevSession;
+    }
+  };
+
+  MC.onDefaultTabFrame = function (data) {
+    if (!data) return;
+    var frameSession = String(data.session_id || "");
+    var sid = defaultSessionId();
+    if (frameSession && sid && frameSession !== sid) return;
+    MC.routeToDefaultTab(function () {
+      if (data.message_type === 1) {
+        if (data.sender_client_id && data.sender_client_id === ChatState.clientId) return;
+        if (!data.sender_client_id && data.sender_id && data.sender_id === ChatState.currentUserId) return;
+        if (data.content && typeof data.content === "string" && data.content.trim() !== "") {
+          if (typeof addMessage === "function") {
+            addMessage("user", data.content, data.message_id || data.id || null, null, data.timestamp);
+          }
+        }
+        return;
+      }
+      if (data.message_type === 2 && typeof processMessage === "function") {
+        processMessage(data);
+      }
+    }, frameSession);
+  };
 
   var lastNewChatAt = 0;
   MC.newChatTab = function () {

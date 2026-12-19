@@ -70,6 +70,27 @@ pub enum PptxPatchWarning {
         row: usize,
         column: usize,
     },
+    /// The model moved/resized a picture, which the preserve path cannot patch
+    /// without rewriting the picture XML (#4194).
+    PictureTransformUnsupported { slide: usize, picture: usize },
+    /// The model rotated a shape, which the preserve path cannot patch (#4194).
+    ShapeRotationUnsupported { slide: usize, shape: usize },
+    /// A slide delete/reorder could not be mapped one-to-one by stable source
+    /// identity or unique content; writing would guess an owner (#4259).
+    SlideIdentityAmbiguous { slide: usize },
+    /// A slide delete would orphan or drop a resource still referenced by a
+    /// surviving part (#4259).
+    SlideDeleteBlocked { slide: usize },
+    /// A shape/paragraph edit would break an animation target, build entry or
+    /// paragraph range (#4260).
+    AnimationDependencyUnsupported { slide: usize, shape: usize },
+    /// A native chart/diagram/embedded-object graph in the source package is
+    /// incomplete: the cached chart or fallback picture is not the native
+    /// object (#4261).
+    NativeGraphIncomplete { slide: usize, kind: String },
+    /// A patch would change or drop a native chart/diagram graph's frame XML,
+    /// relationship owner or graph part (#4261).
+    NativeGraphChanged { slide: usize, kind: String },
 }
 
 impl PptxPatchWarning {
@@ -92,6 +113,13 @@ impl PptxPatchWarning {
             Self::TableStructureChanged { .. } => "table_structure_changed",
             Self::TableGridMerged { .. } => "table_grid_merged",
             Self::TableCellUnanchored { .. } => "table_cell_unanchored",
+            Self::PictureTransformUnsupported { .. } => "picture_transform_unsupported",
+            Self::ShapeRotationUnsupported { .. } => "shape_rotation_unsupported",
+            Self::SlideIdentityAmbiguous { .. } => "slide_identity_ambiguous",
+            Self::SlideDeleteBlocked { .. } => "slide_delete_blocked",
+            Self::AnimationDependencyUnsupported { .. } => "animation_dependency_unsupported",
+            Self::NativeGraphIncomplete { .. } => "native_graph_incomplete",
+            Self::NativeGraphChanged { .. } => "native_graph_changed",
         }
     }
 }

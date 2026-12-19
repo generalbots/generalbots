@@ -119,6 +119,74 @@ evidence to attach to the incident or the release.
 The same drill runs unattended in CI: the `data-integrity` job in
 `.github/workflows/ci.yml` loads a deterministic dataset, runs the Rust
 integrity suite, then runs `scripts/restore_drill.sh` against that database.
+The job writes an allowlisted, redacted production-readiness receipt
+(`ops/production-readiness-receipt.schema.json`) with commit, run ID, job
+conclusion, nonzero check counts and separate migration/restore/tenancy
+results; the `prod-readiness` job consumes that receipt for the current run and
+keeps the committed scoreboard deterministic. A quarterly operator exercise is
+a separate `operator-exercise` evidence class and is never completed by this CI
+fixture.
+
+## Recovery objectives report
+
+`recovery-tools` reports health and backup freshness separately; it only infers
+input quality and never claims a restore succeeded (the business exercise in
+`scripts/recovery_exercise.sh` measures what survived a real restore).
+
+```bash
+# Contract-only check: verifies routes, probes, runbooks and RPO policy
+# declarations. Needs no running server or backup observation.
+cargo run --quiet --manifest-path scripts/botcheck/Cargo.toml \
+  --no-default-features --features tools --bin recovery-tools -- \
+  recovery_objectives
+
+# Live health check plus synthetic per-objective backup ages. Database and
+# Drive have independent backup schedules, so each store needs its own age.
+cargo run --quiet --manifest-path scripts/botcheck/Cargo.toml \
+  --no-default-features --features tools --bin recovery-tools -- \
+  recovery_objectives --live --base-url http://localhost:8080 --token "$GB_TOKEN" \
+  --backup-age database=5 --backup-age drive=15 --json
+```
+
+`ops/recovery-objectives.yaml` declares an explicit `rpo_policy` for every
+objective. `not_applicable` means the surface has no backup freshness
+requirement (it is rendered as `not_applicable`, not as missing evidence);
+`backup` compares a per-objective age with `rpo_minutes`; `zero_loss` preserves
+a real zero-loss target (age `0` is met, any positive age is breached).
+
+The report keeps independent statuses:
+
+- `health_status`: final health state (`healthy`, `degraded`, `failed`).
+- `recovery_time_status`: `met` or `breached` against the objective RTO.
+- `backup_freshness_status`: `not_applicable`, `missing`, `met` or `breached`.
+- `completeness_status`: `incomplete` when required backup evidence is absent,
+  otherwise `complete` even if the evidence shows a breach.
+
+Interpretation rules:
+
+- A missing age for either durable store is `missing` and never counts as a
+  pass; the combined assessment is `INCOMPLETE` (exit `1`). A health-only
+  observation may still show `HEALTH CHECK: PASS`, but it is not a claim that
+  every objective passed. Full `ok` requires every requested objective to be
+  evaluated and every applicable backup freshness check to be `met`.
+- When both `database` and `drive` are requested, the scalar
+  `--last-backup-minutes-ago` option is rejected as ambiguous; use
+  `--backup-age <objective>=<minutes>`, repeated `--backup-observed-at
+  <objective>=<ISO-8601-with-timezone>`, or `--backup-metadata <json-file>`
+  keyed by objective ID. One store's age is never borrowed for another.
+- Invalid or negative ages, duplicate/conflicting evidence, unknown objective
+  IDs, future timestamps and evidence for `not_applicable` objectives are
+  deterministic input errors (exit `2`).
+- Text and JSON include requested, evaluated, skipped and incomplete IDs and
+  counts. Requested objectives skipped because no token is available stay in
+  the requested denominator with a reason, and make the assessment incomplete.
+- Exit codes: `0` only for a contract-only pass or a complete live assessment;
+  `1` for contract drift, failed/breached objectives, skipped observations or
+  incomplete evidence; `2` for invalid input.
+
+Keep backup paths, credentials, record contents and private infrastructure out
+of command lines, metadata files and reports. Supply only synthetic ages or
+observation timestamps keyed by the stable objective IDs.
 
 ## Verification
 

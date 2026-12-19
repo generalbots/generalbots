@@ -163,6 +163,58 @@ pub fn create_bot_inner(conn: &mut PgConnection, org_id: Uuid, branch_id: Uuid, 
 
     Ok((bot_id, org_slug))
 }
+/// Creates a non-default, private bot inside an existing organization/branch.
+///
+/// Unlike `create_bot_inner` (signup's first bot), this never takes over the
+/// branch default flag, never publishes the bot, and never touches contacts,
+/// invoices, subscriptions or the cloud workspace. `slug` is persisted as the
+/// stable route/address and is protected by the global `bots.slug` unique key.
+pub fn create_workspace_bot_with_id_inner(
+    conn: &mut PgConnection,
+    bot_id: Uuid,
+    org_id: Uuid,
+    branch_id: Uuid,
+    tenant_id: Uuid,
+    name: &str,
+    slug: &str,
+) -> Result<(), String> {
+    let now = Utc::now();
+    let database_name = format!("cloud_{slug}");
+    diesel::sql_query(
+        r#"INSERT INTO bots
+           (id, name, slug, org_id, branch_id, tenant_id, is_default_for_branch,
+            is_active, created_at, updated_at, llm_provider, llm_config,
+            context_provider, context_config, is_public, database_name)
+           VALUES ($1, $2, $3, $4, $5, $6, false,
+                   true, $7, $7, 'openai', '{}'::jsonb,
+                   'openai', '{}'::jsonb, false, $8)"#,
+    )
+    .bind::<DieselUuid, _>(bot_id)
+    .bind::<Text, _>(name)
+    .bind::<Text, _>(slug)
+    .bind::<DieselUuid, _>(org_id)
+    .bind::<DieselUuid, _>(branch_id)
+    .bind::<DieselUuid, _>(tenant_id)
+    .bind::<Timestamptz, _>(now)
+    .bind::<Nullable<Text>, _>(Some(database_name))
+    .execute(conn)
+    .map_err(|e| format!("Insert workspace bot: {e}"))?;
+    Ok(())
+}
+
+pub fn create_workspace_bot_inner(
+    conn: &mut PgConnection,
+    org_id: Uuid,
+    branch_id: Uuid,
+    tenant_id: Uuid,
+    name: &str,
+    slug: &str,
+) -> Result<Uuid, String> {
+    let bot_id = Uuid::new_v4();
+    create_workspace_bot_with_id_inner(conn, bot_id, org_id, branch_id, tenant_id, name, slug)?;
+    Ok(bot_id)
+}
+
 pub fn create_xrm_contact_inner(
     conn: &mut PgConnection,
     branch_id: Uuid,

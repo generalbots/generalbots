@@ -78,7 +78,6 @@ Create `style.css` in your `.gbtheme` folder:
 - [HR](./apps/hr.md)
 - [Integrations](./apps/integrations.md)
 - [Templates](./apps/templates.md)
-- [Bot Templates](./apps/templates-app.md)
 - [Automations](./apps/automations.md)
 - [Biometry](./apps/biometry.md)
 - [Editor](../12-ecosystem-reference/dev-tools/editor.md)

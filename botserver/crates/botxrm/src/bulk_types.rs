@@ -20,10 +20,10 @@ pub struct LeadBulkActionRequest {
 }
 
 /// #1441 P2 — result of one bulk operation; `failed` carries the ids that
-/// matched no row inside the caller's branch (never a foreign-branch id) and
-/// `skipped` the rows the caller may read but not modify (#3604). The UI keeps
-/// skipped/failed rows out of a repeated submission and reports all three
-/// totals separately.
+/// matched no row inside the caller's branch (never a foreign-branch id) or
+/// were rejected by stage requirements; `skipped` the rows the caller may read
+/// but not modify (#3604). The UI keeps blocked/failed/skipped rows out of a
+/// repeated submission and reports all three totals separately.
 #[derive(Debug, Serialize)]
 pub struct LeadBulkActionResult {
     pub updated: u64,

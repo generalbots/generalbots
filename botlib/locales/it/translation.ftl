@@ -131,3 +131,5 @@ translation-next-unreviewed = Prossimo da rivedere
 translation-direction = {source} → {target}
 translation-estimate-done = Nessuna operazione a pagamento in sospeso.
 translation-estimate-usage = Utilizzo stimato: ~{tokens} token per {count} segmento/i
+translation-review-complete = Revisione completata. Non restano segmenti da rivedere.
+translation-review-wrap = Fine della revisione. Torna al primo segmento da rivedere.

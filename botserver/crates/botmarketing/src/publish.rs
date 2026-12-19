@@ -23,8 +23,11 @@ use crate::email::EmailCampaignPayload;
 use crate::email_bulk::render_personalized;
 use crate::publish_support::{
     abandon_publish, begin_publish, channel_failure, finish_publish, hydrate_gate,
-    log_state_result, merge_metrics, plain_text, publish_instagram, record_skip_event,
+    lookup_publish_result, merge_metrics, plain_text, publish_instagram, record_skip_event,
     resolve_recipients, set_recipient_state,
+};
+use crate::publish_outcome::{
+    fail_recipient, mark_recipient_sent, record_transport_unavailable, skip_recipient,
 };
 use crate::schema::{marketing_campaigns, marketing_recipients};
 use crate::state::AppState;
@@ -72,6 +75,12 @@ pub async fn publish_campaign(
         (StatusCode::BAD_REQUEST, "list_id is required — choose a marketing list".to_string())
     })?;
 
+    // #4310 — replay a completed publish before resolving recipients again.
+    let idempotency_key = req.idempotency_key.clone();
+    if let Some(prior) = lookup_publish_result(&mut conn, campaign_id, idempotency_key.as_deref())? {
+        return Ok(Json(prior));
+    }
+
     // #2537/#3074 — consent and XRM suppression are applied at send time so a
     // stale membership row can never resurrect an opted-out recipient.
     let contacts = resolve_recipients(&mut conn, &campaign, list_id)?;
@@ -88,8 +97,7 @@ pub async fn publish_campaign(
 
     // #3363 — claim the client key before any mutation: a retry with the same
     // key gets the stored result, while a different key is a new publish.
-    let idempotency_key = req.idempotency_key.as_deref();
-    if let Some(prior) = begin_publish(&mut conn, campaign_id, idempotency_key)? {
+    if let Some(prior) = begin_publish(&mut conn, campaign_id, idempotency_key.as_deref())? {
         return Ok(Json(prior));
     }
 
@@ -127,6 +135,7 @@ pub async fn publish_campaign(
         let mut sent = 0i64;
         let mut failed = 0i64;
         let mut skipped = 0i64;
+        let mut transport_unavailable = false;
         match channel.as_str() {
             "email" => {
                 for (cid, email, name, _phone, subscribed, metadata) in &contacts {
@@ -145,19 +154,8 @@ pub async fn publish_campaign(
                     if !decision.is_allowed() {
                         skipped += 1;
                         log::info!("email publish skipped for {email}: {}", decision.status());
-                        record_skip_event(
-                            &mut conn,
-                            campaign.branch_id,
-                            campaign_id,
-                            "email",
-                            Some(email.as_str()),
-                            decision.status(),
-                        );
-                        if let Err(error) =
-                            set_recipient_state(&mut conn, campaign_id, *cid, decision.status(), None)
-                        {
-                            log::error!("email skip state not persisted: {error}");
-                        }
+                        skip_recipient(&mut conn, campaign.branch_id, campaign_id, "email",
+                            Some(email.as_str()), *cid, decision.status());
                         continue;
                     }
                     let personalized =
@@ -178,31 +176,22 @@ pub async fn publish_campaign(
                     match result {
                         Ok(r) if r.success => {
                             sent += 1;
-                            log_state_result(
-                                set_recipient_state(&mut conn, campaign_id, *cid, "sent", None),
-                                "email sent",
-                            );
+                            mark_recipient_sent(&mut conn, campaign_id, *cid, "email");
                         }
-                        Ok(_) => {
+                        Ok(r) => {
                             failed += 1;
-                            log_state_result(
-                                set_recipient_state(&mut conn, campaign_id, *cid, "failed", None),
-                                "email failed",
-                            );
+                            if matches!(r.error.as_deref(), Some(err) if crate::state::is_transport_unavailable(err)) {
+                                transport_unavailable = true;
+                            }
+                            fail_recipient(&mut conn, campaign_id, *cid, "email", r.error.as_deref());
                         }
                         Err(e) => {
                             failed += 1;
+                            if crate::state::is_transport_unavailable(&e) {
+                                transport_unavailable = true;
+                            }
                             log::warn!("email send failed for {email}: {e}");
-                            log_state_result(
-                                set_recipient_state(
-                                    &mut conn,
-                                    campaign_id,
-                                    *cid,
-                                    "failed",
-                                    Some(&e),
-                                ),
-                                "email failed",
-                            );
+                            fail_recipient(&mut conn, campaign_id, *cid, "email", Some(&e));
                         }
                     }
                 }
@@ -225,43 +214,31 @@ pub async fn publish_campaign(
                     if !decision.is_allowed() {
                         skipped += 1;
                         log::info!("whatsapp publish skipped for {number}: {}", decision.status());
-                        record_skip_event(
-                            &mut conn,
-                            campaign.branch_id,
-                            campaign_id,
-                            "whatsapp",
-                            Some(number),
-                            decision.status(),
-                        );
-                        if let Err(error) =
-                            set_recipient_state(&mut conn, campaign_id, *cid, decision.status(), None)
-                        {
-                            log::error!("whatsapp skip state not persisted: {error}");
-                        }
+                        skip_recipient(&mut conn, campaign.branch_id, campaign_id, "whatsapp",
+                            Some(number), *cid, decision.status());
                         continue;
                     }
                     let message = plain_text(&body_html);
                     match (state.send_whatsapp)(bot_id, number, &message, name.as_deref(), None) {
-                        Ok(_) => {
+                        Ok(receipt) if crate::state::is_configured_receipt(&receipt) => {
                             sent += 1;
-                            log_state_result(
-                                set_recipient_state(&mut conn, campaign_id, *cid, "sent", None),
-                                "whatsapp sent",
+                            mark_recipient_sent(&mut conn, campaign_id, *cid, "whatsapp");
+                        }
+                        Ok(_) => {
+                            failed += 1;
+                            log::warn!(
+                                "whatsapp send failed for {number}: no provider acknowledgement"
                             );
+                            fail_recipient(&mut conn, campaign_id, *cid, "whatsapp",
+                                Some("WhatsApp transport did not acknowledge delivery"));
                         }
                         Err(e) => {
                             failed += 1;
+                            if crate::state::is_transport_unavailable(&e) {
+                                transport_unavailable = true;
+                            }
                             log::warn!("whatsapp send failed for {number}: {e}");
-                            log_state_result(
-                                set_recipient_state(
-                                    &mut conn,
-                                    campaign_id,
-                                    *cid,
-                                    "failed",
-                                    Some(&e),
-                                ),
-                                "whatsapp failed",
-                            );
+                            fail_recipient(&mut conn, campaign_id, *cid, "whatsapp", Some(&e));
                         }
                     }
                 }
@@ -389,6 +366,15 @@ pub async fn publish_campaign(
                 log::warn!("publish rejected unsupported channel {channel}: no provider configured");
             }
         }
+        if transport_unavailable {
+            record_transport_unavailable(
+                &mut conn,
+                campaign.branch_id,
+                campaign_id,
+                channel,
+                &mut channel_errors,
+            );
+        }
         totals.insert(
             channel.clone(),
             serde_json::json!({ "sent": sent, "failed": failed, "skipped": skipped }),
@@ -409,7 +395,7 @@ pub async fn publish_campaign(
     if total_sent == 0 && !channel_errors.is_empty() {
         // Nothing was sent, so the key is free to be retried (for example
         // after the provider is configured) instead of staying "in progress".
-        abandon_publish(&mut conn, campaign_id, idempotency_key);
+        abandon_publish(&mut conn, campaign_id, idempotency_key.as_deref());
         return Err((
             StatusCode::BAD_REQUEST,
             all_channels_failed_body(&channel_errors),
@@ -424,6 +410,6 @@ pub async fn publish_campaign(
         "channel_errors": channel_errors,
         "deduped": false,
     });
-    finish_publish(&mut conn, campaign_id, idempotency_key, &response);
+    finish_publish(&mut conn, campaign_id, idempotency_key.as_deref(), &response);
     Ok(Json(response))
 }

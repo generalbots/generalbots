@@ -85,10 +85,10 @@
     '        <button type="button" class="btn-icon search-filter-toggle" onclick="toggleSearchFilters()" data-i18n-title="search-filters" data-i18n-aria-label="search-filters" title="Filters" aria-label="Filters" aria-expanded="false" aria-controls="search-filters">&#9776;</button>',
     '      </div>',
     '      <div class="mail-toolbar-actions">',
-    '        <button type="button" id="mail-density-toggle" class="icon-btn" data-i18n-title="mail-density-comfortable" data-i18n-aria-label="mail-density-comfortable" title="Comfortable" aria-expanded="false">&#9776;</button>',
-    '        <button type="button" id="mail-reader-toggle" class="icon-btn" data-i18n-title="mail-reading-pane-hide" data-i18n-aria-label="mail-reading-pane-hide" title="Hide reading pane" aria-expanded="true">&#9681;</button>',
-    '        <button type="button" class="icon-btn" onclick="refreshMailList()" data-i18n-title="mail-refresh" data-i18n-aria-label="mail-refresh" title="Refresh">&#8635;</button>',
-    '        <button type="button" class="icon-btn" onclick="document.getElementById(\'mail-shortcuts-modal\').showModal()" data-i18n-title="mail-shortcuts-title" data-i18n-aria-label="mail-shortcuts-title" title="Keyboard shortcuts">?</button>',
+    '        <button type="button" id="mail-density-toggle" class="icon-btn" data-i18n-title="mail-density-compact" data-i18n-aria-label="mail-density-toggle" title="Compact" aria-label="Compact view" aria-pressed="false">&#9776;</button>',
+    '        <button type="button" id="mail-reader-toggle" class="icon-btn" data-i18n-title="mail-reading-pane-hide" data-i18n-aria-label="mail-reading-pane-hide" title="Hide reading pane" aria-label="Hide reading pane" aria-expanded="true" aria-controls="mail-content">&#9681;</button>',
+    '        <button type="button" class="icon-btn" onclick="refreshMailList()" data-i18n-title="mail-refresh" data-i18n-aria-label="mail-refresh" title="Refresh" aria-label="Refresh">&#8635;</button>',
+    '        <button type="button" id="mail-shortcuts-button" class="icon-btn" onclick="GBMailKeys.openGuide()" data-i18n-title="mail-shortcuts-title" data-i18n-aria-label="mail-shortcuts-title" title="Keyboard shortcuts" aria-label="Keyboard shortcuts">?</button>',
     '      </div>',
     '      <div class="mail-mobile-actions">',
     '        <button type="button" id="mail-drawer-toggle" class="icon-btn mail-drawer-toggle" aria-controls="mail-sidebar" aria-expanded="false" data-i18n-title="mail-rail-toggle" data-i18n-aria-label="mail-rail-toggle" title="Show or hide the mailboxes">',
@@ -119,7 +119,7 @@
     '      <button type="button" class="btn-danger" onclick="deleteSelected()" data-i18n="action-delete" disabled>Delete</button>',
     '      <button type="button" class="btn-link" id="mail-bulk-clear" onclick="mailClearSelection()" data-i18n="mail-clear-selection" disabled>Clear</button>',
     '    </div>',
-    '    <div class="mail-panes gb-panes" data-gb-panes data-gb-panes-primary="#mail-list" data-gb-panes-detail="#mail-content" data-gb-panes-rows=".mail-item">',
+    '    <div class="mail-panes gb-panes" data-gb-panes data-gb-panes-min-viewport="721" data-gb-panes-primary="#mail-list" data-gb-panes-detail="#mail-content" data-gb-panes-rows=".mail-item">',
     '      <div id="mail-list" class="mail-list gb-pane gb-pane-primary" data-tour="mail.list" aria-live="polite" aria-atomic="false" tabindex="0">',
     '        <div class="loading-state" role="status" aria-live="polite"><div class="spinner" aria-hidden="true"></div><span data-i18n="mail-state-loading">Loading emails…</span></div>',
     '      </div>',
@@ -134,9 +134,10 @@
   inject("mailTplSlot1", rail);
 
   var guide = [
-    '<dialog id="mail-shortcuts-modal" class="modal modal-small" aria-labelledby="mail-shortcuts-title">',
+    '<dialog id="mail-shortcuts-modal" class="modal" aria-labelledby="mail-shortcuts-title">',
+    '  <div class="modal-content mail-shortcut-panel">',
     '  <div class="modal-header"><h2 id="mail-shortcuts-title" data-i18n="mail-shortcuts-title">Keyboard shortcuts</h2>',
-    '    <button class="icon-btn" type="button" onclick="document.getElementById(\'mail-shortcuts-modal\').close()" data-i18n-aria-label="action-close" aria-label="Close">&times;</button></div>',
+    '    <button class="icon-btn" type="button" data-mail-shortcuts-close onclick="document.getElementById(\'mail-shortcuts-modal\').close()" data-i18n-aria-label="action-close" aria-label="Close">&times;</button></div>',
     '  <dl class="mail-shortcut-list">',
     '    <dt>j / &darr;</dt><dd data-i18n="mail-shortcut-next">Next conversation</dd>',
     '    <dt>k / &uarr;</dt><dd data-i18n="mail-shortcut-previous">Previous conversation</dd>',
@@ -151,6 +152,7 @@
     '    <dt>?</dt><dd data-i18n="mail-shortcut-help">Show this guide</dd>',
     '  </dl>',
     '  <p class="mail-shortcut-hint" data-i18n="mail-shortcut-disabled-hint">Shortcuts pause while you type in a field.</p>',
+    '  </div>',
     '</dialog>',
   ].join("\n");
 

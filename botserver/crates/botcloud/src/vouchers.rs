@@ -14,7 +14,7 @@ use crate::SaasService;
 
 mod policy;
 pub(crate) use policy::{
-    generate_voucher_code, redemption_rejection, redemption_scope,
+    canonical_voucher_plan, generate_voucher_code, redemption_rejection, redemption_scope,
     redemption_matches_branch, insert_fields_are_branch_scoped,
     TRIAL_DAYS_RANGE, TRIAL_SUBSCRIPTION_COLUMNS,
 };
@@ -106,7 +106,7 @@ pub async fn create_voucher(
         return Err((StatusCode::BAD_REQUEST, "Trial days must be between 1 and 180".to_string()));
     }
 
-    let plan = body.plan.unwrap_or_else(|| "shared".to_string());
+    let plan = canonical_voucher_plan(&body.plan.unwrap_or_else(|| "shared".to_string()));
     let max_uses = body.max_uses.unwrap_or(1);
     let code = generate_voucher_code(trial_days);
     let id = Uuid::new_v4();
@@ -330,8 +330,10 @@ pub async fn redeem_voucher(
                 .bind::<diesel::sql_types::Numeric, _>(botbilling::api_models::bd(0.0))
                 .bind::<diesel::sql_types::Text, _>("USD")
                 .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(Some(format!(
-                    "Voucher {} - {} Days Trial",
-                    voucher.code, voucher.trial_days
+                    "{} - {} Day Trial (Voucher {})",
+                    canonical_voucher_plan(&voucher.plan),
+                    voucher.trial_days,
+                    voucher.code
                 )))
                 .bind::<diesel::sql_types::Date, _>(trial_end_date)
                 .bind::<diesel::sql_types::Date, _>(now.date_naive())
@@ -386,7 +388,7 @@ pub async fn redeem_voucher(
         "voucher": voucher.code,
         "subscription": {
             "id": sub_id,
-            "plan": voucher.plan,
+            "plan": canonical_voucher_plan(&voucher.plan),
             "status": "trialing",
             "trial_days": voucher.trial_days,
             "trial_end": trial_end_date.to_string(),

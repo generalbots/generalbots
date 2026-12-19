@@ -30,7 +30,12 @@ pub async fn list_objectives(
     // #3251 — the level filter is parsed strictly before the query runs, so a
     // label the hierarchy does not know (`division`) is a typed 422 instead of
     // an empty page.
-    let level = match query.level.as_deref() {
+    let level = match query
+        .level
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty() && !value.eq_ignore_ascii_case("all"))
+    {
         Some(value) => Some(HierarchyLevel::parse(value)?),
         None => None,
     };
@@ -42,10 +47,18 @@ pub async fn list_objectives(
 
         // #3250 — a filter of `current` (or a registered key) resolves through
         // the same resolver the dashboard and the export use, so every surface
-        // agrees on which period today is in.
-        let period_filter = match query.period.as_deref() {
+        // agrees on which period today is in. One clock date is used for the
+        // resolver and every effective grade on this read.
+        let now = Utc::now();
+        let today = now.date_naive();
+        let period_filter = match query
+            .period
+            .as_deref()
+            .map(str::trim)
+            .filter(|period| !period.is_empty() && !period.eq_ignore_ascii_case("all"))
+        {
             Some(period) => {
-                let resolver = PeriodResolver::load(&mut conn, org_id, branch_id, Utc::now())?;
+                let resolver = PeriodResolver::load(&mut conn, org_id, branch_id, now)?;
                 Some(
                     resolver
                         .resolve_key(period)
@@ -98,9 +111,8 @@ pub async fn list_objectives(
         if let Some(owner_id) = query.owner_id {
             db_query = db_query.filter(okr_objectives::owner_id.eq(owner_id));
         }
-        if let Some(status) = query.status {
-            db_query = db_query.filter(okr_objectives::status.eq(status));
-        }
+        // The status filter is applied after the effective grade is derived
+        // below: the stored label can differ from today's pace-derived badge.
         if let Some(period) = period_filter {
             // #2032 — the sidebar speaks `q2-2026` while older rows stored a
             // bare `Q2`. Match the canonical form first and fall back to the
@@ -140,22 +152,13 @@ pub async fn list_objectives(
 
         db_query = db_query.order(okr_objectives::created_at.desc());
 
-        let limit = query
-            .limit
-            .unwrap_or(MAX_LISTED_OBJECTIVES)
-            .clamp(1, MAX_LISTED_OBJECTIVES);
-        db_query = db_query.limit(limit);
-        if let Some(offset) = query.offset {
-            db_query = db_query.offset(offset);
-        }
-
         let records = db_query
             .load::<ObjectiveRecord>(&mut conn)
             .map_err(|e| GoalsError::Database(e.to_string()))?;
-        // #3249 — the SQL narrows the page; this is the final gate, so an
-        // archived row can never leak into the active views even if the filter
-        // above is ever changed. #3251 re-applies the unit visibility rule for
-        // the same reason.
+        // #3249 — the SQL narrows the candidate set; this is the final gate, so
+        // an archived row can never leak into the active views even if the
+        // filter above is ever changed. #3251 re-applies the unit visibility
+        // rule for the same reason.
         let records: Vec<ObjectiveRecord> = records
             .into_iter()
             .filter(|record| scope.contains(record.archived_at))
@@ -170,18 +173,39 @@ pub async fn list_objectives(
                 )
             })
             .collect();
-        // #3037/#3248 — owner names and scores are resolved for the whole page
-        // in two batched queries. The previous owner lookup ran one query per
-        // row ("Unassigned" until it succeeded), which is the N+1 this read no
-        // longer allows.
+        // #4219 — derive the effective grade for the whole matching set before
+        // filtering by status and paginating. The list, the dashboard tiles and
+        // the drill-down all agree because they share one clock date and the
+        // same `grade_view` rules.
+        let views = grade_views_for(&mut conn, org_id, branch_id, &records, today)?;
+        let records: Vec<ObjectiveRecord> = records
+            .into_iter()
+            .filter(|record| match query.status.as_deref() {
+                Some(filter) => {
+                    let effective = views
+                        .get(&record.id)
+                        .map(|view| view.status)
+                        .unwrap_or_else(|| ObjectiveStatus::from_label(&record.status));
+                    status_filter_matches(effective, filter)
+                }
+                None => true,
+            })
+            .collect();
+        // Pagination is applied to the already-filtered effective set, not to
+        // the raw table order.
+        let limit = query
+            .limit
+            .unwrap_or(MAX_LISTED_OBJECTIVES)
+            .clamp(1, MAX_LISTED_OBJECTIVES);
+        let offset = query.offset.unwrap_or(0).max(0);
+        let records: Vec<ObjectiveRecord> = records
+            .into_iter()
+            .skip(usize::try_from(offset).unwrap_or(usize::MAX))
+            .take(usize::try_from(limit).unwrap_or(MAX_LISTED_OBJECTIVES as usize))
+            .collect();
+        // #3037/#3248 — owner names are resolved for the returned page in one
+        // batched query.
         let owner_names = owner_names(&mut conn, &records)?;
-        let views = grade_views_for(
-            &mut conn,
-            org_id,
-            branch_id,
-            &records,
-            Utc::now().date_naive(),
-        )?;
         Ok::<_, GoalsError>((records, owner_names, views))
     })
     .await

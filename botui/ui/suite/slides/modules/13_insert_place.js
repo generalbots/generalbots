@@ -6,8 +6,16 @@ var SlidesInsertPlace = {
   _cascade: 0,
 };
 
+SlidesInsertPlace.canvas = function () {
+  if (window.SlideCanvas && typeof window.SlideCanvas.activeCanvas === "function") {
+    var active = window.SlideCanvas.activeCanvas();
+    if (active) return active;
+  }
+  return document.getElementById("slide-canvas");
+};
+
 SlidesInsertPlace.slide = function () {
-  var canvas = document.getElementById("slide-canvas");
+  var canvas = this.canvas();
   return canvas ? (parseInt(canvas.dataset.slideId, 10) || 0) : 0;
 };
 
@@ -23,7 +31,7 @@ SlidesInsertPlace.theme = function () {
     primary: T.color ? (T.color("accent") || "") : "",
     bg: T.color ? (T.color("surface") || T.color("paper") || "") : ""
   };
-  var canvas = document.getElementById("slide-canvas");
+  var canvas = SlidesInsertPlace.canvas();
   if (canvas && canvas.dataset.bg) theme.bg = canvas.dataset.bg;
   var dot = document.querySelector(".sl-status-bar span span");
   if (dot && window.getComputedStyle) {
@@ -46,20 +54,53 @@ SlidesInsertPlace.point = function (item, at) {
   };
 };
 
+SlidesInsertPlace.ensureDeckSaved = function () {
+  var local = false;
+  try {
+    if (typeof window.gbSlidesDeckIsLocal === "function") local = !!window.gbSlidesDeckIsLocal();
+  } catch (e) { local = false; }
+  var meta = typeof window.gbSlidesDeckMeta === "function" ? window.gbSlidesDeckMeta() : null;
+  if (meta && meta.persisted === false) local = true;
+  if (!local) return Promise.resolve({ ok: true });
+  var ensure = (window.GBSlidesClose && typeof window.GBSlidesClose.ensurePersisted === "function")
+    ? window.GBSlidesClose.ensurePersisted
+    : (typeof window.gbSlidesEnsurePersisted === "function" ? window.gbSlidesEnsurePersisted : null);
+  if (typeof ensure !== "function") return Promise.resolve({ ok: true });
+  return Promise.resolve(ensure({ purpose: "insert" })).then(function (result) {
+    if (!result || !result.ok) {
+      var reason = result && result.reason;
+      var message = (result && result.message) || (reason === "cancelled"
+        ? siT("slides-insert-save-first", "Save the presentation to insert this item.")
+        : siT("slides-insert-save-failed", "Could not save the presentation before inserting."));
+      var error = new Error(message);
+      error.cancelled = reason === "cancelled";
+      throw error;
+    }
+    return result;
+  });
+};
+
 SlidesInsertPlace.post = function (path, payload) {
-  var headers = { "Content-Type": "application/json" };
-  var security = window.GBSecurity;
-  if (security && typeof security.buildAuthHeaders === "function") {
-    headers = security.buildAuthHeaders(headers);
-  }
-  return fetch(path, {
-    method: "POST",
-    headers: headers,
-    credentials: "same-origin",
-    body: JSON.stringify(payload),
-  }).then(function (response) {
-    if (!response.ok) throw new Error("HTTP " + response.status);
-    return response.json().catch(function () { return {}; });
+  var self = this || SlidesInsertPlace;
+  return SlidesInsertPlace.ensureDeckSaved().then(function () {
+    if (payload && Object.prototype.hasOwnProperty.call(payload, "presentation_id")) {
+      payload.presentation_id = self.deck();
+    }
+    var headers = { "Content-Type": "application/json" };
+    var security = window.GBSecurity;
+    if (security && typeof security.buildAuthHeaders === "function") {
+      headers = security.buildAuthHeaders(headers);
+    }
+    if (typeof slidesCsrfHeaders === "function") headers = slidesCsrfHeaders(headers);
+    return fetch(path, {
+      method: "POST",
+      headers: headers,
+      credentials: "same-origin",
+      body: JSON.stringify(payload),
+    }).then(function (response) {
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      return response.json().catch(function () { return {}; });
+    });
   });
 };
 
@@ -99,17 +140,17 @@ SlidesInsertPlace.payload = function (item, options, at, overrides) {
     element_type: this.typeOf(item),
     x: point.x,
     y: point.y,
-    width: item.w || 200,
-    height: item.h || 120,
+    width: options.width || item.w || 200,
+    height: options.height || item.h || 120,
     rotation: 0,
   };
   var text = "";
-  if (item.kind === "text") text = options.text || siT("slides-insert-sample-text", "Your text here");
+  if (item.kind === "text") text = options.text != null ? String(options.text) : "";
   else if (item.kind === "icon") text = options.text || siT(item.key, item.fallback);
   else if (item.kind === "equation") text = siT(item.formulaKey, item.formula);
   else if (item.kind === "field") text = this.fieldValue(item);
   else if (item.kind === "shape") text = options.text || "";
-  if (text) payload.text = text;
+  if (text || item.kind === "text") payload.text = text;
   if (item.fontSize) payload.font_size = item.fontSize;
   if (item.weight) payload.font_weight = item.weight;
   if (item.style === "italic") payload.font_style = "italic";
@@ -156,7 +197,10 @@ SlidesInsertPlace.applyImageExtras = function () {
     seen[id] = true;
     var extra = SlidesInsertPlace.pendingImages[id] || SlidesInsertPlace.readImages()[id];
     if (!extra) return;
-    var img = document.querySelector('#slide-canvas [data-id="' + id + '"] img');
+    var img = (window.SlideCanvas && typeof window.SlideCanvas.elementById === "function"
+      ? window.SlideCanvas.elementById(id)
+      : document.querySelector('#slide-canvas [data-id="' + id + '"]'));
+    img = img && img.tagName === "IMG" ? img : (img ? img.querySelector("img") : null);
     if (!img) return;
     img.setAttribute("alt", extra.alt || "");
     var fit = extra.fit || "contain";
@@ -339,15 +383,29 @@ SlidesInsertPlace.place = function (item, options, at) {
   var self = this;
   if (item.kind === "layout") {
     var at = this.slide() + 1;
-    return this.post("/api/slides/slide/add", {
+    var body = {
       presentation_id: this.deck(),
       layout: item.layout || "content",
       position: at,
-    }).then(function () {
+    };
+    if (Object.prototype.hasOwnProperty.call(options, "title") && options.title !== undefined) {
+      body.title = String(options.title == null ? "" : options.title).trim();
+    }
+    if (Object.prototype.hasOwnProperty.call(options, "body") && options.body !== undefined) {
+      body.body = String(options.body == null ? "" : options.body).trim();
+    }
+    return this.post("/api/slides/slide/add", body).then(function (saved) {
       // #3210 — the new slide shifts every anchor after it (undo entries
       // recorded on a later slide must follow it, not keep a stale index).
       if (window.SlidesAnchors) window.SlidesAnchors.shift("insertSpace", at);
+      if (typeof siInsertRecordUndo === "function") {
+        siInsertRecordUndo({ type: "slide", position: at, deck: body.presentation_id });
+      }
       self.refresh(at);
+      if (typeof siInsertFocusAfterRefresh === "function") {
+        siInsertFocusAfterRefresh(at, "title", "");
+      }
+      return saved;
     });
   }
   if (item.kind === "reuse") {
@@ -371,6 +429,43 @@ SlidesInsertPlace.place = function (item, options, at) {
 
 SlidesInsertPlace.placeSingle = function (item, options, at) {
   var self = this;
-  return this.post("/api/slides/element/add", this.payload(item, options, at))
-    .then(function () { self.refresh(); });
+  var payload = this.payload(item, options, at);
+  return this.post("/api/slides/element/add", payload)
+    .then(function (saved) {
+      if (typeof siInsertRecordUndo === "function") {
+        siInsertRecordUndo({
+          type: "element", elementId: payload.element_id,
+          slideIndex: payload.slide_index, deck: payload.presentation_id,
+        });
+      }
+      self.refresh();
+      if (item.kind === "text" && typeof siInsertFocusAfterRefresh === "function") {
+        siInsertFocusAfterRefresh(payload.slide_index, "text", payload.element_id);
+      }
+      return saved;
+    });
+};
+
+// #4196 — small wrappers keep the insertion undo/focus tool available from
+// the placement module (including to tests and other slides lanes).
+SlidesInsertPlace.clearUndo = function () {
+  if (typeof siInsertClearUndo === "function") siInsertClearUndo();
+};
+SlidesInsertPlace.recordInsertion = function (action) {
+  if (typeof siInsertRecordUndo === "function") siInsertRecordUndo(action);
+};
+SlidesInsertPlace.canUndoInsert = function () {
+  return typeof siInsertCanUndo === "function" && siInsertCanUndo();
+};
+SlidesInsertPlace.undoLast = function () {
+  return typeof siInsertUndoLast === "function" ? siInsertUndoLast() : Promise.resolve(false);
+};
+SlidesInsertPlace.focusCaret = function (role, elementId, slideIndex) {
+  return typeof siInsertFocusCaret === "function" ? siInsertFocusCaret(role, elementId, slideIndex) : false;
+};
+SlidesInsertPlace.applyPendingFocus = function () {
+  return typeof siInsertApplyPendingFocus === "function" ? siInsertApplyPendingFocus() : false;
+};
+SlidesInsertPlace.armTextBox = function (item, options) {
+  return typeof siInsertArmTextBox === "function" ? siInsertArmTextBox(item, options) : false;
 };

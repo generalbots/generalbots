@@ -141,13 +141,14 @@ function formatDateTime(dateStr) {
 
 function getStatusBadge(status) {
   const map = {
-    autorizada: 'autorizada', autorizado: 'autorizada',
-    pendente: 'pendente', aguardando: 'pendente',
-    rejeitada: 'rejeitada', erro: 'rejeitada',
-    enviada: 'enviada', processando: 'enviada'
+    authorized: 'autorizada', autorizada: 'autorizada', autorizado: 'autorizada',
+    pending: 'pendente', pendente: 'pendente', aguardando: 'pendente',
+    rejected: 'rejeitada', rejeitada: 'rejeitada', refused: 'rejeitada',
+    denied: 'rejeitada', cancelled: 'rejeitada', canceled: 'rejeitada', erro: 'rejeitada',
+    enviada: 'enviada', processando: 'enviada', processing: 'enviada'
   };
-  const cls = map[status] || 'pendente';
-  return `<span class="badge ${cls}">${status}</span>`;
+  const cls = map[String(status || '').toLowerCase()] || 'pendente';
+  return `<span class="badge ${cls}">${escapeHtml(String(status || 'pending'))}</span>`;
 }
 
 function renderTable(containerId, emptyKey, emptyFallback, icon, columns, rows) {
@@ -166,8 +167,18 @@ function renderTable(containerId, emptyKey, emptyFallback, icon, columns, rows) 
 function renderNfeTable(data) {
   renderTable('nfeTableContainer', 'tax-empty-nfe', 'No NF-e found', 'file',
     ['Número', 'Destinatário', 'Valor', 'Data', 'Status'],
-    data.map(n => [n.numero || '-', n.destinatario || '-', formatCurrency(n.valor),
-      formatDateTime(n.data_emissao), getStatusBadge(n.status)]));
+    data.map(n => {
+      const total = n.total != null ? n.total : n.valor;
+      const amount = total != null && total !== '' ? formatCurrency(total) : '-';
+      const created = n.created_at || n.data_emissao;
+      return [
+        escapeHtml(String(n.number || n.numero || '-')),
+        escapeHtml(String(n.recipient_cnpj || n.destinatario || '-')),
+        escapeHtml(amount),
+        escapeHtml(formatDateTime(created)),
+        getStatusBadge(n.status)
+      ];
+    }));
 }
 
 function renderNfseTable(data) {
@@ -256,17 +267,24 @@ function setSpedStatus(node, text, state) {
   node.dataset.gbSpedState = state;
 }
 
+function setSpedRetry(visible) {
+  const retry = document.getElementById('btnRetrySped');
+  if (retry) retry.hidden = !visible;
+}
+
 async function loadSpedStatus() {
   const contribStatus = document.getElementById('spedContribStatus');
   const fiscalStatus = document.getElementById('spedFiscalStatus');
+  setSpedRetry(false);
   setSpedStatus(contribStatus, spedUnavailableReason(), 'readonly');
   setSpedStatus(fiscalStatus, spedUnavailableReason(), 'readonly');
   try {
     const resp = await fetch(`${API_BASE}/sped`);
     if (!resp.ok) throw Object.assign(new Error(`HTTP ${resp.status}`), { status: resp.status });
     const data = await resp.json();
-    const rows = Array.isArray(data) ? data : [];
-    const latest = (kind) => rows.find((row) => row && row.kind === kind);
+    const rows = Array.isArray(data) ? data : (data && Array.isArray(data.items) ? data.items : []);
+    const latest = (kind) => rows.filter((row) => row && row.kind === kind)
+      .sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')))[0];
     const describe = (kind) => {
       const row = latest(kind);
       if (!row) return spedNoPeriods();
@@ -283,6 +301,7 @@ async function loadSpedStatus() {
     const message = status ? spedRequestError(status) : spedUnavailableReason();
     setSpedStatus(contribStatus, message, 'error');
     setSpedStatus(fiscalStatus, message, 'error');
+    setSpedRetry(true);
   }
 }
 
@@ -321,8 +340,21 @@ async function postNfe() {
       body: JSON.stringify(payload)
     });
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-    setSubmitState('accepted', t('tax-nfe-issued', 'NF-e issued successfully'));
-    showToast(t('tax-nfe-issued', 'NF-e issued successfully'));
+    const created = await resp.json().catch(() => null);
+    if (!created || typeof created !== 'object' || !created.id) {
+      throw new Error(t('tax-nfe-invalid-response', 'The server did not confirm the NF-e'));
+    }
+    const status = String(created.status || '').trim().toLowerCase();
+    if (status === 'authorized' || status === 'autorizada' || status === 'autorizado') {
+      setSubmitState('accepted', t('tax-nfe-issued', 'NF-e issued successfully'));
+      showToast(t('tax-nfe-issued', 'NF-e issued successfully'));
+    } else if (status === 'pending' || status === 'pendente' || status === 'aguardando' || status === 'processing' || status === 'processando') {
+      const pendingMessage = t('tax-nfe-pending', 'NF-e saved as pending — authorization is unavailable in this build');
+      setSubmitState('pending', pendingMessage);
+      showToast(pendingMessage, 'warning');
+    } else {
+      throw new Error(t('tax-nfe-invalid-response', 'The server did not confirm the NF-e'));
+    }
     document.getElementById('nfeModal').classList.remove('active');
     loadAll();
   } catch (err) {
@@ -429,6 +461,9 @@ document.getElementById('btnAddProduto').addEventListener('click', () => {
   if (window.i18n && window.i18n.translatePage) window.i18n.translatePage(row);
   if (window.GBFormFields) window.GBFormFields.scan(row);
 });
+
+const spedRetry = document.getElementById('btnRetrySped');
+if (spedRetry) spedRetry.addEventListener('click', loadSpedStatus);
 
 loadAll();
 loadSpedStatus();

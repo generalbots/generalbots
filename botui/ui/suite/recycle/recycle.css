@@ -8,6 +8,7 @@
 }
 .gb-recycle .recycle-toolbar {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--id-space-3);
     padding: var(--id-space-3) var(--id-space-4);
@@ -117,3 +118,21 @@
     padding: 60px 0;
     font-size: var(--id-text-xs);
 }
+/* #4450 — compact toolbar and row actions stay reachable inside a phone pane. */
+.gb-recycle .recycle-empty-btn,
+.gb-recycle .recycle-refresh,
+.gb-recycle .recycle-status-action,
+.gb-recycle .recycle-restore {
+    min-block-size: 44px;
+}
+.gb-window-narrow .gb-recycle .recycle-toolbar {
+    padding: var(--id-space-2) var(--id-space-3);
+    gap: var(--id-space-2);
+}
+.gb-window-narrow .gb-recycle .recycle-item {
+    flex-wrap: wrap;
+    gap: var(--id-space-2);
+    padding: var(--id-space-2);
+}
+.gb-window-narrow .gb-recycle .recycle-main { flex-basis: 100%; }
+.gb-window-narrow .gb-recycle .recycle-list { padding: var(--id-space-2) var(--id-space-3); }

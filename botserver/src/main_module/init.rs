@@ -269,8 +269,9 @@ pub async fn init_database(
                 run_diesel_migrations(&mut conn)
             } {
                 error!("Failed to run migrations: {}", e);
-
-                warn!("Continuing despite migration errors - database might be partially migrated");
+                return Err(std::io::Error::other(format!(
+                    "database migrations failed; refusing to start with a partial schema: {e}"
+                )));
             } else {
                 info!("Database migrations completed successfully");
             }

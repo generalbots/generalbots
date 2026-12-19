@@ -121,13 +121,19 @@
 .gb-timer .timer-custom-actions .timer-btn { padding: 8px 14px; }
 .gb-timer .timer-local-hint,
 .gb-timer .timer-routine-status,
+.gb-timer .timer-custom-error,
 .gb-timer .timer-routines-empty {
     margin: var(--id-space-2) 0 0;
     color: var(--id-muted);
     font-size: var(--id-text-xs);
     text-align: center;
 }
-.gb-timer .timer-routine-status:empty { display: none; }
+.gb-timer .timer-custom-error {
+    color: var(--id-danger-text);
+}
+.gb-timer .timer-routine-status:empty,
+.gb-timer .timer-custom-error:empty { display: none; }
+.gb-timer .timer-custom input[aria-invalid="true"] { border-color: var(--id-danger-line); }
 .gb-timer .timer-routine-list {
     display: flex;
     flex-direction: column;

@@ -105,7 +105,7 @@ Build credit and earn rewards with our credit cards.
 **Card Options:**
 - Classic: No annual fee, 1% cashback
 - Gold: $95 annual fee, 2% cashback, travel insurance
-- Platinum: $195 annual fee, 3% cashback, concierge service
+- Platinum: $195 annual fee, 3% cashback, premium service
 
 **Payment Due Date:** 25th of each month
 

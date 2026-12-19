@@ -3,6 +3,9 @@
     opacity: 0.45;
     cursor: not-allowed;
 }
+.vibe-shell-tb-btn[hidden] {
+    display: none;
+}
 
 .vibe-shell-tb-icon {
     display: inline-flex;
@@ -109,7 +112,8 @@ body.vibe-toolbar-mode #vibeChatOverlay:not(.vibe-tool-relocated),
 body.vibe-toolbar-mode #vibeGraphPanel:not(.vibe-tool-relocated):not(.vibe-palette-mounted),
 body.vibe-toolbar-mode #vibeMetricsPanel:not(.vibe-tool-relocated):not(.vibe-palette-mounted),
 body.vibe-toolbar-mode #vibeDialogMask:not(.vibe-palette-mounted),
-body.vibe-toolbar-mode #vibeMembersModal:not(.vibe-tool-relocated):not(.vibe-palette-mounted) {
+body.vibe-toolbar-mode #vibeMembersModal:not(.vibe-tool-relocated):not(.vibe-palette-mounted),
+body.vibe-toolbar-mode #vibeMcpPanel:not(.vibe-palette-mounted) {
     display: none;
 }
 
@@ -124,7 +128,8 @@ div[id^="window-body-"].vibe-shell-palette-body {
 /* Inline geometry is stripped by vibe-windows.js at init; ID+class wins over
    the parked-panel ID rules (issue #2323). */
 #vibeGraphPanel.vibe-palette-mounted,
-#vibeMetricsPanel.vibe-palette-mounted {
+#vibeMetricsPanel.vibe-palette-mounted,
+#vibeMcpPanel.vibe-palette-mounted {
     position: static;
     display: flex;
     width: 100%;
@@ -134,6 +139,7 @@ div[id^="window-body-"].vibe-shell-palette-body {
     border: none;
     border-radius: 0;
     box-shadow: none;
+    overflow-y: auto;
 }
 
 #vibeMembersModal.vibe-palette-mounted {

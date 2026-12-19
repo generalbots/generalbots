@@ -2,6 +2,222 @@
 (function (window) {
   var D = window.GBSlidesDelivery;
   var active = null;
+  var sceneCache = {};
+  var preloads = {};
+
+  function attr(node, name) {
+    return node && typeof node.getAttribute === "function" ? node.getAttribute(name) : null;
+  }
+  function pageFrom(node, fallbackNode) {
+    var source = node || fallbackNode;
+    var w = parseFloat(attr(source, "data-page-width"));
+    var h = parseFloat(attr(source, "data-page-height"));
+    if ((!(w > 0) || !(h > 0)) && source && source.dataset) {
+      w = parseFloat(source.dataset.pageWidth) || w;
+      h = parseFloat(source.dataset.pageHeight) || h;
+    }
+    return { width: w > 0 ? w : 0, height: h > 0 ? h : 0 };
+  }
+  function cleanRoot(node) {
+    if (!node || typeof node.cloneNode !== "function") return null;
+    var clone = node.cloneNode(true);
+    var bad = /(^|\s)(sl-handles-container|sl-handle|sl-rotator|sl-notes|sl-speaker-notes|sl-ruler|sl-save-badge|sl-collab|sl-cursor|sl-selection|sl-selection-layer|sl-presence|sl-thumb-num|sl-thumb-actions|sl-thumb-controls|sd-local-note|sd-recording-indicator|sd-caption-overlay|sd-presenter-dock|gb-office-save|is-selected|selected)($|\s)/;
+    var dropTags = { BUTTON: 1, INPUT: 1, SELECT: 1, TEXTAREA: 1, SCRIPT: 1, STYLE: 1 };
+    var selector = "button,input,select,textarea,script,style,.sl-handles-container,.sl-handle,.sl-rotator," +
+      ".sl-notes,.sl-speaker-notes,.sl-ruler,.sl-save-badge,.sl-collab,.sl-cursor,.sl-selection," +
+      ".sl-selection-layer,.sl-presence,.sl-thumb-num,.sl-thumb-actions,.sl-thumb-controls," +
+      ".sd-local-note,.sd-recording-indicator,.sd-caption-overlay,.sd-presenter-dock," +
+      ".gb-office-save,[data-notes],[data-editor-only],[data-editor-control],[data-collab-notice],[contenteditable='true']";
+    function scrub(el) {
+      if (!el || el.nodeType !== 1) return;
+      var tag = String(el.tagName || "").toUpperCase();
+      var cls = String(el.className || "");
+      if (dropTags[tag] || bad.test(cls) ||
+          (el.hasAttribute && (el.hasAttribute("data-notes") || el.hasAttribute("data-editor-only") ||
+            el.hasAttribute("data-collab-notice")))) {
+        if (el.parentNode && el.parentNode.removeChild) el.parentNode.removeChild(el);
+        return;
+      }
+      ["id", "contenteditable", "tabindex", "draggable", "spellcheck"].forEach(function (name) {
+        if (el.removeAttribute) el.removeAttribute(name);
+      });
+      if (el.style) { el.style.outline = "none"; el.style.cursor = ""; }
+      if (typeof el.className === "string") {
+        el.className = el.className.replace(/\b(?:is-selected|sl-selected|active)\b/g, "").trim();
+      }
+      var children = el.childNodes ? Array.prototype.slice.call(el.childNodes) : (el.children || []).slice();
+      children.forEach(scrub);
+    }
+    if (typeof clone.querySelectorAll === "function") {
+      Array.prototype.slice.call(clone.querySelectorAll(selector)).forEach(function (el) {
+        if (el.parentNode && el.parentNode.removeChild) el.parentNode.removeChild(el);
+      });
+    }
+    scrub(clone);
+    return clone;
+  }
+  function sceneBucket() {
+    var id = D.deckVersion();
+    if (!sceneCache[id]) sceneCache[id] = {};
+    return sceneCache[id];
+  }
+  D.cacheScene = function (target, node, dims) {
+    var info = D.resolveSlide(target);
+    if (!info || !node) return false;
+    var cleaned = cleanRoot(node);
+    if (!cleaned) return false;
+    var page = dims || pageFrom(node) || { width: info.pageWidth, height: info.pageHeight };
+    if (!(page.width > 0)) page.width = info.pageWidth;
+    if (!(page.height > 0)) page.height = info.pageHeight;
+    sceneBucket()[info.key] = { node: cleaned, width: page.width, height: page.height };
+    return true;
+  };
+  function liveSource(info) {
+    if (!info) return null;
+    var canvas = document.getElementById("slide-canvas");
+    if (canvas && info.index === D.currentSlide()) {
+      var canvasKey = attr(canvas, "data-slide-key");
+      if (!canvasKey || !info.key || String(canvasKey) === String(info.key)) return canvas;
+    }
+    if (info.thumb && info.thumb.querySelector) {
+      var preview = info.thumb.querySelector(".sl-thumb-preview");
+      var scene = preview && preview.querySelector ? preview.querySelector(".sl-scene") : null;
+      if (scene) return scene;
+      if (preview) return preview;
+      return info.thumb.querySelector(".sl-scene") || info.thumb;
+    }
+    return info.thumb || null;
+  }
+  D.sceneFor = function (target) {
+    var info = D.resolveSlide(target);
+    if (!info) return null;
+    var cached = sceneBucket()[info.key];
+    if (cached && cached.node) {
+      return { node: cached.node, width: cached.width, height: cached.height, info: info };
+    }
+    var node = liveSource(info);
+    if (!node) return null;
+    var cleaned = cleanRoot(node);
+    if (!cleaned) return null;
+    var page = pageFrom(info.thumb || node);
+    if (!(page.width > 0)) page.width = info.pageWidth;
+    if (!(page.height > 0)) page.height = info.pageHeight;
+    return { node: cleaned, width: page.width, height: page.height, info: info };
+  };
+  D.preloadScene = function (target, callback) {
+    var info = D.resolveSlide(target);
+    var done = typeof callback === "function" ? callback : function () {};
+    if (!info) { done(false); return false; }
+    var source = liveSource(info);
+    if (sceneBucket()[info.key] || source) {
+      var cached = D.cacheScene(info, source, pageFrom(info.thumb || source));
+      done(cached);
+      return cached;
+    }
+    if (typeof window.fetch !== "function" || !info.deck || info.deck === "current" || info.deck === "new") {
+      done(false);
+      return false;
+    }
+    var url = "/suite/slides/fragments/slide-thumbnails?id=" + encodeURIComponent(info.deck) +
+      "&index=" + encodeURIComponent(info.index);
+    if (preloads[url]) return false;
+    var deck = info.deck;
+    var rev = D.revision();
+    preloads[url] = true;
+    var request;
+    try {
+      request = window.fetch(url, { credentials: "same-origin" });
+    } catch (error) {
+      delete preloads[url];
+      done(false);
+      return false;
+    }
+    Promise.resolve(request).then(function (response) {
+      if (!response || response.ok !== true) throw new Error("preload failed");
+      return response.text();
+    }).then(function (html) {
+      if (D.deck() !== deck || D.revision() !== rev) throw new Error("stale preload");
+      var temp = document.createElement("div");
+      temp.innerHTML = String(html || "");
+      var scene = temp.querySelector && temp.querySelector(".sl-scene");
+      if (!scene) throw new Error("scene missing");
+      var page = pageFrom(scene, temp.querySelector && temp.querySelector(".sl-thumb"));
+      var stored = D.cacheScene(info, scene,
+        page.width > 0 ? page : { width: info.pageWidth, height: info.pageHeight });
+      if (!stored) throw new Error("scene could not be cached");
+      done(true);
+    }).catch(function () { done(false); }).then(function () { delete preloads[url]; });
+    return true;
+  };
+  D.renderScene = function (host, target, options) {
+    if (!host) return false;
+    options = options || {};
+    var info = options.info || D.resolveSlide(target);
+    if (!info) return false;
+    var source = D.sceneFor(info);
+    if (!source) return false;
+    var doc = document;
+    var pageW = Number(options.width) || source.width || info.pageWidth;
+    var pageH = Number(options.height) || source.height || info.pageHeight;
+    var cleaned = cleanRoot(source.node);
+    if (!cleaned) return false;
+    var viewport = doc.createElement("div");
+    viewport.className = "sd-scene-viewport";
+    viewport.setAttribute("data-slide-key", info.key);
+    viewport.setAttribute("data-slide-index", String(info.index));
+    viewport.setAttribute("data-page-width", String(pageW));
+    viewport.setAttribute("data-page-height", String(pageH));
+    viewport.style.position = "relative";
+    viewport.style.width = "100%";
+    viewport.style.height = "100%";
+    viewport.style.aspectRatio = pageW + " / " + pageH;
+    viewport.style.overflow = "hidden";
+    viewport.style.pointerEvents = "none";
+    var stage = doc.createElement("div");
+    stage.className = "sd-scene-stage";
+    stage.setAttribute("aria-hidden", "true");
+    stage.style.position = "absolute";
+    stage.style.left = "0";
+    stage.style.top = "0";
+    stage.style.width = pageW + "px";
+    stage.style.height = pageH + "px";
+    stage.style.transformOrigin = "top left";
+    stage.style.pointerEvents = "none";
+    var box = host.getBoundingClientRect ? host.getBoundingClientRect() : null;
+    var bw = (box && box.width) || host.clientWidth || 0;
+    var bh = (box && box.height) || host.clientHeight || 0;
+    var scale = bw > 0 && bh > 0 ? Math.min(bw / pageW, bh / pageH) : 1;
+    if (!isFinite(scale) || scale <= 0) scale = 1;
+    stage.style.transform = "scale(" + scale + ")";
+    cleaned.className = "sl-scene sd-shared-scene";
+    cleaned.setAttribute("aria-hidden", "true");
+    cleaned.style.position = "absolute";
+    cleaned.style.left = "0";
+    cleaned.style.top = "0";
+    cleaned.style.width = pageW + "px";
+    cleaned.style.height = pageH + "px";
+    cleaned.style.transform = "none";
+    cleaned.style.transformOrigin = "top left";
+    cleaned.style.pointerEvents = "none";
+    cleaned.style.userSelect = "none";
+    if (D.reducedMotion()) {
+      cleaned.style.transition = "none";
+      cleaned.style.animation = "none";
+      viewport.className += " sd-reduced-motion";
+    }
+    stage.appendChild(cleaned);
+    viewport.appendChild(stage);
+    host.textContent = "";
+    host.appendChild(viewport);
+    if (host.setAttribute) {
+      host.setAttribute("data-slide-key", info.key);
+      host.setAttribute("data-slide-index", String(info.index));
+      host.setAttribute("data-page-width", String(pageW));
+      host.setAttribute("data-page-height", String(pageH));
+      host.setAttribute("data-scene-revision", info.revision);
+    }
+    return true;
+  };
 
   function list() { return D.load().shows; }
   function find(id) {
@@ -19,6 +235,7 @@
     var order = [];
     var count = Math.max(0, Number(slideCount) || 0);
     for (var i = 0; i < parts.length; i += 1) {
+      if (!/^\d+$/.test(parts[i])) return { order: [], invalid: true };
       var number = parseInt(parts[i], 10);
       if (!isFinite(number) || number < 1 || number > count) return { order: [], invalid: true };
       var index = number - 1;
@@ -28,8 +245,21 @@
     return { order: order, invalid: order.length === 0 };
   }
 
+  function resolvedOrder(show) {
+    if (!show || !show.orderKeys || typeof D.slideIndex !== "function") return show ? show.order.slice() : [];
+    var mapped = [];
+    for (var i = 0; i < show.orderKeys.length; i += 1) {
+      var index = D.slideIndex(show.orderKeys[i]);
+      if (index < 0) return show.order.slice();
+      mapped.push(index);
+    }
+    return mapped.length ? mapped : show.order.slice();
+  }
   function create(name, order) {
-    var show = { id: D.uid("show"), name: name, order: order.slice() };
+    var orderKeys = order.map(function (index) {
+      return typeof D.slideKey === "function" ? D.slideKey(index) : "";
+    });
+    var show = { id: D.uid("show"), name: name, order: order.slice(), orderKeys: orderKeys };
     D.patch(function (data) { data.shows.push(show); });
     return show;
   }
@@ -43,7 +273,15 @@
   function start(id) {
     var show = find(id);
     if (!show || !show.order.length) return null;
-    active = { id: show.id, name: show.name, order: show.order.slice(), returnTo: D.currentSlide() };
+    var order = resolvedOrder(show);
+    active = {
+      id: show.id,
+      name: show.name,
+      order: order,
+      orderKeys: (show.orderKeys || []).slice(),
+      returnTo: D.currentSlide(),
+      returnToKey: typeof D.slideKey === "function" ? D.slideKey(D.currentSlide()) : ""
+    };
     D.jump(active.order[0]);
     D.status("slides-delivery-shows-started", "Playing custom show { $name }", { name: show.name });
     if (D.console) D.console.render();
@@ -52,6 +290,10 @@
   function finish() {
     if (!active) return;
     var returnTo = active.returnTo;
+    if (active.returnToKey && typeof D.slideIndex === "function") {
+      var mapped = D.slideIndex(active.returnToKey);
+      if (mapped >= 0) returnTo = mapped;
+    }
     active = null;
     D.jump(returnTo);
     D.status("slides-delivery-shows-finished", "Custom show finished — back to the deck");

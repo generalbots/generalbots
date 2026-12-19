@@ -33,6 +33,23 @@
 }
 
 /* Properties Panel */
+.designer-container .magic-panel,
+.designer-container .properties-panel{
+    grid-area: 2 / 3;
+}
+
+.designer-container .magic-panel{
+    display: none;
+    z-index: 1;
+    overflow-y: auto;
+    background: var(--bg-secondary);
+    border-left: 1px solid var(--border-color);
+}
+
+.designer-container .magic-panel.visible{
+    display: block;
+}
+
 .designer-container .properties-panel{
     background: var(--bg-secondary);
     border-left: 1px solid var(--border-color);

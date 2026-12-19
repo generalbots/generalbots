@@ -1,0 +1,40 @@
+name: BotModels offline CPU tests
+
+# ALM/Forgejo mirror of the independently named CI job in
+# .github/workflows/ci.yml (#4168). Runs the reviewed BotModels resource-limit,
+# CPU-fallback and unittest+pytest selection offline on CPU.
+
+on:
+  push:
+    branches: [dev2, main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: botmodels-tests-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  botmodels-tests:
+    name: BotModels offline CPU tests (#4168)
+    runs-on: gbo
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare reviewed CPU test profile (#4168)
+        run: bash botmodels/scripts/prepare_test_env.sh /tmp/botmodels-test-venv
+      - name: Demonstrate failure and optional-dependency reporting (#4168)
+        run: cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-botmodels-tests -- --self-test
+      - name: Run reviewed BotModels offline CPU tests (#4168)
+        run: |
+          set -euo pipefail
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-botmodels-tests -- --python /tmp/botmodels-test-venv/bin/python --profile cpu --group all --json

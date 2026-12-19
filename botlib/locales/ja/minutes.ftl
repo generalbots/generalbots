@@ -5,3 +5,26 @@ minutes-action-schedule = 会議を予定する
 minutes-action-new = 新しいアクション
 minutes-action-attendance = 出席を記録する
 minutes-action-create-document = 議事録を作成する
+
+# #4498 — Minutes tabs, dialogs and save feedback.
+minutes-tab-upcoming = 予定
+minutes-tab-transcripts = 文字起こし
+minutes-tab-actions = アクション
+minutes-label-title = タイトル
+minutes-label-time = 時刻
+minutes-label-duration = 所要時間 (分)
+minutes-action-schedule-submit = 予定する
+minutes-label-meeting-id = 会議ID
+minutes-label-meeting-id-optional = 会議ID（任意）
+minutes-label-notes = メモ
+minutes-action-create = 作成
+minutes-attendance-title = 出席確認
+minutes-label-status = ステータス
+minutes-label-type = 種類
+minutes-label-content = 内容
+minutes-option-minutes = 議事録
+minutes-option-transcript = 文字起こし
+minutes-save-success = 保存しました。
+minutes-save-error = エラー: {message}
+minutes-error-fallback = 失敗
+minutes-error-id-required = IDを入力してください。

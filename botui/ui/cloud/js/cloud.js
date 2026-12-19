@@ -50,74 +50,17 @@ const SVG = {
 };
 
 
-function ensureShell() {
-  let shell = document.querySelector('.mgmt-shell');
-  if (shell) return shell;
-  const main = document.querySelector('main.mgmt-main');
-  if (!main || !main.parentNode) return null;
-  shell = document.createElement('div');
-  shell.className = 'mgmt-shell';
-  main.parentNode.insertBefore(shell, main);
-  shell.appendChild(main);
-  return shell;
-}
-
-async function loadSidebar() {
-  const shell = ensureShell();
-  if (!shell) return;
-  if (shell.querySelector('.mgmt-sidebar')) return;  
-
-  try {
-    const res = await fetch('/cloud/partials/sidebar.html');
-    const html = res.ok ? await res.text() : '';
-    if (html) {
-      const temp = document.createElement('div');
-      temp.innerHTML = html;
-      Array.from(temp.children).forEach(child => shell.insertBefore(child, shell.firstChild));
-      const sidebar = shell.querySelector('.mgmt-sidebar');
-      if (!sidebar && temp.firstElementChild) shell.insertBefore(temp.firstElementChild, shell.firstChild);
-      initMobileSidebar();
-    }
-  } catch (_) {   }
-}
-
-function initMobileSidebar() {
-  const fab = document.getElementById('mgmt-menu-fab');
-  const sidebar = document.getElementById('mgmt-sidebar');
-  const backdrop = document.getElementById('mgmt-sidebar-backdrop');
-  if (!fab || !sidebar) return;
-  const closeSidebar = () => {
-    sidebar.classList.remove('open');
-    if (backdrop) backdrop.classList.remove('open');
-  };
-  fab.addEventListener('click', e => {
-    e.stopPropagation();
-    const isOpen = sidebar.classList.toggle('open');
-    if (backdrop) backdrop.classList.toggle('open', isOpen);
-  });
-  if (backdrop) backdrop.addEventListener('click', closeSidebar);
-  sidebar.addEventListener('click', e => {
-    if (e.target.closest('a')) closeSidebar();
-  });
-}
-
-function initNavActive(sidebar) {
-  const path = window.location.pathname;
-  sidebar.querySelectorAll('.mgmt-nav-link').forEach(a => {
-    const href = a.getAttribute('href') || '';
-    if (!href || href === '#' || href === 'javascript:void(0)') return;
-    if (path === href) a.classList.add('active');
-  });
+async function initCloudShell() {
+  if (window.GBCloudShell && typeof window.GBCloudShell.init === 'function') {
+    try { await window.GBCloudShell.init(); } catch (_) { /* shell failure keeps page usable */ }
+  }
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
   const token = requireAuth();
   const authenticated = !!token;
 
-  await loadSidebar();
-
-  const sidebar = document.querySelector('.mgmt-sidebar');
-  if (sidebar) initNavActive(sidebar);
+  await initCloudShell();
 
   if (authenticated) {
     const email = localStorage.getItem('management_email') || '';
@@ -151,6 +94,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         const data = await res.json();
         const isAdmin = data.is_admin === true;
         localStorage.setItem('management_is_admin', isAdmin ? 'true' : 'false');
+        if (window.GBCloudShell && typeof window.GBCloudShell.setWorkspaces === 'function') {
+          const raw = Array.isArray(data) ? data : (data && (data.organizations || data.workspaces)) || [];
+          window.GBCloudShell.setWorkspaces(raw);
+        }
         if (isAdmin) {
           const navVouchers = document.getElementById('nav-vouchers');
           if (navVouchers) navVouchers.style.display = 'flex';
@@ -159,6 +106,17 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
       }
     } catch (_) { window.gbLogError ? gbLogError(_, "initNavActive") : console.error("initNavActive", _); }
+
+    try {
+      const saasNav = document.getElementById('nav-saas-providers');
+      if (saasNav) {
+        const probe = await fetch(`${API_BASE}/admin/saas-providers`, {
+          credentials: 'include',
+          headers: { 'Authorization': `Bearer ${token}`, 'Accept': 'application/json' },
+        });
+        if (probe.ok) saasNav.style.display = 'flex';
+      }
+    } catch (_) { /* capability probe is best-effort */ }
   } else {
     const emailEl = document.getElementById('sidebar-email');
     if (emailEl) emailEl.textContent = gbT('cloud-anon-browse', 'Browse anonymously');
@@ -176,10 +134,12 @@ document.addEventListener('DOMContentLoaded', async () => {
         const banner = document.createElement('div');
         banner.className = 'anon-cta-banner';
         const loginBase = window.GB_LOGIN_URL || '/login';
+        const authSearch = window.GBCloudHx ? window.GBCloudHx.publicAuthSearch(location.search) : '';
+        const redirectSep = authSearch ? '&' : '?';
         banner.innerHTML = '<div class="anon-cta-content">' +
           '<span>' + escapeHtml(gbT('cloud-anon-banner', 'Browse freely — <strong>create a free account</strong> to manage bots, domains and services.')) + '</span>' +
-          '<a href="' + loginBase + '?redirect=' + encodeURIComponent(location.href) + '" class="anon-cta-btn">' + escapeHtml(gbT('cloud-signin', 'Sign In')) + '</a>' +
-          '<a href="' + loginBase + '/signup' + '" class="anon-cta-btn" style="background:var(--accent2, var(--palette-00d4aa));color:var(--palette-052e1c)">' + escapeHtml(gbT('cloud-create-free-account', 'Create Free Account')) + '</a>' +
+          '<a href="' + loginBase + '/login' + authSearch + redirectSep + 'redirect=' + encodeURIComponent(location.href) + '" class="anon-cta-btn">' + escapeHtml(gbT('cloud-signin', 'Sign In')) + '</a>' +
+          '<a href="' + loginBase + '/signup' + authSearch + '" class="anon-cta-btn" style="background:var(--accent2, var(--palette-00d4aa));color:var(--palette-052e1c)">' + escapeHtml(gbT('cloud-create-free-account', 'Create Free Account')) + '</a>' +
           '</div>';
         main.insertBefore(banner, main.firstChild);
       }

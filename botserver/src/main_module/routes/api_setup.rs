@@ -105,6 +105,10 @@ pub fn setup_api_routes() -> Router<Arc<AppState>> {
         .route(
             "/ws/task-progress/:task_id",
             get(super::task_progress_ws::task_progress_ws_with_id),
+        )
+        .route(
+            "/ws/free-router",
+            get(super::free_router_ws::free_router_ws),
         );
 
     #[cfg(feature = "drive")]

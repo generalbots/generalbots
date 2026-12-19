@@ -332,10 +332,24 @@
 
   LiveView.prototype.destroy = function () {
     if (this.pauseButton && this._click) {
-      this.pauseButton.removeEventListener("click", this._click);
-      delete this.pauseButton.dataset.gbLiveBound;
+      if (typeof this.pauseButton.removeEventListener === "function") {
+        this.pauseButton.removeEventListener("click", this._click);
+      }
+      if (this.pauseButton.dataset) delete this.pauseButton.dataset.gbLiveBound;
     }
     this._click = null;
+    this.paused = false;
+    this.queued = null;
+    this.queuedItems = [];
+    this.hasQueued = false;
+    this.pending = 0;
+    this.onApply = null;
+    this.onResume = null;
+    this.onPause = null;
+    this.root = null;
+    this.list = null;
+    this.pauseButton = null;
+    this.pendingNode = null;
   };
 
   window.GBLiveUpdates = {

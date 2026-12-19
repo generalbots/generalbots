@@ -86,7 +86,7 @@ pub async fn review_action(
     })?;
     let cycle = resolve_cycle(&mut conn, branch, read_cycle(&body)?)?
         .ok_or_else(|| not_found("No active review cycle."))?;
-    let actor = botcore::shared::tenant::email_from_claims(&headers).unwrap_or_default();
+    let actor = botcore::shared::tenant::email_from_request(&headers).unwrap_or_default();
     let current = load_detail(&mut conn, branch, cycle.id, employee_id, &actor)?;
     let stage = current.get("stage").and_then(|value| value.as_str()).unwrap_or("");
     let now = Utc::now();
@@ -244,7 +244,7 @@ pub async fn review_action(
                     if text_field(&current, &["shared", "feedback"]).is_empty() {
                         return Err(bad("Share the manager feedback before finalizing."));
                     }
-                    diesel::sql_query(
+                    let finalized = diesel::sql_query(
                         "UPDATE hr_review_participants SET stage = 'completed',
                             version = version + 1, updated_at = statement_timestamp()
                          WHERE branch_id = $1 AND cycle_id = $2 AND employee_id = $3",
@@ -252,6 +252,21 @@ pub async fn review_action(
                     .bind::<diesel::sql_types::Uuid, _>(branch)
                     .bind::<diesel::sql_types::Uuid, _>(cycle.id)
                     .bind::<diesel::sql_types::Uuid, _>(employee_id)
+                    .execute(&mut conn)
+                    .map_err(db::map_diesel_err)?;
+                    if finalized == 0 {
+                        return Err(stale());
+                    }
+                    diesel::sql_query(
+                        "UPDATE hr_review_cycles c SET completed = (
+                            SELECT count(*) FROM hr_review_participants p
+                            WHERE p.branch_id = c.branch_id AND p.cycle_id = c.id
+                              AND p.stage = 'completed'
+                         ), updated_at = statement_timestamp()
+                         WHERE c.branch_id = $1 AND c.id = $2",
+                    )
+                    .bind::<diesel::sql_types::Uuid, _>(branch)
+                    .bind::<diesel::sql_types::Uuid, _>(cycle.id)
                     .execute(&mut conn)
                     .map_err(db::map_diesel_err)?;
                 }
@@ -278,17 +293,32 @@ pub async fn review_action(
                     .map_err(|_| not_found("Reviewer not found in this branch."))?;
                     // The row is only used as an existence proof.
                     let _ = found.id;
-                    diesel::sql_query(
-                        "UPDATE hr_review_participants SET reviewer_id = $1,
-                            version = version + 1, updated_at = statement_timestamp()
-                         WHERE branch_id = $2 AND cycle_id = $3 AND employee_id = $4",
+                    // A fresh review has no participant row yet; create it when the
+                    // first assignment happens so the reviewer is not silently lost.
+                    let updated = diesel::sql_query(
+                        "INSERT INTO hr_review_participants
+                            (id, branch_id, cycle_id, employee_id, reviewer_id, stage,
+                             version, updated_at)
+                         VALUES ($1, $2, $3, $4, $5, 'self_assessment', 1, statement_timestamp())
+                         ON CONFLICT (branch_id, cycle_id, employee_id) DO UPDATE SET
+                            reviewer_id = EXCLUDED.reviewer_id,
+                            version = hr_review_participants.version + 1,
+                            updated_at = statement_timestamp()
+                         WHERE hr_review_participants.version = $6",
                     )
-                    .bind::<diesel::sql_types::Uuid, _>(reviewer)
+                    .bind::<diesel::sql_types::Uuid, _>(Uuid::new_v4())
                     .bind::<diesel::sql_types::Uuid, _>(branch)
                     .bind::<diesel::sql_types::Uuid, _>(cycle.id)
                     .bind::<diesel::sql_types::Uuid, _>(employee_id)
+                    .bind::<diesel::sql_types::Uuid, _>(reviewer)
+                    .bind::<diesel::sql_types::BigInt, _>(
+                        current.get("version").and_then(|value| value.as_i64()).unwrap_or(0),
+                    )
                     .execute(&mut conn)
                     .map_err(db::map_diesel_err)?;
+                    if updated == 0 {
+                        return Err(stale());
+                    }
                 }
                 _ => return Err(bad("Unknown review action.")),
             }

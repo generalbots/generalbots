@@ -8,6 +8,7 @@ use axum::extract::{Json, Path};
 use axum::http::{HeaderMap, StatusCode};
 use chrono::Utc;
 use diesel::prelude::*;
+use diesel::OptionalExtension;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -15,6 +16,9 @@ use botbiometry::kyc::KycState;
 
 use crate::actor;
 use crate::approval;
+use crate::commit::{
+    commit_decision, CommittedDecision, DecisionRequest, DecisionTx, KycUpdateError,
+};
 use crate::db;
 use crate::decisions;
 use crate::lifecycle;
@@ -27,28 +31,103 @@ const LIST_LIMIT: i64 = 500;
 
 /// Tenant branch of the caller.
 ///
-/// #2066 — this used to fall back to `Uuid::nil()`, so a request that carried no
-/// valid claims wrote into the global branch instead of being refused. A KYC
-/// write must never be globalized by accident.
+/// #2066 — this used to fall back to `Uuid::nil()` for anonymous callers, so a
+/// request without claims wrote into the global branch instead of being refused.
+/// A KYC write must never be globalized by accident. A verified token with no
+/// workspace branch (the global SaaS admin) maps to the explicit global tenant;
+/// unverified/anonymous callers are still refused.
 pub(crate) fn resolve_branch(headers: &HeaderMap) -> Result<Uuid, (StatusCode, String)> {
-    botcore::shared::tenant::branch_from_claims(headers).ok_or_else(|| {
-        (
-            StatusCode::UNAUTHORIZED,
-            "missing tenant claims: sign in again".to_string(),
-        )
-    })
+    const DENIED: &str = "missing tenant claims: sign in again";
+    let verified = botcore::shared::tenant::user_id_from_claims(headers).is_some();
+    if verified {
+        return branch_for_verified_claims(true, botcore::shared::tenant::branch_from_claims(headers));
+    }
+    // Browser suite sessions use an opaque HttpOnly cookie, not a signed JWT.
+    // Resolve the cached session's organization/branch before denying; an
+    // unknown/expired session has neither and still gets 401.
+    let org = botcore::shared::tenant::org_from_request(headers);
+    let email = botcore::shared::tenant::email_from_request(headers);
+    if org.is_none() && email.is_none() {
+        return branch_for_verified_claims(false, None);
+    }
+    let pool = crate::db::pool()
+        .map_err(|_| (StatusCode::SERVICE_UNAVAILABLE, DENIED.to_string()))?;
+    let mut conn = pool
+        .get()
+        .map_err(|_| (StatusCode::SERVICE_UNAVAILABLE, DENIED.to_string()))?;
+    if org.is_some() {
+        if let Some(branch) =
+            botcore::shared::tenant::branch_from_request(headers, &mut conn)
+        {
+            return Ok(branch);
+        }
+    }
+    if let Some(email) = email {
+        if let Some(branch) =
+            botcore::shared::tenant::branch_from_user_binding(&mut conn, &email)
+        {
+            return Ok(branch);
+        }
+    }
+    Ok(Uuid::nil())
 }
 
-/// Maps the verified JWT subject to the KYC audit actor (#2873).
+fn branch_for_verified_claims(
+    verified: bool,
+    claim: Option<Uuid>,
+) -> Result<Uuid, (StatusCode, String)> {
+    if !verified {
+        return Err((
+            StatusCode::UNAUTHORIZED,
+            "missing tenant claims: sign in again".to_string(),
+        ));
+    }
+    Ok(claim.unwrap_or_else(Uuid::nil))
+}
+
+#[cfg(test)]
+mod branch_scope_tests {
+    use super::branch_for_verified_claims;
+    use axum::http::StatusCode;
+    use uuid::Uuid;
+
+    #[test]
+    fn verified_claim_is_used_and_verified_global_admin_gets_nil_scope() {
+        let branch = Uuid::new_v4();
+        assert_eq!(branch_for_verified_claims(true, Some(branch)), Ok(branch));
+        assert_eq!(branch_for_verified_claims(true, None), Ok(Uuid::nil()));
+    }
+
+    #[test]
+    fn unverified_caller_is_still_denied() {
+        assert_eq!(
+            branch_for_verified_claims(false, Some(Uuid::new_v4()))
+                .map_err(|(status, _)| status),
+            Err(StatusCode::UNAUTHORIZED)
+        );
+    }
+}
+
+/// Maps the authenticated principal to the KYC audit actor (#2873).
 ///
 /// The request body is deliberately NOT an input: a caller must not be able to
-/// attribute a compliance decision to a reviewer who never acted. An absent or
-/// blank claim degrades to `system`, never to a client-supplied value.
+/// attribute a compliance decision to a reviewer who never acted. Verified JWT
+/// claims keep precedence; opaque suite sessions resolve from the session
+/// cache. An absent or blank identity degrades to `system`, never to a
+/// client-supplied value.
 fn audit_actor_from_claim(claim: Option<String>) -> String {
     claim
         .map(|subject| subject.trim().to_string())
         .filter(|subject| !subject.is_empty())
         .unwrap_or_else(|| "system".to_string())
+}
+
+/// Resolves the reviewer identity from the request credentials only: verified
+/// JWT claims first, then the opaque suite session cache.
+fn audit_actor_from_request(headers: &HeaderMap) -> String {
+    let identity = botcore::shared::tenant::user_id_from_request(headers)
+        .or_else(|| botcore::shared::tenant::email_from_request(headers));
+    audit_actor_from_claim(identity)
 }
 
 /// Builds the append-only audit event for a KYC state transition. Both the
@@ -75,8 +154,9 @@ fn build_state_change_audit(
 
 /// KYC state-change request wire type (#2873).
 ///
-/// `reviewed_by` was removed on purpose: the audit actor is the verified JWT
-/// subject, never a caller-supplied field echoed back in the response.
+/// `reviewed_by` was removed on purpose: the audit actor is the authenticated
+/// principal (verified JWT subject or opaque suite session), never a
+/// caller-supplied field echoed back in the response.
 /// #3080 — `confirmed` makes a terminal decision explicit, and `reason` is
 /// mandatory to reject.
 #[derive(Debug, Deserialize, Serialize)]
@@ -127,33 +207,32 @@ fn validate_decision(
     Ok(reason)
 }
 
-/// Stored status of one case of the tenant branch.
-fn current_status(
+/// An identical repeat of a terminal decision is a read of the already
+/// recorded case, never a second transition or history entry.
+pub(crate) fn is_replay_terminal(state: KycState, current: &str) -> bool {
+    state.is_terminal() && current == state.as_status()
+}
+
+/// Locks and returns the stored status of one case of the tenant branch.
+fn lock_current_status(
     conn: &mut PgConnection,
     branch: Uuid,
     case_id: Uuid,
-) -> Result<String, (StatusCode, String)> {
+) -> Result<Option<String>, diesel::result::Error> {
     #[derive(diesel::QueryableByName)]
     struct Row {
         #[diesel(sql_type = diesel::sql_types::Text)]
         status: String,
     }
-    let rows: Vec<Row> = diesel::sql_query(
-        "SELECT status FROM identity_kyc_workflows WHERE id = $1 AND branch_id = $2",
+    let row: Option<Row> = diesel::sql_query(
+        "SELECT status FROM identity_kyc_workflows \
+         WHERE id = $1 AND branch_id = $2 FOR UPDATE",
     )
     .bind::<diesel::sql_types::Uuid, _>(case_id)
     .bind::<diesel::sql_types::Uuid, _>(branch)
-    .load(conn)
-    .map_err(db::map_diesel_err)?;
-    rows.into_iter()
-        .next()
-        .map(|row| row.status)
-        .ok_or_else(|| {
-            (
-                StatusCode::NOT_FOUND,
-                format!("Verification {case_id} not found"),
-            )
-        })
+    .get_result(conn)
+    .optional()?;
+    Ok(row.map(|row| row.status))
 }
 
 pub async fn list_verifications(
@@ -184,8 +263,13 @@ pub async fn update_verification(
     // statuses are rejected here and terminal cases cannot be reopened.
     let state = lifecycle::resolve_requested(&req.status)
         .map_err(|error| (StatusCode::BAD_REQUEST, error))?;
+    let reason = validate_decision(parsed, state, &req)?;
     ensure_schema_sync()?;
     let branch = resolve_branch(&headers)?;
+    let actor = audit_actor_from_request(&headers);
+    let fallback_reviewer = botcore::shared::tenant::email_from_request(&headers)
+        .map(|label| label.trim().to_string())
+        .filter(|label| !label.is_empty());
     let pool = db::pool()?;
     let mut conn = pool.get().map_err(|e| {
         (
@@ -193,117 +277,159 @@ pub async fn update_verification(
             format!("Pool error: {e}"),
         )
     })?;
-    let current = current_status(&mut conn, branch, parsed)?;
-    if let Err(error) = lifecycle::check_transition(&current, state) {
-        return Err((StatusCode::CONFLICT, format!("KYC case {id} is {error}")));
-    }
-    let reason = validate_decision(parsed, state, &req)?;
-    // Snapshot the facts the reviewer is deciding on: the score stored in the
-    // decision trail must be the one visible *before* the status changes.
-    let seen = verification::load_one(&mut conn, branch, parsed)
-        .map_err(db::map_diesel_err)?
-        .ok_or_else(|| {
-            (
-                StatusCode::NOT_FOUND,
-                format!("Verification {id} not found"),
+    type Decision = CommittedDecision;
+    let decided = conn
+        .transaction::<Decision, KycUpdateError, _>(|tx| {
+            let mut store = PgDecisionTx { conn: tx };
+            commit_decision(
+                &mut store,
+                branch,
+                parsed,
+                DecisionRequest {
+                    state,
+                    documents: req.documents.as_deref(),
+                    reason: reason.as_deref(),
+                    actor: &actor,
+                    fallback_reviewer: fallback_reviewer.as_deref(),
+                },
             )
-        })?;
-    // Server clock drives every timestamp in this handler (completion and audit).
-    let now = Utc::now();
-    let completed_at = if state.is_terminal() { Some(now) } else { None };
-    let updated = diesel::sql_query(
-        "UPDATE identity_kyc_workflows SET status = $1, \
-         completed_at = COALESCE($2, completed_at) WHERE id = $3 AND branch_id = $4",
-    )
-    .bind::<diesel::sql_types::Text, _>(state.as_status())
-    .bind::<diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>, _>(completed_at)
-    .bind::<diesel::sql_types::Uuid, _>(parsed)
-    .bind::<diesel::sql_types::Uuid, _>(branch)
-    .execute(&mut conn)
-    .map_err(db::map_diesel_err)?;
-    if updated == 0 {
-        return Err((
-            StatusCode::NOT_FOUND,
-            format!("Verification {id} not found"),
-        ));
+        })
+        .map_err(KycUpdateError::into_http)?;
+    // The structured biometric audit event is logged only after the decision
+    // transaction commits, so a rolled-back write is never audited.
+    if let Some((current, now)) = decided.audit.clone() {
+        let event = build_state_change_audit(&actor, branch, parsed, &current, state.as_status(), now);
+        log::info!(
+            "biometric audit: action={:?} id={} tenant={} actor={} payload={}",
+            event.action,
+            event.id,
+            event.tenant_id,
+            event.actor_id,
+            event.payload_json
+        );
     }
-    // The PUT body used to drop `documents` on the floor; persist them so the
-    // documents the reviewer saw are the documents the next reader sees.
-    if let Some(documents) = req.documents.as_ref() {
+    Ok(Json(decided.case))
+}
+
+/// Diesel adapter binding the decision-transaction seam to the locked
+/// connection. Every write stays on `self.conn`, never on a separate pool
+/// connection, so one failed statement rolls all of them back.
+struct PgDecisionTx<'a> {
+    conn: &'a mut PgConnection,
+}
+
+impl DecisionTx for PgDecisionTx<'_> {
+    fn lock_status(
+        &mut self,
+        branch: Uuid,
+        case_id: Uuid,
+    ) -> Result<Option<String>, KycUpdateError> {
+        lock_current_status(&mut *self.conn, branch, case_id).map_err(KycUpdateError::from)
+    }
+
+    fn load_case(
+        &mut self,
+        branch: Uuid,
+        case_id: Uuid,
+    ) -> Result<Option<Verification>, KycUpdateError> {
+        verification::load_one(&mut *self.conn, branch, case_id).map_err(KycUpdateError::from)
+    }
+
+    fn update_status(
+        &mut self,
+        branch: Uuid,
+        case_id: Uuid,
+        status: &str,
+        completed_at: Option<chrono::DateTime<Utc>>,
+    ) -> Result<usize, KycUpdateError> {
+        let updated = diesel::sql_query(
+            "UPDATE identity_kyc_workflows SET status = $1, \
+             completed_at = COALESCE($2, completed_at) \
+             WHERE id = $3 AND branch_id = $4",
+        )
+        .bind::<diesel::sql_types::Text, _>(status)
+        .bind::<diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>, _>(completed_at)
+        .bind::<diesel::sql_types::Uuid, _>(case_id)
+        .bind::<diesel::sql_types::Uuid, _>(branch)
+        .execute(&mut *self.conn)?;
+        Ok(updated)
+    }
+
+    fn store_documents(
+        &mut self,
+        branch: Uuid,
+        case_id: Uuid,
+        documents: &[String],
+    ) -> Result<usize, KycUpdateError> {
         let value = serde_json::to_value(documents).map_err(|e| {
-            (
+            KycUpdateError::Http(
                 StatusCode::INTERNAL_SERVER_ERROR,
                 format!("Encode documents: {e}"),
             )
         })?;
-        diesel::sql_query(
-            "UPDATE identity_kyc_workflows SET steps_completed = $1 WHERE id = $2 AND branch_id = $3",
+        let stored = diesel::sql_query(
+            "UPDATE identity_kyc_workflows SET steps_completed = $1 \
+             WHERE id = $2 AND branch_id = $3",
         )
         .bind::<diesel::sql_types::Jsonb, _>(value)
-        .bind::<diesel::sql_types::Uuid, _>(parsed)
+        .bind::<diesel::sql_types::Uuid, _>(case_id)
         .bind::<diesel::sql_types::Uuid, _>(branch)
-        .execute(&mut conn)
-        .map_err(db::map_diesel_err)?;
+        .execute(&mut *self.conn)?;
+        Ok(stored)
     }
-    // Bind the audit actor to the authenticated principal, not to the PUT body.
-    let actor = audit_actor_from_claim(botcore::shared::tenant::user_id_from_claims(&headers));
-    // The timeline names the reviewer, so the subject is resolved inside the
-    // branch; the verified e-mail claim is the fallback when the directory row
-    // is not visible yet. A raw UUID is never written to the contact timeline.
-    let reviewer = actor::display_name(&mut conn, branch, Some(&actor))
-        .or_else(|| botcore::shared::tenant::email_from_claims(&headers))
-        .map(|label| label.trim().to_string())
-        .filter(|label| !label.is_empty())
-        .unwrap_or_else(|| "system".to_string());
-    decisions::insert(
-        &mut conn,
-        branch,
-        parsed,
-        &actor,
-        &current,
-        state.as_status(),
-        reason.as_deref(),
-        seen.risk_score,
-    )
-    .map_err(db::map_diesel_err)?;
-    // A terminal decision also persists the facts it decided on: the covered
-    // documents become verified and the risk is recomputed from the new facts
-    // (#3080). Without this the panel kept showing the pre-decision document
-    // state and score.
-    if state.is_terminal() {
-        let mut covered = seen.documents.clone();
-        if let Some(documents) = req.documents.as_ref() {
-            covered.extend(documents.iter().cloned());
-        }
-        approval::apply_decision(&mut conn, branch, seen.user_id, &covered, state.as_status())?;
+
+    fn reviewer(&mut self, branch: Uuid, actor: &str, fallback: Option<&str>) -> String {
+        actor::display_name(&mut *self.conn, branch, Some(actor))
+            .or_else(|| fallback.map(str::to_string))
+            .map(|label| label.trim().to_string())
+            .filter(|label| !label.is_empty())
+            .unwrap_or_else(|| "system".to_string())
     }
-    if let Some(contact_id) = seen.contact_id {
-        let subject = timeline::subject(state);
-        let description =
-            timeline::description(state, seen.risk_score, reason.as_deref(), &reviewer);
-        timeline::record(&mut conn, branch, contact_id, subject, &description);
+
+    fn insert_decision(
+        &mut self,
+        branch: Uuid,
+        case_id: Uuid,
+        actor: &str,
+        from_status: &str,
+        to_status: &str,
+        reason: Option<&str>,
+        risk_score: Option<i32>,
+    ) -> Result<(), KycUpdateError> {
+        decisions::insert(
+            &mut *self.conn,
+            branch,
+            case_id,
+            actor,
+            from_status,
+            to_status,
+            reason,
+            risk_score,
+        )?;
+        Ok(())
     }
-    // Structured biometric audit trail for the state change. The actor is the
-    // verified principal and the timestamp is the server clock — neither can be
-    // forged by the request body (#2873).
-    let event = build_state_change_audit(&actor, branch, parsed, &current, state.as_status(), now);
-    log::info!(
-        "biometric audit: action={:?} id={} tenant={} actor={} payload={}",
-        event.action,
-        event.id,
-        event.tenant_id,
-        event.actor_id,
-        event.payload_json
-    );
-    let decided = verification::load_one(&mut conn, branch, parsed)
-        .map_err(db::map_diesel_err)?
-        .ok_or_else(|| {
-            (
-                StatusCode::NOT_FOUND,
-                format!("Verification {id} not found"),
-            )
-        })?;
-    Ok(Json(decided))
+
+    fn apply_decision(
+        &mut self,
+        branch: Uuid,
+        profile_id: Uuid,
+        documents: &[String],
+        status: &str,
+    ) -> Result<i32, KycUpdateError> {
+        approval::apply_decision(&mut *self.conn, branch, profile_id, documents, status)
+            .map_err(KycUpdateError::from)
+    }
+
+    fn record_timeline(
+        &mut self,
+        branch: Uuid,
+        contact_id: Uuid,
+        subject: &str,
+        description: &str,
+    ) -> Result<(), KycUpdateError> {
+        timeline::record_checked(&mut *self.conn, branch, contact_id, subject, description)?;
+        Ok(())
+    }
 }
 
 /// `POST /api/kyc/verifications/:id/verify` — the row-level verb the KYC app

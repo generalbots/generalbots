@@ -20,6 +20,36 @@
     return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
   }
 
+  function delivery() {
+    return window.GBSlidesDelivery || null;
+  }
+
+  function stableIdOf(slide) {
+    var D = delivery();
+    if (!slide) return "";
+    if (slide.stableId) return String(slide.stableId);
+    if (D && typeof D.slideKey === "function" && typeof slide.index === "number") {
+      var key = D.slideKey(slide.index);
+      if (key) return String(key);
+    }
+    return String(slide.id === undefined || slide.id === null ? (slide.index || 0) : slide.id);
+  }
+
+  function revisionOf() {
+    var D = delivery();
+    if (D && typeof D.revision === "function") return String(D.revision());
+    if (window.__SLIDES_REVISION__ !== undefined && window.__SLIDES_REVISION__ !== null) {
+      return String(window.__SLIDES_REVISION__);
+    }
+    return "";
+  }
+
+  function abortPending() {
+    if (state && state.controller && typeof state.controller.abort === "function") {
+      try { state.controller.abort(); } catch (error) { /* already finished */ }
+    }
+  }
+
   // Notes keep their paragraphs; control and bidi characters are removed and an
   // oversized draft is marked, never silently cut in half.
   function notesText(value) {
@@ -160,14 +190,34 @@
 
   function isCurrent(snapshot) {
     var current = api() && typeof api().activeSlide === "function" ? api().activeSlide() : null;
-    return !!current && current.id === snapshot.slide.id &&
-      api().deck() === snapshot.deckId;
+    if (!current) return false;
+    if (api().deck() !== snapshot.deckId) return false;
+    if (snapshot.revision && revisionOf() && snapshot.revision !== revisionOf()) return false;
+    var currentStable = stableIdOf(current);
+    if (snapshot.stableId && currentStable) {
+      return String(currentStable) === String(snapshot.stableId);
+    }
+    return String(current.id) === String(snapshot.slide.id) &&
+      Number(current.index) === Number(snapshot.slide.index);
+  }
+
+  function currentSlideFor(snapshot) {
+    var current = api() && typeof api().activeSlide === "function" ? api().activeSlide() : null;
+    if (!current) return snapshot.slide;
+    return {
+      id: stableIdOf(current) || snapshot.slide.id,
+      index: current.index,
+      title: current.title,
+      content: current.content,
+      stableId: stableIdOf(current)
+    };
   }
 
   function stale(snapshot) {
     if (snapshot.token !== token) return;
     token += 1;
     pending = false;
+    abortPending();
     state = null;
     closePanel(false);
     api().fail(t("slides-present-lost", "The deck changed, so the draft was not created."));
@@ -176,48 +226,74 @@
   function finish() {
     token += 1;
     pending = false;
+    abortPending();
     state = null;
     closePanel(true);
   }
 
   function fetchNotes(snapshot) {
-    fetch("/api/slides/presenter/notes?presentation_id=" + encodeURIComponent(api().deck()) +
-      "&slide_index=" + snapshot.slide.index, { credentials: "same-origin" })
-      .then(function (response) {
-        if (!response || response.ok !== true) throw new Error("notes request failed");
-        return response.json();
-      })
-      .then(function (data) {
-        if (snapshot.token !== token) return;
-        if (!isCurrent(snapshot)) { stale(snapshot); return; }
-        pending = false;
-        state.notes = notesText(data && data.notes);
-        state.phase = state.notes ? "ready" : "empty";
-        render(true);
-        api().announce(state.notes
-          ? t("slides-present-notes-ready",
-            "Speaker notes included. Review them before adding them to the draft.")
-          : t("slides-present-notes-none", "No speaker notes for this slide."));
-      })
-      .catch(function () {
-        if (snapshot.token !== token) return;
-        if (!isCurrent(snapshot)) { stale(snapshot); return; }
-        pending = false;
-        state.phase = "error";
-        render(true);
-        api().announce(t("slides-present-notes-failed", "Could not load the speaker notes."));
-      });
+    var controller = null;
+    var Ctor = typeof window.AbortController === "function" ? window.AbortController
+      : (typeof AbortController !== "undefined" ? AbortController : null);
+    if (Ctor) controller = new Ctor();
+    if (state) state.controller = controller;
+    var url = "/api/slides/presenter/notes?presentation_id=" + encodeURIComponent(api().deck()) +
+      "&slide_index=" + snapshot.slide.index +
+      "&slide_id=" + encodeURIComponent(snapshot.stableId || stableIdOf(snapshot.slide));
+    if (snapshot.revision) url += "&revision=" + encodeURIComponent(snapshot.revision);
+    var options = { credentials: "same-origin" };
+    if (controller) options.signal = controller.signal;
+    var request;
+    try {
+      request = fetch(url, options);
+    } catch (error) {
+      request = Promise.reject(error);
+    }
+    Promise.resolve(request).then(function (response) {
+      if (!response || response.ok !== true) throw new Error("notes request failed");
+      return response.json();
+    }).then(function (data) {
+      if (snapshot.token !== token) return;
+      if (!isCurrent(snapshot)) { stale(snapshot); return; }
+      pending = false;
+      state.slide = currentSlideFor(snapshot);
+      state.notes = notesText(data && data.notes);
+      state.phase = state.notes ? "ready" : "empty";
+      render(true);
+      api().announce(state.notes
+        ? t("slides-present-notes-ready",
+          "Speaker notes included. Review them before adding them to the draft.")
+        : t("slides-present-notes-none", "No speaker notes for this slide."));
+    }).catch(function (error) {
+      if (snapshot.token !== token) return;
+      if (error && error.name === "AbortError") return;
+      if (!isCurrent(snapshot)) { stale(snapshot); return; }
+      pending = false;
+      state.phase = "error";
+      render(true);
+      api().announce(t("slides-present-notes-failed", "Could not load the speaker notes."));
+    });
   }
 
   function start(slide) {
+    abortPending();
     token += 1;
     pending = true;
     state = {
       token: token,
-      slide: { id: slide.id, index: slide.index, title: slide.title, content: slide.content },
+      slide: {
+        id: slide.id,
+        index: slide.index,
+        title: slide.title,
+        content: slide.content,
+        stableId: stableIdOf(slide)
+      },
+      stableId: stableIdOf(slide),
+      revision: revisionOf(),
       deckId: api().deck(),
       phase: "loading",
       notes: "",
+      controller: null
     };
     render(true);
     api().announce(t("slides-present-notes-loading", "Loading speaker notes\u2026"));
@@ -240,7 +316,8 @@
       return false;
     }
     if (!isCurrent(state)) { stale(state); return false; }
-    var ok = api().stage(state.slide, state.phase === "ready" ? state.notes : "");
+    var slide = currentSlideFor(state);
+    var ok = api().stage(slide, state.phase === "ready" ? state.notes : "");
     if (ok) finish();
     return ok;
   }
@@ -251,7 +328,8 @@
       return false;
     }
     if (!isCurrent(state)) { stale(state); return false; }
-    var ok = api().stage(state.slide, "");
+    var slide = currentSlideFor(state);
+    var ok = api().stage(slide, "");
     if (ok) finish();
     return ok;
   }
@@ -281,6 +359,7 @@
   function cancel() {
     token += 1;
     pending = false;
+    abortPending();
     state = null;
     closePanel(true);
     api().announce(t("slides-present-notes-closed", "Speaker notes review closed."));

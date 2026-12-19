@@ -17,6 +17,7 @@ use axum::{
 use botsecurity::auth::AuthenticatedUser;
 use botsecurity_core::tenant;
 use diesel::prelude::*;
+use diesel::Connection;
 use serde::Deserialize;
 use serde_json::json;
 use std::convert::Infallible;
@@ -169,13 +170,21 @@ pub async fn create_schedule(
         tool_allowlist: body.tool_allowlist.map(|list| json!(list)),
         next_run_at: cron.next_after(now),
     };
-    diesel::insert_into(agent_schedules::dsl::agent_schedules)
-        .values(&new_schedule)
-        .execute(&mut conn)
-        .map_err(|e| db_err("insert schedule", e))?;
+    let schedule_id = new_schedule.id;
+    // Insert and reload in one transaction: a failed response must roll the
+    // row back so a retried create cannot produce a duplicate schedule.
+    let saved = conn
+        .transaction::<AgentSchedule, diesel::result::Error, _>(|conn| {
+            diesel::insert_into(agent_schedules::dsl::agent_schedules)
+                .values(&new_schedule)
+                .execute(conn)?;
+            agent_schedules::dsl::agent_schedules
+                .find(schedule_id)
+                .first::<AgentSchedule>(conn)
+        })
+        .map_err(|e| db_err("create schedule", e))?;
     drop(conn);
 
-    let saved = load_schedule(&state, new_schedule.id)?;
     Ok(Json(json!({ "schedule": saved })))
 }
 
@@ -213,68 +222,75 @@ pub async fn update_schedule(
         .pool()
         .get()
         .map_err(|e| db_err("update schedule", e))?;
-    use agent_schedules::dsl as d;
-
-    macro_rules! set_field {
-        ($col:ident, $value:expr) => {
-            diesel::update(d::agent_schedules.find(schedule_id))
-                .set(d::$col.eq($value))
-                .execute(&mut conn)
-                .map_err(|e| db_err("update schedule", e))?;
-        };
-    }
-    if let Some(v) = body.title.as_deref() {
-        set_field!(title, v.to_string());
-    }
-    if let Some(v) = &body.goal {
-        set_field!(goal, v.clone());
-    }
-    let cron_changed = if let Some(ref expr) = body.cron_expr {
-        CronExpr::parse(expr).map_err(|e| {
-            (
-                StatusCode::BAD_REQUEST,
-                format!("Invalid cron expression: {e}"),
-            )
-        })?;
-        set_field!(cron_expr, expr.clone());
-        true
-    } else {
-        false
+    let cron_changed = match &body.cron_expr {
+        Some(expr) => {
+            CronExpr::parse(expr).map_err(|e| {
+                (
+                    StatusCode::BAD_REQUEST,
+                    format!("Invalid cron expression: {e}"),
+                )
+            })?;
+            true
+        }
+        None => false,
     };
-    if let Some(v) = &body.timezone {
-        set_field!(timezone, v.clone());
-    }
-    if let Some(v) = body.enabled {
-        set_field!(enabled, v);
-    }
-    if let Some(prefs) = &body.delivery {
-        let value = serde_json::to_value(prefs).unwrap_or_else(|_| json!({}));
-        set_field!(delivery, value);
-    }
-    if let Some(v) = body.max_runtime_secs {
-        set_field!(max_runtime_secs, v.clamp(30, 86400));
-    }
-    if let Some(list) = &body.tool_allowlist {
-        set_field!(tool_allowlist, Some(json!(list)));
-    }
-    if cron_changed || body.enabled.is_some() {
-        let current = d::agent_schedules
-            .find(schedule_id)
-            .select((d::cron_expr, d::enabled))
-            .first::<(String, bool)>(&mut conn)
-            .map_err(|e| db_err("reload for next_run_at", e))?;
-        let (current_expr, schedule_enabled) = current;
-        let next = CronExpr::parse(&current_expr)
-            .ok()
-            .and_then(|c| c.next_after(chrono::Utc::now()))
-            .filter(|_| schedule_enabled);
-        set_field!(next_run_at, next);
-    }
-    set_field!(updated_at, chrono::Utc::now());
+    let updated = conn
+        .transaction::<AgentSchedule, diesel::result::Error, _>(|conn| {
+            use agent_schedules::dsl as d;
+
+            macro_rules! set_field {
+                ($col:ident, $value:expr) => {
+                    diesel::update(d::agent_schedules.find(schedule_id))
+                        .set(d::$col.eq($value))
+                        .execute(conn)?;
+                };
+            }
+            if let Some(v) = body.title.as_deref() {
+                set_field!(title, v.to_string());
+            }
+            if let Some(v) = &body.goal {
+                set_field!(goal, v.clone());
+            }
+            if let Some(v) = &body.cron_expr {
+                set_field!(cron_expr, v.clone());
+            }
+            if let Some(v) = &body.timezone {
+                set_field!(timezone, v.clone());
+            }
+            if let Some(v) = body.enabled {
+                set_field!(enabled, v);
+            }
+            if let Some(prefs) = &body.delivery {
+                let value = serde_json::to_value(prefs).unwrap_or_else(|_| json!({}));
+                set_field!(delivery, value);
+            }
+            if let Some(v) = body.max_runtime_secs {
+                set_field!(max_runtime_secs, v.clamp(30, 86400));
+            }
+            if let Some(list) = &body.tool_allowlist {
+                set_field!(tool_allowlist, Some(json!(list)));
+            }
+            if cron_changed || body.enabled.is_some() {
+                let current = d::agent_schedules
+                    .find(schedule_id)
+                    .select((d::cron_expr, d::enabled))
+                    .first::<(String, bool)>(conn)?;
+                let (current_expr, schedule_enabled) = current;
+                let next = CronExpr::parse(&current_expr)
+                    .ok()
+                    .and_then(|c| c.next_after(chrono::Utc::now()))
+                    .filter(|_| schedule_enabled);
+                set_field!(next_run_at, next);
+            }
+            set_field!(updated_at, chrono::Utc::now());
+            d::agent_schedules
+                .find(schedule_id)
+                .first::<AgentSchedule>(conn)
+        })
+        .map_err(|e| db_err("update schedule", e))?;
     drop(conn);
 
-    let saved = load_schedule(&state, schedule_id)?;
-    Ok(Json(json!({ "schedule": saved })))
+    Ok(Json(json!({ "schedule": updated })))
 }
 
 pub async fn delete_schedule(

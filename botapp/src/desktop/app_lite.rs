@@ -49,7 +49,11 @@ pub fn run() {
     #[cfg(target_os = "linux")]
     let builder = builder.plugin(crate::desktop::webkit_permissions::plugin());
 
-    let builder = builder.manage(tray_manager).manage(service_monitor);
+    let builder = builder.manage(tray_manager).manage(service_monitor)
+        .manage(crate::desktop::requests::DesktopLaunchQueue::from_env())
+        .manage(crate::desktop::windows::WindowInbox::default())
+        .manage(std::sync::Arc::new(crate::desktop::quit::QuitCoordinator::default()))
+        .manage(crate::desktop::local_files::ApprovedLocalFiles::default());
 
     #[cfg(feature = "desktop-local")]
     let builder = builder
@@ -95,6 +99,21 @@ pub fn run() {
         crate::desktop::commands::create_tray_with_mode,
         crate::desktop::update::check_release_update,
         crate::desktop::update::open_release_url,
+        crate::desktop::requests::desktop_take_requests,
+        crate::desktop::windows::desktop_take_window_requests,
+        crate::desktop::windows::desktop_open_app_window,
+        crate::desktop::windows::desktop_open_launcher_window,
+        crate::desktop::windows::desktop_open_settings_window,
+        crate::desktop::windows::desktop_focus_main_window,
+        crate::desktop::windows::desktop_broadcast_session_cleared,
+        crate::desktop::windows::desktop_is_native_window_host,
+        crate::desktop::quit::desktop_request_quit,
+        crate::desktop::quit::desktop_quit_response,
+        crate::desktop::local_files::desktop_read_local_file,
+        crate::desktop::local_files::desktop_pick_local_file,
+        crate::desktop::associations::desktop_file_association_status,
+        crate::desktop::associations::desktop_set_file_associations,
+        crate::desktop::associations::desktop_open_file_association_settings,
         crate::desktop::wizard::wizard_context,
         crate::desktop::wizard::wizard_save_draft,
         crate::desktop::wizard::wizard_load_draft,
@@ -117,6 +136,8 @@ pub fn run() {
         crate::desktop::wizard::wizard_ai_disconnect,
         crate::desktop::wizard::wizard_ai_code,
         crate::desktop::wizard::wizard_ai_use_chat,
+        crate::desktop::wizard::wizard_desktop_registration,
+        crate::desktop::wizard::wizard_register_desktop_integration,
         crate::desktop::wizard::wizard_finish,
         crate::desktop::recovery::local_password_reset,
         crate::desktop::wizard::session_handoff::take_desktop_session,
@@ -164,6 +185,21 @@ pub fn run() {
         crate::desktop::commands::create_tray_with_mode,
         crate::desktop::update::check_release_update,
         crate::desktop::update::open_release_url,
+        crate::desktop::requests::desktop_take_requests,
+        crate::desktop::windows::desktop_take_window_requests,
+        crate::desktop::windows::desktop_open_app_window,
+        crate::desktop::windows::desktop_open_launcher_window,
+        crate::desktop::windows::desktop_open_settings_window,
+        crate::desktop::windows::desktop_focus_main_window,
+        crate::desktop::windows::desktop_broadcast_session_cleared,
+        crate::desktop::windows::desktop_is_native_window_host,
+        crate::desktop::quit::desktop_request_quit,
+        crate::desktop::quit::desktop_quit_response,
+        crate::desktop::local_files::desktop_read_local_file,
+        crate::desktop::local_files::desktop_pick_local_file,
+        crate::desktop::associations::desktop_file_association_status,
+        crate::desktop::associations::desktop_set_file_associations,
+        crate::desktop::associations::desktop_open_file_association_settings,
     ]);
 
     let app = builder
@@ -236,6 +272,16 @@ pub fn run() {
             let sidecar = app.state::<Sidecar>().inner().clone();
 
             app.run(move |app, event| {
+                if let tauri::RunEvent::WindowEvent {
+                    label,
+                    event: tauri::WindowEvent::CloseRequested { .. },
+                    ..
+                } = &event
+                {
+                    if let Some(window) = app.get_webview_window(label) {
+                        crate::desktop::windows::remember_window_bounds(&window);
+                    }
+                }
                 #[cfg(feature = "desktop-local")]
                 match &event {
                     tauri::RunEvent::WindowEvent {
@@ -283,9 +329,22 @@ pub fn run() {
                         );
                         match action {
                             ExitAction::Exit => {
-                                info!("quitting: stopping the sidecar");
-                                sidecar.stop();
-                                crate::desktop::stack_stop::stop_stack();
+                                let tray_mode = !crate::desktop::wizard::is_first_run()
+                                    && !crate::desktop::tray::quit_requested()
+                                    && app
+                                        .try_state::<TrayManager>()
+                                        .map(|tray| tray.active_now())
+                                        .unwrap_or(false);
+                                if tray_mode {
+                                    // #4179 — in tray mode the host stays
+                                    // reachable after the final view closes.
+                                    info!("keeping the host alive for tray activation");
+                                    api.prevent_exit();
+                                } else {
+                                    info!("quitting: stopping the sidecar");
+                                    sidecar.stop();
+                                    crate::desktop::stack_stop::stop_stack();
+                                }
                             }
                             ExitAction::KeepAlive => {
                                 info!(

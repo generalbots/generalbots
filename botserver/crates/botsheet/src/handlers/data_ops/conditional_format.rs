@@ -97,6 +97,7 @@ pub fn apply_conditional_request(
             condition,
             style,
             priority: 1,
+            stop_if_true: false,
         });
     true
 }

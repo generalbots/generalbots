@@ -64,12 +64,24 @@ pub async fn configure_vibe_routes(app_state: &Arc<AppState>) -> axum::Router {
         let lifecycle = vm_lifecycle.clone();
         tokio::spawn(async move {
             let idle_secs = vibe_vm_idle_secs();
-            let run = |label: &str| match lifecycle.reap(idle_secs) {
-                Ok(reaped) if !reaped.is_empty() => {
-                    info!("Vibe VM reaper ({label}): {}", reaped.join(", "));
+            let run = |label: &str| {
+                match lifecycle.reap_pending_deletions() {
+                    Ok(cleaned) if !cleaned.is_empty() => {
+                        info!(
+                            "Vibe VM cleanup retry ({label}): {}",
+                            cleaned.join(", ")
+                        );
+                    }
+                    Ok(_) => {}
+                    Err(e) => log::error!("Vibe VM cleanup retry ({label}) failed: {e}"),
                 }
-                Ok(_) => {}
-                Err(e) => log::error!("Vibe VM reaper ({label}) failed: {e}"),
+                match lifecycle.reap(idle_secs) {
+                    Ok(reaped) if !reaped.is_empty() => {
+                        info!("Vibe VM reaper ({label}): {}", reaped.join(", "));
+                    }
+                    Ok(_) => {}
+                    Err(e) => log::error!("Vibe VM reaper ({label}) failed: {e}"),
+                }
             };
             run("boot sweep");
             let mut tick = tokio::time::interval(std::time::Duration::from_secs(600));

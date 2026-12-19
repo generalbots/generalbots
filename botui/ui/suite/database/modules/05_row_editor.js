@@ -30,8 +30,9 @@
         return V.isBool(col);
     }
 
-    function isNumeric(col) {
-        return DB.isNumericType(col.name);
+    function isNumericColumn(col) {
+        var type = String(col.data_type || '').toLowerCase();
+        return /int|numeric|decimal|float|double|real|serial|money/.test(type);
     }
 
     function rawText(value) {
@@ -44,7 +45,9 @@
 
     function buildRow(col, value, snapshot, index) {
         var generated = isGenerated(col);
-        var pk = DB.isPK(col.name);
+        var pk = !!col.is_pk;
+        var nullable = col.nullable !== false;
+        var numericColumn = isNumericColumn(col);
         var readOnly = pk || generated;
         var before = snapshot ? snapshot[col.name] : undefined;
         var currentValue = snapshot ? snapshot[col.name] : (DB.rows[index] ? DB.rows[index][col.name] : value);
@@ -105,10 +108,10 @@
         } else {
             input = document.createElement('input');
             input.type = 'text';
-            input.inputMode = isNumeric(col) ? 'decimal' : 'text';
+            input.inputMode = numericColumn ? 'decimal' : 'text';
             input.className = 'db-input';
             input.value = rawText(currentValue);
-            if (isNumeric(col)) input.setAttribute('data-numeric', '1');
+            if (numericColumn) input.setAttribute('data-numeric', '1');
         }
         input.setAttribute('data-edit-col', col.name);
         input.setAttribute('aria-label', col.name);
@@ -119,7 +122,7 @@
         var nullInput = document.createElement('input');
         nullInput.type = 'checkbox';
         nullInput.setAttribute('data-null-col', col.name);
-        nullInput.disabled = readOnly || !DB.isNullable(col.name) || isBool(col);
+        nullInput.disabled = readOnly || !nullable || isBool(col);
         var current = currentValue;
         nullInput.checked = !readOnly && (current === null || current === undefined);
         nullToggle.appendChild(nullInput);
@@ -155,9 +158,10 @@
         return row;
     }
 
-    function renderEditor(index, snapshot, mode) {
+    function renderEditor(index, snapshot, mode, columnsOverride) {
         var body = document.getElementById('db-row-edit-body');
         if (!body) return;
+        var columns = columnsOverride && columnsOverride.length ? columnsOverride : DB.columns;
         body.innerHTML = '';
         var grid = document.createElement('div');
         grid.className = 'db-diff-grid';
@@ -168,7 +172,7 @@
             + '</span><span>' + t('db-before', 'Before') + '</span><span>' + t('db-new-value', 'New value')
             + '</span><span>' + t('db-null', 'NULL') + '</span><span></span>';
         grid.appendChild(head);
-        DB.columns.forEach(function (col) {
+        columns.forEach(function (col) {
             var value = DB.rows[index] ? DB.rows[index][col.name] : null;
             grid.appendChild(buildRow(col, value, snapshot, index));
         });
@@ -196,13 +200,43 @@
         var modal = document.getElementById('db-cell-edit-modal');
         if (!modal) return;
         if (!DB.columns.length || !DB.rows[row]) return;
+        var columns = DB.columns.slice();
+        var pkColumns = columns.filter(function (col) { return !!col.is_pk; });
+        var saveButton = modal.querySelector('.db-save-btn');
+        var stale = document.getElementById('db-stale-banner');
         modal.removeAttribute('data-new');
         modal.setAttribute('data-row', row);
         modal.setAttribute('aria-busy', 'false');
         DB.rowEditSaving = false;
         DB.rowEditIndex = row;
+        DB.rowEditTable = DB.currentTable;
+        DB.rowEditColumns = columns;
+        DB.rowEditToken = (DB.rowEditToken || 0) + 1;
+        if (pkColumns.length !== 1) {
+            var message = t('db-composite-key-unsupported', 'This table has a composite primary key. Rows are read-only because the editor cannot identify one row safely.');
+            DB.rowEditSnapshot = null;
+            var body = document.getElementById('db-row-edit-body');
+            if (body) {
+                body.innerHTML = '<div class="db-error" role="alert">' + DB.sanitize(message) + '</div>';
+            }
+            if (stale) {
+                stale.hidden = false;
+                stale.setAttribute('role', 'alert');
+                stale.textContent = message;
+            }
+            if (saveButton) saveButton.disabled = true;
+            modal.style.display = 'flex';
+            var cancel = modal.querySelector('.db-cancel-btn');
+            if (cancel) cancel.focus();
+            return;
+        }
+        if (stale) {
+            stale.hidden = true;
+            stale.textContent = '';
+        }
+        if (saveButton) saveButton.disabled = false;
         DB.rowEditSnapshot = Object.assign({}, DB.rows[row]);
-        renderEditor(row, DB.rowEditSnapshot, 'edit');
+        renderEditor(row, DB.rowEditSnapshot, 'edit', columns);
         modal.style.display = 'flex';
         var first = modal.querySelector('input[data-edit-col]:not([readonly]):not([disabled])');
         if (first) first.focus();

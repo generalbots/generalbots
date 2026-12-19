@@ -65,10 +65,12 @@ pub(crate) fn claim_key(
 }
 
 /// The total the invoice must carry for this document, matching
-/// [`crate::reconcile::ensure_invoice`]: tax is computed on the subtotal.
+/// [`crate::reconcile::ensure_invoice`]: the shared exact Billing calculation.
 pub(crate) fn document_total(document: &Document) -> Decimal {
-    let tax = (document.amount * document.tax_rate / Decimal::new(100, 0)).round_dp(2);
-    document.amount + tax
+    match crate::reconcile::document_totals(document) {
+        Ok(totals) => totals.total,
+        Err(_) => document.amount,
+    }
 }
 
 /// The invoice that covers this document, if any (#3077).

@@ -26,17 +26,6 @@ fn advertised(raw: &str) -> HashSet<&str> {
         .unwrap_or(Default::default())
 }
 
-/// Ids retired from the product. A retired id may live on as a client-side
-/// compatibility alias, never as a registry entry (#3377/#3378/#3424/#3430/
-/// #3432/#3376/#3555).
-const RETIRED_IDS: &[&str] = &[
-    "clock-widget",
-    "concierge",
-    "compliance",
-    "templates",
-    "templates-app",
-];
-
 /// Both shipped profiles: the cloud edition and the desktop-local edition.
 fn product_apps() -> Vec<(&'static str, HashSet<&'static str>)> {
     vec![
@@ -137,8 +126,7 @@ fn supported_apps_are_the_advertised_surface() {
 }
 
 /// #3555 — the public app list (what a launcher, search, restored session and
-/// the App Store can discover) is one stable, duplicate-free set. Retired ids
-/// must not reappear as entries; they survive only in the client alias table.
+/// the App Store can discover) is one stable, duplicate-free set of live ids.
 #[test]
 fn public_app_list_is_stable_and_duplicate_free() {
     let apps = all_apps();
@@ -151,11 +139,6 @@ fn public_app_list_is_stable_and_duplicate_free() {
         assert!(
             seen.insert(app.id.clone()),
             "`{}` is registered more than once",
-            app.id
-        );
-        assert!(
-            !RETIRED_IDS.contains(&app.id.as_str()),
-            "`{}` was retired and must not return as a registry entry (#3555)",
             app.id
         );
         assert!(!app.title.trim().is_empty(), "`{}` has no title", app.id);

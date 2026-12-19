@@ -254,6 +254,7 @@ pub(super) fn styled_shape(
             height: rect.3,
         },
         format,
+        rotation: 0.0,
     }
 }
 
@@ -277,10 +278,16 @@ pub(super) fn model_with(shapes: Vec<ModelShape>, notes: &[&str]) -> ModelSlide 
         })
         .collect();
     ModelSlide {
+        source_id: None,
         shapes,
         tables: Vec::new(),
         pictures: 0,
+        picture_frames: Vec::new(),
+        picture_rotations: Vec::new(),
         charts: 0,
+        chart_rotations: Vec::new(),
+        chart_data: Vec::new(),
+        table_rotations: Vec::new(),
         other: Vec::new(),
         notes: notes.iter().map(|line| line.to_string()).collect(),
         part_xml: slide_xml(&body),

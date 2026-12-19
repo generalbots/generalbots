@@ -12,6 +12,17 @@
 #   reason = "why the app needs no API"  # >= 20 characters
 #   issue  = 2119                        # who owns the decision
 #
+# #4163 — every entry also carries the suite QA decision and fixture state:
+#   qa_owner          owning team from the registry ownership table
+#   qa_decision       decided | mixed | pending (resource groups in
+#                     `security/assurance/suite-data-scope.md`)
+#   qa_fixture        pending | authored (isolated data-scope fixture)
+#   qa_issue          tracking issue for this app's QA record
+#   qa_fixture_issue  tracking issue for the fixture outcome
+# The `suite_data_scope_check` Rust guard reconciles these fields with the
+# registry, `security/assurance/suite-data-scope.toml` and the inventory; no
+# runtime pass is claimed until a date/revision/fixture result is recorded.
+#
 # `python3 scripts/smoke_app_surfaces.py --contracts` verifies every listed
 # route exists as a `"/api/..."` literal in the botserver sources, so a contract
 # cannot invent a route the server does not serve. The same run also requires a
@@ -22,233 +33,588 @@ issue = 2119
 note = "Representative routes per app; full inventories come from endpoint_inventory."
 
 [app.about]
+qa_owner = "platform"
+qa_decision = "pending"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 no_api = true
 reason = "static About page: version, credits and licenses come from the bundled product file"
 issue = 2119
 
 [app.analytics]
+qa_owner = "business"
+qa_decision = "pending"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 routes = ["/api/analytics", "/api/analytics/bots/performance", "/api/analytics/activity/recent"]
 
 [app.attendant]
+qa_owner = "business"
+qa_decision = "mixed"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 routes = ["/api/attendant", "/api/attendant/agents", "/api/attendant/attachments"]
 
 [app.approvals]
+qa_owner = "office"
+qa_decision = "pending"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 routes = ["/api/approvals", "/api/approvals/sla-sweep"]
 
 [app.automations]
+qa_owner = "chat-ai"
+qa_decision = "decided"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 routes = ["/api/automations/runs", "/api/automations/schedules"]
 
 [app.banking]
+qa_owner = "business"
+qa_decision = "mixed"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 routes = ["/api/banking", "/api/banking/accounts", "/api/banking/accounts/sync"]
 
 [app.billing]
+qa_owner = "business"
+qa_decision = "mixed"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 routes = ["/api/billing", "/api/billing/address", "/api/billing/accept-offer"]
 
 [app.browser]
+qa_owner = "platform"
+qa_decision = "pending"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 routes = ["/api/browser", "/api/browser/audit", "/api/browser/policy"]
 
 [app.calculator]
+qa_owner = "desktop"
+qa_decision = "decided"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 no_api = true
 reason = "pure client-side calculator: arithmetic and history stay in the browser"
 issue = 2119
 
 [app.calendar]
+qa_owner = "office"
+qa_decision = "mixed"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 routes = ["/api/calendar", "/api/calendar/calendars", "/api/calendar/conflicts"]
 
 [app.campaigns]
+qa_owner = "business"
+qa_decision = "mixed"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 # #3327 — the /api/crm/* campaign surface was renamed to /api/xrm/* (#3329);
 # the old prefix now answers 410 with this canonical path.
 routes = ["/api/xrm/campaigns", "/api/instagram/campaigns"]
 
 [app.canvas]
+qa_owner = "office"
+qa_decision = "pending"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 routes = ["/api/canvas", "/api/canvas/ai/design", "/api/canvas/collaborators"]
 
 [app.chat]
+qa_owner = "chat-ai"
+qa_decision = "pending"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 routes = ["/api/chat", "/api/chat/context", "/api/chat/attachments/preview"]
 
 [app.clock]
+qa_owner = "desktop"
+qa_decision = "decided"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 routes = ["/api/timeclock/clock", "/api/timeclock/forms/clock-in", "/api/timeclock/forms/clock-out"]
 
 [app.xrm]
+qa_owner = "business"
+qa_decision = "mixed"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 # #3327 — the app id and its API were renamed from CRM to XRM (#3329).
 routes = ["/api/xrm/contacts", "/api/xrm/accounts", "/api/xrm/accounts/search"]
 
 [app.database]
+qa_owner = "platform"
+qa_decision = "pending"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 routes = ["/api/database", "/api/database/query", "/api/database/schema"]
 
 [app.designer]
+qa_owner = "office"
+qa_decision = "pending"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 routes = ["/api/ui/designer/dialogs", "/api/ui/designer/export", "/api/ui/designer/files"]
 
 [app.desktop]
+qa_owner = "platform"
+qa_decision = "pending"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 routes = ["/api/desktop", "/api/desktop/activity", "/api/desktop/connect"]
 
 [app.docs]
+qa_owner = "office"
+qa_decision = "decided"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 routes = ["/api/docs", "/api/docs/ai", "/api/docs/export/pdf"]
 
 [app.drive]
+qa_owner = "desktop"
+qa_decision = "mixed"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 routes = ["/api/drive/files", "/api/drive/sync/status", "/api/agent/drive/save"]
 
 [app.editor]
+qa_owner = "platform"
+qa_decision = "pending"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 routes = ["/api/editor", "/api/editor/files", "/api/editor/format"]
 
 [app.events]
+qa_owner = "office"
+qa_decision = "decided"
+qa_fixture = "authored"
+qa_issue = 4163
+qa_fixture_issue = 4162
 routes = ["/api/events/publish", "/api/events/replay", "/api/events/dead-letters"]
 
 [app.fraud]
+qa_owner = "business"
+qa_decision = "decided"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 routes = ["/api/fraud", "/api/fraud/assess", "/api/fraud/blocklist"]
 
 [app.goals]
+qa_owner = "office"
+qa_decision = "mixed"
+qa_fixture = "authored"
+qa_issue = 4163
+qa_fixture_issue = 4162
 routes = ["/api/goals", "/api/goals/ai/suggest", "/api/goals/alignment"]
 
 [app.handoff]
+qa_owner = "business"
+qa_decision = "decided"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 routes = ["/api/handoff", "/api/handoff/agents", "/api/handoff/analytics"]
 
 [app.hr]
+qa_owner = "business"
+qa_decision = "decided"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 routes = ["/api/hr", "/api/hr/attendance", "/api/hr/benefits"]
 
 [app.integrations]
+qa_owner = "platform"
+qa_decision = "decided"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 routes = ["/api/integrations", "/api/apps/integrations/catalog", "/api/apps/integrations/context"]
 
 [app.jukebox]
+qa_owner = "desktop"
+qa_decision = "pending"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 routes = ["/api/jukebox", "/api/jukebox/audio", "/api/jukebox/format"]
 
 [app.kyc]
+qa_owner = "business"
+qa_decision = "decided"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 routes = ["/api/kyc", "/api/kyc/certificates", "/api/kyc/signatures"]
 
 [app.learn]
+qa_owner = "chat-ai"
+qa_decision = "pending"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 routes = ["/api/learn", "/api/learn/ai-assist", "/api/learn/badges"]
 
 [app.lists]
+qa_owner = "business"
+qa_decision = "mixed"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 routes = ["/api/xrm/lists"]
 
 [app.mail]
+qa_owner = "office"
+qa_decision = "mixed"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 routes = ["/api/mail", "/api/mail/send"]
 
 [app.meet]
+qa_owner = "office"
+qa_decision = "decided"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 routes = ["/api/meet", "/api/meet/create", "/api/meet/dashboard/stats"]
 
 [app.memory]
+qa_owner = "chat-ai"
+qa_decision = "mixed"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 routes = ["/api/memory/items", "/api/memory/export", "/api/memory/import"]
 
 [app.migration]
+qa_owner = "platform"
+qa_decision = "pending"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 no_api = true
 reason = "the console renders the engine-missing state honestly; no /api/migrations route exists yet"
 issue = 3124
 
 [app.minutes]
+qa_owner = "office"
+qa_decision = "mixed"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 routes = ["/api/minutes", "/api/minutes/documents", "/api/minutes/forms/action"]
 
 [app.monitoring]
+qa_owner = "platform"
+qa_decision = "pending"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 routes = ["/api/monitoring", "/api/monitoring/alerts", "/api/monitoring/activity/latest"]
 
 [app.notepad]
+qa_owner = "office"
+qa_decision = "decided"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 no_api = true
 reason = "plain text editor: the single textarea saves locally with no server route"
 issue = 2119
 
 [app.notes]
+qa_owner = "desktop"
+qa_decision = "decided"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 no_api = true
 reason = "local notes pad: text lives in browser storage and is exported by the client"
 issue = 2119
 
 [app.o365]
+qa_owner = "office"
+qa_decision = "pending"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 routes = ["/api/o365", "/api/o365/calendar", "/api/o365/connect"]
 
 [app.paper]
+qa_owner = "office"
+qa_decision = "mixed"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 routes = ["/api/ui/paper/ai/expand", "/api/ui/paper/ai/improve", "/api/ui/paper/ai/custom"]
 
 [app.people]
+qa_owner = "business"
+qa_decision = "mixed"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 routes = ["/api/people", "/api/people/departments", "/api/people/skills"]
 
 [app.photos]
+qa_owner = "desktop"
+qa_decision = "decided"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 routes = ["/api/files", "/api/files/download", "/api/files/download-inline"]
 
 [app.plan]
+qa_owner = "office"
+qa_decision = "decided"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 routes = ["/api/plan", "/api/plan/task", "/api/plan/ai/assist"]
 
 [app.player]
+qa_owner = "desktop"
+qa_decision = "pending"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 routes = ["/api/player", "/api/player/formats", "/api/player/playlists"]
 
 [app.plugins]
+qa_owner = "platform"
+qa_decision = "pending"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 routes = ["/api/ui/plugins", "/api/ui/plugins/upload"]
 
 [app.pos]
+qa_owner = "business"
+qa_decision = "decided"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 routes = ["/api/pos", "/api/pos/orders", "/api/pos/products"]
 
 [app.preview]
+qa_owner = "office"
+qa_decision = "pending"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 no_api = true
 reason = "renders the last generated local artifact; finalize-only client surface"
 issue = 2119
 
 [app.products]
+qa_owner = "business"
+qa_decision = "mixed"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 routes = ["/api/products", "/api/products/categories", "/api/catalog/products"]
 
 [app.project]
+qa_owner = "office"
+qa_decision = "pending"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 routes = ["/api/ui/project/gantt", "/api/ui/project/new", "/api/ui/project/task/new"]
 
 [app.recycle]
+qa_owner = "desktop"
+qa_decision = "pending"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 routes = ["/api/files/trash/restore", "/api/files/trash/empty"]
 
 [app.research]
+qa_owner = "chat-ai"
+qa_decision = "mixed"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 routes = ["/api/ui/research/collections", "/api/ui/paper/template/research"]
 
 [app.retail]
+qa_owner = "business"
+qa_decision = "decided"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 routes = ["/api/retail", "/api/retail/branches", "/api/retail/promotions"]
 
 [app.settings]
+qa_owner = "platform"
+qa_decision = "pending"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 routes = ["/api/settings", "/api/settings/search", "/api/settings/accounts/smtp"]
 
 [app.sheet]
+qa_owner = "office"
+qa_decision = "pending"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 routes = ["/api/sheet", "/api/sheet/ai", "/api/sheet/worksheets/add"]
 
 [app.slides]
+qa_owner = "office"
+qa_decision = "decided"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 routes = ["/api/slides", "/api/slides/ai", "/api/slides/cursor"]
 
 [app.social]
+qa_owner = "business"
+qa_decision = "pending"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 routes = ["/api/social", "/api/social/activity", "/api/social/analytics"]
 
 [app.store]
+qa_owner = "desktop"
+qa_decision = "mixed"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 routes = ["/api/cloud/store", "/api/cloud/store/purchase"]
 
 [app.tasks]
+qa_owner = "office"
+qa_decision = "decided"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 routes = ["/api/tasks", "/api/ui/tasks/stats"]
 
 [app.tax]
+qa_owner = "business"
+qa_decision = "mixed"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 routes = ["/api/tax", "/api/tax/calculate", "/api/billing/tax-rates"]
 
 [app.terminal]
+qa_owner = "platform"
+qa_decision = "pending"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 routes = ["/api/terminal/exec", "/api/terminal/audit", "/api/terminal/create"]
 
 [app.translation]
+qa_owner = "office"
+qa_decision = "mixed"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 routes = ["/api/translation", "/api/translation/jobs", "/api/translation/glossaries"]
 
 [app.tickets]
+qa_owner = "business"
+qa_decision = "mixed"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 routes = ["/api/tickets", "/api/tickets/canned", "/api/tickets/categories"]
 
 [app.timeclock]
+qa_owner = "office"
+qa_decision = "decided"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 routes = ["/api/timeclock", "/api/timeclock/clock", "/api/timeclock/forms/break-end"]
 
 [app.timer]
+qa_owner = "desktop"
+qa_decision = "decided"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 no_api = true
 reason = "countdown widget driven entirely by the browser event loop, no persistence"
 issue = 2119
 
 [app.vault]
+qa_owner = "platform"
+qa_decision = "mixed"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 # #3321 — legacy credential metadata imported by scripts/vault/import_credentials.py
 # (#3327 parity); reveal/rotate/share stay audited server-side.
 routes = ["/api/vault/items", "/api/vault/import"]
 
 [app.vibe]
+qa_owner = "chat-ai"
+qa_decision = "pending"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 routes = ["/api/vibe", "/api/vibe/agents", "/api/vibe/browser-driver/runs"]
 
 [app.video]
+qa_owner = "chat-ai"
+qa_decision = "pending"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 routes = ["/api/video", "/api/video/alerts", "/api/video/analytics"]
 
 [app.vision]
+qa_owner = "chat-ai"
+qa_decision = "mixed"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 routes = ["/api/vision", "/api/vision/analyze", "/api/vision/barcode"]
 
 [app.weather]
+qa_owner = "desktop"
+qa_decision = "decided"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 routes = ["/api/weather"]
 
 [app.workspace]
+qa_owner = "office"
+qa_decision = "mixed"
+qa_fixture = "pending"
+qa_issue = 4163
+qa_fixture_issue = 4163
 routes = ["/api/ui/workspaces", "/api/ui/workspaces/cards", "/api/ui/workspaces/count"]

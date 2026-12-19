@@ -15,9 +15,16 @@
             list.innerHTML = sessions.slice(0, 6).map(function (s) {
                 var runState = s.run ? s.run.state : "idle";
                 var st = "Session " + String(s.session_id).substring(0, 4);
-                return '<div class="vibe-session-item">' +
+                var countLabel = "";
+                if (s.run) {
+                    countLabel = typeof s.run.tool_call_count === "number" && !isNaN(s.run.tool_call_count)
+                        ? s.run.tool_call_count + " " + vibeT("vibe-run-calls", "calls")
+                        : vibeT("vibe-run-calls-unknown", "calls —");
+                }
+                return '<div class="vibe-session-item" data-session-run="' + vibeRunEsc((s.run && s.run.run_id) || "") + '">' +
                     '<span class="vibe-chip ' + chipState(runState) + '">' + vibeRunEsc(runState) + "</span>" +
                     '<span class="meta" title="' + vibeRunEsc(s.intent) + '">' + vibeRunEsc(s.intent || st) + "</span>" +
+                    (countLabel ? '<span class="meta" style="flex:0">' + vibeRunEsc(countLabel) + "</span>" : "") +
                     '<button type="button" data-resume="' + vibeRunEsc(s.session_id) + '">Resume</button>' +
                     '<button type="button" data-fork="' + vibeRunEsc(s.session_id) + '">Fork</button>' +
                     "</div>";
@@ -68,21 +75,71 @@
 
 
 
+    var runsListSeq = 0;
+
+    function cancelRunHistoryLoad() {
+        runsListSeq += 1;
+    }
+
+    function runsListMessage(text, isError, retry) {
+        var list = q("vibeRunsList");
+        if (!list) return;
+        list.textContent = "";
+        var box = document.createElement("div");
+        box.className = "vibe-rd-empty";
+        if (isError) box.dataset.state = "error";
+        box.setAttribute("role", "status");
+        box.setAttribute("aria-live", "polite");
+        var label = document.createElement("span");
+        label.textContent = text;
+        box.appendChild(label);
+        if (retry) {
+            var button = document.createElement("button");
+            button.type = "button";
+            button.className = "btn-secondary";
+            button.textContent = vibeT("action-retry", "Retry");
+            button.addEventListener("click", function () { loadRuns(); });
+            box.appendChild(button);
+        }
+        list.appendChild(box);
+    }
+
     function loadRuns() {
-        api("/api/vibe/runs?limit=8").then(function (data) {
-            var list = q("vibeRunsList");
-            if (!list) return;
-            var runs = Array.isArray(data) ? data : [];
+        var list = q("vibeRunsList");
+        if (!list) return;
+        var pid = activeProjectId();
+        var sequence = ++runsListSeq;
+        if (!pid) {
+            runsListMessage(vibeT("vibe-run-history-select-project", "Select a project to see its run history."), false, null);
+            return;
+        }
+        runsListMessage(vibeT("vibe-run-history-loading", "Loading runs…"), false, null);
+        api("/api/vibe/runs?limit=8&project_id=" + encodeURIComponent(pid)).then(function (data) {
+            if (sequence !== runsListSeq || String(activeProjectId() || "") !== String(pid)) return;
+            if (!Array.isArray(data)) {
+                runsListMessage(vibeT("vibe-run-history-unavailable", "Could not load run history."), true, true);
+                return;
+            }
+            var runs = data.filter(function (r) {
+                return r && (!r.project_id || String(r.project_id) === String(pid));
+            });
             if (!runs.length) {
-                list.innerHTML = '<div class="vibe-rd-empty">No runs yet.</div>';
+                runsListMessage(vibeT("vibe-run-history-empty", "No runs for this project yet."), false, null);
                 return;
             }
             list.innerHTML = runs.map(function (r) {
                 var chip = vibeStaleChip(vibeStaleReason(r)) || r.state;
-                return '<div class="vibe-run-item" style="cursor:pointer" data-run="' + vibeRunEsc(r.run_id) + '">' +
+                var countLabel = typeof r.tool_call_count === "number"
+                    ? r.tool_call_count + " " + vibeT("vibe-run-calls", "calls")
+                    : vibeT("vibe-run-calls-unknown", "calls —");
+                var activeClass = state.runId && String(state.runId) === String(r.run_id) ? " active" : "";
+                var errorText = r.error ? String(r.error) : "";
+                var titleText = (r.intent || "run") + (errorText ? " — " + errorText : "");
+                return '<div class="vibe-run-item' + activeClass + '" style="cursor:pointer" data-run="' + vibeRunEsc(r.run_id) + '" data-run-state="' + vibeRunEsc(r.state || "") + '" title="' + vibeRunEsc(titleText) + '">' +
                     '<span class="vibe-chip ' + chipState(r.state) + '">' + vibeRunEsc(chip) + "</span>" +
-                    '<span class="meta" title="' + vibeRunEsc(r.intent) + '">' + vibeRunEsc(r.intent || "run") + "</span>" +
-                    '<span class="meta" style="flex:0">' + (r.tool_call_count || 0) + " calls</span>" +
+                    '<span class="meta" title="' + vibeRunEsc(titleText) + '">' + vibeRunEsc(r.intent || "run") + "</span>" +
+                    (errorText ? '<span class="meta vibe-run-error" title="' + vibeRunEsc(errorText) + '">' + vibeRunEsc(errorText) + "</span>" : "") +
+                    '<span class="meta" style="flex:0">' + vibeRunEsc(countLabel) + "</span>" +
                     "</div>";
             }).join("");
             list.querySelectorAll("[data-run]").forEach(function (el) {
@@ -102,10 +159,13 @@
             if (!state.runId) {
                 var active = runs.find(function (run) {
                     var runState = String(run.state || "").toLowerCase();
-                    return runState === "running";
-                });
-                if (active && active.run_id) runFocus(active.run_id);
+                    return runState === "running" || runState === "pending" || runState === "awaiting_approval";
+                }) || runs[0];
+                if (active && active.run_id) runFocus(active.run_id, { skipLists: true });
             }
+        }).catch(function () {
+            if (sequence !== runsListSeq || String(activeProjectId() || "") !== String(pid)) return;
+            runsListMessage(vibeT("vibe-run-history-unavailable", "Could not load run history."), true, true);
         });
     }
 
@@ -153,10 +213,70 @@
     function onProgress(eventData, raw) {
         if (!eventData) return;
         var step = eventData.step || eventData.event_type || "";
-        var evRunId = eventData.run_id;
-        if (evRunId && state.runId && String(evRunId) !== String(state.runId)) return;
+        var evRunId = eventData.run_id != null ? String(eventData.run_id) : "";
+        var activeProject = String(activeProjectId() || "");
+        var evProject = eventData.project_id != null ? String(eventData.project_id) : "";
+        var terminalStep = (step === "completed" || step === "failed" || step === "cancelled") ? step : "";
+        var belongsToSelectedRun = !!evRunId && !!state.runId && evRunId === String(state.runId);
+        var belongsToSelectedProject = !evProject || !activeProject || evProject === activeProject;
+        if (evRunId && terminalStep && !(belongsToSelectedRun && belongsToSelectedProject)) {
+            var ownerKey = evProject && evProject !== activeProject ? evProject : "";
+            if (ownerKey && projectOutputs[ownerKey] &&
+                String(projectOutputs[ownerKey].runId || "") === evRunId) {
+                var archived = projectOutputs[ownerKey];
+                var archivedRun = archived.run || { run_id: evRunId, project_id: ownerKey };
+                archived.run = Object.assign({}, archivedRun, { state: terminalStep });
+                if (terminalStep === "failed" && eventData.message && !archived.run.error) {
+                    archived.run.error = String(eventData.message);
+                }
+            } else {
+                Object.keys(projectOutputs).forEach(function (key) {
+                    if (key === activeProject) return;
+                    var entry = projectOutputs[key];
+                    if (!entry || String(entry.runId || "") !== evRunId) return;
+                    var baseRun = entry.run || { run_id: evRunId, project_id: key };
+                    entry.run = Object.assign({}, baseRun, { state: terminalStep });
+                    if (terminalStep === "failed" && eventData.message && !entry.run.error) {
+                        entry.run.error = String(eventData.message);
+                    }
+                });
+            }
+        }
+        if (evProject && activeProject && evProject !== activeProject) return;
+        if (state.run && state.run.project_id && activeProject &&
+            String(state.run.project_id) !== activeProject) return;
+        if (evRunId && (!state.runId || evRunId !== String(state.runId))) return;
 
-        if ((step === "completed" || step === "failed" || step === "cancelled") && evRunId) {
+        if (terminalStep && evRunId) {
+            step = terminalStep;
+            var terminalKey = String(evRunId) + "|" + String(step);
+            if (!onProgress.terminalSeen) onProgress.terminalSeen = {};
+            if (onProgress.terminalSeen[terminalKey]) return;
+            onProgress.terminalSeen[terminalKey] = true;
+            state.currentOperation = "";
+            state.runWaitCondition = "";
+            if (state.run && String(state.run.run_id || "") === evRunId) {
+                state.run.state = step;
+                if (step === "failed" && !state.run.error && eventData.message) {
+                    state.run.error = String(eventData.message);
+                }
+                if (step === "failed" || step === "completed") {
+                    state.run.waiting_condition = null;
+                    state.run.current_operation = null;
+                }
+            }
+            stopPolling();
+            // Fetch the final snapshot/events once even when the terminal frame
+            // arrived over the socket before the next poll tick.
+            if (typeof pollRun === "function" && typeof api === "function") pollRun();
+            if (typeof loadRuns === "function") loadRuns();
+            if (typeof loadSessions === "function") loadSessions();
+            if (typeof observeRunForCancellation === "function" && state.run) {
+                observeRunForCancellation(state.run);
+            }
+            if (typeof syncExecOverlay === "function") syncExecOverlay();
+            if (typeof reconcileRunVisuals === "function") reconcileRunVisuals();
+            renderRunCard();
             var detail = eventData.message || "";
             var runCfg = (state.run && (state.run.config || state.run)) || {};
             var wasDeploy = runCfg.pipeline_mode === "deploy" || /publish|deploy/i.test(detail);
@@ -186,24 +306,51 @@
             }
         }
 
-        if (typeof eventData.progress === "number") {
-            state.progress = Math.max(state.progress, eventData.progress);
+        var liveStage = parseLiveStageEvent(eventData);
+        if (liveStage) {
+            var liveOrder = Date.parse(eventData.timestamp || "");
+            mergeStageState(liveStage.stageId, liveStage.status, liveStage.sequence, liveStage.error, liveStage.name,
+                isNaN(liveOrder) ? undefined : liveOrder);
+            recomputePipelineProgress();
+            if (!(state.pipeline && Array.isArray(state.pipeline.stages) && state.pipeline.stages.length) &&
+                typeof eventData.progress === "number") {
+                var liveProgress = Math.min(100, Math.max(0, eventData.progress));
+                if (state.run && ["running", "pending", "awaiting_approval"].indexOf(String(state.run.state)) !== -1) {
+                    liveProgress = Math.min(99, liveProgress);
+                }
+                state.progress = liveProgress;
+            }
+            if (state.pipeline) renderPipelineStrip();
+            renderRunCard();
+        } else if (typeof eventData.progress === "number") {
+            var nextProgress = Math.min(100, Math.max(0, eventData.progress));
+            if (state.pipeline && Array.isArray(state.pipeline.stages) && state.pipeline.stages.length) {
+                recomputePipelineProgress();
+            } else {
+                if (state.run && ["running", "pending", "awaiting_approval"].indexOf(String(state.run.state)) !== -1) {
+                    nextProgress = Math.min(99, nextProgress);
+                }
+                state.progress = Math.max(state.progress, nextProgress);
+            }
         } else if (eventData.current_step && eventData.total_steps) {
             state.progress = Math.max(state.progress, Math.round((eventData.current_step / eventData.total_steps) * 100));
         }
 
         var phase = phaseForStep(step);
         if (phase) state.phase = phase;
-
-        if (String(step).indexOf("pipeline:") === 0) {
-            var stageId = String(step).replace("pipeline:", "");
-            if (state.pipeline) {
-                var st = state.pipeline.stages.find(function (s) { return s.id === stageId; }) ||
-                    state.pipeline.stages.find(function (s) { return s.kind && stageKindTool(s.kind) === stageId; });
-                if (st) state.stageDone[st.id] = true;
-                state.stageActive = null;
-                renderPipelineStrip();
+        if (step === "executing_tool" || String(step).indexOf("tool") === 0) {
+            state.phase = "acting";
+            state.runWaitCondition = "";
+            var match = String(eventData.message || "").match(/Executing:\s*([^\s]+)/);
+            if (match) state.currentOperation = match[1];
+        } else if (step === "thinking" || step === "planning") {
+            if (state.run && String(state.run.state || "") === "running") {
+                state.currentOperation = "";
+                state.runWaitCondition = "Waiting for model response";
             }
+        } else if (step === "verifying") {
+            state.currentOperation = "";
+            state.runWaitCondition = "";
         }
         renderRunCard();
         if (String(step).indexOf("team:member:") === 0) {

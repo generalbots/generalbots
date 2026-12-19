@@ -1,7 +1,7 @@
 pub(crate) use crate::goals_types::*;
 pub(crate) use crate::schema::{
-    okr_alert_rules, okr_alerts, okr_checkins, okr_key_results, okr_objective_grades,
-    okr_objectives, okr_org_unit_members, okr_org_units, okr_templates,
+    okr_alert_rules, okr_alerts, okr_checkins, okr_commitment_revisions, okr_key_results,
+    okr_objective_grades, okr_objectives, okr_org_unit_members, okr_org_units, okr_templates,
 };
 pub(crate) use crate::{AuthenticatedUser, DbPool, GetBotContextFn};
 pub(crate) use axum::{
@@ -160,6 +160,7 @@ mod tests {
             source: "manual".to_string(),
             created_at: now,
             branch_id: Uuid::new_v4(),
+            commitment_revision: 0,
         };
 
         assert_eq!(check_in.new_value, BigDecimal::from(50));
@@ -192,18 +193,29 @@ mod alerts_pass;
 mod alerts_store;
 mod alerts_types;
 mod alignment;
+mod briefing;
+mod briefing_handlers;
 mod alignment_edge;
 mod alignment_tree;
 mod archive;
 mod check_in;
 mod check_in_form;
+// #4280 — versioned approved commitments and revision history for key results.
+mod commitment;
 mod comments;
+mod cadence;
 mod dashboard;
 mod export;
 mod export_csv;
 mod export_scope;
 mod export_types;
+mod followup_context;
+mod followup_read;
+mod followup_rules;
+mod followups;
 mod goal_schedule;
+// #4294-#4300 — growth-plan draft/review/publish/reconcile flow.
+mod growth_plan;
 mod grade_handlers;
 mod grade_status;
 mod grade_store;
@@ -230,6 +242,20 @@ mod metric_source_live;
 mod metric_source_run;
 mod metric_source_selector;
 mod metric_source_store;
+mod milestone_api_types;
+mod milestone_gate_handlers;
+mod milestone_handlers;
+mod milestone_model;
+mod milestone_project_handler;
+mod milestone_preview_handler;
+mod milestone_review;
+mod milestone_service;
+mod milestone_snapshot;
+mod milestone_snapshot_types;
+mod milestone_store;
+mod milestone_store_types;
+mod milestone_tracking_store;
+mod milestone_types;
 mod objective_write;
 mod objective_write_update;
 // #3251 — organization units, membership, width of the unit RBAC and the
@@ -257,6 +283,8 @@ mod run_policy;
 mod run_state;
 mod run_store;
 mod review;
+mod review_query;
+mod review_types;
 mod run_store_write;
 mod scoring;
 mod templates;
@@ -287,6 +315,13 @@ pub use dashboard::*;
 pub use export::*;
 pub use export_types::*;
 pub use goal_schedule::*;
+pub use growth_plan::*;
+pub use commitment::{
+    approve_commitment, approve_commitment_revision, get_commitment, propose_commitment_change,
+    reject_commitment_revision, ApproveCommitmentRequest, CommitmentDefinition,
+    CommitmentDirection, CommitmentPreview, CommitmentState, CommitDecisionRequest,
+    ProposeCommitmentRequest, RevisionView, TargetChangeEvent,
+};
 pub use grade_handlers::*;
 pub use grade_status::GradeSuggestion;
 pub use hierarchy::HierarchyQuery;
@@ -300,6 +335,14 @@ pub use metric_source_live::{
     install_live_source_provider, ApiCommandRequest, LiveSourceProvider, SheetSourceRequest,
 };
 pub use metric_source::SourceError;
+pub use milestone_api_types::{
+    MilestoneError, MilestoneGateEventBody, MilestoneLinkBody, MilestoneQuery,
+};
+pub use milestone_gate_handlers::*;
+pub use milestone_handlers::*;
+pub use milestone_preview_handler::*;
+pub use milestone_project_handler::*;
+pub use milestone_types::*;
 pub use objective_write::*;
 pub use objective_write_update::*;
 pub use org_unit_handlers::*;
@@ -313,13 +356,19 @@ pub use period_handlers::{
 pub use period_roll_run::roll_period;
 // #3252 — the Goals route table (moved out of the AI suggestion handler).
 pub use routes::configure_goals_routes;
-pub use review::{get_weekly_review, ReviewQuery};
+pub use briefing_handlers::{get_weekly_briefing, record_weekly_briefing};
+pub use followup_context::get_review_context;
+pub use followups::{
+    assign_followup, reassign_followup, AssignFollowupRequest, ReassignFollowupRequest,
+};
+pub use review::get_weekly_review;
+pub use review_types::ReviewQuery;
 pub use run_ledger::*;
 pub use run_ledger_store::*;
 pub use run_policy::*;
 pub use run_state::*;
 pub use run_store::*;
-pub use scoring::ScoringType;
+pub use scoring::{key_result_attainment, key_result_progress_percent, key_result_reached, ScoringType};
 pub(crate) use templates::*;
 pub use templates_apply::*;
 pub use templates_handlers::*;

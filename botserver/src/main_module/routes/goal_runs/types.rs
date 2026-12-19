@@ -6,7 +6,9 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use uuid::Uuid;
 
-use botanalytics::goals::progress_percent;
+use botanalytics::goals::{
+    completion_is_suspect, key_result_progress_percent, ScoringType, REVIEW_REASON_SUSPECT_COMPLETION,
+};
 
 /// Cookie the suite/cloud SSO hop sets `HttpOnly` (#3222). The auth middleware
 /// already accepts it; these handlers previously re-read only the header, so a
@@ -151,6 +153,10 @@ pub(super) struct RunRow {
     pub(super) last_value: Option<f64>,
     #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Double>)]
     pub(super) target_value: Option<f64>,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Double>)]
+    pub(super) start_value: Option<f64>,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+    pub(super) scoring_type: Option<String>,
     #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
     pub(super) reason: Option<String>,
     #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
@@ -183,7 +189,8 @@ pub(super) const RUN_COLUMNS: &str =
      r.reason, r.last_output, r.last_slot, r.last_run_at, r.next_checkpoint_at, \
      COALESCE(NULLIF(u.username, ''), u.email) AS owner_name, \
      r.schedule_mode, r.cron, r.cron_tz, r.failure_count, r.max_failures, \
-     k.target_value::double precision AS target_value";
+     k.start_value::double precision AS start_value, \
+     k.target_value::double precision AS target_value, k.scoring_type";
 pub(super) const RUN_FROM: &str =
     " FROM goal_runs r JOIN okr_objectives o ON o.id = r.objective_id \
       LEFT JOIN okr_key_results k ON k.id = r.key_result_id \
@@ -228,10 +235,25 @@ pub(super) struct KrValues {
 }
 
 pub(super) fn run_json(run: &RunRow) -> Value {
+    let scoring_type = run
+        .scoring_type
+        .as_deref()
+        .map(ScoringType::from_label)
+        .unwrap_or(ScoringType::Linear);
+    let baseline = run.start_value.or(run.target_value).unwrap_or(0.0);
     let percent = match (run.target_value, run.last_value) {
-        (Some(target), Some(value)) => progress_percent(0.0, target, value),
+        (Some(target), Some(value)) => {
+            key_result_progress_percent(scoring_type, baseline, target, value)
+        }
         _ => 0,
     };
+    let suspect_completion = completion_is_suspect(
+        &run.status,
+        scoring_type,
+        baseline,
+        run.target_value,
+        run.last_value,
+    );
     let budget = botanalytics::goals::retry_budget(
         u32::try_from(run.failure_count.max(0)).unwrap_or(0),
         u32::try_from(run.max_failures.max(0)).unwrap_or(0),
@@ -260,8 +282,17 @@ pub(super) fn run_json(run: &RunRow) -> Value {
         "timeout_seconds": run.timeout_seconds,
         "step_value": run.step_value,
         "last_value": run.last_value,
+        "start_value": run.start_value,
         "target_value": run.target_value,
+        "scoring_type": scoring_type.as_str(),
         "progress_percent": percent,
+        "suspect_completion": suspect_completion,
+        "review_required": suspect_completion,
+        "review_reason": if suspect_completion {
+            Some(REVIEW_REASON_SUSPECT_COMPLETION)
+        } else {
+            None
+        },
         "reason": run.reason,
         "last_output": run.last_output,
         "last_slot": run.last_slot,

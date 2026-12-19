@@ -1,6 +1,6 @@
 (function () {
     "use strict";
-    var C = window._canvasApp;
+    var C = window.GBCanvasBoards ? window.GBCanvasBoards.current() : window._canvasApp;
     if (!C) return;
 
     function t(key, fallback, params) {
@@ -70,12 +70,12 @@
     C.updateChat = updateChat;
 
     C.updateSelectionToolbar = function updateSelectionToolbar() {
-        var toolbar = document.getElementById("canvas-selection-toolbar");
+        var toolbar = C.byId("canvas-selection-toolbar");
         if (!toolbar) return;
         var count = selected().length;
         var editableCount = editable().length;
         toolbar.hidden = count === 0;
-        var label = document.getElementById("canvas-selection-count");
+        var label = C.byId("canvas-selection-count");
         if (label) label.textContent = count + " " + t("canvas-selected", "selected");
         toolbar.querySelectorAll("[data-group-action]").forEach(function (button) {
             var action = button.getAttribute("data-group-action");
@@ -115,12 +115,12 @@
     C.renderLayers();
 
     function init() {
-        if (!document.getElementById("canvas-app-root")) return;
+        if (!C.byId("canvas-app-root")) return;
         if (C._selectionInit) return;
         C._selectionInit = true;
         C.updateSelectionToolbar();
         C.renderLayers();
-        var toolbar = document.getElementById("canvas-selection-toolbar");
+        var toolbar = C.byId("canvas-selection-toolbar");
         if (toolbar) {
             toolbar.addEventListener("click", function (e) {
                 var button = e.target.closest("[data-group-action]");
@@ -142,5 +142,5 @@
 
     C.selectionInit = init;
     if (document.readyState !== "loading") init();
-    document.addEventListener("htmx:afterSwap", init);
+    document.addEventListener("htmx:afterSwap", init, { signal: C.signal });
 })();

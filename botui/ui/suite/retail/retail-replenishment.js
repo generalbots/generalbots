@@ -9,7 +9,12 @@
 
     function label(key, fallback, params) {
         try {
-            return global.gbT ? (global.gbT(key, fallback, params) || fallback) : fallback;
+            var text = global.gbT ? (global.gbT(key, fallback, params) || fallback) : fallback;
+            if (!params) return text;
+            return Object.keys(params).reduce(function (value, name) {
+                var escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+                return value.replace(new RegExp("\\{\\s*\\$?" + escaped + "\\s*\\}", "g"), String(params[name]));
+            }, text);
         } catch (error) {
             return fallback;
         }
@@ -54,6 +59,10 @@
 
     function formulaText(plan) {
         var demand = plan.demandPerDay;
+        if (plan.unlimited) return label("retail-replenish-unlimited", "Unlimited stock: no purchase is proposed.");
+        if (plan.supplyState === "unavailable" || plan.supplyState === "missing") {
+            return label("retail-replenish-supply-unavailable", "Stock supply is unavailable, so no purchase is proposed.");
+        }
         if (demand === null) return label("retail-replenish-formula-unmeasured", "No demand estimate, so no target or purchase is proposed.");
         return qty(demand) + " × (" + qty(plan.leadDays) + " + " + qty(plan.reviewDays) + ") + " +
             qty(plan.safety) + " = " + qty(plan.target) + " · " +
@@ -82,7 +91,7 @@
             "<td>" + esc(qty(plan.shortfall)) + "</td>" +
             "<td><strong>" + esc(qty(plan.suggested)) + "</strong></td>" +
             "<td>" + esc(plan.stockoutDate || DASH) + "</td>" +
-            "<td>" + esc(basisText(plan)) + "</td>" +
+            '<td class="retail-replenish-basis">' + esc(basisText(plan)) + "</td>" +
             "</tr>";
     }
 
@@ -141,6 +150,15 @@
         var details = document.getElementById("retail-replenish-details");
         var note = document.getElementById("retail-replenish-note");
         if (!body) return [];
+        var appState = (global._retail && global._retail.state) || {};
+        if (appState.stockError || appState.stockDenied) {
+            body.innerHTML = '<tr><td colspan="8" class="retail-empty">' +
+                esc(label("retail-replenish-stock-unavailable", "Stock data is unavailable right now, so replenishment cannot be planned.")) + "</td></tr>";
+            if (details) details.innerHTML = "";
+            if (note) note.textContent = label("retail-replenish-readonly", "Planning only. No purchase, supplier contact or stock change.") +
+                " · " + label("retail-replenish-stock-unavailable", "Stock data is unavailable right now, so replenishment cannot be planned.");
+            return [];
+        }
         var options = collectOptions();
         var plans = model.planAll(options);
         body.innerHTML = plans.length ? plans.map(rowHtml).join("")
@@ -202,16 +220,18 @@
             '<button type="button" class="retail-btn retail-btn-primary" id="retail-replenish-apply">' +
             esc(label("retail-replenish-apply", "Recalculate")) + "</button></div>" +
             '<p class="retail-scope-note" id="retail-replenish-note" role="status" aria-live="polite"></p>' +
-            '<div class="retail-table-wrapper"><table class="retail-table"><thead><tr>' +
-            "<th>" + esc(label("retail-replenish-sku", "SKU")) + "</th>" +
-            "<th>" + esc(label("retail-replenish-branch", "Branch")) + "</th>" +
-            "<th>" + esc(label("retail-replenish-target", "Target cover")) + "</th>" +
-            "<th>" + esc(label("retail-replenish-usable", "Usable supply")) + "</th>" +
-            "<th>" + esc(label("retail-replenish-shortfall", "Shortfall")) + "</th>" +
-            "<th>" + esc(label("retail-replenish-suggested", "Proposed purchase")) + "</th>" +
-            "<th>" + esc(label("retail-replenish-stockout", "Projected stockout")) + "</th>" +
-            "<th>" + esc(label("retail-replenish-basis", "Demand basis")) + "</th>" +
-            '</tr></thead><tbody id="retail-replenish-tbody"></tbody></table></div>' +
+            '<div class="retail-table-wrapper"><div class="retail-table-scroll" role="region" tabindex="0" aria-label="' +
+            esc(label("retail-table-region-replenishment", "Replenishment table")) + '">' +
+            '<table class="retail-table retail-replenish-table"><thead><tr>' +
+            '<th scope="col">' + esc(label("retail-replenish-sku", "SKU")) + "</th>" +
+            '<th scope="col">' + esc(label("retail-replenish-branch", "Branch")) + "</th>" +
+            '<th scope="col">' + esc(label("retail-replenish-target", "Target cover")) + "</th>" +
+            '<th scope="col">' + esc(label("retail-replenish-usable", "Usable supply")) + "</th>" +
+            '<th scope="col">' + esc(label("retail-replenish-shortfall", "Shortfall")) + "</th>" +
+            '<th scope="col">' + esc(label("retail-replenish-suggested", "Proposed purchase")) + "</th>" +
+            '<th scope="col">' + esc(label("retail-replenish-stockout", "Projected stockout")) + "</th>" +
+            '<th scope="col">' + esc(label("retail-replenish-basis", "Demand basis")) + "</th>" +
+            '</tr></thead><tbody id="retail-replenish-tbody"></tbody></table></div></div>' +
             '<ul class="retail-replenish-details" id="retail-replenish-details"></ul>';
         content.appendChild(panel);
         var apply = document.getElementById("retail-replenish-apply");

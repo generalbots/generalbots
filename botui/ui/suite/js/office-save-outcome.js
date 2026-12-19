@@ -72,6 +72,18 @@
     package_unreadable: [
       "office-save-patch-package-unreadable",
       "The stored package could not be read ({detail})."
+    ],
+    // #4210 — a table style/format or row/cell structure edit the paragraph
+    // patcher cannot express. The Drive file stays untouched; the editable
+    // model is kept in Docs and the user can ask for a clearly described
+    // rebuilt copy (allow_regenerate).
+    table_style_change: [
+      "office-save-patch-table-style-change",
+      "Table {table} changed its style or formatting, which cannot be written back safely."
+    ],
+    table_structure_change: [
+      "office-save-patch-table-structure-change",
+      "Table {table} changed its rows, columns, spans or cells (including empty rows), which cannot be written back safely."
     ]
   };
 

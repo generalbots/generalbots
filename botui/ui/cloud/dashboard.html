@@ -4,6 +4,10 @@
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Dashboard — General Bots Cloud</title>
   <script src="/cloud/js/cloud-shell.js"></script>
+  <script src="/cloud/js/cloud-shell-context.js"></script>
+  <script src="/cloud/js/cloud-shell-nav.js"></script>
+  <script src="/suite/js/vendor/htmx.min.js"></script>
+  <script src="/cloud/js/cloud-hx.js"></script>
   <script src="/cloud/js/i18n-lite.js"></script>
   <script src="/cloud/js/i18n-switcher.js"></script>
   <style>
@@ -29,9 +33,12 @@
   </style>
   <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
   <link rel="stylesheet" href="/suite/css/identity-tokens.css" />
+  <link rel="stylesheet" href="/suite/identity/fonts.css" />
 <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/suite/assets/icons/apple-touch-icon.png">
   <link rel="stylesheet" href="/cloud/css/cloud-responsive.css?v=1">
+  <link rel="stylesheet" href="/cloud/css/cloud-fragments.css?v=1">
+  <link rel="stylesheet" href="/cloud/css/cloud-ownership-report.css">
 </head>
 <body class="mgmt-layout">
 
@@ -81,11 +88,32 @@
         </div>
       </div>
 
-      <!-- YOUR BOTS -->
-      <div class="mgmt-section-header" style="margin-top:1rem">
-        <div><div class="mgmt-section-title" data-i18n="cloud-your-bots">Your Bots</div><div class="mgmt-section-sub" data-i18n="cloud-your-bots-subtitle">Direct links to your chatbots</div></div>
-      </div>
-      <div id="bots-grid" style="margin-bottom:1.5rem;font-size:.82rem">
+      <!-- OWNERSHIP CHECK (#4225) -->
+      <section class="scope-report" aria-labelledby="scope-title" data-cloud-ownership-report>
+        <h2 id="scope-title" data-i18n="cloud-ownership-check">Ownership check</h2>
+        <button type="button" hx-get="/cloud/partials/admin/ownership-summary"
+          hx-target="#scope-counts" hx-sync="this:replace" hx-trigger="load, click"
+          aria-controls="scope-counts" data-i18n="cloud-refresh-check">Refresh check</button>
+        <div id="scope-counts" role="status" aria-live="polite"
+          data-i18n-aria-label="cloud-ownership-counts-label"
+          aria-label="Commercial ownership counts"></div>
+      </section>
+
+      <!-- YOUR BOTS (#4241 HTMX fragment) -->
+      <section class="cloud-load" aria-labelledby="bots-heading">
+        <div>
+          <h2 class="mgmt-section-title" id="bots-heading" data-i18n="cloud-your-bots">Your Bots</h2>
+          <div class="mgmt-section-sub" data-i18n="cloud-your-bots-subtitle">Direct links to your chatbots</div>
+        </div>
+        <div id="home-bots" hx-get="/cloud/partials/home/bots" hx-trigger="load"
+          hx-sync="this:replace" hx-indicator="#home-progress"></div>
+        <span id="home-progress" class="htmx-indicator" role="status"
+          aria-live="polite" data-i18n="cloud-loading-bots">Loading bots…</span>
+        <button type="button" hx-get="/cloud/partials/home/bots" hx-target="#home-bots"
+          id="home-bots-retry" data-hx-retry-for="#home-bots" hx-sync="#home-bots:replace" hx-trigger="click"
+          data-i18n="cloud-retry-load" hidden>Retry</button>
+      </section>
+      <div id="bots-grid" style="margin-bottom:1.5rem;font-size:.82rem" hidden>
         <span style="color:var(--muted)" data-i18n="cloud-loading">Loading...</span>
       </div>
 
@@ -179,6 +207,7 @@
 <script src="/suite/js/gb-open.js?v=1"></script>
 <script src="/cloud/js/gb-shared.js"></script>
 <script src="/cloud/js/cloud.js"></script>
+<script src="/cloud/js/cloud-ownership-report.js"></script>
 <script>
 (async function() {
   // #2090 — dynamic dashboard copy resolves through the catalogue.

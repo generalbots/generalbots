@@ -13,6 +13,7 @@ use axum::{
 use botsecurity_crypto::encryption::{derive_scope_key, encrypt_field};
 use chrono::Utc;
 use diesel::prelude::*;
+use diesel::Connection;
 use futures::{SinkExt, StreamExt};
 use log::{debug, info, warn};
 use serde::Deserialize;
@@ -192,11 +193,16 @@ pub fn configure_attendance_routes() -> Router<Arc<AttendanceConfig>> {
     router
 }
 
+const REPLY_RECEIPTS_KEY: &str = "attendant_reply_receipts";
+const MAX_REPLY_RECEIPTS: usize = 32;
+
 #[derive(Debug, Deserialize)]
 pub struct AttendantRespondRequest {
     pub session_id: String,
     pub message: String,
     pub attendant_id: String,
+    #[serde(default)]
+    pub client_message_id: Option<String>,
 }
 
 #[derive(Debug, serde::Serialize)]
@@ -205,6 +211,267 @@ pub struct AttendantRespondResponse {
     pub message: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub delivery: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub duplicate: Option<bool>,
+}
+
+enum ReplyPersistError {
+    NotQueued,
+    NotOwner,
+    Save(String),
+    Task(String),
+}
+
+impl From<diesel::result::Error> for ReplyPersistError {
+    fn from(error: diesel::result::Error) -> Self {
+        Self::Save(error.to_string())
+    }
+}
+
+fn respond_error(
+    status: StatusCode,
+    locale: &botlib::i18n::Locale,
+    code: &str,
+) -> (StatusCode, Json<AttendantRespondResponse>) {
+    let message = botlib::i18n::get(locale, code);
+    (
+        status,
+        Json(AttendantRespondResponse {
+            success: false,
+            message: message.clone(),
+            error: Some(message),
+            delivery: None,
+            duplicate: None,
+        }),
+    )
+}
+
+fn respond_ok(
+    locale: &botlib::i18n::Locale,
+    delivery: &str,
+    duplicate: bool,
+) -> (StatusCode, Json<AttendantRespondResponse>) {
+    let code = if delivery == "delivered" {
+        "attendance-response-sent"
+    } else {
+        "attendance-response-accepted"
+    };
+    (
+        StatusCode::OK,
+        Json(AttendantRespondResponse {
+            success: true,
+            message: botlib::i18n::get(locale, code),
+            error: None,
+            delivery: Some(delivery.to_string()),
+            duplicate: Some(duplicate),
+        }),
+    )
+}
+
+fn normalize_client_message_id(raw: Option<&str>) -> Result<Option<String>, ()> {
+    match raw.map(str::trim) {
+        None | Some("") => Ok(None),
+        Some(value)
+            if value.len() <= 128
+                && value
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | ':')) =>
+        {
+            Ok(Some(value.to_string()))
+        }
+        Some(_) => Err(()),
+    }
+}
+
+fn receipt_state(context: &serde_json::Value, id: &str) -> Option<String> {
+    let entries = context.get(REPLY_RECEIPTS_KEY)?.as_array()?;
+    entries
+        .iter()
+        .find(|entry| entry.get("id").and_then(|value| value.as_str()) == Some(id))
+        .and_then(|entry| entry.get("state"))
+        .and_then(|value| value.as_str())
+        .map(str::to_string)
+}
+
+fn set_receipt_state(context: &mut serde_json::Value, id: &str, state: &str) {
+    let now = Utc::now().to_rfc3339();
+    if !context.is_object() {
+        *context = serde_json::json!({});
+    }
+    let Some(object) = context.as_object_mut() else {
+        return;
+    };
+    let mut entries = match object.get(REPLY_RECEIPTS_KEY).and_then(|value| value.as_array()) {
+        Some(values) => values.clone(),
+        None => Vec::new(),
+    };
+    let mut found = false;
+    for entry in &mut entries {
+        if entry.get("id").and_then(|value| value.as_str()) == Some(id) {
+            if let Some(entry_object) = entry.as_object_mut() {
+                entry_object.insert("state".to_string(), serde_json::json!(state));
+                entry_object.insert("updated_at".to_string(), serde_json::json!(now.clone()));
+            }
+            found = true;
+            break;
+        }
+    }
+    if !found {
+        entries.push(serde_json::json!({
+            "id": id,
+            "state": state,
+            "updated_at": now.clone(),
+        }));
+    }
+    if entries.len() > MAX_REPLY_RECEIPTS {
+        let start = entries.len() - MAX_REPLY_RECEIPTS;
+        entries.drain(0..start);
+    }
+    object.insert(
+        REPLY_RECEIPTS_KEY.to_string(),
+        serde_json::Value::Array(entries),
+    );
+}
+
+async fn persist_attendant_reply(
+    config: &Arc<AttendanceConfig>,
+    session: &crate::models::UserSession,
+    message: &str,
+    attendant_id: &str,
+    client_message_id: Option<&str>,
+) -> Result<Option<String>, ReplyPersistError> {
+    let session_id = session.id;
+    let bot_id = session.bot_id;
+    let attendant = attendant_id.to_string();
+    let client_id = client_message_id.map(str::to_string);
+    let message = message.to_string();
+    let hook = config.save_message.clone();
+    let encrypted = if hook.is_none() {
+        let key_bytes = derive_scope_key(&config.master_key, "message", &bot_id);
+        match encrypt_field(&message, &key_bytes) {
+            Ok(value) => Some(value),
+            Err(error) => return Err(ReplyPersistError::Save(error.to_string())),
+        }
+    } else {
+        None
+    };
+
+    let pool = config.pool.clone();
+    let joined = tokio::task::spawn_blocking(move || {
+        let mut conn = pool
+            .get()
+            .map_err(|error| ReplyPersistError::Task(format!("pool: {error}")))?;
+        conn.transaction::<Option<String>, ReplyPersistError, _>(|tx| {
+            use crate::schema::user_sessions;
+            let current = user_sessions::table
+                .filter(user_sessions::id.eq(session_id))
+                .for_update()
+                .first::<crate::models::UserSession>(tx)
+                .map_err(|error| ReplyPersistError::Save(format!("session lock: {error}")))?;
+            let needs_human = current
+                .context_data
+                .get("needs_human")
+                .and_then(|value| value.as_bool())
+                .unwrap_or(false);
+            if !needs_human {
+                return Err(ReplyPersistError::NotQueued);
+            }
+            let assigned = current
+                .context_data
+                .get("assigned_to")
+                .and_then(|value| value.as_str());
+            if assigned != Some(attendant.as_str()) {
+                return Err(ReplyPersistError::NotOwner);
+            }
+            let mut context = current.context_data.clone();
+            if let Some(id) = client_id.as_deref() {
+                if let Some(state) = receipt_state(&context, id) {
+                    return Ok(Some(state));
+                }
+            }
+            if let Some(ref save_fn) = hook {
+                save_fn(session_id, &message, "attendant", 2)
+                    .map_err(ReplyPersistError::Save)?;
+            } else {
+                use crate::schema::message_history;
+                let encrypted_content = match encrypted.as_deref() {
+                    Some(value) => value.to_string(),
+                    None => String::new(),
+                };
+                diesel::insert_into(message_history::table)
+                    .values((
+                        message_history::id.eq(Uuid::new_v4()),
+                        message_history::session_id.eq(session_id),
+                        message_history::user_id.eq(session_id),
+                        message_history::role.eq(2),
+                        message_history::content_encrypted.eq(encrypted_content),
+                        message_history::message_type.eq(1),
+                        message_history::message_index.eq(0i32),
+                        message_history::created_at.eq(diesel::dsl::now),
+                    ))
+                    .execute(tx)
+                    .map_err(|error| ReplyPersistError::Save(format!("Insert error: {error}")))?;
+            }
+            if let Some(id) = client_id.as_deref() {
+                set_receipt_state(&mut context, id, "persisted");
+            }
+            let now = Utc::now();
+            diesel::update(user_sessions::table.filter(user_sessions::id.eq(session_id)))
+                .set((
+                    user_sessions::context_data.eq(&context),
+                    user_sessions::updated_at.eq(now),
+                ))
+                .execute(tx)
+                .map_err(|error| ReplyPersistError::Save(format!("touch: {error}")))?;
+            Ok(None)
+        })
+    })
+    .await;
+    match joined {
+        Ok(result) => result,
+        Err(error) => Err(ReplyPersistError::Task(format!("task: {error}"))),
+    }
+}
+
+async fn update_reply_receipt(
+    config: &Arc<AttendanceConfig>,
+    session_id: Uuid,
+    client_message_id: Option<&str>,
+    state: &'static str,
+) -> Result<(), String> {
+    let Some(id) = client_message_id else {
+        return Ok(());
+    };
+    let id = id.to_string();
+    let state = state.to_string();
+    let pool = config.pool.clone();
+    let result = tokio::task::spawn_blocking(move || {
+        let mut conn = pool.get().map_err(|error| format!("pool: {error}"))?;
+        conn.transaction::<(), diesel::result::Error, _>(|tx| {
+            use crate::schema::user_sessions;
+            let session = user_sessions::table
+                .filter(user_sessions::id.eq(session_id))
+                .for_update()
+                .first::<crate::models::UserSession>(tx)?;
+            let mut context = session.context_data.clone();
+            set_receipt_state(&mut context, &id, &state);
+            diesel::update(user_sessions::table.filter(user_sessions::id.eq(session_id)))
+                .set((
+                    user_sessions::context_data.eq(&context),
+                    user_sessions::updated_at.eq(Utc::now()),
+                ))
+                .execute(tx)?;
+            Ok(())
+        })
+        .map_err(|error| format!("receipt transaction: {error}"))
+    })
+    .await;
+    match result {
+        Ok(inner) => inner,
+        Err(error) => Err(format!("task: {error}")),
+    }
 }
 
 pub async fn attendant_respond(
@@ -219,17 +486,23 @@ pub async fn attendant_respond(
     );
 
     let Ok(session_id) = Uuid::parse_str(&request.session_id) else {
-        let message = botlib::i18n::get(&locale, "error-attendance-session-id-invalid");
-
-        return (
+        return respond_error(
             StatusCode::BAD_REQUEST,
-            Json(AttendantRespondResponse {
-                success: false,
-                message: message.clone(),
-                error: Some(message),
-            }),
+            &locale,
+            "error-attendance-session-id-invalid",
         );
     };
+    let client_message_id =
+        match normalize_client_message_id(request.client_message_id.as_deref()) {
+            Ok(value) => value,
+            Err(()) => {
+                return respond_error(
+                    StatusCode::BAD_REQUEST,
+                    &locale,
+                    "error-attendance-message-id-invalid",
+                )
+            }
+        };
 
     let session_result = tokio::task::spawn_blocking({
         let pool = config.pool.clone();
@@ -247,15 +520,10 @@ pub async fn attendant_respond(
     .flatten();
 
     let Some(session) = session_result else {
-        let message = botlib::i18n::get(&locale, "error-attendance-session-not-found");
-
-        return (
+        return respond_error(
             StatusCode::NOT_FOUND,
-            Json(AttendantRespondResponse {
-                success: false,
-                message: message.clone(),
-                error: Some(message),
-            }),
+            &locale,
+            "error-attendance-session-not-found",
         );
     };
 
@@ -265,56 +533,151 @@ pub async fn attendant_respond(
         .and_then(|value| value.as_bool())
         .unwrap_or(false)
     {
-        let message = botlib::i18n::get(&locale, "error-attendance-not-queued");
-        return (
-            StatusCode::CONFLICT,
-            Json(AttendantRespondResponse {
-                success: false,
-                message: message.clone(),
-                error: Some(message),
-            }),
-        );
+        return respond_error(StatusCode::CONFLICT, &locale, "error-attendance-not-queued");
     }
 
-    if let Some(assigned) = session
+    let assigned = session
         .context_data
         .get("assigned_to")
-        .and_then(|value| value.as_str())
+        .and_then(|value| value.as_str());
+    if assigned != Some(request.attendant_id.as_str()) {
+        return respond_error(StatusCode::FORBIDDEN, &locale, "error-attendance-not-owner");
+    }
+
+    let previous = match persist_attendant_reply(
+        &config,
+        &session,
+        &request.message,
+        &request.attendant_id,
+        client_message_id.as_deref(),
+    )
+    .await
     {
-        if assigned != request.attendant_id.as_str() {
-            let message = botlib::i18n::get(&locale, "error-attendance-not-owner");
-            return (
-                StatusCode::FORBIDDEN,
-                Json(AttendantRespondResponse {
-                    success: false,
-                    message: message.clone(),
-                    error: Some(message),
-                }),
+        Ok(previous) => previous,
+        Err(ReplyPersistError::NotQueued) => {
+            return respond_error(StatusCode::CONFLICT, &locale, "error-attendance-not-queued")
+        }
+        Err(ReplyPersistError::NotOwner) => {
+            return respond_error(StatusCode::FORBIDDEN, &locale, "error-attendance-not-owner")
+        }
+        Err(ReplyPersistError::Save(error)) | Err(ReplyPersistError::Task(error)) => {
+            log::error!("Failed to save attendant message: {error}");
+            return respond_error(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                &locale,
+                "error-attendance-save-failed",
             );
         }
-    }
-
-    if let Err(e) = save_attendance_message(&config, &session, &request.message, "attendant").await
-    {
-        log::error!("Failed to save attendant message: {}", e);
-    }
-
-    {
-        let pool = config.pool.clone();
-        let session_id = session.id;
-        let touched = tokio::task::spawn_blocking(move || {
-            let mut db_conn = pool.get().map_err(|e| format!("pool: {e}"))?;
-            use crate::schema::user_sessions;
-            diesel::update(user_sessions::table.filter(user_sessions::id.eq(session_id)))
-                .set(user_sessions::updated_at.eq(Utc::now()))
-                .execute(&mut db_conn)
-                .map_err(|e| format!("touch: {e}"))
-        })
-        .await;
-        if let Ok(Err(e)) = touched {
-            warn!("Failed to touch attendant session: {e}");
+    };
+    let duplicate = previous.is_some();
+    if let Some(state) = previous.as_deref() {
+        match state {
+            "handed_off" => return respond_ok(&locale, "handed_off", true),
+            "delivered" => return respond_ok(&locale, "delivered", true),
+            "handoff_pending" => return respond_ok(&locale, "handoff_pending", true),
+            _ => {}
         }
     }
+
+    let channel = session
+        .context_data
+        .get("channel")
+        .and_then(|value| value.as_str())
+        .unwrap_or("web")
+        .to_string();
+    let is_web = channel == "web";
+    let delivery = if let Some(ref send_response) = config.send_bot_response {
+        if let Err(error) = update_reply_receipt(
+            &config,
+            session.id,
+            client_message_id.as_deref(),
+            "handoff_pending",
+        )
+        .await
+        {
+            log::error!("Failed to record attendant reply handoff: {error}");
+            return respond_error(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                &locale,
+                "error-attendance-save-failed",
+            );
+        }
+        let response = crate::models::BotResponse {
+            bot_id: session.bot_id.to_string(),
+            session_id: session.id.to_string(),
+            user_id: session.user_id.clone(),
+            channel: channel.clone(),
+            content: request.message.clone(),
+            ..Default::default()
+        };
+        match send_response(response) {
+            Ok(()) => {
+                let next = if is_web { "delivered" } else { "handed_off" };
+                if let Err(error) = update_reply_receipt(
+                    &config,
+                    session.id,
+                    client_message_id.as_deref(),
+                    next,
+                )
+                .await
+                {
+                    log::warn!("Failed to record attendant reply delivery: {error}");
+                }
+                next
+            }
+            Err(error) => {
+                warn!("Failed to send bot response: {}", error);
+                if let Err(mark_error) = update_reply_receipt(
+                    &config,
+                    session.id,
+                    client_message_id.as_deref(),
+                    "handoff_rejected",
+                )
+                .await
+                {
+                    log::warn!("Failed to record rejected attendant handoff: {mark_error}");
+                }
+                return respond_error(
+                    StatusCode::BAD_GATEWAY,
+                    &locale,
+                    "error-attendance-delivery-failed",
+                );
+            }
+        }
+    } else if is_web {
+        if let Err(error) = update_reply_receipt(
+            &config,
+            session.id,
+            client_message_id.as_deref(),
+            "delivered",
+        )
+        .await
+        {
+            log::error!("Failed to record delivery of web attendant reply: {error}");
+            return respond_error(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                &locale,
+                "error-attendance-save-failed",
+            );
+        }
+        "delivered"
+    } else {
+        if let Err(error) = update_reply_receipt(
+            &config,
+            session.id,
+            client_message_id.as_deref(),
+            "handoff_rejected",
+        )
+        .await
+        {
+            log::warn!("Failed to record rejected attendant handoff: {error}");
+        }
+        return respond_error(
+            StatusCode::SERVICE_UNAVAILABLE,
+            &locale,
+            "error-attendance-delivery-unavailable",
+        );
+    };
 
     crate::events::publish(serde_json::json!({
         "type": "attendant_response",
@@ -323,25 +686,6 @@ pub async fn attendant_respond(
         "assigned_to": request.attendant_id.clone(),
         "timestamp": Utc::now().to_rfc3339(),
     }));
-
-    if let Some(ref send_response) = config.send_bot_response {
-        let response = crate::models::BotResponse {
-            bot_id: session.bot_id.to_string(),
-            session_id: session.id.to_string(),
-            user_id: session.user_id.clone(),
-            channel: session
-                .context_data
-                .get("channel")
-                .and_then(|v| v.as_str())
-                .unwrap_or("web")
-                .to_string(),
-            content: request.message.clone(),
-            ..Default::default()
-        };
-        if let Err(e) = send_response(response) {
-            warn!("Failed to send bot response: {}", e);
-        }
-    }
 
     if let Some(ref broadcast_fn) = config.broadcast_notification {
         let notification = crate::models::AttendantNotification {
@@ -358,12 +702,7 @@ pub async fn attendant_respond(
                 .get("phone")
                 .and_then(|v| v.as_str())
                 .map(String::from),
-            channel: session
-                .context_data
-                .get("channel")
-                .and_then(|v| v.as_str())
-                .unwrap_or("web")
-                .to_string(),
+            channel: channel.clone(),
             content: request.message.clone(),
             timestamp: Utc::now().to_rfc3339(),
             assigned_to: Some(request.attendant_id.clone()),
@@ -372,14 +711,7 @@ pub async fn attendant_respond(
         broadcast_fn(notification);
     }
 
-    (
-        StatusCode::OK,
-        Json(AttendantRespondResponse {
-            success: true,
-            message: botlib::i18n::get(&locale, "attendance-response-sent"),
-            error: None,
-        }),
-    )
+    respond_ok(&locale, delivery, duplicate)
 }
 
 pub async fn save_attendance_message(

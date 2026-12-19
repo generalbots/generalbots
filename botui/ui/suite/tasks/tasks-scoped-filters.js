@@ -11,6 +11,8 @@
 
   var listPollTimer = null;
   var listFallbackTimer = null;
+  var listRequestSeq = 0;
+  var statsRequestSeq = 0;
 
   /* #3671 — the list poller and its document listeners belong to the exact
    * window instance, never to the app id shared by sibling windows. */
@@ -45,13 +47,20 @@
   }
 
   function updateFilterCounts() {
-    fetch("/api/ui/tasks/stats")
+    // #4306 — badge counts follow the same owner/priority/stage facets as the
+    // list, and a slow older response must never replace the chosen scope.
+    var statsUrl = window.GBTasksFilterState
+      ? window.GBTasksFilterState.buildUrl("/api/ui/tasks/stats", false)
+      : "/api/ui/tasks/stats";
+    var seq = ++statsRequestSeq;
+    fetch(statsUrl, { credentials: "include" })
       .then(function (response) {
         if (!response.ok) throw new Error("Failed to fetch stats");
         return response.text();
       })
       .then(function (html) { return parseTaskStatsFragment(html); })
       .then(function (stats) {
+        if (seq !== statsRequestSeq) return;
         var mappings = [
           ["count-all", stats.total],
           ["count-complete", stats.completed !== undefined ? stats.completed : stats.complete],
@@ -70,6 +79,7 @@
         });
       })
       .catch(function (e) {
+        if (seq !== statsRequestSeq) return;
         console.warn("Failed to load task stats:", e);
       });
   }
@@ -129,22 +139,53 @@
   // immediate click and for the 20 s refresh. `htmx.ajax` silently no-ops for
   // this element (the shell re-parents it), so the fragment is fetched and
   // swapped here; htmx.process() re-binds whatever the fragment carries.
-  function loadTaskList(url) {
+  function applyTaskListSelection() {
+    var taskList = byId("task-list");
+    if (!taskList) return;
+    var emptyState = byId("empty-state");
+    if (emptyState) {
+      emptyState.style.display = taskList.querySelector(".task-card") ? "none" : "flex";
+    }
+    // #3211/#4306 — the list refreshes on a timer as well, so the card of the
+    // task open in the detail panel must keep its selection highlight.
+    if (typeof TasksState !== "undefined" && TasksState.selectedTaskId) {
+      var openId = String(TasksState.selectedTaskId).toLowerCase();
+      Array.prototype.forEach.call(taskList.querySelectorAll(".task-card"), function (card) {
+        if (String(card.getAttribute("data-task-id") || "").toLowerCase() === openId) {
+          card.classList.add("selected");
+        }
+      });
+    }
+  }
+
+  function loadTaskList(url, options) {
     var list = byId("task-list");
     if (!list || !url) return;
+    var opts = options || {};
+    var resolved = window.GBTasksFilterState
+      ? window.GBTasksFilterState.buildUrl(url, opts.resetOffset !== false)
+      : url;
+    var seq = ++listRequestSeq;
     list.setAttribute("aria-busy", "true");
-    fetch(url, { credentials: "include", headers: { "HX-Request": "true" } })
+    list.setAttribute("data-gb-list-url", resolved);
+    list.setAttribute("hx-get", resolved);
+    fetch(resolved, { credentials: "include", headers: { "HX-Request": "true" } })
       .then(function (response) {
         if (!response.ok) throw new Error("HTTP " + response.status);
         return response.text();
       })
       .then(function (html) {
+        // #4306 — a slow older filter/owner/priority/stage response must never
+        // replace the filter the user selected later.
+        if (seq !== listRequestSeq) return;
         list.innerHTML = html;
         list.setAttribute("aria-busy", "false");
         if (window.htmx && typeof window.htmx.process === "function") window.htmx.process(list);
+        applyTaskListSelection();
         if (typeof window.updateFilterCounts === "function") window.updateFilterCounts();
       })
       .catch(function (error) {
+        if (seq !== listRequestSeq) return;
         list.setAttribute("aria-busy", "false");
         console.warn("task list refresh failed: " + error.message);
       });
@@ -154,9 +195,16 @@
     var list = byId("task-list");
     var url = pill && pill.getAttribute ? pill.getAttribute("hx-get") : null;
     if (!list || !url) return;
-    list.setAttribute("hx-get", url);
-    list.setAttribute("data-gb-list-url", url);
-    loadTaskList(url);
+    loadTaskList(url, { resetOffset: true });
+  }
+
+  function syncTaskFilters() {
+    var tasksRoot = byId("window-tasks") || root();
+    var active = tasksRoot && tasksRoot.querySelector ? tasksRoot.querySelector(".filter-pill.active") : null;
+    var url = active && active.getAttribute("hx-get")
+      ? active.getAttribute("hx-get")
+      : "/api/ui/tasks?filter=all";
+    loadTaskList(url, { resetOffset: true });
   }
 
   function startListPolling() {
@@ -170,7 +218,7 @@
       var current = byId("task-list");
       if (!current || !current.isConnected) return;
       var url = current.getAttribute("data-gb-list-url") || current.getAttribute("hx-get");
-      if (url) loadTaskList(url);
+      if (url) loadTaskList(url, { resetOffset: false });
     }, 20000);
   }
 
@@ -189,50 +237,6 @@
         syncListQuery(pill);
       });
     });
-  }
-
-  function initSplitter() {
-    var splitter = byId("tasks-splitter");
-    var tasksRoot = byId("window-tasks") || root();
-    var main = tasksRoot ? tasksRoot.querySelector(".tasks-main") : null;
-    var leftPanel = tasksRoot ? tasksRoot.querySelector(".tasks-list-panel") : null;
-    if (!splitter || !main || !leftPanel || splitter.dataset.gbSplitterBound === "1") return;
-    splitter.dataset.gbSplitterBound = "1";
-
-    var dragging = false;
-    var activePointer = null;
-    var startX = 0;
-    var startWidth = 0;
-    splitter.style.touchAction = "none";
-
-    splitter.addEventListener("pointerdown", function (e) {
-      if (!e.isPrimary) return;
-      dragging = true;
-      activePointer = e.pointerId;
-      startX = e.clientX;
-      startWidth = leftPanel.offsetWidth;
-      document.body.style.cursor = "col-resize";
-      document.body.style.userSelect = "none";
-      if (splitter.setPointerCapture) splitter.setPointerCapture(e.pointerId);
-      e.preventDefault();
-    });
-
-    splitter.addEventListener("pointermove", function (e) {
-      if (!dragging || e.pointerId !== activePointer) return;
-      var nextWidth = Math.max(200, Math.min(600, startWidth + e.clientX - startX));
-      leftPanel.style.flex = "0 0 " + nextWidth + "px";
-      leftPanel.style.width = nextWidth + "px";
-    });
-
-    function stopDrag(e) {
-      if (!dragging || (e && e.pointerId !== activePointer)) return;
-      dragging = false;
-      activePointer = null;
-      document.body.style.cursor = "";
-      document.body.style.userSelect = "";
-    }
-    splitter.addEventListener("pointerup", stopDrag);
-    splitter.addEventListener("pointercancel", stopDrag);
   }
 
   function onHtmxAfterRequest(evt) {
@@ -320,21 +324,7 @@
     if (!evt || !evt.detail || !evt.detail.target) return;
     if (evt.detail.target.id !== "task-list") return;
     updateFilterCounts();
-    var taskList = byId("task-list");
-    var emptyState = byId("empty-state");
-    if (taskList && emptyState) {
-      emptyState.style.display = taskList.querySelector(".task-card") ? "none" : "flex";
-    }
-    // #3211 — the list refreshes on a timer as well, so the card of the task
-    // open in the detail panel must keep its selection highlight.
-    if (taskList && typeof TasksState !== "undefined" && TasksState.selectedTaskId) {
-      var openId = String(TasksState.selectedTaskId).toLowerCase();
-      Array.prototype.forEach.call(taskList.querySelectorAll(".task-card"), function (card) {
-        if (String(card.getAttribute("data-task-id") || "").toLowerCase() === openId) {
-          card.classList.add("selected");
-        }
-      });
-    }
+    applyTaskListSelection();
   }
 
   function onHtmxResponseError(evt) {
@@ -393,6 +383,8 @@
   window.skipDecision = skipDecision;
   window.updateFilterCounts = updateFilterCounts;
   window.loadTaskStats = updateFilterCounts;
+  window.loadTaskList = loadTaskList;
+  window.syncTaskFilters = syncTaskFilters;
 
   document.addEventListener("htmx:afterRequest", onHtmxAfterRequest);
   document.addEventListener("htmx:afterSwap", onHtmxAfterSwap);
@@ -421,7 +413,7 @@
   function init() {
     initFilterPills();
     startListPolling();
-    initSplitter();
+    if (typeof window.initTasksSplitter === "function") window.initTasksSplitter();
     updateFilterCounts();
     scheduleTaskListFallback();
   }

@@ -3,6 +3,12 @@ use std::sync::Arc;
 use axum::routing::{get, post};
 use axum::Router;
 
+use crate::banking_handlers;
+use crate::banking_handlers_events;
+use crate::banking_handlers_import;
+use crate::banking_pluggy_consent;
+use crate::banking_pluggy_handlers;
+use crate::banking_pluggy_sync;
 use crate::handlers_actions;
 use crate::handlers_automations;
 use crate::handlers_connections;
@@ -10,6 +16,7 @@ use crate::handlers_context;
 use crate::handlers_lifecycle;
 use crate::handlers_mentions;
 use crate::handlers_setup;
+use crate::plaid_handlers;
 use crate::state::IntegrationState;
 
 /// Canonical tenant-scoped integration connection control plane (#939).
@@ -52,6 +59,102 @@ pub fn configure_connection_routes() -> Router<Arc<IntegrationState>> {
         .route(
             "/api/bots/:bot_id/integration-connections/:connection_id/setup",
             get(handlers_setup::status).post(handlers_setup::review_permissions),
+        )
+        .route(
+            "/api/bots/:bot_id/integration-connections/:connection_id/banking/consent",
+            get(banking_handlers::get).post(banking_handlers::authorize),
+        )
+        .route(
+            "/api/bots/:bot_id/integration-connections/:connection_id/banking/renew",
+            post(banking_handlers::renew),
+        )
+        .route(
+            "/api/bots/:bot_id/integration-connections/:connection_id/banking/revoke",
+            post(banking_handlers::revoke),
+        )
+        .route(
+            "/api/bots/:bot_id/integration-connections/:connection_id/banking/plaid/eligibility",
+            post(plaid_handlers::eligibility),
+        )
+        .route(
+            "/api/bots/:bot_id/integration-connections/:connection_id/banking/plaid/link-token",
+            post(plaid_handlers::link_token),
+        )
+        .route(
+            "/api/bots/:bot_id/integration-connections/:connection_id/banking/plaid/exchange",
+            post(plaid_handlers::exchange),
+        )
+        .route(
+            "/api/integrations/plaid/webhook",
+            post(plaid_handlers::webhook),
+        )
+        .route(
+            "/api/bots/:bot_id/integration-connections/:connection_id/banking/plaid/sync",
+            post(crate::plaid_feed_handlers::sync),
+        )
+        .route(
+            "/api/bots/:bot_id/integration-connections/:connection_id/banking/plaid/disconnect",
+            post(crate::plaid_disconnect::disconnect),
+        )
+        .route(
+            "/api/bots/:bot_id/integration-connections/:connection_id/banking/wise/statements",
+            post(crate::banking_wise::sync_statements),
+        )
+        .route(
+            "/api/bots/:bot_id/integration-connections/:connection_id/banking/wise/statements/sync",
+            post(crate::banking_wise::sync_statements),
+        )
+        .route(
+            "/api/bots/:bot_id/integration-connections/:connection_id/banking/wise/capability",
+            post(crate::banking_wise_capability::set_capability),
+        )
+        .route(
+            "/api/bots/:bot_id/integration-connections/:connection_id/banking/truelayer/eligibility",
+            post(crate::banking_truelayer::eligibility),
+        )
+        .route(
+            "/api/bots/:bot_id/integration-connections/:connection_id/banking/callback",
+            get(banking_handlers::callback),
+        )
+        .route(
+            "/api/bots/:bot_id/integration-connections/:connection_id/banking/refresh",
+            post(banking_handlers_import::refresh),
+        )
+        .route(
+            "/api/bots/:bot_id/integration-connections/:connection_id/banking/runs",
+            get(banking_handlers_import::runs),
+        )
+        .route(
+            "/api/integrations/banking/events/:provider",
+            post(banking_handlers_events::receive_provider_event),
+        )
+        .route(
+            "/api/bots/:bot_id/integration-connections/:connection_id/banking/pluggy/matrix",
+            get(banking_pluggy_handlers::matrix),
+        )
+        .route(
+            "/api/bots/:bot_id/integration-connections/:connection_id/banking/pluggy/institutions",
+            get(banking_pluggy_handlers::institutions),
+        )
+        .route(
+            "/api/bots/:bot_id/integration-connections/:connection_id/banking/pluggy/accounts",
+            get(banking_pluggy_handlers::accounts),
+        )
+        .route(
+            "/api/bots/:bot_id/integration-connections/:connection_id/banking/pluggy/pending",
+            post(banking_pluggy_handlers::pending),
+        )
+        .route(
+            "/api/bots/:bot_id/integration-connections/:connection_id/banking/pluggy/activate",
+            post(banking_pluggy_consent::activate),
+        )
+        .route(
+            "/api/bots/:bot_id/integration-connections/:connection_id/banking/pluggy/refresh",
+            post(banking_pluggy_consent::refresh),
+        )
+        .route(
+            "/api/bots/:bot_id/integration-connections/:connection_id/banking/pluggy/sync",
+            post(banking_pluggy_sync::sync),
         )
         .route(
             "/api/bots/:bot_id/integration-actions/invoke",

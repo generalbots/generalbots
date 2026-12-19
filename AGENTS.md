@@ -30,6 +30,62 @@ GOAL: Process all github issues off-line first codeing, let github ci do the wor
 - Test login here: http://localhost:5000/login
 - **Login/Signup exclusivity:** `login.generalbots.org` (port 5000) is the **only** domain serving login/signup. Port 4000 (cloud) does NOT serve them — `/login` or `/signup` on 4000 redirects to 5000.
 
+### Local UAT stack (required before closing issues)
+
+Use the provisioned local stack environment; do not launch `target/debug/botserver`
+directly, because without `BOTSERVER_STACK_PATH` it falls back to an empty/default
+directory configuration and login/signup will fail with invalid directory credentials.
+
+```bash
+source /workspace/work/local-auth/webenv
+bash /workspace/work/local-auth/boot
+```
+
+The helper uses `/tmp/gb-uat-local/web-stack`, Zitadel on `8300`, and the suite/login
+hosts on `3000`/`5000`. If Zitadel was restarted independently, resume it first with
+`bash /workspace/work/local-auth/resume-directory`, then restart botserver from the
+same sourced environment. Check that only one process owns the API port before
+starting another instance.
+
+For authenticated local browser UAT, create the two disposable test accounts with
+`/workspace/work/local-auth/accounts.py rodriguez create` and
+`accounts.py eric create`, then run each command with `check`. Generated passwords
+are stored only under `/tmp/gb-uat-local/*.local`; never copy them to the repository
+or an issue. If the helper reports `AUTH-7fs1e`, the local Zitadel bootstrap PAT is
+stale and the directory stack must be resumed or reprovisioned before testing.
+
+### Fresh-stack recovery (required when provisioning is retried)
+
+Use the local-auth helper above as the single supported startup path. Do not
+launch `botserver --noconsole` directly and do not create `.provisioned` by
+hand: that bypasses component provisioning and can leave Vault, PostgreSQL or
+the directory service in a misleading half-ready state.
+
+When a rootless stack is intentionally provisioned in a non-default prefix,
+the installer cache must be the cache directory inside that same stack. Before
+retrying, copy only verified artifacts into
+`<prefix>/web-stack/botserver-installers` and export `BOTSERVER_INSTALLERS_PATH`
+to that directory. Never put installer artifacts, credentials or generated
+backups in the repository.
+
+If a retry has already created a partial local database, stop PostgreSQL
+through the helper, move its data directory to `/tmp` with a timestamp (do not
+delete it), initialize a fresh database through the helper, and rerun
+provisioning. Confirm Vault with its bundled CLI (`status -format=json`) and
+require both `initialized: true` and `sealed: false` before UAT.
+
+The PostgreSQL cluster must be initialized with `gbuser` as the bootstrap
+role (the bundled installer uses `initdb -U gbuser`). Do not initialize a
+fallback cluster as an unrelated OS user: botserver must be able to create the
+per-bot databases, and a wrong owner produces `permission denied to create
+database` during startup.
+
+Migration failures must be fixed in migration SQL and recompiled before another
+startup attempt. Migrations extending tables created by consolidated migrations
+must use idempotent `ADD COLUMN IF NOT EXISTS` and explicit PostgreSQL casts for
+catalog `name[]` comparisons. Do not mark a stack provisioned or close an issue
+while migrations are failing.
+
 ### Mandatory Browser Testing
 - 🚨 **ALL bot tests MUST be done via Chrome or Firefox, driven by Python over the CDP/DevTools port.** ❌ **Playwright/Puppeteer/Selenium FORBIDDEN** (no dependency, import, script or CI install). ❌ FORBIDDEN to use direct WebSocket scripts — only the browser reflects the real state of chat, suggestions, buttons, network errors.
 - 🚨 EVERY web-facing task (login, dashboard, settings, etc.) MUST be browser-tested before marking complete. **At most 4 tabs open at once (4–6 windows max), one per active issue; recycle a finished issue's tab immediately; NEVER close the browser itself.**

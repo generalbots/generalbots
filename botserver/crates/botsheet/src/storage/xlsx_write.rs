@@ -150,7 +150,18 @@ pub fn convert_to_xlsx(sheet: &Spreadsheet) -> Result<Vec<u8>, String> {
     umya_spreadsheet::writer::xlsx::write_writer(&workbook, &mut buf)
         .map_err(|e| format!("Failed to write xlsx: {e}"))?;
 
-    Ok(buf.into_inner())
+    let bytes = buf.into_inner();
+    #[cfg(feature = "xlsx")]
+    if sheet.worksheets.iter().any(|worksheet| {
+        worksheet
+            .pivots
+            .as_ref()
+            .map(|pivots| !pivots.is_empty())
+            .unwrap_or(false)
+    }) {
+        return super::xlsx_pivots_write::inject_into_bytes(&bytes, sheet);
+    }
+    Ok(bytes)
 }
 
 pub fn apply_umya_style(cell: &mut umya_spreadsheet::Cell, style: &CellStyle) {

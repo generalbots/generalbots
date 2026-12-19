@@ -93,15 +93,25 @@
     }
     map = map && typeof map === "object" ? map : {};
     var sourceRows = M.pick(map, ["rows", "identities", "users", "entries"], []) || [];
-    state.mapping.rows = sourceRows.map(function (row) {
+    var usedIds = Object.create(null);
+    state.mapping.rows = sourceRows.map(function (row, index) {
       var table = M.pick(row, ["table"], "") || "";
       var target = M.pick(row, ["target", "target_address", "targetAddress"], "") || "";
       var action = M.pick(row, ["action", "decision"], target ? "map" : "unmatched");
       var reason = M.pick(row, ["reason", "transform"], "") || "";
+      var address = M.pick(row, ["address", "primary_address", "email"], table);
+      var baseId = row.id || row.source_id || table || address || "row-" + index;
+      var id = String(baseId);
+      if (usedIds[id]) {
+        var suffix = 2;
+        while (usedIds[id + "#" + suffix]) suffix += 1;
+        id = id + "#" + suffix;
+      }
+      usedIds[id] = true;
       return {
-        id: row.id || row.source_id || table || row.address,
+        id: id,
         name: M.pick(row, ["name", "display_name"], table),
-        address: M.pick(row, ["address", "primary_address", "email"], table),
+        address: address,
         aliases: M.pick(row, ["aliases"], []) || [],
         type: M.pick(row, ["type", "kind"], table ? "table" : "user"),
         match: M.pick(row, ["match", "match_kind"], "none"),
@@ -227,11 +237,19 @@
     }
   }
 
-  function rowNode(row) {
+  function stableKey(row, index) {
+    return row && row.id !== undefined && row.id !== null && row.id !== ""
+      ? String(row.id)
+      : String(index);
+  }
+
+  function rowNode(row, index) {
     var unresolved = isUnmatched(row);
+    var focusedId = stableKey(row, index);
     var node = M.el("div", "gb-mig-row gb-mig-map-row");
     node.setAttribute("role", "row");
-    node.setAttribute("data-selected", String(Boolean(state.mapping.selected[row.id])));
+    node.setAttribute("data-row-id", focusedId);
+    node.setAttribute("data-selected", String(Boolean(state.mapping.selected[focusedId])));
     node.setAttribute("data-state", row.match === "duplicate" ? "blocked" : isUnmatched(row) ? "stale" : "ready");
     if (isUnmatched(row) || row.match === "duplicate") node.classList.add("is-unresolved");
     node.setAttribute("data-unresolved", String(unresolved));
@@ -239,10 +257,11 @@
     var check = document.createElement("input");
     check.type = "checkbox";
     check.className = "gb-mig-check";
-    check.checked = Boolean(state.mapping.selected[row.id]);
+    check.setAttribute("data-focus-key", "toggle");
+    check.checked = Boolean(state.mapping.selected[focusedId]);
     check.setAttribute("aria-label", M.t("migration-mapping-select-row", "Select {name}", { name: row.name || row.address }));
     check.addEventListener("change", function () {
-      state.mapping.selected[row.id] = check.checked;
+      state.mapping.selected[focusedId] = check.checked;
       node.setAttribute("data-selected", String(check.checked));
     });
     node.appendChild(check);
@@ -253,11 +272,13 @@
     if ((row.aliases || []).length) detail += " · " + row.aliases.join(", ");
     if (row.match === "alias") detail += " · " + M.t("migration-mapping-alias-only", "alias only");
     source.appendChild(M.el("span", "gb-mig-sub", detail));
+    source.title = (row.name || row.address) + " — " + detail;
     node.appendChild(source);
 
     node.appendChild(M.el("span", "gb-mig-arrow", "\u2192"));
 
     var select = document.createElement("select");
+    select.setAttribute("data-focus-key", "target");
     select.setAttribute("aria-label", M.t("migration-mapping-target", "Target user for {name}", { name: row.name || row.address }));
     targetOptions(row, select);
     select.value = row.target || "";
@@ -267,6 +288,9 @@
       select.setAttribute("title", M.t("migration-mapping-unresolved-field",
         "This field has no decision. Map it or skip it with a reason."));
     }
+    var targetValue = M.el("span", "gb-mig-sub gb-mig-map-target-value",
+      row.target || M.t("migration-mapping-unmatched-option", "Not mapped"));
+    targetValue.setAttribute("aria-hidden", "true");
     var badge = M.el(
       "span",
       "gb-mig-pill",
@@ -285,6 +309,7 @@
       node.setAttribute("data-unresolved", String(unresolved));
       select.setAttribute("data-state", row.match === "duplicate" ? "duplicate" : unresolved ? "unmatched" : "matched");
       select.setAttribute("aria-invalid", String(unresolved));
+      targetValue.textContent = row.target || M.t("migration-mapping-unmatched-option", "Not mapped");
       badge.textContent = row.match === "duplicate"
         ? M.t("migration-mapping-duplicate", "Duplicate target")
         : unresolved
@@ -293,8 +318,11 @@
       badge.setAttribute("data-state", row.match === "duplicate" ? "blocked" : unresolved ? "stale" : "ready");
       markDirty("map");
       renderUnmatched();
+      var tableHost = document.querySelector("[data-identity-table]");
+      if (tableHost && typeof tableHost._migPaint === "function") tableHost._migPaint();
     });
 
+    node.appendChild(targetValue);
     node.appendChild(select);
     node.appendChild(badge);
     return node;
@@ -314,6 +342,8 @@
     M.inventory.virtualList(host, {
       rows: list,
       rowHeight: ROW_HEIGHT,
+      measureRows: true,
+      rowKey: stableKey,
       emptyKey: "migration-mapping-empty",
       emptyText: "No identity matches this filter.",
       renderRow: rowNode
@@ -334,16 +364,21 @@
     M.inventory.virtualList(host, {
       rows: list,
       rowHeight: ROW_HEIGHT,
+      measureRows: true,
+      rowKey: stableKey,
       emptyKey: "migration-unmatched-empty",
       emptyText: "Every identity is mapped.",
-      renderRow: function (row) {
+      renderRow: function (row, index) {
         var node = M.el("div", "gb-mig-row gb-mig-unmatched-row");
+        node.setAttribute("data-row-id", stableKey(row, index));
         node.setAttribute("data-unresolved", "true");
         var info = M.el("span", "gb-mig-map-source");
         info.appendChild(M.el("span", "gb-mig-name", row.name || row.address));
         info.appendChild(M.el("span", "gb-mig-sub", row.address));
+        info.title = (row.name || row.address) + " — " + row.address;
         node.appendChild(info);
         var select = document.createElement("select");
+        select.setAttribute("data-focus-key", "target");
         select.setAttribute("aria-label", M.t("migration-mapping-target", "Target user for {name}", { name: row.name || row.address }));
         targetOptions(row, select);
         select.value = row.target || "";
@@ -355,6 +390,10 @@
           renderUnmatched();
           renderTable();
         });
+        var targetValue = M.el("span", "gb-mig-sub gb-mig-map-target-value",
+          row.target || M.t("migration-mapping-unmatched-option", "Not mapped"));
+        targetValue.setAttribute("aria-hidden", "true");
+        node.appendChild(targetValue);
         node.appendChild(select);
         return node;
       }

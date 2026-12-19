@@ -11,6 +11,8 @@
   font-family: var(--id-font);
   font-size: var(--id-text-base);
   min-height: 0;
+  container-type: inline-size;
+  container-name: gb-migration;
 }
 
 .gb-mig-header {

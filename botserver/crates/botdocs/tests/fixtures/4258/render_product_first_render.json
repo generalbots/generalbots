@@ -1,0 +1,212 @@
+{
+  "case_id": "4258-three-sections-001",
+  "source": "product-first-render",
+  "document_sha256": "623961b055ca87762d936ec58ed89f5515fdba4de7b5536a61351e3b69403086",
+  "pages": [
+    {
+      "page": 1,
+      "width_pt": 612.0,
+      "height_pt": 792.0,
+      "header": "Front matter first header",
+      "footer": "Front matter footer",
+      "printed_number": "i"
+    },
+    {
+      "page": 2,
+      "width_pt": 612.0,
+      "height_pt": 792.0,
+      "header": "Front matter default header",
+      "footer": "Front matter footer",
+      "printed_number": "ii"
+    },
+    {
+      "page": 3,
+      "width_pt": 792.0,
+      "height_pt": 612.0,
+      "header": "Body odd header",
+      "footer": "Body odd footer",
+      "printed_number": "1"
+    },
+    {
+      "page": 4,
+      "width_pt": 792.0,
+      "height_pt": 612.0,
+      "header": "Body even header",
+      "footer": "Body even footer",
+      "printed_number": "2"
+    },
+    {
+      "page": 5,
+      "width_pt": 612.0,
+      "height_pt": 792.0,
+      "header": "Appendix header",
+      "footer": "Body odd footer",
+      "printed_number": "3"
+    },
+    {
+      "page": 6,
+      "width_pt": 612.0,
+      "height_pt": 792.0,
+      "header": "Appendix header",
+      "footer": "Body even footer",
+      "printed_number": "4"
+    }
+  ],
+  "text_bounds": [
+    {
+      "id": "body.front.1",
+      "page": 1,
+      "label": "body",
+      "text": "Front matter page one",
+      "printed_number": null,
+      "bounds": {
+        "x": 72.0,
+        "y": 72.0,
+        "width": 240.0,
+        "height": 14.0
+      }
+    },
+    {
+      "id": "body.front.2",
+      "page": 2,
+      "label": "body",
+      "text": "Front matter page two",
+      "printed_number": null,
+      "bounds": {
+        "x": 72.0,
+        "y": 72.0,
+        "width": 240.0,
+        "height": 14.0
+      }
+    },
+    {
+      "id": "body.landscape.1",
+      "page": 3,
+      "label": "body",
+      "text": "Landscape body starts here.",
+      "printed_number": null,
+      "bounds": {
+        "x": 36.0,
+        "y": 36.0,
+        "width": 240.0,
+        "height": 14.0
+      }
+    },
+    {
+      "id": "body.landscape.2",
+      "page": 4,
+      "label": "body",
+      "text": "Landscape body second page.",
+      "printed_number": null,
+      "bounds": {
+        "x": 36.0,
+        "y": 36.0,
+        "width": 240.0,
+        "height": 14.0
+      }
+    },
+    {
+      "id": "body.appendix.1",
+      "page": 5,
+      "label": "body",
+      "text": "Appendix page one.",
+      "printed_number": null,
+      "bounds": {
+        "x": 72.0,
+        "y": 72.0,
+        "width": 240.0,
+        "height": 14.0
+      }
+    },
+    {
+      "id": "body.appendix.2",
+      "page": 6,
+      "label": "body",
+      "text": "Appendix page two.",
+      "printed_number": null,
+      "bounds": {
+        "x": 72.0,
+        "y": 72.0,
+        "width": 240.0,
+        "height": 14.0
+      }
+    },
+    {
+      "id": "header.page.1",
+      "page": 1,
+      "label": "header",
+      "text": "Front matter first header",
+      "printed_number": null,
+      "bounds": {
+        "x": 72.0,
+        "y": 20.0,
+        "width": 240.0,
+        "height": 14.0
+      }
+    },
+    {
+      "id": "footer.page.3",
+      "page": 3,
+      "label": "footer",
+      "text": "Body odd footer",
+      "printed_number": null,
+      "bounds": {
+        "x": 36.0,
+        "y": 560.0,
+        "width": 240.0,
+        "height": 14.0
+      }
+    }
+  ],
+  "objects": [
+    {
+      "id": "image.anchor.1",
+      "kind": "floating-image",
+      "page": 3,
+      "text": null,
+      "bounds": {
+        "x": 40.0,
+        "y": 80.0,
+        "width": 180.0,
+        "height": 120.0
+      }
+    },
+    {
+      "id": "textbox.anchor.1",
+      "kind": "textbox",
+      "page": 3,
+      "text": "Identical phrase",
+      "bounds": {
+        "x": 260.0,
+        "y": 80.0,
+        "width": 220.0,
+        "height": 60.0
+      }
+    }
+  ],
+  "raster_frames": [
+    {
+      "page": 1,
+      "width": 2,
+      "height": 2,
+      "rgba": [
+        255,
+        255,
+        255,
+        255,
+        0,
+        0,
+        0,
+        255,
+        255,
+        255,
+        255,
+        255,
+        128,
+        128,
+        128,
+        255
+      ]
+    }
+  ]
+}

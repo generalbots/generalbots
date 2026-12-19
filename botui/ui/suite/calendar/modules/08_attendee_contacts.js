@@ -8,12 +8,12 @@
 // addresses without a second address-book endpoint.
 (function () {
     var LIST_ID = "calendar-attendee-contacts";
-    var lastQuery = "";
     var timer = null;
+    var requestGeneration = 0;
+    var activeInput = null;
 
-    function field() {
-        var modal = document.getElementById("event-modal");
-        return modal ? modal.querySelector('input[name="attendees"]') : null;
+    function isAttendee(input) {
+        return input && input.matches && input.matches('#event-modal input[name="attendees"]');
     }
 
     function ensureList(input) {
@@ -34,41 +34,71 @@
         return (parts[parts.length - 1] || "").trim();
     }
 
-    function render(list, contacts) {
+    function clear(list) {
+        if (list) list.textContent = "";
+    }
+
+    function render(list, contacts, term, value) {
+        // The native datalist replaces the entire text field on selection.
+        var prefix = value.slice(0, value.lastIndexOf(term));
         list.textContent = "";
         contacts.forEach(function (contact) {
             if (!contact || !contact.email) return;
-            if (contact.email.toLowerCase() === lastQuery.toLowerCase()) return;
+            if (contact.email.toLowerCase() === term.toLowerCase()) return;
             var option = document.createElement("option");
-            option.value = contact.email;
+            option.value = prefix + contact.email;
             option.label = contact.name || contact.email;
             list.appendChild(option);
         });
     }
 
-    function suggest(term, list) {
-        if (term.length < 2 || term === lastQuery) return;
-        lastQuery = term;
+    function suggest(term, input, list, generation) {
+        if (term.length < 2 || generation !== requestGeneration || !isAttendee(input)) return;
         var headers = window.CalendarAuthHeaders ? window.CalendarAuthHeaders() : {};
         fetch("/api/xrm/contacts/suggestions?q=" + encodeURIComponent(term), { headers: headers })
-            .then(function (r) { return r.ok ? r.json() : []; })
-            .then(function (contacts) { render(list, Array.isArray(contacts) ? contacts : []); })
+            .then(function (r) {
+                if (!r.ok) throw new Error("Contact suggestions request failed");
+                return r.json();
+            })
+            .then(function (contacts) {
+                if (generation !== requestGeneration || activeInput !== input || currentTerm(input.value) !== term ||
+                    !isAttendee(input) || input.isConnected === false || input.closest('.hidden, [hidden]')) return;
+                render(list, Array.isArray(contacts) ? contacts : [], term, input.value);
+            })
             .catch(function (err) {
+                if (generation === requestGeneration && activeInput === input) clear(list);
                 console.debug("[calendar] attendee suggestions unavailable", err);
             });
     }
 
     document.addEventListener("focusin", function (event) {
-        if (!event.target.matches || !event.target.matches('input[name="attendees"]')) return;
+        if (!isAttendee(event.target)) return;
+        if (activeInput !== event.target) {
+            requestGeneration++;
+            clear(document.getElementById(LIST_ID));
+        }
+        activeInput = event.target;
         ensureList(event.target);
     });
 
+    document.addEventListener("focusout", function (event) {
+        if (event.target !== activeInput) return;
+        activeInput = null;
+        requestGeneration++;
+        if (timer) window.clearTimeout(timer);
+        clear(document.getElementById(LIST_ID));
+    });
+
     document.addEventListener("input", function (event) {
-        if (!event.target.matches || !event.target.matches('input[name="attendees"]')) return;
+        if (!isAttendee(event.target)) return;
         var list = ensureList(event.target);
         var term = currentTerm(event.target.value);
+        activeInput = event.target;
+        var generation = ++requestGeneration;
         if (timer) window.clearTimeout(timer);
-        timer = window.setTimeout(function () { suggest(term, list); }, 250);
+        clear(list);
+        if (term.length < 2) return;
+        timer = window.setTimeout(function () { suggest(term, event.target, list, generation); }, 250);
     });
 
     // The form is re-created from the template on every open; the attribute is

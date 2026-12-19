@@ -1,5 +1,5 @@
 use axum::{
-    extract::{Extension, Path, Query},
+    extract::{Extension, Path},
     http::{HeaderMap, StatusCode},
     response::Json,
     routing::{get, post, put},
@@ -10,12 +10,18 @@ use serde::Deserialize;
 use std::sync::Arc;
 use uuid::Uuid;
 
-use crate::certification::*;
+use crate::content_items;
 use crate::content_store;
-use crate::gamification::*;
+use crate::durability;
+use crate::gamification::GamificationService;
 use crate::models::*;
-use crate::routes_learn_auth::user_id_from_headers;
 use crate::routes_learn_auth::{enroll_target_user, require_user, resolved_user_id};
+use crate::routes_learn_durable as durable_routes;
+use crate::routes_learn_extra::{
+    ai_assist_handler, award_badge_handler, get_achievements_handler,
+    get_badge_definitions_handler, get_leaderboard_handler, get_user_xp_handler,
+    issue_certificate_handler, verify_certificate_handler,
+};
 use crate::types::*;
 
 pub fn configure_learn_api_routes() -> Router<Arc<GamificationService>> {
@@ -78,6 +84,9 @@ async fn list_courses_handler(
     // outline and the last lesson the learner opened, so Continue resumes that
     // exact lesson and the percentage comes from completed lessons only.
     let user_id = resolved_user_id(&headers, &user);
+    if let Some(courses) = durable_routes::list_courses(&headers, user_id).await? {
+        return Ok(Json(courses));
+    }
     let enrollments = content_store::enrollments_for(user_id);
     let courses = content_store::list_courses();
     Ok(Json(courses.into_iter().map(|course| {
@@ -102,8 +111,14 @@ async fn list_courses_handler(
 }
 
 async fn create_course_handler(
+    Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
     Json(payload): Json<CreateCourseRequest>,
 ) -> Result<Json<Course>, (StatusCode, String)> {
+    let user_id = require_user(&headers, &user)?;
+    if let Some(course) = durable_routes::create_course(&headers, user_id, payload.clone()).await? {
+        return Ok(Json(course));
+    }
     match content_store::create_course(payload) {
         Ok(course) => Ok(Json(course)),
         Err(e) => Err((StatusCode::BAD_REQUEST, e.to_string())),
@@ -111,8 +126,14 @@ async fn create_course_handler(
 }
 
 async fn publish_course_handler(
+    Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
     Path(course_id): Path<Uuid>,
 ) -> Result<Json<Course>, (StatusCode, String)> {
+    let user_id = require_user(&headers, &user)?;
+    if let Some(course) = durable_routes::publish_course(&headers, user_id, course_id).await? {
+        return Ok(Json(course));
+    }
     match content_store::publish_course(course_id) {
         Ok(course) => Ok(Json(course)),
         Err(e) if e.contains("not found") => Err((
@@ -133,6 +154,11 @@ async fn enroll_handler(
 ) -> Result<Json<Enrollment>, (StatusCode, String)> {
     let caller = require_user(&headers, &user)?;
     let user_id = enroll_target_user(caller, Some(payload.user_id))?;
+    if let Some(enrollment) =
+        durable_routes::enroll(&headers, user_id, payload.course_id).await?
+    {
+        return Ok(Json(enrollment));
+    }
     match content_store::enroll_user(user_id, payload.course_id) {
         Ok(enrollment) => Ok(Json(enrollment)),
         Err(e) => Err((StatusCode::BAD_REQUEST, e.to_string())),
@@ -147,6 +173,9 @@ async fn enroll_course_handler(
     Path(course_id): Path<Uuid>,
 ) -> Result<Json<Enrollment>, (StatusCode, String)> {
     let user_id = require_user(&headers, &user)?;
+    if let Some(enrollment) = durable_routes::enroll(&headers, user_id, course_id).await? {
+        return Ok(Json(enrollment));
+    }
     match content_store::enroll_user(user_id, course_id) {
         Ok(enrollment) => Ok(Json(enrollment)),
         Err(e) => Err((StatusCode::BAD_REQUEST, e.to_string())),
@@ -162,6 +191,9 @@ async fn unenroll_course_handler(
     Path(course_id): Path<Uuid>,
 ) -> Result<StatusCode, (StatusCode, String)> {
     let user_id = require_user(&headers, &user)?;
+    if durable_routes::unenroll(&headers, user_id, course_id).await? {
+        return Ok(StatusCode::NO_CONTENT);
+    }
     content_store::unenroll_user(user_id, course_id);
     Ok(StatusCode::NO_CONTENT)
 }
@@ -175,48 +207,31 @@ async fn list_progress_handler(
     headers: HeaderMap,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     let user_id = resolved_user_id(&headers, &user);
+    if let Some(summary) = durable_routes::progress_summary(&headers, user_id).await? {
+        return Ok(Json(summary));
+    }
     let (completed, in_progress, total) = content_store::progress_counts(user_id);
-    Ok(Json(serde_json::json!({
-        "user_id": user_id,
-        "hours_learned": content_store::hours_learned(user_id),
-        "courses_completed": completed,
-        "courses_in_progress": in_progress,
-        "courses_total": total,
-        "streak": 0,
-        "longest_streak": 0,
-        "avg_session": 0,
-        "badges": [],
-    })))
+    Ok(Json(durability::progress_summary_value(
+        user_id,
+        content_store::hours_learned(user_id),
+        completed,
+        in_progress,
+        total,
+    )))
 }
 
 /// GET /api/learn/certifications — list certifications for the authenticated
 /// user. Returns an empty array until a certificate is issued; never invents
 /// earned certificates.
 async fn list_certifications_handler(
-    Extension(_user): Extension<AuthenticatedUser>,
-) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
-    Ok(Json(serde_json::json!([])))
-}
-
-#[derive(Deserialize)]
-struct AiAssistRequest {
-    title: Option<String>,
-    description: Option<String>,
-}
-
-/// POST /api/learn/ai-assist — returns a concrete, template-based suggestion
-/// derived from the provided title/description (no fabricated "mock" text).
-async fn ai_assist_handler(
-    Json(payload): Json<AiAssistRequest>,
-) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
-    let title = payload.title.unwrap_or_else(String::new);
-    let description = payload.description.unwrap_or_else(String::new);
-    let suggestion = if description.is_empty() {
-        format!("Add a short description for '{title}' that states the learning goal and the target audience.")
-    } else {
-        format!("Keep the introduction focused: one sentence stating what learners will achieve in '{title}', then expand the detail: {description}")
-    };
-    Ok(Json(serde_json::json!({ "suggestion": suggestion })))
+    Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
+) -> Result<Json<Vec<serde_json::Value>>, (StatusCode, String)> {
+    let user_id = resolved_user_id(&headers, &user);
+    if let Some(items) = durable_routes::certifications(&headers, user_id).await? {
+        return Ok(Json(items));
+    }
+    Ok(Json(Vec::new()))
 }
 
 #[derive(Deserialize)]
@@ -235,7 +250,8 @@ async fn list_content_handler(
     headers: HeaderMap,
 ) -> Result<Json<Vec<serde_json::Value>>, (StatusCode, String)> {
     let user_id = require_user(&headers, &user)?;
-    Ok(Json(content_store::list_content(user_id)))
+    let workspace = durability::workspace_from_headers(&headers);
+    Ok(Json(content_items::list_content(workspace, user_id)))
 }
 
 /// POST /api/learn/content — persists a drafted or published content item and
@@ -246,7 +262,9 @@ async fn save_content_handler(
     Json(payload): Json<SaveContentRequest>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     let user_id = require_user(&headers, &user)?;
-    Ok(Json(content_store::save_content(
+    let workspace = durability::workspace_from_headers(&headers);
+    Ok(Json(content_items::save_content(
+        workspace,
         user_id,
         payload.title,
         payload.description,
@@ -265,6 +283,16 @@ async fn update_progress_handler(
     Json(payload): Json<ProgressUpdateRequest>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     let user_id = require_user(&headers, &user)?;
+    if let Some(result) = durable_routes::update_progress(
+        user_id,
+        enrollment_id,
+        payload.lesson_id,
+        payload.completed,
+    )
+    .await?
+    {
+        return Ok(Json(result));
+    }
     match content_store::enrollment_progress(enrollment_id) {
         Some((enrollment, _)) if enrollment.user_id == user_id => {}
         Some(_) => {
@@ -299,6 +327,11 @@ async fn complete_course_handler(
     Path(enrollment_id): Path<Uuid>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     let user_id = require_user(&headers, &user)?;
+    if let Some(result) =
+        durable_routes::complete_course(user_id, enrollment_id).await?
+    {
+        return Ok(Json(result));
+    }
     match content_store::enrollment_progress(enrollment_id) {
         Some((enrollment, _)) if enrollment.user_id == user_id => {}
         Some(_) => {
@@ -325,98 +358,6 @@ async fn complete_course_handler(
             format!("Enrollment {enrollment_id} not found"),
         )),
     }
-}
-
-#[derive(Deserialize)]
-struct IssueCertPayload {
-    user_id: Uuid,
-    course_id: Uuid,
-    user_name: String,
-    course_title: String,
-    score: Option<i32>,
-}
-
-async fn issue_certificate_handler(
-    Json(payload): Json<IssueCertPayload>,
-) -> Result<Json<CertificationResponse>, (StatusCode, String)> {
-    let score = payload.score.unwrap_or(85);
-    match CertificationService::issue_certificate(
-        payload.user_id,
-        payload.course_id,
-        &payload.user_name,
-        &payload.course_title,
-        score,
-    ) {
-        Ok(cert) => Ok(Json(cert)),
-        Err(e) => Err((StatusCode::INTERNAL_SERVER_ERROR, e.to_string())),
-    }
-}
-
-async fn verify_certificate_handler(
-    Query(query): Query<VerifyQuery>,
-) -> Result<Json<CertificateVerification>, (StatusCode, String)> {
-    match CertificationService::verify_certificate(&query.code) {
-        Ok(result) => Ok(Json(result)),
-        Err(e) => Err((StatusCode::INTERNAL_SERVER_ERROR, e.to_string())),
-    }
-}
-
-#[derive(Deserialize)]
-struct AwardBadgePayload {
-    user_id: Uuid,
-    badge_type: String,
-}
-
-async fn award_badge_handler(
-    mut state: axum::extract::State<Arc<GamificationService>>,
-    Json(payload): Json<AwardBadgePayload>,
-) -> Result<Json<AchievementResponse>, (StatusCode, String)> {
-    let service = Arc::make_mut(&mut state);
-    let result = GamificationService::award_badge(service, payload.user_id, &payload.badge_type);
-    match result {
-        Some(ach) => Ok(Json(ach)),
-        None => Err((StatusCode::NOT_FOUND, "Badge type not found".to_string())),
-    }
-}
-
-async fn get_achievements_handler(
-    state: axum::extract::State<Arc<GamificationService>>,
-    Path(user_id): Path<Uuid>,
-) -> Result<Json<Vec<AchievementResponse>>, (StatusCode, String)> {
-    let achievements = state.get_user_achievements(user_id);
-    Ok(Json(achievements))
-}
-
-#[derive(Deserialize)]
-struct LeaderboardQuery {
-    limit: Option<usize>,
-}
-
-async fn get_leaderboard_handler(
-    mut state: axum::extract::State<Arc<GamificationService>>,
-    Query(query): Query<LeaderboardQuery>,
-) -> Result<Json<Vec<LeaderboardEntry>>, (StatusCode, String)> {
-    let limit = query.limit.unwrap_or(20);
-    let leaderboard = Arc::get_mut(&mut state).map(|s| s.get_leaderboard(limit));
-    match leaderboard {
-        Some(entries) => Ok(Json(entries)),
-        None => Ok(Json(Vec::new())),
-    }
-}
-
-async fn get_user_xp_handler(
-    state: axum::extract::State<Arc<GamificationService>>,
-    Path(user_id): Path<Uuid>,
-) -> Result<Json<UserLevelInfo>, (StatusCode, String)> {
-    let level = state.get_user_level(user_id);
-    Ok(Json(level))
-}
-
-async fn get_badge_definitions_handler(
-    state: axum::extract::State<Arc<GamificationService>>,
-) -> Result<Json<Vec<BadgeDefinition>>, (StatusCode, String)> {
-    let badges = state.get_badge_definitions().to_vec();
-    Ok(Json(badges))
 }
 
 #[cfg(test)]

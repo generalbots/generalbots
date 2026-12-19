@@ -294,6 +294,40 @@ impl ThemeColors {
         Self { colors }
     }
 
+    /// Builds the palette of one master chain: the source theme's slots
+    /// resolved through that master's colour map so a mixed-template deck does
+    /// not colour a theme2 shape with theme1's palette (#4263).
+    pub(super) fn from_source_theme(
+        theme: &super::master::SourceTheme,
+        map: &super::master::ColorMap,
+    ) -> Self {
+        const ALIASES: [&str; 12] = [
+            "dk1", "lt1", "dk2", "lt2", "accent1", "accent2", "accent3", "accent4", "accent5",
+            "accent6", "hlink", "folHlink",
+        ];
+        let mut colors = HashMap::new();
+        for (slot, hex) in &theme.colors {
+            colors.insert(
+                slot.to_ascii_lowercase(),
+                hex.trim_start_matches('#').to_ascii_lowercase(),
+            );
+        }
+        for alias in ALIASES {
+            let slot = map.resolve_slot(alias);
+            if let Some(hex) = theme
+                .colors
+                .get(&slot)
+                .or_else(|| theme.colors.get(alias))
+            {
+                colors.insert(
+                    alias.to_string(),
+                    hex.trim_start_matches('#').to_ascii_lowercase(),
+                );
+            }
+        }
+        Self { colors }
+    }
+
     /// Resolve a scheme slot (`accent1`, `dk1`, `tx1`, …) to `#rrggbb`.
     ///
     /// `lumMod`/`tint`/`shade` refinements are approximated by the slot's base

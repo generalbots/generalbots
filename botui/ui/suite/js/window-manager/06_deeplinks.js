@@ -34,30 +34,6 @@
       appId = resolved.id;
       params = resolved.params;
     }
-    // #3377/#3378/#3424/#3430/#3432 — removed registry ids keep resolving:
-    // aliases open the surface that replaced them, and an id with no
-    // replacement explains the removal in a normal window.
-    const removed = WM.REMOVED_APPS && WM.REMOVED_APPS[appId];
-    if (removed) {
-      const t = window.gbT ? window.gbT : function (k, f) { return f; };
-      this.closeStartMenu();
-      this.open(appId, t("app-removed-title", "App removed"), "", { ownerId: opts.ownerId || null });
-      const body = document.getElementById(`window-body-${appId}`);
-      if (body) {
-        this._injectBodyContent(appId,
-          '<div class="gb-state gb-state-empty" role="status" aria-live="polite"><p>' +
-          t(removed.key, removed.fallback) + "</p>" +
-          this._removedActionsHtml(removed, t) + "</div>");
-        this._bindRemovedActions(appId, removed, opts);
-      }
-      return;
-    }
-    const alias = WM.APP_ALIASES && WM.APP_ALIASES[appId];
-    if (alias) {
-      const aliasParams = WM.APP_ALIAS_PARAMS && WM.APP_ALIAS_PARAMS[appId];
-      params = Object.assign({}, aliasParams || {}, params || {});
-      appId = alias;
-    }
     params = normalizeContextParams(appId, params);
     // #3378 — an internal surface belongs to the window the user came from.
     // Callers that do not name an owner (toast actions, server links) inherit
@@ -91,7 +67,17 @@
         : `/suite/partials/${appId}.html`;
     this.closeStartMenu();
     const forceNew = opts.new === true;
-    const targetId = forceNew ? `${appId}-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e4)}` : appId;
+    if (appId === "docs") {
+      const existingDocs = this.openWindows.find(
+        (w) => w && (w.id === "docs" || w.id.indexOf("docs-") === 0),
+      );
+      if (existingDocs && (forceNew || existingDocs.id !== appId)) {
+        if (existingDocs.isMinimized) this.toggleMinimize(existingDocs.id);
+        this.focus(existingDocs.id);
+        return;
+      }
+    }
+    const targetId = forceNew && appId !== "docs" ? `${appId}-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e4)}` : appId;
     const existed = !forceNew && this.getWindow(targetId) !== null;
     this.open(targetId, title, "", {
       noMaximize: appId === "vibe",
@@ -101,6 +87,13 @@
     window.__gbAppParams__ = existed
       ? Object.assign({}, window.__gbAppParams__ || {}, params || {})
       : Object.assign({}, params || {});
+    // #4505 — app modules read the params that belong to their own window
+    // instead of whichever global params the last deep link happened to set.
+    const launchBody = document.getElementById(`window-body-${targetId}`);
+    const launchHost = document.getElementById(`window-${targetId}`);
+    const launchParams = Object.assign({}, params || {});
+    if (launchBody) launchBody.__gbWindowParams = launchParams;
+    if (launchHost) launchHost.__gbWindowParams = launchParams;
     if (existed) {
       const rec = this.openWindows.find((w) => w.id === targetId);
       // #4152 — a deep link to an app that is already open must bring it back.
@@ -191,50 +184,6 @@
       t("auth-go-to-login", "Go to Login") + '</a></div>');
   },
 
-  // #3555 — a removed app offers a permitted destination (when one exists) and
-  // a dismissible explanation. No blank shell, no second request.
-  _removedActionsHtml(removed, t) {
-    t = t || function (k, f) { return f; };
-    const parts = [];
-    const target = removed && removed.destination;
-    if (target && target.app) {
-      const appTitle = t(target.titleKey || "app-chat-name", "Chat");
-      const label = target.actionKey
-        ? t(target.actionKey, "Plan in Chat")
-        : window["gbT"]
-          ? window["gbT"]("palette-open-app", "Open {app}", { app: appTitle })
-          : "Open " + appTitle;
-      parts.push('<button type="button" class="gb-btn gb-btn-primary" data-gb-removed-open="1">' +
-        label + "</button>");
-    }
-    parts.push('<button type="button" class="gb-btn" data-gb-removed-close="1">' +
-      t("action-close", "Close") + "</button>");
-    return '<p class="gb-state-actions">' + parts.join(" ") + "</p>";
-  },
-
-  _bindRemovedActions(appId, removed, opts) {
-    const body = document.getElementById(`window-body-${appId}`);
-    if (!body || typeof body.querySelector !== "function") return;
-    const closeBtn = body.querySelector("[data-gb-removed-close]");
-    if (closeBtn) closeBtn.addEventListener("click", () => this.close(appId));
-    const target = removed && removed.destination;
-    const openBtn = body.querySelector("[data-gb-removed-open]");
-    if (openBtn && target && target.app) {
-      openBtn.addEventListener("click", (event) => {
-        if (event && event.preventDefault) event.preventDefault();
-        this.close(appId);
-        if (target.handoff === "goal" && window.GBEntityChat &&
-            typeof window.GBEntityChat.planGoal === "function") {
-          // #3542 — the shared handoff inserts an editable draft, keeps the
-          // existing one and never calls the retired planner or sends a turn.
-          window.GBEntityChat.planGoal();
-          return;
-        }
-        this.openDeepLink(target.app, target.params || {}, { ownerId: opts.ownerId || null });
-      });
-    }
-  },
-
   offerPreviewApp(appId, params, opts) {
     // #3378 — an internal surface (Preview) is contextual, never a
     // Preview-mode discovery: a stale catalog entry must not turn its deep
@@ -270,6 +219,10 @@
     this.open(id, title, "", { tool: true, ownerId: opts.ownerId || null, noMaximize: opts.noMaximize === true });
     if (existed) return;
     window.__gbAppParams__ = Object.assign({}, window.__gbAppParams__ || {}, params || {});
+    const toolBody = document.getElementById(`window-body-${id}`);
+    const toolHost = document.getElementById(`window-${id}`);
+    if (toolBody) toolBody.__gbWindowParams = Object.assign({}, params || {});
+    if (toolHost) toolHost.__gbWindowParams = Object.assign({}, params || {});
     const qs = Object.keys(params || {}).map((k) => `${encodeURIComponent(k)}=${encodeURIComponent(params[k])}`).join("&");
     const sep = hxGet.indexOf("?") === -1 ? "?" : "&";
     fetch(hxGet + sep + (qs ? qs + "&" : "") + "_=" + Date.now())

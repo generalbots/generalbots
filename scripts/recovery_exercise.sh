@@ -19,9 +19,10 @@ set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-if ! command -v python3 >/dev/null 2>&1; then
-  echo "error: python3 is required" >&2
+if ! command -v cargo >/dev/null 2>&1; then
+  echo "error: cargo is required" >&2
   exit 2
 fi
 
-exec python3 "$here/recovery_exercise.py" "$@"
+exec cargo run --locked --quiet --manifest-path "$here/botcheck/Cargo.toml" \
+  --no-default-features --features tools --bin recovery-tools -- recovery_exercise "$@"

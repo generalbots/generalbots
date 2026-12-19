@@ -13,7 +13,7 @@
         "vibe-members": { elId: "vibeMembersModal", title: "Project Members", display: "flex", popup: true, size: { w: "560px", h: "auto" } },
     };
 
-    var RUN_DOCK_PARTIAL = "/suite/partials/vibe-run-panel.html?v=17";
+    var RUN_DOCK_PARTIAL = "/suite/partials/vibe-run-panel.html?v=19";
 
     function stashHost() {
         var host = document.getElementById("vibeHiddenPanels");
@@ -115,7 +115,8 @@
             return;
         }
         WM.openToolWindow("vibe-run", "Run Dock", RUN_DOCK_PARTIAL, {}, { ownerId: "vibe" });
-        var winEl = document.getElementById("window-vibe-run");
+        var wins = document.querySelectorAll("#window-vibe-run");
+        var winEl = wins.length ? wins[wins.length - 1] : null;
         if (winEl) {
             winEl.style.top = "10px";
             winEl.style.height = "80vh";

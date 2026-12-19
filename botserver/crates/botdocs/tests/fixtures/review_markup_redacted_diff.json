@@ -1,0 +1,92 @@
+{
+  "contains_author_information": false,
+  "contains_document_text": false,
+  "fixtures": {
+    "synthetic_delins.docx": {
+      "counts": {
+        "deletions": 4,
+        "field_markers": 42,
+        "insertions": 32,
+        "numbered_paragraph_properties": 19
+      },
+      "final_view_sha256": "4043d6eed43e59e202dc32a17302afe9cfca0b860a7f06ae4d48d82d3d520c2c",
+      "paragraph_checks": {
+        "paragraph_4_contains_insertion": true,
+        "paragraph_8_contains_deletion_and_field_markup": true
+      },
+      "parts": [
+        "[Content_Types].xml",
+        "_rels/.rels",
+        "word/_rels/document.xml.rels",
+        "word/document.xml",
+        "word/numbering.xml",
+        "word/styles.xml"
+      ],
+      "sha256": "ab68d97d99ff44b7ee5c5f93c8ed7f7ac32d26913e2507227a27d5d60d85bc57"
+    },
+    "synthetic_review_markup.docx": {
+      "parts": [
+        "[Content_Types].xml",
+        "_rels/.rels",
+        "word/_rels/document.xml.rels",
+        "word/comments.xml",
+        "word/commentsExtended.xml",
+        "word/commentsExtensible.xml",
+        "word/commentsIds.xml",
+        "word/document.xml"
+      ],
+      "revisions": {
+        "deletions": 1,
+        "insertions": 1,
+        "separate_insert_after_delete": true
+      },
+      "sha256": "2b4980b4f8d3e4f0dd774ff84c057d83aa1e7a4ae339b3aee5ec9624948ad03f",
+      "threads": {
+        "reply_author_count": 2,
+        "reply_comment_ids": [
+          "1",
+          "2"
+        ],
+        "resolved": true,
+        "root_comment_id": "0"
+      },
+      "views": {
+        "all_markup_text_sha256": "b6dc0e4ff84054ebc661c23ab1c700173aae4d1efa7df7d7ef112aefc3c3d3de",
+        "final_text_sha256": "d63cd5db061cf8de4afaf3516961e0930347208d7f0f5ea1815992c017b4e0af",
+        "original_text_sha256": "a68ccc495e76f0b881e243f0956709083525d785623c9ab97ee33b8e3c562309"
+      }
+    }
+  },
+  "issue": 4256,
+  "native_review_pane_evidence": {
+    "captured": false,
+    "reason": "Native desktop Word is not available in the offline harness; requires manual evidence capture."
+  },
+  "redacted": true,
+  "review_ranges": [
+    {
+      "anchored_text_sha256": "6055d4500128a28cc17c933d998acea604428a52f688f8455b34985260da1a51",
+      "comment_id": "0",
+      "end_offset": 19,
+      "paragraph": 0,
+      "start_offset": 10,
+      "width": 9
+    },
+    {
+      "anchored_text_sha256": "888e8c8c82f1a355a12a0e7bfefb376758b1c744f48b6630bd9c92dfa39cd163",
+      "comment_id": "1",
+      "end_offset": 12,
+      "paragraph": 1,
+      "start_offset": 0,
+      "width": 12
+    },
+    {
+      "anchored_text_sha256": "aa9f2cc2129f51de79ea3c01fb70a0ed3cd56a026a060062ba1c4fc272a05d1e",
+      "comment_id": "2",
+      "end_offset": 24,
+      "paragraph": 1,
+      "start_offset": 12,
+      "width": 12
+    }
+  ]
+}

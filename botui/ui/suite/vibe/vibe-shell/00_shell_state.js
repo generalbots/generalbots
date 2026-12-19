@@ -24,26 +24,36 @@ window.VibeShell = window.VibeShell || {
         return Promise.resolve(true);
     },
 
+    /* #4506 — only a hydrated selection is a valid current project. The stored
+       id is a request to restore, resolved against the project list before
+       globals, selectors or Source Control use it. */
     projectId: function () {
-        if (typeof window.currentProjectId !== "undefined" && window.currentProjectId) {
-            return window.currentProjectId;
-        }
+        var raw = typeof window.currentProjectId !== "undefined"
+            ? window.currentProjectId
+            : (typeof currentProjectId !== "undefined" ? currentProjectId : null);
+        return raw ? String(raw) : null;
+    },
+
+    projectName: function () {
+        var raw = typeof window.currentProject !== "undefined" ? window.currentProject : "";
+        return raw ? String(raw) : "";
+    },
+
+    storedProjectId: function () {
         try {
-            return sessionStorage.getItem("gb-vibe-project-id") || null;
+            return sessionStorage.getItem("gb-vibe-project-id") ||
+                localStorage.getItem("gb-vibe-project-id") || null;
         } catch (e) {
             return null;
         }
     },
 
-    projectName: function () {
-        if (typeof window.currentProject !== "undefined" && window.currentProject) {
-            return String(window.currentProject);
-        }
+    storedProjectName: function () {
         try {
-            var n = sessionStorage.getItem("gb-vibe-project-name");
-            if (n) return n;
+            return sessionStorage.getItem("gb-vibe-project-name") ||
+                localStorage.getItem("gb-vibe-project-name") || "";
         } catch (e) {
+            return "";
         }
-        return "vibe";
     },
 };

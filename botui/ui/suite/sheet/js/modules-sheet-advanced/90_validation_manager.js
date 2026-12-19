@@ -114,11 +114,18 @@
       default: return true;
     }
   }
-  function evaluate(raw, rule) {
+  function evaluate(raw, rule, key) {
     var v = raw == null ? "" : String(raw).trim();
     if (v === "") return true;
     var type = rule.validation_type || serverType(rule.ui_type);
-    if (type === "list") { var list = rule.allowed_values || []; return !list.length || list.indexOf(v) >= 0; }
+    if (type === "list") {
+      var list = rule.allowed_values || [];
+      if (window.SheetRuleFormula && typeof window.SheetRuleFormula.resolveValidationList === "function") {
+        var resolved = window.SheetRuleFormula.resolveValidationList(rule, parseInt(key.split(",")[0], 10), parseInt(key.split(",")[1], 10));
+        if (resolved) list = resolved;
+      }
+      return !list.length || list.indexOf(v) >= 0;
+    }
     if (type === "integer") { if (!/^-?\d+$/.test(v)) return false; return againstBounds(Number(v), rule); }
     if (type === "number") { if (isNaN(Number(v))) return false; return againstBounds(Number(v), rule); }
     if (type === "date") { if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return false; return againstBounds(v, rule); }
@@ -161,7 +168,7 @@
       var key = r + "," + c, rule = ruleForCell(key);
       if (!rule) continue;
       var d = g.cells.get(key), raw = d ? d.value : "";
-      if (evaluate(raw, rule)) continue;
+      if (evaluate(raw, rule, key)) continue;
       var node = g.bodyInner.querySelector('[data-row="' + r + '"][data-col="' + c + '"]');
       if (node) mark(node);
     }

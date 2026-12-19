@@ -188,6 +188,10 @@ pub(super) fn routes() -> Vec<RoutePermission> {
         // Learn
         RoutePermission::new("/api/learn/**", "GET", ""),
         RoutePermission::new("/api/learn/**", "POST", ""),
+        // #4352 — lesson progress saves PUT /api/learn/progress/:enrollment_id.
+        // Without this catalogue row default-deny returned 403 before the
+        // enrollment-owner-scoped handler could run.
+        RoutePermission::new("/api/learn/**", "PUT", ""),
         // Unenroll (#3536): the caller may remove only their own enrollment.
         RoutePermission::new("/api/learn/**", "DELETE", ""),
 

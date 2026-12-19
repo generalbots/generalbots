@@ -7,7 +7,11 @@
                     });
                 } else {
                     window.addEventListener("load", function () {
-                        navigator.serviceWorker.register("/sw.js").catch(function (err) {
+                        navigator.serviceWorker.register("/sw.js").then(function (registration) {
+                            if (registration && typeof registration.update === "function") {
+                                registration.update().catch(function () {});
+                            }
+                        }).catch(function (err) {
                             console.debug("[gb-desktop] Service worker registration failed:", err);
                         });
                     });

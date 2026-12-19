@@ -1,15 +1,14 @@
 <!-- Products - Product & Service Catalog -->
 <!-- Dynamics nomenclature: Product, Service, PriceList -->
-
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/products/products-catalog.css?v=2">
-<link rel="stylesheet" href="/suite/products/products-forms.css?v=1">
+<link rel="stylesheet" href="/suite/products/products-forms.css?v=2">
 <link rel="stylesheet" href="/suite/products/products-responsive.css?v=2">
-<link rel="stylesheet" href="/suite/products/products-compare.css?v=2">
+<link rel="stylesheet" href="/suite/products/products-compare.css?v=3">
+<link rel="stylesheet" href="/suite/products/products-cloud.css?v=1">
 <div class="gb-state gb-state-loading" role="status" aria-live="polite" aria-atomic="true"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
 <div class="gb-state gb-state-error" role="alert" aria-live="assertive" aria-atomic="true"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
 <script src="/suite/js/vendor/htmx.min.js"></script>
-
 <div class="products-container">
     <!-- Header -->
     <header class="products-header">
@@ -19,6 +18,7 @@
                 <button class="products-tab active" data-view="catalog" data-i18n="products-catalog">Catalog</button>
                 <button class="products-tab" data-view="services" data-i18n="products-services">Services</button>
                 <button class="products-tab" data-view="pricelists" data-i18n="products-pricelists">Price Lists</button>
+                <button class="products-tab" data-view="cloud" data-i18n="products-sell-in-cloud">Sell in Cloud</button>
             </nav>
         </div>
         <div class="products-header-right">
@@ -43,7 +43,6 @@
             </button>
         </div>
     </header>
-
     <!-- Search Results -->
     <div id="products-search-results" class="products-search-results" role="region" aria-live="polite" aria-atomic="false" aria-relevant="additions text" aria-label="Search results"></div>
 
@@ -244,6 +243,125 @@
         </table>
     </div>
 
+    <!-- Sell in Cloud: seller-local offer drafts, preview and publication -->
+    <div id="products-cloud-view" class="products-view">
+        <div class="products-list-header">
+            <div>
+                <h2 class="offer-cloud-heading" data-i18n="products-sell-in-cloud">Sell in Cloud</h2>
+                <p class="offer-cloud-hint" data-i18n="products-cloud-hint">Bind this branch’s product and price list item to a versioned Cloud offer. Draft, preview, publish and retire without changing other sellers.</p>
+            </div>
+            <button type="button" class="btn-primary" id="products-cloud-new-btn" data-i18n="products-cloud-new">New offer draft</button>
+        </div>
+        <div class="offer-cloud-layout">
+            <section class="offer-cloud-card" aria-labelledby="products-cloud-form-title">
+                <h3 id="products-cloud-form-title" data-i18n="products-cloud-form-title">Offer draft</h3>
+                <form id="products-cloud-offer-form" novalidate>
+                    <input type="hidden" id="cloud-offer-id" name="offer_id">
+                    <input type="hidden" id="cloud-expected-revision" name="expected_revision">
+                    <div class="offer-cloud-grid">
+                        <div class="form-group">
+                            <label class="form-label" for="cloud-offer-code" data-i18n="products-cloud-offer-code">Offer code *</label>
+                            <input id="cloud-offer-code" name="offer_code" type="text" class="form-input" required autocomplete="off">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="cloud-public-name" data-i18n="products-cloud-public-name">Public name *</label>
+                            <input id="cloud-public-name" name="public_name" type="text" class="form-input" required autocomplete="off">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="cloud-sku" data-i18n="products-cloud-sku">SKU *</label>
+                            <input id="cloud-sku" name="sku" type="text" class="form-input" required autocomplete="off">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="cloud-product-id" data-i18n="products-cloud-product">Product *</label>
+                            <select id="cloud-product-id" name="product_id" class="form-select" required></select>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="cloud-price-list-id" data-i18n="products-cloud-price-list">Price list *</label>
+                            <select id="cloud-price-list-id" name="price_list_id" class="form-select" required></select>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="cloud-price-list-item-id" data-i18n="products-cloud-price-list-item">Price list item *</label>
+                            <select id="cloud-price-list-item-id" name="price_list_item_id" class="form-select" required></select>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="cloud-entitlement-plan" data-i18n="products-cloud-entitlement-plan">Entitlement plan *</label>
+                            <input id="cloud-entitlement-plan" name="entitlement_plan" type="text" class="form-input" required autocomplete="off">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="cloud-period" data-i18n="products-cloud-period">Billing period</label>
+                            <select id="cloud-period" name="period" class="form-select">
+                                <option value="monthly" data-i18n="products-cloud-period-monthly">Monthly</option>
+                                <option value="yearly" data-i18n="products-cloud-period-yearly">Yearly</option>
+                                <option value="one_time" data-i18n="products-cloud-period-onetime">One time</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="cloud-currency" data-i18n="products-cloud-currency">Currency</label>
+                            <select id="cloud-currency" name="currency" class="form-select">
+                                <option value="USD">USD</option>
+                                <option value="EUR">EUR</option>
+                                <option value="BRL">BRL</option>
+                                <option value="GBP">GBP</option>
+                                <option value="JPY">JPY</option>
+                                <option value="KWD">KWD</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="cloud-fulfillment-mode" data-i18n="products-cloud-fulfillment">Fulfillment</label>
+                            <select id="cloud-fulfillment-mode" name="fulfillment_mode" class="form-select">
+                                <option value="provisioned" data-i18n="products-cloud-fulfillment-provisioned">Provisioned</option>
+                                <option value="license" data-i18n="products-cloud-fulfillment-license">License</option>
+                                <option value="manual" data-i18n="products-cloud-fulfillment-manual">Manual</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="cloud-effective-from" data-i18n="products-cloud-effective-from">Effective from</label>
+                            <input id="cloud-effective-from" name="effective_from" type="datetime-local" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="cloud-effective-until" data-i18n="products-cloud-effective-until">Effective until</label>
+                            <input id="cloud-effective-until" name="effective_until" type="datetime-local" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="cloud-trial-days" data-i18n="products-cloud-trial-days">Trial days</label>
+                            <input id="cloud-trial-days" name="trial_days" type="number" min="0" step="1" class="form-input" value="0">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="cloud-tax-basis" data-i18n="products-cloud-tax-basis">Tax basis</label>
+                            <input id="cloud-tax-basis" name="tax_basis" type="text" class="form-input" value="exclusive">
+                        </div>
+                    </div>
+                    <label class="offer-cloud-check"><input id="cloud-trial-payment" name="trial_requires_payment_method" type="checkbox"> <span data-i18n="products-cloud-trial-payment">Trial requires payment method</span></label>
+                    <div class="form-group">
+                        <label class="form-label" for="cloud-public-benefits" data-i18n="products-cloud-public-benefits">Public benefits (one per line)</label>
+                        <textarea id="cloud-public-benefits" name="public_benefits" class="form-textarea" rows="2"></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="cloud-included-allowances" data-i18n="products-cloud-included-allowances">Included allowances (comma or line separated)</label>
+                        <textarea id="cloud-included-allowances" name="included_allowances" class="form-textarea" rows="2"></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="cloud-allowed-addons" data-i18n="products-cloud-allowed-addons">Allowed add-ons (comma or line separated)</label>
+                        <textarea id="cloud-allowed-addons" name="allowed_addons" class="form-textarea" rows="2"></textarea>
+                    </div>
+                    <div class="offer-cloud-actions">
+                        <button type="submit" class="btn-primary" id="cloud-save-btn" data-i18n="products-cloud-save-draft">Save draft</button>
+                        <button type="button" class="btn-secondary" id="cloud-preview-btn" disabled data-i18n="products-cloud-preview">Preview</button>
+                        <button type="button" class="btn-primary" id="cloud-publish-btn" disabled data-i18n="products-cloud-publish">Publish</button>
+                        <button type="button" class="btn-danger" id="cloud-retire-btn" disabled data-i18n="products-cloud-retire">Retire</button>
+                        <button type="button" class="btn-ghost" id="cloud-reset-btn" data-i18n="products-cloud-reset">Clear</button>
+                    </div>
+                </form>
+            </section>
+            <section class="offer-cloud-card" aria-labelledby="products-cloud-list-title">
+                <h3 id="products-cloud-list-title" data-i18n="products-cloud-list-title">Seller offers</h3>
+                <p id="products-cloud-status" class="offer-cloud-status" role="status" aria-live="polite"></p>
+                <div id="products-cloud-offer-list" role="list"></div>
+                <div id="products-cloud-preview" class="offer-preview" role="status" aria-live="polite"></div>
+            </section>
+        </div>
+    </div>
+
     <!-- #3512 — compact price editor: base, active list, effective price and
          source stay visible while two lists are compared. -->
     <aside id="products-compare" class="products-compare" hidden aria-labelledby="products-compare-title" role="region">
@@ -297,7 +415,7 @@
 
 <!-- Modal for forms -->
 <div id="products-modal" class="products-modal">
-    <div class="products-modal-backdrop" onclick="closeProductsModal()"></div>
+    <div class="products-modal-backdrop" onclick="closeProductsModal(this)"></div>
     <div class="products-modal-content" id="products-modal-content">
         <!-- Form content loaded via HTMX -->
     </div>
@@ -306,144 +424,27 @@
 <div id="products-toast" class="products-toast" role="status" aria-live="polite" style="display:none"></div>
 
 <script src="/suite/js/vendor/htmx-json-enc.js"></script>
+<script src="/suite/products/products-window.js?v=1"></script>
+<script src="/suite/products/products-app.js?v=1"></script>
 <script>
 (function() {
-    var toastTimer;
-    var productsModalTrigger = null;
-    function rememberTrigger(node) { if (node && node.nodeType === 1) productsModalTrigger = node; }
-    function showProductsToast(message, type) {
-        var el = document.getElementById("products-toast");
-        if (!el) return;
-        el.textContent = message || "Something went wrong";
-        el.dataset.tone = type === "success" ? "success" : (type === "info" ? "info" : "error");
-        el.style.display = "block";
-        clearTimeout(toastTimer);
-        toastTimer = setTimeout(function() { el.style.display = "none"; }, 4500);
-    }
-
-    function productsErrorMessage(xhr) {
-        if (!xhr) return "Request failed";
-        if (xhr.status === 0) return "Network error. Please check your connection.";
-        try {
-            var data = JSON.parse(xhr.responseText || "{}");
-            if (data && (data.message || data.error || data.detail)) {
-                return String(data.message || data.error || data.detail);
-            }
-        } catch (e) {}
-        var text = (xhr.responseText || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
-        if (text && text.length < 180) return text;
-        return "Request failed (" + xhr.status + ")";
-    }
-
-    window.showProductsToast = showProductsToast;
-    window.productsErrorMessage = productsErrorMessage;
-
-    // Tab switching
-    document.querySelectorAll('.products-tab').forEach(function(tab) {
-        tab.addEventListener('click', function() {
-            document.querySelectorAll('.products-tab').forEach(function(t) { t.classList.remove('active'); });
-            document.querySelectorAll('.products-view').forEach(function(v) { v.classList.remove('active'); });
-            this.classList.add('active');
-            var view = this.dataset.view;
-            var target = document.getElementById('products-' + view + '-view');
-            if (target) target.classList.add('active');
-        });
-    });
-
-    // View toggle (grid/list)
-    document.querySelectorAll('.view-btn').forEach(function(btn) {
-        btn.addEventListener('click', function() {
-            document.querySelectorAll('.view-btn').forEach(function(b) { b.classList.remove('active'); });
-            this.classList.add('active');
-            var grid = document.getElementById('products-grid');
-            if (!grid) return;
-            if (this.dataset.view === 'list') grid.classList.add('list-view');
-            else grid.classList.remove('list-view');
-        });
-    });
-
-    // Catalog filters: category + status combine, and "All" removes the
-    // restriction instead of being sent as a literal filter value.
-    function loadProductFilter() {
-        var category = document.querySelector('.list-filters select[name="category"]');
-        var status = document.querySelector('.list-filters select[name="status"]');
-        if (!category || !status) return;
-        var params = new URLSearchParams();
-        if (category.value && category.value !== 'all') params.set('category', category.value);
-        if (status.value && status.value !== 'all') params.set('status', status.value);
-        var qs = params.toString();
-        htmx.ajax('GET', '/api/ui/products/items' + (qs ? '?' + qs : ''), {
-            target: '#products-grid',
-            swap: 'innerHTML'
-        });
-    }
-
-    document.querySelectorAll('.list-filters select[name="category"], .list-filters select[name="status"]').forEach(function (select) {
-        select.addEventListener('change', loadProductFilter);
-    });
-
-    // New Product: record its trigger so Cancel/backdrop/Escape restore focus;
-    // one click still issues exactly one request.
-    document.body.addEventListener('click', function(event) {
-        rememberTrigger(event.target && event.target.closest
-            ? event.target.closest('#products-new-btn, #products-new-service-btn, #products-new-pricelist-btn')
-            : null);
-    });
-
-    var newBtn = document.getElementById('products-new-btn');
-    if (newBtn) {
-        newBtn.addEventListener('click', function() {
-            rememberTrigger(newBtn);
-            htmx.ajax('GET', '/suite/products/partials/product-form.html', {target: '#products-modal-content', swap: 'innerHTML'}).then(function() {
-                openProductsModal();
-            }).catch(function() {
-                showProductsToast('Could not load product form');
-            });
-        });
-    }
-
-    // Modal functions
+    "use strict";
+    // #4400 — modal controls route to the live Products window; the module
+    // owns the #products-new-btn and modal listeners plus cleanup for its root.
     window.openProductsModal = function(trigger) {
-        rememberTrigger(trigger);
-        var modal = document.getElementById('products-modal');
-        if (modal) modal.classList.add('open');
+        return window.GBProductsApp ? window.GBProductsApp.openModal(trigger) : undefined;
     };
-
-    window.closeProductsModal = function() {
-        var modal = document.getElementById('products-modal');
-        if (modal) modal.classList.remove('open');
-        var trigger = productsModalTrigger;
-        productsModalTrigger = null;
-        if (trigger && trigger.isConnected !== false && typeof trigger.focus === 'function') {
-            trigger.focus({ preventScroll: true });
-        }
+    window.closeProductsModal = function(scope) {
+        return window.GBProductsApp ? window.GBProductsApp.closeModal(scope) : undefined;
     };
-
-    document.addEventListener('keydown', function(e) {
-        if (e.key === 'Escape') closeProductsModal();
-    });
-
-    document.body.addEventListener('htmx:responseError', function(evt) {
-        var xhr = evt.detail && evt.detail.xhr;
-        showProductsToast(productsErrorMessage(xhr));
-    });
-    document.body.addEventListener('htmx:sendError', function() {
-        showProductsToast('Network error. Please try again.');
-    });
-    document.body.addEventListener('htmx:beforeSwap', function(evt) {
-        var status = evt.detail.xhr ? evt.detail.xhr.status : 0;
-        if (status >= 400) {
-            evt.detail.shouldSwap = false;
-            evt.detail.isError = false;
-        }
-    });
-
-    if (window.i18n && window.i18n.translatePage) {
-        window.i18n.translatePage();
-    }
+    if (window.GBProductsApp) window.GBProductsApp.mount();
 })();
 </script>
 
 <script>if (window.GBAppLifecycle) GBAppLifecycle.begin("products");</script>
 <script src="/suite/js/entity-chat.js?v=1"></script>
-<script src="/suite/products/products-compare.js?v=2"></script>
+<script src="/suite/products/products-compare-layout.js?v=1"></script>
+<script src="/suite/products/products-compare.js?v=3"></script>
+<script src="/suite/products/products-edit.js?v=1"></script>
+<script src="/suite/products/products-pricelist.js?v=1"></script>
+<script src="/suite/products/products-cloud.js?v=1"></script>

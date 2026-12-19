@@ -10,6 +10,9 @@ fn rule(validation_type: &str, value1: Option<&str>, value2: Option<&str>) -> Va
         value1: value1.map(str::to_string),
         value2: value2.map(str::to_string),
         allowed_values: None,
+        list_source: None,
+        list_expression: None,
+        allow_blank: false,
         error_title: None,
         error_message: None,
         input_title: None,
@@ -66,6 +69,19 @@ fn list_rules_compare_exactly_against_the_allowed_values() {
     assert!(validate_value("red", &list).valid);
     assert!(!validate_value("Red", &list).valid);
     assert!(!validate_value("", &list).valid);
+}
+
+#[test]
+fn blank_values_follow_the_allow_blank_policy() {
+    let mut list = rule("list", None, None);
+    list.allowed_values = Some(vec!["red".to_string(), "green".to_string()]);
+    assert!(!validate_value("", &list).valid);
+    list.allow_blank = true;
+    let blank = validate_value("", &list);
+    assert!(blank.valid, "allowBlank keeps an empty cell valid");
+    assert_eq!(blank.error_message, None);
+    assert!(validate_value("red", &list).valid);
+    assert!(!validate_value("blue", &list).valid);
 }
 
 #[test]

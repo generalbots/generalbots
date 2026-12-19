@@ -14,7 +14,11 @@ Canvas is the collaborative whiteboard in General Bots Suite. Draw diagrams, cre
 
 ## Features
 
+Each Canvas window keeps its own drawing, selection and undo history. Click the drawing before pressing Delete to remove selected, unlocked objects. When the title or a prompt has focus, editing shortcuts apply to its text. Use Undo in the drawing to restore a deleted object.
+
 ### Tools
+
+Drag an arrow from its tail to its tip. The exported SVG keeps the arrowhead at the release point and preserves curved connectors.
 
 | Tool | Description |
 |------|-------------|
@@ -24,7 +28,7 @@ Canvas is the collaborative whiteboard in General Bots Suite. Draw diagrams, cre
 | Ellipse | Draw circles and ovals |
 | Line | Draw straight lines |
 | Arrow | Draw arrows for flowcharts |
-| Text | Add text labels |
+| Text | Click the drawing, enter a label and press Enter. Escape dismisses the prompt without adding an object. Undo restores the previous drawing, even for the first label. |
 | Eraser | Remove elements |
 
 ### Colors
@@ -96,6 +100,8 @@ patterns (referenced through `url(#…)`) cannot be represented by the canvas
 fill/stroke model and are kept as the canvas background instead.
 
 ### Stored board format
+
+Canvas saves text as UTF-8 so accented labels, emoji and non-Latin scripts survive reopening. If a new drawing downloads locally, keep the downloaded file until you have a confirmed Drive copy.
 
 A saved board is the Drive `project.draw`/`.draw` document. Version 3 keeps
 the same values as version 2 but stores them under the short keys documented

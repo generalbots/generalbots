@@ -1,7 +1,7 @@
 use super::super::actions::{
-    BANKING_ACTIONS, CRYPTO_ACTIONS, FINANCE_OPERATIONS_ACTIONS, PAYMENT_ACTIONS, STRIPE_ACTIONS,
+    CRYPTO_ACTIONS, FINANCE_OPERATIONS_ACTIONS, PAYMENT_ACTIONS, STRIPE_ACTIONS,
 };
-use super::super::auth::{API_KEY, OAUTH2, TOKEN, UNKNOWN, UNSUPPORTED};
+use super::super::auth::{API_KEY, OAUTH2, UNKNOWN, UNSUPPORTED};
 use super::super::types::{Category, Priority, ProviderSeed, Strategy};
 use super::{provider, ProviderSpec};
 
@@ -55,20 +55,6 @@ pub(super) const PROVIDERS: &[ProviderSeed] = &[
             ),
             auth: &API_KEY,
             actions: CRYPTO_ACTIONS,
-        },
-    ),
-    provider(
-        "wise",
-        "Wise",
-        ProviderSpec {
-            category: Category::Finance,
-            strategy: Strategy::Integrate,
-            planned: false,
-            priority: Priority::Nice,
-            module: None,
-            official_docs: Some("https://docs.wise.com/api-docs/api-reference"),
-            auth: &TOKEN,
-            actions: BANKING_ACTIONS,
         },
     ),
     provider(

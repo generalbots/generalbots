@@ -55,6 +55,10 @@ office-save-patch-not-preserved = 无法保留的更改：
 office-save-patch-paragraph-count-drift = 文件有 {source} 个段落，编辑器有 {model} 个：按位置匹配会损坏文件。
 office-save-patch-unpatchable-paragraph = 第 {paragraph} 段没有可在不破坏其格式的情况下重写的文本。
 office-save-patch-package-unreadable = 无法读取已存储的包（{detail}）。
+office-save-patch-table-style-change = 表 {table} 的样式或格式已更改，无法安全写回。
+office-save-patch-table-structure-change = 表 {table} 的行、列、合并或单元格（包括空行）已更改，无法安全写回。
+office-save-rebuild-copy-action = 保存重建的副本
+office-save-rebuild-copy-detail = 打开的 Drive 文件将根据编辑器文本重建；不支持的表格格式将不会保留。
 office-save-warning-unknown = 警告：{code}
 office-save-more-warnings = 以及另外 {count} 条警告
 

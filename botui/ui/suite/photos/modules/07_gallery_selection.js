@@ -8,7 +8,9 @@
  * decorated here so the checkbox stays a separate control from the tile
  * button (a checkbox inside a button is invalid HTML and unreachable). */
 (function (window) {
-  if (window.GBPhotosGallery) return;
+  var root = document.currentScript?.parentElement?.querySelector(".gb-photos") ||
+    document.querySelector(".gb-photos");
+  if (!root || root.gbPhotosGallery) return;
 
   var selecting = false;
   var checks = new Map();
@@ -23,7 +25,7 @@
     });
   }
 
-  function el(id) { return document.getElementById(id); }
+  function el(id) { return root.querySelector("#" + id); }
   function selection() { return window.GBPhotosSelection; }
 
   function idOf(file) {
@@ -32,13 +34,13 @@
   }
 
   function allImages() {
-    return window.GBPhotos && typeof window.GBPhotos.images === "function" ? window.GBPhotos.images() : [];
+    return root.gbPhotos && typeof root.gbPhotos.images === "function" ? root.gbPhotos.images() : [];
   }
 
   function visibleImages() {
     var images = allImages();
-    var rendered = window.GBPhotos && typeof window.GBPhotos.rendered === "function"
-      ? Number(window.GBPhotos.rendered()) : images.length;
+    var rendered = root.gbPhotos && typeof root.gbPhotos.rendered === "function"
+      ? Number(root.gbPhotos.rendered()) : images.length;
     if (!rendered || rendered < 0) return images.slice();
     return images.slice(0, rendered);
   }
@@ -189,8 +191,8 @@
 
   function review() {
     setSelecting(true);
-    if (window.GBPhotosAlbumPanel && typeof window.GBPhotosAlbumPanel.openReview === "function") {
-      window.GBPhotosAlbumPanel.openReview();
+    if (root.gbPhotosAlbumPanel && typeof root.gbPhotosAlbumPanel.openReview === "function") {
+      root.gbPhotosAlbumPanel.openReview();
     }
   }
 
@@ -212,16 +214,17 @@
     var cancelButton = el("photosSelectCancel");
     if (cancelButton) cancelButton.addEventListener("click", cancel);
     if (selection()) {
-      selection().onChange(function (detail) {
+      var unsubscribe = selection().onChange(function (detail) {
         sync();
         if (detail) announce(detail.kind, detail);
       });
+      if (window.GBPhotosMedia) window.GBPhotosMedia.bindDispose(root, unsubscribe);
     }
     if (window.GBPhotosAlbums && typeof window.GBPhotosAlbums.init === "function") {
       window.GBPhotosAlbums.init();
     }
-    if (window.GBPhotosAlbumPanel && typeof window.GBPhotosAlbumPanel.init === "function") {
-      window.GBPhotosAlbumPanel.init();
+    if (root.gbPhotosAlbumPanel && typeof root.gbPhotosAlbumPanel.init === "function") {
+      root.gbPhotosAlbumPanel.init();
     }
   }
 
@@ -230,7 +233,7 @@
     sync();
   }
 
-  window.GBPhotosGallery = {
+  root.gbPhotosGallery = {
     init: init,
     sync: sync,
     resetChecks: resetChecks,

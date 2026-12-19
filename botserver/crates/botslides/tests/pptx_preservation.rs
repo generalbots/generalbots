@@ -100,6 +100,7 @@ fn source_of(original: &[u8]) -> SourceTexts {
 /// One model slide holding a single text box with `paragraphs`.
 fn model_of(paragraphs: &[&str]) -> Vec<ModelSlide> {
     vec![ModelSlide {
+        source_id: None,
         shapes: vec![ModelShape {
             paragraphs: paragraphs.iter().map(|line| line.to_string()).collect(),
             rect: GeometryPx {
@@ -109,10 +110,16 @@ fn model_of(paragraphs: &[&str]) -> Vec<ModelSlide> {
                 height: 100.0,
             },
             format: TextFormat::default(),
+            rotation: 0.0,
         }],
         tables: Vec::new(),
         pictures: 0,
+        picture_frames: Vec::new(),
+        picture_rotations: Vec::new(),
         charts: 0,
+        chart_rotations: Vec::new(),
+        chart_data: Vec::new(),
+        table_rotations: Vec::new(),
         other: Vec::new(),
         notes: Vec::new(),
         part_xml: String::new(),
@@ -182,6 +189,7 @@ fn a_shape_added_by_the_editor_is_patched_into_the_slide() {
             height: 100.0,
         },
         format: TextFormat::default(),
+        rotation: 0.0,
     });
     match preserve_pptx(&original, &source, &model).expect("preserve") {
         PreservedPptx::Patched(bytes, report) => {
@@ -235,6 +243,7 @@ fn a_shape_added_to_a_slide_with_no_frame_to_clone_is_refused() {
             height: 100.0,
         },
         format: TextFormat::default(),
+        rotation: 0.0,
     });
     match preserve_pptx(&original, &source, &model).expect("preserve") {
         PreservedPptx::Refused(report) => {

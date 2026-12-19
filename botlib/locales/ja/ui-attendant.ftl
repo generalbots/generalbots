@@ -394,6 +394,7 @@ attendant-select-attendant = 先に担当者を選んでください。
 attendant-select-first = 先に会話を選んでください。
 attendant-toast-joined = 担当者としてオンラインになりました。
 attendant-toast-message-sent = メッセージを送信しました
+attendant-toast-message-accepted = メッセージを配信待ちとして受け付けました
 attendant-toast-new-conversation = 待ち行列に新しい会話があります
 attendant-toast-new-message = {name} から新しいメッセージ
 attendant-toast-transfer-in = 会話があなたに転送されました

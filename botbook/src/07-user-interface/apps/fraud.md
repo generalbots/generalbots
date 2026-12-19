@@ -76,12 +76,7 @@ Manage blocked accounts, devices, and identifiers:
 
 ### Fraud Reports
 
-Generate reports and view trends:
-
-- **Statistics** — Total flagged, blocked, and approved transactions
-- **Trends** — Fraud attempts over time (daily, weekly, monthly)
-- **Top Patterns** — Most common fraud patterns detected
-- **False Positive Rate** — Percentage of approved transactions that were initially flagged
+The current server does not store or generate reports. Reports explains why Generate is unavailable. On a server with report storage, an empty history means there are no reports yet. A failed refresh labels the previous list as stale. Download checks the selected report again before saving a CSV. If that report disappeared, refresh the list and choose an available report.
 
 ### False Positive Tracking
 

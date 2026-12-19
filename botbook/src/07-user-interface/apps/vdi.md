@@ -63,6 +63,8 @@ The **Find a desktop** field matches a row's personal label, machine name, host 
 
 Selecting a row opens its detail. **Resume** (or **Show** for a ready session) and **End** are buttons inside that detail, so neither typing in the field nor pressing Enter starts, resumes or ends anything; Enter only selects the first result and Escape closes the detail and returns focus to the selected row. The selection is remembered in the browser session and restored when the same session is present again.
 
+Confirming **End** stops that session's local transport and waits for the server's deletion acknowledgment before dropping the entry and reporting **Session ended**. A refused, missing, malformed or interrupted response keeps the session visible as **End unconfirmed** with retry and resume still available, and never clears another active session's canvas or a saved connection.
+
 A personal label is stored in this browser's local storage, not on the server, and never renames the remote machine or changes its host. When the API includes a last-used timestamp, the detail and saved results show it; otherwise the row omits the field rather than inventing one. Every control is reachable by keyboard, and buttons keep a minimum 44 px touch target.
 
 ## API

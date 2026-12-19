@@ -83,6 +83,7 @@ xrm-conversion-rate = Коэффициент пересчета
 xrm-pipeline-value = Стоимость трубопровода
 xrm-avg-deal = Размер сделки
 xrm-won-month = Победил этот месяц
+xrm-stats-unavailable = Недоступно
 
 # -----------------------------------------------------------------------------
 # XRM Empty States
@@ -241,6 +242,8 @@ xrm-quote-from-deal = Сделка
 xrm-quote-no-deal = Без сделки
 xrm-order-new = Новый заказ
 xrm-order-create-failed = Не удалось создать документ.
+xrm-document-conflict = Проверьте или очистите поля, изменённые предыдущим выбором, перед сохранением.
+xrm-document-saving = Сохранение…
 
 # -----------------------------------------------------------------------------
 # #3317 — typed XRM custom fields
@@ -414,3 +417,8 @@ xrm-move-chat = Подведите итоги недавней активнос�
 # Hardcoded UI strings moved to the catalogue (#i18n gate)
 xrm-add-stage = Add stage
 xrm-delete-stage-confirm = Delete stage "{ $name }"? Blocked while leads still use it.
+xrm-close-select-first = Сначала выберите строки
+xrm-close-failed = Не удалось закрыть — строки не изменены
+xrm-close-lost-unavailable = Диалог причины проигрыша недоступен — откройте XRM в suite
+bulk-select-first = Сначала выберите строки
+bulk-action-failed = Массовое действие не выполнено — обновите, чтобы проверить строки.

@@ -1,42 +1,170 @@
 
-    @media (max-width: 768px) {
-        .research-sidebar {
-            position: absolute;
-            left: 0;
-            top: 0;
-            bottom: 0;
-            z-index: 60;
-            transform: translateX(-100%);
-        }
-
-        .research-sidebar.open {
-            transform: translateX(0);
-        }
-
-        .search-header {
-            padding: 16px;
-        }
-
-        .search-input-wrapper {
-            padding: 12px 16px;
-        }
-
-        .suggestions-panel {
-            padding: 20px 16px;
-        }
-
-        .suggestion-cards {
-            grid-template-columns: 1fr;
-        }
-
-        .sources-preview-list {
-            grid-template-columns: 1fr;
-        }
-
-        .sources-panel {
-            width: 100%;
-        }
+/* #4453 — Sources and sidebar compact states follow the measured Research
+   container, not the viewport. Mirrors research-responsive.css for the inline
+   bundle loaded after the base styles. */
+@container research-shell (max-width: 1024px) {
+    .sources-panel {
+        position: absolute;
+        inset: 0 0 0 auto;
+        z-index: 50;
+        max-block-size: min(100%, calc(var(--gb-vv-height, 100dvh) - var(--gb-vv-top, 0px)));
     }
+}
+
+@container research-shell (max-width: 768px) {
+    .research-sidebar {
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        z-index: 60;
+        max-inline-size: 100%;
+        transform: translateX(-100%);
+    }
+
+    .research-sidebar.open {
+        transform: translateX(0);
+    }
+
+    .search-header {
+        padding: 16px;
+    }
+
+    .search-input-wrapper {
+        padding: 12px 16px;
+    }
+
+    .suggestions-panel {
+        padding: 20px 16px;
+    }
+
+    .suggestion-cards {
+        grid-template-columns: 1fr;
+    }
+
+    .sources-preview-list {
+        grid-template-columns: 1fr;
+    }
+
+    .sources-panel,
+    .sources-panel.is-expanded {
+        position: absolute;
+        inset: 0;
+        z-index: 50;
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+        max-block-size: min(100%, calc(var(--gb-vv-height, 100dvh) - var(--gb-vv-top, 0px)));
+        border-left: 0;
+    }
+
+    .sources-header {
+        padding: 12px;
+    }
+
+    .sources-list {
+        padding: 12px;
+    }
+
+    .source-detail-card {
+        padding: 12px;
+    }
+
+    .research-pin-btn,
+    .source-action-btn,
+    .sources-pinned .btn-text {
+        min-inline-size: 44px;
+        min-block-size: 44px;
+    }
+}
+
+@media (max-width: 1024px) {
+    .sources-panel {
+        position: absolute;
+        inset: 0 0 0 auto;
+        z-index: 50;
+        max-block-size: min(100%, calc(var(--gb-vv-height, 100dvh) - var(--gb-vv-top, 0px)));
+    }
+}
+
+@media (max-width: 768px) {
+    .research-sidebar {
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        z-index: 60;
+        max-inline-size: 100%;
+        transform: translateX(-100%);
+    }
+
+    .research-sidebar.open {
+        transform: translateX(0);
+    }
+
+    .search-header {
+        padding: 16px;
+    }
+
+    .search-input-wrapper {
+        padding: 12px 16px;
+    }
+
+    .suggestions-panel {
+        padding: 20px 16px;
+    }
+
+    .suggestion-cards {
+        grid-template-columns: 1fr;
+    }
+
+    .sources-preview-list {
+        grid-template-columns: 1fr;
+    }
+
+    .sources-panel,
+    .sources-panel.is-expanded {
+        position: absolute;
+        inset: 0;
+        z-index: 50;
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+        max-block-size: min(100%, calc(var(--gb-vv-height, 100dvh) - var(--gb-vv-top, 0px)));
+        border-left: 0;
+    }
+
+    .sources-header {
+        padding: 12px;
+    }
+
+    .sources-list {
+        padding: 12px;
+    }
+
+    .source-detail-card {
+        padding: 12px;
+    }
+
+    .research-pin-btn,
+    .source-action-btn,
+    .sources-pinned .btn-text {
+        min-inline-size: 44px;
+        min-block-size: 44px;
+    }
+}
+
+.gb-window-narrow #research-app .sources-panel,
+.gb-window-narrow #research-app .sources-panel.is-expanded {
+    position: absolute;
+    inset: 0;
+    z-index: 50;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    max-block-size: min(100%, calc(var(--gb-vv-height, 100dvh) - var(--gb-vv-top, 0px)));
+    border-left: 0;
+}
 
 #research-app { position: relative; min-height: 0; }
 #research-app .search-options { flex-wrap: wrap; gap: 8px; }

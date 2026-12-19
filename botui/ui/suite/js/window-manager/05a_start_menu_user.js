@@ -118,6 +118,7 @@
   // adds a second /api/auth/me site: it asks the rail to revalidate and then
   // paints from the `gb:user-profile` event.
   function ensure() {
+    fitMobileMenu();
     if (!snapshot && window.GBUserProfile) setUser(window.GBUserProfile);
     if (snapshot) return;
     if (typeof window.updateLoginButton !== "function") return;
@@ -127,6 +128,20 @@
       window.gbLogError ? window.gbLogError(e, "startMenuUserEnsure")
         : console.error("startMenuUserEnsure", e);
     }
+  }
+
+  // #4327 — openStartMenu positions the launcher from the taskbar anchor
+  // using desktop measurements; on a handset the CSS pins it edge-to-edge to
+  // the bottom, so drop the inline left/top before paint.
+  function fitMobileMenu() {
+    if (typeof window.matchMedia !== "function" ||
+        !window.matchMedia("(max-width: 768px)").matches) return;
+    var menu = window.document.getElementById("startMenu");
+    if (!menu) return;
+    menu.style.removeProperty("position");
+    menu.style.removeProperty("left");
+    menu.style.removeProperty("top");
+    menu.style.removeProperty("margin");
   }
 
   function onProfile(event) {
@@ -160,5 +175,6 @@
   if (typeof window.addEventListener === "function") {
     window.addEventListener("gb:user-profile", onProfile);
     window.addEventListener("gb:session:ready", onSessionReady);
+    window.addEventListener("resize", fitMobileMenu);
   }
 })(window);

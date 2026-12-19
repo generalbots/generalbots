@@ -55,8 +55,18 @@
         return response.json();
       })
       .catch(function () {
-        return {};
+        return null;
       });
+  }
+
+  function hasCatalog(catalog) {
+    if (!catalog || Object.prototype.toString.call(catalog) !== "[object Object]") {
+      return false;
+    }
+    var keys = Object.keys(catalog);
+    return keys.length > 0 && keys.every(function (key) {
+      return typeof catalog[key] === "string";
+    });
   }
 
   function applyAttributes(attribute, target, catalog) {
@@ -70,7 +80,7 @@
   }
 
   function markActive(locale) {
-    var links = document.querySelectorAll("[data-locale]");
+    var links = document.querySelectorAll(".language-switcher [data-locale]");
     for (var i = 0; i < links.length; i += 1) {
       if (links[i].getAttribute("data-locale") === locale) {
         links[i].setAttribute("aria-current", "true");
@@ -115,13 +125,26 @@
     Promise.all(chain.map(function (item) {
       return fetchCatalog(item, base);
     })).then(function (catalogs) {
+      var effective = authoritative;
+      var selected = false;
+      for (var i = 0; i < catalogs.length; i += 1) {
+        if (hasCatalog(catalogs[i])) {
+          if (!selected) {
+            effective = chain[i];
+            selected = true;
+          }
+        }
+      }
       var merged = {};
-      for (var i = catalogs.length - 1; i >= 0; i -= 1) {
-        Object.keys(catalogs[i]).forEach(function (key) {
-          merged[key] = catalogs[i][key];
+      for (var j = catalogs.length - 1; j >= 0; j -= 1) {
+        if (!hasCatalog(catalogs[j])) {
+          continue;
+        }
+        Object.keys(catalogs[j]).forEach(function (key) {
+          merged[key] = catalogs[j][key];
         });
       }
-      apply(merged, locale);
+      apply(merged, effective);
     });
   }
 

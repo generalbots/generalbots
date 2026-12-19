@@ -29,7 +29,12 @@
     }
 
     function isSmallScreen() {
-        return window.matchMedia && window.matchMedia("(max-width: 768px)").matches;
+        if (window.matchMedia && window.matchMedia("(max-width: 768px)").matches) return true;
+        var app = document.querySelector(".workspace-app");
+        if (!app) return false;
+        if (app.closest && app.closest(".gb-window-narrow")) return true;
+        var width = typeof app.getBoundingClientRect === "function" ? app.getBoundingClientRect().width : app.clientWidth;
+        return !!width && width <= 768;
     }
 
     function setExpanded(parts, expanded, options) {
@@ -161,7 +166,7 @@
             headers: { Accept: "text/html" },
         })
             .then(function (response) {
-                if (seq !== parts.requestSeq) return null;
+                if (seq !== parts.requestSeq || seq !== parts.root.__workspaceMembersSeq) return null;
                 if (response.status === 401 || response.status === 403) {
                     renderState(parts, "restricted");
                     return null;
@@ -170,11 +175,11 @@
                 return response.text();
             })
             .then(function (html) {
-                if (html === null || seq !== parts.requestSeq) return;
+                if (html === null || seq !== parts.requestSeq || seq !== parts.root.__workspaceMembersSeq) return;
                 renderMembers(parts, html);
             })
             .catch(function () {
-                if (seq !== parts.requestSeq) return;
+                if (seq !== parts.requestSeq || seq !== parts.root.__workspaceMembersSeq) return;
                 renderState(parts, "unavailable");
             });
     }

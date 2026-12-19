@@ -11,8 +11,32 @@
 }
 
 .plan-empty-host[hidden],
-.plan-content[hidden] {
+.plan-content[hidden],
+.plan-server-state[hidden] {
   display: none;
+}
+
+.plan-server-state {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 8px 16px;
+  background: var(--id-surface-solid);
+  border-bottom: 1px solid var(--id-line);
+  color: var(--text-primary);
+  font-size: var(--id-text-sm);
+}
+
+.plan-server-message {
+  color: var(--id-muted);
+  line-height: 1.4;
+}
+
+.plan-server-state .plan-empty-action {
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: var(--id-text-xs);
 }
 
 .plan-start-state {

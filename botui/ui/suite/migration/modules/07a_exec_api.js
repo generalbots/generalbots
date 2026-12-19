@@ -64,8 +64,26 @@
     }
   }
 
-  function preview() {
-    return state.source === "preview" ? window.GBMigrationExecPreview || null : null;
+  function codedError(code) {
+    var error = new Error(code);
+    error.code = code;
+    return error;
+  }
+
+  function previewUnavailable() {
+    return codedError("preview_unavailable");
+  }
+
+  function staleScope() {
+    return codedError("stale_scope");
+  }
+
+  function isStale(error) {
+    return !!error && error.code === "stale_scope";
+  }
+
+  function isPreviewUnavailable(error) {
+    return !!error && error.code === "preview_unavailable";
   }
 
   function transport() {
@@ -73,38 +91,73 @@
     return null;
   }
 
+  /* A request belongs to the source and job selected when it started. A late
+   * answer from a previous source or job is discarded instead of being applied
+   * to the new selection. */
+  function scopeKey() {
+    return String(state.source || "") + "\u0000" +
+      String(state.jobId === null || state.jobId === undefined ? "" : state.jobId);
+  }
+
+  function discardLate(token, promise) {
+    return Promise.resolve(promise).then(function (value) {
+      if (token !== scopeKey()) throw staleScope();
+      return value;
+    }, function (error) {
+      if (token !== scopeKey()) throw staleScope();
+      throw error;
+    });
+  }
+
+  /* Branch on the selected source before resolving any fixture. Preview mode
+   * only ever calls a local method; a missing module, missing method or fixture
+   * failure settles as local preview_unavailable and can never reach live. */
+  function localCall(name, args) {
+    var token = scopeKey();
+    return Promise.resolve().then(function () {
+      var fixture = window.GBMigrationExecPreview;
+      if (!fixture || typeof fixture[name] !== "function") throw previewUnavailable();
+      return fixture[name].apply(fixture, args || []);
+    }).then(function (value) {
+      if (token !== scopeKey()) throw staleScope();
+      return value;
+    }, function () {
+      if (token !== scopeKey()) throw staleScope();
+      throw previewUnavailable();
+    });
+  }
+
+  function liveCall(work) {
+    var token = scopeKey();
+    return discardLate(token, guarded(work));
+  }
+
   /* Preview mode answers from the local fixture; live mode always goes through
    * 02_api.js so there is exactly one place that knows about tokens/errors. */
   function send(name, body) {
-    var fixture = preview();
-    if (fixture) {
-      if (typeof fixture[name] === "function") return fixture[name](body || {});
-      return Promise.reject(new Error("preview_unavailable"));
-    }
-    return guarded(function () {
+    if (state.source === "preview") return localCall(name, [body || {}]);
+    return liveCall(function () {
       var request = transport();
-      if (!request) throw new Error("engine_unavailable");
+      if (!request) throw codedError("engine_unavailable");
       var route = ROUTES[name];
       return request(jobPath(route.suffix), { method: route.method, body: body || {} });
     });
   }
 
   function snapshot() {
-    var fixture = preview();
-    if (fixture) return Promise.resolve(fixture.snapshot());
-    return guarded(function () {
+    if (state.source === "preview") return localCall("snapshot", []);
+    return liveCall(function () {
       var request = transport();
-      if (!request) throw new Error("engine_unavailable");
+      if (!request) throw codedError("engine_unavailable");
       return request(jobPath(""));
     });
   }
 
   function report(kind, format) {
-    var fixture = preview();
-    if (fixture) return fixture.report(kind);
-    return guarded(function () {
+    if (state.source === "preview") return localCall("report", [kind]);
+    return liveCall(function () {
       var request = transport();
-      if (!request) throw new Error("engine_unavailable");
+      if (!request) throw codedError("engine_unavailable");
       var query = "?kind=" + encodeURIComponent(kind || "execution") +
         "&format=" + encodeURIComponent(format || "json");
       return request(jobPath("/report") + query);
@@ -136,7 +189,12 @@
    * 02_api.js already owns the operator-facing wording for every error code,
    * so this is a straight delegation instead of a second vocabulary. */
   function describe(error) {
-    return M.api.describe(error);
+    if (M.api && typeof M.api.describe === "function") return M.api.describe(error);
+    if (isPreviewUnavailable(error)) {
+      return M.t("migration-preview-unavailable",
+        "Preview data is unavailable. No server request was sent.");
+    }
+    return M.t("migration-engine-unknown", "The migration engine did not answer.");
   }
 
   M.execApi = {
@@ -147,10 +205,11 @@
     pause: function (body) { return send("pause", body); },
     resume: function (body) { return send("resume", body); },
     resumePreview: function () {
-      var fixture = preview();
-      if (fixture) return Promise.resolve(fixture.resumePreview());
-      return guarded(function () {
-        return transport()(jobPath("/resume-preview"));
+      if (state.source === "preview") return localCall("resumePreview", []);
+      return liveCall(function () {
+        var request = transport();
+        if (!request) throw codedError("engine_unavailable");
+        return request(jobPath("/resume-preview"));
       });
     },
     cancel: function (body) { return send("cancel", body); },
@@ -162,6 +221,9 @@
     report: report,
     reportUrl: reportUrl,
     eventsUrl: eventsUrl,
-    describe: describe
+    describe: describe,
+    isStale: isStale,
+    isPreviewUnavailable: isPreviewUnavailable,
+    scopeKey: scopeKey
   };
 })(window.GBMigration = window.GBMigration || {});

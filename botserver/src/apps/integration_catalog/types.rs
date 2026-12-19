@@ -10,12 +10,13 @@ pub enum Category {
     Startups,
     SmallBusiness,
     Finance,
+    Banking,
     SocialMessaging,
     Lifestyle,
 }
 
 impl Category {
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
         Self::Featured,
         Self::Llm,
         Self::Productivity,
@@ -23,6 +24,7 @@ impl Category {
         Self::Startups,
         Self::SmallBusiness,
         Self::Finance,
+        Self::Banking,
         Self::SocialMessaging,
         Self::Lifestyle,
     ];
@@ -36,6 +38,7 @@ impl Category {
             Self::Startups => "startups",
             Self::SmallBusiness => "small_business",
             Self::Finance => "finance",
+            Self::Banking => "banking",
             Self::SocialMessaging => "social_messaging",
             Self::Lifestyle => "lifestyle",
         }
@@ -50,6 +53,7 @@ impl Category {
             Self::Startups => "Startups",
             Self::SmallBusiness => "Small Business",
             Self::Finance => "Finance",
+            Self::Banking => "Banking",
             Self::SocialMessaging => "Social & Messaging",
             Self::Lifestyle => "Lifestyle",
         }
@@ -240,6 +244,16 @@ impl ProviderSource {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct BankingProfile {
+    pub read_only: bool,
+    pub environments: &'static [&'static str],
+    pub regions: &'static [&'static str],
+    pub currencies: &'static [&'static str],
+    pub account_types: &'static [&'static str],
+    pub read_actions: &'static [&'static str],
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct ProviderItem {
     pub id: &'static str,
@@ -252,6 +266,10 @@ pub struct ProviderItem {
     /// so the detail panel can explain provenance instead of assuming every
     /// entry is first-party.
     pub source: ProviderSource,
+    /// #4385 — read-only bank feed metadata for Banking providers; `None` for
+    /// every other category so catalog placement never invents capabilities.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub banking: Option<BankingProfile>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub module: Option<&'static str>,
     #[serde(skip_serializing_if = "Option::is_none")]

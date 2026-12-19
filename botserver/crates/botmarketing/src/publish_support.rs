@@ -121,6 +121,48 @@ pub(crate) fn resolve_recipients(
     Ok(contacts)
 }
 
+fn validated_publish_key(key: Option<&str>) -> Result<Option<&str>, (StatusCode, String)> {
+    let Some(key) = key.map(str::trim).filter(|value| !value.is_empty()) else {
+        return Ok(None);
+    };
+    if key.len() > 200 {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "idempotency_key must be at most 200 characters".to_string(),
+        ));
+    }
+    Ok(Some(key))
+}
+
+/// #4310 — replay a finished publish before resolving recipients again. A
+/// retry after a lost response must return the stored result even if list
+/// membership or consent changed after the original fan-out.
+pub(crate) fn lookup_publish_result(
+    conn: &mut diesel::PgConnection,
+    campaign_id: Uuid,
+    key: Option<&str>,
+) -> Result<Option<Value>, (StatusCode, String)> {
+    let Some(key) = validated_publish_key(key)? else {
+        return Ok(None);
+    };
+    let stored: Option<Option<Value>> = marketing_publish_keys::table
+        .filter(marketing_publish_keys::campaign_id.eq(campaign_id))
+        .filter(marketing_publish_keys::idempotency_key.eq(key))
+        .select(marketing_publish_keys::result)
+        .first(conn)
+        .optional()
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Idempotency lookup: {e}")))?;
+    match stored.flatten() {
+        Some(mut result) => {
+            if let Some(object) = result.as_object_mut() {
+                object.insert("deduped".to_string(), json!(true));
+            }
+            Ok(Some(result))
+        }
+        None => Ok(None),
+    }
+}
+
 /// #3363 — validate and atomically claim the optional idempotency key.
 ///
 /// `Ok(None)` means the caller owns the fan-out (either no key was sent or the
@@ -131,16 +173,9 @@ pub(crate) fn begin_publish(
     campaign_id: Uuid,
     key: Option<&str>,
 ) -> Result<Option<Value>, (StatusCode, String)> {
-    let key = match key.map(str::trim).filter(|value| !value.is_empty()) {
-        Some(key) => key,
-        None => return Ok(None),
+    let Some(key) = validated_publish_key(key)? else {
+        return Ok(None);
     };
-    if key.len() > 200 {
-        return Err((
-            StatusCode::BAD_REQUEST,
-            "idempotency_key must be at most 200 characters".to_string(),
-        ));
-    }
 
     let claimed = diesel::insert_into(marketing_publish_keys::table)
         .values((
@@ -160,25 +195,13 @@ pub(crate) fn begin_publish(
         return Ok(None);
     }
 
-    let stored: Option<Option<Value>> = marketing_publish_keys::table
-        .filter(marketing_publish_keys::campaign_id.eq(campaign_id))
-        .filter(marketing_publish_keys::idempotency_key.eq(key))
-        .select(marketing_publish_keys::result)
-        .first(conn)
-        .optional()
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Idempotency lookup: {e}")))?;
-    match stored.flatten() {
-        Some(mut result) => {
-            if let Some(object) = result.as_object_mut() {
-                object.insert("deduped".to_string(), json!(true));
-            }
-            Ok(Some(result))
-        }
-        None => Err((
-            StatusCode::CONFLICT,
-            "A publish with this idempotency key is already in progress".to_string(),
-        )),
+    if let Some(prior) = lookup_publish_result(conn, campaign_id, Some(key))? {
+        return Ok(Some(prior));
     }
+    Err((
+        StatusCode::CONFLICT,
+        "A publish with this idempotency key is already in progress".to_string(),
+    ))
 }
 
 /// #3363 — remember the finished fan-out so a retry can replay it.

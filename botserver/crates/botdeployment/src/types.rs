@@ -89,6 +89,13 @@ pub struct DeployGatewayRequest {
     /// convention (dev twin gets the `_dev` database, prod the public one).
     #[serde(default)]
     pub database_url: Option<String>,
+    /// #4521 — optional monorepo crate/package directory and start override.
+    #[serde(default)]
+    pub package_dir: Option<String>,
+    #[serde(default)]
+    pub entry: Option<String>,
+    #[serde(default)]
+    pub start_command: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -113,6 +120,13 @@ pub struct DeploymentConfig {
     /// (see `DeployGatewayRequest::database_url`).
     #[serde(default)]
     pub database_url: Option<String>,
+    /// #4521 — optional monorepo crate/package directory and start override.
+    #[serde(default)]
+    pub package_dir: Option<String>,
+    #[serde(default)]
+    pub entry: Option<String>,
+    #[serde(default)]
+    pub start_command: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Default)]
@@ -311,6 +325,14 @@ pub struct DeploymentRequest {
     /// database follows every redeploy of an environment.
     #[serde(default)]
     pub database_url: Option<String>,
+    /// #4521 — optional crate/package directory, entry and start command
+    /// overrides for monorepos (propagated to the gateway).
+    #[serde(default)]
+    pub package_dir: Option<String>,
+    #[serde(default)]
+    pub entry: Option<String>,
+    #[serde(default)]
+    pub start_command: Option<String>,
 }
 
 #[derive(Debug, Serialize)]

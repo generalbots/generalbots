@@ -473,47 +473,33 @@ pub fn git_snapshot_previous_tool() -> ToolHandler {
     })
 }
 
-/// `git/init` — initialize a git repository if absent, and clone support.
+/// `git/init` — initialize the existing project workspace as a local repository.
 pub fn git_init_tool() -> ToolHandler {
     Arc::new(move |args: serde_json::Value, _state: &dyn VibeState| {
         let args = args.clone();
         Box::pin(async move {
+            if args.get("clone_url").is_some() {
+                return err("Use project import to clone an external repository.".to_string());
+            }
             let project = str_arg(&args, "project");
             let cwd = match ensure_workspace(&project) {
-                Ok(p) => p,
-                Err(e) => return err(e),
+                Ok(path) => path,
+                Err(error) => return err(error),
             };
             if cwd.join(".git").exists() {
                 return ok(json!({"already_initialized": true}));
             }
-            let clone_url = str_arg(&args, "clone_url");
-            if clone_url.is_empty() {
-                // Branch naming standard: `main`, never `master`.
-                match run(
-                    "git",
-                    &["init".to_string(), "-b".to_string(), "main".to_string()],
-                    &cwd,
-                    30,
-                ) {
-                    Ok(out) if out.exit_code == Some(0) => {
-                        ok(json!({"initialized": true, "output": out.stdout}))
-                    }
-                    Ok(out) => err(format!("git init failed: {}", out.stderr.trim())),
-                    Err(e) => err(e.to_string()),
+            match run(
+                "git",
+                &["init".to_string(), "-b".to_string(), "main".to_string()],
+                &cwd,
+                30,
+            ) {
+                Ok(out) if out.exit_code == Some(0) => {
+                    ok(json!({"initialized": true, "output": out.stdout}))
                 }
-            } else {
-                match run(
-                    "git",
-                    &["clone".to_string(), clone_url, ".".to_string()],
-                    &cwd,
-                    300,
-                ) {
-                    Ok(out) if out.exit_code == Some(0) => {
-                        ok(json!({"cloned": true, "output": out.stdout}))
-                    }
-                    Ok(out) => err(format!("git clone failed: {}", out.stderr.trim())),
-                    Err(e) => err(e.to_string()),
-                }
+                Ok(out) => err(format!("git init failed: {}", out.stderr.trim())),
+                Err(error) => err(error.to_string()),
             }
         })
     })

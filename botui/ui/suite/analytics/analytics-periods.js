@@ -36,7 +36,7 @@
   }
 
   function stateOf(panel) {
-    if (!states.has(panel)) states.set(panel, { xhr: null, displayed: null, failed: false });
+    if (!states.has(panel)) states.set(panel, { xhr: null, displayed: null, failed: false, empty: false });
     return states.get(panel);
   }
 
@@ -57,6 +57,8 @@
       message = period
         ? t("analytics-period-failed-previous", "Refresh failed. Showing {period} data.", { period })
         : t("analytics-period-failed", "The chart could not be loaded.");
+    } else if (state.empty) {
+      message = t("analytics-period-empty", "No data for this period.");
     } else if (period) {
       message = t("analytics-period-showing", "Showing {period} data.", { period });
     }
@@ -87,12 +89,21 @@
     return target?.matches?.(PANEL) && rootOf(target) ? target : null;
   }
 
+  function isEmptyResponse(panel) {
+    return Boolean(panel.querySelector('[data-i18n="analytics-period-empty"]'));
+  }
+
   function responseMatches(xhr) {
     const request = requests.get(xhr);
     if (!request) return true;
     const { panel, root, range, chartType } = request;
     return root.isConnected && rootOf(panel) === root && stateOf(panel).xhr === xhr &&
       range === rangeOf(root) && chartType === typeOf(panel);
+  }
+
+  function isStale(xhr) {
+    const request = requests.get(xhr);
+    return Boolean(request && !responseMatches(xhr));
   }
 
   document.addEventListener("htmx:configRequest", (event) => {
@@ -128,6 +139,7 @@
     const state = stateOf(request.panel);
     state.displayed = request.range;
     state.failed = false;
+    state.empty = isEmptyResponse(request.panel);
     paint(request.panel);
   });
 
@@ -137,7 +149,9 @@
     if (!request || !responseMatches(xhr)) return;
     const panel = request.panel;
     panel.removeAttribute("aria-busy");
-    if (event.detail.failed) markFailed(xhr);
+    const failed = event.detail?.failed === true ||
+      (typeof xhr?.status === "number" && xhr.status >= 400);
+    if (failed) markFailed(xhr);
   });
 
   function markFailed(xhr) {
@@ -145,12 +159,13 @@
     if (!request || !responseMatches(xhr)) return;
     const { panel } = request;
     const state = stateOf(panel);
+    panel.removeAttribute("aria-busy");
     if (!state.displayed) panel.querySelector(".chart-loading")?.remove();
     state.failed = true;
     paint(panel);
   }
 
-  ["htmx:sendError", "htmx:timeout"].forEach((name) => {
+  ["htmx:responseError", "htmx:swapError", "htmx:sendError", "htmx:timeout", "htmx:onLoadError"].forEach((name) => {
     document.addEventListener(name, (event) => markFailed(event.detail?.xhr));
   });
 
@@ -183,8 +198,17 @@
   });
 
   window.addEventListener("localeChanged", () => document.querySelectorAll(PANEL).forEach(paint));
+  let waitingForDom = false;
   function mount() {
     if (!window.htmx) return;
+    if (document.readyState === "loading") {
+      if (!waitingForDom) {
+        waitingForDom = true;
+        document.addEventListener("DOMContentLoaded", mount, { once: true });
+      }
+      return;
+    }
+    waitingForDom = false;
     document.querySelectorAll(ROOT).forEach((root) => {
       if (mounted.has(root)) return;
       mounted.add(root);
@@ -196,8 +220,10 @@
     });
   }
 
-  window.GBAnalyticsPeriods = { update, rangeOf, mount };
-  window.updateTimeRange = (range, root) => update(range, root || document.querySelector(ROOT));
+  window.GBAnalyticsPeriods = { update, rangeOf, mount, isStale };
+  if (typeof window.updateTimeRange !== "function") {
+    window.updateTimeRange = (range, root) => update(range, root || document.querySelector(ROOT));
+  }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount, { once: true });
   else mount();
 })(window, document);

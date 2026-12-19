@@ -7,7 +7,7 @@
 # is meant to solve and widen the blast radius. Unsealing belongs to the
 # supervisor (a systemd unit, an Incus start hook) or to an operator following
 # the runbook. The keys never enter the repository: the path must resolve
-# outside the checkout, and `scripts/check-identity-secrets.py` enforces that
+# outside the checkout, and `ops-tools check-identity-secrets` enforces that
 # before a single key is read.
 #
 # Usage:
@@ -28,7 +28,12 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-GUARD="$ROOT/scripts/check-identity-secrets.py"
+
+identity_guard() {
+    cargo run --locked --quiet --manifest-path "$ROOT/scripts/botcheck/Cargo.toml" \
+        --no-default-features --features tools,audit --bin ops-tools -- \
+        check-identity-secrets "$@"
+}
 
 usage() {
     sed -n '2,26p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
@@ -130,7 +135,7 @@ fi
 
 # The key path is validated before it is opened: a file inside the checkout is
 # refused, so an accidental commit is caught at the door.
-if ! python3 "$GUARD" --key-file "$key_file"; then
+if ! identity_guard --key-file "$key_file"; then
     echo "vault-unseal: refusing to read '$key_file'" >&2
     echo "vault-unseal: keep the unseal keys in the private credential store or /tmp" >&2
     exit 1

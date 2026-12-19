@@ -62,6 +62,16 @@ pub async fn start_scheduler(state: Arc<TasksState>, config: SchedulerConfig) {
     loop {
         tokio::time::sleep(Duration::from_secs(interval)).await;
 
+        match crate::deadline_delivery::process_due_reminders(&state).await {
+            Ok(processed) if processed > 0 => {
+                info!("Processed {processed} task deadline reminder job(s)");
+            }
+            Ok(_) => {}
+            Err(e) => {
+                log::error!("Task deadline reminder worker failed: {}", e);
+            }
+        }
+
         match get_due_tasks(&state) {
             Ok(tasks) => {
                 for task in tasks {

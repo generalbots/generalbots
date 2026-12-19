@@ -40,12 +40,15 @@ pub(super) async fn handle_products_items(
             .into_boxed();
 
         if let Some(ref category) = query.category {
-            db_query = db_query.filter(products::category.eq(category));
+            if !category.is_empty() && category != "all" {
+                db_query = db_query.filter(products::category.eq(category));
+            }
         }
 
         if let Some(ref status) = query.status {
-            let is_active = status == "active";
-            db_query = db_query.filter(products::is_active.eq(is_active));
+            if let Some(is_active) = parse_active_status(status) {
+                db_query = db_query.filter(products::is_active.eq(is_active));
+            }
         }
 
         db_query = db_query.order(products::created_at.desc());
@@ -147,6 +150,7 @@ pub(super) async fn handle_products_services(
     Query(query): Query<ProductQuery>,
 ) -> impl IntoResponse {
     let pool = state.pool.clone();
+    let locale = locale_from_headers(&headers);
     let branch_id =
         crate::scope::branch_from_jwt_pool(&headers, &state.pool).unwrap_or_else(|| {
             let has_token = headers
@@ -189,6 +193,13 @@ pub(super) async fn handle_products_services(
             db_query = db_query.filter(services::is_active.eq(is_active));
         }
 
+        if let Some(ref raw_type) = query.service_type {
+            let service_type = raw_type.trim().to_ascii_lowercase();
+            if !service_type.is_empty() && service_type != "all" {
+                db_query = db_query.filter(services::service_type.eq(service_type));
+            }
+        }
+
         db_query = db_query.order(services::created_at.desc());
 
         let limit = query.limit.unwrap_or(50);
@@ -206,8 +217,9 @@ pub(super) async fn handle_products_services(
                 services::currency,
                 services::duration_minutes,
                 services::is_active,
+                services::attributes,
             ))
-            .load::<(Uuid, String, Option<String>, Option<String>, String, Option<BigDecimal>, Option<BigDecimal>, String, Option<i32>, bool)>(&mut conn)
+            .load::<(Uuid, String, Option<String>, Option<String>, String, Option<BigDecimal>, Option<BigDecimal>, String, Option<i32>, bool, serde_json::Value)>(&mut conn)
             .ok()?;
 
         if items.is_empty() {
@@ -215,44 +227,91 @@ pub(super) async fn handle_products_services(
         }
 
         let mut html = String::new();
-        for (id, name, _desc, category, svc_type, hourly, fixed, currency, duration, is_active) in items {
+        for (id, name, desc, category, svc_type, hourly, fixed, currency, duration, is_active, attributes) in items {
             let cat_id = category.unwrap_or_else(String::new);
             let cat_str = cat_map.get(&cat_id).cloned().unwrap_or_else(|| {
                 if cat_id.is_empty() { "General".to_string() } else { cat_id }
             });
-            let type_str = svc_type;
+            let desc_str = desc.unwrap_or_default();
+            let type_str = match svc_type.as_str() {
+                "hourly" => botlib::i18n::get(&locale, "products-type-hourly"),
+                "fixed" => botlib::i18n::get(&locale, "products-type-fixed"),
+                "recurring" => botlib::i18n::get(&locale, "products-type-recurring"),
+                _ => svc_type.clone(),
+            };
             let cur = currency.as_str();
-            let price_str = if let Some(ref h) = hourly {
-                format!("{}/hr", format_currency(bd_to_f64(h), cur))
-            } else if let Some(ref f) = fixed {
-                format_currency(bd_to_f64(f), cur)
-            } else {
-                "-".to_string()
+            let rate = match svc_type.as_str() {
+                "hourly" => hourly.as_ref(),
+                "fixed" | "recurring" => fixed.as_ref(),
+                _ => fixed.as_ref().or(hourly.as_ref()),
+            };
+            let price_str = rate
+                .map(|value| {
+                    let formatted = format_currency(bd_to_f64(value), cur);
+                    if svc_type == "hourly" {
+                        format!(
+                            "{formatted}{}",
+                            botlib::i18n::get(&locale, "products-rate-hourly-suffix")
+                        )
+                    } else {
+                        formatted
+                    }
+                })
+                .unwrap_or_else(|| "-".to_string());
+            let raw_unit = attributes
+                .get("unit")
+                .and_then(|value| value.as_str())
+                .filter(|value| !value.trim().is_empty())
+                .map(|value| value.trim().to_ascii_lowercase())
+                .unwrap_or_else(|| {
+                    match svc_type.as_str() {
+                        "hourly" => "hour",
+                        "fixed" => "project",
+                        "recurring" => "month",
+                        _ => "-",
+                    }
+                    .to_string()
+                });
+            let unit_str = match raw_unit.as_str() {
+                "hour" => botlib::i18n::get(&locale, "products-unit-hour"),
+                "day" => botlib::i18n::get(&locale, "products-unit-day"),
+                "project" => botlib::i18n::get(&locale, "products-unit-project"),
+                "month" => botlib::i18n::get(&locale, "products-unit-month"),
+                "year" => botlib::i18n::get(&locale, "products-unit-year"),
+                "license" => botlib::i18n::get(&locale, "products-unit-license"),
+                "seat" => botlib::i18n::get(&locale, "products-unit-seat"),
+                "unit" => botlib::i18n::get(&locale, "products-unit-unit"),
+                _ => raw_unit,
             };
             let duration_str = duration.map(|d| format!("{} min", d)).unwrap_or_else(|| "-".to_string());
             let active = is_active;
             let status_class = if active { "status-active" } else { "status-inactive" };
-            let status_text = if active { "Active" } else { "Inactive" };
+            let status_text = if active {
+                botlib::i18n::get(&locale, "products-status-active")
+            } else {
+                botlib::i18n::get(&locale, "products-status-inactive")
+            };
 
             html.push_str(&format!(
-                "<tr class=\"service-row\" data-id=\"{id}\">\
+                "<tr class=\"service-row\" data-id=\"{id}\" data-type=\"{type_attr}\">\
                 <td class=\"service-name\">{}</td>\
-                <td class=\"service-category\">{}</td>\
+                <td class=\"service-description\">{}</td>\
                 <td class=\"service-type\">{}</td>\
                 <td class=\"service-price\">{}</td>\
-                <td class=\"service-duration\">{}</td>\
+                <td class=\"service-unit\">{}</td>\
                 <td class=\"service-status\"><span class=\"{}\">{}</span></td>\
                 <td class=\"service-actions\">\
-                <button class=\"btn-sm\" hx-get=\"/api/products/services/{id}\" hx-target=\"#service-detail\">View</button>\
+                <button class=\"btn-sm\" hx-get=\"/api/articles\" disabled>View</button>\
                 </td>\
                 </tr>",
                 html_escape(&name),
-                html_escape(&cat_str),
+                html_escape(&desc_str),
                 html_escape(&type_str),
                 price_str,
-                duration_str,
+                html_escape(&unit_str),
                 status_class,
-                status_text
+                html_escape(&status_text),
+                type_attr = html_escape(&svc_type)
             ));
         }
         Some(html)

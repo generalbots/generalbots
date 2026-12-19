@@ -51,25 +51,23 @@ fn truncate(text: &str) -> String {
     text.chars().take(SUBJECT_MAX).collect()
 }
 
-/// Writes one `xrm_activities` row for the contact. `activity_type` is `kyc`.
-///
-/// Failures are logged, never propagated: the decision is already recorded and
-/// must not be rolled back because the timeline copy could not be written.
-pub fn record(
+/// Writes one `xrm_activities` row and propagates a database failure so a
+/// caller inside a transaction can roll back the KYC decision atomically.
+pub fn record_checked(
     conn: &mut diesel::PgConnection,
     branch: Uuid,
     contact_id: Uuid,
     subject: &str,
     description: &str,
-) {
+) -> QueryResult<()> {
     let Some(scope) = activity_scope(conn, branch) else {
-        return;
+        return Ok(());
     };
     let (Some(org_id), Some(bot_id)) = (scope.org_id, scope.bot_id) else {
         log::warn!("kyc: branch {branch} has no org/bot, timeline entry skipped");
-        return;
+        return Ok(());
     };
-    let result = diesel::sql_query(
+    diesel::sql_query(
         "INSERT INTO xrm_activities \
          (id, org_id, bot_id, contact_id, activity_type, subject, description, created_at, branch_id) \
          VALUES ($1, $2, $3, $4, 'kyc', $5, $6, NOW(), $7)",
@@ -81,8 +79,22 @@ pub fn record(
     .bind::<diesel::sql_types::Text, _>(truncate(subject))
     .bind::<diesel::sql_types::Text, _>(description.to_string())
     .bind::<diesel::sql_types::Uuid, _>(branch)
-    .execute(conn);
-    if let Err(error) = result {
+    .execute(conn)?;
+    Ok(())
+}
+
+/// Writes one `xrm_activities` row for the contact. `activity_type` is `kyc`.
+///
+/// Failures are logged, never propagated: the decision is already recorded and
+/// must not be rolled back because the timeline copy could not be written.
+pub fn record(
+    conn: &mut diesel::PgConnection,
+    branch: Uuid,
+    contact_id: Uuid,
+    subject: &str,
+    description: &str,
+) {
+    if let Err(error) = record_checked(conn, branch, contact_id, subject, description) {
         log::warn!("kyc: timeline entry for contact {contact_id} failed: {error}");
     }
 }

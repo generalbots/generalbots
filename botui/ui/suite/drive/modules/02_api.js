@@ -1,7 +1,14 @@
 "use strict";
 
 function driveAuthHeaders(defaults) {
-    return window.GBSessionCompat.headers(defaults);
+    const headers = Object.assign({}, window.GBSessionCompat.headers(defaults));
+    try {
+        const match = String(document.cookie || "").match(/(?:^|;\s*)csrf_token=([^;]+)/);
+        if (match && !headers["X-CSRF-Token"]) headers["X-CSRF-Token"] = decodeURIComponent(match[1]);
+    } catch (error) {
+        console.warn("Could not read CSRF token:", error);
+    }
+    return headers;
 }
 
 async function apiRequest(endpoint, options = {}) {
@@ -253,38 +260,111 @@ async function openFile(path, bucket) {
         if (app === "sheets" && window.WindowManager) {
             const fileName = path.split("/").pop() || "Spreadsheet";
             const ts = Date.now();
+            var sheetMap = window.__SHEET_DATA_MAP = window.__SHEET_DATA_MAP || {};
             var winId = "sheet-" + ts;
-            var qs = url.split('?')[1] || '';
-            window.__SHEET_DATA_MAP = window.__SHEET_DATA_MAP || {};
-            window.__SHEET_DATA_MAP[winId] = { urlParams: qs, fileName: fileName };
-            try {
-                var sheetResp = await fetch('/api/sheet/load-from-drive', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ bucket: resolvedBucket, path: path })
-                });
-                if (sheetResp.ok) {
-                    var sheetData = await sheetResp.json();
-                    window.__SHEET_DATA_MAP[winId].loadedSheet = sheetData;
-                    window.__SHEET_DATA_MAP[winId].boot = Promise.resolve();
-                } else {
-                    window.__SHEET_DATA_MAP[winId].loadError =
-                        'Could not open ' + fileName + ' from Drive (HTTP ' + sheetResp.status + ').';
-                    window.__SHEET_DATA_MAP[winId].requestedBucket = resolvedBucket;
-                    window.__SHEET_DATA_MAP[winId].requestedPath = path;
-                    window.__SHEET_DATA_MAP[winId].boot = Promise.resolve();
-                }
-            } catch(e) {
-                console.warn('Pre-load sheet failed:', e);
-                window.__SHEET_DATA_MAP[winId].loadError =
-                    'Could not open ' + fileName + ' from Drive (' + (e && e.message ? e.message : 'network error') + ').';
-                window.__SHEET_DATA_MAP[winId].requestedBucket = resolvedBucket;
-                window.__SHEET_DATA_MAP[winId].requestedPath = path;
-                window.__SHEET_DATA_MAP[winId].boot = Promise.resolve();
+            var suffix = 1;
+            while (sheetMap[winId]) {
+                suffix += 1;
+                winId = "sheet-" + ts + "-" + suffix;
             }
+            var qs = url.split('?')[1] || '';
+            // A new open supersedes any still-loading sheet window in this
+            // desktop (WindowManager keeps one sheet surface).
+            Object.keys(sheetMap).forEach(function (otherId) {
+                var other = sheetMap[otherId];
+                if (otherId !== winId && other && other.state === "loading" &&
+                    typeof other.cancel === "function") {
+                    other.cancel();
+                }
+            });
+            var entry = {
+                urlParams: qs,
+                fileName: fileName,
+                requestedBucket: resolvedBucket,
+                requestedPath: path,
+                state: "loading",
+                loadedSheet: null,
+                loadError: null,
+                cancelled: false,
+                requestSeq: 0,
+                boot: null
+            };
+            var controller = null;
+            entry.cancel = function () {
+                entry.cancelled = true;
+                entry.requestSeq = (entry.requestSeq || 0) + 1;
+                entry.state = "cancelled";
+                if (controller) {
+                    try { controller.abort(); } catch (_) { /* older engines */ }
+                }
+            };
+            entry.reload = function () {
+                // One per-window POST. A retry after an error is a new
+                // generation; stale replies from the previous one are dropped.
+                entry.cancelled = false;
+                var seq = entry.requestSeq = (entry.requestSeq || 0) + 1;
+                entry.state = "loading";
+                entry.loadError = null;
+                entry.loadedSheet = null;
+                if (controller) {
+                    try { controller.abort(); } catch (_) { /* older engines */ }
+                }
+                controller = null;
+                try {
+                    if (typeof AbortController === "function") controller = new AbortController();
+                } catch (_) { controller = null; }
+                var headers = { 'Content-Type': 'application/json' };
+                var token = (typeof window.getGBAccessToken === 'function' && window.getGBAccessToken()) || '';
+                if (token) headers.Authorization = 'Bearer ' + token;
+                var options = {
+                    method: 'POST',
+                    headers: headers,
+                    body: JSON.stringify({ bucket: resolvedBucket, path: path })
+                };
+                if (controller) options.signal = controller.signal;
+                var request = fetch('/api/sheet/load-from-drive', options)
+                    .then(function (sheetResp) {
+                        return sheetResp.json().catch(function () { return null; }).then(function (body) {
+                            if (!sheetResp.ok) {
+                                var message = (body && (body.error || body.message)) ||
+                                    ('Could not open ' + fileName + ' from Drive (HTTP ' + sheetResp.status + ').');
+                                throw new Error(message);
+                            }
+                            return body;
+                        });
+                    })
+                    .then(function (sheet) {
+                        if (entry.cancelled || seq !== entry.requestSeq) return null;
+                        if (!sheet || !sheet.id) throw new Error('The response named no workbook');
+                        entry.loadedSheet = sheet;
+                        entry.loadError = null;
+                        entry.state = "loaded";
+                        return sheet;
+                    })
+                    .catch(function (e) {
+                        if (entry.cancelled || seq !== entry.requestSeq) return null;
+                        console.warn('Pre-load sheet failed:', e);
+                        entry.loadedSheet = null;
+                        entry.state = "error";
+                        entry.loadError =
+                            'Could not open ' + fileName + ' from Drive (' +
+                            (e && e.message ? e.message : 'network error') + ').';
+                        return null;
+                    });
+                entry.boot = request;
+                return request;
+            };
+            sheetMap[winId] = entry;
+            // Show the shell immediately; workbook JSON and editor HTML load
+            // concurrently instead of waiting for the full response first.
             window.WindowManager.open(winId, fileName, "");
+            entry.boot = entry.reload();
             var cleanUrl = url.split('?')[0];
-            fetch(cleanUrl).then(function (r) { return r.text(); }).then(function (html) {
+            fetch(cleanUrl).then(function (r) {
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                return r.text();
+            }).then(function (html) {
+                if (entry.cancelled) return;
                 var body = document.getElementById("window-body-" + winId);
                 if (body) window.WindowManager._injectBodyContent(winId, html);
             })
@@ -300,6 +380,15 @@ async function openFile(path, bucket) {
         }
         if (app === "slides" && window.WindowManager) {
             window.WindowManager.openDeepLink("slides", { file: path, bucket: resolvedBucket || "" });
+            return;
+        }
+        if (app === "project" && window.WindowManager) {
+            window.WindowManager.openDeepLink("project", {
+                drive_bucket: resolvedBucket || "",
+                drive_path: path,
+                bucket: resolvedBucket || "",
+                file: path
+            });
             return;
         }
         if (app === "designer" && window.WindowManager) {

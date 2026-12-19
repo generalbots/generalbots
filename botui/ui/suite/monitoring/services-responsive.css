@@ -40,3 +40,16 @@
         right: -100%;
     }
 }
+/* #4450 — the same compact services contract keyed to the app pane. */
+@container services-content (max-width: 768px) {
+    .services-header { flex-direction: column; align-items: stretch; }
+    .header-stats { justify-content: space-between; flex-wrap: wrap; }
+    .stat-item { flex: 1; min-width: auto; padding: 0.5rem; }
+    .header-actions { flex-wrap: wrap; }
+    .search-box { flex: 1; min-width: 0; }
+    .search-box input { width: 100%; }
+    .services-grid { grid-template-columns: minmax(0, 1fr); }
+    .service-detail-panel { width: 100cqw; right: -100cqw; }
+    .service-detail-panel.open { right: 0; }
+    .panel-content { padding: 12px; }
+}

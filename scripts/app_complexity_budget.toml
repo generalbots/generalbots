@@ -308,8 +308,10 @@ loc = 425
 
 [apps."tasks"]
 routes = 0
-js_modules = 26
-loc = 11819
+# #4305 added tasks-reminders.js (395 lines) and the inspector render hook
+# (3 lines) for reminder policy, next action and per-state delivery feedback.
+js_modules = 27
+loc = 12217
 
 [apps."tax"]
 routes = 5

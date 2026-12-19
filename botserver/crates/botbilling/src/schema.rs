@@ -42,6 +42,13 @@ pub use botschema::billing_alert_history;
 pub use botschema::billing_notification_preferences;
 
 pub use botschema::billing_grace_periods;
+// #4380 P0 integrity tables (operations, allocations, reversals) and
+// #4389 credit review decisions/discrepancies.
+pub use botschema::{
+    billing_credit_discrepancies, billing_credit_reviews, billing_invoice_operations,
+    billing_payment_allocations, billing_payment_duplicate_audit, billing_payment_operations,
+    billing_payment_reversals, billing_receipt_traces,
+};
 
 // The `allow_tables_to_appear_in_same_query!` list moved to `botschema::billing`:
 // both sides of every pair are foreign types here, so the orphan rule blocks it.

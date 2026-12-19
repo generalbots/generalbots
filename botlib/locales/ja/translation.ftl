@@ -131,3 +131,5 @@ translation-next-unreviewed = 次の未確認
 translation-direction = {source} → {target}
 translation-estimate-done = 有料操作は保留中ではありません。
 translation-estimate-usage = 推定使用量: {count} セグメントで約 {tokens} トークン
+translation-review-complete = 確認完了。未確認のセグメントは残っていません。
+translation-review-wrap = 確認の末尾に達しました。最初の未確認セグメントに戻ります。

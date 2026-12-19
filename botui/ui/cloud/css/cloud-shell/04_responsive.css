@@ -1,0 +1,141 @@
+@media (max-width: 48rem) {
+  .cloud-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cloud-shell .mgmt-sidebar.cloud-rail {
+    position: fixed;
+    inset-block: 0;
+    inset-inline-start: 0;
+    width: min(20rem, calc(100vw - 3rem));
+    height: 100dvh;
+    max-height: 100dvh;
+    transform: translateX(-105%);
+    transition: transform var(--id-dur-normal) var(--id-ease);
+    box-shadow: none;
+    visibility: hidden;
+  }
+
+  .cloud-shell.is-drawer-open .mgmt-sidebar.cloud-rail {
+    transform: none;
+    visibility: visible;
+    box-shadow: var(--id-shadow-float);
+  }
+
+  .cloud-menu-button,
+  .cloud-rail-close {
+    display: inline-flex;
+  }
+
+  .cloud-rail-collapse {
+    display: none;
+  }
+
+  .cloud-shell .mgmt-main {
+    margin-left: 0;
+  }
+
+  .cloud-shell .mgmt-topbar.cloud-bar {
+    padding: var(--id-space-2) var(--id-space-3);
+  }
+
+  .cloud-context {
+    flex: 1 1 100%;
+    order: 5;
+  }
+
+  .cloud-select-field {
+    flex: 1 1 8rem;
+  }
+
+  .cloud-select-field select {
+    max-width: none;
+    width: 100%;
+  }
+
+  .cloud-shell .mgmt-topbar-actions {
+    flex: 1 1 auto;
+    justify-content: flex-end;
+  }
+}
+
+@media (max-width: 30rem) {
+  .cloud-shell .mgmt-topbar.cloud-bar {
+    gap: var(--id-space-2);
+  }
+
+  .cloud-bar-heading {
+    flex-basis: 8rem;
+  }
+
+  .cloud-select-field {
+    flex-basis: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cloud-shell,
+  .cloud-shell .mgmt-sidebar.cloud-rail,
+  .cloud-skip-link,
+  .cloud-rail-collapse,
+  .cloud-menu-button,
+  .cloud-rail-close {
+    transition: none;
+  }
+
+  .cloud-skeleton-line {
+    animation: none;
+  }
+}
+
+/* Focused payment/auth layout shares the same controls and tokens. */
+.cloud-page .mgmt-auth .btn-primary {
+  background: var(--id-accent);
+  color: var(--id-on-accent);
+  border-radius: var(--id-radius-control);
+  min-height: 44px;
+}
+
+.cloud-page .mgmt-auth .btn-primary:hover {
+  background: var(--id-accent-hover);
+}
+
+.cloud-page .mgmt-auth a {
+  color: var(--id-accent-text);
+}
+
+.cloud-page .mgmt-auth-card {
+  background: var(--id-surface-solid);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-panel);
+  color: var(--id-text);
+  box-shadow: var(--id-shadow-card);
+}
+
+.cloud-page .mgmt-auth-card h1,
+.cloud-page .mgmt-auth-card h2 {
+  font-family: var(--id-font-heading);
+  color: var(--id-ink);
+}
+
+@media (max-width: 48rem) {
+  .cloud-page .mgmt-auth {
+    display: block;
+    min-height: 100dvh;
+  }
+
+  .cloud-page .mgmt-auth-left {
+    display: none;
+  }
+
+  .cloud-page .mgmt-auth-right {
+    padding: var(--id-space-4);
+    width: 100%;
+  }
+
+  .cloud-page .mgmt-auth-card {
+    width: 100%;
+    max-width: none;
+    margin: 0 auto;
+  }
+}

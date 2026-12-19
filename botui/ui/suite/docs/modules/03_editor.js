@@ -1,108 +1,9 @@
 "use strict";
 
+// ensureDocArticle in 03a_article.js publishes data-gb-field-alias", "document body".
 function getActiveArticle() {
   return document.querySelector("article[contenteditable]");
 }
-
-function docsEscapeHtml(s) {
-  return String(s == null ? "" : s)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
-
-function docsRenderInline(text) {
-  var out = docsEscapeHtml(text);
-  out = out.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
-  out = out.replace(/(^|[^*])\*([^*]+)\*/g, "$1<em>$2</em>");
-  out = out.replace(/`([^`]+)`/g, "<code>$1</code>");
-  return out;
-}
-
-function docsRenderBlocks(text) {
-  var html = [];
-  var listTag = "";
-  function closeList() {
-    if (listTag) {
-      html.push("</" + listTag + ">");
-      listTag = "";
-    }
-  }
-  String(text == null ? "" : text)
-    .split(/\r?\n/)
-    .forEach(function (line) {
-      var t = line.replace(/\s+$/, "");
-      var heading = /^(#{1,6})\s+(.*)$/.exec(t);
-      if (heading) {
-        closeList();
-        var level = heading[1].length;
-        html.push("<h" + level + ">" + docsRenderInline(heading[2]) + "</h" + level + ">");
-        return;
-      }
-      var bullet = /^\s*[-*]\s+(.*)$/.exec(t);
-      if (bullet) {
-        if (listTag !== "ul") { closeList(); listTag = "ul"; html.push("<ul>"); }
-        html.push("<li>" + docsRenderInline(bullet[1]) + "</li>");
-        return;
-      }
-      var numbered = /^\s*\d+[.)]\s+(.*)$/.exec(t);
-      if (numbered) {
-        if (listTag !== "ol") { closeList(); listTag = "ol"; html.push("<ol>"); }
-        html.push("<li>" + docsRenderInline(numbered[1]) + "</li>");
-        return;
-      }
-      if (!t.trim()) {
-        closeList();
-        return;
-      }
-      closeList();
-      html.push("<p>" + docsRenderInline(t) + "</p>");
-    });
-  closeList();
-  return html.join("");
-}
-
-function ensureDocArticle() {
-  var host = document.getElementById("docs-content");
-  if (!host) return null;
-  var article = host.querySelector("article[contenteditable]");
-  if (!article) {
-    article = document.createElement("article");
-    article.className = "docs-doc-view";
-    article.id = "doc-content";
-    article.setAttribute("contenteditable", "true");
-    host.appendChild(article);
-    if (typeof attachEditorHandlers === "function") attachEditorHandlers(host);
-  }
-  article.setAttribute("data-gb-field", "body");
-  article.setAttribute("data-gb-field-alias", "document body");
-  if (!article.getAttribute("aria-label")) article.setAttribute("aria-label", (typeof window.gbT === "function" ? window.gbT("docs-article-aria-label", "document body") : "document body"));
-  if (typeof docsEnsureArticleDocId === "function") {
-    docsEnsureArticleDocId(article);
-  } else if (article.dataset && (!article.dataset.docId || article.dataset.docId === "current")) {
-    article.dataset.docId = typeof crypto !== "undefined" && crypto && crypto.randomUUID
-      ? crypto.randomUUID()
-      : "doc-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
-  }
-  if (!article.__gbFill) {
-    article.__gbFill = function (value) {
-      article.innerHTML = docsRenderBlocks(value);
-      var titleEl = document.getElementById("docTitle");
-      var heading = /^\s*#\s+(.+)$/m.exec(String(value || ""));
-      if (titleEl && heading && /^untitled/i.test(titleEl.value || "")) {
-        titleEl.value = heading[1].trim();
-      }
-      article.dispatchEvent(new Event("input", { bubbles: true }));
-      if (typeof docsAfterContentLoad === "function") docsAfterContentLoad(article);
-      if (typeof updatePageCount === "function") updatePageCount();
-    };
-  }
-  return article;
-}
-
-window.GBDocsEnsureArticle = ensureDocArticle;
-window.GBDocsRenderBlocks = docsRenderBlocks;
 
 function updatePageCount(measuredHeight) {
   var el = document.getElementById("pageCount");
@@ -301,6 +202,7 @@ function attachEditorHandlers(host) {
   if (!article || article.__docsBound) return;
   article.__docsBound = true;
   bindDocsClose(article);
+  if (typeof docsAttachSelection === "function") docsAttachSelection(article);
   article.addEventListener("keydown", function (event) {
     if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "s") return;
     event.preventDefault();
@@ -423,3 +325,126 @@ function attachEditorHandlers(host) {
   });
   updatePageCount();
 }
+function docsApplyRangeOffsets(article, start, end, backward) {
+  var doc = (article && article.ownerDocument) || document;
+  var sel = null;
+  try { sel = window.getSelection ? window.getSelection() : null; } catch (e) { sel = null; }
+  if (!sel || typeof doc.createRange !== "function") return false;
+  var a = docsPointAt(article, Math.min(start, end));
+  var b = docsPointAt(article, Math.max(start, end));
+  var range = doc.createRange();
+  try { range.setStart(a.node, a.offset); range.setEnd(b.node, b.offset); } catch (e2) { return false; }
+  try {
+    if (sel.removeAllRanges) sel.removeAllRanges();
+    if (backward && sel.setBaseAndExtent) sel.setBaseAndExtent(b.node, b.offset, a.node, a.offset);
+    else if (backward && sel.extend) {
+      var ar = doc.createRange();
+      ar.setStart(b.node, b.offset); ar.collapse(true); sel.addRange(ar); sel.extend(a.node, a.offset);
+    } else if (sel.addRange) sel.addRange(range);
+    else return false;
+    return true;
+  } catch (e3) { return false; }
+}
+function docsSnapshotSelection(article) {
+  if (!article) return null;
+  var offs = docsSelectionOffsets(article);
+  if (!offs) return null;
+  var snap = { start: offs.start, end: offs.end, backward: !!offs.backward, collapsed: offs.start === offs.end };
+  try {
+    if (article.__docsVirtualCtrl && article.__docsVirtualCtrl.captureSelection) {
+      var virtual = article.__docsVirtualCtrl.captureSelection();
+      if (virtual) snap.virtual = virtual;
+    }
+  } catch (e) { /* DOM snapshot still applies */ }
+  return snap;
+}
+function docsRestoreSelection(article, snap, focus) {
+  if (!article || !snap) return false;
+  var ok = false;
+  try {
+    if (snap.virtual && article.__docsVirtualCtrl && article.__docsVirtualCtrl.restoreSelection) {
+      ok = !!article.__docsVirtualCtrl.restoreSelection(snap.virtual);
+    }
+    if (!ok && typeof snap.start === "number" && typeof snap.end === "number") {
+      ok = docsApplyRangeOffsets(article, snap.start, snap.end, !!snap.backward);
+    }
+    if (focus && typeof article.focus === "function") article.focus();
+  } catch (e) { return false; }
+  return ok;
+}
+function docsProgressiveSelectAll(article, event) {
+  var offs = docsSelectionOffsets(article);
+  if (!offs) return false;
+  var state = article.__docsSelectLadder;
+  var cont = state && state.article === article && state.stage >= 1 &&
+    Math.abs(state.start - offs.start) < 1 && Math.abs(state.end - offs.end) < 1;
+  var stage = cont ? (state.stage >= 4 ? 4 : state.stage + 1) : 1;
+  var ref = cont && typeof state.ref === "number" ? state.ref : offs.focus;
+  var span = stage === 4 ? { start: 0, end: (article.textContent || "").length } :
+    docsLadderStageRange(article, stage, ref);
+  var backward = cont && state.backward ? true : (stage === 1 ? !!offs.backward : false);
+  docsApplyRangeOffsets(article, span.start, span.end, backward);
+  article.__docsSelectLadder = {
+    article: article, stage: stage, start: span.start, end: span.end, ref: ref, backward: backward
+  };
+  if (event) {
+    if (event.preventDefault) event.preventDefault();
+    if (event.stopPropagation) event.stopPropagation();
+  }
+  return true;
+}
+function docsSelectWordAtSelection(article, event) {
+  if (!event || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return false;
+  if (docsSelectionProtected(article, event.target)) return false;
+  var offs = docsSelectionOffsets(article);
+  var span = docsWordSpan(article, offs ? offs.focus : 0);
+  docsApplyRangeOffsets(article, span.start, span.end, false);
+  article.__docsSelectLadder = null;
+  if (event.preventDefault) event.preventDefault();
+  return true;
+}
+function docsSelectBlockAtSelection(article, event) {
+  if (!event || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return false;
+  if (docsSelectionProtected(article, event.target)) return false;
+  var offs = docsSelectionOffsets(article);
+  var span = docsBlockSpan(article, offs ? offs.focus : 0);
+  docsApplyRangeOffsets(article, span.start, span.end, false);
+  article.__docsSelectLadder = null;
+  if (event.preventDefault) event.preventDefault();
+  return true;
+}
+function docsAttachSelection(article) {
+  if (!article || article.__docsSelectionBound) return;
+  article.__docsSelectionBound = true;
+  article.addEventListener("mousedown", function (event) {
+    article.__docsSelectLadder = null;
+    if (event && event.detail >= 3) docsSelectBlockAtSelection(article, event);
+  });
+  article.addEventListener("keydown", function (event) {
+    if (!event || article.__docsVirtualCtrl) return;
+    var mod = event.ctrlKey || event.metaKey;
+    var key = String(event.key || "").toLowerCase();
+    if (mod && !event.altKey && !event.shiftKey && (key === "a" || event.code === "KeyA")) {
+      if (window.GBKeyboard && !window.GBKeyboard.commandAllowed(event, { editor: true })) return;
+      if (docsProgressiveSelectAll(article, event)) return;
+    }
+    article.__docsSelectLadder = null;
+  });
+  article.addEventListener("dblclick", function (event) { docsSelectWordAtSelection(article, event); });
+  article.addEventListener("click", function (event) {
+    if (!event || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.detail === 2) docsSelectWordAtSelection(article, event);
+    else if (event.detail >= 3) docsSelectBlockAtSelection(article, event);
+  });
+}
+window.DocsSelection = {
+  attach: docsAttachSelection, offsets: docsSelectionOffsets, snapshot: docsSnapshotSelection,
+  restore: docsRestoreSelection, remember: docsRememberSelection, saved: docsSavedSelection,
+  wordBounds: docsWordBounds, wordSpan: docsWordSpan, blockSpan: docsBlockSpan,
+  pageSpan: docsPageSpanExact, stageRange: docsLadderStageRange,
+  selectRange: function (article, start, end, backward) { return docsApplyRangeOffsets(article, start, end, !!backward); },
+  progressiveSelectAll: docsProgressiveSelectAll,
+  selectWordAtSelection: docsSelectWordAtSelection,
+  selectBlockAtSelection: docsSelectBlockAtSelection
+};
+window.docsSelection = window.DocsSelection;

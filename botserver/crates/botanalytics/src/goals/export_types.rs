@@ -243,6 +243,9 @@ pub struct ExportedCheckIn {
     /// `manual`, `import`, `auto` or `demo`.
     pub source: String,
     pub created_at: DateTime<Utc>,
+    /// #4280 — approved commitment revision that scored this reading.
+    #[serde(default)]
+    pub commitment_revision: i32,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

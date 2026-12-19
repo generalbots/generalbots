@@ -325,10 +325,22 @@ pub async fn handle_chart_form(
     let mut params = query;
     merge_json_body(&mut params, body);
     let sheet_id = params.get("id").cloned().unwrap_or_else(String::new);
+    let worksheet_index = params
+        .get("worksheet_index")
+        .cloned()
+        .unwrap_or_else(|| "0".to_string());
+    let error_text = html_escape(&t(lang, "form.chart.error"));
+    let forbidden_text = html_escape(&t(lang, "form.chart.forbidden"));
+    let stale_text = html_escape(&t(lang, "form.chart.stale"));
+    let invalid_text = html_escape(&t(lang, "form.chart.invalid_range"));
+    let empty_text = html_escape(&t(lang, "form.chart.preview_empty"));
+    let retry_text = html_escape(&t(lang, "form.chart.retry"));
+    let preview_hint = html_escape(&t(lang, "form.chart.preview_hint"));
+    let title_placeholder = html_escape(&t(lang, "form.chart.title_placeholder"));
     Html(format!(
-        r##"<form class="ss-form" id="chart-form" hx-post="/api/sheet/chart" hx-vals='{{"id":"{id}"}}' hx-swap="none" hx-on::after-request="if(event.detail.successful) this.closest('.ss-modal').remove()" style="padding:16px;display:flex;flex-direction:column;gap:12px;">
-<label style="color:var(--sheet-fg, #f8fafc);font-size:13px;">{chart_type}
-<select name="chart_type" style="width:100%;padding:8px;background:var(--sheet-bg, #0f172a);border:1px solid var(--sheet-border, #334155);border-radius:4px;color:var(--sheet-fg, #f8fafc);margin-top:4px;">
+        r##"<form class="ss-form gb-chart-form" id="chart-form" hx-post="/api/sheet/chart" hx-vals='{{"id":"{id}"}}' hx-swap="none" data-bound-sheet-id="{id}" data-bound-worksheet="{worksheet_index}" data-chart-error="{error_text}" data-chart-forbidden="{forbidden_text}" data-chart-stale="{stale_text}" data-chart-invalid="{invalid_text}" data-chart-empty="{empty_text}" data-chart-retry="{retry_text}" hx-on::after-request="if(window.gbSheetChartFormAfterRequest)window.gbSheetChartFormAfterRequest(event,this)">
+<label class="gb-chart-field"><span>{chart_type}</span>
+<select name="chart_type" required>
 <option value="bar">{bar}</option>
 <option value="line">{line}</option>
 <option value="pie">{pie}</option>
@@ -337,16 +349,26 @@ pub async fn handle_chart_form(
 <option value="column">{column}</option>
 </select>
 </label>
-<label style="color:var(--sheet-fg, #f8fafc);font-size:13px;">{data_range}
-<input type="text" name="data_range" placeholder="A1:D10" required style="width:100%;padding:8px;background:var(--sheet-bg, #0f172a);border:1px solid var(--sheet-border, #334155);border-radius:4px;color:var(--sheet-fg, #f8fafc);margin-top:4px;" />
+<label class="gb-chart-field"><span>{data_range}</span>
+<input type="text" name="data_range" placeholder="A1:D10" required autocomplete="off" />
 </label>
-<label style="color:var(--sheet-fg, #f8fafc);font-size:13px;">{title}
-<input type="text" name="title" placeholder="Vendas por Trimestre" style="width:100%;padding:8px;background:var(--sheet-bg, #0f172a);border:1px solid var(--sheet-border, #334155);border-radius:4px;color:var(--sheet-fg, #f8fafc);margin-top:4px;" />
+<label class="gb-chart-field"><span>{label_range}</span>
+<input type="text" name="label_range" placeholder="A2:A3" autocomplete="off" />
 </label>
-<label style="color:var(--sheet-fg, #f8fafc);font-size:13px;">{anchor}
-<input type="text" name="anchor" value="F2" style="width:100%;padding:8px;background:var(--sheet-bg, #0f172a);border:1px solid var(--sheet-border, #334155);border-radius:4px;color:var(--sheet-fg, #f8fafc);margin-top:4px;" />
+<label class="gb-chart-field"><span>{title}</span>
+<input type="text" name="title" placeholder="{title_placeholder}" autocomplete="off" />
 </label>
-<button type="submit" style="background:#3b82f6;color:white;border:none;padding:10px;border-radius:4px;cursor:pointer;font-weight:600;">{submit}</button>
+<label class="gb-chart-field"><span>{anchor}</span>
+<input type="text" name="anchor" value="F2" placeholder="F2" autocomplete="off" />
+</label>
+<div class="gb-chart-preview" data-chart-preview role="status" aria-live="polite">
+<p class="gb-chart-preview-hint" data-chart-preview-hint>{preview_hint}</p>
+</div>
+<div class="gb-chart-actions">
+<button type="submit" class="gb-chart-submit" data-chart-submit>{submit}</button>
+<button type="button" class="gb-chart-retry" data-chart-retry hidden>{retry_text}</button>
+</div>
+<p class="gb-chart-status" data-chart-status role="status" aria-live="polite" aria-atomic="true"></p>
 </form>"##,
         chart_type = t(lang, "form.chart.type"),
         bar = t(lang, "form.chart.bar"),
@@ -356,9 +378,19 @@ pub async fn handle_chart_form(
         area = t(lang, "form.chart.area"),
         column = t(lang, "form.chart.column"),
         data_range = t(lang, "form.chart.data_range"),
+        label_range = t(lang, "form.chart.label_range"),
         title = t(lang, "form.chart.title"),
+        title_placeholder = title_placeholder,
         anchor = t(lang, "form.chart.anchor"),
         submit = t(lang, "form.chart.submit"),
+        preview_hint = preview_hint,
+        error_text = error_text,
+        forbidden_text = forbidden_text,
+        stale_text = stale_text,
+        invalid_text = invalid_text,
+        empty_text = empty_text,
+        retry_text = retry_text,
+        worksheet_index = html_escape(&worksheet_index),
         id = html_escape(&sheet_id)
     ))
 }

@@ -5,6 +5,10 @@ const API_BASE = '/api/fraud';
 const state = { transactions: [], rules: [], blocklist: [], reports: [], events: [] };
 const errors = Object.create(null);
 const pendingBlocklistRemovals = new Set();
+let reportsAvailable = false;
+let reportRevision = 0;
+let reportBranch = "";
+const reportActions = window.GBFraudActions;
 
 // #3673 — several app windows share one document. Resolve the window that
 // owns an element so tab and modal work never reaches into a sibling window.
@@ -77,7 +81,8 @@ function tableHtml(headers, rows) {
 }
 
 function showToast(message, type = 'success') {
-  const toast = document.getElementById('toast');
+  const toast = fraudRoot.querySelector('#toast');
+  if (!toast || !toast.isConnected) return;
   toast.textContent = message;
   toast.className = `toast ${type} show`;
   setTimeout(() => toast.classList.remove('show'), 3000);
@@ -241,31 +246,57 @@ function focusBlocklistAction(blockId, index) {
 }
 
 function renderReports(data) {
-  const container = document.getElementById('reportsContainer');
+  const container = fraudRoot.querySelector('#reportsContainer');
   if (!container) return;
-  if (tableFailure(container, 'reports', loadReports, 'table')) return;
+  const generateButton = fraudRoot.querySelector('#btnGerarRelatorio');
+  if (generateButton) {
+    generateButton.disabled = !reportsAvailable || !!errors.reports;
+    generateButton.setAttribute('aria-disabled', String(generateButton.disabled));
+    generateButton.title = reportsAvailable
+      ? ''
+      : t('fraud-reports-unavailable', 'Report generation is unavailable in this build');
+  }
+  if (!data.length && tableFailure(container, 'reports', loadReports, 'table')) return;
+  if (!reportsAvailable) {
+    if (states) {
+      states.empty(container, {
+        titleKey: 'fraud-reports-unavailable',
+        titleFallback: 'Report generation is unavailable in this build'
+      });
+    } else {
+      container.innerHTML = '<div class="empty-state" role="status"><span>' +
+        escapeHtml(t('fraud-reports-unavailable', 'Report generation is unavailable in this build')) +
+        '</span></div>';
+    }
+    return;
+  }
   if (!data.length) {
     emptyTable(container, 'fraud-empty-reports', 'No reports generated');
     return;
   }
-  container.innerHTML = tableHtml(
+  const staleBanner = errors.reports
+    ? '<div class="empty-state" role="status"><span>' +
+      escapeHtml(t('fraud-error-refresh-reports', 'Reports could not be refreshed; showing the last loaded report list')) +
+      '</span></div>'
+    : '';
+  container.innerHTML = staleBanner + tableHtml(
     [t('fraud-col-period', 'Period'), t('fraud-col-transactions', 'Transactions'), t('fraud-col-blocked', 'Blocked'),
       t('fraud-col-review', 'Review'), t('fraud-col-false-positive', 'False Positive'), t('fraud-col-actions', 'Actions')],
     data.map(report => '<tr>'
-      + '<td>' + (report.period || report.periodo || '-') + '</td>'
-      + '<td>' + (report.total_transactions || report.total || 0) + '</td>'
-      + '<td>' + (report.blocked || report.bloqueadas || 0) + '</td>'
-      + '<td>' + (report.review || report.revisao || 0) + '</td>'
-      + '<td>' + (report.false_positive_rate || report.falso_positivo || '0%') + '</td>'
-      + '<td><button class="btn btn-secondary btn-sm" data-download-report="' + report.id + '">' +
+      + '<td>' + escapeHtml(String(report.period ?? report.periodo)) + '</td>'
+      + '<td>' + escapeHtml(String(report.total_transactions ?? report.total)) + '</td>'
+      + '<td>' + escapeHtml(String(report.blocked ?? report.bloqueadas ?? '—')) + '</td>'
+      + '<td>' + escapeHtml(String(report.review ?? report.revisao ?? '—')) + '</td>'
+      + '<td>' + escapeHtml(String(report.false_positive_rate ?? report.falso_positivo ?? '—')) + '</td>'
+      + '<td><button class="btn btn-secondary btn-sm" data-download-report="' + escapeHtml(String(report.id)) + '">' +
         escapeHtml(t('action-download', 'Download')) + '</button></td>'
       + '</tr>')
   );
 
   container.querySelectorAll('[data-download-report]').forEach(btn => {
     btn.addEventListener('click', () => {
-      if (window.GBFraudActions && typeof window.GBFraudActions.downloadReport === 'function') {
-        window.GBFraudActions.downloadReport(btn.dataset.downloadReport);
+      if (reportActions && typeof reportActions.downloadReport === 'function') {
+        reportActions.downloadReport(btn.dataset.downloadReport, btn);
       }
     });
   });
@@ -329,17 +360,15 @@ async function loadAll() {
   showLoading('transactionsTableContainer', 'table');
   showLoading('rulesTableContainer', 'table');
   showLoading('blocklistTableContainer', 'table');
-  showLoading('reportsContainer', 'table');
-  const [transactions, rules, blocklist, reports] = await Promise.all([
+  const [transactions, rules, blocklist] = await Promise.all([
     fetchData('transactions', 'transactions'),
     fetchData('rules', 'rules'),
-    fetchData('blocklist', 'blocklist'),
-    fetchData('reports', 'reports')
+    fetchData('blocklist', 'blocklist')
   ]);
   renderTransactions(transactions);
   renderRules(rules);
   renderBlocklist(blocklist);
-  renderReports(reports);
+  await loadReports();
   updateStats();
   await loadEvents();
 }
@@ -357,10 +386,42 @@ async function loadRules() {
   renderRules(state.rules);
 }
 
+async function readReportCatalog() {
+  const resp = await fetch(`${API_BASE}/reports`);
+  if (!resp.ok) throw Object.assign(new Error("Report catalog unavailable"), { status: resp.status });
+  const payload = await resp.json();
+  const branch = String(payload?.branch_id || "");
+  if (reportBranch && reportBranch !== branch) throw Object.assign(new Error("Report scope changed"), { status: 403 });
+  if (payload?.available === false || payload?.error === 'report_generation_unavailable') {
+    return { available: false, items: [], branch };
+  }
+  const items = Array.isArray(payload) ? payload : (payload?.items ?? payload?.data);
+  if (payload?.success === false || payload?.error || !Array.isArray(items) ||
+      !items.every(reportActions.readableReport)) throw new Error("Invalid report catalog");
+  return { available: true, items, branch };
+}
+
 async function loadReports() {
-  showLoading('reportsContainer', 'table');
-  await fetchData('reports', 'reports');
-  renderReports(state.reports);
+  const revision = ++reportRevision;
+  const container = fraudRoot.querySelector('#reportsContainer');
+  if (!container) return false;
+  if (!state.reports.length && states) states.loading(container, 'table');
+  try {
+    const catalog = await readReportCatalog();
+    if (revision !== reportRevision || !container.isConnected) return false;
+    reportBranch = catalog.branch;
+    reportsAvailable = catalog.available;
+    state.reports = catalog.items;
+    delete errors.reports;
+    renderReports(state.reports);
+    return reportsAvailable;
+  } catch (err) {
+    if (revision !== reportRevision || !container.isConnected) return false;
+    errors.reports = { status: err.status || 0, denied: err.status === 401 || err.status === 403 };
+    if (errors.reports.denied) state.reports = [];
+    renderReports(state.reports);
+    return false;
+  }
 }
 
 async function loadBlocklist({ focusIndex, notifyRefreshFailure = false } = {}) {
@@ -393,6 +454,11 @@ document.getElementById('filterStatus').addEventListener('change', (e) => {
 if (window.GBFraudActions && typeof window.GBFraudActions.init === 'function') {
   window.GBFraudActions.init({
     apiBase: API_BASE,
+    root: fraudRoot,
+    loadReports,
+    readReportCatalog,
+    reportRevision: () => reportRevision,
+    reportBranch: () => reportBranch,
     t: t,
     state: state,
     showToast: showToast,

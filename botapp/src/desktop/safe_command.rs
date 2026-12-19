@@ -5,8 +5,19 @@ use std::sync::LazyLock;
 
 use super::no_window::NoConsoleWindow;
 
-static ALLOWED_COMMANDS: LazyLock<HashSet<&'static str>> =
-    LazyLock::new(|| HashSet::from(["rclone", "notify-send", "osascript"]));
+static ALLOWED_COMMANDS: LazyLock<HashSet<&'static str>> = LazyLock::new(|| {
+    HashSet::from([
+        "rclone",
+        "notify-send",
+        "osascript",
+        "xdg-mime",
+        "gnome-control-center",
+        "systemsettings5",
+        "update-desktop-database",
+        "gtk-update-icon-cache",
+        "xdg-desktop-menu",
+    ])
+});
 
 static FORBIDDEN_SHELL_CHARS: LazyLock<HashSet<char>> = LazyLock::new(|| {
     HashSet::from([

@@ -19,6 +19,7 @@ canvas-chat-group-q = Expliquez ce groupe et comment il a été assemblé.
 canvas-drag-cancelled = Déplacement annulé
 canvas-selection-locked = Le calque ou l’élément est verrouillé. Déverrouillez-le pour le déplacer ou le supprimer.
 canvas-selection-hint = Les flèches déplacent · Maj déplace de 10 px
+canvas-text-prompt = Contenu du texte :
 
 # Missing keys restored from the UI fallbacks (#i18n gate)
 outline-title = Outline

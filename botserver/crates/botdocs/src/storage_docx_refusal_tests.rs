@@ -1,8 +1,58 @@
 //! #3264 — a DOCX patch that cannot be applied never rebuilds the document
 //! from the flattened model: the stored package stays byte-for-byte untouched,
 //! the refusal is typed, and only `allow_regenerate` can replace it.
+//!
+//! #4255 — the cold storage fault matrix extends these refusal guarantees in
+//! `storage_docx_cold_failure_tests.rs` (timeout, denied read, missing package
+//! with source marker, truncated package, stale fingerprint, failed import
+//! persist, interrupted package/fingerprint write) with zero-write assertions.
+//! Retry-once, résumé 7 tables/34 cells, FIN-204 workday header/footer/table
+//! and version-conflict preservation live in `storage_docx_retry_tests.rs` and
+//! `storage_drive_cold_save_tests.rs`.
 use super::test_support::*;
 use super::*;
+
+#[derive(Debug)]
+struct UnreadableOrigin {
+    package_key: String,
+}
+
+impl DocxSourceStore for UnreadableOrigin {
+    fn read(&self, key: &str) -> BoxFutureVecU8 {
+        let error = if key == self.package_key {
+            "missing object"
+        } else {
+            "connection timed out"
+        };
+        Box::pin(async move { Err(error.to_string()) })
+    }
+
+    fn write(&self, _key: &str, _bytes: Vec<u8>, _content_type: &str) -> BoxFutureUnit {
+        panic!("an uncertain source must not be written")
+    }
+}
+
+#[tokio::test]
+async fn missing_source_with_unreadable_origin_is_never_rebuilt() {
+    let doc_id = new_doc_id("unreadable-origin");
+    let store = UnreadableOrigin {
+        package_key: docx_path("bob", &doc_id),
+    };
+    let result = bytes_with_fidelity_from(
+        &store,
+        "bob",
+        &doc_id,
+        "Report",
+        "<p>Edited</p>",
+        DocxRegenerate::Allow,
+    )
+    .await;
+    assert!(matches!(
+        result,
+        Err(DocxSourceError::Refused(report))
+            if report.warning_codes() == "docx_source_read_failed"
+    ));
+}
 
 /// #3264 — an unreadable stored package is refused with a typed reason and is
 /// left untouched; the save does not quietly replace it with a rebuild.

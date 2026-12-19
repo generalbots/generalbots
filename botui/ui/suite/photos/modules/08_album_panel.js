@@ -7,7 +7,9 @@
  * references. The Save button is the only path that persists an album, so a
  * review can always be cancelled without touching the store or Drive. */
 (function (window) {
-  if (window.GBPhotosAlbumPanel) return;
+  var root = document.currentScript?.parentElement?.querySelector(".gb-photos") ||
+    document.querySelector(".gb-photos");
+  if (!root || root.gbPhotosAlbumPanel) return;
 
   function t(key, fallback, params) {
     var raw = window.gbT ? window.gbT(key, fallback, params) : fallback;
@@ -17,7 +19,7 @@
     });
   }
 
-  function el(id) { return document.getElementById(id); }
+  function el(id) { return root.querySelector("#" + id); }
   function model() { return window.GBPhotosAlbums; }
   function selection() { return window.GBPhotosSelection; }
 
@@ -129,8 +131,8 @@
         row.appendChild(notice);
       } else {
         row.appendChild(button(t("photos-album-preview", "Preview"), "photos-retry", function () {
-          if (window.GBPhotosLightbox && typeof window.GBPhotosLightbox.open === "function") {
-            window.GBPhotosLightbox.open({ path: member.path, name: member.name, trigger: row });
+          if (root.gbPhotosLightbox && typeof root.gbPhotosLightbox.open === "function") {
+            root.gbPhotosLightbox.open({ path: member.path, name: member.name, trigger: row });
           }
         }));
       }
@@ -222,15 +224,17 @@
       }
     });
     if (selection()) {
-      selection().onChange(function () { if (reviewOpen()) renderReview(); });
+      var unsubscribeSelection = selection().onChange(function () { if (reviewOpen()) renderReview(); });
+      if (window.GBPhotosMedia) window.GBPhotosMedia.bindDispose(root, unsubscribeSelection);
     }
     if (model()) {
-      model().onChange(function () {
+      var unsubscribeAlbums = model().onChange(function () {
         renderList();
         renderDetail();
         paintStatus();
         if (reviewOpen()) renderReview();
       });
+      if (window.GBPhotosMedia) window.GBPhotosMedia.bindDispose(root, unsubscribeAlbums);
     }
   }
 
@@ -241,7 +245,7 @@
     paintStatus();
   }
 
-  window.GBPhotosAlbumPanel = {
+  root.gbPhotosAlbumPanel = {
     init: init,
     renderList: renderList,
     renderDetail: renderDetail,

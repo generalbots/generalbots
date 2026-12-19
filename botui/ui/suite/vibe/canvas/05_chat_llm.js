@@ -171,7 +171,9 @@
                     if (!parsed || !parsed.zones) return;
                     clearInterval(timer);
                     var design = { kind: "vibe-design", version: 3, generatedAt: new Date().toISOString(),
-                        source: "llm", title: parsed.title || V.projectKey(), svg: svgFromZones(parsed.zones, parsed.title || V.projectKey()) };
+                        source: "llm", title: parsed.title || V.projectKey(),
+                        zones: parsed.zones || [],
+                        svg: svgFromZones(parsed.zones, parsed.title || V.projectKey()) };
                     V.setGeneratedDesign(design);
                     V.render();
                     var content = { kind: "vibe-design", version: 3, elements: V.state.elements, connectors: V.state.connectors, generated: V.state.generated };

@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://generalbots.org/security/assurance/pilot-signoff.schema.json",
+  "title": "General Bots pilot security sign-off (restricted versioned record)",
+  "description": "Canonical private sign-off record schema generalbots.pilot.signoff/1.0. Keep real records in restricted storage; committed fixtures are synthetic. Field aliases (controls->lanes, result->status, expires_at->expires, identity_organization->identity_boundaries and camelCase spellings) are accepted only by the controlled importer and evaluator, never as an alternative mixed record. Decisions are go, no_go or expired; lane statuses are pass, fail or missing (public blocked is derived).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "classification", "candidate", "lanes"],
+  "properties": {
+    "schema": {
+      "const": "generalbots.pilot.signoff/1.0"
+    },
+    "classification": {
+      "const": "restricted"
+    },
+    "migration_errors": {
+      "type": "array",
+      "description": "Present only on an incomplete migrated record; every entry blocks go.",
+      "items": {"type": "string", "minLength": 1}
+    },
+    "candidate": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "build_id",
+        "build_digest",
+        "edition",
+        "config_revision",
+        "feature_inventory",
+        "cohort",
+        "review_owner",
+        "reviewed_at",
+        "expires"
+      ],
+      "properties": {
+        "build_id": {"type": "string", "minLength": 1},
+        "build_digest": {
+          "type": "string",
+          "pattern": "^(?:sha256:)?[0-9a-fA-F]{64}$"
+        },
+        "edition": {"type": "string", "minLength": 1},
+        "config_revision": {"type": "string", "minLength": 1},
+        "feature_inventory": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {"type": "string", "minLength": 1}
+        },
+        "cohort": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "max_accounts"],
+          "properties": {
+            "id": {"type": "string", "minLength": 1},
+            "max_accounts": {"type": "integer", "minimum": 1},
+            "external": {"type": "boolean"}
+          }
+        },
+        "review_owner": {"type": "string", "minLength": 1},
+        "reviewed_at": {"type": "string", "format": "date"},
+        "expires": {"type": "string", "format": "date"}
+      }
+    },
+    "lanes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": ["lane", "status"],
+        "properties": {
+          "lane": {
+            "enum": [
+              "identity_boundaries",
+              "durable_data",
+              "collaboration_mobile",
+              "import_ai",
+              "operations"
+            ]
+          },
+          "status": {"enum": ["pass", "fail", "missing"]},
+          "build_digest": {
+            "type": "string",
+            "pattern": "^(?:sha256:)?[0-9a-fA-F]{64}$"
+          },
+          "config_revision": {"type": "string", "minLength": 1},
+          "private_evidence_ref": {
+            "type": "string",
+            "pattern": "^restricted://"
+          },
+          "approved_by": {"type": "string", "minLength": 1},
+          "reviewed_at": {"type": "string", "format": "date"},
+          "expires": {"type": "string", "format": "date"}
+        }
+      }
+    },
+    "residual_risks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": [
+          "severity",
+          "scope",
+          "approved_by",
+          "expires",
+          "private_evidence_ref"
+        ],
+        "properties": {
+          "severity": {"enum": ["high", "medium", "low"]},
+          "scope": {"type": "string", "minLength": 1},
+          "approved_by": {"type": "string", "minLength": 1},
+          "expires": {"type": "string", "format": "date"},
+          "private_evidence_ref": {
+            "type": "string",
+            "pattern": "^restricted://"
+          }
+        }
+      }
+    }
+  }
+}

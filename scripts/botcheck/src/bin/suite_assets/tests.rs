@@ -212,3 +212,151 @@ fn js_size_counts_universal_newlines_and_does_not_scan_exclusions() {
         format!("FAIL: suite root not found: {}\n", missing.display())
     );
 }
+
+fn repo_text(relative: &str) -> String {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .join(relative);
+    fs::read_to_string(&path).unwrap_or_else(|error| panic!("read {}: {error}", path.display()))
+}
+
+#[test]
+fn sheet_first_window_pending_and_open_generation_contracts() {
+    let pipeline = repo_text("botui/ui/suite/sheet/js/constants/05b_open_pipeline.js");
+    assert!(
+        pipeline.contains("if (meta.pending === true || meta.status === \"pending\" ||"),
+        "coversFirstViewport must reject a pending first tile"
+    );
+    assert!(
+        pipeline.contains("Array.isArray(sheet.worksheets) && sheet.worksheets.length > 0"),
+        "an empty workbook model cannot cover the first viewport"
+    );
+    assert!(
+        pipeline.contains("grid.viewportHeight === 0")
+            && pipeline.contains("grid.viewportWidth === 0"),
+        "an unlaid grid must use the default first viewport"
+    );
+
+    let cache = repo_text(
+        "botui/ui/suite/sheet/js/modules-sheet-advanced/46_window_cache.js",
+    );
+    assert!(
+        cache.contains("if (meta.pending || (!meta.complete")
+            && cache.contains("if (prior && prior.pending)"),
+        "pending tiles must never be cached or answered 304 from a partial copy"
+    );
+    assert!(
+        cache.contains("var partial = body.status === \"partial\"")
+            && cache.contains("continuation: meta.continuation")
+            && cache.contains("}, prior);"),
+        "partial status and continuation must survive caching"
+    );
+
+    let geometry = repo_text("botui/ui/suite/sheet/js/constants/02_grid_geometry.js");
+    assert!(
+        geometry.contains("self.pendingRange") && geometry.contains("data.status === \"pending\""),
+        "pending range responses must not be deduplicated as complete"
+    );
+    assert!(
+        geometry
+            .split("VirtualGrid.invalidateAllCells = function () {")
+            .nth(1)
+            .is_some_and(|rest| rest[..rest.find("};").unwrap_or(rest.len())].contains("this.pendingRange = null")),
+        "invalidateAllCells must clear pendingRange"
+    );
+
+    let boot = repo_text("botui/ui/suite/sheet/sheet-inline/02_boot.js");
+    assert!(
+        boot.contains("existing.key === options.key && existing.state === 'pending'")
+            && boot.contains("existing.cancel()")
+            && boot.contains("_controller.abort()"),
+        "per-window opens deduplicate, cancel and abort superseded requests"
+    );
+    assert!(
+        boot.contains("isSheetOpenCurrent(inst, openToken, options.target)"),
+        "stale open responses must not bind"
+    );
+
+    let drive = repo_text("botui/ui/suite/drive/modules/02_api.js");
+    assert!(
+        drive.contains("other.state === \"loading\"") && drive.contains("other.cancel()"),
+        "a new drive sheet open cancels a still-loading sheet window"
+    );
+    assert!(
+        drive.contains("controller = null;")
+            && drive
+                .split("entry.reload = function () {")
+                .nth(1)
+                .is_some_and(|rest| rest[..rest.find("var request = fetch").unwrap_or(rest.len())].contains("controller.abort()")),
+        "reload aborts the prior request before starting a new generation"
+    );
+
+    let deeplink = repo_text("botui/ui/suite/sheet/sheet-inline/03_deeplink.js");
+    assert!(
+        deeplink.contains("existingEntry.state !== 'cancelled'")
+            && deeplink.contains("beginSheetOpen")
+            && deeplink.contains("isSheetOpenCurrent"),
+        "deep links deduplicate an existing entry and drop stale fetch replies"
+    );
+
+    let sheet_boot = repo_text("botui/ui/suite/sheet/js/constants/06_boot.js");
+    let covers_at = sheet_boot
+        .find("coversFirstViewport(loaded, grid")
+        .expect("boot covers check");
+    let init_at = sheet_boot
+        .find("grid.init(host);")
+        .expect("boot grid init");
+    assert!(covers_at < init_at, "boot decides skipFirstRange before grid.init");
+    assert!(
+        sheet_boot.contains("prime(loaded, grid, { worksheetIndex: bootIndex"),
+        "boot primes the resolved worksheet index"
+    );
+
+    let sidebar = repo_text("botui/ui/suite/sheet/sheet-inline/01_sidebar_a.js");
+    assert!(
+        sidebar.contains("coversFirstViewport(loaded, VG")
+            && sidebar.contains("prime(loaded, VG, { worksheetIndex: wsIndex"),
+        "render skips only a covering tile and primes the active worksheet"
+    );
+
+    let html = repo_text("botui/ui/suite/sheet/sheet.html");
+    let cache_at = html.find("46_window_cache.js").expect("window cache script");
+    let boot_at = html.find("constants/06_boot.js").expect("boot script");
+    assert!(cache_at < boot_at, "window cache installs before sheet boot");
+}
+
+#[test]
+fn first_window_markers_bound_caps_and_deep_rows_in_rust() {
+    let book = repo_text(
+        "botserver/crates/botsheet/src/storage/xlsx_first_window_book.rs",
+    );
+    assert!(
+        book.contains("marker_ends_in_tag_name")
+            && book.contains("is_tag_boundary")
+            && book.contains("MarkerCounter::new(b\"<row\")")
+            && book.contains("MarkerCounter::new(b\"<c\")"),
+        "preflight markers must count attribute-free tags with a name boundary"
+    );
+    let import = repo_text("botserver/crates/botsheet/src/storage/import/xlsx.rs");
+    assert!(
+        import.contains("count_marker_in_chunk(&buffer[..read], b\"<row\"")
+            && import.contains("boundary_required"),
+        "import row preflight must match attribute-free rows"
+    );
+    let scan = repo_text(
+        "botserver/crates/botsheet/src/storage/xlsx_first_window_scan.rs",
+    );
+    assert!(
+        scan.contains("if col > range.end_col {")
+            && scan.contains("let remaining = MAX_CELL_TEXT.saturating_sub(target.len());"),
+        "empty-cell continuation and byte-bounded text truncation stay intact"
+    );
+    let first = repo_text(
+        "botserver/crates/botsheet/src/storage/xlsx_first_window.rs",
+    );
+    assert!(
+        first.contains("let next_row = if pending {")
+            && first.contains("shared_text_truncated"),
+        "pending continuation takes precedence and shared-string truncation is reported"
+    );
+}

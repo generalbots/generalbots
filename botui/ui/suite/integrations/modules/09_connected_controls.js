@@ -82,10 +82,17 @@
             return;
         }
         root.dataset.connectedControlsReady = "true";
+        var listen = function (target, type, handler, options) {
+            if (typeof namespace.listenRoot === "function") {
+                namespace.listenRoot(root, target, type, handler, options);
+            } else {
+                target.addEventListener(type, handler, options);
+            }
+        };
         var search = root.querySelector("[data-connected-search]");
         var sort = root.querySelector("[data-connected-sort]");
         if (search) {
-            search.addEventListener("input", function () {
+            listen(search, "input", function () {
                 var state = namespace.getState(root);
                 if (state) {
                     state.connectedQuery = search.value.trim();
@@ -94,7 +101,7 @@
             });
         }
         if (sort) {
-            sort.addEventListener("change", function () {
+            listen(sort, "change", function () {
                 var state = namespace.getState(root);
                 if (state) {
                     state.connectedSort = sort.value;
@@ -102,7 +109,7 @@
                 }
             });
         }
-        root.addEventListener("click", function (event) {
+        listen(root, "click", function (event) {
             var clear = event.target && event.target.closest
                 ? event.target.closest('[data-action="clear-connected-search"]')
                 : null;

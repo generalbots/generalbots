@@ -41,6 +41,7 @@
     var assist = null;
     var draft = null;
     var viewRevision = 0;
+    var receipts = [];
 
     host.innerHTML =
       '<section class="social-inline" aria-labelledby="socialInlineTitle">' +
@@ -165,30 +166,73 @@
         : t("social-no-community", "No community");
     }
 
-    function canPublish() {
-      var community = selectedCommunity();
+    function destinationLabel(id) {
+      var community = communities.find(function (item) { return String(item.id) === String(id); });
+      return community ? (community.name || community.slug || community.id)
+        : (id ? String(id) : t("social-no-community", "No community"));
+    }
+
+    function destinationAllowed(id) {
+      var community = communities.find(function (item) { return String(item.id) === String(id); });
       if (community && community.can_post === false) return false;
       if (community && community.permissions && community.permissions.can_post === false) return false;
       return true;
     }
 
-    function hideReceipt() {
-      receipt.hidden = true;
-      receipt.innerHTML = "";
+    function canPublish() {
+      return destinationAllowed(current);
     }
 
-    function showReceipt(ok, label) {
-      receipt.hidden = false;
-      receipt.innerHTML = '<span class="social-inline-receipt-item ' +
-        (ok ? "is-ok" : "is-error") + '">' + (ok ? "✓ " : "✗ ") + esc(label) + "</span>";
-      if (!ok) {
-        receipt.innerHTML += '<button type="button" class="social-inline-retry" ' +
-          'id="socialInlineRetry">' + esc(t("social-retry-failed", "Retry this destination")) + "</button>";
-        var retry = document.getElementById("socialInlineRetry");
-        if (retry) retry.addEventListener("click", function () {
-          if (!publish.disabled) publish.click();
-        });
+    function renderReceipts() {
+      if (!receipts.length) {
+        receipt.hidden = true;
+        receipt.innerHTML = "";
+        return;
       }
+      receipt.hidden = false;
+      var failures = 0;
+      receipt.innerHTML = receipts.map(function (entry) {
+        var outcome = entry.ok
+          ? t("social-receipt-published", "Published to {community}", { community: entry.name })
+          : t("social-receipt-failed", "Could not publish to {community}", { community: entry.name });
+        var html = '<span class="social-inline-receipt-item ' +
+          (entry.ok ? "is-ok" : "is-error") + '" data-receipt-destination="' +
+          esc(entry.destination) + '">' + (entry.ok ? "✓ " : "✗ ") + esc(outcome) + "</span>";
+        if (!entry.ok) {
+          failures += 1;
+          var retryId = failures === 1 ? "socialInlineRetry" : "socialInlineRetry" + failures;
+          html += '<button type="button" class="social-inline-retry" id="' + retryId +
+            '" data-retry-destination="' + esc(entry.destination) + '">' +
+            esc(t("social-retry-destination", "Retry {community}", { community: entry.name })) + "</button>";
+        }
+        return html;
+      }).join("");
+      var buttons = receipt.querySelectorAll ? receipt.querySelectorAll(".social-inline-retry") : [];
+      Array.prototype.forEach.call(buttons, function (button) {
+        button.addEventListener("click", function () {
+          retryDestination(button.getAttribute("data-retry-destination") || "");
+        });
+      });
+    }
+
+    function recordReceipt(destination, name, ok) {
+      receipts = receipts.filter(function (entry) { return entry.destination !== destination; });
+      receipts.push({ destination: destination, name: name, ok: ok });
+      renderReceipts();
+    }
+
+    function clearReceipt(destination) {
+      receipts = receipts.filter(function (entry) { return entry.destination !== destination; });
+      renderReceipts();
+    }
+
+    function retryDestination(destination) {
+      if (busy) return;
+      var failed = receipts.find(function (entry) {
+        return entry.destination === destination && !entry.ok;
+      });
+      if (!failed) return;
+      publishDestination(destination);
     }
 
     function updateDestination() {
@@ -356,7 +400,6 @@
     communitySelect.addEventListener("change", function () {
       saveCurrent();
       hideAssist();
-      hideReceipt();
       current = communitySelect.value;
       restoreDraft(current);
       updateDestination();
@@ -393,29 +436,51 @@
       }
     });
 
-    publish.addEventListener("click", async function () {
+    async function publishDestination(destination) {
       if (busy) return;
-      var text = content.value.trim();
-      if (!text) {
-        status.textContent = t("social-content-required", "Write something before publishing.");
-        content.focus();
-        return;
+      var isCurrent = destination === current;
+      var sent;
+      var text;
+      if (isCurrent) {
+        text = content.value.trim();
+        if (!text) {
+          status.textContent = t("social-content-required", "Write something before publishing.");
+          content.focus();
+          return;
+        }
+        if (!canPublish()) {
+          status.textContent = t("social-publish-denied", "You no longer have permission to publish here.");
+          return;
+        }
+        sent = saveCurrent(true);
+      } else {
+        var saved = readDraft(destination);
+        text = String(saved.text || "").trim();
+        if (!text) {
+          status.textContent = t("social-content-required", "Write something before publishing.");
+          return;
+        }
+        if (!destinationAllowed(destination)) {
+          status.textContent = t("social-publish-denied", "You no longer have permission to publish here.");
+          return;
+        }
+        sent = {
+          text: String(saved.text || ""),
+          audience: saved.audience || "community",
+          revision: saved.revision || (window.crypto?.randomUUID?.() || (Date.now() + ":" + Math.random()))
+        };
+        if (!saved.revision) storeSet(draftKey(destination), JSON.stringify(sent));
       }
-      if (!canPublish()) {
-        status.textContent = t("social-publish-denied", "You no longer have permission to publish here.");
-        return;
-      }
-      busy = true;
-      publish.disabled = true;
-      status.textContent = t("social-publishing", "Publishing…");
-      hideReceipt();
-      var sent = saveCurrent(true);
-      var destination = current;
+      var destinationName = destinationLabel(destination);
       var revision = viewRevision;
+      busy = true;
+      updateDestination();
+      if (isCurrent) status.textContent = t("social-publishing", "Publishing…");
+      clearReceipt(destination);
       var ownsDraft = function () {
         var audience = audienceSelect.value || "community";
         return host.isConnected && host.contains(content) && current === destination &&
-          draft.revision === sent.revision && content.value === sent.text && audience === sent.audience;
+          draft && draft.revision === sent.revision && content.value === sent.text && audience === sent.audience;
       };
       var body = new URLSearchParams();
       body.set("content", text);
@@ -428,22 +493,22 @@
           body: body.toString()
         });
         if (!response.ok) throw new Error("HTTP " + response.status);
-        if (readDraft(destination).revision !== sent.revision) return;
+        if (readDraft(destination).revision !== sent.revision) {
+          recordReceipt(destination, destinationName, true);
+          return;
+        }
         storeSet(draftKey(destination), "");
         if (!ownsDraft()) {
-          if (viewRevision === revision && current === destination) {
-            status.textContent = t("social-published", "Published.");
-            showReceipt(true, communityName());
-          }
+          recordReceipt(destination, destinationName, true);
           return;
         }
         content.value = "";
         draft = { text: "", audience: sent.audience, revision: "" };
         draftState.textContent = t("social-draft-empty", "No draft yet");
-        if (viewRevision !== revision) return;
         hideAssist();
+        recordReceipt(destination, destinationName, true);
+        if (viewRevision !== revision) return;
         status.textContent = t("social-published", "Published.");
-        showReceipt(true, communityName());
         var clearedDraft = draft;
         var stillOnFeed = function () {
           var tab = document.querySelector(".social-tab.active");
@@ -457,15 +522,19 @@
           }, 0);
         }
       } catch (error) {
-        if (ownsDraft() && viewRevision === revision) {
+        recordReceipt(destination, destinationName, false);
+        if (ownsDraft() && viewRevision === revision && current === destination) {
           status.textContent = t("social-publish-failed", "Could not publish. Your text is still here.");
-          showReceipt(false, communityName());
         }
       } finally {
         busy = false;
         updateDestination();
         updatePreview();
       }
+    }
+
+    publish.addEventListener("click", function () {
+      publishDestination(current);
     });
 
     loadCommunities(false);

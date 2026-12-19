@@ -132,3 +132,8 @@ slides-om-size-apply = 应用幻灯片大小
 slides-om-size-warn-title = 是否重新缩放幻灯片？
 slides-om-size-warn = 将幻灯片大小从 {from} 更改为 {to} 将按比例重新缩放所有对象。是否继续？
 slides-om-status-size-changed = 幻灯片大小已更改为 {size}
+
+# Missing user-facing strings added for UI coverage
+slides-om-local-object-name = {type} {n}
+slides-om-local-more = 另有 {n} 项
+slides-om-local-only-objects = 仅本地 — 未保存到服务器：{objects}

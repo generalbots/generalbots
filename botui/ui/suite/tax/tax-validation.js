@@ -156,6 +156,7 @@
     var labels = {
       checking: t("tax-state-checking", "Checking the document"),
       submitting: t("tax-state-submitting", "Submitting the document"),
+      pending: t("tax-state-pending", "Document pending authorization"),
       accepted: t("tax-state-accepted", "Document accepted"),
       rejected: t("tax-state-rejected", "Document rejected"),
       downloadable: t("tax-state-downloadable", "Document available for download")

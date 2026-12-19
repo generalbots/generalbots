@@ -1,6 +1,9 @@
 //! `vm_lifecycle::lifecycle` — split per #1443 (AGENTS.md 450-line rule).
 
 use super::*;
+use super::recovery::{vm_operation, ProviderState};
+use super::lifecycle_model::{stop_plan, StopPlan};
+use super::restore_plan::{provision_step, ProvisionStep};
 
 pub const VM_INSTANCES_SCHEMA: &str = r"
 CREATE TABLE IF NOT EXISTS vm_instances (
@@ -18,6 +21,8 @@ CREATE TABLE IF NOT EXISTS vm_instances (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+ALTER TABLE vm_instances ADD COLUMN IF NOT EXISTS usage_checkpoint_at TIMESTAMPTZ;
+ALTER TABLE vm_instances ADD COLUMN IF NOT EXISTS provision_attempted BOOLEAN NOT NULL DEFAULT TRUE;
 CREATE UNIQUE INDEX IF NOT EXISTS idx_vm_instances_project_env ON vm_instances(project_id, env);
 CREATE INDEX IF NOT EXISTS idx_vm_instances_branch ON vm_instances(branch_id);
 CREATE INDEX IF NOT EXISTS idx_vm_instances_status ON vm_instances(status);
@@ -28,7 +33,7 @@ CREATE INDEX IF NOT EXISTS idx_vm_instances_status ON vm_instances(status);
 /// for VM projects that need a third tier.
 pub const VALID_ENVS: &[&str] = &["test", "development", "staging", "production"];
 
-pub const VALID_TIERS: &[&str] = &["small", "medium", "large"];
+pub const VALID_TIERS: &[&str] = crate::projects_api::workspace_run_tier_plan::VALID_TIERS;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct VmInstance {
@@ -81,6 +86,7 @@ impl VmLifecycle {
     pub fn ensure_schema(&self) -> Result<(), String> {
         let mut conn = self.conn()?;
         ensure_schema_sql(&mut conn, VM_INSTANCES_SCHEMA, "vm_instances schema")?;
+        ensure_schema_sql(&mut conn, super::VM_CLEANUP_SCHEMA, "vm_cleanup_jobs schema")?;
         Ok(())
     }
 
@@ -92,13 +98,7 @@ impl VmLifecycle {
                 VALID_ENVS.join("/")
             ));
         }
-        let tier = req.tier.trim().to_lowercase();
-        if !VALID_TIERS.contains(&tier.as_str()) {
-            return Err(format!(
-                "invalid tier '{tier}', expected {}",
-                VALID_TIERS.join("/")
-            ));
-        }
+        let tier = crate::projects_api::workspace_run_tier_plan::normalize_tier(&req.tier)?;
         Ok((env, tier))
     }
 
@@ -130,9 +130,35 @@ impl VmLifecycle {
         }
     }
 
+    /// Canonical project slug for every project -> directory mapping: ALM
+    /// repo, workspace key, deploy/publish collection, proxy site slug and VM
+    /// container label. Dots and punctuation are dropped, uppercase is
+    /// lowercased and whitespace/underscore/hyphen separators collapse to a
+    /// single dash, so "standard.generalbots.org" and "My Web App" always map
+    /// to the same directory everywhere.
+    pub fn project_slug(project_name: &str) -> String {
+        let mut out = String::new();
+        let mut last_dash = false;
+        for ch in project_name.trim().chars().take(32) {
+            if ch.is_ascii_alphanumeric() {
+                out.push(ch.to_ascii_lowercase());
+                last_dash = false;
+            } else if (ch == '-' || ch == '_' || ch.is_whitespace()) && !out.is_empty() && !last_dash
+            {
+                out.push('-');
+                last_dash = true;
+            }
+        }
+        if out.is_empty() {
+            "app".to_string()
+        } else {
+            out
+        }
+    }
+
     /// ALM repo name from the project name (g.tmp #744 — repo=project).
     pub fn alm_repo(project_name: &str) -> String {
-        sanitize_part(project_name)
+        Self::project_slug(project_name)
     }
 
     /// #2648 — deterministic tenant discriminator for names shared across
@@ -182,7 +208,7 @@ impl VmLifecycle {
 
     /// #2648 — container names carry the tenant tag so two branches with the
     /// same project name never resolve to the same Incus instance. Format:
-    /// `{project}-{tenant}-{env}[-runner]`. `sanitize_part` caps the project
+    /// `{project}-{tenant}-{env}[-runner]`. `project_slug` caps the project
     /// component at 32 chars; with an 8-char tag and the longest env/runner
     /// suffix the total stays under 64, so the name is a legal DNS label.
     pub fn container_name(project_name: &str, env: &str, runner: bool, branch_id: Uuid) -> String {
@@ -193,7 +219,7 @@ impl VmLifecycle {
         let suffix = if runner { "-runner" } else { "" };
         format!(
             "{}-{}-{}{}",
-            sanitize_part(project_name),
+            Self::project_slug(project_name),
             Self::tenant_tag(branch_id),
             env,
             suffix
@@ -201,12 +227,21 @@ impl VmLifecycle {
     }
 
     /// Creates and starts the container if it does not already exist/run.
-    pub(crate) fn provision_container(&self, container: &str, tier: &str) -> Result<(), String> {
-        if !self.linux_exists(container)? {
-            self.linux_create(container, tier)?;
-        }
-        if !self.linux_running(container)? {
-            self.linux_start(container)?;
+    pub(crate) fn provision_container(
+        &self,
+        container: &str,
+        tier: &str,
+        vm_id: Uuid,
+    ) -> Result<(), String> {
+        let exists = self.linux_exists(container)?;
+        let running = exists && self.linux_running(container)?;
+        match provision_step(exists, running) {
+            ProvisionStep::Create => {
+                self.linux_create(container, tier, vm_id)?;
+                if !self.linux_running(container)? { self.linux_start(container)?; }
+            }
+            ProvisionStep::Start => self.linux_start(container)?,
+            ProvisionStep::ReuseRunning => {}
         }
         Ok(())
     }
@@ -214,27 +249,44 @@ impl VmLifecycle {
     /// Marks a VM row `failed` and records the underlying provisioning error
     /// (#924) so a later request cannot mistake the dead row for a live VM.
     pub(crate) fn set_failed(&self, id: &Uuid, error: &str) -> Result<(), String> {
-        let mut conn = self.conn()?;
-        diesel::sql_query(
-            "UPDATE vm_instances SET status = 'failed', error = $2, updated_at = NOW() WHERE id = $1",
-        )
-        .bind::<diesel::sql_types::Uuid, _>(*id)
-        .bind::<diesel::sql_types::Text, _>(error)
-        .execute(&mut conn)
-        .map_err(|e| format!("mark vm failed: {e}"))?;
-        Ok(())
+        self.update_vm_observation(id, "failed", Some(error))
     }
 
     pub fn stop(&self, vm_id: Uuid) -> Result<VmInstance, String> {
         let inst = self.lookup_by_id(&vm_id)?;
-        if self.linux_available() {
-            self.linux_stop(&inst.container_name)?;
+        let _operation = vm_operation(&self.pool, inst.project_id, &inst.env)?;
+        let inst = self.lookup_by_id(&vm_id)?;
+        self.stop_observed(inst)
+    }
+
+    pub(super) fn stop_observed(&self, inst: VmInstance) -> Result<VmInstance, String> {
+        let mut confirmed_stop = false;
+        let observed = self.provider_state(&inst.container_name);
+        match stop_plan(&observed) {
+            StopPlan::AlreadyStopped => {}
+            StopPlan::StopAndConfirm => {
+                self.update_vm_observation(&inst.id, "running", None)?;
+                if let Err(error) = self.linux_stop(&inst.container_name) {
+                    self.mark_unavailable(&inst, &error)?;
+                    return Err(error);
+                }
+                match self.provider_state(&inst.container_name) {
+                    Ok(ProviderState::Stopped) => confirmed_stop = true,
+                    observed => {
+                        self.reconcile_snapshot(inst, observed)?;
+                        return Err("The VM provider did not confirm that the instance stopped".to_string());
+                    }
+                }
+            }
+            StopPlan::Reconcile => {
+                let result = self.reconcile_snapshot(inst, observed)?;
+                return Err(result.error.unwrap_or_else(|| {
+                    "The VM provider did not find a stoppable instance".to_string()
+                }));
+            }
         }
-        self.set_status(&inst.id, "stopped")?;
-        Ok(VmInstance {
-            status: "stopped".into(),
-            ..inst
-        })
+        self.persist_vm_observation(&inst.id, "stopped", inst.error.as_deref(), confirmed_stop)?;
+        self.lookup_by_id(&inst.id)
     }
 
     pub fn list(&self, project_id: Uuid) -> Result<Vec<VmInstance>, String> {
@@ -251,16 +303,10 @@ impl VmLifecycle {
 
     pub fn sync_status(&self, vm_id: Uuid) -> Result<VmInstance, String> {
         let inst = self.lookup_by_id(&vm_id)?;
-        if !self.linux_available() {
-            return Ok(inst);
-        }
-        let running = self.linux_running(&inst.container_name)?;
-        let wanted = if running { "running" } else { "stopped" };
-        if inst.status != wanted {
-            self.set_status(&inst.id, wanted)?;
-            return self.lookup_by_id(&vm_id);
-        }
-        Ok(inst)
+        let _operation = vm_operation(&self.pool, inst.project_id, &inst.env)?;
+        let vm = self.lookup_by_id(&vm_id)?;
+        let observed = self.provider_state(&vm.container_name);
+        self.reconcile_snapshot(vm, observed)
     }
 
     pub fn get(&self, vm_id: Uuid) -> Result<VmInstance, String> {
@@ -268,15 +314,36 @@ impl VmLifecycle {
     }
 
     pub(crate) fn set_status(&self, id: &Uuid, status: &str) -> Result<(), String> {
-        let mut conn = self.conn()?;
-        diesel::sql_query(
-            "UPDATE vm_instances SET status = $2, error = NULL, updated_at = NOW() WHERE id = $1",
+        self.update_vm_observation(id, status, None)
+    }
+
+    pub(super) fn update_vm_observation(
+        &self,
+        id: &Uuid,
+        status: &str,
+        error: Option<&str>,
+    ) -> Result<(), String> {
+        let sanitizer = botsecurity_core::error_sanitizer::ErrorSanitizer::production();
+        let safe_error = error.map(|message| sanitizer.sanitize_message(message));
+        self.persist_vm_observation(
+            id,
+            status,
+            safe_error.as_deref(),
+            status == "running",
         )
-        .bind::<diesel::sql_types::Uuid, _>(*id)
-        .bind::<diesel::sql_types::Text, _>(status)
-        .execute(&mut conn)
-        .map_err(|e| format!("update vm: {e}"))?;
-        Ok(())
+    }
+
+    pub(super) fn persist_vm_observation(
+        &self,
+        id: &Uuid,
+        status: &str,
+        error: Option<&str>,
+        account_running_time: bool,
+    ) -> Result<(), String> {
+        let mut conn = self.conn()?;
+        crate::metering_vm_hours::record_observation(
+            &mut conn, *id, status, error, account_running_time, Utc::now(),
+        )
     }
 
     pub(crate) fn lookup(&self, project_id: &Uuid, env: &str) -> Result<VmInstance, String> {
@@ -290,29 +357,6 @@ impl VmLifecycle {
         .get_result::<VmRow>(&mut conn)
         .map_err(|e| format!("lookup vm: {e}"))?;
         Ok(row.into_vm())
-    }
-
-    /// #924 — optional lookup that distinguishes "no row" (Ok(None)) from a
-    /// real database failure (Err), so callers never treat a transient DB
-    /// error as "not found".
-    pub(crate) fn lookup_opt(
-        &self,
-        project_id: &Uuid,
-        env: &str,
-    ) -> Result<Option<VmInstance>, String> {
-        let mut conn = self.conn()?;
-        let result = diesel::sql_query(
-            "SELECT id, project_id, org_id, branch_id, project_name, env, tier, status, container_name, runner_enabled, error, created_at, updated_at
-             FROM vm_instances WHERE project_id = $1 AND env = $2",
-        )
-        .bind::<diesel::sql_types::Uuid, _>(project_id)
-        .bind::<diesel::sql_types::Text, _>(env)
-        .get_result::<VmRow>(&mut conn);
-        match result {
-            Ok(row) => Ok(Some(row.into_vm())),
-            Err(diesel::result::Error::NotFound) => Ok(None),
-            Err(e) => Err(format!("lookup vm: {e}")),
-        }
     }
 
     /// #2648 — find the tenant that owns a container name. Used before an
@@ -401,21 +445,4 @@ impl VmRow {
     }
 }
 
-pub(crate) fn sanitize_part(s: &str) -> String {
-    let mut out = String::new();
-    let mut last_dash = false;
-    for ch in s.chars().take(32) {
-        if ch.is_ascii_alphanumeric() {
-            out.push(ch.to_ascii_lowercase());
-            last_dash = false;
-        } else if (ch == '-' || ch == '_' || ch.is_whitespace()) && !out.is_empty() && !last_dash {
-            out.push('-');
-            last_dash = true;
-        }
-    }
-    if out.is_empty() {
-        "app".to_string()
-    } else {
-        out
-    }
-}
+

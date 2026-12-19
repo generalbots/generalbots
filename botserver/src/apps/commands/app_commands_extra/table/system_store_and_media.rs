@@ -228,6 +228,41 @@ pub(super) static SYSTEM_STORE_AND_MEDIA: &[AppCommand] = &[
         Some("app://goals"),
         false,
     ),
+    // #4294 — one typed draft operation for a cross-department growth plan.
+    // It returns a scoped draft_id/revision and opens the editable draft; it
+    // never writes committed objectives, projects, tasks, messages or AutoTasks.
+    cmd(
+        "goals",
+        "goals.plan.draft",
+        "Plan from a goal",
+        "Interpret a growth goal (Portuguese or English) into one editable cross-department growth-plan draft with metric, relative change, periods, org scope, provisional baseline and unresolved inputs. Also accepts an existing plan_id with a detail request ('detalhe apenas Marketing') or cancellation to keep the same draft. Preview only: zero committed objectives, projects, assignments, messages or active AutoTasks; return the draft_id/revision and open the Goals growth-plan deep link instead of simulating form submissions.",
+        &[
+            ("intent", "growth goal, detail request or cancellation text"),
+            ("period", "optional target period key, e.g. annual-2026"),
+            ("currency", "optional ISO 4217 currency code, e.g. BRL"),
+            ("detail_unit", "optional department or unit name"),
+            ("plan_id", "optional existing draft uuid to refine, detail or cancel"),
+            ("expected_revision", "optional expected draft revision"),
+        ],
+        Some("app://goals?tab=growth-plan&plan_id={draft_id}&revision={revision?}&period={period?}&branch_id={branch_id?}&detail_unit={detail_unit?}"),
+        false,
+    ),
+    cmd(
+        "goals",
+        "goals.plan.revenue.query",
+        "Read revenue (read-only)",
+        "Answer a read-only revenue question such as 'quanto faturamos?' or 'how much did we bill?' with metric, period, authorized baseline/actual when supplied and unresolved inputs. Writes zero records and never invents a value.",
+        &[
+            ("query", "the read-only revenue question"),
+            ("period", "optional period key"),
+            ("currency", "optional ISO 4217 currency code"),
+            ("metric", "optional metric name"),
+            ("baseline_amount", "optional authorized baseline amount"),
+            ("actual_amount", "optional authorized actual amount"),
+        ],
+        Some("app://goals?tab=growth-plan&mode=read-only"),
+        false,
+    ),
     // ——— #2039 — Jukebox, video, player and photos.
     cmd(
         "jukebox",

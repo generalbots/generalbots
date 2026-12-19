@@ -6,7 +6,7 @@
 <script src="/suite/learn/learn-states.js?v=1"></script>
 <script src="/suite/learn/learn-creator.js?v=1"></script>
 <script src="/suite/learn/learn-preview.js?v=1"></script>
-<script src="/suite/learn/learn-enroll.js?v=3"></script>
+<script src="/suite/learn/learn-enroll.js?v=4"></script>
 <script src="/suite/learn/learn-app.js?v=7"></script>
 
 <div class="learn-app-container gb-app" data-gb-app="learn">
@@ -153,7 +153,7 @@
     <div style="background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius:var(--id-radius-panel);box-shadow:var(--id-shadow-float);width:90%;max-width:600px;max-height:80vh;overflow:hidden">
         <div style="padding:14px 16px;border-bottom:1px solid var(--id-line);display:flex;align-items:center;justify-content:space-between">
             <h3 style="font-size: var(--id-text-sm);font-weight:600;margin:0" id="la-preview-title" data-i18n="learn-app-course-preview">Course Preview</h3>
-            <button style="background:none;border:none;color:var(--text-secondary,var(--id-muted));cursor:pointer;font-size: var(--id-text-lg)" onclick="window._learnApp.hideModal('la-preview-modal')">&times;</button>
+            <button type="button" style="background:none;border:none;color:var(--text-secondary,var(--id-muted));cursor:pointer;font-size: var(--id-text-lg)" onclick="window._learnApp.hideModal('la-preview-modal')" data-i18n-aria-label="action-close">&times;</button>
         </div>
         <div style="padding:16px;overflow-y:auto;max-height:60vh" id="la-preview-body"></div>
         <p class="learn-app-preview-status" id="la-preview-status" role="status" aria-live="polite" aria-atomic="true"></p>

@@ -20,7 +20,7 @@
 //!
 //! This target runs with no database, no Drive, no OtterIO and no LLM. It drives
 //! the public APIs the per-format fixes added: `botslides::pptx::preserve_*`,
-//! `botdocs::storage::{persist_original_docx, docx_bytes_with_fidelity}` and
+//! `botdocs::storage::{convert_docx_to_html, docx_bytes_with_fidelity}` and
 //! `botsheet::storage::{plan_for, produce_xlsx}`.
 
 use std::collections::BTreeMap;
@@ -39,14 +39,14 @@ mod xlsx;
 pub const PPTX_FIXTURE: &str = "Rice_and_Beans_Nutrition.pptx";
 pub const DOCX_FIXTURE: &str = "Alex_Rivera_Resume_Futuristic.docx";
 
-/// The attached regression fixture, when the checkout still carries it.
-pub fn fixture(name: &str) -> Option<Vec<u8>> {
+/// Missing regression material must never count as a successful round trip.
+pub fn fixture(name: &str) -> Vec<u8> {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("tests")
         .join("fixtures")
         .join("office-fidelity")
         .join(name);
-    std::fs::read(path).ok()
+    std::fs::read(&path).unwrap_or_else(|error| panic!("read {}: {error}", path.display()))
 }
 
 /// Zip entries as (part name, uncompressed content), sorted by name so the

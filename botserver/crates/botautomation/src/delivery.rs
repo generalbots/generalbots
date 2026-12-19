@@ -39,9 +39,10 @@ fn attempt_with_retries(
     to: &str,
     subject: &str,
     body: &str,
+    retry_delays: &[u64],
 ) -> Result<(), String> {
     let mut last_error = String::new();
-    for (index, delay_ms) in RETRY_DELAYS_MS.iter().enumerate() {
+    for (index, delay_ms) in retry_delays.iter().enumerate() {
         if *delay_ms > 0 {
             std::thread::sleep(std::time::Duration::from_millis(*delay_ms));
         }
@@ -51,7 +52,7 @@ fn attempt_with_retries(
                 tracing::error!(
                     "automation delivery attempt {}/{} failed on {channel} to {}: {e}",
                     index + 1,
-                    RETRY_DELAYS_MS.len(),
+                    retry_delays.len(),
                     mask_destination(to)
                 );
                 last_error = e;
@@ -69,6 +70,15 @@ pub async fn dispatch(
     schedule: Option<&AgentSchedule>,
     run: &AgentRun,
 ) -> serde_json::Value {
+    dispatch_with_retries(state, schedule, run, &RETRY_DELAYS_MS).await
+}
+
+async fn dispatch_with_retries(
+    state: Arc<AutomationService>,
+    schedule: Option<&AgentSchedule>,
+    run: &AgentRun,
+    retry_delays: &[u64],
+) -> serde_json::Value {
     let Some(schedule) = schedule else {
         return json!({ "status": "skipped", "reason": "schedule no longer exists" });
     };
@@ -84,6 +94,7 @@ pub async fn dispatch(
         }
     };
     let (subject, body) = format_notification(schedule, run);
+    let retry_delays = retry_delays.to_vec();
     let mut attempts: Vec<serde_json::Value> = Vec::new();
 
     if prefs.email {
@@ -93,8 +104,16 @@ pub async fn dispatch(
                 let email_subject = subject.clone();
                 let email_body = body.clone();
                 let to_addr = to.clone();
+                let delays = retry_delays.clone();
                 let result = tokio::task::spawn_blocking(move || {
-                    attempt_with_retries(&deliver, "email", &to_addr, &email_subject, &email_body)
+                    attempt_with_retries(
+                        &deliver,
+                        "email",
+                        &to_addr,
+                        &email_subject,
+                        &email_body,
+                        &delays,
+                    )
                 })
                 .await;
                 record_attempt(&mut attempts, "email", &to, result);
@@ -117,11 +136,24 @@ pub async fn dispatch(
             let sms_subject = subject.clone();
             let sms_body = body.clone();
             let to_addr = to.clone();
+            let delays = retry_delays.clone();
             let result = tokio::task::spawn_blocking(move || {
-                attempt_with_retries(&deliver, "sms", &to, &sms_subject, &sms_body)
+                attempt_with_retries(
+                    &deliver,
+                    "sms",
+                    &to,
+                    &sms_subject,
+                    &sms_body,
+                    &delays,
+                )
             })
             .await;
             record_attempt(&mut attempts, "sms", &to_addr, result);
+        } else {
+            attempts.push(json!({
+                "channel": "sms", "status": "skipped",
+                "detail": "recipient number is not configured",
+            }));
         }
     }
 
@@ -137,8 +169,9 @@ pub async fn dispatch(
         let subject = subject.clone();
         let body = body.clone();
         let to_addr = to.clone();
+        let delays = retry_delays.clone();
         let result = tokio::task::spawn_blocking(move || {
-            attempt_with_retries(&deliver, &channel_name, &to_addr, &subject, &body)
+            attempt_with_retries(&deliver, &channel_name, &to_addr, &subject, &body, &delays)
         })
         .await;
         record_attempt(&mut attempts, channel, &to, result);
@@ -221,6 +254,63 @@ pub fn save_delivery_status(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use chrono::Utc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    fn test_pool() -> crate::state::DbPool {
+        let manager = diesel::r2d2::ConnectionManager::<diesel::PgConnection>::new(
+            "postgres://botautomation:test@127.0.0.1/botautomation_test",
+        );
+        diesel::r2d2::Pool::builder()
+            .build_unchecked(manager)
+    }
+
+    fn test_schedule(delivery: serde_json::Value) -> AgentSchedule {
+        let now = Utc::now();
+        AgentSchedule {
+            id: Uuid::new_v4(),
+            org_id: None,
+            branch_id: None,
+            bot_id: Uuid::new_v4(),
+            title: "Synthetic check".to_string(),
+            goal: "Verify notification truthfulness".to_string(),
+            cron_expr: "0 9 * * *".to_string(),
+            timezone: "UTC".to_string(),
+            owner_user_id: Uuid::new_v4(),
+            delivery,
+            enabled: true,
+            max_runtime_secs: 60,
+            tool_allowlist: None,
+            next_run_at: None,
+            created_at: now,
+            updated_at: now,
+        }
+    }
+
+    fn test_run() -> AgentRun {
+        let now = Utc::now();
+        AgentRun {
+            id: Uuid::new_v4(),
+            schedule_id: None,
+            bot_id: Uuid::new_v4(),
+            trigger_kind: "manual".to_string(),
+            status: "completed".to_string(),
+            plan: None,
+            steps: None,
+            result_summary: Some("synthetic result survives".to_string()),
+            artifacts: None,
+            verdict: None,
+            delivery_status: None,
+            error: None,
+            started_at: Some(now),
+            finished_at: Some(now),
+            created_at: now,
+            session_id: None,
+            thread_id: None,
+            user_id: None,
+            parent_run_id: None,
+        }
+    }
 
     #[test]
     fn retry_schedule_covers_three_backoffs() {
@@ -231,5 +321,95 @@ mod tests {
     fn email_local_part_is_masked() {
         assert_eq!(mask_destination("owner@example.com"), "ow***@example.com");
         assert_eq!(mask_destination("+15551234567"), "1555****");
+    }
+
+    #[tokio::test]
+    async fn dispatch_without_adapter_records_failed_not_sent() {
+        let state = Arc::new(
+            AutomationService::new(test_pool())
+                .with_owner_email_resolver(Arc::new(|_| Some("owner@example.com".to_string()))),
+        );
+        let schedule = test_schedule(json!({ "email": true, "sms": false, "channels": [] }));
+        let run = test_run();
+        let doc = dispatch_with_retries(state, Some(&schedule), &run, &[0]).await;
+        assert_eq!(doc["status"], "failed");
+        let attempts = doc["attempts"]
+            .as_array()
+            .expect("attempts array");
+        assert_eq!(attempts.len(), 1);
+        assert_eq!(attempts[0]["status"], "failed");
+        assert_eq!(attempts[0]["to"], "ow***@example.com");
+        assert!(!attempts.iter().any(|a| a["status"] == "sent"));
+    }
+
+    #[tokio::test]
+    async fn dispatch_skips_disabled_notifications() {
+        let delivery_calls = Arc::new(AtomicUsize::new(0));
+        let resolver_calls = Arc::new(AtomicUsize::new(0));
+        let state = AutomationService::new(test_pool()).with_owner_email_resolver(Arc::new({
+            let resolver_calls = resolver_calls.clone();
+            move |_| {
+                resolver_calls.fetch_add(1, Ordering::SeqCst);
+                Some("owner@example.com".to_string())
+            }
+        }));
+        let delivery_calls_for_fn = delivery_calls.clone();
+        let state = Arc::new(state.with_delivery(Arc::new(move |_, _, _, _| {
+            delivery_calls_for_fn.fetch_add(1, Ordering::SeqCst);
+            Ok(())
+        })));
+        let schedule = test_schedule(json!({ "email": false, "sms": false, "channels": [] }));
+        let run = test_run();
+        let doc = dispatch_with_retries(state, Some(&schedule), &run, &[0]).await;
+        assert_eq!(doc["status"], "skipped");
+        assert_eq!(doc["attempts"].as_array().map(Vec::len), Some(0));
+        assert_eq!(delivery_calls.load(Ordering::SeqCst), 0);
+        assert_eq!(resolver_calls.load(Ordering::SeqCst), 0);
+    }
+
+    #[tokio::test]
+    async fn dispatch_persists_independent_destinations_without_duplicating_success() {
+        let email_calls = Arc::new(AtomicUsize::new(0));
+        let sms_calls = Arc::new(AtomicUsize::new(0));
+        let email_for_fn = email_calls.clone();
+        let sms_for_fn = sms_calls.clone();
+        let state = Arc::new(
+            AutomationService::new(test_pool())
+                .with_owner_email_resolver(Arc::new(|_| Some("owner@example.com".to_string())))
+                .with_delivery(Arc::new(move |channel, _, _, _| match channel {
+                    "email" => {
+                        email_for_fn.fetch_add(1, Ordering::SeqCst);
+                        Ok(())
+                    }
+                    _ => {
+                        sms_for_fn.fetch_add(1, Ordering::SeqCst);
+                        Err("local destination refused".to_string())
+                    }
+                })),
+        );
+        let schedule = test_schedule(json!({
+            "email": true,
+            "sms": true,
+            "sms_to": "+15551234567",
+            "channels": []
+        }));
+        let run = test_run();
+        let doc = dispatch_with_retries(state, Some(&schedule), &run, &[0, 0]).await;
+        assert_eq!(doc["status"], "sent");
+        let attempts = doc["attempts"].as_array().expect("attempts array");
+        assert_eq!(attempts.len(), 2);
+        let email = attempts
+            .iter()
+            .find(|a| a["channel"] == "email")
+            .expect("email attempt");
+        assert_eq!(email["status"], "sent");
+        let sms = attempts
+            .iter()
+            .find(|a| a["channel"] == "sms")
+            .expect("sms attempt");
+        assert_eq!(sms["status"], "failed");
+        assert_eq!(sms["to"], "1555****");
+        assert_eq!(email_calls.load(Ordering::SeqCst), 1);
+        assert_eq!(sms_calls.load(Ordering::SeqCst), 2);
     }
 }

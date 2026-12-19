@@ -1,6 +1,16 @@
 use super::*;
 
 pub(super) fn default_statement_format() -> String { "txt".to_string() }
+
+fn stored_statement_format(format: &str) -> String {
+    let normalized = format.trim().to_ascii_lowercase();
+    if normalized.is_empty() || normalized == "pdf" || normalized == "text" {
+        "txt".to_string()
+    } else {
+        normalized
+    }
+}
+
 pub async fn download_statement(
     headers: HeaderMap,
     Path(id): Path<Uuid>,
@@ -29,9 +39,10 @@ pub async fn download_statement(
         Some(r) => r,
         None => return Err((StatusCode::NOT_FOUND, format!("Statement {id} not found"))),
     };
+    let format = stored_statement_format(&r.format);
     let body = format!(
         "GENERALBOTS STATEMENT\nAccount: {}\nPeriod: {}\nOpening: {}\nClosing: {}\nGenerated: {}\nFormat: {}\n",
-        r.account_label, r.period, r.opening, r.closing, r.generated_at.format("%Y-%m-%d %H:%M:%S"), "txt"
+        r.account_label, r.period, r.opening, r.closing, r.generated_at.format("%Y-%m-%d %H:%M:%S"), format
     );
     let mut headers = HeaderMap::new();
     headers.insert(
@@ -68,7 +79,7 @@ pub async fn list_statements(headers: HeaderMap) -> Result<Json<Vec<Statement>>,
             id: r.id, period: r.period, account_label: r.account_label,
             opening: decimal_to_string(r.opening), closing: decimal_to_string(r.closing),
             generated_at: r.generated_at,
-            format: if r.format.eq_ignore_ascii_case("pdf") { "txt".to_string() } else { r.format },
+            format: stored_statement_format(&r.format),
         }).collect())
     })
 }
@@ -76,7 +87,8 @@ pub async fn create_statement(
     headers: HeaderMap,
     Json(req): Json<NewStatement>,
 ) -> Result<Json<Statement>, (StatusCode, String)> {
-    if req.period.trim().is_empty() {
+    let period = req.period.trim().to_string();
+    if period.is_empty() {
         return Err((StatusCode::BAD_REQUEST, "period is required".to_string()));
     }
     let requested_format = req.format.trim().to_ascii_lowercase();
@@ -114,14 +126,14 @@ pub async fn create_statement(
     .bind::<diesel::sql_types::Uuid, _>(id)
     .bind::<diesel::sql_types::Uuid, _>(branch)
     .bind::<diesel::sql_types::Text, _>(&label)
-    .bind::<diesel::sql_types::Text, _>(&req.period)
+    .bind::<diesel::sql_types::Text, _>(&period)
     .bind::<diesel::sql_types::Numeric, _>(balance)
     .bind::<diesel::sql_types::Timestamptz, _>(now)
     .bind::<diesel::sql_types::Text, _>("txt")
     .execute(&mut conn)
     .map_err(db::map_diesel_err)?;
     ok(Statement {
-        id, period: req.period, account_label: label,
+        id, period, account_label: label,
         opening: decimal_to_string(balance), closing: decimal_to_string(balance),
         generated_at: now, format: "txt".to_string(),
     })

@@ -2,10 +2,12 @@
 <link rel="stylesheet" href="/suite/css/entity-chat.css" />
 <link rel="stylesheet" href="/suite/hr/hr.css?v=3">
 <link rel="stylesheet" href="/suite/hr/hr-candidates.css?v=4">
+<link rel="stylesheet" href="/suite/hr/hr-recruitment.css?v=1">
+<link rel="stylesheet" href="/suite/hr/hr-public.css?v=1">
 <link rel="stylesheet" href="/suite/hr/hr-timeline.css?v=1">
 <link rel="stylesheet" href="/suite/hr/hr-review-progress.css?v=1">
 <link rel="stylesheet" href="/suite/css/gb-frame.css?v=1">
-<link rel="stylesheet" href="/suite/hr/hr-frame.css?v=1">
+<link rel="stylesheet" href="/suite/hr/hr-frame.css?v=2">
 <script src="/suite/js/gb-frame.js?v=1"></script>
 <script src="/suite/js/gb-frame-apps.js?v=1"></script>
 <div class="hr-app gb-app" data-gb-app="hr" data-gb-frame="hr">
@@ -177,14 +179,15 @@
 </section>
 <section class="tab-panel" id="panel-recruitment">
 <div class="section-header">
-<h2 data-i18n="hr-job-postings">Job Postings</h2>
-<button class="btn-primary" id="postJobBtn" data-i18n="hr-post-job">Post Job</button>
+<h2 data-i18n="hr-internal-vacancies">Internal vacancies</h2>
+<button class="btn-primary" id="postJobBtn" data-i18n="hr-add-internal-vacancy">Add internal vacancy</button>
 </div>
 <div class="job-list" id="jobList"></div>
 <div class="section-header" style="margin-top:24px">
-<h2 data-i18n="hr-pipeline-overview">Pipeline Overview</h2>
+<h2 data-i18n="hr-pipeline-overview">Pipeline overview</h2>
 </div>
 <div class="pipeline-grid" id="pipelineGrid"></div>
+<p class="hr-queue-description" id="pipelineNote" role="status" aria-live="polite"></p>
 <div class="section-header" style="margin-top:24px">
 <h2 data-i18n="hr-candidates">Candidates</h2>
 <select id="hrCandidateQueue" aria-label="Candidates" data-i18n-aria-label="hr-candidates" data-i18n-title="hr-candidate-queue-title" title="Choose a queue">
@@ -300,8 +303,10 @@
 <script src="/suite/hr/modules/01_state_utils.js?v=4"></script>
 <script src="/suite/hr/modules/02_employees_shell.js?v=2"></script>
 <script src="/suite/hr/modules/03_tables.js"></script>
-<script src="/suite/hr/modules/04_recruitment.js"></script>
-<script src="/suite/hr/modules/04_candidates.js?v=3"></script>
+<script src="/suite/hr/modules/04a_recruitment_modal.js?v=1"></script>
+<script src="/suite/hr/modules/04_recruitment.js?v=4"></script>
+<script src="/suite/hr/modules/04_recruitment_public.js?v=1"></script>
+<script src="/suite/hr/modules/04_candidates.js?v=4"></script>
 <script src="/suite/hr/modules/05_attendance_perf.js"></script>
 <script src="/suite/hr/modules/08_timeline.js?v=1"></script>
 <script src="/suite/hr/modules/08_timeline_view.js?v=1"></script>

@@ -1,0 +1,72 @@
+{
+  "issue": 4267,
+  "decoder": {
+    "crate": "alterion-mpp-parser",
+    "version": "0.1.1",
+    "license": "Apache-2.0",
+    "checksum": "040109c4fed35c6d8e7cb8cb4160933fa2927b8f21631266853cd2377a67adfe"
+  },
+  "generation": "MPP14",
+  "root_storage": "/   114",
+  "container_signature_hex": "d0cf11e0a1b11ae1",
+  "authoring_matrix": [
+    {
+      "authoring_build": "Microsoft Project 2016 (16.0)",
+      "application_string": "Microsoft.Project 16.0",
+      "format_string": "MSProject.MPP14",
+      "generation": "MPP14",
+      "fixture": "mpp14-nested.mpp",
+      "status": "verified",
+      "proof": "botserver/crates/botproject/tests/mpp_reader_integration.rs::mpp14_fixture_reads_through_decoder_handler_persist_restart_and_reference_xml"
+    },
+    {
+      "authoring_build": "Microsoft Project 2010-2024 (shared MPP14 table layout)",
+      "application_string": "Microsoft.Project 14.0+|16.0+",
+      "format_string": "MSProject.MPP14",
+      "generation": "MPP14",
+      "fixture": "mpp14-nested.mpp",
+      "status": "verified_by_generation",
+      "proof": "generation dispatch reads the container format string and the /   114 storage, never the upload filename or product branding"
+    }
+  ],
+  "fixtures": {
+    "mpp14-nested.mpp": {
+      "kind": "valid-mpp14",
+      "sha256": "f584e624e3936cd28f025c7061c81c013b4f9d5c1624775eff6f8b6cdf20b9be",
+      "reference_xml": "mpp14-nested.reference.xml",
+      "expected_task_uids": [1, 2, 3, 4],
+      "expected_predecessors": {
+        "2": [1],
+        "3": [2],
+        "4": [3]
+      },
+      "expected_resource_uids": [10, 11],
+      "expected_assignment_uids": [1, 2, 3],
+      "expected_milestone_uids": [4]
+    },
+    "legacy-mpp12.mpp": {
+      "kind": "unsupported-generation",
+      "sha256": "1d9e1eaffde7295f0cc1d8748ae0756d41029fa809ec04ed0252ae2fd7cc9929"
+    },
+    "protected-mpp14.mpp": {
+      "kind": "password-protected",
+      "sha256": "59164dae7c5c1324a051ba9b8dc8de75cd3c0e5ba5359da9c43f96e6d81e2fec"
+    },
+    "malformed-mpp14.mpp": {
+      "kind": "missing-required-stream",
+      "sha256": "8bfbf72ee2dc4ad031a65b1f708022af6d4c4af282e2e48bb5f0c4e996bc826e"
+    },
+    "truncated-mpp14.mpp": {
+      "kind": "truncated-container",
+      "sha256": "71bc751348209d197ca1265a3b6d0d7ff3498490117c61a5c6dab4721045a25e"
+    },
+    "not-compound.mpp": {
+      "kind": "renamed-text",
+      "sha256": "317ffac16338d24e17edefffe6672f3d7152bac069a0fabcccc9d6dee04ef1d0"
+    },
+    "renamed-xml-mpp.mpp": {
+      "kind": "renamed-xml",
+      "sha256": "cdb8d7909931b7168710a2d444befb5bf11e182ddfb3a1efad6c4e102399234a"
+    }
+  }
+}

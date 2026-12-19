@@ -539,17 +539,21 @@
 
     initSidebar(myBody || inst);
     initAuth(myBody || inst);
-    initCollab(myBody || inst);
     initToolbar(myBody || inst);
 
-    var bootPromise = (inst && inst.bootPromise) || (myData && myData.boot) || window.__SHEET_BOOT || Promise.resolve();
+    var bootPromise = (inst && inst.bootPromise) || (myData && myData.boot) ||
+      ((!inst && !myData) ? window.__SHEET_BOOT : null) || Promise.resolve();
     bootPromise.then(function () {
       var host = myBody ? myBody.querySelector('#sheet-content') : (inst && inst.body ? inst.body.querySelector('#sheet-content') : document.getElementById("sheet-content"));
       if (inst) inst.body = myBody || inst.body;
-      var loadError = (inst && inst.loadError) || (myData && myData.loadError ? { message: myData.loadError, bucket: myData.requestedBucket || '', path: myData.requestedPath || '' } : null) || window.__SHEET_LOAD_ERROR;
+      var loadError = (inst && inst.loadError) || (myData && myData.loadError ? { message: myData.loadError, bucket: myData.requestedBucket || '', path: myData.requestedPath || '' } : null) ||
+        ((!inst && !myData) ? window.__SHEET_LOAD_ERROR : null);
       if (host && loadError) {
         gbSheetShowLoadError(host, loadError);
-        if (myBody) myBody.dataset.__sheetBooted = '1';
+        if (myBody) {
+          myBody.dataset.__sheetBooted = '1';
+          myBody.dataset.__sheetBootFailed = '1';
+        }
         return;
       }
       if (host) {
@@ -569,30 +573,41 @@
         var bootId = (inst && inst.loadedSheet && inst.loadedSheet.id) ||
           (inst && inst.sheetId) || (myData && myData.loadedSheet && myData.loadedSheet.id) || "";
         var realBoot = D.isRealSheetId ? D.isRealSheetId(bootId) : (bootId && bootId !== "current" && bootId !== "loading");
+        var loaded = (inst && inst.loadedSheet) || (myData && myData.loadedSheet) ||
+          ((!inst && !myData) ? window.__LOADED_SHEET : null);
+        var bootIndex = 0;
+        if (loaded && loaded.worksheets && loaded.worksheets.length > 0) {
+          try {
+            bootIndex = parseInt(sessionStorage.getItem("sheet_active_index") || "0", 10) || 0;
+          } catch (_) {
+            bootIndex = 0;
+          }
+          if (inst && typeof inst.worksheetIndex === "number") bootIndex = inst.worksheetIndex;
+          if (bootIndex < 0 || bootIndex >= loaded.worksheets.length) bootIndex = 0;
+          D.WORKSHEET_INDEX = bootIndex;
+          if (inst) inst.worksheetIndex = bootIndex;
+          try { sessionStorage.setItem("sheet_active_index", String(bootIndex)); } catch (_) { window.gbLogError ? gbLogError(_, "bootSheet") : console.error("bootSheet", _); }
+        }
         if (inst && !realBoot) grid.skipFirstRange = true;
+        // #4180 — reuse the bounded first tile supplied by the open response;
+        // do not immediately ask the server for the same first viewport.
+        if (realBoot && loaded && window.SheetOpenPipeline &&
+            typeof window.SheetOpenPipeline.coversFirstViewport === "function") {
+          if (window.SheetOpenPipeline.coversFirstViewport(loaded, grid, { worksheetIndex: bootIndex })) {
+            grid.skipFirstRange = true;
+          }
+        }
         grid.init(host);
         if (inst && D.setActiveSheetInstance) D.setActiveSheetInstance(inst);
 
-        var loaded = (inst && inst.loadedSheet) || (myData && myData.loadedSheet) || window.__LOADED_SHEET;
         if (loaded && loaded.worksheets && loaded.worksheets.length > 0) {
-          var savedIndex = 0;
-          try {
-            savedIndex = parseInt(sessionStorage.getItem("sheet_active_index") || "0", 10) || 0;
-          } catch (_) {
-            savedIndex = 0;
-          }
-          if (inst && typeof inst.worksheetIndex === "number") savedIndex = inst.worksheetIndex;
-          if (savedIndex < 0 || savedIndex >= loaded.worksheets.length) savedIndex = 0;
-          D.WORKSHEET_INDEX = savedIndex;
-          if (inst) inst.worksheetIndex = savedIndex;
-          try { sessionStorage.setItem("sheet_active_index", String(savedIndex)); } catch (_) { window.gbLogError ? gbLogError(_, "bootSheet") : console.error("bootSheet", _); }
           // #3701 — prime only the first viewport from the workbook model;
           // scrolling reads bounded ranges instead of copying every cell.
           if (window.SheetOpenPipeline && typeof window.SheetOpenPipeline.prime === "function") {
-            window.SheetOpenPipeline.prime(loaded, grid, { worksheetIndex: savedIndex, reset: true });
+            window.SheetOpenPipeline.prime(loaded, grid, { worksheetIndex: bootIndex, reset: true });
           } else {
-            var ws = loaded.worksheets[savedIndex];
-            if (ws.data) {
+            var ws = loaded.worksheets[bootIndex];
+            if (ws && ws.data) {
               for (var cellRef in ws.data) {
                 grid.cells.set(cellRef, ws.data[cellRef]);
               }
@@ -602,6 +617,9 @@
           grid.totalRows = Math.max(grid.totalRows, 50);
           grid.render();
         }
+        // #4180 — optional panels/collaboration start after the grid has a
+        // populated first paint instead of delaying the initial frame.
+        initCollab(myBody || inst);
         if (window.SheetAdvanced && window.SheetAdvanced.init) {
           var sid = (host.dataset.sheetId || (inst && inst.sheetId) || (loaded && loaded.id) || window.__SHEET_INITIAL_ID || "current");
           var adv = window.SheetAdvanced.init(host, D.isRealSheetId && D.isRealSheetId(sid) ? { sheetId: sid } : {});
@@ -610,7 +628,8 @@
           }
         }
       }
-      var bootCell = (inst && inst.bootCell) || (myData && myData.bootCell) || window.__SHEET_BOOT_CELL;
+      var bootCell = (inst && inst.bootCell) || (myData && myData.bootCell) ||
+        ((!inst && !myData) ? window.__SHEET_BOOT_CELL : null);
       if (bootCell && typeof gbSheetGotoCell === 'function') {
         if (inst && D.setActiveSheetInstance) D.setActiveSheetInstance(inst);
         gbSheetGotoCell(bootCell);
@@ -619,7 +638,10 @@
       if (!inst) window.__SHEET_BOOT_CELL = null;
       window.SheetAPI = SheetAPI;
       if (inst && inst.grid) window.SheetVirtualGrid = inst.grid;
-      if (myBody) myBody.dataset.__sheetBooted = '1';
+      if (myBody) {
+        myBody.dataset.__sheetBooted = '1';
+        delete myBody.dataset.__sheetBootFailed;
+      }
     });
   }
 

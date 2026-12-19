@@ -66,6 +66,7 @@ var GBTurn = (function () {
       timer: null,
       onStop: function () { cancel(tabId); },
       onRetry: function () { retry(turn); },
+      payload: opts.payload || null,
     };
     turn.container = ind() ? ind().resolveContainer({ tabId: tabId, pane: opts.pane }) : null;
     lingering = lingering.filter(function (entry) { return entry.container !== turn.container; });
@@ -218,7 +219,17 @@ var GBTurn = (function () {
   function retry(turn) {
     if (!turn) return;
     var text = turn.text;
+    var cs = chatState();
+    var payload = turn.payload || (turn.tabId === DEFAULT_TAB && cs ? cs.lastUserTurnPayload : null);
     forceHide({ tabId: turn.tabId });
+    if (payload && typeof window.gbResendChatPayload === "function") {
+      if (turn.tabId === DEFAULT_TAB) {
+        window.gbResendChatPayload(payload);
+      } else if (window.GBMultiChat && typeof window.GBMultiChat.resendInTab === "function") {
+        window.GBMultiChat.resendInTab(turn.tabId, payload);
+      }
+      return;
+    }
     if (text && typeof window.sendMessage === "function") window.sendMessage(text);
   }
 
@@ -258,7 +269,7 @@ var GBTurn = (function () {
       remove(turn);
       lingering = lingering.filter(function (entry) { return entry !== turn; });
     }, 900);
-    if (typeof window.clearChatPending === "function") window.clearChatPending();
+    if (typeof window.clearChatPending === "function") window.clearChatPending(turn.tabId);
     return true;
   }
 
@@ -282,7 +293,7 @@ var GBTurn = (function () {
     });
     var current = chatState();
     if (current) current.cancelledAt = Date.now();
-    if (typeof window.clearChatPending === "function") window.clearChatPending();
+    if (typeof window.clearChatPending === "function") window.clearChatPending(only);
   }
 
   function settle(turn) {

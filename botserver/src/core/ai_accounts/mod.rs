@@ -14,7 +14,8 @@ pub const CLAUDE_CODE: &str = "claude-code";
 pub const CHATGPT_PLAN: &str = "chatgpt-plan";
 pub const CODEX_CLI: &str = "codex-cli";
 pub const ANTIGRAVITY: &str = "antigravity";
-pub const PROVIDERS: [&str; 4] = [CLAUDE_CODE, CHATGPT_PLAN, CODEX_CLI, ANTIGRAVITY];
+pub const FREE: &str = "free";
+pub const PROVIDERS: [&str; 5] = [CLAUDE_CODE, CHATGPT_PLAN, CODEX_CLI, ANTIGRAVITY, FREE];
 
 #[cfg(feature = "agent-vm")]
 pub mod models;
@@ -59,6 +60,7 @@ pub fn normalize_provider(value: &str) -> Option<&'static str> {
         "chatgpt" | "chatgpt-plan" | "openai-plan" => Some(CHATGPT_PLAN),
         "codex" | "codex-cli" => Some(CODEX_CLI),
         "antigravity" => Some(ANTIGRAVITY),
+        "free" | "free-ai" | "free-router" | "botplugin" | "router" => Some(FREE),
         _ => None,
     }
 }
@@ -66,7 +68,8 @@ pub fn normalize_provider(value: &str) -> Option<&'static str> {
 mod db;
 pub use db::{
     choose_for_request, default_model, ensure_user, is_linked, is_subscription_provider,
-    linked_account, list_accounts, mark_linked, provider_label, update_status, LinkedAccount,
+    linked_account, list_accounts, mark_linked, provider_label, save_router_catalog, update_status,
+    LinkedAccount,
 };
 
 #[cfg(test)]

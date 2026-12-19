@@ -94,9 +94,10 @@ popups:
   manager, `GBOpen.external` opens one `noopener,noreferrer` tab (Tauri opener
   first) and `GBOpen.route` maps a desktop or settings URL to the app opener.
 
-`python3 scripts/check_native_dialogs.py --check` fails when first-party code
+`cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-native-dialogs -- --check` fails when first-party code
 calls one of the native APIs or `window.open` outside `gb-open.js`;
-`botui/ui/suite/tests/issue_3654_gbopen_popup_migration_offline.js` keeps the
+`scripts/botcheck/src/bin/ui_tests_batch_34/gbopen.rs` and
+`scripts/botcheck/src/bin/ui_tests_batch_34/static_guards.rs` keep the
 contract green offline.
 | `--z-top` | 4000 | the rare surface that must beat a blocker (tour step) |
 

@@ -126,6 +126,7 @@ timer-custom-minutes = 分钟
 timer-custom-seconds = 秒
 timer-custom-name = 例程名称（可选）
 timer-custom-apply = 使用倒计时
+timer-custom-invalid-duration = 分钟和秒数只能输入整数（秒为 0–59）；不接受小数或指数表示法。
 timer-routine-save = 保存例程
 timer-routines-title = 已保存的专注例程
 timer-routines-empty = 保存命名例程后即可离线重复使用。
@@ -279,6 +280,34 @@ vibe-mcp-servers = 🔌 MCP 服务器
 
 # semantic i18n key (#2542)
 vibe-loading-servers = 正在加载服务器...
+
+vibe-mcp-toolbar = MCP
+vibe-mcp-check-all = 全部检查
+vibe-mcp-check = 检查
+vibe-mcp-select-project = 选择一个项目来管理 MCP 服务器。
+vibe-mcp-no-bot-mapping = 此项目未关联任何机器人。
+vibe-mcp-project-map-failed = 无法解析此项目关联的机器人。
+vibe-mcp-load-failed = MCP 服务器不可用
+vibe-mcp-toggle-failed = MCP 服务器更新失败
+vibe-mcp-check-failed = MCP 检查失败
+vibe-mcp-status-disabled = 已禁用
+vibe-mcp-status-connected = 已连接
+vibe-mcp-status-unavailable = 不可用
+vibe-mcp-status-stale = 已过期
+vibe-mcp-status-unchecked = 未检查
+vibe-mcp-tools-unknown = 工具未知 — 未检查
+vibe-mcp-tools-unavailable = 工具不可用
+vibe-mcp-tools-stale = 之前的发现已过期，请重新检查以验证
+vibe-mcp-tools-zero = 0 个工具
+vibe-mcp-tools-count = {count} 个工具
+vibe-mcp-empty = 所选机器人未配置 MCP 服务器。
+vibe-mcp-last-checked = 上次检查 {time}
+vibe-mcp-response-time = {ms} ms
+vibe-mcp-disabled-no-probe = MCP 服务器已禁用，未发送探测
+vibe-mcp-invalid-response = 服务器返回了无效响应
+vibe-mcp-request-failed = 请求失败
+vibe-mcp-http-error = 请求失败 (HTTP {status})
+vibe-mcp-bot = 机器人: {bot}
 
 # semantic i18n key (#2542)
 pos-title = 销售点
@@ -866,6 +895,7 @@ banking-tab-statements = 对账单
 
 # semantic i18n key (#2542)
 banking-tab-reports = 报告
+banking-report-generation-unavailable = 此版本暂不支持生成报告
 
 # semantic i18n key (#2542)
 banking-transfer-title = 新建 PIX 转账
@@ -1175,6 +1205,7 @@ o365-integration-managed = o365 集成由您的工作区管理
 
 # semantic i18n key (#2542)
 o365-create-meeting = 创建会议
+o365-calendar-create-unavailable = 当前无法创建日历事件。
 
 # semantic i18n key (#2542)
 retail-management-title = 零售管理
@@ -1330,6 +1361,17 @@ retail-replenish-past = 已收货
 retail-replenish-undated = 无日期
 retail-replenish-invalid = 数量无效
 
+# #4443 mobile layout: table regions and stock columns
+retail-table-region-branches = 门店表格
+retail-table-region-stock = 库存表格
+retail-table-region-promotions = 促销表格
+retail-table-region-suppliers = 供应商表格
+retail-table-region-replenishment = 补货表格
+retail-col-on-hand = 现有库存
+retail-col-reserved = 已预留
+retail-col-available = 可用
+retail-col-min = 最小
+
 # semantic i18n key (#2542)
 
 # semantic i18n key (#2542)
@@ -1472,7 +1514,7 @@ goals-link-empty-search = 没有匹配该搜索的目标。
 goals-link-detach = 取消关联目标
 goals-link-load-failed = 当前无法获取目标。
 goals-link-saved = 已关联目标。
-goals-link-removed = 已取消关联目标。
+goals-link-unlinked = 已取消关联目标。
 goals-link-attach-failed = 无法关联该目标。
 goals-link-detach-failed = 无法取消关联该目标。
 chat-link-goal = 关联到目标
@@ -1665,7 +1707,7 @@ timeclock-employees-failed = 无法加载员工。请输入员工 ID。
 timeclock-request-failed = 无法发送请求：{error}
 
 # #3362 — audit fixes
-plan-status-sync-failed = 同步失败 — 仅保存在此设备
+plan-status-sync-failed = 未保存 — 更改已保留在此处。请检查连接并重试。
 o365-connect = 连接
 o365-connecting = 正在连接 o365…
 o365-redirecting = 正在重定向到 Microsoft 进行授权…
@@ -1690,8 +1732,6 @@ canvas-retry = 重试
 
 # --- #3424/#3430/#3432/#3436 launcher cleanup ---
 app-removed-title = 应用已移除
-app-removed-concierge = Concierge 已移除。请在 Chat 中让助手规划目标。
-app-removed-compliance = Compliance 已移除。审计数据仍可供使用它的服务器功能使用。
 app-admin-only-title = 仅限管理员
 app-admin-only-body = 此控制台仅限管理员账户使用。
 
@@ -1889,6 +1929,10 @@ store-action-request = 请求访问
 store-action-unavailable = 不可用
 store-action-details = 详情
 store-installs = {count} 次安装
+store-action-enabling = 正在启用…
+store-action-removing = 正在移除…
+store-enable-failed = 商店无法启用此应用。请重试。
+store-remove-failed = 商店无法移除此应用。请重试。
 store-request-hint = 此应用需申请使用。请管理员为此账户启用。
 store-unavailable-hint = 此应用无法在当前部署中运行。
 store-detail-category = 类别
@@ -2023,7 +2067,6 @@ notes-find-hidden = 显示便签板以查看搜索结果。
 # ---------------------------------------------------------------------------
 # #3533-#3547 utility app interaction improvements
 # ---------------------------------------------------------------------------
-concierge-planning-prompt = 帮我将目标分解为具体步骤。
 
 # #3536 — resume at the exact lesson and trustworthy progress
 learn-app-ai-apply = 使用建议
@@ -2172,3 +2215,12 @@ plan-empty-unreadable-body = 无法读取此设备上保存的计划。未覆盖
 plan-empty-retry = 重试
 plan-empty-reset = 开始新计划
 plan-empty-reset-confirm = 开始新计划？此设备上保存的计划将被替换。
+plan-empty-saved-body = 此保存的计划还没有任务。请添加任务或加载示例任务。
+plan-server-unavailable = 无法连接到服务器。您的计划保存在此设备上。
+plan-server-retry = 重试连接
+
+learn-app-status-unavailable = 不可用
+
+retail-replenish-unlimited = 库存无限，不建议采购。
+retail-replenish-supply-unavailable = 库存供应不可用，因此不建议采购。
+retail-replenish-stock-unavailable = 当前库存数据不可用，因此无法规划补货。

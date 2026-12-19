@@ -3,7 +3,12 @@
         "use strict";
 if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
 
+        var newPostReturnFocus = null;
+
         function showNewPostModal() {
+            var active = document.activeElement;
+            newPostReturnFocus = active && active !== document.body && active !== document.documentElement &&
+                active.closest && !active.closest("#newPostModal") ? active : null;
             document.getElementById("newPostModal").classList.add("active");
             document.querySelector(".post-textarea").focus();
         }
@@ -11,6 +16,11 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
         function closeNewPostModal() {
             document.getElementById("newPostModal").classList.remove("active");
             document.getElementById("newPostForm").reset();
+            var target = newPostReturnFocus;
+            newPostReturnFocus = null;
+            if (target && document.contains(target) && typeof target.focus === "function") {
+                target.focus();
+            }
         }
 
         function handlePostCreated(event) {
@@ -58,9 +68,14 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
             );
         }
 
-        document.querySelectorAll(".social-tab").forEach(function (tab) {
+        var socialHost = document.currentScript && document.currentScript.closest('[id^="window-body-"]');
+        function contentFor(trigger) {
+            var owner = trigger && trigger.closest ? trigger.closest("[data-gb-app=social]") : null;
+            return (owner || socialHost || document).querySelector("#social-content");
+        }
+        (socialHost || document).querySelectorAll(".social-tab").forEach(function (tab) {
             tab.addEventListener("click", function () {
-                document.querySelectorAll(".social-tab").forEach(function (t) {
+                (socialHost || document).querySelectorAll(".social-tab").forEach(function (t) {
                     t.classList.remove("active");
                 });
                 this.classList.add("active");
@@ -73,11 +88,14 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
         window.togglePollCreator = togglePollCreator;
         window.addPollOption = addPollOption;
 
-        window.showFeed = function(shouldApply) {
-            var content = document.getElementById('social-content');
+        window.showFeed = function(shouldApply, trigger) {
+            var content = contentFor(trigger);
             if (!content) return;
             var guarded = typeof shouldApply === "function";
-            var isCurrent = function () { return content.isConnected && (!guarded || shouldApply()); };
+            var isCurrent = function () {
+                return content.isConnected && !content.querySelector("[data-analytics-view]") &&
+                    (!guarded || shouldApply());
+            };
             if (!guarded) content.innerHTML = '<div style="text-align:center;padding:40px;color:var(--text-secondary)">Loading feed...</div>';
             fetch('/api/social/feed').then(function(r){return r.json()}).then(function(d){
                 if (!isCurrent()) return;
@@ -94,10 +112,11 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
             });
         };
 
-        window.showCommunities = function() {
-            var content = document.getElementById('social-content');
+        window.showCommunities = function(trigger) {
+            var content = contentFor(trigger);
             content.innerHTML = '<div style="text-align:center;padding:40px;color:var(--text-secondary)">Loading communities...</div>';
             fetch('/api/social/communities').then(function(r){return r.json()}).then(function(d){
+                if (!content.isConnected || content.querySelector("[data-analytics-view]")) return;
                 if (!d || !d.length) {
                     content.innerHTML = '<div class="empty-feed"><p>No communities yet.</p></div>';
                     return;
@@ -105,13 +124,17 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
                 content.innerHTML = d.map(function(c) {
                     return '<div class="social-post"><div class="post-header"><strong>' + escapeHtml(c.name || 'Community') + '</strong></div><div class="post-body">' + escapeHtml(c.description || '') + '</div></div>';
                 }).join('');
-            }).catch(function(){ content.innerHTML = '<div class="empty-feed"><p>Could not load communities.</p></div>'; });
+            }).catch(function(){
+                if (!content.isConnected || content.querySelector("[data-analytics-view]")) return;
+                content.innerHTML = '<div class="empty-feed"><p>Could not load communities.</p></div>';
+            });
         };
 
-        window.showAnnouncements = function() {
-            var content = document.getElementById('social-content');
+        window.showAnnouncements = function(trigger) {
+            var content = contentFor(trigger);
             content.innerHTML = '<div style="text-align:center;padding:40px;color:var(--text-secondary)">Loading announcements...</div>';
             fetch('/api/social/announcements').then(function(r){return r.json()}).then(function(posts){
+                if (!content.isConnected || content.querySelector("[data-analytics-view]")) return;
                 if (!posts || !posts.length) {
                     content.innerHTML = '<div class="empty-feed"><p>No announcements yet.</p></div>';
                     return;
@@ -121,6 +144,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
                     return '<div class="social-post announcement"><div class="post-header"><strong>' + escapeHtml(authorName) + '</strong> <span class="badge-announcement">Announcement</span></div><div class="post-body">' + escapeHtml(p.content || '') + '</div></div>';
                 }).join('');
             }).catch(function(){
+                if (!content.isConnected || content.querySelector("[data-analytics-view]")) return;
                 content.innerHTML = '<div class="empty-feed"><p>Could not load announcements.</p></div>';
             });
         };
@@ -213,30 +237,48 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
             }).catch(function(){ el.innerHTML = '<p class="empty-state">Could not load</p>'; });
         }
 
+        var peopleHost = socialHost;
+        var peopleRevision = 0;
         function loadPeopleSuggestions() {
-            var el = document.getElementById('people-suggestions');
+            var el = (peopleHost || document).querySelector('#people-suggestions');
             if (!el) return;
-            fetch('/api/social/people').then(function(r){return r.json()}).then(function(list){
-                if (!list || !list.length) { el.innerHTML = '<p class="empty-state">No suggestions</p>'; return; }
+            var revision = ++peopleRevision;
+            var noteId = "peopleFollowUnavailable" + (peopleHost ? "-" + peopleHost.id : "");
+            var reason = window.gbT ? window.gbT("social-follow-unavailable",
+                "Following is not available yet. No follow request was sent.") :
+                "Following is not available yet. No follow request was sent.";
+            fetch('/api/social/people').then(function(r){
+                if (!r.ok) throw new Error('people ' + r.status);
+                return r.json();
+            }).then(function(list){
+                if (!el.isConnected || revision !== peopleRevision) return;
+                if (!list || !list.length) {
+                    el.innerHTML = '<p class="empty-state" data-i18n="social-people-empty">No suggestions</p>';
+                    return;
+                }
+                var note = '<p class="person-follow-note" id="' + escapeAttr(noteId) + '" role="note" '
+                    + 'data-i18n="social-follow-unavailable">' + escapeHtml(reason) + '</p>';
                 el.innerHTML = list.map(function(p){
-                    return '<div class="person-item"><span class="person-name">' + escapeHtml(p.name) + '</span><button type="button" class="btn-follow" onclick="followPerson(\'' + p.user_id + '\')">Follow</button></div>';
-                }).join('');
-            }).catch(function(){ el.innerHTML = '<p class="empty-state">Could not load</p>'; });
+                    return '<div class="person-item">'
+                        + '<span class="person-name">' + escapeHtml(p.name) + '</span>'
+                        + '<button type="button" class="btn-follow" disabled '
+                        + 'aria-describedby="' + escapeAttr(noteId) + '" '
+                        + 'data-i18n-title="social-follow-unavailable" '
+                        + 'title="' + escapeAttr(reason) + '">'
+                        + '<span data-i18n="social-follow">Follow</span></button>'
+                        + '</div>';
+                }).join('') + note;
+            }).catch(function(){
+                if (!el.isConnected || revision !== peopleRevision) return;
+                var message = window.gbT ? window.gbT("gb-state-error-title", "Could not load this content") : "Could not load this content";
+                el.innerHTML = '<p class="empty-state" role="status" data-i18n="gb-state-error-title">' + escapeHtml(message) + '</p>';
+            });
         }
 
-        function followPerson(userId) {
-            fetch('/api/social/praise', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ to_user_id: userId, badge_type: 'follow', message: 'Following you', is_public: true })
-            }).then(function(){
-                if (window.GBAlerts) window.GBAlerts.info('Social', 'Following!');
-            }).catch(function(err){
-                console.error("[gb-social] Follow request failed:", err);
-                if (window.GBAlerts && window.GBAlerts.error) {
-                    window.GBAlerts.error('Social', 'Could not follow user');
-                }
-            });
+        // No person-follow endpoint is mounted. Keep this global neutral so any
+        // inline handler retained by a previously loaded view cannot write praise.
+        function followPerson() {
+            return false;
         }
 
         function addPostImage() {
@@ -272,44 +314,6 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
         window.addPostImage = addPostImage;
         window.schedulePost = schedulePost;
         window.populateSidebars = populateSidebars;
-
-        window.showAnalytics = function() {
-            var content = document.getElementById('social-content');
-            content.innerHTML = '<div class="analytics-dashboard">'
-                + '<h3 style="margin-bottom:16px">Social Analytics</h3>'
-                + '<div class="analytics-grid">'
-                + '<div class="analytics-card"><div class="analytics-value" id="analytics-posts">--</div><div class="analytics-label">Posts</div></div>'
-                + '<div class="analytics-card"><div class="analytics-value" id="analytics-engagement">--</div><div class="analytics-label">Engagement</div></div>'
-                + '<div class="analytics-card"><div class="analytics-value" id="analytics-reach">--</div><div class="analytics-label">Reach</div></div>'
-                + '<div class="analytics-card"><div class="analytics-value" id="analytics-followers">--</div><div class="analytics-label">Followers</div></div>'
-                + '</div>'
-                + '<div class="analytics-chart" style="margin-top:20px;padding:20px;background:var(--surface);border:1px solid var(--border);border-radius:8px">'
-                + '<h4 style="margin-bottom:12px">Engagement Over Time</h4>'
-                + '<div id="engagement-chart" style="height:200px;display:flex;align-items:end;gap:4px"></div>'
-                + '</div>'
-                + '<div class="analytics-chart" style="margin-top:16px;padding:20px;background:var(--surface);border:1px solid var(--border);border-radius:8px">'
-                + '<h4 style="margin-bottom:12px">Best Posting Times</h4>'
-                + '<div id="best-times" style="color:var(--text-secondary)">Analyzing your post data...</div>'
-                + '</div>'
-                + '</div>';
-            fetch('/api/social/analytics').then(function(r){return r.json()}).then(function(d){
-                document.getElementById('analytics-posts').textContent = d.total_posts || 0;
-                document.getElementById('analytics-engagement').textContent = d.engagement_rate || '0%';
-                document.getElementById('analytics-reach').textContent = d.reach || '0';
-                document.getElementById('analytics-followers').textContent = d.followers || 0;
-                var chart = document.getElementById('engagement-chart');
-                if (d.engagement_history && chart) {
-                    chart.innerHTML = d.engagement_history.map(function(v) {
-                        var pct = Number(v.value) || 10;
-                        return '<div style="flex:1;background:var(--id-accent);height:' + pct + '%;border-radius:2px 2px 0 0" title="' + escapeAttr(v.label) + ': ' + escapeAttr(v.value) + '"></div>';
-                    }).join('');
-                }
-                var bt = document.getElementById('best-times');
-                if (d.best_times && bt) bt.textContent = d.best_times;
-            }).catch(function(err){
-                console.debug("[gb-social] Analytics fetch failed:", err);
-            });
-        };
 
         window.likePost = function(postId) {
             fetch('/api/social/posts/' + postId + '/react', {
@@ -388,16 +392,8 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
 
 (function () {
   "use strict";
-  var tries = 0;
-  var timer = setInterval(function () {
-    tries++;
-    var activeTab = document.querySelector('.social-tab.active');
-    if (typeof window.showFeed === "function" && document.getElementById("social-content") && activeTab) {
-      clearInterval(timer);
-      if (activeTab.dataset.tab === "feed") window.showFeed();
-      if (typeof window.populateSidebars === "function") window.populateSidebars();
-      return;
-    }
-    if (tries > 50) clearInterval(timer);
-  }, 150);
+  var host = document.currentScript && document.currentScript.closest('[id^="window-body-"]');
+  var activeTab = (host || document).querySelector('.social-tab.active');
+  if (activeTab && activeTab.dataset.tab === "feed") window.showFeed(null, activeTab);
+  if (activeTab && typeof window.populateSidebars === "function") window.populateSidebars();
 })();

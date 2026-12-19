@@ -126,6 +126,7 @@ timer-custom-minutes = 분
 timer-custom-seconds = 초
 timer-custom-name = 루틴 이름(선택 사항)
 timer-custom-apply = 카운트다운 사용
+timer-custom-invalid-duration = 분과 초에는 정수만 입력하세요(초는 0~59). 소수점과 지수 표기는 허용되지 않습니다.
 timer-routine-save = 루틴 저장
 timer-routines-title = 저장된 집중 루틴
 timer-routines-empty = 이름을 지정한 루틴을 저장하면 오프라인에서 다시 사용할 수 있습니다.
@@ -279,6 +280,34 @@ vibe-mcp-servers = 🔌 MCP 서버
 
 # semantic i18n key (#2542)
 vibe-loading-servers = 서버 불러오는 중...
+
+vibe-mcp-toolbar = MCP
+vibe-mcp-check-all = 모두 확인
+vibe-mcp-check = 확인
+vibe-mcp-select-project = MCP 서버를 관리할 프로젝트를 선택하세요.
+vibe-mcp-no-bot-mapping = 이 프로젝트에 연결된 봇이 없습니다.
+vibe-mcp-project-map-failed = 이 프로젝트에 연결된 봇을 확인할 수 없습니다.
+vibe-mcp-load-failed = MCP 서버를 사용할 수 없습니다
+vibe-mcp-toggle-failed = MCP 서버 업데이트에 실패했습니다
+vibe-mcp-check-failed = MCP 확인에 실패했습니다
+vibe-mcp-status-disabled = 비활성화됨
+vibe-mcp-status-connected = 연결됨
+vibe-mcp-status-unavailable = 사용 불가
+vibe-mcp-status-stale = 오래됨
+vibe-mcp-status-unchecked = 확인 안 됨
+vibe-mcp-tools-unknown = 도구 알 수 없음 — 확인 안 됨
+vibe-mcp-tools-unavailable = 도구를 사용할 수 없음
+vibe-mcp-tools-stale = 이전 검색 결과가 오래되었습니다. 다시 확인하세요
+vibe-mcp-tools-zero = 0개 도구
+vibe-mcp-tools-count = 도구 {count}개
+vibe-mcp-empty = 선택한 봇에 구성된 MCP 서버가 없습니다.
+vibe-mcp-last-checked = 마지막 확인 {time}
+vibe-mcp-response-time = {ms} ms
+vibe-mcp-disabled-no-probe = MCP 서버가 비활성화되어 확인을 보내지 않았습니다
+vibe-mcp-invalid-response = 서버가 잘못된 응답을 반환했습니다
+vibe-mcp-request-failed = 요청에 실패했습니다
+vibe-mcp-http-error = 요청에 실패했습니다 (HTTP {status})
+vibe-mcp-bot = 봇: {bot}
 
 # semantic i18n key (#2542)
 pos-title = 판매 시점 관리
@@ -866,6 +895,7 @@ banking-tab-statements = 명세서
 
 # semantic i18n key (#2542)
 banking-tab-reports = 보고서
+banking-report-generation-unavailable = 이 빌드에서는 보고서 생성을 사용할 수 없습니다
 
 # semantic i18n key (#2542)
 banking-transfer-title = 새 PIX 이체
@@ -1175,6 +1205,7 @@ o365-integration-managed = o365 통합은 작업 공간에서 관리됩니다
 
 # semantic i18n key (#2542)
 o365-create-meeting = 회의 만들기
+o365-calendar-create-unavailable = 현재 캘린더 일정을 만들 수 없습니다.
 
 # semantic i18n key (#2542)
 retail-management-title = 소매 관리
@@ -1330,6 +1361,17 @@ retail-replenish-past = 이미 입고됨
 retail-replenish-undated = 날짜 없음
 retail-replenish-invalid = 잘못된 수량
 
+# #4443 mobile layout: table regions and stock columns
+retail-table-region-branches = 지점 표
+retail-table-region-stock = 재고 표
+retail-table-region-promotions = 프로모션 표
+retail-table-region-suppliers = 공급업체 표
+retail-table-region-replenishment = 보충 계획 표
+retail-col-on-hand = 보유 수량
+retail-col-reserved = 예약됨
+retail-col-available = 사용 가능
+retail-col-min = 최소
+
 # semantic i18n key (#2542)
 
 # semantic i18n key (#2542)
@@ -1475,7 +1517,7 @@ goals-link-empty-search = 검색과 일치하는 목표가 없습니다.
 goals-link-detach = 목표 연결 해제
 goals-link-load-failed = 현재 목표를 사용할 수 없습니다.
 goals-link-saved = 목표가 연결되었습니다.
-goals-link-removed = 목표 연결이 해제되었습니다.
+goals-link-unlinked = 목표 연결이 해제되었습니다.
 goals-link-attach-failed = 목표를 연결할 수 없습니다.
 goals-link-detach-failed = 목표 연결을 해제할 수 없습니다.
 chat-link-goal = 목표에 연결
@@ -1668,7 +1710,7 @@ timeclock-employees-failed = 직원을 불러오지 못했습니다. 직원 ID�
 timeclock-request-failed = 요청을 보내지 못했습니다: {error}
 
 # #3362 — audit fixes
-plan-status-sync-failed = 동기화 실패 — 이 기기에만 저장됨
+plan-status-sync-failed = 저장되지 않음 — 변경 사항이 여기에 유지됩니다. 연결을 확인하고 다시 시도하세요.
 o365-connect = 연결
 o365-connecting = o365에 연결하는 중…
 o365-redirecting = 승인을 위해 Microsoft로 리디렉션하는 중…
@@ -1693,8 +1735,6 @@ canvas-retry = 다시 시도
 
 # --- #3424/#3430/#3432/#3436 launcher cleanup ---
 app-removed-title = 앱이 제거되었습니다
-app-removed-concierge = Concierge가 제거되었습니다. Chat의 어시스턴트에게 목표 계획을 요청하세요.
-app-removed-compliance = Compliance가 제거되었습니다. 감사 데이터는 이를 사용하는 서버 기능에서 계속 사용할 수 있습니다.
 app-admin-only-title = 관리자 전용
 app-admin-only-body = 이 콘솔은 관리자 계정에서만 사용할 수 있습니다.
 
@@ -1892,6 +1932,10 @@ store-action-request = 액세스 요청
 store-action-unavailable = 사용할 수 없음
 store-action-details = 세부 정보
 store-installs = {count}회 설치
+store-action-enabling = 활성화 중…
+store-action-removing = 제거 중…
+store-enable-failed = 스토어에서 이 앱을 활성화하지 못했습니다. 다시 시도하세요.
+store-remove-failed = 스토어에서 이 앱을 제거하지 못했습니다. 다시 시도하세요.
 store-request-hint = 이 앱은 요청 시 사용할 수 있습니다. 관리자에게 이 계정에 대해 활성화해 달라고 요청하세요.
 store-unavailable-hint = 이 앱은 현재 배포 환경에서 실행할 수 없습니다.
 store-detail-category = 카테고리
@@ -2026,7 +2070,6 @@ notes-find-hidden = 보드를 표시하면 검색 결과를 볼 수 있습니다
 # ---------------------------------------------------------------------------
 # #3533-#3547 utility app interaction improvements
 # ---------------------------------------------------------------------------
-concierge-planning-prompt = 목표를 구체적인 단계로 나누도록 도와주세요.
 
 # #3536 — resume at the exact lesson and trustworthy progress
 learn-app-ai-apply = 제안 사용
@@ -2175,3 +2218,12 @@ plan-empty-unreadable-body = 이 기기에 저장된 계획을 읽을 수 없습
 plan-empty-retry = 다시 시도
 plan-empty-reset = 새 계획 시작
 plan-empty-reset-confirm = 새 계획을 시작하시겠습니까? 이 기기에 저장된 계획이 대체됩니다.
+plan-empty-saved-body = 이 저장된 계획에는 작업이 없습니다. 작업을 추가하거나 샘플 작업을 불러오세요.
+plan-server-unavailable = 서버에 연결할 수 없습니다. 계획은 이 기기에 저장되어 있습니다.
+plan-server-retry = 연결 다시 시도
+
+learn-app-status-unavailable = 사용할 수 없음
+
+retail-replenish-unlimited = 재고가 무제한이므로 구매가 제안되지 않습니다.
+retail-replenish-supply-unavailable = 재고 공급을 사용할 수 없으므로 구매가 제안되지 않습니다.
+retail-replenish-stock-unavailable = 현재 재고 데이터를 사용할 수 없으므로 보충을 계획할 수 없습니다.

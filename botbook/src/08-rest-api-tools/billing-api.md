@@ -198,22 +198,29 @@ is no "only drafts can be deleted" rule, contrary to the earlier page.
 ### Record a payment
 
 `POST /api/billing/payments` body `RecordPaymentRequest`
-(`api_models.rs:215-224`):
+(`api_models.rs:216-242`):
 
 | Field | Type | Note |
 |---|---|---|
-| `invoice_id` | UUID? | when present, the invoice is re-totalled |
-| `amount` | number | required |
-| `payment_method` | string | default `other` |
-| `payment_reference`, `payer_name`, `payer_email`, `notes` | string? | |
+| `invoice_id` | UUID? | when present, the invoice is locked and re-totalled in one transaction |
+| `amount` | number | required, positive, exact to two decimal places |
+| `payment_method` | string | default `other` (`method` is accepted as an alias) |
+| `payment_reference` | string? | `reference` alias; a reused reference on another invoice is a conflict |
+| `currency` | string? | optional; must match the invoice currency when allocating |
+| `operation_key` | string? | stable idempotency key (`idempotency_key` alias) |
+| `expected_invoice_revision` | string? | optional stale-view revision check |
+| `payer_name`, `payer_email`, `notes`, `reason` | string? | audit fields |
 
-The row is written with `currency = "USD"` and `status = "completed"`
-(hardcoded, `record_payment.rs:25-44`); `paid_at` is always now, because the
-request has no `paid_at` field. When `invoice_id` is set, `amount_paid` is
-increased, `amount_due` recomputed and the invoice status becomes `paid` when
-due ≤ 0, otherwise `partial` (`record_payment.rs:51-82`). A foreign invoice id
-is rejected with 404 **after** the payment row has been inserted, so the payment
-is orphaned.
+The handler resolves the verified branch and posting permission before reading
+the invoice. It locks the invoice row, validates eligibility, positive exact
+amount, currency and remaining due at commit time, then writes the payment,
+allocation audit row, invoice balances/status/paid date and operation receipt in
+one transaction. An identical retry returns the committed payment; reusing the
+operation key with a different invoice, amount, currency or source is `409`.
+Voided invoices, wrong branches, zero/negative or foreign-currency submissions
+make no financial changes. `POST /api/billing/payments/:id/reverse` writes a
+linked reversal record, restores the invoice outstanding balance and marks the
+payment and allocation reversed without deleting the original audit trail.
 
 ### Quotes
 

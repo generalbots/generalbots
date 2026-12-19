@@ -131,3 +131,5 @@ translation-next-unreviewed = 下一个未审核
 translation-direction = {source} → {target}
 translation-estimate-done = 没有待处理的付费操作。
 translation-estimate-usage = 预计用量：{count} 个片段约 {tokens} 个 token
+translation-review-complete = 审核完成。没有待审核的片段。
+translation-review-wrap = 已到达审核末尾。返回第一个未审核片段。

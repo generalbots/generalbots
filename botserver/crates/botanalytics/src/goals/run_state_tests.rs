@@ -12,7 +12,8 @@ use super::run_policy::{
     REASON_PROGRAM_FAILED, REASON_RUN_TIMEOUT,
 };
 use super::run_state::{execute_slot, RunSlot, SlotReport, WorkOutcome};
-use super::run_state_test_support::{demo_run, lock, real_run, store_with, tick, FakeWork};
+use super::scoring::ScoringType;
+use super::run_state_test_support::{demo_run, lock, real_run, store_with, tick, tick_at, FakeWork};
 
 #[tokio::test]
 async fn demo_off_does_not_simulate_and_leaves_the_kr_alone() {
@@ -261,4 +262,182 @@ async fn a_due_cron_occurrence_runs_once_per_slot() {
         other => panic!("expected the same occurrence to be skipped, got {other:?}"),
     }
     assert_eq!(work.calls.load(Ordering::SeqCst), 1);
+}
+
+
+#[tokio::test]
+async fn a_reduction_goal_keeps_running_until_the_measured_value_reaches_target() {
+    let run = RunSlot {
+        start_value: Some(60.0),
+        current_value: Some(60.0),
+        last_value: Some(60.0),
+        target_value: Some(30.0),
+        scoring_type: ScoringType::Inverse,
+        ..real_run()
+    };
+    let store = store_with(run);
+    let work = FakeWork::sequence(vec![
+        WorkOutcome::success(r#"{"value": 75}"#.to_string(), None),
+        WorkOutcome::success(r#"{"value": 45}"#.to_string(), None),
+        WorkOutcome::success(r#"{"value": 30}"#.to_string(), None),
+    ]);
+    let base = Utc::now();
+    let first = tick_at(&store, &work, base, false).await;
+    let first_outcome = first.outcome().cloned().unwrap_or_default();
+    assert_eq!(first_outcome.status, "running", "75 is 0%, not complete");
+    assert_eq!(first_outcome.value, Some(75.0));
+
+    let second = tick_at(&store, &work, base + chrono::Duration::seconds(61), false).await;
+    let second_outcome = second.outcome().cloned().unwrap_or_default();
+    assert_eq!(second_outcome.status, "running", "45 is 50%, halfway");
+    assert_eq!(second_outcome.value, Some(45.0));
+
+    let third = tick_at(&store, &work, base + chrono::Duration::seconds(122), false).await;
+    let third_outcome = third.outcome().cloned().unwrap_or_default();
+    assert_eq!(third_outcome.status, "completed", "30 reaches the target");
+    assert_eq!(third_outcome.value, Some(30.0));
+
+    // The completed run does not execute or write another check-in on the next tick.
+    let next = tick_at(&store, &work, base + chrono::Duration::seconds(183), false).await;
+    assert!(next.outcome().is_none());
+    assert_eq!(lock(&store.checkins).len(), 3, "one check-in per recorded slot");
+    assert_eq!(lock(&store.ledger).len(), 3, "next tick wrote no ledger row");
+    assert_eq!(work.calls.load(Ordering::SeqCst), 3);
+
+    // Overshooting the reduction target is also complete.
+    let overshoot = RunSlot {
+        start_value: Some(60.0),
+        current_value: Some(30.0),
+        last_value: Some(30.0),
+        target_value: Some(30.0),
+        scoring_type: ScoringType::Inverse,
+        ..real_run()
+    };
+    let store = store_with(overshoot);
+    let work = FakeWork::new(WorkOutcome::success(r#"{"value": 25}"#.to_string(), None));
+    let report = tick(&store, &work, false).await;
+    let outcome = report.outcome().cloned().unwrap_or_default();
+    assert_eq!(outcome.status, "completed", "25 is past 30");
+    assert_eq!(lock(&store.checkins).len(), 1);
+}
+
+#[tokio::test]
+async fn missing_evidence_and_binary_rounding_follow_the_shared_predicate() {
+    // Work that reports no value leaves the run running for the next tick.
+    let store = store_with(real_run());
+    let work = FakeWork::sequence(vec![
+        WorkOutcome::success("no number yet".to_string(), None),
+        WorkOutcome::success(r#"{"value": 100}"#.to_string(), None),
+    ]);
+    let base = Utc::now();
+    let first = tick_at(&store, &work, base, false).await;
+    let first_outcome = first.outcome().cloned().unwrap_or_default();
+    assert_eq!(first_outcome.status, "running");
+    assert!(first_outcome.value.is_none());
+    assert!(lock(&store.checkins).is_empty());
+    let second = tick_at(&store, &work, base + chrono::Duration::seconds(61), false).await;
+    assert_eq!(second.outcome().cloned().unwrap_or_default().status, "completed");
+
+    // A binary goal completes only on its target value (1).
+    let binary = RunSlot {
+        start_value: Some(0.0),
+        current_value: Some(0.0),
+        last_value: Some(0.0),
+        target_value: Some(1.0),
+        scoring_type: ScoringType::Binary,
+        ..real_run()
+    };
+    let store = store_with(binary);
+    let work = FakeWork::sequence(vec![
+        WorkOutcome::success(r#"{"value": 0}"#.to_string(), None),
+        WorkOutcome::success(r#"{"value": 1}"#.to_string(), None),
+    ]);
+    let base = Utc::now();
+    assert_eq!(
+        tick_at(&store, &work, base, false)
+            .await
+            .outcome()
+            .cloned()
+            .unwrap_or_default()
+            .status,
+        "running"
+    );
+    assert_eq!(
+        tick_at(&store, &work, base + chrono::Duration::seconds(61), false)
+            .await
+            .outcome()
+            .cloned()
+            .unwrap_or_default()
+            .status,
+        "completed"
+    );
+
+    // Rounding near the threshold must not stop a linear goal early.
+    let near = RunSlot {
+        start_value: Some(0.0),
+        current_value: Some(0.0),
+        last_value: Some(0.0),
+        target_value: Some(100.0),
+        scoring_type: ScoringType::Linear,
+        ..real_run()
+    };
+    let store = store_with(near);
+    let work = FakeWork::sequence(vec![
+        WorkOutcome::success(r#"{"value": 99.999}"#.to_string(), None),
+        WorkOutcome::success(r#"{"value": 100}"#.to_string(), None),
+    ]);
+    let base = Utc::now();
+    assert_eq!(
+        tick_at(&store, &work, base, false)
+            .await
+            .outcome()
+            .cloned()
+            .unwrap_or_default()
+            .status,
+        "running"
+    );
+    assert_eq!(
+        tick_at(&store, &work, base + chrono::Duration::seconds(61), false)
+            .await
+            .outcome()
+            .cloned()
+            .unwrap_or_default()
+            .status,
+        "completed"
+    );
+}
+
+#[test]
+fn run_slot_reached_target_is_unrounded_and_direction_aware() {
+    let reduction = RunSlot {
+        start_value: Some(60.0),
+        target_value: Some(30.0),
+        scoring_type: ScoringType::Inverse,
+        ..real_run()
+    };
+    assert!(!reduction.reached_target(30.001), "unrounded near miss");
+    assert!(reduction.reached_target(30.0));
+    assert!(reduction.reached_target(25.0));
+    assert!(!reduction.reached_target(f64::NAN));
+
+    let linear_reduction = RunSlot {
+        start_value: Some(60.0),
+        target_value: Some(30.0),
+        scoring_type: ScoringType::Linear,
+        ..real_run()
+    };
+    assert!(!linear_reduction.reached_target(30.001));
+    assert!(linear_reduction.reached_target(30.0));
+
+    // Without a stored baseline, a reduction target is still lower-is-better.
+    let no_baseline = RunSlot {
+        start_value: None,
+        target_value: Some(30.0),
+        scoring_type: ScoringType::Inverse,
+        ..real_run()
+    };
+    assert!(!no_baseline.reached_target(31.0));
+    assert!(no_baseline.reached_target(30.0));
+    assert!(no_baseline.reached_target(25.0));
+    assert!(!no_baseline.reached_target(f64::INFINITY));
 }

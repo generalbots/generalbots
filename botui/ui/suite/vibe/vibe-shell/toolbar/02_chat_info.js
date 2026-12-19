@@ -2,9 +2,15 @@
     var CHAT_BOOK_DIRECTIVE =
         "@botbook/src/10-configuration-deployment/config-csv.md";
     function openChat() {
+        if (typeof projectTransitionBlocked === "function" && projectTransitionBlocked()) return;
         var pid = S.projectId();
-        var name = S.projectName();
+        var selected = pid && typeof findKnownProject === "function" ? findKnownProject(pid) : null;
+        var name = (selected && selected.name) || S.projectName();
         var kind = String(
+            (selected && selected.project_type) ||
+            (window.VibeShell && window.VibeShell.toolbar &&
+                typeof window.VibeShell.toolbar.projectKindForSelection === "function" &&
+                window.VibeShell.toolbar.projectKindForSelection()) ||
             (typeof window.currentProjectKind !== "undefined" && window.currentProjectKind) ||
             (function () { try { return localStorage.getItem("gb-vibe-project-kind") || ""; } catch (e) { return ""; } })()
         ).toLowerCase();
@@ -35,87 +41,107 @@
     }
 
     function openCommit() {
+        if (typeof projectTransitionBlocked === "function" && projectTransitionBlocked()) return;
+        var pid = S.projectId();
+        if (!pid) {
+            if (typeof flashHint === "function") flashHint(vibeShellT("vibe-run-select-project", "SELECT A PROJECT FIRST"));
+            return;
+        }
         if (window.VibeDialogs) {
             window.VibeDialogs.open("git", "Source Control");
             return;
         }
-        openSharedApp("editor", {});
+        openSharedApp("editor", { project: pid });
     }
 
     function openPreview() {
         var projectId = S.projectId();
         if (!projectId) {
-            flashHint("SELECT A PROJECT FIRST");
+            flashHint(vibeShellT("vibe-run-select-project", "SELECT A PROJECT FIRST"));
             var sel = projectSelect();
             if (sel) sel.focus();
             return;
         }
-        var selectedProject = knownProjects.find(function (project) {
-            var id = project.project_id || project.id;
-            return id != null && String(id) === String(projectId);
-        });
+        if (typeof projectTransitionBlocked === "function" && projectTransitionBlocked()) return;
+        var selectedProject = (typeof findKnownProject === "function" && findKnownProject(projectId)) ||
+            knownProjects.find(function (project) {
+                var id = project.project_id || project.id;
+                return id != null && String(id) === String(projectId);
+            });
         var projectName = (selectedProject && selectedProject.name) || S.projectName();
-        var kind = resolvedProjectKind();
+        var kind = String((selectedProject && selectedProject.project_type) || resolvedProjectKind()).toLowerCase();
         var isBot = kind === "bot";
+        var targetId = String(projectId);
+        function stillSelected() {
+            return String(S.projectId() || "") === targetId &&
+                (typeof selectionReady !== "function" || selectionReady());
+        }
 
         bringVibeToFront();
-        setBusy(true, "Starting " + projectName + "…");
-        toolbarSetVibeStatus("Starting " + projectName + " — provisioning the dev VM…", "running");
+        setBusy(true, vibeShellT("vibe-run-starting", "Starting {project}…", { project: projectName }));
+        toolbarSetVibeStatus(
+            vibeShellT("vibe-run-provisioning", "Starting {project} — provisioning the dev VM…", { project: projectName }),
+            "running",
+            projectId
+        );
 
         var finished = false;
         function endBusy() { if (!finished) { finished = true; setBusy(false); } }
 
         startDevVm(projectId)
             .then(function (vm) {
+                if (!stillSelected()) {
+                    endBusy();
+                    return;
+                }
                 if (isBot) {
-                    updateBusyLabel("Opening the bot window (TEST)…");
-                    toolbarSetVibeStatus(projectName + " is running — opening the TEST conversation…", "running");
+                    updateBusyLabel(vibeShellT("vibe-run-opening-bot", "Opening the bot window (TEST)…"));
+                    toolbarSetVibeStatus(
+                        vibeShellT("vibe-run-bot-running", "{project} is running — opening the TEST conversation…", { project: projectName }),
+                        "running",
+                        projectId
+                    );
                     D.api("/api/vibe/projects/" + encodeURIComponent(projectId) + "/bot/run-test", { method: "POST" })
                         .catch(function () {   })
                         .finally(function () {
+                            if (!stillSelected()) {
+                                endBusy();
+                                return;
+                            }
                             openBotChat(projectName, "test");
                             setRunVisual(true);
                             endBusy();
-                            flashHint("BOT " + String(projectName).toUpperCase() + " (TEST) IS RUNNING");
+                            flashHint(vibeShellT("vibe-run-bot-hint", "BOT {project} (TEST) IS RUNNING", { project: String(projectName).toUpperCase() }));
                         });
                     return;
                 }
-                updateBusyLabel("Opening the app in the browser…");
+                updateBusyLabel(vibeShellT("vibe-run-opening-browser", "Opening the app in the browser…"));
                 openBrowser(vm.url);
                 setRunVisual(true);
-                toolbarSetVibeStatus("Running " + projectName + " on the dev VM", "running");
+                toolbarSetVibeStatus(
+                    vibeShellT("vibe-run-running-status", "Running {project} on the dev VM", { project: projectName }),
+                    "running",
+                    projectId
+                );
                 endBusy();
-                flashHint("RUNNING " + String(projectName).toUpperCase() + " ON THE DEV VM");
+                flashHint(vibeShellT("vibe-run-running-hint", "RUNNING {project} ON THE DEV VM", { project: String(projectName).toUpperCase() }));
             })
-            .catch(function () {
+            .catch(function (error) {
+                if (!stillSelected()) {
+                    endBusy();
+                    showRunFailure(projectName, error, projectId);
+                    return;
+                }
                 if (isBot) {
                     openBotChat(projectName, "test");
                     setRunVisual(true);
-                    toolbarSetVibeStatus("TEST conversation opened (dev VM unavailable)", "running");
+                    toolbarSetVibeStatus(vibeShellT("vibe-run-bot-unavailable", "TEST conversation opened (dev VM unavailable)"), "running", projectId);
                     endBusy();
-                    flashHint("NO DEV VM — OPENED TEST CONVERSATION");
+                    flashHint(vibeShellT("vibe-run-bot-no-vm-hint", "NO DEV VM — OPENED TEST CONVERSATION"));
                     return;
                 }
-                return workspaceServeUrl(projectId)
-                    .then(function (url) {
-                        if (url) return url;
-                        return resolvePreviewUrl(projectId);
-                    })
-                    .then(function (url) {
-                        updateBusyLabel("Opening the static preview…");
-                        openBrowser(url);
-                        setRunVisual(true);
-                        toolbarSetVibeStatus("Running " + projectName + " (static preview — no VM)", "running");
-                        endBusy();
-                        flashHint("RUNNING " + String(projectName).toUpperCase() + " (STATIC PREVIEW — NO VM)");
-                    })
-                    .catch(function (err) {
-                        setRunVisual(false);
-                        openBrowser(null);
-                        toolbarSetVibeStatus("Not running — deploy the project to view it", "failed");
-                        endBusy();
-                        flashHint((err && err.message ? err.message : "No preview available") + " — deploy the project to see your app");
-                    });
+                endBusy();
+                showRunFailure(projectName, error, projectId);
             });
     }
 

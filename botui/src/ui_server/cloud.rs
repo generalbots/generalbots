@@ -50,19 +50,201 @@ const CLOUD_SHARED_ASSETS: &[(&str, &str)] = &[
 /// Pinned Content-Type for an allowlisted shared asset, or `None` for every
 /// other path. Keeping the mapping in one place makes the served bytes and the
 /// header impossible to drift apart.
+///
+/// #4241 — Cloud and Login serve the bundled HTMX runtime, the identity font
+/// stylesheet/font files and the touch icons from the same local UI tree as
+/// the suite. The allowlist stays narrow: only these exact files and the two
+/// icon/font prefixes can ever be answered by this handler.
 fn cloud_shared_asset_mime(path: &str) -> Option<&'static str> {
-    CLOUD_SHARED_ASSETS
+    let pinned = CLOUD_SHARED_ASSETS
         .iter()
         .find(|(asset, _)| *asset == path)
-        .map(|(_, mime)| *mime)
+        .map(|(_, mime)| *mime);
+    if pinned.is_some() {
+        return pinned;
+    }
+    match path {
+        "suite/js/vendor/htmx.min.js" => return Some("text/javascript"),
+        "suite/identity/fonts.css" => return Some("text/css"),
+        _ => {}
+    }
+    if let Some(rest) = path.strip_prefix("suite/identity/fonts/") {
+        if !rest.is_empty() && !rest.contains('/') && is_safe_relative_path(path) {
+            let lower = rest.to_ascii_lowercase();
+            if lower.ends_with(".woff2") {
+                return Some("font/woff2");
+            }
+            if lower.ends_with(".woff") {
+                return Some("font/woff");
+            }
+            if lower.ends_with(".ttf") {
+                return Some("font/ttf");
+            }
+            if lower.ends_with(".css") {
+                return Some("text/css");
+            }
+            if lower.ends_with(".txt") {
+                return Some("text/plain; charset=utf-8");
+            }
+        }
+    }
+    if let Some(rest) = path.strip_prefix("suite/assets/icons/") {
+        if !rest.is_empty() && !rest.contains('/') && is_safe_relative_path(path) {
+            let lower = rest.to_ascii_lowercase();
+            if lower.ends_with(".svg") {
+                return Some("image/svg+xml");
+            }
+            if lower.ends_with(".png") {
+                return Some("image/png");
+            }
+            if lower.ends_with(".ico") {
+                return Some("image/x-icon");
+            }
+            if lower.ends_with(".webp") {
+                return Some("image/webp");
+            }
+        }
+    }
+    None
 }
 
-pub async fn redirect_to_login() -> Response {
-    Redirect::to(&get_login_url()).into_response()
+/// Query keys that may survive a Login/Cloud handoff. Only public provider and
+/// offer handles, selected plan/template, locale, embedded flag, auth request
+/// continuation and an approved relative return path are carried. Auth
+/// material (tokens, passwords, emails) is never forwarded in navigable links.
+pub const AUTH_PUBLIC_QUERY_KEYS: &[&str] = &[
+    "provider",
+    "offer",
+    "plan",
+    "template",
+    "locale",
+    "embedded",
+    "authRequestID",
+    "authRequest",
+    "redirect",
+    "return_to",
+    "ref",
+    "campaign",
+    "source",
+];
+
+fn safe_public_query_value(key: &str, value: &str) -> bool {
+    if value.is_empty() || value.len() > 512 {
+        return false;
+    }
+    if value.chars().any(|c| c.is_control() || c == '\\') {
+        return false;
+    }
+    match key {
+        "redirect" | "return_to" => {
+            value.starts_with('/') && !value.starts_with("//") && !value.contains('\r')
+        }
+        "provider" | "offer" | "plan" | "locale" | "ref" | "campaign" | "source" => value.len() <= 80
+            && value
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | ':')),
+        "template" | "authRequestID" | "authRequest" => value.len() <= 160
+            && value
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | '/')),
+        "embedded" => value == "1" || value == "true",
+        _ => false,
+    }
 }
 
-pub async fn redirect_to_signup() -> Response {
-    Redirect::to(&format!("{}/signup", get_login_url())).into_response()
+/// Filter a raw query string down to the validated public handoff state.
+/// Returns a query without the leading `?`, or `None` when nothing survives.
+pub fn filtered_public_query(raw: Option<&str>) -> Option<String> {
+    let raw = raw?;
+    let mut pairs: Vec<(String, String)> = Vec::new();
+    for (key, value) in url::form_urlencoded::parse(raw.as_bytes()) {
+        let key = key.as_ref();
+        let value = value.as_ref();
+        if !AUTH_PUBLIC_QUERY_KEYS.contains(&key) {
+            continue;
+        }
+        if !safe_public_query_value(key, value) {
+            continue;
+        }
+        if !pairs.iter().any(|(k, _)| k == key) {
+            pairs.push((key.to_string(), value.to_string()));
+        }
+    }
+    if pairs.is_empty() {
+        return None;
+    }
+    let mut serializer = url::form_urlencoded::Serializer::new(String::new());
+    for (key, value) in pairs {
+        serializer.append_pair(&key, &value);
+    }
+    Some(serializer.finish())
+}
+
+/// Build a redirect URL on an origin, preserving only validated public query
+/// state through legacy `/cloud/signup` and `/cloud/login` redirects.
+pub fn auth_redirect_url(origin: &str, path: &str, raw_query: Option<&str>) -> String {
+    let mut target = format!("{}{}", origin.trim_end_matches('/'), path);
+    if let Some(query) = filtered_public_query(raw_query) {
+        target.push('?');
+        target.push_str(&query);
+    }
+    target
+}
+
+/// Narrow fragment policy (#4241). Public offer/template fragments, the
+/// browser-bound signup status fragment and protected Cloud fragments have
+/// different policy; every other `/cloud/partials/*` path is denied.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CloudFragmentPolicy {
+    Public,
+    SignupStatus,
+    Protected,
+}
+
+pub fn cloud_fragment_policy(path: &str) -> Option<CloudFragmentPolicy> {
+    let rest = path.strip_prefix("/cloud/partials/")?;
+    if rest.is_empty()
+        || rest.contains("..")
+        || rest.contains("//")
+        || rest.contains('\\')
+        || !is_safe_relative_path(rest)
+    {
+        return None;
+    }
+    if rest == "offers"
+        || rest.starts_with("offers/")
+        || rest == "templates"
+        || rest.starts_with("templates/")
+        || rest.starts_with("public/")
+    {
+        return Some(CloudFragmentPolicy::Public);
+    }
+    if rest == "signup/status" || rest.starts_with("signup/status/") {
+        return Some(CloudFragmentPolicy::SignupStatus);
+    }
+    if rest == "home"
+        || rest.starts_with("home/")
+        || rest.starts_with("dashboard/")
+        || rest.starts_with("account/")
+        || rest.starts_with("services/")
+        || rest.starts_with("invoices/")
+        || rest.starts_with("organizations/")
+        || rest == "bots/new"
+        || rest == "bots/create"
+        || rest.starts_with("bots/status/")
+        || rest == "admin/ownership-summary"
+    {
+        return Some(CloudFragmentPolicy::Protected);
+    }
+    None
+}
+
+pub async fn redirect_to_login(OriginalUri(uri): OriginalUri) -> Response {
+    Redirect::to(&auth_redirect_url(&get_login_url(), "/login", uri.query())).into_response()
+}
+
+pub async fn redirect_to_signup(OriginalUri(uri): OriginalUri) -> Response {
+    Redirect::to(&auth_redirect_url(&get_login_url(), "/signup", uri.query())).into_response()
 }
 
 pub async fn redirect_to_store() -> Response {
@@ -257,13 +439,21 @@ async fn resolve_and_serve_cloud(path: &str) -> Response {
     serve_cloud_file(file_path).await
 }
 
-pub async fn serve_cloud(axum::extract::Path(path): axum::extract::Path<String>) -> Response {
+pub async fn serve_cloud(
+    axum::extract::Path(path): axum::extract::Path<String>,
+    OriginalUri(uri): OriginalUri,
+) -> Response {
     if path == "signup"
         || path == "login"
         || path.starts_with("signup/")
         || path.starts_with("login/")
     {
-        return Redirect::to(&format!("{}/{}", get_login_url(), path)).into_response();
+        return Redirect::to(&auth_redirect_url(
+            &get_login_url(),
+            &format!("/{path}"),
+            uri.query(),
+        ))
+        .into_response();
     }
     resolve_and_serve_cloud(&path).await
 }
@@ -273,11 +463,15 @@ pub async fn serve_cloud(axum::extract::Path(path): axum::extract::Path<String>)
 /// Login/signup routes are served exclusively on port 5000, never on cloud.
 pub async fn serve_cloud_fallback(original_uri: OriginalUri) -> Response {
     let path = original_uri.path();
+    let query = original_uri.query();
+    if let Some(_mime) = cloud_shared_asset_mime(path.trim_start_matches('/')) {
+        return serve_cloud_shared_asset(OriginalUri(original_uri.0.clone())).await;
+    }
     if path == "/login" || path == "/login/" {
-        return Redirect::to(&format!("{}/login", get_login_url())).into_response();
+        return Redirect::to(&auth_redirect_url(&get_login_url(), "/login", query)).into_response();
     }
     if path == "/signup" || path == "/signup/" {
-        return Redirect::to(&format!("{}/signup", get_login_url())).into_response();
+        return Redirect::to(&auth_redirect_url(&get_login_url(), "/signup", query)).into_response();
     }
     if path == "/chat" || path == "/chat/" {
         let suite_url =

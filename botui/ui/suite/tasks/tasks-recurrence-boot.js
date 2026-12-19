@@ -76,9 +76,9 @@
 
   var SCRIPTS = [
     "/suite/tasks/tasks-recurrence.js?v=1",
-    "/suite/tasks/tasks-recurrence-store.js?v=1",
-    "/suite/tasks/tasks-recurrence-ui.js?v=1",
-    "/suite/tasks/tasks-recurrence-editor.js?v=1",
+    "/suite/tasks/tasks-recurrence-store.js?v=2",
+    "/suite/tasks/tasks-recurrence-ui.js?v=2",
+    "/suite/tasks/tasks-recurrence-editor.js?v=2",
   ];
 
   function inject(targetId, markup) {

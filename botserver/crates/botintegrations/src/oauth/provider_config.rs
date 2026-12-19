@@ -89,6 +89,29 @@ pub(crate) fn provider_config(slug: &str) -> Option<OAuthProviderConfig> {
             "openid profile email accounting.transactions accounting.contacts",
             true,
         ),
+        // Pluggy Open Finance hosted consent (#4385/#4386): read-only scopes only.
+        "pluggy" => (
+            "https://connect.pluggy.ai/",
+            "https://api.pluggy.ai/auth",
+            "accounts.read transactions.read",
+            false,
+        ),
+        // Plaid hosted Link authorization (#4385/#4386): read-only scopes only.
+        "plaid" => (
+            "https://link.plaid.com/",
+            "https://production.plaid.com/oauth/token",
+            "accounts.read transactions.read",
+            false,
+        ),
+        // TrueLayer Data API v1 hosted bank consent (#4392). Only read-only
+        // account, balance and transaction scopes are requested; payment
+        // initiation, mandates and transfers are never part of this flow.
+        "truelayer" => (
+            "https://auth.truelayer.com/",
+            "https://auth.truelayer.com/connect/token",
+            "accounts balance transactions offline_access",
+            true,
+        ),
         "highlevel" => (
             "https://marketplace.gohighlevel.com/oauth/chooselocation",
             "https://services.leadconnectorhq.com/oauth/token",

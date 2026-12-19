@@ -19,6 +19,7 @@ under [Not present](#not-present).
 - [The generated reference is incomplete here](#the-generated-reference-is-incomplete-here)
 - [Authentication and tenant scope](#authentication-and-tenant-scope)
 - [Route inventory (canonical `tasks` table)](#route-inventory-canonical-tasks-table)
+- [Redistribution preview and execution](#redistribution-preview-and-execution)
 - [The `tasks` table](#the-tasks-table)
 - [Create a task](#create-a-task)
 - [List and read](#list-and-read)
@@ -104,10 +105,36 @@ foreign task id is reported as not found rather than modified.
 | GET | `/api/tasks/:id/log` | `{"log":[{"text","type"}]}` | `handlers.rs:375-409` |
 | GET | `/api/ui/tasks` | HTML task cards | `task_api/ui_fragments.rs:143-317` |
 | GET | `/api/ui/tasks/stats` | HTML stat bar | `task_api/ui_fragments.rs:334-354` |
+| POST | `/api/tasks/:id/redistribution-preview` | Revision-checked proposal, eligible/excluded candidates and capacity preview; zero writes | `task_api/redistribution_preview.rs` |
+| POST | `/api/tasks/:id/redistribution-execute` | Approved or delegated automatic move with idempotency, audit, notifications and reminder reconciliation | `task_api/redistribution_handlers.rs` |
 
 There is no `/api/tasks/:id/status`, no `/assign`, no `/priority` and no
 `/comments` route in this router. Those paths exist in the `botproject` router
 in a different shape (see below).
+
+## Redistribution preview and execution
+
+Overdue human work can move to a qualified backup by skills, capacity and
+dependencies (#4311). The preview endpoint re-reads the branch task, its
+dependencies, recent owners and authoritative people/leave/skill/team/project
+membership plus parallel workload; it returns the reason intervention is due,
+last owner response, original deadline, remaining effort, capacity
+before/after and every candidate's exclusion code without writing anything.
+A blocking predecessor, unknown effort/availability, no eligible backup or a
+circular handoff preserves the owner and leaves the exception visible to the
+lead.
+
+The execute endpoint requires `expected_updated_at`. Inside one branch
+advisory-lock transaction it revalidates the revision, reply state, policy
+delegation, dependencies, workload and selected backup. Explicit approval or an
+active unexpired delegation moves only `assignee_id`/`updated_at`, cancels the
+old owner's pending reminders, reconciles the new owner's reminders, records
+the decision/reason in `task_redistribution_events` and notifies both parties
+once. The same `request_id` replays the stored result; lead defer/reject
+decisions are recorded without changing the task. The Tasks modal exposes
+trigger, grace days, required skills, permitted teams/projects, backup pool,
+maximum moves, cooldown and delegation authorization, and lets a lead accept,
+change, defer or reject the proposed owner.
 
 ## The `tasks` table
 

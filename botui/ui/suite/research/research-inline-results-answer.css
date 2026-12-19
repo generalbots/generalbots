@@ -198,6 +198,57 @@
         margin-bottom: 24px;
     }
 
+    .collection-saved-item {
+        margin: 0 auto 16px;
+        max-width: 900px;
+        padding: 20px 24px;
+        border: 1px solid var(--border);
+        border-radius: var(--id-radius-card);
+        background: var(--id-surface-solid);
+    }
+
+    .collection-saved-title {
+        margin: 0 0 8px;
+        color: var(--id-ink);
+        font-size: var(--id-text-md);
+    }
+
+    .collection-saved-answer {
+        color: var(--id-ink);
+        font-size: var(--id-text-sm);
+        line-height: 1.6;
+    }
+
+    .collection-saved-references {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        margin: 16px 0 0;
+        padding: 12px 0 0 18px;
+        border-top: 1px solid var(--border);
+        color: var(--id-muted);
+        font-size: var(--id-text-xs);
+    }
+
+    .collection-saved-reference a {
+        color: var(--id-accent-text);
+    }
+
+    .collection-saved-reference p {
+        margin: 2px 0 0;
+        color: var(--id-muted);
+    }
+
+    .collection-error {
+        max-width: 900px;
+        margin: 0 auto;
+        padding: var(--id-space-3);
+        border: 1px solid var(--id-danger-line);
+        border-radius: var(--id-radius-sm);
+        background: var(--id-danger-soft);
+        color: var(--id-danger-text);
+    }
+
     .research-share-link {
         display: flex;
         flex-wrap: wrap;

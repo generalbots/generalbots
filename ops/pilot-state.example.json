@@ -1,5 +1,5 @@
 {
-  "_comment": "Synthetic rehearsal input for scripts/pilot_cohort.py rollback --dry-run (#3775). It contains no customer data.",
+  "_comment": "Synthetic rehearsal input for pilot-tools pilot_cohort rollback --dry-run (#3775). It contains no customer data.",
   "admissions_open": true,
   "features": {
     "docs": true,

@@ -629,6 +629,7 @@ migration-review-changes = Review changes
 migration-mapping-unresolved-field = This field has no decision. Map it or skip it with a reason.
 migration-preview-panel = Preview fixture — no writes, no real job
 migration-preview-write-blocked = Preview mode: writes are disabled.
+migration-preview-unavailable = Preview data is unavailable. No server request was sent.
 migration-chat-explain = Explain this mapping warning
 migration-chat-context = Step: {step} · Validation: {category}
 migration-chat-unavailable = Chat is not available in this window.

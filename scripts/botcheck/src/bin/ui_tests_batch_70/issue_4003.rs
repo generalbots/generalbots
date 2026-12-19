@@ -1,0 +1,407 @@
+use super::support::{path_exists, read_repo, regex, strip_css_comments, suite, Checks, LOCALES};
+use super::vision_drive_model as model;
+use model::{FakeTransport, Record, Receipt, SaveError, Session};
+use std::collections::BTreeSet;
+
+const SOURCE: &str = "Fatura nº 0001\r\nLinha um: café — AB1O\r\nTotal: 12,50 € ✅\r\n";
+const REVIEWED: &str = "Fatura nº 0001\nLinha um: café — AB10\nTotal: 12,50 € ✅\n";
+
+fn fixture() -> Record {
+    let mut record = Record::fixture();
+    record.text = SOURCE.to_string();
+    record
+}
+
+fn transport_with(seed: Option<(&str, &str)>) -> FakeTransport {
+    let mut transport = FakeTransport::default();
+    if let Some((path, content)) = seed {
+        transport.files.insert(path.to_string(), content.to_string());
+    }
+    transport
+}
+
+fn save_twice_ok(session: &mut Session, transport: &mut FakeTransport) {
+    model::save(session, transport);
+}
+
+#[test]
+fn vision_drive_format_and_session_matrix() {
+    let mut checks = Checks::new();
+    let hash_before = model::checksum(SOURCE.as_bytes());
+
+    // 1. Exact bytes and provenance.
+    let text_out = model::serialize(&fixture(), "output", Some("txt"), Some(REVIEWED), &[], None);
+    checks.check(text_out.ok, "txt export serialized");
+    checks.check(
+        text_out.bytes == REVIEWED.as_bytes(),
+        "txt bytes are exactly the reviewed UTF-8 text",
+    );
+    checks.check(
+        text_out.text == REVIEWED,
+        "no BOM, no trailing newline added",
+    );
+    checks.check(!text_out.text.contains('\r'), "line endings normalized to \\n");
+    checks.check(
+        text_out.text.find("café").map_or(false, |index| index > 0)
+            && text_out.text.find("✅").map_or(false, |index| index > 0),
+        "accents and non-Latin-1 characters preserved",
+    );
+    checks.check(
+        text_out.text.contains("AB10") && !text_out.text.contains("AB1O"),
+        "reviewed correction is what gets exported",
+    );
+    checks.check(
+        !text_out.text.contains(&"a".repeat(64)) && !text_out.text.contains("run-4003"),
+        "plain text keeps the source and technical record out",
+    );
+    checks.check(
+        model::checksum(SOURCE.as_bytes()) == hash_before,
+        "source text/hash stays unchanged",
+    );
+    checks.check(
+        text_out.revision == text_out.checksum,
+        "txt revision names the bytes",
+    );
+
+    // 2. JSON keeps both sides; markdown only when the engine returned it.
+    let json_out = model::serialize(&fixture(), "output", Some("json"), Some(REVIEWED), &[], None);
+    let parsed: serde_json::Value = match serde_json::from_str(&json_out.text) {
+        Ok(value) => value,
+        Err(_) => serde_json::Value::Null,
+    };
+    checks.check(
+        parsed.pointer("/run/id").and_then(|v| v.as_str()) == Some("run-4003")
+            && parsed.get("revision").and_then(|v| v.as_str()) == Some(json_out.revision.as_str()),
+        "JSON names the run and the edit revision",
+    );
+    checks.check(
+        parsed
+            .pointer("/source/sha256")
+            .and_then(|v| v.as_str())
+            == Some("a".repeat(64).as_str()),
+        "JSON keeps the source hash",
+    );
+    let original_json = parsed
+        .pointer("/result/original_text")
+        .and_then(|v| v.as_str())
+        .map_or("", str::as_ref);
+    let reviewed_json = parsed
+        .pointer("/result/reviewed_text")
+        .and_then(|v| v.as_str())
+        .map_or("", str::as_ref);
+    checks.check(
+        original_json.contains("AB1O") && reviewed_json.contains("AB10"),
+        "JSON keeps original and reviewed text",
+    );
+    checks.check(
+        parsed.pointer("/result/original_checksum") != parsed.pointer("/result/reviewed_checksum"),
+        "original and reviewed exports differ",
+    );
+    checks.check(json_out.text.ends_with('\n'), "JSON ends with one newline");
+    checks.check(
+        !model::formats_for(&fixture()).iter().any(|item| item == "md"),
+        "Markdown is not offered without a Markdown result",
+    );
+    let mut with_md_record = fixture();
+    with_md_record.markdown = "# Receipt\n\nAB10\n".to_string();
+    let with_md_formats = model::formats_for(&with_md_record);
+    let md_index = with_md_formats.iter().position(|item| item == "md");
+    checks.check(
+        md_index.map_or(false, |index| index > 0),
+        "Markdown offered when the result backs it",
+    );
+    let md_out = model::serialize(
+        &with_md_record,
+        "",
+        Some("md"),
+        Some(REVIEWED),
+        &[],
+        None,
+    );
+    checks.check(
+        md_out.text == "# Receipt\n\nAB10\n",
+        "Markdown export is the returned Markdown",
+    );
+    let mut empty_record = fixture();
+    empty_record.text.clear();
+    empty_record.sha256.clear();
+    let empty = model::serialize(&empty_record, "", Some("txt"), None, &[], None);
+    checks.check(
+        !empty.ok && matches!(empty.error.as_str(), "empty_text" | "unsupported_format"),
+        "empty result refuses a text file",
+    );
+    checks.check(
+        model::formats_for(&empty_record).join(",") == "json",
+        "empty result still offers the truthful JSON record",
+    );
+
+    // 3. Names: new name by default, counter on collision.
+    let record = fixture();
+    checks.check(
+        model::unique_file_name(&record, "txt", &[], None) == "scan - reviewed.txt",
+        "default is a new recognizable name, never the source name",
+    );
+    checks.check(
+        model::unique_file_name(
+            &record,
+            "txt",
+            &["SCAN - REVIEWED.TXT".to_string()],
+            None
+        ) == "scan - reviewed (2).txt",
+        "name collision is case-insensitive and adds a counter",
+    );
+    checks.check(
+        model::unique_file_name(
+            &record,
+            "txt",
+            &[
+                "scan - reviewed.txt".to_string(),
+                "scan - reviewed (2).txt".to_string(),
+            ],
+            None,
+        ) == "scan - reviewed (3).txt",
+        "two collisions keep counting",
+    );
+    checks.check(
+        model::with_extension("scan - reviewed.txt", "json") == "scan - reviewed.json",
+        "format change swaps the extension",
+    );
+    checks.check(
+        model::join_path("project/b", "scan - reviewed.txt") == "project/b/scan - reviewed.txt",
+        "destination and filename join into the Drive path",
+    );
+
+    // 4. Happy path.
+    let mut transport = transport_with(None);
+    let mut session = Session::create(
+        fixture(),
+        "project/b",
+        Some("txt"),
+        Some(REVIEWED),
+        &[],
+    );
+    model::save(&mut session, &mut transport);
+    checks.check(session.state == "saved", "first save succeeds");
+    checks.check(transport.writes.len() == 1, "exactly one write");
+    checks.check(
+        transport.files.get("project/b/scan - reviewed.txt") == Some(&REVIEWED.to_string()),
+        "the stored file is the reviewed result",
+    );
+    let receipt = session.receipt.clone();
+    checks.check(
+        receipt
+            .as_ref()
+            .map_or(false, |value| value.folder == "project/b" && value.file_name == "scan - reviewed.txt"),
+        "receipt names folder and filename",
+    );
+
+    // 5. Cancel never writes.
+    let mut transport = transport_with(None);
+    let mut session = Session::create(
+        fixture(),
+        "project/b",
+        Some("txt"),
+        Some(REVIEWED),
+        &[],
+    );
+    checks.check(session.cancel(), "Cancel is allowed before the write");
+    model::save(&mut session, &mut transport);
+    checks.check(
+        session.state == "cancelled" && transport.writes.is_empty(),
+        "cancelled session never writes",
+    );
+
+    // 6. Denied folder and insufficient space retain the review.
+    let mut transport = transport_with(None);
+    transport.fail_next = Some(SaveError {
+        status: 403,
+        message: "HTTP 403".to_string(),
+        ambiguous: false,
+    });
+    let mut session = Session::create(fixture(), "locked", Some("txt"), Some(REVIEWED), &[]);
+    model::save(&mut session, &mut transport);
+    checks.check(
+        session.state == "failed" && !session.uncertain,
+        "denied folder is a definite failure",
+    );
+    checks.check(
+        session.review_text.contains("AB10"),
+        "corrections retained after denial",
+    );
+    checks.check(
+        session.receipt.is_none() && transport.writes.is_empty(),
+        "no receipt, no write",
+    );
+
+    let mut transport = transport_with(None);
+    transport.fail_next = Some(SaveError {
+        status: 507,
+        message: "HTTP 507".to_string(),
+        ambiguous: false,
+    });
+    let mut session = Session::create(fixture(), "full", Some("txt"), Some(REVIEWED), &[]);
+    model::save(&mut session, &mut transport);
+    checks.check(session.state == "failed", "insufficient space is a definite failure");
+    model::save(&mut session, &mut transport);
+    checks.check(
+        session.state == "saved" && transport.writes.len() == 1,
+        "retry after space is freed writes once",
+    );
+
+    // 7. Collision on the first write: rename, never overwrite.
+    let mut transport = transport_with(Some(("project/b/scan - reviewed.txt", "someone else")));
+    let mut session = Session::create(
+        fixture(),
+        "project/b",
+        Some("txt"),
+        Some(REVIEWED),
+        &[],
+    );
+    model::save(&mut session, &mut transport);
+    checks.check(
+        session.state == "saved" && session.recovery == "renamed",
+        "collision renames",
+    );
+    checks.check(
+        transport.files.get("project/b/scan - reviewed.txt")
+            == Some(&"someone else".to_string()),
+        "the existing file is untouched",
+    );
+    checks.check(
+        transport.files.get("project/b/scan - reviewed (2).txt")
+            == Some(&REVIEWED.to_string()),
+        "the reviewed copy lands beside it",
+    );
+
+    // 8. Lost acknowledgement: resolve, then adopt.
+    let mut transport = transport_with(None);
+    transport.lose_ack = true;
+    let mut session = Session::create(
+        fixture(),
+        "project/b",
+        Some("txt"),
+        Some(REVIEWED),
+        &[],
+    );
+    model::save(&mut session, &mut transport);
+    checks.check(
+        session.state == "uncertain" && session.uncertain,
+        "lost acknowledgement leaves the session uncertain",
+    );
+    checks.check(transport.writes.len() == 1, "the bytes may already be on the server");
+    model::save(&mut session, &mut transport);
+    checks.check(
+        session.state == "saved"
+            && session
+                .receipt
+                .as_ref()
+                .map_or(false, |value| value.recovered),
+        "retry reads the folder and adopts the earlier write",
+    );
+    checks.check(
+        transport.writes.len() == 1,
+        "retry does not post the bytes twice",
+    );
+    checks.check(transport.files.len() == 1, "retry creates no duplicate file");
+
+    // 9. Lost acknowledgement with foreign bytes at that name.
+    let mut transport = transport_with(None);
+    transport.lose_ack = true;
+    let mut session = Session::create(
+        fixture(),
+        "project/b",
+        Some("txt"),
+        Some(REVIEWED),
+        &[],
+    );
+    model::save(&mut session, &mut transport);
+    transport
+        .files
+        .insert("project/b/scan - reviewed.txt".to_string(), "foreign edit".to_string());
+    save_twice_ok(&mut session, &mut transport);
+    checks.check(
+        session.state == "saved" && transport.writes.len() == 2,
+        "uncertain write with different bytes writes a new copy",
+    );
+    checks.check(
+        transport.files.get("project/b/scan - reviewed.txt")
+            == Some(&"foreign edit".to_string()),
+        "the foreign bytes stay untouched",
+    );
+    checks.check(
+        transport.files.get("project/b/scan - reviewed (2).txt")
+            == Some(&REVIEWED.to_string()),
+        "the reviewed copy uses the next free name",
+    );
+
+    // 10. Reopen by the returned identity.
+    let mut transport = transport_with(None);
+    let mut session = Session::create(
+        fixture(),
+        "project/b",
+        Some("txt"),
+        Some(REVIEWED),
+        &[],
+    );
+    model::save(&mut session, &mut transport);
+    let receipt = match session.receipt.clone() {
+        Some(value) => value,
+        None => Receipt {
+            id: String::new(),
+            bucket: String::new(),
+            path: String::new(),
+            folder: String::new(),
+            file_name: String::new(),
+            version: None,
+            checksum: String::new(),
+            recovered: false,
+        },
+    };
+    let opened = model::open_saved(&receipt, &transport);
+    checks.check(opened.ok, "saved file reopens by id/path");
+    checks.check(
+        opened.text == REVIEWED,
+        "reopened bytes are exactly the reviewed output",
+    );
+    checks.check(
+        opened.receipt.folder == "project/b"
+            && opened.receipt.file_name == "scan - reviewed.txt",
+        "reopen verifies folder and filename",
+    );
+    checks.check(
+        opened.version.as_deref() == Some("2026-12-15T10:05:00Z"),
+        "reopen reports the stored version",
+    );
+    transport.files.insert(
+        "project/b/scan - reviewed.txt".to_string(),
+        format!("{REVIEWED}tampered"),
+    );
+    let changed = model::open_saved(&receipt, &transport);
+    checks.check(
+        !changed.ok && changed.error == "changed",
+        "changed bytes are reported, not shown as success",
+    );
+
+    // 11. Helpers.
+    let emoji = "aé✅";
+    let hex = model::utf8_hex(emoji.as_bytes());
+    checks.check(
+        hex == "61c3a9e29c85",
+        "UTF-8 encoder handles accents and emoji",
+    );
+    let encoded = model::bytes_to_base64(emoji.as_bytes());
+    checks.check(
+        model::base64_decode(&encoded) == emoji.as_bytes(),
+        "base64 round-trip keeps every byte",
+    );
+    checks.check(
+        model::folder_of("project/b/scan.txt") == "project/b"
+            && model::file_name_of("project/b/scan.txt") == "scan.txt",
+        "path helpers split folder and file",
+    );
+    checks.finish("4003_vision_drive_format");
+}
+
+
+#[path = "issue_4003_part2.rs"]
+mod issue_4003_part2;

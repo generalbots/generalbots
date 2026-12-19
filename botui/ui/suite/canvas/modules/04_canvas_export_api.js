@@ -1,21 +1,21 @@
 (function () {
     "use strict";
-    var C = window._canvasApp;
+    var C = window.GBCanvasBoards ? window.GBCanvasBoards.current() : window._canvasApp;
     C.exportCanvas = function exportCanvas() {
-        const modal = document.getElementById("export-modal");
+        const modal = C.byId("export-modal");
         if (modal) modal.classList.remove("hidden");
     }
 
     C.closeExportModal = function closeExportModal() {
-        const modal = document.getElementById("export-modal");
+        const modal = C.byId("export-modal");
         if (modal) modal.classList.add("hidden");
     }
 
     C.doExport = function doExport() {
-        const format = (document.getElementById("export-format") || {}).value || "png";
-        const scale = parseInt((document.getElementById("export-scale") || {}).value || "2");
-        const bg = (document.getElementById("export-bg") || {}).checked;
-        const name = (document.getElementById("canvas-name") || {}).value || "canvas";
+        const format = (C.byId("export-format") || {}).value || "png";
+        const scale = parseInt((C.byId("export-scale") || {}).value || "2");
+        const bg = (C.byId("export-bg") || {}).checked;
+        const name = (C.byId("canvas-name") || {}).value || "canvas";
 
         if (format === "png") {
             const exporter = window.GBArtifactExport;
@@ -71,7 +71,7 @@
     }
 
     C.backgroundLayerSvg = function backgroundLayerSvg() {
-        const host = document.getElementById("canvas-bg-svg");
+        const host = C.byId("canvas-bg-svg");
         if (!host) return "";
         const layer = host.querySelector("svg");
         const markup = layer ? layer.outerHTML : String(host.innerHTML || "").trim();
@@ -91,7 +91,7 @@
         const w = C.canvas.width, h = C.canvas.height;
         let svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h +
             '" viewBox="0 0 ' + w + " " + h + '">';
-        if (bg) svg += '<rect width="100%" height="100%" fill="' + (C.canvasBg || "var(--id-surface-solid)") + '"/>';
+        if (bg) svg += '<rect width="100%" height="100%" fill="' + C.backgroundPaint() + '"/>';
         const layer = C.backgroundLayerSvg();
         if (layer) svg += layer;
         C.visibleElements().forEach(function (el) {
@@ -106,13 +106,24 @@
                 svg += '<ellipse cx="' + (el.x + el.width / 2) + '" cy="' + (el.y + el.height / 2) +
                     '" rx="' + (el.width / 2) + '" ry="' + (el.height / 2) +
                     '" stroke="' + stroke + '" fill="' + fill + '" stroke-width="' + sw + '"/>';
-            } else if (el.type === "line" || el.type === "arrow") {
+            } else if (el.type === "line" || el.type === "arrow" || el.type === "connector") {
                 const lx1 = el.x1 !== undefined ? el.x1 : el.x;
                 const ly1 = el.y1 !== undefined ? el.y1 : el.y;
                 const lx2 = el.x2 !== undefined ? el.x2 : el.x + el.width;
                 const ly2 = el.y2 !== undefined ? el.y2 : el.y + el.height;
-                svg += '<line x1="' + lx1 + '" y1="' + ly1 + '" x2="' + lx2 + '" y2="' + ly2 +
-                    '" stroke="' + stroke + '" stroke-width="' + sw + '"/>';
+                const paint = ' fill="none" stroke="' + stroke + '" stroke-width="' + sw + '"/>';
+                if (el.type === "connector") {
+                    const mid = lx1 + (lx2 - lx1) / 2;
+                    svg += '<path d="M ' + lx1 + ' ' + ly1 + ' C ' + mid + ' ' + ly1 + ' ' +
+                        mid + ' ' + ly2 + ' ' + lx2 + ' ' + ly2 + '"' + paint;
+                } else {
+                    svg += '<line x1="' + lx1 + '" y1="' + ly1 + '" x2="' + lx2 + '" y2="' + ly2 + '"' + paint;
+                    if (el.type === "arrow") {
+                        const wings = C.arrowWings({ x1: lx1, y1: ly1, x2: lx2, y2: ly2 }, sw);
+                        svg += '<polyline points="' + wings[0].x + ',' + wings[0].y + ' ' + lx2 + ',' +
+                            ly2 + ' ' + wings[1].x + ',' + wings[1].y + '"' + paint;
+                    }
+                }
             } else if (el.type === "text") {
                 svg += '<text x="' + el.x + '" y="' + el.y + '" font-size="' + (el.fontSize || 18) +
                     '" fill="' + stroke + '">' + esc(el.text) + "</text>";
@@ -200,7 +211,7 @@
     }
 
     C.saveCanvas = function saveCanvas() {
-        const status = document.getElementById("save-status");
+        const status = C.byId("save-status");
         if (status) status.textContent = (window.gbT ? window.gbT("canvas-saved", "Saved ✓") : "Saved ✓");
         C.doExport();
     }
@@ -402,11 +413,12 @@
         "appendCanvasElements",
     ].forEach(function (name) {
         window[name] = function canvasHandler() {
-            var handler = C[name];
+            var board = window._canvasApp;
+            var handler = board && board[name];
             if (typeof handler !== "function") {
                 throw new Error("Canvas handler unavailable: " + name);
             }
-            return handler.apply(C, arguments);
+            return handler.apply(board, arguments);
         };
     });
     C.initCollab = function initCollab() {
@@ -418,7 +430,7 @@
         window.GBCollab.connect({
             app: "canvas",
             docId: docId,
-            collaboratorsEl: document.getElementById("collaborators") || null,
+            collaboratorsEl: C.byId("collaborators") || null,
             onConnect: function () {},
             onDisconnect: function () {},
             onEdit: function (msg) {

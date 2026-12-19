@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://generalbots.org/security/assurance/pilot-signoff.public.schema.json",
+  "title": "General Bots pilot security sign-off (sanitized public record)",
+  "description": "Only this allow-listed public projection may leave restricted storage. It contains no raw evidence references, findings, reviewer identities or traces.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "classification", "as_of", "build_id", "decision", "lanes", "untested"],
+  "properties": {
+    "schema": {
+      "const": "generalbots.pilot.signoff.public/1.0"
+    },
+    "classification": {
+      "const": "public"
+    },
+    "as_of": {"type": "string", "format": "date"},
+    "build_id": {"type": "string", "minLength": 1},
+    "decision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state", "owner", "expires"],
+      "properties": {
+        "state": {"enum": ["go", "no_go", "expired"]},
+        "owner": {"type": "string", "minLength": 1},
+        "expires": {
+          "type": ["string", "null"],
+          "description": "ISO date for a complete decision; null only while an incomplete decision is non-go."
+        }
+      }
+    },
+    "lanes": {
+      "type": "array",
+      "minItems": 5,
+      "maxItems": 5,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["lane", "status", "evidence_ref"],
+        "properties": {
+          "lane": {
+            "enum": [
+              "identity_boundaries",
+              "durable_data",
+              "collaboration_mobile",
+              "import_ai",
+              "operations"
+            ]
+          },
+          "status": {"enum": ["pass", "fail", "missing", "blocked"]},
+          "evidence_ref": {
+            "type": "string",
+            "pattern": "^restricted://pilot/[0-9a-f]{16}$"
+          }
+        }
+      }
+    },
+    "untested": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "identity_boundaries",
+          "durable_data",
+          "collaboration_mobile",
+          "import_ai",
+          "operations"
+        ]
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "decision": {
+            "properties": {"state": {"const": "go"}},
+            "required": ["state"]
+          }
+        },
+        "required": ["decision"]
+      },
+      "then": {
+        "properties": {
+          "decision": {
+            "properties": {
+              "expires": {"type": "string", "format": "date"}
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -99,7 +99,8 @@
   function getSlideIndex() {
     var scope = window.SlidesAnchors;
     if (scope && typeof scope.slideIndex === "function") return scope.slideIndex();
-    var canvas = document.getElementById("slide-canvas");
+    var canvas = (window.SlideCanvas && window.SlideCanvas.activeCanvas && window.SlideCanvas.activeCanvas()) ||
+      document.getElementById("slide-canvas");
     return canvas ? parseInt(canvas.dataset.slideId, 10) || 0 : 0;
   }
 
@@ -159,8 +160,13 @@
 
   function findElement(id) {
     if (!id) return null;
-    return document.querySelector('#slide-canvas [data-id="' + CSS.escape(String(id)) + '"]') ||
-      document.querySelector('#slide-canvas [data-id="' + String(id).replace(/"/g, '\\"') + '"]');
+    if (window.SlideCanvas && typeof window.SlideCanvas.elementById === "function") {
+      return window.SlideCanvas.elementById(id);
+    }
+    var escaped = window.CSS && typeof window.CSS.escape === "function"
+      ? window.CSS.escape(String(id))
+      : String(id).replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+    return document.querySelector('#slide-canvas [data-id="' + escaped + '"]');
   }
   function updateButtons() {
     var u = document.getElementById("slidesUndoBtn");
@@ -175,9 +181,9 @@
     }
   }
   function push(action) {
-    if (applying || !action) return;
+    if (applying || !action) return null;
     if (!action.author) action.author = me();
-    if (action.author !== me()) return;
+    if (action.author !== me()) return null;
     // History belongs to the deck that is open now; a switch drops the old one.
     bindDeck();
     if (!action.deck) action.deck = getDeckId();
@@ -185,6 +191,7 @@
     if (undoStack.length > MAX) undoStack.shift();
     redoStack.length = 0;
     updateButtons();
+    return action;
   }
 
   function applyLocalStyle(el, style) {
@@ -230,6 +237,8 @@
         element_id: el.dataset.id,
         style: style
       })
+    }).then(function (response) {
+      if (!response.ok) throw new Error("slides persist " + response.status);
     }).catch(function (err) {
       console.warn("[slides-undo] failed to persist style update", err);
       queueStyle(action, el.dataset.id, style);
@@ -274,9 +283,12 @@
   function applyDeleteAction(action) {
     var el = findElement(action.elementId);
     if (!el) return true;                 // already gone: that is the intended state
+    var parent = el.parentNode;
+    var nextSibling = el.nextSibling;
+    var wasSelected = !!(window.SlideCanvas && window.SlideCanvas.selectedId === action.elementId);
     applying = true;
     try {
-      if (window.SlideCanvas && window.SlideCanvas.selectedId === action.elementId) {
+      if (wasSelected) {
         window.SlideCanvas.deselectAll();
       }
       el.remove();
@@ -289,8 +301,18 @@
         slide_index: targetSlide(action),
         element_id: action.elementId
       })
+    }).then(function (response) {
+      if (!response.ok) throw new Error("HTTP " + response.status);
     }).catch(function (err) {
       console.warn("[slides-undo] failed to persist delete", err);
+      if (parent && parent.isConnected !== false && (!parent.contains || !parent.contains(el))) {
+        var reference = nextSibling && nextSibling.parentNode === parent ? nextSibling : null;
+        try { parent.insertBefore(el, reference); } catch (_) { parent.appendChild(el); }
+        if (wasSelected && window.SlideCanvas && !window.SlideCanvas.selectedId &&
+            typeof window.SlideCanvas.selectElement === "function") {
+          window.SlideCanvas.selectElement(el);
+        }
+      }
       toast(t("slides-undo-delete-failed", "Could not save deletion"));
     });
     return true;
@@ -378,9 +400,9 @@
       if (action) (direction === "redo" ? redoStack : undoStack).push(action);
     },
     recordStyleChange: function (elementId, before, after) {
-      if (!elementId || !before || !after) return;
+      if (!elementId || !before || !after) return null;
       var keys = Object.keys(after);
-      if (!keys.length) return;
+      if (!keys.length) return null;
       var cleanBefore = {}, cleanAfter = {}, changed = false;
       keys.forEach(function (k) {
         if (JSON.stringify(before[k]) !== JSON.stringify(after[k])) {
@@ -389,17 +411,32 @@
           changed = true;
         }
       });
-      if (!changed) return;
+      if (!changed) return null;
       // Bind the deck first: a switch rebinds the anchor registry, and the
       // entry must be recorded against the registry of its own deck.
       bindDeck();
       var slide = getSlideIndex();
       var anchor = bindAnchor(elementId, slide);
-      push({
+      return push({
         type: "style", elementId: elementId,
         deck: getDeckId(), slideIndex: slide, anchor: anchor,
         before: cleanBefore, after: cleanAfter
       });
+    },
+    // #4478 — a rejected write rolls back the local style, so the optimistic
+    // entry must not stay as an Undo step for a change that never persisted.
+    discard: function (action) {
+      if (!action) return false;
+      var index = undoStack.indexOf(action);
+      var stack = undoStack;
+      if (index < 0) {
+        index = redoStack.indexOf(action);
+        stack = redoStack;
+      }
+      if (index < 0) return false;
+      stack.splice(index, 1);
+      updateButtons();
+      return true;
     },
     recordDelete: function (elementId, element, slideIndex) {
       if (!elementId || !element) return;

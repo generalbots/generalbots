@@ -3,6 +3,7 @@ use super::*;
 pub async fn list_price_lists(
     State(state): State<Arc<ProductsState>>,
     headers: HeaderMap,
+    Query(query): Query<ListQuery>,
 ) -> Result<Json<Vec<PriceList>>, ApiError> {
     let locale = locale_from_headers(&headers);
     let mut conn = state
@@ -13,16 +14,84 @@ pub async fn list_price_lists(
     let branch_id = crate::scope::branch_from_jwt_pool(&headers, &state.pool)
         .unwrap_or_else(|| get_bot_context(&state.pool, &state.get_default_bot));
 
-    let lists: Vec<PriceList> = price_lists::table
+    let mut q = price_lists::table
         .filter(price_lists::branch_id.eq(branch_id))
-        
         .filter(price_lists::is_active.eq(true))
+        .into_boxed();
+    if let Some(currency) = query.currency {
+        let normalized = currency.trim().to_ascii_uppercase();
+        if !normalized.is_empty() && normalized != "ALL" {
+            q = q.filter(price_lists::currency.eq(normalized));
+        }
+    }
+
+    let lists: Vec<PriceList> = q
         .order(price_lists::name.asc())
         .load(&mut conn)
         .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
 
     Ok(Json(lists))
 }
+
+pub async fn list_price_list_items(
+    State(state): State<Arc<ProductsState>>,
+    headers: HeaderMap,
+    Path(price_list_id): Path<Uuid>,
+) -> Result<Json<Vec<PriceListItem>>, ApiError> {
+    let locale = locale_from_headers(&headers);
+    let branch_id = verified_branch(&headers, &state.pool).ok_or_else(|| unauthorized(&locale))?;
+    let mut conn = state
+        .pool
+        .get()
+        .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    let owned = price_lists::table
+        .filter(price_lists::id.eq(price_list_id))
+        .filter(price_lists::branch_id.eq(branch_id))
+        .first::<PriceList>(&mut conn)
+        .optional()
+        .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    if owned.is_none() {
+        return Err(api_error(&locale, StatusCode::NOT_FOUND, "error-not-found"));
+    }
+    let items: Vec<PriceListItem> = price_list_items::table
+        .filter(price_list_items::price_list_id.eq(price_list_id))
+        .order(price_list_items::created_at.asc())
+        .load(&mut conn)
+        .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    Ok(Json(items))
+}
+
+fn parse_price_list_validity(
+    valid_from: Option<&str>,
+    valid_until: Option<&str>,
+) -> Result<(Option<NaiveDate>, Option<NaiveDate>), ()> {
+    fn parse_date(value: Option<&str>) -> Result<Option<NaiveDate>, ()> {
+        match value.map(str::trim).filter(|text| !text.is_empty()) {
+            None => Ok(None),
+            Some(text) => NaiveDate::parse_from_str(text, "%Y-%m-%d")
+                .map(Some)
+                .map_err(|_| ()),
+        }
+    }
+    let from = parse_date(valid_from)?;
+    let until = parse_date(valid_until)?;
+    if let (Some(from_date), Some(until_date)) = (from, until) {
+        if until_date < from_date {
+            return Err(());
+        }
+    }
+    Ok((from, until))
+}
+
+fn parse_discount_percent(value: Option<f64>) -> Result<f64, ()> {
+    let percent = value.unwrap_or(0.0);
+    if percent.is_finite() && (0.0..=100.0).contains(&percent) {
+        Ok(percent)
+    } else {
+        Err(())
+    }
+}
+
 pub async fn create_price_list(
     State(state): State<Arc<ProductsState>>,
     headers: HeaderMap,
@@ -38,14 +107,13 @@ pub async fn create_price_list(
 
     let id = Uuid::new_v4();
     let now = Utc::now();
-
-    let valid_from = req
-        .valid_from
-        .and_then(|d| chrono::NaiveDate::parse_from_str(&d, "%Y-%m-%d").ok());
-
-    let valid_until = req
-        .valid_until
-        .and_then(|d| chrono::NaiveDate::parse_from_str(&d, "%Y-%m-%d").ok());
+    let currency = normalize_currency(req.currency.as_deref(), "USD")
+        .map_err(|_| api_error(&locale, StatusCode::BAD_REQUEST, "error-invalid-value"))?;
+    let (valid_from, valid_until) =
+        parse_price_list_validity(req.valid_from.as_deref(), req.valid_until.as_deref())
+            .map_err(|_| api_error(&locale, StatusCode::BAD_REQUEST, "error-invalid-value"))?;
+    let discount_percent = parse_discount_percent(req.discount_percent)
+        .map_err(|_| api_error(&locale, StatusCode::BAD_REQUEST, "error-invalid-value"))?;
 
     let price_list = PriceList {
     id,
@@ -55,7 +123,7 @@ pub async fn create_price_list(
     bot_id: bot_for_branch(&state.pool, branch_id),
     branch_id,
     name: req.name,
-    currency: req.currency.unwrap_or_else(|| "USD".to_string()),
+    currency,
     is_active: true,
     valid_from,
     valid_until,
@@ -64,7 +132,7 @@ pub async fn create_price_list(
     description: req.description,
     is_default: false,
     customer_group: req.customer_group,
-    discount_percent: bd(req.discount_percent.unwrap_or(0.0)),
+    discount_percent: bd(discount_percent),
 };
 
     diesel::insert_into(price_lists::table)
@@ -80,6 +148,7 @@ pub async fn list_inventory_movements(
     Path(product_id): Path<Uuid>,
 ) -> Result<Json<Vec<InventoryMovement>>, ApiError> {
     let locale = locale_from_headers(&headers);
+    let branch_id = verified_branch(&headers, &state.pool).ok_or_else(|| unauthorized(&locale))?;
     let mut conn = state
         .pool
         .get()
@@ -87,6 +156,7 @@ pub async fn list_inventory_movements(
 
     let movements: Vec<InventoryMovement> = inventory_movements::table
         .filter(inventory_movements::product_id.eq(product_id))
+        .filter(inventory_movements::branch_id.eq(branch_id))
         .order(inventory_movements::created_at.desc())
         .limit(100)
         .load(&mut conn)
@@ -99,13 +169,11 @@ pub async fn get_product_stats(
     headers: HeaderMap,
 ) -> Result<Json<ProductStats>, ApiError> {
     let locale = locale_from_headers(&headers);
+    let branch_id = verified_branch(&headers, &state.pool).ok_or_else(|| unauthorized(&locale))?;
     let mut conn = state
         .pool
         .get()
         .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
-
-    let branch_id = crate::scope::branch_from_jwt_pool(&headers, &state.pool)
-        .unwrap_or_else(|| get_bot_context(&state.pool, &state.get_default_bot));
 
     let total_products: i64 = products::table
         .filter(products::branch_id.eq(branch_id))
@@ -139,12 +207,11 @@ pub async fn get_product_stats(
 
     let low_stock_count: i64 = products::table
         .filter(products::branch_id.eq(branch_id))
-        
         .filter(products::is_active.eq(true))
-        .filter(products::stock_quantity.le(products::low_stock_threshold))
+        .filter(low_stock())
         .count()
         .get_result(&mut conn)
-        .unwrap_or(0);
+        .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
 
     let categories_count: i64 = product_categories::table
         .filter(product_categories::branch_id.eq(branch_id))
@@ -162,20 +229,20 @@ pub async fn get_product_stats(
         .get_result(&mut conn)
         .unwrap_or(0);
 
-    let all_products: Vec<Product> = products::table
+    let finite_lines: Vec<(BigDecimal, i32)> = products::table
         .filter(products::branch_id.eq(branch_id))
-        
         .filter(products::is_active.eq(true))
+        .filter(finite_stock())
+        .select((products::price, products::stock_quantity))
         .load(&mut conn)
-        .unwrap_or_else(|err| {
-            log::warn!("failed to load products for stats: {err}");
-            Vec::new()
-        });
+        .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
 
-    let total_stock_value: f64 = all_products
-        .iter()
-        .map(|p| bd_to_f64(&p.price) * p.stock_quantity as f64)
-        .sum();
+    let stock_total = finite_lines
+        .into_iter()
+        .fold(BigDecimal::from(0), |total, (price, quantity)| {
+            total + price * BigDecimal::from(quantity)
+        });
+    let total_stock_value = bd_to_f64(&stock_total);
 
     let stats = ProductStats {
         total_products,
@@ -195,19 +262,16 @@ pub async fn list_low_stock(
     headers: HeaderMap,
 ) -> Result<Json<Vec<Product>>, ApiError> {
     let locale = locale_from_headers(&headers);
+    let branch_id = verified_branch(&headers, &state.pool).ok_or_else(|| unauthorized(&locale))?;
     let mut conn = state
         .pool
         .get()
         .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
 
-    let branch_id = crate::scope::branch_from_jwt_pool(&headers, &state.pool)
-        .unwrap_or_else(|| get_bot_context(&state.pool, &state.get_default_bot));
-
     let prods: Vec<Product> = products::table
         .filter(products::branch_id.eq(branch_id))
-        
         .filter(products::is_active.eq(true))
-        .filter(products::stock_quantity.le(products::low_stock_threshold))
+        .filter(low_stock())
         .order(products::stock_quantity.asc())
         .load(&mut conn)
         .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
@@ -232,6 +296,13 @@ pub fn configure_products_api_routes() -> Router<Arc<ProductsState>> {
         .route("/api/products/services/:id/tax", post(service_tax::calculate_service_tax))
         .route("/api/products/categories", get(list_categories).post(create_category))
         .route("/api/products/price-lists", get(list_price_lists).post(create_price_list))
+        .route("/api/products/price-lists/:price_list_id/items", get(list_price_list_items))
+        .route("/api/products/cloud-offers", get(list_cloud_offers).post(save_cloud_offer_draft))
+        .route("/api/products/cloud-offers/:offer_id", get(get_cloud_offer_draft))
+        .route("/api/products/cloud-offers/preview", post(preview_cloud_offer))
+        .route("/api/products/cloud-offers/publish", post(publish_cloud_offer))
+        .route("/api/products/cloud-offers/retire", post(retire_cloud_offer))
+        .route("/api/products/cloud-offers/:offer_id/revisions/:revision", get(get_cloud_offer_revision))
         .route("/api/products/stats", get(get_product_stats))
         .route("/api/products/low-stock", get(list_low_stock))
 }

@@ -1,0 +1,822 @@
+use std::collections::HashSet;
+
+use super::*;
+
+pub(super) type Maps = (
+    HashMap<Uuid, Project>,
+    HashMap<Uuid, ProjectTask>,
+    HashMap<Uuid, Resource>,
+    HashMap<Uuid, ResourceAssignment>,
+);
+
+impl ProjectService {
+    pub(super) fn snapshot_org(
+        maps: &Maps,
+        org_id: Uuid,
+        revision: u64,
+    ) -> OrgSnapshot {
+        let (projects, tasks, resources, assignments) = maps;
+        let project_ids: HashSet<Uuid> = projects
+            .values()
+            .filter(|project| project.organization_id == org_id)
+            .map(|project| project.id)
+            .collect();
+        let mut snap = OrgSnapshot {
+            revision,
+            ..OrgSnapshot::default()
+        };
+        snap.projects = projects
+            .values()
+            .filter(|project| project.organization_id == org_id)
+            .cloned()
+            .collect();
+        snap.tasks = tasks
+            .values()
+            .filter(|task| project_ids.contains(&task.project_id))
+            .cloned()
+            .collect();
+        let task_ids: HashSet<Uuid> = snap.tasks.iter().map(|task| task.id).collect();
+        snap.resources = resources
+            .values()
+            .filter(|resource| project_ids.contains(&resource.project_id))
+            .cloned()
+            .collect();
+        snap.assignments = assignments
+            .values()
+            .filter(|assignment| task_ids.contains(&assignment.task_id))
+            .cloned()
+            .collect();
+        snap
+    }
+
+    pub(super) fn bump_project(maps: &mut Maps, project_id: Uuid) -> Option<Project> {
+        let project = maps.0.get_mut(&project_id)?;
+        project.revision = project.revision.saturating_add(1);
+        project.updated_at = Utc::now();
+        Some(project.clone())
+    }
+
+    async fn persist_staged_org(
+        &self,
+        staged: &Maps,
+        org_id: Uuid,
+    ) -> Result<(), ProjectStoreError> {
+        let next_revision = {
+            let revisions = self.org_revisions.read().await;
+            revisions.get(&org_id).copied().unwrap_or(0).saturating_add(1)
+        };
+        #[cfg(test)]
+        if let Some(store) = &self.test_store {
+            let snap = Self::snapshot_org(staged, org_id, next_revision);
+            let mut grouped = HashMap::new();
+            grouped.insert(org_id, (next_revision, snap));
+            store.write_org_rows(grouped)?;
+            let mut revisions = self.org_revisions.write().await;
+            revisions.insert(org_id, next_revision);
+            return Ok(());
+        }
+        if let Some(pool) = self.pool.clone() {
+            let snap = Self::snapshot_org(staged, org_id, next_revision);
+            let mut grouped = HashMap::new();
+            grouped.insert(org_id, (next_revision, snap));
+            Self::write_org_rows(pool, grouped).await?;
+        }
+        let mut revisions = self.org_revisions.write().await;
+        revisions.insert(org_id, next_revision);
+        Ok(())
+    }
+
+    async fn publish_staged(&self, staged: Maps) {
+        *self.projects.write().await = staged.0;
+        *self.tasks.write().await = staged.1;
+        *self.resources.write().await = staged.2;
+        *self.assignments.write().await = staged.3;
+    }
+
+    /// Stage a mutation on cloned maps, write only the affected organization's
+    /// snapshot first, and publish the maps only after durable storage agrees.
+    /// The closure returns `(value, changed)`; an idempotent replay with
+    /// `changed = false` performs no write and no revision bump.
+    pub(super) async fn commit_staged<T, F>(
+        &self,
+        project_id: Uuid,
+        expected_revision: Option<u64>,
+        apply: F,
+    ) -> Result<T, ProjectStoreError>
+    where
+        F: FnOnce(&mut Maps) -> Result<(T, bool), ProjectStoreError>,
+    {
+        let _gate = self.commit_gate.lock().await;
+        self.commit_staged_locked(project_id, expected_revision, apply)
+            .await
+    }
+
+    async fn commit_staged_locked<T, F>(
+        &self,
+        project_id: Uuid,
+        expected_revision: Option<u64>,
+        apply: F,
+    ) -> Result<T, ProjectStoreError>
+    where
+        F: FnOnce(&mut Maps) -> Result<(T, bool), ProjectStoreError>,
+    {
+        let mut staged: Maps = {
+            let projects = self.projects.read().await.clone();
+            let tasks = self.tasks.read().await.clone();
+            let resources = self.resources.read().await.clone();
+            let assignments = self.assignments.read().await.clone();
+            (projects, tasks, resources, assignments)
+        };
+        let pre_org = staged.0.get(&project_id).map(|project| project.organization_id);
+        if let Some(expected) = expected_revision {
+            let project = staged
+                .0
+                .get(&project_id)
+                .ok_or(ProjectStoreError::NotFound)?;
+            if project.revision != expected {
+                return Err(ProjectStoreError::Conflict {
+                    project_id,
+                    expected,
+                    actual: project.revision,
+                });
+            }
+        }
+        let (value, changed) = apply(&mut staged)?;
+        if !changed {
+            return Ok(value);
+        }
+        let org_id = staged
+            .0
+            .get(&project_id)
+            .map(|project| project.organization_id)
+            .or(pre_org);
+        if let Some(org_id) = org_id {
+            self.persist_staged_org(&staged, org_id).await?;
+        }
+        self.publish_staged(staged).await;
+        Ok(value)
+    }
+
+    pub async fn create_project_durable(
+        &self,
+        project: Project,
+    ) -> Result<Project, ProjectStoreError> {
+        let id = project.id;
+        self.commit_staged(id, None, move |maps| {
+            let mut created = project;
+            created.revision = 1;
+            maps.0.insert(id, created.clone());
+            Ok((created, true))
+        })
+        .await
+    }
+
+    pub async fn update_project_durable(
+        &self,
+        project: Project,
+        expected_revision: Option<u64>,
+    ) -> Result<Option<Project>, ProjectStoreError> {
+        let id = project.id;
+        self.commit_staged(id, expected_revision, move |maps| {
+            if !maps.0.contains_key(&id) {
+                return Ok((None, false));
+            }
+            maps.0.insert(id, project);
+            Ok((Self::bump_project(maps, id), true))
+        })
+        .await
+    }
+
+    pub async fn delete_project_durable(
+        &self,
+        project_id: Uuid,
+        expected_revision: Option<u64>,
+    ) -> Result<bool, ProjectStoreError> {
+        self.commit_staged(project_id, expected_revision, move |maps| {
+            if !maps.0.contains_key(&project_id) {
+                return Ok((false, false));
+            }
+            let task_ids: HashSet<Uuid> = maps
+                .1
+                .values()
+                .filter(|task| task.project_id == project_id)
+                .map(|task| task.id)
+                .collect();
+            maps.1.retain(|_, task| task.project_id != project_id);
+            maps.2.retain(|_, resource| resource.project_id != project_id);
+            maps.3.retain(|_, assignment| !task_ids.contains(&assignment.task_id));
+            Ok((maps.0.remove(&project_id).is_some(), true))
+        })
+        .await
+    }
+
+    /// Store a whole imported/published snapshot (project + tasks + resources +
+    /// assignments) in one staged, durable call. Re-publishing the same
+    /// idempotency key replays the stored rows without writing again; replacing
+    /// an existing project swaps all of its children atomically so a failed
+    /// write leaves the last saved project intact.
+    pub async fn import_data_durable(
+        &self,
+        result: ImportResult,
+    ) -> Result<ImportResult, ProjectStoreError> {
+        self.import_data_durable_checked(result, None).await
+    }
+
+    /// Same durable import with an optional project revision check for
+    /// replacing an existing active project. Idempotent replay is checked
+    /// before the revision so a lost response can be retried with the same key.
+    pub async fn import_data_durable_checked(
+        &self,
+        result: ImportResult,
+        expected_revision: Option<u64>,
+    ) -> Result<ImportResult, ProjectStoreError> {
+        let project_id = result.project.id;
+        let org_id = result.project.organization_id;
+        let import_key = result.project.settings.import_key.clone();
+        let _gate = self.commit_gate.lock().await;
+        let mut maps: Maps = {
+            let projects = self.projects.read().await.clone();
+            let tasks = self.tasks.read().await.clone();
+            let resources = self.resources.read().await.clone();
+            let assignments = self.assignments.read().await.clone();
+            (projects, tasks, resources, assignments)
+        };
+        if let Some(key) = import_key.as_deref() {
+            if let Some(existing) = maps
+                .0
+                .values()
+                .find(|project| {
+                    project.organization_id == org_id
+                        && project.settings.import_key.as_deref() == Some(key)
+                })
+                .cloned()
+            {
+                let task_ids: HashSet<Uuid> = maps
+                    .1
+                    .values()
+                    .filter(|task| task.project_id == existing.id)
+                    .map(|task| task.id)
+                    .collect();
+                let tasks = maps
+                    .1
+                    .values()
+                    .filter(|task| task.project_id == existing.id)
+                    .cloned()
+                    .collect();
+                let resources = maps
+                    .2
+                    .values()
+                    .filter(|resource| resource.project_id == existing.id)
+                    .cloned()
+                    .collect();
+                let assignments = maps
+                    .3
+                    .values()
+                    .filter(|assignment| task_ids.contains(&assignment.task_id))
+                    .cloned()
+                    .collect();
+                let mut replay = result;
+                replay.project = existing;
+                replay.tasks = tasks;
+                replay.resources = resources;
+                replay.assignments = assignments;
+                return Ok(replay);
+            }
+        }
+        if let Some(expected) = expected_revision {
+            let project = maps
+                .0
+                .get(&project_id)
+                .ok_or(ProjectStoreError::NotFound)?;
+            if project.revision != expected {
+                return Err(ProjectStoreError::Conflict {
+                    project_id,
+                    expected,
+                    actual: project.revision,
+                });
+            }
+        }
+        let previous_revision = maps
+            .0
+            .get(&project_id)
+            .map(|project| project.revision)
+            .unwrap_or(0);
+        let old_task_ids: HashSet<Uuid> = maps
+            .1
+            .values()
+            .filter(|task| task.project_id == project_id)
+            .map(|task| task.id)
+            .collect();
+        maps.1.retain(|_, task| task.project_id != project_id);
+        maps.2.retain(|_, resource| resource.project_id != project_id);
+        maps.3
+            .retain(|_, assignment| !old_task_ids.contains(&assignment.task_id));
+        let mut staged_result = result;
+        staged_result.project.revision = if previous_revision == 0 {
+            1
+        } else {
+            previous_revision.saturating_add(1)
+        };
+        staged_result.project.updated_at = Utc::now();
+        maps.0.insert(project_id, staged_result.project.clone());
+        for task in &staged_result.tasks {
+            maps.1.insert(task.id, task.clone());
+        }
+        for resource in &staged_result.resources {
+            maps.2.insert(resource.id, resource.clone());
+        }
+        for assignment in &staged_result.assignments {
+            maps.3.insert(assignment.id, assignment.clone());
+        }
+        self.persist_staged_org(&maps, org_id).await?;
+        self.publish_staged(maps).await;
+        Ok(staged_result)
+    }
+
+    pub async fn create_task_durable(
+        &self,
+        task: ProjectTask,
+        expected_revision: Option<u64>,
+    ) -> Result<ProjectTask, ProjectStoreError> {
+        let project_id = task.project_id;
+        let task_id = task.id;
+        self.commit_staged(project_id, expected_revision, move |maps| {
+            if !maps.0.contains_key(&project_id) {
+                return Err(ProjectStoreError::NotFound);
+            }
+            maps.1.insert(task_id, task.clone());
+            Self::bump_project(maps, project_id);
+            Ok((task, true))
+        })
+        .await
+    }
+
+    pub async fn update_task_durable(
+        &self,
+        task: ProjectTask,
+        expected_revision: Option<u64>,
+    ) -> Result<Option<ProjectTask>, ProjectStoreError> {
+        let project_id = task.project_id;
+        let task_id = task.id;
+        self.commit_staged(project_id, expected_revision, move |maps| {
+            if !maps.1.contains_key(&task_id) {
+                return Ok((None, false));
+            }
+            maps.1.insert(task_id, task);
+            Self::bump_project(maps, project_id);
+            Ok((maps.1.get(&task_id).cloned(), true))
+        })
+        .await
+    }
+
+    pub async fn delete_task_durable(
+        &self,
+        task_id: Uuid,
+        expected_revision: Option<u64>,
+    ) -> Result<bool, ProjectStoreError> {
+        let project_id = {
+            let tasks = self.tasks.read().await;
+            tasks.get(&task_id).map(|task| task.project_id)
+        };
+        let Some(project_id) = project_id else { return Ok(false); };
+        self.commit_staged(project_id, expected_revision, move |maps| {
+            if !maps.1.contains_key(&task_id) {
+                return Ok((false, false));
+            }
+            maps.3.retain(|_, assignment| assignment.task_id != task_id);
+            let removed = maps.1.remove(&task_id).is_some();
+            Self::bump_project(maps, project_id);
+            Ok((removed, removed))
+        })
+        .await
+    }
+
+    pub async fn update_task_progress_durable(
+        &self,
+        task_id: Uuid,
+        percent_complete: u8,
+        expected_revision: Option<u64>,
+    ) -> Result<Option<ProjectTask>, ProjectStoreError> {
+        let Some(task) = self.get_task(task_id).await else {
+            return Ok(None);
+        };
+        let project_id = task.project_id;
+        self.commit_staged(project_id, expected_revision, move |maps| {
+            let Some(task) = maps.1.get_mut(&task_id) else {
+                return Ok((None, false));
+            };
+            task.percent_complete = percent_complete.min(100);
+            task.status = if percent_complete == 0 {
+                TaskStatus::NotStarted
+            } else if percent_complete >= 100 {
+                TaskStatus::Completed
+            } else {
+                TaskStatus::InProgress
+            };
+            task.updated_at = Utc::now();
+            let updated = task.clone();
+            Self::bump_project(maps, project_id);
+            Ok((Some(updated), true))
+        })
+        .await
+    }
+
+    pub async fn add_dependency_durable(
+        &self,
+        task_id: Uuid,
+        predecessor_id: Uuid,
+        dependency_type: DependencyType,
+        lag_days: i32,
+        lag_working_ticks: Option<i32>,
+        expected_revision: Option<u64>,
+    ) -> Result<Option<ProjectTask>, ProjectStoreError> {
+        let Some(task) = self.get_task(task_id).await else {
+            return Ok(None);
+        };
+        let project_id = task.project_id;
+        self.commit_staged(project_id, expected_revision, move |maps| {
+            let Some(task) = maps.1.get_mut(&task_id) else {
+                return Ok((None, false));
+            };
+            let dependency = TaskDependency {
+                predecessor_id,
+                dependency_type,
+                lag_days,
+                lag_working_ticks,
+            };
+            if let Some(existing) = task
+                .dependencies
+                .iter_mut()
+                .find(|dep| dep.predecessor_id == predecessor_id)
+            {
+                *existing = dependency;
+            } else {
+                task.dependencies.push(dependency);
+            }
+            task.updated_at = Utc::now();
+            let updated = task.clone();
+            Self::bump_project(maps, project_id);
+            Ok((Some(updated), true))
+        })
+        .await
+    }
+
+    pub async fn remove_dependency_durable(
+        &self,
+        task_id: Uuid,
+        predecessor_id: Uuid,
+        expected_revision: Option<u64>,
+    ) -> Result<Option<ProjectTask>, ProjectStoreError> {
+        let Some(task) = self.get_task(task_id).await else {
+            return Ok(None);
+        };
+        let project_id = task.project_id;
+        self.commit_staged(project_id, expected_revision, move |maps| {
+            let Some(task) = maps.1.get_mut(&task_id) else {
+                return Ok((None, false));
+            };
+            task.dependencies.retain(|dep| dep.predecessor_id != predecessor_id);
+            task.updated_at = Utc::now();
+            let updated = task.clone();
+            Self::bump_project(maps, project_id);
+            Ok((Some(updated), true))
+        })
+        .await
+    }
+
+    pub async fn create_resource_durable(
+        &self,
+        resource: Resource,
+        expected_revision: Option<u64>,
+    ) -> Result<Resource, ProjectStoreError> {
+        let project_id = resource.project_id;
+        let resource_id = resource.id;
+        self.commit_staged(project_id, expected_revision, move |maps| {
+            if !maps.0.contains_key(&project_id) {
+                return Err(ProjectStoreError::NotFound);
+            }
+            maps.2.insert(resource_id, resource.clone());
+            Self::bump_project(maps, project_id);
+            Ok((resource, true))
+        })
+        .await
+    }
+
+    pub async fn delete_resource_durable(
+        &self,
+        resource_id: Uuid,
+        expected_revision: Option<u64>,
+    ) -> Result<bool, ProjectStoreError> {
+        let Some(resource) = self.get_resource(resource_id).await else {
+            return Ok(false);
+        };
+        let project_id = resource.project_id;
+        self.commit_staged(project_id, expected_revision, move |maps| {
+            if !maps.2.contains_key(&resource_id) {
+                return Ok((false, false));
+            }
+            maps.3.retain(|_, assignment| assignment.resource_id != resource_id);
+            let removed = maps.2.remove(&resource_id).is_some();
+            Self::bump_project(maps, project_id);
+            Ok((removed, removed))
+        })
+        .await
+    }
+
+    pub async fn assign_resource_durable(
+        &self,
+        task_id: Uuid,
+        resource_id: Uuid,
+        units: f32,
+        work_hours: f32,
+        expected_revision: Option<u64>,
+    ) -> Result<Option<ResourceAssignment>, ProjectStoreError> {
+        let Some(task_snapshot) = self.get_task(task_id).await else {
+            return Ok(None);
+        };
+        let project_id = task_snapshot.project_id;
+        self.commit_staged(project_id, expected_revision, move |maps| {
+            let Some(task) = maps.1.get(&task_id).cloned() else {
+                return Ok((None, false));
+            };
+            let Some(resource) = maps.2.get(&resource_id).cloned() else {
+                return Ok((None, false));
+            };
+            // #4272 — reject a cross-project resource so project-scoped load
+            // totals cannot include another project's work.
+            if resource.project_id != project_id {
+                return Ok((None, false));
+            }
+            let cost = work_hours * resource.standard_rate.unwrap_or(0.0) as f32;
+            let assignment = ResourceAssignment {
+                id: Uuid::new_v4(),
+                task_id,
+                resource_id,
+                units,
+                work_hours,
+                start_date: task.start_date,
+                end_date: task.end_date,
+                cost: f64::from(cost),
+                meta: AssignmentMeta {
+                    units_version: Some(crate::resource_units::units_version_for_type(
+                        resource.resource_type,
+                    )),
+                    units_present: Some(true),
+                    work_present: Some(work_hours.is_finite() && work_hours > 0.0),
+                    ..AssignmentMeta::default()
+                },
+            };
+            maps.3.insert(assignment.id, assignment.clone());
+            if let Some(task) = maps.1.get_mut(&task_id) {
+                if !task.assigned_to.contains(&resource_id) {
+                    task.assigned_to.push(resource_id);
+                }
+            }
+            Self::bump_project(maps, project_id);
+            Ok((Some(assignment), true))
+        })
+        .await
+    }
+
+    /// #4275 — apply one contractor revision as a single durable write with a
+    /// rollback record. A repeated apply key returns the current snapshot
+    /// without creating another revision.
+    pub async fn apply_revision_durable(
+        &self,
+        project_id: Uuid,
+        expected_revision: Option<u64>,
+        apply_key: String,
+        output: crate::revision::RevisionApplyOutput,
+    ) -> Result<crate::revision::RevisionApplyResult, ProjectStoreError> {
+        self.commit_staged(project_id, expected_revision, move |maps| {
+            let crate::revision::RevisionApplyOutput {
+                project: next_project,
+                tasks: next_tasks,
+                resources: next_resources,
+                assignments: next_assignments,
+                applied_changes,
+                warnings,
+            } = output;
+            let Some(existing) = maps.0.get(&project_id).cloned() else {
+                return Err(ProjectStoreError::NotFound);
+            };
+            if existing
+                .settings
+                .applied_revision_keys
+                .iter()
+                .any(|key| key == &apply_key)
+            {
+                let tasks = maps
+                    .1
+                    .values()
+                    .filter(|task| task.project_id == project_id)
+                    .cloned()
+                    .collect();
+                let resources = maps
+                    .2
+                    .values()
+                    .filter(|resource| resource.project_id == project_id)
+                    .cloned()
+                    .collect();
+                let task_ids: HashSet<Uuid> = maps
+                    .1
+                    .values()
+                    .filter(|task| task.project_id == project_id)
+                    .map(|task| task.id)
+                    .collect();
+                let assignments = maps
+                    .3
+                    .values()
+                    .filter(|assignment| task_ids.contains(&assignment.task_id))
+                    .cloned()
+                    .collect();
+                return Ok((
+                    crate::revision::RevisionApplyResult {
+                        project: existing.clone(),
+                        tasks,
+                        resources,
+                        assignments,
+                        revision: existing.revision,
+                        idempotent: true,
+                        rollback_id: None,
+                        applied_changes: crate::revision::RevisionChangeSummary::default(),
+                        warnings,
+                    },
+                    false,
+                ));
+            }
+            let previous_tasks: Vec<ProjectTask> = maps
+                .1
+                .values()
+                .filter(|task| task.project_id == project_id)
+                .cloned()
+                .collect();
+            let previous_task_ids: HashSet<Uuid> =
+                previous_tasks.iter().map(|task| task.id).collect();
+            let previous_resources: Vec<Resource> = maps
+                .2
+                .values()
+                .filter(|resource| resource.project_id == project_id)
+                .cloned()
+                .collect();
+            let previous_assignments: Vec<ResourceAssignment> = maps
+                .3
+                .values()
+                .filter(|assignment| previous_task_ids.contains(&assignment.task_id))
+                .cloned()
+                .collect();
+            let mut previous_project = existing.clone();
+            previous_project.revision_rollbacks.clear();
+            let rollback_id = Uuid::new_v4();
+            let applied_revision = existing.revision.saturating_add(1);
+            let rollback = ProjectRevisionRollback {
+                id: rollback_id,
+                created_at: Utc::now(),
+                applied_revision,
+                previous_revision: existing.revision,
+                source_plan_id: next_project.settings.source_plan_id.clone(),
+                import_key: Some(apply_key.clone()),
+                previous_project: Box::new(previous_project),
+                previous_tasks,
+                previous_resources,
+                previous_assignments,
+            };
+            let mut merged = next_project;
+            merged.id = project_id;
+            merged.organization_id = existing.organization_id;
+            merged.owner_id = existing.owner_id;
+            merged.created_at = existing.created_at;
+            merged.revision = applied_revision;
+            merged.updated_at = Utc::now();
+            merged.settings.applied_revision_keys = existing.settings.applied_revision_keys.clone();
+            if !merged
+                .settings
+                .applied_revision_keys
+                .iter()
+                .any(|key| key == &apply_key)
+            {
+                merged.settings.applied_revision_keys.push(apply_key);
+            }
+            merged.revision_rollbacks = existing.revision_rollbacks.clone();
+            merged.revision_rollbacks.push(rollback);
+
+            maps.1.retain(|_, task| task.project_id != project_id);
+            maps.2
+                .retain(|_, resource| resource.project_id != project_id);
+            maps.3
+                .retain(|_, assignment| !previous_task_ids.contains(&assignment.task_id));
+            let mut stored_tasks = Vec::with_capacity(next_tasks.len());
+            for mut task in next_tasks {
+                task.project_id = project_id;
+                maps.1.insert(task.id, task.clone());
+                stored_tasks.push(task);
+            }
+            let mut stored_resources = Vec::with_capacity(next_resources.len());
+            for mut resource in next_resources {
+                resource.project_id = project_id;
+                maps.2.insert(resource.id, resource.clone());
+                stored_resources.push(resource);
+            }
+            let mut stored_assignments = Vec::with_capacity(next_assignments.len());
+            for assignment in next_assignments {
+                maps.3.insert(assignment.id, assignment.clone());
+                stored_assignments.push(assignment);
+            }
+            maps.0.insert(project_id, merged.clone());
+            Ok((
+                crate::revision::RevisionApplyResult {
+                    revision: applied_revision,
+                    project: merged,
+                    tasks: stored_tasks,
+                    resources: stored_resources,
+                    assignments: stored_assignments,
+                    idempotent: false,
+                    rollback_id: Some(rollback_id),
+                    applied_changes,
+                    warnings,
+                },
+                true,
+            ))
+        })
+        .await
+    }
+
+    /// #4275 — restore the snapshot captured before a revision apply.
+    pub async fn restore_revision_rollback_durable(
+        &self,
+        project_id: Uuid,
+        rollback_id: Uuid,
+        expected_revision: Option<u64>,
+    ) -> Result<Option<crate::revision::RevisionApplyResult>, ProjectStoreError> {
+        self.commit_staged(project_id, expected_revision, move |maps| {
+            let Some(existing) = maps.0.get(&project_id).cloned() else {
+                return Ok((None, false));
+            };
+            let Some(rollback) = existing
+                .revision_rollbacks
+                .iter()
+                .find(|record| record.id == rollback_id)
+                .cloned()
+            else {
+                return Ok((None, false));
+            };
+            let old_task_ids: HashSet<Uuid> = maps
+                .1
+                .values()
+                .filter(|task| task.project_id == project_id)
+                .map(|task| task.id)
+                .collect();
+            let mut restored = (*rollback.previous_project).clone();
+            restored.id = project_id;
+            restored.organization_id = existing.organization_id;
+            restored.owner_id = existing.owner_id;
+            restored.revision = existing.revision.saturating_add(1);
+            restored.updated_at = Utc::now();
+            restored.revision_rollbacks = existing
+                .revision_rollbacks
+                .iter()
+                .filter(|record| record.id != rollback_id)
+                .cloned()
+                .collect();
+
+            maps.1.retain(|_, task| task.project_id != project_id);
+            maps.2
+                .retain(|_, resource| resource.project_id != project_id);
+            maps.3
+                .retain(|_, assignment| !old_task_ids.contains(&assignment.task_id));
+            let mut stored_tasks = Vec::with_capacity(rollback.previous_tasks.len());
+            for mut task in rollback.previous_tasks {
+                task.project_id = project_id;
+                maps.1.insert(task.id, task.clone());
+                stored_tasks.push(task);
+            }
+            let mut stored_resources = Vec::with_capacity(rollback.previous_resources.len());
+            for mut resource in rollback.previous_resources {
+                resource.project_id = project_id;
+                maps.2.insert(resource.id, resource.clone());
+                stored_resources.push(resource);
+            }
+            let mut stored_assignments = Vec::with_capacity(rollback.previous_assignments.len());
+            for assignment in rollback.previous_assignments {
+                maps.3.insert(assignment.id, assignment.clone());
+                stored_assignments.push(assignment);
+            }
+            maps.0.insert(project_id, restored.clone());
+            Ok((
+                Some(crate::revision::RevisionApplyResult {
+                    revision: restored.revision,
+                    project: restored,
+                    tasks: stored_tasks,
+                    resources: stored_resources,
+                    assignments: stored_assignments,
+                    idempotent: false,
+                    rollback_id: Some(rollback_id),
+                    applied_changes: crate::revision::RevisionChangeSummary::default(),
+                    warnings: Vec::new(),
+                }),
+                true,
+            ))
+        })
+        .await
+    }
+}

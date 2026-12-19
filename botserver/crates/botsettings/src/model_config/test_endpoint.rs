@@ -91,7 +91,14 @@ pub(super) async fn handle_test(
 
     // No key typed: test with the key already stored for this provider.
     let stored = if req.api_key.as_deref().map(str::trim).unwrap_or("").is_empty() {
-        super::accounts::configured_key(&state, endpoint)
+        let configured = super::accounts::configured_key(&state, endpoint);
+        if configured.trim().is_empty() {
+            super::accounts::key_for_host_or_provider(endpoint, None)
+                .await
+                .unwrap_or_default()
+        } else {
+            configured
+        }
     } else {
         String::new()
     };

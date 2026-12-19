@@ -94,3 +94,30 @@
   }
   .project-status-panel .project-complete-actions { flex-wrap: wrap; }
 }
+
+/* #4276 — Task Inspector and scheduling rules disclosure. */
+.project-task-inspector {
+  margin-top: var(--id-space-3);
+  padding: var(--id-space-2);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-surface);
+  color: var(--id-ink);
+  font-size: var(--id-text-sm);
+}
+.project-task-inspector h5 { margin: 0 0 var(--id-space-2); font-size: var(--id-text-base); }
+.project-inspector-grid { display: grid; grid-template-columns: minmax(120px, auto) 1fr; gap: var(--id-space-1) var(--id-space-2); margin: 0; }
+.project-inspector-grid dt { color: var(--id-muted); }
+.project-inspector-grid dd { margin: 0; }
+.project-inspector-section { margin-top: var(--id-space-2); }
+.project-inspector-list { list-style: none; margin: var(--id-space-1) 0 0; padding: 0; display: grid; gap: var(--id-space-1); }
+.project-inspector-empty { margin: var(--id-space-1) 0 0; color: var(--id-muted); font-style: italic; }
+.project-inspector-negative,
+.project-inspector-impact { color: var(--id-danger); font-weight: 600; }
+.project-inspector-dates,
+.project-inspector-reason { color: var(--id-muted); font-size: var(--id-text-xs); }
+.project-schedule-rules { margin-top: var(--id-space-1); color: var(--id-warn); font-size: var(--id-text-xs); }
+.project-schedule-rules p { margin: 0 0 var(--id-space-1); }
+.project-schedule-rules-ack { display: flex; gap: var(--id-space-1); align-items: center; margin-top: var(--id-space-1); }
+.project-schedule-rules-ack[hidden] { display: none; }
+.td-schedule-save { margin-top: var(--id-space-2); }

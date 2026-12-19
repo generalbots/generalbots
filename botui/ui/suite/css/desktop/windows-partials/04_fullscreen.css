@@ -15,10 +15,11 @@
 .window-dot-fullscreen::after {
   content: "⤢";
   color: currentColor;
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 600;
   line-height: 1;
 }
+.window-dot-fullscreen:active { background: var(--id-line); color: var(--id-ink); }
 .window-fullscreen-active .window-dot-fullscreen::after { content: "⤡"; }
 
 /* Legacy header: one icon per state, swapped by the same class. */

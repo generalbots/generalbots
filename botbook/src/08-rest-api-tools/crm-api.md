@@ -291,11 +291,11 @@ verified there (`stages.rs:130-136`).
 | `total_contacts`, `total_accounts`, `total_campaigns` | Row counts in the branch |
 | `total_leads` | Open deals (`closed_at IS NULL`) in a lead stage or with no stage |
 | `total_opportunities` | Open deals in an advanced stage, or with `lead_id` set |
-| `pipeline_value` | Sum of `value` over the same open set |
-| `avg_deal_value` | `pipeline_value / open_deals` |
-| `won_this_month`, `won_this_month_value` | Won deals closed in the last 31 days, count and money |
+| `pipeline_value` | Sum of `value` over the same open set when every open deal uses one currency; `null` when currencies are mixed or a row lacks value/currency. `pipeline_value_groups` always lists the per-currency totals (`[{currency, amount}]`) |
+| `avg_deal_value` | Open-deal average per currency (`pipeline_value_groups` equivalent in `avg_deal_value_groups`); scalar `null` for mixed/unavailable, never a mixed average |
+| `won_this_month`, `won_this_month_value` | Won deals closed from the start of the current calendar month in the reporting timezone up to now, count and money grouped by the won rows' own currencies (`won_this_month_value_groups`); scalar `null` for mixed/unavailable |
 | `conversion_rate` | `won_deals / total_deals × 100` over all deals |
-| `currency` | Dominant currency of the branch |
+| `currency` | Common ISO currency across the available money groups; `null` when metrics span currencies (or `USD` when no money rows exist). Never used to relabel another metric's amount |
 
 There is no `period` or `owner_id` parameter and no nested `contacts`/`leads`/
 `opportunities`/`pipeline` objects: the aggregate is flat.

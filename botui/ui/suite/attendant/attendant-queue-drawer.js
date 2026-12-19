@@ -33,18 +33,51 @@
     return shade;
   }
 
+  function visibleFocusable(root) {
+    var sidebar = root.querySelector(".queue-sidebar");
+    if (!sidebar) return null;
+    var candidates = sidebar.querySelectorAll(
+      ".conversation-item, button, a[href], input, select, textarea, [tabindex]:not([tabindex='-1'])"
+    );
+    for (var i = 0; i < candidates.length; i += 1) {
+      var el = candidates[i];
+      if (!el || el.disabled || el.hidden) continue;
+      if (el.closest && el.closest("[hidden], [aria-hidden='true']")) continue;
+      if (el.getClientRects && !el.getClientRects().length) continue;
+      var style = window.getComputedStyle ? window.getComputedStyle(el) : null;
+      if (style && (style.display === "none" || style.visibility === "hidden")) continue;
+      return el;
+    }
+    return sidebar;
+  }
+
   function setOpen(open) {
     var root = layout();
     var button = toggleButton();
     if (!root) return;
+    var sidebar = root.querySelector(".queue-sidebar");
+    if (sidebar && sidebar.style) {
+      // Keep the slide animation but drop visibility from the transition so
+      // focus can move into the queue immediately after the open class lands.
+      sidebar.style.transitionProperty = open ? "transform" : "";
+    }
     root.classList.toggle(OPEN_CLASS, open);
+    if (sidebar && sidebar.style) {
+      sidebar.style.visibility = open ? "visible" : "";
+    }
     if (open) backdrop();
     var shade = root.querySelector(".attendant-queue-backdrop");
     if (shade) shade.hidden = !open;
     if (button) button.setAttribute("aria-expanded", open ? "true" : "false");
     if (open) {
-      var first = root.querySelector(".queue-sidebar .conversation-item, .queue-sidebar button, .queue-sidebar a");
-      if (first) first.focus();
+      var first = visibleFocusable(root);
+      if (first) {
+        if (first.focus) first.focus();
+        if (document.activeElement !== first && first.setAttribute) {
+          first.setAttribute("tabindex", "-1");
+          if (first.focus) first.focus();
+        }
+      }
     } else if (button) {
       button.focus();
     }
@@ -77,7 +110,7 @@
   });
 
   function closeOnDesktop() {
-    if (window.matchMedia && window.matchMedia("(min-width: 769px)").matches && isOpen()) {
+    if (window.matchMedia && window.matchMedia("(min-width: 993px)").matches && isOpen()) {
       setOpen(false);
     }
   }

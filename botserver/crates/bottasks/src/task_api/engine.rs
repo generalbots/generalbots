@@ -4,6 +4,7 @@ use chrono::{DateTime, Utc};
 use diesel::prelude::*;
 use uuid::Uuid;
 
+use crate::deadline::{resolve_update_deadline, ResolvedDeadline};
 use crate::state::TasksState;
 use crate::task_api::assignee;
 use crate::types::{NewTask, Task, UpdateTaskRequest};
@@ -12,6 +13,9 @@ use crate::types::{NewTask, Task, UpdateTaskRequest};
 /// verified branch. Shared by the branch-scoped fetch and the status update so
 /// handlers can map "foreign or unknown task" to a 404 (issue #2822).
 pub(crate) const TASK_NOT_FOUND: &str = "Task not found";
+
+/// Sentinel returned when a conditional edit lost the optimistic race (#4313).
+pub(crate) const TASK_CONFLICT: &str = "conflict";
 
 /// Pure tenant-ownership predicate (issue #2822).
 ///
@@ -57,6 +61,28 @@ fn new_task_row(
     task_assignee_id: Option<Uuid>,
     task_estimated_hours: Option<f64>,
 ) -> NewTask {
+    new_task_row_with_deadline(
+        task_id,
+        task_branch_id,
+        task_title,
+        task_description,
+        task_assignee_id,
+        task_estimated_hours,
+        None,
+        &ResolvedDeadline::empty(),
+    )
+}
+
+fn new_task_row_with_deadline(
+    task_id: Uuid,
+    task_branch_id: Uuid,
+    task_title: &str,
+    task_description: Option<&str>,
+    task_assignee_id: Option<Uuid>,
+    task_estimated_hours: Option<f64>,
+    task_project_id: Option<Uuid>,
+    deadline: &ResolvedDeadline,
+) -> NewTask {
     NewTask {
         id: task_id,
         branch_id: task_branch_id,
@@ -65,11 +91,36 @@ fn new_task_row(
         status: "todo".to_string(),
         priority: "medium".to_string(),
         assignee_id: task_assignee_id,
-        due_date: None,
+        due_date: deadline.due_date,
         completed_at: None,
         parent_id: None,
         estimated_hours: task_estimated_hours,
+        due_all_day: deadline.due_all_day,
+        due_timezone: deadline.due_timezone.clone(),
+        due_date_only: deadline.due_date_only,
+        due_revision: 0,
+        original_due_date: deadline.due_date,
     }
+}
+
+fn insert_task_row(
+    conn: &mut diesel::PgConnection,
+    new_task: &NewTask,
+    task_project_id: Option<Uuid>,
+) -> Result<(), String> {
+    use crate::schema::tasks::dsl::*;
+
+    diesel::insert_into(tasks)
+        .values(new_task)
+        .execute(conn)
+        .map_err(|e| format!("Insert error: {}", e))?;
+    if let Some(project) = task_project_id {
+        diesel::update(tasks.filter(id.eq(new_task.id)))
+            .set(project_id.eq(Some(project)))
+            .execute(conn)
+            .map_err(|e| format!("Insert error: {}", e))?;
+    }
+    Ok(())
 }
 
 impl TaskEngine {
@@ -89,6 +140,8 @@ impl TaskEngine {
         task_description: Option<&str>,
         task_assignee_id: Option<Uuid>,
         task_estimated_hours: Option<f64>,
+        task_project_id: Option<Uuid>,
+        deadline: &ResolvedDeadline,
     ) -> Result<Task, String> {
         use crate::schema::tasks::dsl::*;
 
@@ -98,19 +151,18 @@ impl TaskEngine {
             .get()
             .map_err(|e| format!("Pool error: {}", e))?;
 
-        let new_task = new_task_row(
+        let new_task = new_task_row_with_deadline(
             Uuid::new_v4(),
             task_branch_id,
             task_title,
             task_description,
             task_assignee_id,
             task_estimated_hours,
+            task_project_id,
+            deadline,
         );
 
-        diesel::insert_into(tasks)
-            .values(&new_task)
-            .execute(&mut conn)
-            .map_err(|e| format!("Insert error: {}", e))?;
+        insert_task_row(&mut conn, &new_task, task_project_id)?;
 
         tasks
             .find(new_task.id)
@@ -236,6 +288,15 @@ impl TaskEngine {
             .first::<Task>(&mut conn)
             .map_err(fetch_error)?;
 
+        // #4313 — bind the whole edit (including a reassignment) to the
+        // revision the editor read. The pre-check gives a clear conflict and
+        // the conditional UPDATE below closes the race between read/write.
+        if let Some(expected) = update.expected_updated_at {
+            if current.updated_at != Some(expected) {
+                return Err(TASK_CONFLICT.to_string());
+            }
+        }
+
         let new_title = match &update.title {
             Some(t) if !t.trim().is_empty() => t.clone(),
             _ => current.title.clone(),
@@ -252,9 +313,27 @@ impl TaskEngine {
             None => current.assignee_id,
             Some(inner) => *inner,
         };
-        let new_due_date = match &update.due_date {
-            None => current.due_date,
-            Some(inner) => *inner,
+        let current_deadline = ResolvedDeadline::from_stored(
+            current.due_date,
+            current.due_all_day,
+            current.due_timezone.clone(),
+            current.due_date_only,
+        );
+        let (resolved_deadline, new_due_revision) = resolve_update_deadline(
+            &current_deadline,
+            current.due_revision,
+            &update.due_date,
+            &update.due_all_day,
+            &update.due_timezone,
+        )?;
+        let new_due_date = resolved_deadline.due_date;
+        let new_due_all_day = resolved_deadline.due_all_day;
+        let new_due_timezone = resolved_deadline.due_timezone;
+        let new_due_date_only = resolved_deadline.due_date_only;
+        let new_original_due_date = if update.due_date.is_some() {
+            new_due_date
+        } else {
+            current.original_due_date.or(current.due_date)
         };
         let new_parent_id = match &update.parent_id {
             None => current.parent_id,
@@ -265,19 +344,37 @@ impl TaskEngine {
             Some(inner) => *inner,
         };
 
-        diesel::update(tasks.filter(id.eq(task_id).and(branch_id.eq(task_branch_id))))
+        let scoped = tasks.filter(id.eq(task_id).and(branch_id.eq(task_branch_id)));
+        let mut target = diesel::update(scoped)
             .set((
                 title.eq(new_title),
                 description.eq(new_description),
                 priority.eq(new_priority),
                 assignee_id.eq(new_assignee_id),
                 due_date.eq(new_due_date),
+                due_all_day.eq(new_due_all_day),
+                due_timezone.eq(new_due_timezone),
+                due_date_only.eq(new_due_date_only),
+                due_revision.eq(new_due_revision),
+                original_due_date.eq(new_original_due_date),
                 parent_id.eq(new_parent_id),
                 estimated_hours.eq(new_estimated_hours),
                 updated_at.eq(Utc::now()),
             ))
+            .into_boxed::<diesel::pg::Pg>();
+        if let Some(expected) = update.expected_updated_at {
+            target = target.filter(updated_at.eq(Some(expected)));
+        }
+        let rows_affected = target
             .execute(&mut conn)
             .map_err(|e| format!("Update error: {}", e))?;
+        if rows_affected == 0 {
+            return Err(if update.expected_updated_at.is_some() {
+                TASK_CONFLICT.to_string()
+            } else {
+                TASK_NOT_FOUND.to_string()
+            });
+        }
 
         tasks
             .filter(id.eq(task_id).and(branch_id.eq(task_branch_id)))
@@ -373,8 +470,10 @@ mod tests {
             "Ship the inbox",
             None,
             Some(assignee),
+            Some(2.5),
         );
         assert_eq!(row.assignee_id, Some(assignee));
+        assert_eq!(row.estimated_hours, Some(2.5));
         assert_eq!(row.branch_id, branch);
         assert_eq!(row.status, "todo");
     }
@@ -387,8 +486,10 @@ mod tests {
             "Triage",
             Some("later"),
             None,
+            None,
         );
         assert_eq!(row.assignee_id, None);
+        assert_eq!(row.estimated_hours, None);
         assert_eq!(row.description.as_deref(), Some("later"));
     }
 

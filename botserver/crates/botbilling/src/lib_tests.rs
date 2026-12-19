@@ -97,7 +97,21 @@
         assert!(pc.features.contains(&"basic_chat".to_string()));
         assert!(pc.features.contains(&"sso_saml".to_string()));
         assert!(pc.features.contains(&"audit_logs".to_string()));
-        assert!(pc.features.contains(&"on_premise".to_string()));
+        assert!(!pc.features.contains(&"store_vps".to_string()));
+        assert!(!pc.features.contains(&"on_premise".to_string()));
+        assert!(!pc.features.contains(&"sla_guarantee".to_string()));
+    }
+
+    #[test]
+    pub(super) fn test_private_cloud_config_exposes_distinct_offer_modes() {
+        let catalog = crate::private_cloud::default_private_cloud_catalog();
+        assert!(catalog
+            .offers
+            .iter()
+            .any(|offer| offer.plan == crate::private_cloud::PRIVATE_CLOUD_PLAN_ID));
+        assert!(catalog.offers.iter().all(|offer| offer
+            .price_display()
+            == "Request pricing"));
     }
 
     #[tokio::test]

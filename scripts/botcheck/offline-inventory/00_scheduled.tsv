@@ -1,0 +1,7 @@
+path	classification	owner	execution	parent	disposition
+botui/ui/suite/tests/issue_3680_mail_narrow_offline.js	standalone-offline	suite-mail	botcheck:mail.narrow	-	scheduled
+botui/ui/suite/tests/issue_3684_notepad_more_offline.js	standalone-offline	suite-office	botcheck:notepad.more	-	scheduled
+botui/ui/suite/tests/issue_3686_narrow_offline.js	standalone-offline	suite-offline	botcheck:campaigns.social-narrow	-	scheduled
+botui/ui/suite/tests/issue_3688_learn_narrow_offline.js	standalone-offline	suite-offline	botcheck:learn.narrow	-	scheduled
+botui/ui/suite/tests/issue_3690_fraud_narrow_offline.js	standalone-offline	suite-xrm	botcheck:fraud.narrow	-	scheduled
+botui/ui/suite/tests/issue_3694_browser_narrow_offline.js	standalone-offline	suite-offline	botcheck:browser.narrow	-	scheduled

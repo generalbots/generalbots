@@ -89,6 +89,11 @@ pub(super) fn routes() -> Vec<RoutePermission> {
         RoutePermission::new("/api/apps/install", "GET", ""),
         RoutePermission::new("/api/apps/install", "POST", ""),
         RoutePermission::new("/api/apps/install/stats", "GET", ""),
+        // #4431 — Store removal posts to /api/apps/uninstall. It is not mounted
+        // on every deployment, and the browser treats 404/405 as the supported
+        // local-only removal. Default-deny returned 403 first, so removal could
+        // never succeed; cataloguing POST lets the handler or 404 fallback run.
+        RoutePermission::new("/api/apps/uninstall", "POST", ""),
         // Built-in MCP server for generated apps (#1676)
         RoutePermission::new("/api/mcp/**", "GET", ""),
         RoutePermission::new("/api/mcp/**", "POST", ""),
@@ -259,6 +264,10 @@ pub(super) fn routes() -> Vec<RoutePermission> {
         RoutePermission::new("/apps/**", "DELETE", ""),
         RoutePermission::new("/render/**", "GET", "").with_anonymous(true),
         RoutePermission::new("/forms/**", "POST", "").with_anonymous(true),
+        // #4442 — public vacancy pages, sitemap and application intake. The
+        // handler resolves the tenant from the published vacancy row.
+        RoutePermission::new("/careers/**", "GET", "").with_anonymous(true),
+        RoutePermission::new("/careers/**", "POST", "").with_anonymous(true),
         // Browser-action ledger (#1702): the read endpoint behind the
         // Settings → Ledger → Browser tab.
         RoutePermission::new("/api/browser/**", "GET", ""),
@@ -327,6 +336,23 @@ pub(super) fn routes() -> Vec<RoutePermission> {
         RoutePermission::new("/api/video/**", "POST", ""),
         RoutePermission::new("/api/player/**", "GET", ""),
         RoutePermission::new("/api/player/**", "POST", ""),
+        // #4366 — playlist move/remove (and playlist edit) use PUT/PATCH/DELETE
+        // under /api/player; without catalogue entries default-deny rejected
+        // them with 403 "No matching route permission found" before the
+        // ownership-scoped handlers ran.
+        RoutePermission::new("/api/player/**", "PUT", ""),
+        RoutePermission::new("/api/player/**", "PATCH", ""),
+        RoutePermission::new("/api/player/**", "DELETE", ""),
+        // #4421 — Learn endpoints (courses, enrollment, progress,
+        // certifications) are mounted under /api/learn by
+        // botlearn/src/routes_learn.rs, but the default-deny catalogue had no
+        // entries, so published lessons and learner progress were unreachable.
+        // Handlers still enforce authenticated roles and tenant ownership.
+        RoutePermission::new("/api/learn/**", "GET", ""),
+        RoutePermission::new("/api/learn/**", "POST", ""),
+        RoutePermission::new("/api/learn/**", "PUT", ""),
+        RoutePermission::new("/api/learn/**", "PATCH", ""),
+        RoutePermission::new("/api/learn/**", "DELETE", ""),
         // Workspaces
         RoutePermission::new("/api/workspaces/**", "GET", ""),
         RoutePermission::new("/api/workspaces/**", "POST", ""),
@@ -337,6 +363,16 @@ pub(super) fn routes() -> Vec<RoutePermission> {
         RoutePermission::new("/api/projects/**", "POST", ""),
         RoutePermission::new("/api/projects/**", "PUT", ""),
         RoutePermission::new("/api/projects/**", "DELETE", ""),
+        // #4288 — Project planning drafts are mounted under
+        // /api/project-planning by src/project/planning/handlers.rs, but the
+        // default-deny RBAC catalogue had no entry for them, so every draft
+        // request returned 403 before the handler ran. The handlers still
+        // enforce per-draft ownership and viewer/writer roles.
+        RoutePermission::new("/api/project-planning/**", "GET", ""),
+        RoutePermission::new("/api/project-planning/**", "POST", ""),
+        RoutePermission::new("/api/project-planning/**", "PUT", ""),
+        RoutePermission::new("/api/project-planning/**", "DELETE", ""),
+        RoutePermission::new("/api/project-tasks/**", "GET", ""),
         // Office event stream (#2503). The JSON surface (DLQ summary, replay
         // and metadata-only publish) is mounted behind require_auth in
         // feature_merge_platform/commerce.rs. Without catalogue rows the

@@ -1,14 +1,8 @@
-/* #3748 — Slides on a short screen keeps one compact command strip. The deck
-   creation bar and the secondary formatting tools move into named sheets, so
-   the canvas gets the height and width back. Desktop keeps the exact flow: a
-   closed sheet renders its body with display:contents and hides its summary. */
+/* #3748/#4195 — Slides on a short screen keeps one compact command strip. The
+   deck creation bar and the secondary formatting tools live in named popovers
+   on every size; the canvas gets the height and width back. */
 
 .slides-app { width: 100%; container: gb-office / size; }
-
-#slides-app .gb-command-sheet,
-#slides-app .gb-command-sheet > .gb-command-sheet-body { display: contents; }
-#slides-app .gb-command-sheet-toggle { display: none; }
-.gb-command-sheet .gb-command-sheet-title { display: none; }
 
 @container gb-office (max-width: 760px) or (max-height: 480px) {
   .slides-main {
@@ -22,6 +16,23 @@
     position: relative;
     overflow: visible;
   }
+
+  /* One 44px document bar: icon actions keep their 44px touch box and the
+     identity column keeps the editable name plus compact state row. */
+  .slides-document-bar {
+    flex-wrap: nowrap;
+    min-height: 48px;
+    padding: 4px 8px;
+    gap: 4px;
+  }
+  .slides-doc-identity { flex: 1 1 auto; min-width: 0; }
+  .slides-doc-meta { gap: 6px; row-gap: 0; flex-wrap: wrap; overflow: hidden; }
+  .slides-doc-actions { gap: 2px; }
+  .slides-doc-btn { width: 44px; min-width: 44px; min-height: 44px; padding: 0; flex: 0 0 44px; }
+  .slides-doc-btn-label,
+  .slides-present-label { display: none; }
+  .slides-present-btn { min-width: 44px; min-height: 44px; padding: 0 var(--id-space-2); }
+  .slides-file-btn { min-width: 44px; min-height: 44px; padding: 0; justify-content: center; }
 
   /* One 44px identity row and one 44px formatting strip. The create summary
      sits in the identity row's reserved right gutter. */
@@ -52,16 +63,14 @@
     min-width: 0;
   }
   .slides-toolbar .toolbar-center { flex: 1 1 0; min-width: 96px; }
-  .slides-toolbar .toolbar-right {
-    flex: 0 1 auto;
-    min-width: 0;
-    max-width: 42%;
-    overflow-x: auto;
-    overflow-y: hidden;
-  }
+  /* #4195 — at narrow widths the injected right-hand tools (Review,
+     Diagrams, Describe a deck, Follow) cannot fit beside the command strip
+     and used to shrink into a clipped sliver. Move them out of the row; the
+     main row overflow menu lists and triggers every one of them by label. */
+  .slides-toolbar .toolbar-right { display: none; }
   .slides-title-input {
     min-width: 0;
-    width: auto;
+    width: 100%;
     max-width: none;
     flex: 1 1 auto;
     font-size: var(--id-text-md);
@@ -117,6 +126,8 @@
     left: anchor(--slides-canvas left);
     bottom: anchor(--slides-canvas bottom);
     width: anchor-size(--slides-canvas width);
+    min-width: 0;
+    max-width: none;
     z-index: var(--z-fixed);
     flex-direction: column;
     gap: 10px;
@@ -207,5 +218,45 @@
     min-width: 44px;
     min-height: 44px;
     height: 44px;
+  }
+  .toolbar-overflow-menu .tb-overflow-search { min-height: 44px; font-size: var(--id-text-md); }
+}
+
+/* #4195 — Slides runs inside a desktop window: the container can be narrow
+   while the viewport is wide, so the drawer/touch geometry must follow the
+   app container, not only the viewport media query. */
+@container gb-office (max-width: 760px) {
+  .slides-main { position: relative; flex-direction: row; }
+  .slides-main > .slides-sidebar {
+    position: absolute !important; left: 0; right: 0; bottom: 0; top: auto;
+    width: 100% !important; max-width: 100%; height: min(62vh, 420px); max-height: 62vh;
+    z-index: var(--z-fixed); transform: translateY(102%); transition: transform 0.2s ease;
+    border-right: 0; border-radius: var(--id-radius-bar) var(--id-radius-bar) 0 0;
+    box-shadow: 0 -10px 30px color-mix(in srgb, var(--id-ink) 45%, transparent);
+  }
+  .slides-main.sidebar-open > .slides-sidebar { transform: translateY(0); }
+  .slides-backdrop { display: none; position: absolute; inset: 0; z-index: var(--z-sticky); background: color-mix(in srgb, var(--id-ink) 60%, transparent); }
+  .slides-main.sidebar-open > .slides-backdrop { display: block; }
+  .gb-mobile-sidebar-toggle { display: inline-flex; }
+  .gb-mobile-sidebar-close { width: 44px; height: 44px; flex: 0 0 44px; }
+  .sidebar-tab, .sidebar-panel-btn { min-height: 44px; padding: 10px 12px; }
+  .toolbar-overflow-btn { min-width: 44px; min-height: 44px; }
+  .toolbar-overflow-menu .tb-overflow-item { min-height: 44px; padding: 10px 14px; }
+  .sl-handle { width: 24px !important; height: 24px !important; transform: translate(-8px, -8px); }
+  .sl-handle::after, .sl-rotator::after { content: ""; position: absolute; inset: -10px; }
+  .sl-rotator { width: 24px !important; height: 24px !important; transform: translate(-7px, -7px); }
+  .sl-canvas-scroll { padding: 12px !important; touch-action: pan-x pan-y; -webkit-overflow-scrolling: touch; }
+  .sl-element { touch-action: none; }
+  .slides-content { min-width: 0; overflow-x: hidden; }
+  /* #4195 — narrow toolbar keeps icon-only touch targets for injected tools. */
+  .slides-toolbar .sl-anim-launch,
+  .slides-toolbar .slides-diagrams-btn,
+  .slides-toolbar .slides-review-btn {
+    width: 44px;
+    min-width: 44px;
+    padding: 0;
+    gap: 0;
+    font-size: 0;
+    line-height: 0;
   }
 }

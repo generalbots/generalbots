@@ -124,15 +124,27 @@ fn the_nudge_clears_on_the_day_a_check_in_lands() {
 }
 
 #[test]
-fn an_on_track_key_result_is_not_nudged_even_when_the_check_in_is_stale() {
+fn an_on_track_key_result_is_nudged_when_the_check_in_is_stale() {
     let today = date(2026, 1, 11);
-    assert!(!signal(
+    // Evidence age is its own reason: 71 days without evidence is stale even
+    // when the value is healthy and the goal is on pace.
+    assert!(signal(
         AlertRuleKind::CheckInOverdue,
         Some(14),
         "in_progress",
         20.0,
         None,
         Some(date(2025, 11, 1)),
+        today,
+    ));
+    // Inside the 14-day cadence it stays quiet.
+    assert!(!signal(
+        AlertRuleKind::CheckInOverdue,
+        Some(14),
+        "in_progress",
+        20.0,
+        None,
+        Some(date(2025, 12, 29)),
         today,
     ));
 }

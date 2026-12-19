@@ -20,9 +20,21 @@
     body.querySelectorAll("[data-scope]").forEach(function (button) {
       button.setAttribute("aria-pressed", String(button.dataset.scope === currentScope));
     });
+    var root = body.querySelector ? body.querySelector(".sla-queue") : null;
+    if (!root && body.classList && body.classList.contains && body.classList.contains("sla-queue")) {
+      root = body;
+    }
+    if (root) root.setAttribute("data-active-scope", currentScope);
+    var selectedId = typeof window.getSelectedTicketId === "function"
+      ? window.getSelectedTicketId()
+      : "";
     var hasVisible = false;
     body.querySelectorAll(".sla-queue-item").forEach(function (item) {
       item.hidden = currentScope !== "all" && item.dataset.state !== currentScope;
+      if (selectedId && item.dataset.id === selectedId) {
+        item.classList.add("selected");
+        item.setAttribute("aria-current", "true");
+      }
       if (!item.hidden) hasVisible = true;
     });
     var empty = body.querySelector(".sla-queue-empty");
@@ -48,7 +60,11 @@
   window.refreshSlaQueue = function () {
     var body = queueBody();
     if (!body || !window.htmx) return;
-    window.htmx.ajax("GET", "/api/ui/tickets/sla/queue", {
+    var url = "/api/ui/tickets/sla/queue";
+    if (currentScope && currentScope !== "all") {
+      url += "?scope=" + encodeURIComponent(currentScope);
+    }
+    window.htmx.ajax("GET", url, {
       target: "#sla-queue-body",
       swap: "innerHTML"
     });

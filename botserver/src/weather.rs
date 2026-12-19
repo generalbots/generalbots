@@ -114,7 +114,14 @@ pub async fn weather(Query(query): Query<WeatherQuery>) -> impl IntoResponse {
         (Some(latitude), Some(longitude))
             if (-90.0..=90.0).contains(&latitude) && (-180.0..=180.0).contains(&longitude) =>
         {
-            (latitude, longitude, "My location".to_string())
+            let label = query
+                .city
+                .as_deref()
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+                .map(str::to_string)
+                .unwrap_or_else(|| "My location".to_string());
+            (latitude, longitude, label)
         }
         _ if query.hourly == Some(true) => {
             return (
@@ -124,7 +131,7 @@ pub async fn weather(Query(query): Query<WeatherQuery>) -> impl IntoResponse {
                 .into_response();
         }
         _ => {
-            let city = query.city.map(|value| value.trim().to_string()).map_or_else(Default::default, |v| v);
+            let city = query.city.as_deref().map(str::trim).map(str::to_string).unwrap_or_default();
             if city.is_empty() || city.len() > 120 {
                 return (
                     StatusCode::BAD_REQUEST,

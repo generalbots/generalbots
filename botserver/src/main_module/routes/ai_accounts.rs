@@ -10,6 +10,7 @@
 mod antigravity;
 mod claude;
 mod codex;
+mod free;
 mod handlers;
 mod models;
 mod shared;
@@ -18,6 +19,7 @@ mod use_for;
 pub use antigravity::{antigravity_code, AntigravityCodeBody};
 pub use claude::{claude_code, ClaudeCodeBody};
 pub use codex::{codex_code, CodexCodeBody};
+pub use free::{pair_free, PairBody};
 pub use handlers::{connect, disconnect, list, reconnect, status};
 pub use models::{list_models, save_models, EnabledModelsBody};
 pub use use_for::{use_for_chat, use_for_vibe, UseForVibeBody};
@@ -47,6 +49,7 @@ pub fn router() -> Router<Arc<AppState>> {
             "/api/ai-accounts/:provider/use-for-chat",
             post(use_for_chat),
         )
+        .route("/api/ai-accounts/free/pair", post(pair_free))
         .route("/api/ai-accounts/claude-code/code", post(claude_code))
         .route("/api/ai-accounts/codex-cli/code", post(codex_code))
         .route("/api/ai-accounts/antigravity/code", post(antigravity_code))

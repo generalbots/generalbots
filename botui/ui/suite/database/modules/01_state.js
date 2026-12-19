@@ -15,6 +15,7 @@
     DB.typeMap = {};
     DB.rows = [];
     DB.pkColumn = null;
+    DB.pkColumns = [];
     DB.rowPks = [];
     DB.sortColumn = null;
     DB.sortOrder = 'asc';
@@ -25,6 +26,9 @@
     DB.rowEditIndex = null;
     DB.rowEditSnapshot = null;
     DB.rowEditSaving = false;
+    DB.rowEditToken = 0;
+    DB.rowEditTable = null;
+    DB.rowEditColumns = [];
     DB.columnWidths = {};
     DB.widthKey = '';
     DB.importJob = null;

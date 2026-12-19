@@ -118,17 +118,38 @@ pub struct CreateKeyResultRequest {
     pub unit: Option<String>,
     pub weight: Option<f32>,
     pub due_date: Option<NaiveDate>,
+    /// #4271 — authoring mode selected in the key-result form. Absent keeps
+    /// the legacy `linear` default for older clients.
+    #[serde(default)]
+    pub scoring_type: Option<ScoringType>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct UpdateKeyResultRequest {
     pub title: Option<String>,
     pub description: Option<String>,
+    #[serde(default)]
+    pub metric_type: Option<MetricType>,
+    #[serde(default)]
+    pub start_value: Option<f64>,
     pub target_value: Option<f64>,
     pub current_value: Option<f64>,
+    #[serde(default)]
+    pub unit: Option<String>,
     pub weight: Option<f32>,
-    pub due_date: Option<NaiveDate>,
+    /// `null` clears the due date, a date sets it, absent leaves it alone.
+    #[serde(default, deserialize_with = "nullable_date")]
+    pub due_date: Option<Option<NaiveDate>>,
+    #[serde(default)]
+    pub scoring_type: Option<ScoringType>,
     pub status: Option<KRStatus>,
+}
+
+fn nullable_date<'de, D>(deserializer: D) -> Result<Option<Option<NaiveDate>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    Option::<NaiveDate>::deserialize(deserializer).map(Some)
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -137,6 +158,10 @@ pub struct CreateCheckInRequest {
     pub note: Option<String>,
     pub confidence: Option<Confidence>,
     pub blockers: Option<String>,
+    /// Optional client key for retrying one logical submission after a lost
+    /// response. Distinct later check-ins use a new key even with the same value.
+    #[serde(default)]
+    pub idempotency_key: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -154,7 +179,8 @@ pub struct AISuggestRequest {
     /// Absent means the operative period of today.
     #[serde(default)]
     pub period: Option<String>,
-    /// Upper bound on returned suggestions; clamped to 1..=3 server-side.
+    /// Upper bound on returned suggestions; clamped to a bounded server-side
+    /// maximum (supports more than three departments in one cascade).
     #[serde(default)]
     pub limit: Option<usize>,
 }

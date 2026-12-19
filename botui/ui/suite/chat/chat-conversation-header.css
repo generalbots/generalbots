@@ -64,3 +64,36 @@
   background: color-mix(in srgb, var(--id-surface-solid) 6%, transparent);
 }
 .gb-chat-conversation-menu button.danger { color: var(--id-danger-text); }
+
+/* #4331 — compact mobile top bar: title + menu stay reachable, actions stay
+   on the top edge without colliding with the title. */
+@media (max-width: 768px) {
+  .gb-chat-conversation-header {
+    gap: 4px;
+    padding: 2px 72px 2px 6px;
+  }
+  .gb-chat-conversation-title {
+    font-size: var(--id-text-sm);
+    min-height: 44px;
+    padding: 2px 6px;
+  }
+  .gb-chat-conversation-menu-btn {
+    width: 44px;
+    height: 44px;
+    font-size: var(--id-text-lg);
+  }
+  .gb-chat-conversation-menu {
+    right: 0;
+    left: auto;
+    max-width: calc(100vw - 16px);
+  }
+  #chat-app #chatHeaderActions {
+    top: 2px;
+    right: 4px;
+    gap: 0;
+  }
+  #chat-app .gb-chat-header-btn {
+    width: 44px;
+    height: 44px;
+  }
+}

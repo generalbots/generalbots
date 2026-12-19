@@ -12,9 +12,14 @@
 //! layouts, notes, charts and media survive a save (#2041, #3268).
 mod alignment;
 mod chart;
+mod chart_patch;
 mod export;
+mod fingerprint;
 mod geometry;
+mod graph;
+mod graph_parts;
 mod import;
+mod master;
 mod merge;
 mod model;
 mod notes_create;
@@ -27,6 +32,7 @@ mod shape_plan;
 mod source;
 mod static_parts;
 mod surgery;
+mod surgery_cleanup;
 mod surgery_parts;
 mod table;
 mod table_plan;
@@ -52,6 +58,10 @@ mod alignment_tests;
 mod surgery_flow_tests;
 
 #[cfg(test)]
+#[path = "issue_4259_tests.rs"]
+mod issue_4259_tests;
+
+#[cfg(test)]
 #[path = "structure_tests.rs"]
 mod structure_tests;
 
@@ -64,15 +74,54 @@ mod notes_create_tests;
 mod import_tests;
 
 #[cfg(test)]
+#[path = "issue_4188_tests.rs"]
+mod issue_4188_tests;
+
+#[cfg(test)]
 #[path = "issue_3812_tests.rs"]
 mod issue_3812_tests;
+
+#[cfg(test)]
+#[path = "master_tests.rs"]
+mod master_tests;
+
+#[cfg(test)]
+#[path = "issue_4260_tests.rs"]
+mod issue_4260_tests;
+
+#[cfg(test)]
+#[path = "mixed_template_parts.rs"]
+mod mixed_template_parts;
+
+#[cfg(test)]
+#[path = "mixed_template_fixture.rs"]
+mod mixed_template_fixture;
+
+#[cfg(test)]
+#[path = "mixed_template_tests.rs"]
+mod mixed_template_tests;
+
+#[cfg(test)]
+#[path = "mixed_template_save_tests.rs"]
+mod mixed_template_save_tests;
 
 #[cfg(test)]
 #[path = "test_support.rs"]
 mod test_support;
 
+#[cfg(test)]
+#[path = "issue_4259_fixture.rs"]
+mod issue_4259_fixture;
+
 pub use export::export_to_pptx;
-pub use import::load_pptx;
+pub use import::{load_pptx, read_pptx_slide_size};
+pub use master::{
+    apply_inherited_body, apply_inherited_text_style, contrast_ratio, legible_ink_for,
+    load_source_theme, resolve_text_color, BackgroundFill, ColorMap, InheritedElement,
+    InheritedElementKind, LayoutSummary, MasterChain, MasterSummary, PartKind, ResolvedBackground,
+    ResolvedBody, ResolvedFrame, ResolvedGradientStop, ResolvedInsets, ResolvedPlaceholder,
+    ResolvedSlide, ResolvedTextStyle, SourceTheme,
+};
 pub use model::{model_slides, slide_paragraphs, ModelShape, ModelSlide, ModelTable};
 pub use notes_create::notes_master;
 pub use alignment::{align_slides, SlideAlignment};

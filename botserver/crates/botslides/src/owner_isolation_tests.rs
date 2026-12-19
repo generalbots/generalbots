@@ -172,6 +172,7 @@ fn slides_state(drive: MemoryDrive) -> std::sync::Arc<SlidesState<MemoryDrive>> 
     std::sync::Arc::new(SlidesState {
         drive: Some(drive),
         conn: std::sync::Arc::new(conn),
+        bucket_name: "test-bucket".to_string(),
         get_default_bot: std::sync::Arc::new(|_conn: &mut diesel::PgConnection| {
             (uuid::Uuid::nil(), "test-bot".to_string())
         }),

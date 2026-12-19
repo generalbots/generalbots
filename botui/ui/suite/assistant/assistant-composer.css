@@ -199,6 +199,14 @@
     .gb-greeting { font-size: var(--id-text-2xl); }
     .gb-empty-state { padding: var(--id-space-4) var(--id-space-3) var(--id-space-2); }
     .gb-msg-user, .gb-msg-assistant { max-width: 95%; }
+    /* #4331 — shorter phone composer dock; actions keep 44px targets. */
+    .gb-composer-dock { padding: 4px 8px calc(6px + env(safe-area-inset-bottom, 0px)); }
+    .gb-composer-inner { padding: 6px 8px; border-radius: var(--id-radius-panel); }
+    .gb-composer-row { gap: 4px; }
+    .gb-send-btn, .gb-stop-btn { width: 44px; height: 44px; }
+    .gb-attach-btn { width: 44px; height: 44px; }
+    .gb-model-picker { min-width: 44px; min-height: 44px; }
+    .gb-conversation { padding: 14px 12px 24px; }
 }
 /* Reconnect banner */
 .gb-reconnect-banner {

@@ -1,5 +1,6 @@
 pub mod actor;
 pub mod approval;
+pub mod commit;
 pub mod compliance;
 pub mod db;
 pub mod decisions;

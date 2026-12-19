@@ -46,6 +46,9 @@
           GBTabs.state.tabs.forEach(function (st) {
             if (st.id === t.id) st.sessionId = t.sessionId;
           });
+          if (MC.activeId === t.id && typeof MC.syncActiveSession === "function") {
+            MC.syncActiveSession(t);
+          }
         }
         t.userId = auth.user_id;
         t.botId = auth.bot_id || "default";
@@ -63,6 +66,7 @@
           try {
             var data = JSON.parse(event.data);
             if (data.type === "connected") return;
+            if (data.type === "message_received") { MC.clearTabAck(t); return; }
             MC.clearTabAck(t);
             if (data.event) return;  
             if (window.GBTurn) {
@@ -76,7 +80,7 @@
               window.GBUiOrchestrator.executePlan(data.plan);
             }
             if (data.type === "CUSTOM" && data.data) {
-              if (typeof window.clearChatPending === "function") window.clearChatPending();
+              if (typeof window.clearChatPending === "function") window.clearChatPending(t.id);
               var paneRoot = t.pane && t.pane.querySelector(".chat-pane-messages");
               var name = data.data.name;
               if (name === "gb.app" && window.AppFrame) {
@@ -177,7 +181,7 @@
       }
       var indicator = t.pane && t.pane.querySelector && t.pane.querySelector("#thinking-indicator");
       if (indicator) indicator.remove();
-      if (typeof window.clearChatPending === "function") window.clearChatPending();
+      if (typeof window.clearChatPending === "function") window.clearChatPending(t.id);
       if (t.streamingEl && t.streamingEl.nodeType) {
         t.streamingEl.remove();
       }

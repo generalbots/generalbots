@@ -18,6 +18,10 @@
       "../botserver/.product.desktop-local": ".product.desktop-local",
       "../botserver/botserver-installers/*": "installers/",
       "../botui/ui": "ui",
+      "../desktop/windows/install-desktop.ps1": "install-desktop.ps1",
+      "../desktop/windows/uninstall-desktop.ps1": "uninstall-desktop.ps1",
+      "../desktop/macos/install-desktop.sh": "install-desktop-macos.sh",
+      "../desktop/macos/uninstall-desktop.sh": "uninstall-desktop-macos.sh",
       "../PROD-DEPENDENCIES.sh": "PROD-DEPENDENCIES.sh",
       "../DEPENDENCIES.sh": "DEPENDENCIES.sh",
       "../PROD-DEPENDENCIES.ps1": "PROD-DEPENDENCIES.ps1"
@@ -27,6 +31,7 @@
     ],
     "windows": {
       "nsis": {
+        "installerHooks": "nsis/desktop-edition.nsh",
         "languages": [
           "PortugueseBR",
           "English"

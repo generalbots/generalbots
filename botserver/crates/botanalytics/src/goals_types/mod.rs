@@ -83,6 +83,8 @@ pub struct CheckInRecord {
     pub source: String,
     pub created_at: DateTime<Utc>,
     pub branch_id: Uuid,
+    /// #4280 — approved commitment revision that scored this reading.
+    pub commitment_revision: i32,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Queryable, Selectable, Insertable)]
@@ -120,6 +122,10 @@ pub struct KeyResult {
     pub title: String,
     pub description: Option<String>,
     pub metric_type: MetricType,
+    /// #4271 — persisted scoring mode (`linear`, `percentage`, `inverse`,
+    /// `binary`). The client edits this field; the grade reads use it.
+    #[serde(default = "default_scoring_type")]
+    pub scoring_type: ScoringType,
     pub start_value: f64,
     pub target_value: f64,
     pub current_value: f64,
@@ -129,6 +135,10 @@ pub struct KeyResult {
     pub status: KRStatus,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+}
+
+fn default_scoring_type() -> ScoringType {
+    ScoringType::Linear
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -175,6 +185,8 @@ pub struct CheckIn {
     /// `manual`, `import`, `auto` or `demo`.
     pub source: String,
     pub created_at: DateTime<Utc>,
+    /// #4280 — approved measurement-definition revision; 0 for legacy rows.
+    pub commitment_revision: i32,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -271,6 +283,9 @@ pub struct GoalsDashboard {
     pub average_score: f32,
     pub upcoming_check_ins: Vec<UpcomingCheckIn>,
     pub recent_activity: Vec<GoalActivity>,
+    /// #4221 — cadence counts from the same evaluator as alerts/review.
+    pub stale_key_results: i64,
+    pub missed_deadline_key_results: i64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -403,6 +418,29 @@ pub enum GoalsError {
     /// answered as a typed 403.
     #[error("Org unit forbidden: {reason}")]
     OrgUnitForbidden { reason: &'static str },
+    /// #4280 — an approved key result cannot be edited directly: a change to
+    /// its definition must go through a reasoned revision and approval.
+    #[error("Approved commitment is locked: {key_result_id}")]
+    CommitmentLocked { key_result_id: Uuid },
+    /// #4280 — the caller's base revision no longer matches the latest
+    /// approved revision. The two numbers let the UI reload without prose.
+    #[error("Commitment revision conflict: {key_result_id} {expected_revision} != {current_revision}")]
+    CommitmentConflict {
+        key_result_id: Uuid,
+        expected_revision: i32,
+        current_revision: i32,
+    },
+    /// #4280 — the caller is not a permitted commitment approver/rejector.
+    #[error("Commitment forbidden: {reason}")]
+    CommitmentForbidden { reason: &'static str },
+    /// #4280 — approving/rejecting a revision that is already decided in a
+    /// different terminal state is refused with its current status.
+    #[error("Commitment revision {revision} is {status}")]
+    CommitmentNotPending {
+        key_result_id: Uuid,
+        revision: i32,
+        status: String,
+    },
     #[error("Database error: {0}")]
     Database(String),
 }

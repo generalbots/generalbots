@@ -11,11 +11,16 @@
 # prints which source it used.
 #
 # objective.<id>.metric       latency_histogram | error_rate | llm_first_token
-#                             | llm_answer | ws_handshake
+#                             | llm_answer | ws_handshake | hotpath_latency
 # objective.<id>.target       required good ratio in (0,1); budget = 1 - target
-# objective.<id>.threshold_ms latency objectives only; latency_histogram
-#                             thresholds must sit on a histogram boundary
+# objective.<id>.threshold_ms latency objectives only; histogram-backed
+#                             thresholds are exact at the bucket boundaries
 #                             (50, 100, 250, 500, 1000, 2500, 5000 ms)
+# objective.<id>.threshold_us hotpath_latency objectives only (microseconds)
+# objective.<id>.profile      snapshot profile this budget selects
+#                             (defaults to local-mock; hotpath budgets use hotpath)
+# objective.<id>.class        selector class shared with the k6 adapter and CI
+#                             (api, chat, deps, queue, llm, hotpath)
 # objective.<id>.source       snapshot metric that measures the objective
 #                             (`turn.error_pct`, `rest.api_ms`, …). The id is
 #                             the dashboard name and stays stable; the source is
@@ -25,11 +30,12 @@
 # objective.<id>.panel        dashboard anchor that explains the objective
 #
 # Two consumers read this file. `botanalytics::ops_slo` builds the dashboard
-# from `metric`/`target`/`threshold_ms` and ignores `source`. The CI gate
-# (`scripts/check_slo.py` via `scripts/slo_common.py`) expands each objective
-# into a budget: latency objectives compare the p95 in milliseconds against
-# `threshold_ms`, rate objectives compare a bad-event percentage against
-# `(1 - target) * 100`.
+# from `metric`/`target`/`threshold_ms` and ignores `source`, `profile` and
+# `class`; it skips the non-histogram `hotpath_latency` budgets. The Rust CI gate
+# (`scripts/botcheck` `check-slo`) expands each objective into a budget:
+# latency objectives compare the p95 in milliseconds (or microseconds for
+# `hotpath_latency`) against `threshold_ms`/`threshold_us`, rate objectives
+# compare a bad-event percentage against `(1 - target) * 100`.
 #
 # Burn windows: 1 h, 6 h, 3 d. Alert when a window crosses its threshold:
 # fast >= 14.4x (page), medium >= 6x (page), slow >= 1x (ticket). The same
@@ -43,12 +49,16 @@ objective.api_p95.metric: latency_histogram
 objective.api_p95.source: rest.api_ms
 objective.api_p95.threshold_ms: 500
 objective.api_p95.target: 0.95
+objective.api_p95.profile: local-mock
+objective.api_p95.class: api
 objective.api_p95.runbook: botbook/src/10-configuration-deployment/operations/runbook-disk-and-queue.md
 objective.api_p95.panel: ops-endpoints
 
 objective.error_rate.metric: error_rate
 objective.error_rate.source: turn.error_pct
 objective.error_rate.target: 0.99
+objective.error_rate.profile: local-mock
+objective.error_rate.class: chat
 objective.error_rate.runbook: botbook/src/10-configuration-deployment/operations/runbook-deploy-rollback.md
 objective.error_rate.panel: ops-endpoints
 
@@ -56,6 +66,8 @@ objective.first_token_p95.metric: llm_first_token
 objective.first_token_p95.source: chat.first_token_ms
 objective.first_token_p95.threshold_ms: 2000
 objective.first_token_p95.target: 0.95
+objective.first_token_p95.profile: local-mock
+objective.first_token_p95.class: chat
 objective.first_token_p95.runbook: botbook/src/10-configuration-deployment/operations/runbook-llm-outage.md
 objective.first_token_p95.panel: ops-cost
 
@@ -63,12 +75,16 @@ objective.answer_p95.metric: llm_answer
 objective.answer_p95.source: chat.complete_ms
 objective.answer_p95.threshold_ms: 15000
 objective.answer_p95.target: 0.95
+objective.answer_p95.profile: local-mock
+objective.answer_p95.class: chat
 objective.answer_p95.runbook: botbook/src/10-configuration-deployment/operations/runbook-llm-outage.md
 objective.answer_p95.panel: ops-cost
 
 objective.ws_handshake.metric: ws_handshake
 objective.ws_handshake.source: ws.unexpected_disconnect_pct
 objective.ws_handshake.target: 0.99
+objective.ws_handshake.profile: local-mock
+objective.ws_handshake.class: chat
 objective.ws_handshake.runbook: botbook/src/10-configuration-deployment/operations/runbook-disable-tenant.md
 objective.ws_handshake.panel: ops-traffic
 
@@ -78,11 +94,16 @@ alert.slow_burn: 1
 
 # --- #2115 gate objectives -------------------------------------------------
 # Same flat shape as above (ops_slo.rs reads it without a YAML dependency);
-# scripts/slo_common.py synthesizes the list form from the dotted keys.
+# the Rust check-slo gate synthesizes the list form from the dotted keys.
+# `api_p95` (dashboard id) and `rest_p95` (gate id from #2115) are intentional
+# aliases of the same REST p95 claim; both carry class `api` so the k6 API
+# selector evaluates both identifiers instead of silently selecting nothing.
 objective.tool_call_p95.metric: latency_histogram
 objective.tool_call_p95.source: chat.tool_call_ms
 objective.tool_call_p95.threshold_ms: 3000
 objective.tool_call_p95.target: 0.95
+objective.tool_call_p95.profile: local-mock
+objective.tool_call_p95.class: chat
 objective.tool_call_p95.runbook: botbook/src/10-configuration-deployment/operations/runbook-disk-and-queue.md
 objective.tool_call_p95.panel: ops-endpoints
 
@@ -90,6 +111,8 @@ objective.rest_p95.metric: latency_histogram
 objective.rest_p95.source: rest.api_ms
 objective.rest_p95.threshold_ms: 500
 objective.rest_p95.target: 0.95
+objective.rest_p95.profile: local-mock
+objective.rest_p95.class: api
 objective.rest_p95.runbook: botbook/src/10-configuration-deployment/operations/runbook-deploy-rollback.md
 objective.rest_p95.panel: ops-endpoints
 
@@ -97,6 +120,8 @@ objective.queue_p95.metric: latency_histogram
 objective.queue_p95.source: queue.wait_ms
 objective.queue_p95.threshold_ms: 2500
 objective.queue_p95.target: 0.95
+objective.queue_p95.profile: local-mock
+objective.queue_p95.class: queue
 objective.queue_p95.runbook: botbook/src/10-configuration-deployment/operations/runbook-disk-and-queue.md
 objective.queue_p95.panel: ops-queues
 
@@ -104,6 +129,8 @@ objective.db_p95.metric: latency_histogram
 objective.db_p95.source: dep.db_ms
 objective.db_p95.threshold_ms: 100
 objective.db_p95.target: 0.95
+objective.db_p95.profile: local-mock
+objective.db_p95.class: deps
 objective.db_p95.runbook: botbook/src/10-configuration-deployment/operations/runbook-disk-and-queue.md
 objective.db_p95.panel: ops-endpoints
 
@@ -111,6 +138,8 @@ objective.cache_p95.metric: latency_histogram
 objective.cache_p95.source: dep.cache_ms
 objective.cache_p95.threshold_ms: 50
 objective.cache_p95.target: 0.95
+objective.cache_p95.profile: local-mock
+objective.cache_p95.class: deps
 objective.cache_p95.runbook: botbook/src/10-configuration-deployment/operations/runbook-disk-and-queue.md
 objective.cache_p95.panel: ops-endpoints
 
@@ -118,26 +147,75 @@ objective.storage_p95.metric: latency_histogram
 objective.storage_p95.source: dep.drive_ms
 objective.storage_p95.threshold_ms: 250
 objective.storage_p95.target: 0.95
+objective.storage_p95.profile: local-mock
+objective.storage_p95.class: deps
 objective.storage_p95.runbook: botbook/src/10-configuration-deployment/operations/runbook-disk-and-queue.md
 objective.storage_p95.panel: ops-endpoints
 
 objective.ws_disconnect_rate.metric: error_rate
 objective.ws_disconnect_rate.source: ws.unexpected_disconnect_pct
 objective.ws_disconnect_rate.target: 0.995
+objective.ws_disconnect_rate.profile: local-mock
+objective.ws_disconnect_rate.class: chat
 objective.ws_disconnect_rate.runbook: botbook/src/10-configuration-deployment/operations/runbook-disable-tenant.md
 objective.ws_disconnect_rate.panel: ops-traffic
 
 objective.turn_error_rate.metric: error_rate
 objective.turn_error_rate.source: turn.error_pct
 objective.turn_error_rate.target: 0.99
+objective.turn_error_rate.profile: local-mock
+objective.turn_error_rate.class: chat
 objective.turn_error_rate.runbook: botbook/src/10-configuration-deployment/operations/runbook-llm-outage.md
 objective.turn_error_rate.panel: ops-traffic
 
 objective.provider_error_rate.metric: error_rate
 objective.provider_error_rate.source: llm.provider_error_pct
 objective.provider_error_rate.target: 0.98
+objective.provider_error_rate.profile: local-mock
+objective.provider_error_rate.class: llm
 objective.provider_error_rate.runbook: botbook/src/10-configuration-deployment/operations/runbook-llm-outage.md
 objective.provider_error_rate.panel: ops-cost
+
+# --- #4161 in-process hotpath budgets --------------------------------------
+# Microsecond p95 budgets measured by bottest/tests/slo_budget_test.rs and
+# asserted fail-fast by BUDGETS in that test. The test checks exact parity
+# with these thresholds; the dashboard parser ignores this metric kind so the
+# millisecond histogram constraints stay separate.
+objective.hotpath_locale_parse_us.metric: hotpath_latency
+objective.hotpath_locale_parse_us.source: hotpath.locale_parse_us
+objective.hotpath_locale_parse_us.threshold_us: 20
+objective.hotpath_locale_parse_us.target: 0.95
+objective.hotpath_locale_parse_us.profile: hotpath
+objective.hotpath_locale_parse_us.class: hotpath
+objective.hotpath_locale_parse_us.runbook: botbook/src/11-hardware-scaling/slo.md
+objective.hotpath_locale_parse_us.panel: slo-hotpath
+
+objective.hotpath_locale_negotiate_us.metric: hotpath_latency
+objective.hotpath_locale_negotiate_us.source: hotpath.locale_negotiate_us
+objective.hotpath_locale_negotiate_us.threshold_us: 10
+objective.hotpath_locale_negotiate_us.target: 0.95
+objective.hotpath_locale_negotiate_us.profile: hotpath
+objective.hotpath_locale_negotiate_us.class: hotpath
+objective.hotpath_locale_negotiate_us.runbook: botbook/src/11-hardware-scaling/slo.md
+objective.hotpath_locale_negotiate_us.panel: slo-hotpath
+
+objective.hotpath_i18n_message_us.metric: hotpath_latency
+objective.hotpath_i18n_message_us.source: hotpath.i18n_message_us
+objective.hotpath_i18n_message_us.threshold_us: 60
+objective.hotpath_i18n_message_us.target: 0.95
+objective.hotpath_i18n_message_us.profile: hotpath
+objective.hotpath_i18n_message_us.class: hotpath
+objective.hotpath_i18n_message_us.runbook: botbook/src/11-hardware-scaling/slo.md
+objective.hotpath_i18n_message_us.panel: slo-hotpath
+
+objective.hotpath_regex_cache_us.metric: hotpath_latency
+objective.hotpath_regex_cache_us.source: hotpath.regex_cache_us
+objective.hotpath_regex_cache_us.threshold_us: 30
+objective.hotpath_regex_cache_us.target: 0.95
+objective.hotpath_regex_cache_us.profile: hotpath
+objective.hotpath_regex_cache_us.class: hotpath
+objective.hotpath_regex_cache_us.runbook: botbook/src/11-hardware-scaling/slo.md
+objective.hotpath_regex_cache_us.panel: slo-hotpath
 
 # --- cost model and regression policy (#2115) ------------------------------
 pricing:

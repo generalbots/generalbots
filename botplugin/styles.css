@@ -1,3 +1,5 @@
 /* styles.css — manifest only. Rules live in styles-partials/, imported in cascade order. */
+@import url("fonts.css");
+@import url("styles-partials/00_tokens.css");
 @import url("styles-partials/01_variables_control_buttons.css");
 @import url("styles-partials/02_indicators_toast_responsive.css");

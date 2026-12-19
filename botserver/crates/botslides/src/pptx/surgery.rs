@@ -4,8 +4,8 @@
 //! part that follows a neighbouring slide's layout) and wires it into
 //! `ppt/presentation.xml` (`p:sldIdLst` + the id allocator),
 //! `ppt/_rels/presentation.xml.rels` and `[Content_Types].xml`. Deleting a slide
-//! drops the same five things in reverse and also removes the notes page the
-//! slide references.
+//! drops the same five things in reverse and removes only the parts owned solely
+//! by that slide (its notes page, comments, charts and unshared media).
 //!
 //! Both operations are expressed as the final slide order plus the parts to add
 //! and drop, and they go through
@@ -14,15 +14,15 @@
 
 use std::collections::HashSet;
 
-use crate::ooxml::notes::notes_part;
 use crate::ooxml::package::{
-    part_names, read_part_bytes, read_part_text, rewrite_package_editing, PackageEdits,
+    part_names, read_part_text, rewrite_package_editing, PackageEdits,
 };
 
+use super::surgery_cleanup::owned_slide_parts;
 use super::surgery_parts::{
-    add_content_type, layout_target, next_relationship_id, next_slide_id, rebuild_relationships,
-    relationships, remove_content_type, replace_slide_ids, slide_id_entries, slide_rels_xml,
-    SLIDE_CONTENT_TYPE,
+    add_content_type, layout_target, next_relationship_id, next_slide_id, prune_custom_shows,
+    rebuild_relationships, relationships, remove_content_type, replace_slide_ids, slide_id_entries,
+    slide_rels_xml, SLIDE_CONTENT_TYPE,
 };
 
 const PRESENTATION: &str = "ppt/presentation.xml";
@@ -160,19 +160,14 @@ pub fn apply_slide_changes_tracked(
         .collect();
     let rebuilt_rels = rebuild_relationships(&rels, &keep, &new_relations);
     let rebuilt_presentation = replace_slide_ids(&presentation, &tags)?;
+    let rebuilt_presentation = prune_custom_shows(&rebuilt_presentation, &removed_rids)?;
 
-    // Content types: drop the removed slides (and their notes pages), add the
-    // fresh slide parts.
+    // Content types: drop every part owned solely by the deleted slides (their
+    // notes, comments, charts and unshared media included), add the fresh
+    // slide parts.
+    let removed_slides: Vec<String> = changes.removed.iter().map(|part| (*part).to_string()).collect();
+    let dropped_parts = owned_slide_parts(original, &removed_slides, &removed_rids)?;
     let mut rebuilt_types = content_types;
-    let mut dropped_parts: Vec<String> = Vec::new();
-    for part in &changes.removed {
-        dropped_parts.push((*part).to_string());
-        dropped_parts.push(rels_part_name(part));
-        if let Some(notes) = slide_notes_part(original, part) {
-            dropped_parts.push(rels_part_name(&notes));
-            dropped_parts.push(notes);
-        }
-    }
     for part in &dropped_parts {
         if existing_names.contains(part) {
             rebuilt_types = remove_content_type(&rebuilt_types, part);
@@ -241,13 +236,6 @@ fn increment_rid(rid: &str) -> String {
         .and_then(|value| value.parse::<u32>().ok())
         .unwrap_or(0);
     format!("rId{}", number.saturating_add(1))
-}
-
-/// The notes page of a slide part, read from its relationship part.
-fn slide_notes_part(original: &[u8], part: &str) -> Option<String> {
-    let rels = read_part_bytes(original, &rels_part_name(part)).ok()??;
-    let rels = String::from_utf8_lossy(&rels);
-    notes_part(&rels, part)
 }
 
 /// The layout relationship of the first slide that has one, so a new slide

@@ -140,9 +140,18 @@ pub(crate) fn store_attempt(
             log::warn!("metric source value cannot be stored: {error}");
             GoalsError::Validation(SourceError::OutOfRange.as_str().to_string())
         })?;
+        let input = KeyResultScoreInput::new(
+            ScoringType::from_label(&key_result.scoring_type),
+            key_result.start_value.to_f64().unwrap_or(0.0),
+            key_result.target_value.to_f64().unwrap_or(0.0),
+            *value,
+            key_result.weight.to_f64().unwrap_or(1.0),
+        );
+        let status = key_result_status_for_input(&input).to_str().to_string();
         diesel::update(okr_key_results::table.find(key_result.id))
             .set((
                 okr_key_results::current_value.eq(decimal),
+                okr_key_results::status.eq(status),
                 okr_key_results::updated_at.eq(Utc::now()),
             ))
             .execute(conn)

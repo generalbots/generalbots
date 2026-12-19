@@ -25,21 +25,23 @@ inventory.
 ## Choosing the repository
 
 No route takes a path. The target is always `git -C <resolved repo>`, and the
-resolved repo is one of two things (`path_guard.rs:190-213`):
+resolved repo is derived from the request's project name
+(`path_guard.rs::resolve_repo`):
 
 | Input | Result |
 |---|---|
-| no `repo` parameter | The constant `DEFAULT_REPO = "/tmp/git-repo"` (`path_guard.rs:20`). |
-| `repo=<project>` that passes validation and contains a `.git` directory under the workspace root | `{VIBE_WORKSPACE_ROOT}/{project}` |
-| `repo=` absolute, containing `/`, `\`, `..`, NUL or a control character, longer than 128 bytes, or the joined directory has no `.git` | The request is **replayed against `/tmp/git-repo`**, with a warning in the log. |
+| no `repo` parameter | Error: `no project repository selected`. |
+| `repo=<project>` that passes validation and resolves to a `.git` checkout under the workspace root | `{VIBE_WORKSPACE_ROOT}/{workspace_slug(project)}` |
+| `repo=` absolute, containing `/`, `\`, `..`, NUL or a control character, longer than 128 bytes, or the joined directory has no `.git` | Error: the request is rejected/`repository unavailable`; it is **never replayed against another checkout**. |
 
-`VIBE_WORKSPACE_ROOT` wins when set; otherwise the root is
-`{stack}/data/vibe-workspaces` (`path_guard.rs:30-38`), the same directory the
-Vibe agent edits. Nothing in this crate creates `/tmp/git-repo`, so on a server
-that never had one every route runs git in a non-existent directory: `status`
-answers an empty file list and a `null` branch, `branches` an empty list, `log`
-an empty list, and `push`, `pull`, `commit` and the branch switch answer
-`status: "failure"`.
+`VIBE_WORKSPACE_ROOT` is `{stack}/data/vibe-workspaces`
+(`path_guard.rs::vibe_workspace_root`), the same directory the Vibe agent
+edits. The project name is normalized with the canonical workspace slug
+(lowercase ASCII, separators collapsed to one dash, max 32 source chars, `app`
+fallback) so Source Control resolves the same directory as the editor and
+agent. Nothing in this crate creates a default checkout; an unavailable
+repository or failed status query is reported distinctly from a clean one.
+The UI disables Git mutations while project context is incomplete.
 
 `repo` is a **query parameter** (`?repo=`) on every route except commit, which
 reads it from the JSON body (`CommitRequest.repo`, `handlers.rs:45-53`).
@@ -183,7 +185,7 @@ fast-forward only so a diverged checkout fails instead of merging. Answers
 |---|---|
 | Path, tree path or commit pathspec rejected | `400`, empty body |
 | Branch name rejected | `400`, empty body |
-| Repo not resolved | No error: the request is replayed against `/tmp/git-repo`. |
+| Repo not resolved | `status`/`log` answer `200` with a non-empty `error` field and empty collection; mutation routes answer `200` with `{"success": false, "status": "failure", "error": ...}`. |
 | Any git command fails | `200` with `{"status": "failure", "error": "<git stderr>"}` for push, pull and branch; `status`/`branches`/`log` return the empty collection instead. |
 | Commit fails | `200` with `{"add": "<git output>", "status": "failure", "error": "<git stderr>"}` |
 
@@ -195,7 +197,7 @@ There is no `401`, `403`, `404`, `409` or `422` produced by these handlers.
 
 | Dialog action | Call | Reads |
 |---|---|---|
-| load status | `GET /api/git/status?repo=<currentProject>` | `data.files`, `data.branch` |
+| load status | `GET /api/git/status?repo=<validated current project>` | `data.files`, `data.branch`; `data.error` is shown as unavailable rather than clean |
 | load branches | `GET /api/git/branches?repo=` | `data.branches[].name` |
 | switch branch | `POST /api/git/branch/<name>?repo=` | `data.status === "failure"` |
 | load log | `GET /api/git/log?repo=` | `data.log || data.commits` (only `commits` exists) |
@@ -221,7 +223,7 @@ routes only resolve checkouts under the workspace root.
 | Ahead/behind counts, upstream tracking | Not returned. |
 | Pagination or filters on status, tree, branches, log | None; log is fixed at 20 commits. |
 | Per-bot or per-tenant authorization | None beyond the workspace-root containment check. |
-| Creating `/tmp/git-repo` on boot | Not done anywhere; the fallback is a dead checkout. |
+| Default checkout fallback | Removed (#4506); unavailable repositories are explicit errors instead of `/tmp/git-repo`. |
 
 ## See also
 

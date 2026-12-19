@@ -1,8 +1,6 @@
 use crate::auth::SlidesUser;
-use crate::storage::{
-    load_presentation_by_id, load_presentation_pptx, DriveOps, PRESENTATION_NOT_FOUND,
-};
-use crate::types::Presentation;
+use crate::storage::DriveOps;
+use crate::types::{presentation_revision, Presentation, SourceBinding, SourceVersion};
 use crate::utils::{create_default_theme, slides_from_markdown};
 use crate::SlidesState;
 use axum::{extract::State, http::StatusCode, Json};
@@ -12,10 +10,14 @@ use botsecurity_core::upload_hostile::{macro_strip, password as password_guard};
 use botsecurity_core::upload_policy::{self, UploadClass};
 use chrono::Utc;
 use std::sync::Arc;
+use std::time::Instant;
 use uuid::Uuid;
 
 #[path = "import_persist.rs"]
 mod import_persist;
+#[path = "import_source.rs"]
+mod import_source;
+#[cfg(test)]
 use import_persist::persist_import;
 
 /// Test-only hostile-file gate inspection used by the offline corpus tests.
@@ -107,12 +109,14 @@ pub async fn handle_import_presentation<D: DriveOps>(
     {
         return Err(upload_policy::rejection_json(&error, &headers));
     }
-
+    let import_started = Instant::now();
     let mut file_bytes: Option<Vec<u8>> = None;
     let mut filename = "import.pptx".to_string();
     let mut content_type = String::new();
     let mut source_bucket = String::new();
     let mut source_path = String::new();
+    let mut version_field = String::new();
+    let mut etag_field = String::new();
 
     while let Ok(Some(field)) = multipart.next_field().await {
         match field.name() {
@@ -148,24 +152,57 @@ pub async fn handle_import_presentation<D: DriveOps>(
                     }
                 };
             }
+            Some("version") | Some("source_version") => {
+                version_field = field.text().await.unwrap_or_default();
+            }
+            Some("etag") | Some("source_etag") => {
+                etag_field = field.text().await.unwrap_or_default();
+            }
             _ => {}
         }
     }
 
-    let bytes = file_bytes.ok_or_else(|| {
-        (
-            StatusCode::BAD_REQUEST,
-            Json(serde_json::json!({ "error": "No file uploaded" })),
-        )
-    })?;
-
+    let source_bucket = source_bucket.trim().to_string();
+    let source_path = source_path.trim().to_string();
+    // #4201 — resolve a Drive reference server-side when no browser upload was
+    // attached. The fetched bytes still pass through every upload/admission
+    // gate below.
+    let (bytes, server_version) = match file_bytes {
+        Some(bytes) => (bytes, None),
+        None if !source_bucket.is_empty() && !source_path.is_empty() => {
+            let resolved = import_source::resolve_source_from_drive(
+                &state,
+                &user.id,
+                &source_bucket,
+                &source_path,
+            )
+            .await?;
+            filename = source_path
+                .rsplit('/')
+                .next()
+                .unwrap_or("import.pptx")
+                .to_string();
+            if content_type.is_empty() {
+                let ext = filename.rsplit('.').next().unwrap_or("").to_lowercase();
+                content_type = upload_policy::mime_for_extension(&ext)
+                    .unwrap_or("application/octet-stream")
+                    .to_string();
+            }
+            (resolved.bytes, Some(resolved.version))
+        }
+        None => {
+            return Err((
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({ "error": "No file uploaded" })),
+            ))
+        }
+    };
     // #3576 — shared size/count/time gate; `load_pptx` re-checks the slide count.
     let guard = ImportGuard::new(DocumentImportKind::Slides);
     if let Err(error) = guard.check_bytes(bytes.len() as u64) {
         log::warn!("botslides::import: import gate refused: {}", error.code());
         return Err((error.status_code(), Json(error.json_body())));
     }
-
     // #2522 — strip executable parts *before* the shared gate so a
     // macro-enabled deck imports with macros removed and the caller receives a
     // machine-readable notice. The original bytes are never modified.
@@ -222,7 +259,6 @@ pub async fn handle_import_presentation<D: DriveOps>(
         upload.malware_scan
     );
     let filename = upload.filename;
-
     // #2530 — admit before any format parser materialises the deck. The permit
     // is held for the parse below and released by RAII on every exit.
     let permit = crate::handlers::admission::admit(
@@ -234,7 +270,7 @@ pub async fn handle_import_presentation<D: DriveOps>(
     log::debug!("slides import admitted: class={}", permit.class().as_str());
 
     let ext = filename.rsplit('.').next().unwrap_or("").to_lowercase();
-    let theme = create_default_theme();
+    let mut theme = create_default_theme();
 
     let slides = match ext.as_str() {
         "md" | "markdown" => {
@@ -244,7 +280,10 @@ pub async fn handle_import_presentation<D: DriveOps>(
         "json" => {
             let pres: Result<Presentation, _> = serde_json::from_slice(effective);
             match pres {
-                Ok(p) => p.slides,
+                Ok(p) => {
+                    theme = p.theme;
+                    p.slides
+                }
                 Err(e) => {
                     // A parse error carries the reader's offsets and internals;
                     // the client is told which input was rejected. Detail: log.
@@ -257,15 +296,17 @@ pub async fn handle_import_presentation<D: DriveOps>(
             }
         }
         "pptx" => {
-            crate::pptx::load_pptx(effective)
-                .map_err(|e| {
-                    log::warn!("slides import: PPTX parse failed: {e}");
-                    (
-                        StatusCode::BAD_REQUEST,
-                        Json(serde_json::json!({ "error": "Invalid PPTX" })),
-                    )
-                })?
-                .slides
+            // #4198 — keep the deck's own theme (name, palette, fonts) instead
+            // of replacing it with the application default on open.
+            let imported = crate::pptx::load_pptx(effective).map_err(|e| {
+                log::warn!("slides import: PPTX parse failed: {e}");
+                (
+                    StatusCode::BAD_REQUEST,
+                    Json(serde_json::json!({ "error": "Invalid PPTX" })),
+                )
+            })?;
+            theme = imported.theme;
+            imported.slides
         }
         _ => {
             return Err((
@@ -285,6 +326,29 @@ pub async fn handle_import_presentation<D: DriveOps>(
         .to_string();
     let source_name = name.clone();
 
+    let source_digest = crate::storage::content_digest(&bytes);
+    let bytes_transferred = bytes.len() as u64;
+    let elapsed_ms = import_started.elapsed().as_millis() as u64;
+    let resolved_server_side = server_version.is_some();
+    // A server-resolved object's version markers are authoritative; client
+    // form fields may only describe a browser upload that has no server read.
+    let mut incoming_version = server_version.unwrap_or_else(|| SourceVersion {
+        version: Some(version_field.trim().to_string()).filter(|value| !value.is_empty()),
+        etag: Some(etag_field.trim().to_string()).filter(|value| !value.is_empty()),
+        digest: None,
+    });
+    incoming_version.digest = Some(source_digest);
+
+    // #3576 — fail closed when the parse overran its budget.
+    if let Err(error) = guard.check_time() {
+        log::warn!(
+            "botslides::import: time budget refused after {} ms: {}",
+            guard.elapsed_ms(),
+            error.code()
+        );
+        return Err((error.status_code(), Json(error.json_body())));
+    }
+
     let user_id = user.owner_id().to_string();
     // Stable per-source identity: opening the same Drive object twice must
     // not create a duplicate deck (and must keep edits made in the first).
@@ -297,7 +361,7 @@ pub async fn handle_import_presentation<D: DriveOps>(
     // never persisted on either the new-deck or the re-open path.
     let pptx_bytes: Option<&[u8]> = if ext == "pptx" { Some(effective) } else { None };
 
-    let mut presentation = Presentation {
+    let presentation = Presentation {
         id: source_id
             .clone()
             .unwrap_or_else(|| Uuid::new_v4().to_string()),
@@ -309,95 +373,88 @@ pub async fn handle_import_presentation<D: DriveOps>(
         updated_at: Utc::now(),
         source_bucket: Some(source_bucket.clone()).filter(|value| !value.is_empty()),
         source_path: Some(source_path.clone()).filter(|value| !value.is_empty()),
+        slide_size: pptx_bytes
+            .and_then(crate::pptx::read_pptx_slide_size)
+            .map(|(width, height)| crate::types::SlideSize::new(width, height)),
         // #3718 — the imported package keeps its own label.
+        // #4261 — a device-uploaded package without classification metadata
+        // (for example Apache POI chart/SmartArt fixtures) gets the explicit
+        // app default (Internal, export allowed) instead of failing every
+        // export with `classification_missing`.
         classification: pptx_bytes
             .and_then(|bytes| {
                 botsecurity_core::artifact_classification::read_ooxml_classification(bytes).ok()
             })
-            .and_then(|classification| serde_json::to_value(classification).ok()),
+            .and_then(|classification| serde_json::to_value(classification).ok())
+            .or_else(|| {
+                source_id.is_none().then(|| {
+                    serde_json::json!({
+                        "level": "internal",
+                        "label": "Internal",
+                        "exportAuthorized": true,
+                        "shareable": false
+                    })
+                })
+            }),
     };
 
-    if let (Some(id), Some(drive)) = (source_id.as_ref(), state.drive.as_ref()) {
-        match load_presentation_by_id(drive, &user_id, id).await {
-            Ok(mut existing) => {
-                // Decks imported before the source fields existed have no identity:
-                // record it on re-open so their next save also writes the sibling
-                // .gbslides.pptx (#1710). The save itself happens in
-                // `persist_import`, so a failure is a typed error, not a warning.
-                if existing.source_bucket.is_none() || existing.source_path.is_none() {
-                    existing.source_bucket = Some(source_bucket.clone());
-                    existing.source_path = Some(source_path.clone());
-                }
-                // #3756 — an early import could leave the blank-deck
-                // placeholder in place. The filename is the title of a file
-                // open; only substitute when no real title exists, so a user
-                // rename on a later reopen is preserved.
-                if existing.name.trim().is_empty() || existing.name == "Untitled Presentation" {
-                    existing.name = source_name.clone();
-                }
-                // #2041 — a deck imported before the original package was kept
-                // (JSON only) gets it on the next open, so its first save already
-                // preserves theme, notes and media. #2522 — never replace an
-                // already sanitized package with the macro-bearing original.
-                let stored_pptx = match pptx_bytes {
-                    Some(bytes)
-                        if load_presentation_pptx(drive, &user_id, &existing.id)
-                            .await
-                            .is_none() =>
-                    {
-                        Some(bytes)
-                    }
-                    _ => None,
-                };
-                presentation = existing;
-                if let Err(error) = guard.check_time() {
-                    log::warn!(
-                        "botslides::import: time budget refused after {} ms: {}",
-                        guard.elapsed_ms(),
-                        error.code()
-                    );
-                    return Err((error.status_code(), Json(error.json_body())));
-                }
-                return persist_import(
-                    state.drive.as_ref(),
-                    &user_id,
-                    &presentation,
-                    stored_pptx,
-                    notices,
-                    false,
-                )
-                .await;
-            }
-            // The stable source id is genuinely new: create the deck below.
-            Err(error) if error == PRESENTATION_NOT_FOUND => {}
-            // #3734 — a re-open that cannot read the edited deck must not
-            // rebuild it from the original package and overwrite the edits.
-            // Fail retryably and leave the stored deck untouched.
-            Err(error) => {
-                log::warn!(
-                    "botslides::import: refusing to replace deck {id}: read failed: {error}"
-                );
-                return Err(crate::handlers::presentations::deck_read_failure(error));
-            }
+    let incoming_source = source_id.as_ref().map(|id| import_source::IncomingSource {
+        id: id.clone(),
+        name: source_name,
+        bucket: source_bucket.clone(),
+        path: source_path.clone(),
+        version: incoming_version.clone(),
+        bytes_transferred,
+        elapsed_ms,
+        resolved_server_side,
+    });
+
+    if let (Some(source), Some(drive)) = (incoming_source.as_ref(), state.drive.as_ref()) {
+        if let Some(response) = import_persist::reopen_source(
+            drive,
+            &user_id,
+            &presentation,
+            source,
+            pptx_bytes,
+            notices.clone(),
+        )
+        .await?
+        {
+            return Ok(response);
         }
     }
 
-    // #3576 — fail closed when the parse overran its budget.
-    if let Err(error) = guard.check_time() {
-        log::warn!(
-            "botslides::import: time budget refused after {} ms: {}",
-            guard.elapsed_ms(),
-            error.code()
-        );
-        return Err((error.status_code(), Json(error.json_body())));
-    }
-    persist_import(
+    let binding = incoming_source.map(|source| {
+        let revision = presentation_revision(&presentation);
+        let now = Utc::now();
+        SourceBinding {
+            bucket: source.bucket,
+            path: source.path,
+            version: source.version.version,
+            etag: source.version.etag,
+            digest: source.version.digest,
+            model_revision: Some(revision),
+            baseline_revision: Some(revision),
+            pending_edits: false,
+            imported_at: Some(now),
+            updated_at: Some(now),
+            bytes_transferred: Some(source.bytes_transferred),
+            elapsed_ms: Some(source.elapsed_ms),
+            resolved_server_side: source.resolved_server_side,
+            ..SourceBinding::default()
+        }
+    });
+    let source_state = if binding.is_some() { "created" } else { "" };
+    import_persist::persist_import_with_source(
         state.drive.as_ref(),
         &user_id,
         &presentation,
         pptx_bytes,
         notices,
         true,
+        binding.as_ref(),
+        source_state,
+        false,
     )
     .await
 }

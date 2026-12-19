@@ -34,7 +34,8 @@ the query. There is no camera or dedicated scanner integration.
 | Totals | subtotal, the configured **tax rate** and the total, all computed in the browser |
 | Tax rate | editable percentage (default 0), remembered in the browser for the next session |
 | Payment method | **Cash**, **Card** or **Pix** |
-| Confirm Order | `POST /api/pos/orders` with `items[]`, `subtotal`, `tax`, `total`, `payment_method`, `client_reference` |
+| Customer / Account | optional existing branch-scoped XRM records; empty values keep an anonymous walk-in |
+| Confirm Order | `POST /api/pos/orders` with `items[]`, `subtotal`, `tax`, `total`, `payment_method`, `client_reference`, `contact_id`, `account_id`, `currency` |
 | Clear Cart | empties the cart without posting |
 
 A quantity edit is validated as a whole value before it can change the cart
@@ -48,6 +49,17 @@ After a successful post the cart is cleared, the product list is reloaded and a
 toast confirms the order. A post with no response keeps the cart and asks the
 server whether the sale exists before allowing another charge, so a lost reply
 cannot create a second order.
+
+A named sale keeps its selected XRM customer/account, branch, currency, lines,
+tax and total, and links to one XRM order, one Billing invoice with the POS
+lines and a recorded Billing receipt reference. Retrying the same
+`client_reference` returns the same linked records. If a downstream handoff
+fails the sale stays recorded with the pending step named in the receipt and a
+**Retry linking** action; completed payments are never replayed. A walk-in has
+no customer, XRM order or invoice, and is never invoiced automatically. Cash,
+Card and Pix only record the payment method; settlement stays unconfirmed and a
+bank credit is reconciled against the receipt rather than creating a second
+sale. Returns, reversals and shift close are not linked to this sale path yet.
 
 ## Sample mode
 
@@ -73,9 +85,10 @@ for its status check.
 
 ## What it does not do
 
-- **No receipt generation** — no print, email or receipt history.
+- **No printable or emailed receipt** — the sale receipt is an on-screen status with its Billing receipt reference; there is no print, email or receipt history.
 - **No split or partial payment** — one method per order.
 - **No card/Pix gateway call** — choosing Pix or Card only records the method.
+- **No POS returns, payment reversals or shift close** — those paths are not linked to a sale yet.
 
 ## API
 
@@ -84,3 +97,4 @@ for its status check.
 | GET, POST | `/api/pos/products` | list / create products |
 | GET, POST | `/api/pos/orders` | list (optionally `?client_reference=…`) / create orders |
 | GET | `/api/pos/orders/:id` | one order |
+| POST | `/api/pos/orders/:id/handoff` | retry the pending XRM/Billing handoff for a named order |

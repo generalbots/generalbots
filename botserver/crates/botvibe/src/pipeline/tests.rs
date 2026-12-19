@@ -194,6 +194,73 @@ async fn engine_fails_fast_and_skips_remaining_stages() {
     assert!(metrics.total_tool_calls >= 1 && metrics.total_tool_calls <= 3);
 }
 
+#[tokio::test]
+async fn optional_tests_can_skip_without_stopping_the_pipeline() {
+    use crate::tool_executor::{ToolCategory, ToolDescriptor, ToolHandler, ToolSchema};
+    use crate::types::{VibeTelemetryEventType, VibeToolResult};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    let registry = Arc::new(crate::tool_executor::ToolRegistry::new());
+    let attempts = Arc::new(AtomicUsize::new(0));
+    let recorded_attempts = Arc::clone(&attempts);
+    let reason = "No test script in package.json";
+    let test: ToolHandler = Arc::new(move |_, _| {
+        recorded_attempts.fetch_add(1, Ordering::Relaxed);
+        Box::pin(async move {
+            VibeToolResult {
+                success: true,
+                data: serde_json::json!({ "passed": false, "skipped": true, "message": reason }),
+                error: None,
+                latency_ms: 0,
+            }
+        })
+    });
+    let publish: ToolHandler = Arc::new(|_, _| Box::pin(async {
+        VibeToolResult { success: true, data: serde_json::Value::Null, error: None, latency_ms: 0 }
+    }));
+    for (name, handler) in [("test/run", test), ("bot/deploy-prod", publish)] {
+        registry.register(
+            ToolDescriptor {
+                schema: ToolSchema::new(name, "isolated stage")
+                    .with_parameters(serde_json::json!({ "type": "object" })),
+                category: ToolCategory::Deployment,
+            },
+            handler,
+        ).await;
+    }
+    let pipeline = RunPipeline {
+        pipeline_id: "test/optional-suite".to_string(),
+        use_case: VibeUseCase::SoftwareDevelopment,
+        stages: vec![
+            stage("test", PipelineStageKind::BuildTest, 5),
+            stage("publish", PipelineStageKind::PromoteBotProd, 5),
+        ],
+    };
+    let telemetry = Arc::new(VibeTelemetry::new());
+    let run_id = Uuid::new_v4();
+    let report = PipelineEngine::new(Arc::clone(&telemetry)).run(
+        &pipeline,
+        &VibeToolExecutor::new(registry),
+        &MockState::new(),
+        &PipelineRunContext {
+            run_id,
+            use_case: pipeline.use_case,
+            intent: "publish",
+            project_id: Some("project-1"),
+            project_name: Some("demo"),
+            user_id: Uuid::nil(),
+        },
+    ).await;
+    assert_eq!(attempts.load(Ordering::Relaxed), 1);
+    assert_eq!(report.stages[0].status, StageStatus::NoTests);
+    assert_eq!(report.stages[0].error.as_deref(), Some(reason));
+    assert_eq!(report.stages[1].status, StageStatus::Completed);
+    assert!(telemetry.get_events_for_run(run_id, 20).await.iter().any(|event|
+        event.event_type == VibeTelemetryEventType::ToolCallSkipped
+            && event.metadata.get("pipeline_stage_status").is_some_and(|status| status == "no_tests")
+    ));
+}
+
 /// #2045/#2046 — a stage cut off by its workspace budget must report
 /// `timed_out` with the in-flight step named, keep the rows that already
 /// finished, and publish the budget to the run card sink.
