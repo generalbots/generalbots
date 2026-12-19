@@ -631,6 +631,7 @@ async fn host_claim(
     let host_id = credentials.host_id.clone();
     let token_hash = credentials.token_hash;
     let owner = format!("{}:{}", host_id, request.worker_id.trim());
+    let owner_for_db = owner.clone();
     let claimed = spawn_db("host claim", move || {
         let placement = botscale_pg::placement::PgPlacementStore::new(pool.clone());
         let host = placement.authenticate_host(&host_id, &token_hash)?;
@@ -640,7 +641,7 @@ async fn host_claim(
             return Ok(None);
         }
         let scheduler = botscale_pg::scheduler::PgSchedulerStore::new(pool);
-        scheduler.claim_for_host(&owner, "vibe-host", &host_id, now, lease_ms)
+        scheduler.claim_for_host(&owner_for_db, "vibe-host", &host_id, now, lease_ms)
     })
     .await?;
     let job = match claimed {
@@ -689,19 +690,25 @@ async fn host_complete(
     let owner = format!("{}:{}", host_id, worker_id);
     let generation = request.generation;
     let result_ref = request.result_ref;
+    let job_id_for_db = job_id.clone();
     spawn_db("host complete", move || {
         let placement = botscale_pg::placement::PgPlacementStore::new(pool.clone());
         placement.authenticate_host(&host_id, &token_hash)?;
         let scheduler = botscale_pg::scheduler::PgSchedulerStore::new(pool);
-        scheduler.complete(&job_id, &owner, generation, Some(result_ref.clone()))?;
+        scheduler.complete(
+            &job_id_for_db,
+            &owner,
+            generation,
+            Some(result_ref.clone()),
+        )?;
         let output = json!({
             "role": "vibe-host",
-            "job_id": job_id,
+            "job_id": job_id_for_db,
             "result_ref": result_ref,
             "worker_id": worker_id,
             "generation": generation,
         });
-        scheduler.record_result(&job_id, "vibe-host", &result_ref, &output, now)
+        scheduler.record_result(&job_id_for_db, "vibe-host", &result_ref, &output, now)
     })
     .await?;
     Ok(Json(json!({ "status": "completed", "job_id": job_id })))
@@ -741,14 +748,21 @@ async fn host_fail(
     } else {
         request.error
     };
+    let job_id_for_db = job_id.clone();
     spawn_db("host fail", move || {
         let placement = botscale_pg::placement::PgPlacementStore::new(pool.clone());
         placement.authenticate_host(&host_id, &token_hash)?;
         let scheduler = botscale_pg::scheduler::PgSchedulerStore::new(pool);
         if ambiguous {
-            scheduler.mark_outcome_unknown(&job_id, &owner, generation, &error_message, now)
+            scheduler.mark_outcome_unknown(
+                &job_id_for_db,
+                &owner,
+                generation,
+                &error_message,
+                now,
+            )
         } else {
-            scheduler.fail(&job_id, &owner, generation, true, now, 5_000)
+            scheduler.fail(&job_id_for_db, &owner, generation, true, now, 5_000)
         }
     })
     .await?;

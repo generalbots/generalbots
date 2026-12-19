@@ -22,7 +22,7 @@ use crate::placement::PgPlacementStore;
 use crate::scheduler::{ClaimedJob, PgSchedulerStore};
 use crate::{pool_get, PgPool};
 
-type JobExecutor = dyn Fn(ExecutionRole, &JobRecord, &Value, &PgPool) -> Result<String, String>
+pub type JobExecutor = dyn Fn(ExecutionRole, &JobRecord, &Value, &PgPool) -> Result<String, String>
     + Send
     + Sync;
 
