@@ -22,6 +22,10 @@ fn router_inner() -> Router<Arc<AppState>> {
         .route("/api/scale/runtime", get(runtime_handler))
         .route("/api/scale/cluster", get(cluster_handler))
         .route("/api/scale/machines", get(machines_handler))
+        .route(
+            "/api/scale/placements",
+            get(placements_handler).post(placement_dispatch),
+        )
         .route("/api/scale/edge/ready", get(edge_ready))
         .route("/api/scale/edge/caddyfile", get(edge_caddyfile))
         .route("/api/scale/enrollment-tokens", post(create_enrollment_token))
@@ -812,5 +816,135 @@ async fn edge_caddyfile(
         "failover_headroom": topology.failover_headroom(),
         "topology": topology,
         "caddyfile": caddyfile,
+    })))
+}
+
+#[cfg(feature = "security")]
+async fn placements_handler(
+    State(state): State<Arc<AppState>>,
+    axum::Extension(user): axum::Extension<crate::security::auth_api::types::AuthenticatedUser>,
+) -> ApiResult {
+    let actor = actor_for(&user);
+    if !actor.can_manage_infrastructure() {
+        return Err(api_error(
+            StatusCode::FORBIDDEN,
+            "administrator access required",
+        ));
+    }
+    let pool = state.conn.clone();
+    let placements = spawn_db("placement list", move || {
+        botscale_pg::placement::PgPlacementStore::new(pool).placements()
+    })
+    .await?;
+    Ok(Json(json!({
+        "status": "ok",
+        "placements": placements,
+    })))
+}
+
+#[cfg(feature = "security")]
+#[derive(Deserialize)]
+struct PlacementDispatchRequest {
+    #[serde(default)]
+    operation: Option<String>,
+    #[serde(default)]
+    workload_kind: Option<String>,
+    #[serde(default)]
+    owner_id: Option<String>,
+    #[serde(default)]
+    project_id: Option<String>,
+    #[serde(default)]
+    environment: Option<String>,
+    #[serde(default)]
+    vm_id: Option<String>,
+    #[serde(default)]
+    preferred_host: Option<String>,
+    #[serde(default)]
+    new_host: Option<String>,
+    #[serde(default)]
+    required_labels: Vec<String>,
+    #[serde(default)]
+    storage_reference: Option<String>,
+    #[serde(default)]
+    image_version: Option<String>,
+    #[serde(default)]
+    tier: Option<String>,
+    #[serde(default)]
+    runner_enabled: Option<bool>,
+}
+
+#[cfg(feature = "security")]
+async fn placement_dispatch(
+    State(state): State<Arc<AppState>>,
+    axum::Extension(user): axum::Extension<crate::security::auth_api::types::AuthenticatedUser>,
+    Json(request): Json<PlacementDispatchRequest>,
+) -> ApiResult {
+    let actor = actor_for(&user);
+    if !actor.can_mutate_assignment() {
+        return Err(api_error(
+            StatusCode::FORBIDDEN,
+            "administrator access required",
+        ));
+    }
+    let owner_id = request
+        .project_id
+        .or(request.owner_id)
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+        .ok_or_else(|| api_error(StatusCode::BAD_REQUEST, "owner_id or project_id is required"))?;
+    let kind = match request.workload_kind.as_deref().unwrap_or("project") {
+        "agent" | "agent_home" => botcontracts::placement::WorkloadKind::AgentHome,
+        "project" | "project_environment" => botcontracts::placement::WorkloadKind::ProjectEnvironment,
+        other => {
+            return Err(api_error(
+                StatusCode::BAD_REQUEST,
+                format!("invalid workload_kind '{other}'"),
+            ))
+        }
+    };
+    let environment = request
+        .environment
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| {
+            if kind == botcontracts::placement::WorkloadKind::AgentHome {
+                "home".to_string()
+            } else {
+                "development".to_string()
+            }
+        });
+    let storage_reference = request
+        .storage_reference
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| format!("gbdrive://vibe/{owner_id}/{environment}"));
+    let command = botscale_pg::placement_control::PlacementCommand {
+        tenant_id: actor.tenant_id.clone(),
+        operation: request.operation.unwrap_or_else(|| "ensure".to_string()),
+        workload: botcontracts::placement::WorkloadId {
+            kind,
+            owner_id,
+            environment,
+        },
+        vm_id: request.vm_id,
+        preferred_host: request.preferred_host,
+        new_host: request.new_host,
+        required_labels: request.required_labels,
+        storage_reference,
+        image_version: request
+            .image_version
+            .unwrap_or_else(|| "incus:default".to_string()),
+        tier: request.tier.unwrap_or_else(|| "small".to_string()),
+        runner_enabled: request.runner_enabled.unwrap_or(false),
+    };
+    let pool = state.conn.clone();
+    let dispatch = spawn_db("placement dispatch", move || {
+        botscale_pg::placement_control::PlacementController::new(pool).dispatch(&command)
+    })
+    .await?;
+    Ok(Json(json!({
+        "status": "queued",
+        "job_id": dispatch.job_id,
+        "placement": dispatch.placement,
     })))
 }

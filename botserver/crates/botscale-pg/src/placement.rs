@@ -460,6 +460,19 @@ impl PgPlacementStore {
             .ok_or_else(|| "placement disappeared after observe".to_string())
     }
 
+    pub fn placements(&self) -> Result<Vec<VmPlacement>, String> {
+        let mut conn = pool_get(&self.pool)?;
+        let rows = diesel::sql_query(
+            "SELECT vm_id, workload_key, workload_kind, owner_id, environment, host_id, \
+                    desired_state, observed_state, placement_generation, lease_owner, \
+                    lease_expiration_ms, storage_reference, image_version, last_heartbeat_ms \
+             FROM scale_vm_placements ORDER BY workload_key",
+        )
+        .load::<PlacementRow>(&mut conn)
+        .map_err(|error| format!("scale placement list failed: {error}"))?;
+        Ok(rows.into_iter().map(PlacementRow::into_placement).collect())
+    }
+
     pub fn placement_by_key(&self, workload_key: &str) -> Result<Option<VmPlacement>, String> {
         let mut conn = pool_get(&self.pool)?;
         let row = diesel::sql_query(

@@ -11,6 +11,7 @@ pub mod cluster;
 pub mod host_channel;
 pub mod outbox;
 pub mod placement;
+pub mod placement_control;
 pub mod runs;
 pub mod scheduler;
 pub mod worker;
