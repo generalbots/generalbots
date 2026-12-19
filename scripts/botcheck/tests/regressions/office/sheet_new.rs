@@ -61,3 +61,20 @@ fn failed_boot_in_one_window_cannot_poison_another_window() {
     assert!(boot.contains("myBody.dataset.__sheetBootFailed = '1'"));
     assert!(boot.contains("delete myBody.dataset.__sheetBootFailed"));
 }
+
+#[test]
+fn undo_rebind_does_not_clear_history_for_the_same_workbook() {
+    let undo = read("botui/ui/suite/sheet/js/modules-sheet-advanced/04_undo.js");
+    assert!(
+        undo.contains("let boundDocument = null;"),
+        "undo keeps the currently bound workbook identity"
+    );
+    assert!(
+        undo.contains("if (!changed && boundDocument === documentKey) return true;"),
+        "repeated button actions reuse the current workbook history"
+    );
+    assert!(
+        undo.contains("boundDocument = documentKey;"),
+        "switching to a new workbook resets history under a new identity"
+    );
+}
