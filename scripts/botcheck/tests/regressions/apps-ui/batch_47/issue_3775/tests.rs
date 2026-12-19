@@ -1,10 +1,10 @@
-use crate::batch::common::OrAssert;
+use crate::apps_ui::batch_47::folder_impl_src::batch::common::OrAssert;
 #[path = "part1.rs"]
 mod part1;
 #[path = "part2.rs"]
 mod part2;
 
-    use crate::batch::common::{read_repo, repo_file_exists, LOCALES};
+    use crate::apps_ui::batch_47::folder_impl_src::batch::common::{read_repo, repo_file_exists, LOCALES};
     use regex::Regex;
     use serde_json::{json, Value};
     use std::collections::BTreeMap;

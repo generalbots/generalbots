@@ -2,8 +2,8 @@
 
 #[cfg(test)]
 mod tests {
-    use crate::batch::common::read_repo;
-    use crate::batch::find_replace_model::FindModel;
+    use crate::apps_ui::batch_47::folder_impl_src::batch::common::read_repo;
+    use crate::apps_ui::batch_47::folder_impl_src::batch::find_replace_model::FindModel;
 
     fn text_deck(deck_id: &str, text: &str) -> FindModel {
         let mut model = FindModel::new(deck_id);
