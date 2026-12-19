@@ -15,6 +15,21 @@ fn read(path: &str) -> String {
 }
 
 #[test]
+fn direct_mail_loads_the_local_transport_before_restoring_the_inbox_4183() {
+    let boot = read("botui/ui/suite/mail/modules/00d_mail_boot.js");
+    assert!(root().join("botui/ui/suite/js/vendor/htmx.min.js").is_file());
+    assert!(boot.contains(r#"if (window.htmx || window.location.pathname !== "/suite/mail/mail.html") return;"#));
+    assert!(boot.contains("if (standaloneLoad) return standaloneLoad;"));
+    assert!(boot.contains(r#"script.src = "/suite/js/vendor/htmx.min.js";"#));
+    assert!(boot.contains("script.onload = script.onerror"));
+    let (_, resume) = boot.split_once("return ensureTransport();").expect("await transport");
+    let (guard, inbox) = resume.split_once("window.GBMailSearch.restore()").expect("restore search");
+    assert!(guard.contains(r#"seq !== state.seq || list !== listElement() || state.phase !== "loading""#));
+    assert!(inbox.contains("fail(list);"));
+    assert!(inbox.contains(r#"window.htmx.ajax("GET", "/api/ui/email/list?folder="#));
+}
+
+#[test]
 fn refresh_recovers_when_folder_navigation_is_missing() {
     let panels = read("botui/ui/suite/mail/modules/02_panels_compose.js");
     let refresh = panels
