@@ -11,7 +11,12 @@ use botcontracts::capacity::{
 pub fn simulate_capacity(topology: &TopologySpec, mix: &WorkloadMix) -> CapacityReport {
     let endpoint_only = topology.gateways > 0 && topology.office_workers == 0 && topology.inference_workers == 0;
     let lost_credit = if topology.lost_machine { 0.65 } else { 1.0 };
-    let gateway_capacity = f64::from(topology.gateways.max(1)) * 1_500.0 * lost_credit;
+    // Gateway capacity is requests over the simulated run duration, matching
+    // the total request count in `http_rate` below (not requests per second).
+    let gateway_capacity = f64::from(topology.gateways.max(1))
+        * 1_500.0
+        * mix.duration_seconds as f64
+        * lost_credit;
     let realtime_capacity = f64::from(topology.realtime_replicas.max(1)) * 1_000.0 * lost_credit;
     let office_capacity = f64::from(topology.office_workers) * 5.0 * lost_credit;
     let inference_capacity = f64::from(topology.inference_workers) * 8.0 * lost_credit;
