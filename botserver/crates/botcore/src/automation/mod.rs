@@ -196,6 +196,7 @@ impl AutomationService {
                                 );
                                 let payload = serde_json::json!({
                                     "kind": "legacy_automation",
+                                    "coordinator_only": true,
                                     "automation_id": automation.id.to_string(),
                                     "bot_id": automation.bot_id.to_string(),
                                     "branch_id": automation.branch_id.to_string(),

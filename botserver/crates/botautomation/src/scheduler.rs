@@ -81,6 +81,7 @@ fn claim_schedule_occurrence(
     );
     let payload = json!({
         "kind": "agent_schedule",
+        "coordinator_only": true,
         "schedule_id": schedule.id.to_string(),
         "due_at_ms": due_ms,
         "cron_expr": schedule.cron_expr.clone(),
@@ -214,6 +215,7 @@ pub fn backfill_schedules_to_scale_jobs(state: &AutomationService) -> Result<usi
         );
         let payload = json!({
             "kind": "agent_schedule",
+            "coordinator_only": true,
             "schedule_id": schedule.id.to_string(),
             "due_at_ms": due_ms,
             "cron_expr": schedule.cron_expr.clone(),

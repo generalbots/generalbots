@@ -170,6 +170,7 @@ impl PgSchedulerStore {
             "WITH candidate AS ( \
                  SELECT job_id FROM scale_jobs \
                  WHERE role = $2 AND state IN ('queued', 'failed') \
+                   AND COALESCE(payload->>'coordinator_only', 'false') <> 'true' \
                    AND next_attempt_at_ms <= $3 AND attempts < max_attempts \
                  ORDER BY attempts ASC, created_at ASC \
                  FOR UPDATE SKIP LOCKED LIMIT 1 \
