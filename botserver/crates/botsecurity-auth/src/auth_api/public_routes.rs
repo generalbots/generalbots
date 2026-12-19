@@ -515,6 +515,23 @@ mod tests {
     }
 
     #[test]
+    fn scale_host_channel_authenticates_itself_and_admin_routes_stay_private() {
+        for path in [
+            "/api/scale/hosts/register",
+            "/api/scale/hosts/heartbeat",
+            "/api/scale/hosts/commands/claim",
+            "/api/scale/hosts/commands/j1/complete",
+            "/api/scale/hosts/commands/j1/fail",
+        ] {
+            assert!(is_public(Method::POST, path), "{path}");
+        }
+        assert!(is_public(Method::GET, "/api/scale/edge/ready"));
+        assert!(!is_public(Method::GET, "/api/scale/edge/caddyfile"));
+        assert!(!is_public(Method::GET, "/api/scale/placements"));
+        assert!(!is_public(Method::POST, "/api/scale/placements"));
+    }
+
+    #[test]
     fn every_declaration_is_valid() {
         // A short list means a declaration was silently refused.
         let routes = platform_public_routes();
