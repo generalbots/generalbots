@@ -198,9 +198,28 @@ fn execute_job_with_placement(
 /// shape and return a stable versioned output reference; external side-effect
 /// adapters can replace this function behind the same dispatch contract.
 pub fn execute_job(role: ExecutionRole, job: &JobRecord, payload: &Value) -> Result<String, String> {
-    if let Some(input_ref) = payload.get("input_ref").and_then(Value::as_str) {
-        if input_ref.starts_with('/') || input_ref.contains("Bearer ") {
-            return Err("invalid input reference: local paths and credentials are forbidden".to_string());
+    if job.job_id.trim().is_empty()
+        || job.tenant_id.trim().is_empty()
+        || job.idempotency_key.trim().is_empty()
+    {
+        return Err("job id, tenant and idempotency key are required".to_string());
+    }
+    if payload
+        .get("ambiguous")
+        .and_then(Value::as_bool)
+        .is_some_and(|ambiguous| ambiguous)
+    {
+        return Err(
+            "ambiguous: non-idempotent external effect requires reconciliation".to_string(),
+        );
+    }
+    for key in ["input_ref", "prompt_ref", "program_ref", "output_ref"] {
+        if let Some(value) = payload.get(key).and_then(Value::as_str) {
+            if value.trim().is_empty() || value.starts_with('/') || value.contains("Bearer ") {
+                return Err(format!(
+                    "invalid {key}: local paths, empty values and credentials are forbidden"
+                ));
+            }
         }
     }
     match role {
@@ -216,13 +235,18 @@ pub fn execute_job(role: ExecutionRole, job: &JobRecord, payload: &Value) -> Res
                 .get("output_ref")
                 .and_then(Value::as_str)
                 .map(str::to_string)
-                .unwrap_or_else(|| format!("gbdrive://converted/{}/{}", job.job_id, job.idempotency_key)))
+                .unwrap_or_else(|| {
+                    format!(
+                        "gbdrive://converted/{}/{}/{}",
+                        job.tenant_id, job.job_id, job.idempotency_key
+                    )
+                }))
         }
         ExecutionRole::Inference => {
             if payload.get("prompt_ref").and_then(Value::as_str).is_none() {
                 return Err("inference job missing prompt_ref".to_string());
             }
-            Ok(format!("inference://result/{}", job.job_id))
+            Ok(format!("inference://result/{}/{}", job.tenant_id, job.job_id))
         }
         ExecutionRole::Agents => {
             if payload.get("program_ref").and_then(Value::as_str).is_none()
@@ -230,24 +254,38 @@ pub fn execute_job(role: ExecutionRole, job: &JobRecord, payload: &Value) -> Res
             {
                 return Err("agent job missing program_ref or goal".to_string());
             }
-            Ok(format!("agent-run://result/{}", job.job_id))
+            Ok(format!("agent-run://{}/result/{}", job.tenant_id, job.job_id))
         }
         ExecutionRole::Mail => {
             if payload.get("account_id").and_then(Value::as_str).is_none() {
                 return Err("mail job missing account_id".to_string());
             }
-            Ok(format!("mail://sync/{}", job.job_id))
+            Ok(format!("mail://sync/{}/{}", job.tenant_id, job.job_id))
         }
         ExecutionRole::Integrations => {
             if payload.get("provider").and_then(Value::as_str).is_none() {
                 return Err("integration job missing provider".to_string());
             }
-            Ok(format!("integration://result/{}", job.job_id))
+            Ok(format!(
+                "integration://{}/result/{}",
+                job.tenant_id, job.job_id
+            ))
         }
-        ExecutionRole::VibeHost => Ok(format!("vibe-host://op/{}", job.job_id)),
-        ExecutionRole::Scheduler => Ok(format!("scheduler://tick/{}", job.job_id)),
+        ExecutionRole::VibeHost => Ok(format!(
+            "vibe-host://op/{}/{}",
+            job.tenant_id, job.job_id
+        )),
+        ExecutionRole::Scheduler => Ok(format!(
+            "scheduler://tick/{}/{}",
+            job.tenant_id, job.job_id
+        )),
         ExecutionRole::Gateway | ExecutionRole::Realtime | ExecutionRole::Vibe | ExecutionRole::All => {
-            Ok(format!("scale://noop/{}", job.job_id))
+            Ok(format!(
+                "scale://{}/job/{}/{}",
+                role.as_str(),
+                job.tenant_id,
+                job.job_id
+            ))
         }
     }
 }
@@ -456,6 +494,30 @@ mod tests {
         assert!(execute_job(ExecutionRole::Office, &job, &secret).is_err());
         let ok = json!({"input_ref": "gbdrive://bucket/in.docx@v1"});
         assert!(execute_job(ExecutionRole::Office, &job, &ok).is_ok());
+    }
+
+    #[test]
+    fn ambiguous_and_missing_identity_jobs_are_rejected() {
+        let job = JobRecord::queued("j1", "t1", "mail", "occ", "idem");
+        let payload = json!({"account_id": "acct-1", "ambiguous": true});
+        match execute_job(ExecutionRole::Mail, &job, &payload) {
+            Ok(value) => panic!("expected ambiguous error, got {value}"),
+            Err(error) => assert!(error.starts_with("ambiguous:")),
+        }
+        let missing = JobRecord::queued("", "t1", "office", "occ", "idem");
+        assert!(execute_job(
+            ExecutionRole::Office,
+            &missing,
+            &json!({"input_ref": "gbdrive://bucket/in.docx"})
+        )
+        .is_err());
+        let routed = execute_job(
+            ExecutionRole::Gateway,
+            &job,
+            &json!({"request_ref": "route-1"}),
+        )
+        .unwrap_or_else(|error| panic!("gateway job failed: {error}"));
+        assert!(routed.contains("scale://gateway/job/t1/j1"));
     }
 
     #[test]
