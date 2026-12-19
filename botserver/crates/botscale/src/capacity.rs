@@ -1,8 +1,8 @@
 //! Deterministic capacity qualification simulator (#4575).
 
 use botcontracts::capacity::{
-    mixed_workload_gate, seed_accounts, summarize_latency, CapacityReport, TopologySpec,
-    WorkloadMix,
+    mixed_workload_gate, plan_cell_capacity, seed_accounts, summarize_latency, CapacityReport,
+    CapacityTier, CellCapacityRequest, TopologySpec, WorkloadMix,
 };
 
 /// Deterministic mixed-workload simulation. Simulated AI throughput is
@@ -107,6 +107,99 @@ pub fn simulate_capacity(topology: &TopologySpec, mix: &WorkloadMix) -> Capacity
     }
 }
 
+/// Deterministic simulated mixed-workload result for one tier preset (#4617).
+/// This is a model result at explicit per-cell limits, not a live provider
+/// benchmark; it exists so no qualification claim can reuse the legacy
+/// 2,000-connection/low-density assumptions.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CellTierSimulation {
+    pub tier: CapacityTier,
+    pub cells_total: u64,
+    pub cells_per_region: u64,
+    pub total_nodes: u64,
+    pub postgres_authorities: u64,
+    pub max_dimension_utilization: f64,
+    pub simulated_http_p99_ms: f64,
+    pub simulated_queue_age_p99_ms: f64,
+    pub mixed_workload_gate_passed: bool,
+    pub first_exhausted_resource: String,
+    pub notes: Vec<String>,
+}
+
+pub fn simulate_cell_tier(tier: CapacityTier) -> Result<CellTierSimulation, String> {
+    let request = CellCapacityRequest::preset(tier);
+    let plan = plan_cell_capacity(&request)?;
+    let mut max_utilization = 0.0_f64;
+    let mut first_exhausted = "none".to_string();
+    for dimension in &plan.dimensions {
+        let capacity = dimension.capacity_per_cell.saturating_mul(plan.cells_total);
+        let demand = if dimension.name == "http_requests_per_second" {
+            plan.demand.http_requests_per_second
+        } else {
+            dimension.demand as f64
+        };
+        if capacity == 0 {
+            if first_exhausted == "none" {
+                first_exhausted = dimension.name.clone();
+            }
+            continue;
+        }
+        let utilization = demand / capacity as f64;
+        if utilization > max_utilization {
+            max_utilization = utilization;
+        }
+        if utilization > 1.0 && first_exhausted == "none" {
+            first_exhausted = dimension.name.clone();
+        }
+    }
+    if max_utilization <= 0.0 {
+        max_utilization = 1.0;
+    }
+    let headroom_penalty = if plan.demand.tolerate_one_cell_loss {
+        15.0
+    } else {
+        0.0
+    };
+    let simulated_http_p99_ms = 25.0 + max_utilization * 180.0 + headroom_penalty;
+    let simulated_queue_age_p99_ms = 10.0 + max_utilization * max_utilization * 120.0;
+    let mixed_workload_gate_passed = first_exhausted == "none"
+        && plan.totals.postgres_authorities == plan.cells_total
+        && plan.cells_total > 0
+        && plan.totals.total_nodes > 0;
+    let mut notes = vec![
+        format!(
+            "deterministic simulated tier result at explicit per-cell limits ({})",
+            plan.cell.connection_limit_per_node
+        ),
+        format!(
+            "{} cell(s) across {} region(s); {} PostgreSQL authorit{}; {} total role nodes",
+            plan.cells_total,
+            plan.regions.len(),
+            plan.totals.postgres_authorities,
+            if plan.totals.postgres_authorities == 1 { "y" } else { "ies" },
+            plan.totals.total_nodes
+        ),
+        format!(
+            "simulated max dimension utilization {:.3}; all values are targets to qualify on target hardware",
+            max_utilization
+        ),
+    ];
+    notes.extend(plan.notes.iter().cloned());
+    Ok(CellTierSimulation {
+        tier,
+        cells_total: plan.cells_total,
+        cells_per_region: plan.cells_per_region,
+        total_nodes: plan.totals.total_nodes,
+        postgres_authorities: plan.totals.postgres_authorities,
+        max_dimension_utilization: max_utilization,
+        simulated_http_p99_ms,
+        simulated_queue_age_p99_ms,
+        mixed_workload_gate_passed,
+        first_exhausted_resource: first_exhausted,
+        notes,
+    })
+}
+
 #[must_use]
 pub fn evaluate_report(report: &CapacityReport) -> bool {
     mixed_workload_gate(report, 500.0, 0.01)
@@ -139,6 +232,22 @@ mod tests {
         assert_eq!(report.first_exhausted_resource, "none");
         let degraded = simulate_capacity(&topology(true), &WorkloadMix::default());
         assert!(!degraded.mixed_workload_gate_passed);
+    }
+
+    #[test]
+    fn tiered_cell_simulations_scale_nodes_per_cell_and_region() {
+        let single = simulate_cell_tier(CapacityTier::SingleNode)
+            .unwrap_or_else(|error| panic!("{error}"));
+        let provider = simulate_cell_tier(CapacityTier::ProviderScale)
+            .unwrap_or_else(|error| panic!("{error}"));
+        assert_eq!(single.cells_total, 1);
+        assert!(provider.cells_total > single.cells_total);
+        assert!(provider.total_nodes > single.total_nodes);
+        assert_eq!(provider.postgres_authorities, provider.cells_total);
+        assert!(provider.mixed_workload_gate_passed);
+        assert_eq!(provider.first_exhausted_resource, "none");
+        assert!(provider.simulated_http_p99_ms > 0.0);
+        assert!(provider.simulated_queue_age_p99_ms > 0.0);
     }
 
     #[test]

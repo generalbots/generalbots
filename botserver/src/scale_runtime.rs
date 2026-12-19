@@ -43,6 +43,58 @@ pub fn is_draining() -> bool {
         .unwrap_or(false)
 }
 
+/// Cell identity of this process in distributed cell mode (#4617). The
+/// default `local` cell preserves single-machine `--role all` behavior.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CellRuntimeConfig {
+    pub cell_id: String,
+    pub region_id: String,
+    pub endpoint: String,
+    pub event_partition_count: u32,
+    pub placement_shard_count: u32,
+    pub cell_mode: bool,
+}
+
+#[must_use]
+pub fn cell_config() -> CellRuntimeConfig {
+    let cell_id = std::env::var("GB_CELL_ID")
+        .ok()
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| botcontracts::cell::DEFAULT_CELL_ID.to_string());
+    let region_id = std::env::var("GB_REGION_ID")
+        .ok()
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| botcontracts::cell::DEFAULT_REGION_ID.to_string());
+    let endpoint = std::env::var("GB_CELL_ENDPOINT")
+        .ok()
+        .map(|value| value.trim().to_string())
+        .unwrap_or_default();
+    let event_partition_count = std::env::var("GB_CELL_EVENT_PARTITIONS")
+        .ok()
+        .and_then(|value| value.parse::<u32>().ok())
+        .filter(|value| {
+            *value > 0
+                && *value <= botcontracts::cell::MAX_EVENT_PARTITIONS
+                && (*value & (*value - 1)) == 0
+        })
+        .unwrap_or(32);
+    let placement_shard_count = std::env::var("GB_CELL_PLACEMENT_SHARDS")
+        .ok()
+        .and_then(|value| value.parse::<u32>().ok())
+        .filter(|value| *value > 0 && *value <= botcontracts::cell::MAX_PLACEMENT_SHARDS)
+        .unwrap_or(16);
+    CellRuntimeConfig {
+        cell_mode: cell_id != botcontracts::cell::DEFAULT_CELL_ID,
+        cell_id,
+        region_id,
+        endpoint,
+        event_partition_count,
+        placement_shard_count,
+    }
+}
+
 /// Wait for the process shutdown signal when a role has no public HTTP
 /// listener (for example an Office-only worker or Vibe host).
 pub async fn wait_for_shutdown() {

@@ -332,6 +332,19 @@ impl OutboxLog {
         );
     }
 
+    /// Number of distinct tenants with at least one unpublished event.
+    #[must_use]
+    pub fn pending_tenant_count(&self) -> usize {
+        let state = lock(&self.state);
+        let mut tenants = HashSet::new();
+        for event in &state.events {
+            if !state.published.contains(&event.event_id) {
+                tenants.insert(event.tenant_id.as_str());
+            }
+        }
+        tenants.len()
+    }
+
     #[must_use]
     pub fn metrics(&self, now_ms: i64) -> RelayMetrics {
         let state = lock(&self.state);

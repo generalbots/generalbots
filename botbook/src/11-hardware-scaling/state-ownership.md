@@ -51,6 +51,21 @@ local-disposable justification or a durable owner and regression test.
 | Machine enrollment/heartbeat | stale/duplicate machine green | `botscale::cluster` stale/conflict/auth tests |
 | Capacity mixed gate | endpoint-only passes mixed target | `botscale::capacity` endpoint-only test |
 
+## Cell/regional mode (#4617)
+
+In cell mode, each cell owns its own PostgreSQL authority, Redis namespace,
+object-storage prefix, event partitions, scheduler leases and placement shards.
+The directory maps tenant/workspace/project to one cell; cross-cell events are
+rare audited integration events only. `botscale::cell::CellDirectory`,
+`botscale::partitioned_outbox::PartitionedOutbox`,
+`botscale::connection_tier::ConnectionGateway`,
+`botscale::sharded_placement::ShardedPlacementStore` and
+`botscale::cell_auth::CellAuthCache` are the in-memory reference adapters;
+`botscale-pg::cell::PgCellDirectory` and
+`botscale-pg::partitioned_outbox::PgPartitionedOutbox` are the PostgreSQL
+adapters (migration `6.10.14-hyperscale-cells`). See
+[`hyperscale-cells.md`](./hyperscale-cells.md).
+
 ## Optional services by mode
 
 - **Single machine (`--role all`, `--surface all`, desktop-local):** no new

@@ -4,7 +4,9 @@
 use crate::state::DbPool;
 use botcontracts::events::{EventEnvelope, EVENT_SCHEMA_VERSION};
 use botcontracts_storage::EventPublisher;
+use botcontracts::cell::{partition_for_key, DEFAULT_CELL_ID, MAX_EVENT_PARTITIONS};
 use botscale_pg::outbox::PgOutboxLog;
+use botscale_pg::partitioned_outbox::PgPartitionedOutbox;
 
 /// Contract adapter for Docs business writes: validates the envelope before
 /// appending it to the shared transactional outbox.
@@ -20,9 +22,33 @@ impl PgOutboxPublisher {
     }
 }
 
+fn configured_cell() -> Option<(String, u32)> {
+    let cell_id = std::env::var("GB_CELL_ID")
+        .ok()
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty() && value != DEFAULT_CELL_ID)?;
+    let partitions = std::env::var("GB_CELL_EVENT_PARTITIONS")
+        .ok()
+        .and_then(|value| value.parse::<u32>().ok())
+        .filter(|value| {
+            *value > 0
+                && *value <= MAX_EVENT_PARTITIONS
+                && (*value & (*value - 1)) == 0
+        })
+        .unwrap_or(32);
+    Some((cell_id, partitions))
+}
+
 impl EventPublisher for PgOutboxPublisher {
     fn publish(&self, event: &EventEnvelope) -> Result<(), String> {
         event.validate()?;
+        if let Some((cell_id, partitions)) = configured_cell() {
+            let key = format!("{}:{}", event.tenant_id, event.stream_id);
+            let partition_id = partition_for_key(&cell_id, partitions, &key);
+            return PgPartitionedOutbox::new(self.pool.clone())
+                .append(&cell_id, partition_id, event)
+                .map(|_| ());
+        }
         PgOutboxLog::new(self.pool.clone())
             .append(event)
             .map(|_| ())

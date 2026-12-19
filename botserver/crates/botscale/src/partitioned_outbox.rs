@@ -203,16 +203,11 @@ impl PartitionedOutbox {
     pub fn partition_metrics(&self, now_ms: i64) -> Result<Vec<PartitionMetrics>, String> {
         let mut metrics = Vec::with_capacity(self.partitions.len());
         for (index, log) in self.partitions.iter().enumerate() {
-            let pending_tenants = self
-                .pending_tenants
-                .get(index)
-                .map(|tenants| crate::lock(tenants).len())
-                .unwrap_or(0);
             metrics.push(PartitionMetrics::from_relay(
                 self.cell_id.as_str(),
                 u32::try_from(index).unwrap_or(u32::MAX),
                 log.metrics(now_ms),
-                pending_tenants,
+                log.pending_tenant_count(),
             ));
         }
         Ok(metrics)

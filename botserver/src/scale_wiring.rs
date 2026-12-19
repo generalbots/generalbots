@@ -9,6 +9,7 @@ use std::time::Duration;
 
 use botcore::shared::state::AppState;
 use botscale_pg::outbox::PgOutboxLog;
+use botscale_pg::partitioned_outbox::PgPartitionedOutbox;
 
 fn now_ms() -> i64 {
     std::time::SystemTime::now()
@@ -71,11 +72,16 @@ pub fn install_shared_auth_hooks(state: &Arc<AppState>) {
 /// with queue/age context and retried without blocking request handling.
 pub fn spawn_outbox_relay(state: Arc<AppState>) {
     let pool = state.conn.clone();
+    let cell = crate::scale_runtime::cell_config();
+    if cell.cell_mode {
+        spawn_partitioned_outbox_relays(pool, cell.cell_id.clone(), cell.event_partition_count);
+        return;
+    }
     tokio::spawn(async move {
         let log = PgOutboxLog::new(pool);
         let owner = std::env::var("GB_REPLICA_ID")
-            .map(|value| format!("outbox-relay-{value}"))
-            .unwrap_or_else(|_| "outbox-relay-local".to_string());
+            .map(|value| format!("outbox-relay-{}-{}", cell.cell_id, value))
+            .unwrap_or_else(|_| format!("outbox-relay-{}-local", cell.cell_id));
         loop {
             let log_for_claim = log.clone();
             let owner_for_claim = owner.clone();
@@ -114,4 +120,75 @@ pub fn spawn_outbox_relay(state: Arc<AppState>) {
             tokio::time::sleep(Duration::from_millis(250)).await;
         }
     });
+}
+
+/// Cell-mode relay: one independent bounded claim loop per event partition
+/// (#4617). A noisy or lagging partition cannot consume another partition's
+/// relay worker or batch; cross-partition coordination is unnecessary because
+/// sequences and outage accounting are shard-local.
+pub fn spawn_partitioned_outbox_relays(pool: botscale_pg::PgPool, cell_id: String, partition_count: u32) {
+    let owner_prefix = std::env::var("GB_REPLICA_ID")
+        .map(|value| format!("outbox-relay-{}-{}", cell_id, value))
+        .unwrap_or_else(|_| format!("outbox-relay-{}-local", cell_id));
+    for partition_id in 0..partition_count.max(1) {
+        let outbox = PgPartitionedOutbox::new(pool.clone());
+        let cell_id = cell_id.clone();
+        let owner = format!("{owner_prefix}-p{partition_id}");
+        tokio::spawn(async move {
+            loop {
+                let outbox_for_claim = outbox.clone();
+                let cell_for_claim = cell_id.clone();
+                let owner_for_claim = owner.clone();
+                let claimed = tokio::task::spawn_blocking(move || {
+                    outbox_for_claim.claim_partition_batch(
+                        &cell_for_claim,
+                        partition_id,
+                        &owner_for_claim,
+                        32,
+                        5_000,
+                        8,
+                    )
+                })
+                .await;
+                match claimed {
+                    Ok(Ok(events)) if !events.is_empty() => {
+                        for event in events {
+                            if event.event_type.starts_with("chat.") {
+                                crate::core::bot::runs::bus::bus()
+                                    .publish(&event.stream_id, event.payload.clone());
+                            }
+                            let outbox_for_ack = outbox.clone();
+                            let cell_for_ack = cell_id.clone();
+                            let event_id = event.event_id;
+                            let ack = tokio::task::spawn_blocking(move || {
+                                outbox_for_ack.acknowledge(&cell_for_ack, partition_id, &event_id)
+                            })
+                            .await;
+                            match ack {
+                                Ok(Ok(_)) => {}
+                                Ok(Err(error)) => {
+                                    log::warn!("cell outbox acknowledge failed: {error}");
+                                }
+                                Err(error) => {
+                                    log::warn!("cell outbox acknowledge task failed: {error}");
+                                }
+                            }
+                        }
+                    }
+                    Ok(Ok(_)) => {}
+                    Ok(Err(error)) => {
+                        log::warn!(
+                            "cell outbox relay claim failed for {cell_id} partition {partition_id}: {error}"
+                        );
+                    }
+                    Err(error) => {
+                        log::warn!(
+                            "cell outbox relay task failed for {cell_id} partition {partition_id}: {error}"
+                        );
+                    }
+                }
+                tokio::time::sleep(Duration::from_millis(250)).await;
+            }
+        });
+    }
 }

@@ -2,14 +2,17 @@
 //!
 //! These adapters back the contracts committed in `botcontracts` and the
 //! in-process reference adapters in `botscale` with the additive tables from
-//! `migrations/6.10.12-scale-coordination` and `6.10.13-scale-runtime`.
+//! `migrations/6.10.12-scale-coordination`, `6.10.13-scale-runtime` and
+//! `6.10.14-hyperscale-cells`.
 //! Single-machine `--role all` remains on the local path; distributed roles use
 //! these authoritative PostgreSQL paths.
 
 pub mod auth;
+pub mod cell;
 pub mod cluster;
 pub mod host_channel;
 pub mod outbox;
+pub mod partitioned_outbox;
 pub mod placement;
 pub mod placement_control;
 pub mod runs;

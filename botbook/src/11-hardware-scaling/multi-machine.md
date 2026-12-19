@@ -1,7 +1,11 @@
 # Multi-machine scale runbook
 
 This runbook implements the installation path for the scale architecture in
-`scale.tmp` and issues #4546/#4571/#4572. Single-machine installations remain
+`scale.tmp` and issues #4546/#4571/#4572. For the hyperscale cell/regional
+design (#4617) see [`hyperscale-cells.md`](./hyperscale-cells.md): it adds
+cell directories, partitioned outbox streams, per-cell revocation epochs,
+connection-tier sizing and the per-cell × region capacity model.
+ Single-machine installations remain
 unchanged: `./restart.sh` or the desktop launcher runs `botserver --role all`
 with `botui --surface all` on ports 8080/3000/4000/5000.
 

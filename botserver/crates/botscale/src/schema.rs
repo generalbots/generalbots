@@ -6,6 +6,28 @@
 
 pub const MIGRATION_NAME: &str = "6.10.12-scale-coordination";
 
+pub const HYPERSCALE_MIGRATION_NAME: &str = "6.10.14-hyperscale-cells";
+
+pub const HYPERSCALE_TABLES: &[&str] = &[
+    "scale_cells",
+    "scale_cell_tenant_assignments",
+    "scale_cell_revocation_epochs",
+    "scale_partition_sequences",
+    "scale_partitioned_event_log",
+];
+
+/// #4617 cell/partitioned-outbox migration must also stay additive so N/N-1
+/// replicas can read the schema during rollout.
+pub fn validate_hyperscale_up_sql(sql: &str) -> Result<(), String> {
+    validate_additive_up_sql(sql)?;
+    for table in HYPERSCALE_TABLES {
+        if !sql.contains(&format!("CREATE TABLE IF NOT EXISTS {table}")) {
+            return Err(format!("hyperscale migration is missing additive table {table}"));
+        }
+    }
+    Ok(())
+}
+
 pub const SCALE_TABLES: &[&str] = &[
     "scale_event_log",
     "scale_sessions",
@@ -52,5 +74,16 @@ mod tests {
         assert_eq!(sorted.len(), SCALE_TABLES.len());
         assert!(validate_additive_up_sql("CREATE TABLE IF NOT EXISTS x (id TEXT);").is_ok());
         assert!(validate_additive_up_sql("DROP TABLE x;").is_err());
+    }
+
+    #[test]
+    fn hyperscale_migration_is_additive_and_complete() {
+        let sql = include_str!("../../../migrations/6.10.14-hyperscale-cells/up.sql");
+        assert!(validate_hyperscale_up_sql(sql).is_ok());
+        let down = include_str!("../../../migrations/6.10.14-hyperscale-cells/down.sql");
+        for table in HYPERSCALE_TABLES {
+            assert!(down.contains(&format!("DROP TABLE IF EXISTS {table};")));
+        }
+        assert_eq!(HYPERSCALE_MIGRATION_NAME, "6.10.14-hyperscale-cells");
     }
 }

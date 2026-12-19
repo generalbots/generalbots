@@ -28,6 +28,23 @@ fn router_inner() -> Router<Arc<AppState>> {
         )
         .route("/api/scale/edge/ready", get(edge_ready))
         .route("/api/scale/edge/caddyfile", get(edge_caddyfile))
+        .route("/api/scale/cells", get(cells_handler).post(cell_register_handler))
+        .route("/api/scale/cells/resolve", get(cell_resolve_handler))
+        .route("/api/scale/cells/assignments", post(cell_assignment_handler))
+        .route(
+            "/api/scale/cells/:cell_id/drain",
+            post(cell_drain_handler),
+        )
+        .route(
+            "/api/scale/cells/:tenant_id/migrate",
+            post(cell_migrate_handler),
+        )
+        .route(
+            "/api/scale/cells/:cell_id/revocation-epoch",
+            get(cell_epoch_handler).post(cell_bump_epoch_handler),
+        )
+        .route("/api/scale/capacity/plan", post(capacity_plan_handler))
+        .route("/api/scale/capacity/presets", get(capacity_presets_handler))
         .route("/api/scale/enrollment-tokens", post(create_enrollment_token))
         .route("/api/scale/enroll", post(enroll_machine))
         .route("/api/scale/hosts/register", post(host_register))
@@ -163,6 +180,14 @@ async fn runtime_handler(
         "owns_migrations": role.owns_migrations(),
         "draining": crate::scale_runtime::is_draining(),
         "replica_id": std::env::var("GB_REPLICA_ID").ok(),
+        "cell": {
+            "cell_id": crate::scale_runtime::cell_config().cell_id,
+            "region_id": crate::scale_runtime::cell_config().region_id,
+            "endpoint": crate::scale_runtime::cell_config().endpoint,
+            "event_partition_count": crate::scale_runtime::cell_config().event_partition_count,
+            "placement_shard_count": crate::scale_runtime::cell_config().placement_shard_count,
+            "cell_mode": crate::scale_runtime::cell_config().cell_mode,
+        },
         "capabilities": role.capabilities().iter().map(|c| c.as_str()).collect::<Vec<_>>(),
         "viewer": user.user_id.to_string(),
     }))
@@ -961,4 +986,410 @@ async fn placement_dispatch(
         "job_id": dispatch.job_id,
         "placement": dispatch.placement,
     })))
+}
+
+#[cfg(feature = "security")]
+fn cell_route_cache_ms() -> i64 {
+    std::env::var("GB_CELL_ROUTE_CACHE_MS")
+        .ok()
+        .and_then(|value| value.parse::<i64>().ok())
+        .filter(|value| *value > 0)
+        .unwrap_or(30_000)
+}
+
+#[cfg(feature = "security")]
+fn cell_directory(pool: botscale_pg::PgPool) -> botscale_pg::cell::PgCellDirectory {
+    botscale_pg::cell::PgCellDirectory::new(pool, heartbeat_ttl_ms(), cell_route_cache_ms())
+}
+
+#[cfg(feature = "security")]
+fn require_platform_operator(actor: &botcontracts::cluster::ClusterActor) -> Result<(), ApiError> {
+    if actor.kind == botcontracts::cluster::ActorKind::PlatformOperator {
+        Ok(())
+    } else {
+        Err(api_error(
+            StatusCode::FORBIDDEN,
+            "platform operator access required",
+        ))
+    }
+}
+
+#[cfg(feature = "security")]
+async fn cells_handler(
+    State(state): State<Arc<AppState>>,
+    axum::Extension(user): axum::Extension<crate::security::auth_api::types::AuthenticatedUser>,
+) -> ApiResult {
+    let actor = actor_for(&user);
+    if !actor.can_manage_infrastructure() {
+        return Err(api_error(
+            StatusCode::FORBIDDEN,
+            "administrator access required",
+        ));
+    }
+    let pool = state.conn.clone();
+    let cells = spawn_db("cell list", move || cell_directory(pool).cells()).await?;
+    let cell_count = cells.len();
+    Ok(Json(json!({
+        "status": "ok",
+        "cells": cells,
+        "cell_count": cell_count,
+    })))
+}
+
+#[cfg(feature = "security")]
+#[derive(Deserialize)]
+struct CellRegisterRequest {
+    cell_id: String,
+    region_id: String,
+    name: String,
+    endpoint: String,
+    #[serde(default)]
+    software_version: Option<String>,
+    authority: botcontracts::cell::CellAuthority,
+    #[serde(default)]
+    state: Option<botcontracts::cell::CellState>,
+    #[serde(default)]
+    drain: bool,
+}
+
+#[cfg(feature = "security")]
+async fn cell_register_handler(
+    State(state): State<Arc<AppState>>,
+    axum::Extension(user): axum::Extension<crate::security::auth_api::types::AuthenticatedUser>,
+    Json(request): Json<CellRegisterRequest>,
+) -> ApiResult {
+    let actor = actor_for(&user);
+    require_platform_operator(&actor)?;
+    let now = now_ms();
+    let cell = botcontracts::cell::CellRecord {
+        cell_id: request.cell_id,
+        region_id: request.region_id,
+        name: request.name,
+        state: request.state.unwrap_or(botcontracts::cell::CellState::Active),
+        endpoint: request.endpoint,
+        software_version: request
+            .software_version
+            .filter(|value| !value.trim().is_empty())
+            .unwrap_or_else(|| env!("CARGO_PKG_VERSION").to_string()),
+        authority: request.authority,
+        drain: request.drain,
+        last_heartbeat_ms: now,
+        created_at_ms: now,
+    };
+    let pool = state.conn.clone();
+    let saved = spawn_db("cell register", move || cell_directory(pool).upsert_cell(&cell)).await?;
+    Ok(Json(json!({ "status": "registered", "cell": saved })))
+}
+
+#[cfg(feature = "security")]
+#[derive(Deserialize)]
+struct CellResolveQuery {
+    tenant_id: String,
+    #[serde(default)]
+    workspace_id: Option<String>,
+    #[serde(default)]
+    project_id: Option<String>,
+}
+
+#[cfg(feature = "security")]
+async fn cell_resolve_handler(
+    State(state): State<Arc<AppState>>,
+    axum::Extension(user): axum::Extension<crate::security::auth_api::types::AuthenticatedUser>,
+    Query(query): Query<CellResolveQuery>,
+) -> ApiResult {
+    let actor = actor_for(&user);
+    if actor.kind != botcontracts::cluster::ActorKind::PlatformOperator
+        && actor.tenant_id != query.tenant_id
+    {
+        return Err(api_error(
+            StatusCode::FORBIDDEN,
+            "cross-tenant cell routing lookup",
+        ));
+    }
+    let now = now_ms();
+    let pool = state.conn.clone();
+    let request = botcontracts::cell::CellRouteRequest {
+        tenant_id: query.tenant_id,
+        workspace_id: query.workspace_id,
+        project_id: query.project_id,
+    };
+    let route = spawn_db("cell route", move || cell_directory(pool).route(&request, now)).await?;
+    Ok(Json(json!({ "status": "ok", "route": route })))
+}
+
+#[cfg(feature = "security")]
+#[derive(Deserialize)]
+struct CellAssignmentRequest {
+    tenant_id: String,
+    cell_id: String,
+    region_id: String,
+    #[serde(default)]
+    generation: Option<u64>,
+    #[serde(default)]
+    expected_generation: Option<u64>,
+    #[serde(default)]
+    assigned_at_ms: Option<i64>,
+}
+
+#[cfg(feature = "security")]
+async fn cell_assignment_handler(
+    State(state): State<Arc<AppState>>,
+    axum::Extension(user): axum::Extension<crate::security::auth_api::types::AuthenticatedUser>,
+    Json(request): Json<CellAssignmentRequest>,
+) -> ApiResult {
+    let actor = actor_for(&user);
+    if !actor.can_mutate_assignment() {
+        return Err(api_error(
+            StatusCode::FORBIDDEN,
+            "administrator access required",
+        ));
+    }
+    if actor.kind != botcontracts::cluster::ActorKind::PlatformOperator
+        && actor.tenant_id != request.tenant_id
+    {
+        return Err(api_error(
+            StatusCode::FORBIDDEN,
+            "cross-tenant cell assignment",
+        ));
+    }
+    let now = now_ms();
+    let expected_generation = request.expected_generation;
+    let assignment = botcontracts::cell::TenantCellAssignment {
+        tenant_id: request.tenant_id,
+        cell_id: request.cell_id,
+        region_id: request.region_id,
+        generation: request.generation.unwrap_or(1),
+        state: botcontracts::cell::TenantAssignmentState::Active,
+        source_cell_id: None,
+        assigned_at_ms: request.assigned_at_ms.unwrap_or(now),
+        updated_at_ms: now,
+    };
+    let pool = state.conn.clone();
+    let saved = spawn_db("cell assignment", move || {
+        cell_directory(pool).assign_tenant(assignment, expected_generation)
+    })
+    .await?;
+    Ok(Json(json!({ "status": "assigned", "assignment": saved })))
+}
+
+#[cfg(feature = "security")]
+#[derive(Deserialize)]
+struct CellDrainRequest {
+    drain: bool,
+}
+
+#[cfg(feature = "security")]
+async fn cell_drain_handler(
+    State(state): State<Arc<AppState>>,
+    axum::Extension(user): axum::Extension<crate::security::auth_api::types::AuthenticatedUser>,
+    Path(cell_id): Path<String>,
+    Json(request): Json<CellDrainRequest>,
+) -> ApiResult {
+    let actor = actor_for(&user);
+    require_platform_operator(&actor)?;
+    let drain = request.drain;
+    let pool = state.conn.clone();
+    let cell_id_for_db = cell_id.clone();
+    spawn_db("cell drain", move || {
+        cell_directory(pool).set_drain(&cell_id_for_db, drain)
+    })
+    .await?;
+    Ok(Json(json!({
+        "status": if drain { "draining" } else { "active" },
+        "cell_id": cell_id,
+    })))
+}
+
+#[cfg(feature = "security")]
+#[derive(Deserialize)]
+struct CellMigrateRequest {
+    #[serde(default)]
+    target_cell_id: Option<String>,
+    expected_generation: u64,
+    #[serde(default)]
+    action: Option<String>,
+}
+
+#[cfg(feature = "security")]
+async fn cell_migrate_handler(
+    State(state): State<Arc<AppState>>,
+    axum::Extension(user): axum::Extension<crate::security::auth_api::types::AuthenticatedUser>,
+    Path(tenant_id): Path<String>,
+    Json(request): Json<CellMigrateRequest>,
+) -> ApiResult {
+    let actor = actor_for(&user);
+    if actor.kind != botcontracts::cluster::ActorKind::PlatformOperator
+        && actor.tenant_id != tenant_id
+    {
+        return Err(api_error(
+            StatusCode::FORBIDDEN,
+            "cross-tenant cell migration",
+        ));
+    }
+    let now = now_ms();
+    let pool = state.conn.clone();
+    let action = request
+        .action
+        .unwrap_or_else(|| "begin".to_string())
+        .to_ascii_lowercase();
+    let tenant_id_for_db = tenant_id.clone();
+    let action_for_db = action.clone();
+    let assignment = spawn_db("cell migrate", move || {
+        let directory = cell_directory(pool);
+        match action_for_db.as_str() {
+            "begin" | "start" => {
+                let target = request
+                    .target_cell_id
+                    .as_deref()
+                    .ok_or_else(|| "invalid: target_cell_id is required".to_string())?;
+                directory.begin_migration(
+                    &tenant_id_for_db,
+                    target,
+                    request.expected_generation,
+                    now,
+                )
+            }
+            "finish" | "complete" => directory.finish_migration(
+                &tenant_id_for_db,
+                request.expected_generation,
+                now,
+            ),
+            "rollback" | "abort" => directory.rollback_migration(
+                &tenant_id_for_db,
+                request.expected_generation,
+                now,
+            ),
+            other => Err(format!("invalid: unknown migration action {other}")),
+        }
+    })
+    .await?;
+    Ok(Json(json!({
+        "status": "ok",
+        "tenant_id": tenant_id,
+        "action": action,
+        "assignment": assignment,
+    })))
+}
+
+#[cfg(feature = "security")]
+async fn cell_epoch_handler(
+    State(state): State<Arc<AppState>>,
+    axum::Extension(user): axum::Extension<crate::security::auth_api::types::AuthenticatedUser>,
+    Path(cell_id): Path<String>,
+) -> ApiResult {
+    let actor = actor_for(&user);
+    if !actor.can_manage_infrastructure() {
+        return Err(api_error(
+            StatusCode::FORBIDDEN,
+            "administrator access required",
+        ));
+    }
+    let pool = state.conn.clone();
+    let epoch = spawn_db("cell epoch", move || {
+        cell_directory(pool).revocation_epoch(&cell_id)
+    })
+    .await?;
+    Ok(Json(json!({ "status": "ok", "epoch": epoch })))
+}
+
+#[cfg(feature = "security")]
+async fn cell_bump_epoch_handler(
+    State(state): State<Arc<AppState>>,
+    axum::Extension(user): axum::Extension<crate::security::auth_api::types::AuthenticatedUser>,
+    Path(cell_id): Path<String>,
+) -> ApiResult {
+    let actor = actor_for(&user);
+    require_platform_operator(&actor)?;
+    let now = now_ms();
+    let pool = state.conn.clone();
+    let cell_id_for_db = cell_id.clone();
+    let epoch = spawn_db("cell epoch bump", move || {
+        cell_directory(pool).bump_revocation_epoch(&cell_id_for_db, now)
+    })
+    .await?;
+    Ok(Json(json!({
+        "status": "ok",
+        "cell_id": cell_id,
+        "epoch": epoch,
+    })))
+}
+
+#[cfg(feature = "security")]
+#[derive(Deserialize)]
+struct CapacityPlanRequest {
+    #[serde(default)]
+    tier: Option<String>,
+    #[serde(default)]
+    demand: Option<botcontracts::capacity::RegionalDemand>,
+    #[serde(default)]
+    cell: Option<botcontracts::capacity::CellNodeProfile>,
+}
+
+#[cfg(feature = "security")]
+fn parse_capacity_tier(raw: Option<&str>) -> Result<botcontracts::capacity::CapacityTier, ApiError> {
+    use botcontracts::capacity::CapacityTier;
+    match raw.unwrap_or("provider_scale").trim().to_ascii_lowercase().as_str() {
+        "single_node" | "single-node" => Ok(CapacityTier::SingleNode),
+        "single_cell" | "single-cell" => Ok(CapacityTier::SingleCell),
+        "multi_cell" | "multi-cell" => Ok(CapacityTier::MultiCell),
+        "provider_scale" | "provider-scale" => Ok(CapacityTier::ProviderScale),
+        other => Err(api_error(
+            StatusCode::BAD_REQUEST,
+            format!("invalid capacity tier '{other}'"),
+        )),
+    }
+}
+
+#[cfg(feature = "security")]
+async fn capacity_plan_handler(
+    State(_state): State<Arc<AppState>>,
+    axum::Extension(user): axum::Extension<crate::security::auth_api::types::AuthenticatedUser>,
+    Json(request): Json<CapacityPlanRequest>,
+) -> ApiResult {
+    let actor = actor_for(&user);
+    if !actor.can_manage_infrastructure() {
+        return Err(api_error(
+            StatusCode::FORBIDDEN,
+            "administrator access required",
+        ));
+    }
+    let tier = parse_capacity_tier(request.tier.as_deref())?;
+    let mut plan_request = botcontracts::capacity::CellCapacityRequest::preset(tier);
+    if let Some(demand) = request.demand {
+        plan_request.demand = demand;
+    }
+    if let Some(cell) = request.cell {
+        plan_request.cell = cell;
+    }
+    let plan = botcontracts::capacity::plan_cell_capacity(&plan_request)
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
+    Ok(Json(json!({ "status": "ok", "plan": plan })))
+}
+
+#[cfg(feature = "security")]
+async fn capacity_presets_handler(
+    State(_state): State<Arc<AppState>>,
+    axum::Extension(user): axum::Extension<crate::security::auth_api::types::AuthenticatedUser>,
+) -> ApiResult {
+    let actor = actor_for(&user);
+    if !actor.can_manage_infrastructure() {
+        return Err(api_error(
+            StatusCode::FORBIDDEN,
+            "administrator access required",
+        ));
+    }
+    let mut presets = serde_json::Map::new();
+    for tier in [
+        botcontracts::capacity::CapacityTier::SingleNode,
+        botcontracts::capacity::CapacityTier::SingleCell,
+        botcontracts::capacity::CapacityTier::MultiCell,
+        botcontracts::capacity::CapacityTier::ProviderScale,
+    ] {
+        let request = botcontracts::capacity::CellCapacityRequest::preset(tier);
+        let plan = botcontracts::capacity::plan_cell_capacity(&request)
+            .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+        let value = serde_json::to_value(plan).unwrap_or(Value::Null);
+        presets.insert(tier.label().to_string(), value);
+    }
+    Ok(Json(json!({ "status": "ok", "presets": presets })))
 }

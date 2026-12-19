@@ -10,6 +10,7 @@ use botcontracts::capacity::{
 use botcontracts::cell::{
     plan_connection_tier, ConnectionDemand, ConnectionTierSpec, DEFAULT_CELL_ID,
 };
+use botscale::capacity::simulate_cell_tier;
 use botscale::connection_tier::ConnectionGateway;
 use botscale::partitioned_outbox::PartitionedOutbox;
 use botscale::sharded_placement::ShardedPlacementStore;
@@ -177,4 +178,30 @@ fn sharded_placement_handles_high_density_without_global_fence() {
     assert!(store
         .authorize_command(&workload, "host-1", placement.placement_generation + 1, 1_200)
         .is_err());
+}
+
+#[test]
+fn tiered_capacity_simulations_pass_and_report_per_cell_regions() {
+    for tier in [
+        CapacityTier::SingleNode,
+        CapacityTier::SingleCell,
+        CapacityTier::MultiCell,
+        CapacityTier::ProviderScale,
+    ] {
+        let simulation = simulate_cell_tier(tier)
+            .unwrap_or_else(|error| panic!("simulation failed: {error}"));
+        assert_eq!(simulation.tier, tier);
+        assert!(simulation.cells_total >= 1);
+        assert!(simulation.total_nodes >= simulation.cells_total);
+        assert_eq!(simulation.postgres_authorities, simulation.cells_total);
+        assert!(simulation.mixed_workload_gate_passed, "tier {tier:?} failed gate");
+        assert_eq!(simulation.first_exhausted_resource, "none");
+        assert!(simulation.simulated_http_p99_ms > 0.0);
+        assert!(simulation.simulated_queue_age_p99_ms > 0.0);
+        assert!(simulation.max_dimension_utilization <= 1.0);
+    }
+    let provider = simulate_cell_tier(CapacityTier::ProviderScale)
+        .unwrap_or_else(|error| panic!("{error}"));
+    assert!(provider.cells_total >= 160);
+    assert!(provider.total_nodes > provider.cells_total);
 }

@@ -3,6 +3,7 @@
 use diesel::prelude::*;
 use diesel::sql_types::{BigInt, Integer, Text};
 
+use botcontracts::cell::placement_shard_for_key;
 use botcontracts::placement::{HostRecord, HostState, VmPlacement};
 
 use crate::{begin, commit, pool_get, rollback, PgPool};
@@ -402,6 +403,115 @@ impl PgPlacementStore {
         .map_err(|error| format!("scale placement failed: {error}"))?;
         self.placement_by_key(workload_key)?
             .ok_or_else(|| "placement disappeared".to_string())
+    }
+
+    /// Sharded placement write for cell-mode control planes (#4617). The
+    /// placement row carries its cell and shard, so unrelated cells/workloads
+    /// never contend on one placement transaction or index page.
+    pub fn place_sharded(
+        &self,
+        cell_id: &str,
+        shard_count: u32,
+        vm_id: &str,
+        workload_key: &str,
+        workload_kind: &str,
+        owner_id: &str,
+        environment: &str,
+        host_id: &str,
+        storage_reference: &str,
+        image_version: &str,
+        now_ms: i64,
+    ) -> Result<VmPlacement, String> {
+        if cell_id.trim().is_empty() {
+            return Err("cell id is required for sharded placement".to_string());
+        }
+        if storage_reference.trim().is_empty() {
+            return Err("durable storage reference is required".to_string());
+        }
+        let shard = i32::try_from(placement_shard_for_key(
+            cell_id,
+            shard_count.max(1),
+            workload_key,
+        ))
+        .unwrap_or(0);
+        let mut conn = pool_get(&self.pool)?;
+        diesel::sql_query(
+            "INSERT INTO scale_vm_placements \
+             (workload_key, vm_id, workload_kind, owner_id, environment, host_id, \
+              desired_state, observed_state, placement_generation, lease_owner, \
+              lease_expiration_ms, storage_reference, image_version, last_heartbeat_ms, \
+              cell_id, placement_shard) \
+             VALUES ($1, $2, $3, $4, $5, $6, 'running', 'starting', 1, $6, \
+                     $7::bigint + 30000, $8, $9, $7, $10, $11) \
+             ON CONFLICT (workload_key) DO NOTHING",
+        )
+        .bind::<Text, _>(workload_key)
+        .bind::<Text, _>(vm_id)
+        .bind::<Text, _>(workload_kind)
+        .bind::<Text, _>(owner_id)
+        .bind::<Text, _>(environment)
+        .bind::<Text, _>(host_id)
+        .bind::<BigInt, _>(now_ms)
+        .bind::<Text, _>(storage_reference)
+        .bind::<Text, _>(image_version)
+        .bind::<Text, _>(cell_id)
+        .bind::<diesel::sql_types::Integer, _>(shard)
+        .execute(&mut conn)
+        .map_err(|error| format!("scale sharded placement failed: {error}"))?;
+        self.placement_by_key(workload_key)?
+            .ok_or_else(|| "placement disappeared".to_string())
+    }
+
+    pub fn authorize_sharded_command(
+        &self,
+        cell_id: &str,
+        shard_count: u32,
+        workload_key: &str,
+        host_id: &str,
+        generation: u64,
+        now_ms: i64,
+    ) -> Result<(), String> {
+        let shard = i32::try_from(placement_shard_for_key(
+            cell_id,
+            shard_count.max(1),
+            workload_key,
+        ))
+        .unwrap_or(0);
+        let mut conn = pool_get(&self.pool)?;
+        let found = diesel::sql_query(
+            "SELECT COUNT(*)::bigint AS found FROM scale_vm_placements \
+             WHERE workload_key = $1 AND cell_id = $2 AND placement_shard = $3 \
+               AND host_id = $4 AND lease_owner = $4 AND placement_generation = $5 \
+               AND lease_expiration_ms > $6",
+        )
+        .bind::<Text, _>(workload_key)
+        .bind::<Text, _>(cell_id)
+        .bind::<diesel::sql_types::Integer, _>(shard)
+        .bind::<Text, _>(host_id)
+        .bind::<BigInt, _>(i64::try_from(generation).unwrap_or(i64::MAX))
+        .bind::<BigInt, _>(now_ms)
+        .get_result::<FenceRow>(&mut conn)
+        .map_err(|error| format!("scale sharded placement fence lookup failed: {error}"))?
+        .found;
+        if found > 0 {
+            Ok(())
+        } else {
+            Err("stale host, cell, shard or generation fence".to_string())
+        }
+    }
+
+    pub fn placements_in_cell(&self, cell_id: &str) -> Result<Vec<VmPlacement>, String> {
+        let mut conn = pool_get(&self.pool)?;
+        let rows = diesel::sql_query(
+            "SELECT vm_id, workload_key, workload_kind, owner_id, environment, host_id, \
+                    desired_state, observed_state, placement_generation, lease_owner, \
+                    lease_expiration_ms, storage_reference, image_version, last_heartbeat_ms \
+             FROM scale_vm_placements WHERE cell_id = $1 ORDER BY workload_key",
+        )
+        .bind::<Text, _>(cell_id)
+        .load::<PlacementRow>(&mut conn)
+        .map_err(|error| format!("scale cell placement list failed: {error}"))?;
+        Ok(rows.into_iter().map(PlacementRow::into_placement).collect())
     }
 
     /// Record a runtime observation for a workload (VM create/stop/fail/delete)

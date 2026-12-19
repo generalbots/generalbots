@@ -6,7 +6,7 @@
 //! with backpressure/resync, and session checks use a cell revocation-epoch
 //! cache instead of a global database lookup per frame.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::sync::mpsc::{Receiver, SyncSender, TrySendError};
 use std::sync::Mutex;
 
@@ -35,6 +35,171 @@ pub struct ConnectionTierStats {
     pub resync_required: usize,
     pub resync_resumed: u64,
     pub tenants_active: usize,
+    pub draining: bool,
+    pub saturated: bool,
+    pub connection_utilization_percent: u8,
+    pub operation_utilization_percent: u8,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct QueuedOperation {
+    pub tenant_id: String,
+    pub operation_id: String,
+    pub enqueued_at_ms: i64,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct FairQueueStats {
+    pub queued: usize,
+    pub tenants_queued: usize,
+    pub enqueued_total: u64,
+    pub dequeued_total: u64,
+    pub rejected_total: u64,
+    pub saturated: bool,
+    pub oldest_queue_age_ms: i64,
+}
+
+struct FairQueueState {
+    queues: HashMap<String, VecDeque<QueuedOperation>>,
+    tenant_order: VecDeque<String>,
+    total: usize,
+    enqueued_total: u64,
+    dequeued_total: u64,
+    rejected_total: u64,
+}
+
+/// Bounded round-robin admission queue for active operations. Each tenant gets
+/// at most `max_per_tenant` waiting operations and the queue has a hard total
+/// ceiling; dequeue rotates across tenants so one noisy tenant cannot starve
+/// the others.
+pub struct FairQueue {
+    max_total: usize,
+    max_per_tenant: usize,
+    state: Mutex<FairQueueState>,
+}
+
+impl FairQueue {
+    #[must_use]
+    pub fn new(max_total: usize, max_per_tenant: usize) -> Self {
+        Self {
+            max_total: max_total.max(1),
+            max_per_tenant: max_per_tenant.max(1),
+            state: Mutex::new(FairQueueState {
+                queues: HashMap::new(),
+                tenant_order: VecDeque::new(),
+                total: 0,
+                enqueued_total: 0,
+                dequeued_total: 0,
+                rejected_total: 0,
+            }),
+        }
+    }
+
+    pub fn enqueue(
+        &self,
+        tenant_id: &str,
+        operation_id: &str,
+        now_ms: i64,
+    ) -> Result<usize, String> {
+        if tenant_id.trim().is_empty() || operation_id.trim().is_empty() {
+            return Err("tenant and operation id are required".to_string());
+        }
+        let mut state = lock(&self.state);
+        if state.total >= self.max_total {
+            state.rejected_total = state.rejected_total.saturating_add(1);
+            return Err("operation admission queue is saturated".to_string());
+        }
+        let tenant_depth = state
+            .queues
+            .get(tenant_id)
+            .map(VecDeque::len)
+            .unwrap_or(0);
+        if tenant_depth >= self.max_per_tenant {
+            state.rejected_total = state.rejected_total.saturating_add(1);
+            return Err("tenant operation queue quota reached".to_string());
+        }
+        let was_empty = tenant_depth == 0;
+        let duplicate = state
+            .queues
+            .get(tenant_id)
+            .is_some_and(|queue| {
+                queue
+                    .iter()
+                    .any(|queued| queued.operation_id.as_str() == operation_id)
+            });
+        if duplicate {
+            state.rejected_total = state.rejected_total.saturating_add(1);
+            return Err("duplicate queued operation id".to_string());
+        }
+        {
+            let queue = state
+                .queues
+                .entry(tenant_id.to_string())
+                .or_insert_with(VecDeque::new);
+            queue.push_back(QueuedOperation {
+                tenant_id: tenant_id.to_string(),
+                operation_id: operation_id.to_string(),
+                enqueued_at_ms: now_ms,
+            });
+        }
+        if was_empty {
+            state.tenant_order.push_back(tenant_id.to_string());
+        }
+        state.total = state.total.saturating_add(1);
+        state.enqueued_total = state.enqueued_total.saturating_add(1);
+        Ok(tenant_depth + 1)
+    }
+
+    pub fn dequeue(&self) -> Option<QueuedOperation> {
+        let mut state = lock(&self.state);
+        loop {
+            let tenant = state.tenant_order.pop_front()?;
+            let next = state
+                .queues
+                .get_mut(&tenant)
+                .and_then(VecDeque::pop_front);
+            let remaining = state
+                .queues
+                .get(&tenant)
+                .map(VecDeque::len)
+                .unwrap_or(0);
+            if remaining > 0 {
+                state.tenant_order.push_back(tenant.clone());
+            } else {
+                state.queues.remove(&tenant);
+            }
+            if let Some(operation) = next {
+                state.total = state.total.saturating_sub(1);
+                state.dequeued_total = state.dequeued_total.saturating_add(1);
+                return Some(operation);
+            }
+        }
+    }
+
+    #[must_use]
+    pub fn stats(&self, now_ms: i64) -> FairQueueStats {
+        let state = lock(&self.state);
+        let mut oldest_enqueued: Option<i64> = None;
+        for queue in state.queues.values() {
+            if let Some(front) = queue.front() {
+                oldest_enqueued = Some(match oldest_enqueued {
+                    Some(current) => current.min(front.enqueued_at_ms),
+                    None => front.enqueued_at_ms,
+                });
+            }
+        }
+        FairQueueStats {
+            queued: state.total,
+            tenants_queued: state.queues.len(),
+            enqueued_total: state.enqueued_total,
+            dequeued_total: state.dequeued_total,
+            rejected_total: state.rejected_total,
+            saturated: state.total >= self.max_total,
+            oldest_queue_age_ms: oldest_enqueued
+                .map(|enqueued| now_ms.saturating_sub(enqueued).max(0))
+                .unwrap_or(0),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -75,12 +240,14 @@ struct TierState {
     max_connections_per_tenant: usize,
     max_operations_per_tenant: usize,
     shard_count: usize,
+    draining: bool,
 }
 
 pub struct ConnectionGateway {
     cell_id: String,
     queue_depth: usize,
     session_cache: CellAuthCache,
+    fair_queue: FairQueue,
     state: Mutex<TierState>,
 }
 
@@ -98,10 +265,17 @@ impl ConnectionGateway {
                 connections: HashMap::new(),
             })
             .collect();
+        let fair_total = usize::try_from(spec.max_concurrent_operations_per_node.saturating_mul(4))
+            .unwrap_or(usize::MAX)
+            .max(1_024);
+        let fair_per_tenant = usize::try_from(spec.max_operations_per_tenant)
+            .unwrap_or(usize::MAX)
+            .max(16);
         Self {
             cell_id: cell_id.clone(),
             queue_depth: spec.per_client_queue_depth.max(1) as usize,
             session_cache: CellAuthCache::new(cell_id, session_cache_entries),
+            fair_queue: FairQueue::new(fair_total, fair_per_tenant),
             state: Mutex::new(TierState {
                 shards,
                 generation_counter: 0,
@@ -124,6 +298,7 @@ impl ConnectionGateway {
                 max_operations_per_tenant: usize::try_from(spec.max_operations_per_tenant)
                     .unwrap_or(usize::MAX),
                 shard_count,
+                draining: false,
             }),
         }
     }
@@ -136,6 +311,26 @@ impl ConnectionGateway {
     #[must_use]
     pub fn session_cache(&self) -> &CellAuthCache {
         &self.session_cache
+    }
+
+    #[must_use]
+    pub fn fair_queue(&self) -> &FairQueue {
+        &self.fair_queue
+    }
+
+    /// Graceful drain under a connection storm: existing connections and
+    /// operations keep working, while new connections/operations are refused.
+    pub fn begin_drain(&self) {
+        lock(&self.state).draining = true;
+    }
+
+    pub fn resume(&self) {
+        lock(&self.state).draining = false;
+    }
+
+    #[must_use]
+    pub fn is_draining(&self) -> bool {
+        lock(&self.state).draining
     }
 
     /// Register a bounded connection queue. The caller receives the receiver
@@ -168,6 +363,10 @@ impl ConnectionGateway {
         ) as usize;
         let (sender, receiver) = std::sync::mpsc::sync_channel(self.queue_depth);
         let mut state = lock(&self.state);
+        if state.draining {
+            state.rejected_total = state.rejected_total.saturating_add(1);
+            return Err("connection node is draining".to_string());
+        }
         let active_connections: usize = state
             .shards
             .iter()
@@ -268,6 +467,10 @@ impl ConnectionGateway {
             return Err("tenant and operation id are required".to_string());
         }
         let mut state = lock(&self.state);
+        if state.draining {
+            state.rejected_total = state.rejected_total.saturating_add(1);
+            return Err("connection node is draining".to_string());
+        }
         if state.operations.contains_key(operation_id) {
             state.rejected_total = state.rejected_total.saturating_add(1);
             return Err("duplicate operation id".to_string());
@@ -442,8 +645,26 @@ impl ConnectionGateway {
                 .filter(|connection| connection.requires_resync)
                 .count();
         }
+        let active_connections: usize = state.shards.iter().map(|shard| shard.connections.len()).sum();
+        let connection_utilization_percent = if state.max_connections_per_node == 0 {
+            100
+        } else {
+            u8::try_from(active_connections.saturating_mul(100) / state.max_connections_per_node)
+                .unwrap_or(100)
+                .min(100)
+        };
+        let operation_utilization_percent = if state.max_concurrent_operations == 0 {
+            100
+        } else {
+            u8::try_from(
+                state.active_operations.saturating_mul(100)
+                    / state.max_concurrent_operations,
+            )
+            .unwrap_or(100)
+            .min(100)
+        };
         ConnectionTierStats {
-            active_connections: state.shards.iter().map(|shard| shard.connections.len()).sum(),
+            active_connections,
             active_operations: state.active_operations,
             admitted_total: state.admitted_total,
             rejected_total: state.rejected_total,
@@ -452,6 +673,11 @@ impl ConnectionGateway {
             resync_required,
             resync_resumed: state.resync_resumed,
             tenants_active: state.tenant_connections.len(),
+            draining: state.draining,
+            saturated: active_connections >= state.max_connections_per_node
+                || state.active_operations >= state.max_concurrent_operations,
+            connection_utilization_percent,
+            operation_utilization_percent,
         }
     }
 
@@ -555,5 +781,53 @@ mod tests {
         assert!(plan.total_connection_capacity >= 20_000_000);
         assert!(plan.bounded_memory_bytes > 0);
         assert!(gateway.bounded_memory_bytes(&provider) > 0);
+    }
+
+    #[test]
+    fn fair_queue_round_robins_tenants_and_reports_queue_age() {
+        let queue = FairQueue::new(5, 2);
+        assert!(queue.enqueue("t1", "a1", 100).is_ok());
+        assert!(queue.enqueue("t1", "a2", 110).is_ok());
+        assert!(queue.enqueue("t1", "a3", 120).is_err());
+        assert!(queue.enqueue("t2", "b1", 100).is_ok());
+        assert!(queue.enqueue("t3", "c1", 100).is_ok());
+        let first = queue.dequeue().unwrap_or_else(|| panic!("missing t1 op"));
+        let second = queue.dequeue().unwrap_or_else(|| panic!("missing t2 op"));
+        let third = queue.dequeue().unwrap_or_else(|| panic!("missing t3 op"));
+        let fourth = queue.dequeue().unwrap_or_else(|| panic!("missing second t1 op"));
+        assert_eq!(first.tenant_id, "t1");
+        assert_eq!(second.tenant_id, "t2");
+        assert_eq!(third.tenant_id, "t3");
+        assert_eq!(fourth.tenant_id, "t1");
+        assert!(queue.dequeue().is_none());
+        assert!(queue.enqueue("t1", "x1", 500).is_ok());
+        let stats = queue.stats(650);
+        assert_eq!(stats.queued, 1);
+        assert_eq!(stats.tenants_queued, 1);
+        assert_eq!(stats.oldest_queue_age_ms, 150);
+    }
+
+    #[test]
+    fn graceful_drain_keeps_existing_connections_and_rejects_new_work() {
+        let gateway = ConnectionGateway::new("cell-a", &spec(), 32);
+        let (admission, _receiver) = gateway
+            .connect("c1", "tenant-a", "u1", "thread-1", 10)
+            .unwrap_or_else(|error| panic!("{error}"));
+        gateway.begin_drain();
+        assert!(gateway.is_draining());
+        assert!(gateway.stats().draining);
+        assert!(gateway
+            .connect("c2", "tenant-b", "u2", "thread-1", 11)
+            .is_err());
+        assert!(gateway.admit_operation("tenant-a", "op-1").is_err());
+        assert!(gateway
+            .deliver("tenant-a", "thread-1", &json!({"seq": 1}), 12)
+            .delivered
+            .contains(&"c1".to_string()));
+        assert!(gateway.disconnect("c1", admission.generation));
+        gateway.resume();
+        assert!(gateway
+            .connect("c2", "tenant-b", "u2", "thread-1", 13)
+            .is_ok());
     }
 }
