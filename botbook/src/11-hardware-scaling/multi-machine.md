@@ -109,3 +109,31 @@ botserver surfaces (both answer `503` while draining), keeps `/health` as the
 public liveness probe, and splits `chat.<domain>` API/WebSocket traffic from
 the Suite UI catch-all. Set `GB_SCALE_DOMAIN` as the default domain. Validate
 with `caddy validate --config <file>` before reloading Caddy in production.
+
+## Vibe placement control plane API
+
+Admins can inspect and dispatch fenced placements without direct database
+access:
+
+- `GET /api/scale/placements` lists authoritative host/generation records.
+- `POST /api/scale/placements` with `operation` (`ensure`, `stop`, `delete`,
+  `sync`, `move`), `project_id`/`owner_id`, `environment`, and optionally
+  `preferred_host`, `new_host`, `required_labels`, `storage_reference`,
+  `image_version`, `tier`, `runner_enabled` or `vm_id`. The controller chooses
+  an eligible ready host with capacity (soft affinity via `preferred_host`),
+  persists generation 1 or increments the generation on `move`, and enqueues
+  a `vibe-host` command for the owning host.
+- The owning `botvibe-host` claims the command over its authenticated channel,
+  re-checks the placement generation and token hash, then invokes the real
+  Incus lifecycle through `botvibe::vm_host_ops`. `move`/`recover` require
+  `GB_VIBE_SHARED_STORAGE_POOL` so the destination host attaches the durable
+  workspace volume instead of recreating an empty VM.
+- If a host disappears, its lease expires; a `move` to another host increments
+  the generation. Commands carrying the former generation are rejected, and
+  ambiguous interrupted operations are recorded as `outcome_unknown` for
+  reconciliation instead of being retried blindly.
+
+For first host registration, the agent presents its per-host token in
+`x-host-token` plus a single-use enrollment token in `x-enrollment-token`.
+Subsequent heartbeats, claims, completions and failures authenticate only with
+the per-host token whose SHA-256 hash is stored in `scale_hosts`.
