@@ -180,6 +180,12 @@ th.sortable[data-dir="desc"]::after { content: " ▴"; }
     white-space: normal;
     overflow-wrap: anywhere;
 }
+.saas-activity { display: grid; gap: var(--id-space-2); min-width: 0; margin-block: var(--id-space-3); }
+.saas-activity-list { display: grid; gap: var(--id-space-2); padding-inline-start: var(--id-space-5); margin: 0; }
+.saas-activity-item { display: grid; gap: var(--id-space-1); min-width: 0; overflow-wrap: anywhere; border-inline-start: 1px solid var(--id-line); padding-inline: var(--id-space-3); }
+.saas-activity-links { display: flex; flex-wrap: wrap; gap: var(--id-space-2); }
+.saas-activity :is(a, button) { min-height: 44px; align-items: center; }
+.saas-activity .is-error { color: var(--id-danger-text); }
 .record-detail-fields .detail-field span {
     min-width: 0;
     white-space: normal;
