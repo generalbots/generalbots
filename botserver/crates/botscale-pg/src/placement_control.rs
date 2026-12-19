@@ -165,23 +165,23 @@ impl PlacementController {
             occurrence_key,
         );
         let payload = json!({
-            "operation": operation,
-            "workload_key": workload_key,
+            "operation": operation.clone(),
+            "workload_key": workload_key.clone(),
             "workload_kind": match command.workload.kind {
                 WorkloadKind::AgentHome => "agent_home",
                 WorkloadKind::ProjectEnvironment => "project_environment",
             },
-            "host_id": placement.host_id,
+            "host_id": placement.host_id.clone(),
             "placement_generation": placement.placement_generation,
             "generation": placement.placement_generation,
-            "vm_id": placement.vm_id,
-            "project_id": command.workload.owner_id,
-            "env": command.workload.environment,
-            "environment": command.workload.environment,
-            "tier": command.tier,
+            "vm_id": placement.vm_id.clone(),
+            "project_id": command.workload.owner_id.clone(),
+            "env": command.workload.environment.clone(),
+            "environment": command.workload.environment.clone(),
+            "tier": command.tier.clone(),
             "runner_enabled": command.runner_enabled,
-            "storage_reference": placement.storage_reference,
-            "image_version": placement.image_version,
+            "storage_reference": placement.storage_reference.clone(),
+            "image_version": placement.image_version.clone(),
         });
         scheduler.enqueue(&job, payload)?;
         Ok(PlacementDispatch { job_id, placement })
