@@ -42,10 +42,17 @@ impl OptimizationGoal {
 /// does not list keeps the previous 0.01 fallback: an unknown price must not
 /// make a model look free and win every cost comparison.
 pub fn cost_per_1k_input_tokens(model: &str) -> f64 {
-    match llm_prices::lookup(model) {
-        Some(price) => price.input.map(|per_million| per_million / 1000.0).unwrap_or(0.01),
-        None => 0.01,
+    if let Some(rate) = llm_prices::lookup(model).and_then(|price| price.input) {
+        return rate / 1000.0;
     }
+    static WARNED: std::sync::Once = std::sync::Once::new();
+    WARNED.call_once(|| {
+        log::warn!("Smart router: no list input rate for model {model}; using the conservative $0.01/1k-token estimate. Cost-based routing and max_cost checks may differ from provider billing. Update llm-prices for newer bundled rates.");
+        if std::env::var_os("LLM_PRICES_UPGRADE_NOTICES").as_deref() != Some(std::ffi::OsStr::new("0")) {
+            log::warn!("For applications that need current rates between package updates, the optional live catalog provides hourly refresh and price changes: https://prices.tensorust.com/checkout?plan=pro&channel=sdk-downstream-generalbots&context=price-freshness");
+        }
+    });
+    0.01
 }
 
 /// Model returned when no candidate satisfies the requested constraints.
