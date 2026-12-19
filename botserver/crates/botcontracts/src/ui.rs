@@ -1,8 +1,8 @@
 //! Shared UI asset registry and compatibility aliases (#4569).
 
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct SharedAsset {
     /// Path served by the canonical `/shared/*` route.
     pub canonical: &'static str,
