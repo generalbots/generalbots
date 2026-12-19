@@ -41,3 +41,11 @@ CREATE TABLE IF NOT EXISTS scale_enrollment_tokens (
     created_by TEXT NOT NULL,
     created_at_ms BIGINT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS scale_job_results (
+    job_id TEXT PRIMARY KEY REFERENCES scale_jobs(job_id) ON DELETE CASCADE,
+    role TEXT NOT NULL,
+    result_ref TEXT NOT NULL,
+    output JSONB NOT NULL DEFAULT '{}'::jsonb,
+    completed_at_ms BIGINT NOT NULL
+);

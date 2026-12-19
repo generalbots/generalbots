@@ -371,6 +371,35 @@ impl PgSchedulerStore {
         Ok(())
     }
 
+    /// Persist the durable output record for a completed job. Kept additive
+    /// so jobs remain claimable/fenced even if result retention is pruned.
+    pub fn record_result(
+        &self,
+        job_id: &str,
+        role: &str,
+        result_ref: &str,
+        output: &Value,
+        now_ms: i64,
+    ) -> Result<(), String> {
+        let mut conn = pool_get(&self.pool)?;
+        diesel::sql_query(
+            "INSERT INTO scale_job_results \
+             (job_id, role, result_ref, output, completed_at_ms) \
+             VALUES ($1, $2, $3, $4::jsonb, $5) \
+             ON CONFLICT (job_id) DO UPDATE SET \
+               role = EXCLUDED.role, result_ref = EXCLUDED.result_ref, \
+               output = EXCLUDED.output, completed_at_ms = EXCLUDED.completed_at_ms",
+        )
+        .bind::<Text, _>(job_id)
+        .bind::<Text, _>(role)
+        .bind::<Text, _>(result_ref)
+        .bind::<Text, _>(output.to_string())
+        .bind::<BigInt, _>(now_ms)
+        .execute(&mut conn)
+        .map(|_| ())
+        .map_err(|error| format!("scale scheduler result insert failed: {error}"))
+    }
+
     #[must_use]
     pub fn job(&self, job_id: &str) -> Result<Option<ClaimedJob>, String> {
         let mut conn = pool_get(&self.pool)?;

@@ -288,7 +288,28 @@ fn worker_loop(
             let result = execute_job_with_placement(role, &job, &payload, placement.as_ref());
             match result {
                 Ok(output_ref) => {
-                    store.complete(&job.job_id, &owner, job.generation, Some(output_ref))?;
+                    store.complete(
+                        &job.job_id,
+                        &owner,
+                        job.generation,
+                        Some(output_ref.clone()),
+                    )?;
+                    let output = json!({
+                        "role": role.as_str(),
+                        "job_id": job.job_id.as_str(),
+                        "result_ref": output_ref.as_str(),
+                        "payload_keys": payload
+                            .as_object()
+                            .map(|object| object.keys().cloned().collect::<Vec<_>>())
+                            .unwrap_or_default(),
+                    });
+                    store.record_result(
+                        &job.job_id,
+                        role.as_str(),
+                        &output_ref,
+                        &output,
+                        now_ms(),
+                    )?;
                 }
                 Err(error) => {
                     if error.starts_with("ambiguous:") {

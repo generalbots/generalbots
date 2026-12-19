@@ -1,3 +1,4 @@
+DROP TABLE IF EXISTS scale_job_results;
 DROP TABLE IF EXISTS scale_enrollment_tokens;
 DROP TABLE IF EXISTS scale_auth_keys;
 DROP TABLE IF EXISTS scale_workers;
