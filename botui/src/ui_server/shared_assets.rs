@@ -56,7 +56,7 @@ pub async fn serve_shared_asset(Path(path): Path<String>) -> Response {
     #[cfg(not(feature = "embed-ui"))]
     {
         let ui_root = get_ui_root();
-        let candidate = ui_root.join(&route.source_path);
+        let candidate = ui_root.join(route.source_path.as_str());
         let Some(safe_path) = resolve_static_path(&ui_root, &candidate) else {
             return StatusCode::NOT_FOUND.into_response();
         };
