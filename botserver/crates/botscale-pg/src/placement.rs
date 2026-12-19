@@ -281,6 +281,62 @@ impl PgPlacementStore {
             .ok_or_else(|| "placement disappeared".to_string())
     }
 
+    /// Record a runtime observation for a workload (VM create/stop/fail/delete)
+    /// without stealing a lease already fenced to another host. New rows start
+    /// with generation 1 owned by `host_id`; existing rows only renew the lease
+    /// when this host is already the owner.
+    pub fn observe_workload(
+        &self,
+        vm_id: &str,
+        workload_key: &str,
+        workload_kind: &str,
+        owner_id: &str,
+        environment: &str,
+        host_id: &str,
+        storage_reference: &str,
+        image_version: &str,
+        desired_state: &str,
+        observed_state: &str,
+        now_ms: i64,
+    ) -> Result<VmPlacement, String> {
+        if storage_reference.trim().is_empty() {
+            return Err("durable storage reference is required".to_string());
+        }
+        let mut conn = pool_get(&self.pool)?;
+        diesel::sql_query(
+            "INSERT INTO scale_vm_placements \
+             (workload_key, vm_id, workload_kind, owner_id, environment, host_id, \
+              desired_state, observed_state, placement_generation, lease_owner, \
+              lease_expiration_ms, storage_reference, image_version, last_heartbeat_ms) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 1, $6, \
+                     $9::bigint + 30000, $10, $11, $9) \
+             ON CONFLICT (workload_key) DO UPDATE SET \
+               vm_id = EXCLUDED.vm_id, \
+               desired_state = EXCLUDED.desired_state, \
+               observed_state = EXCLUDED.observed_state, \
+               last_heartbeat_ms = EXCLUDED.last_heartbeat_ms, \
+               lease_expiration_ms = CASE \
+                 WHEN scale_vm_placements.lease_owner = EXCLUDED.lease_owner \
+                 THEN EXCLUDED.lease_expiration_ms \
+                 ELSE scale_vm_placements.lease_expiration_ms END",
+        )
+        .bind::<Text, _>(workload_key)
+        .bind::<Text, _>(vm_id)
+        .bind::<Text, _>(workload_kind)
+        .bind::<Text, _>(owner_id)
+        .bind::<Text, _>(environment)
+        .bind::<Text, _>(host_id)
+        .bind::<Text, _>(desired_state)
+        .bind::<Text, _>(observed_state)
+        .bind::<BigInt, _>(now_ms)
+        .bind::<Text, _>(storage_reference)
+        .bind::<Text, _>(image_version)
+        .execute(&mut conn)
+        .map_err(|error| format!("scale placement observe failed: {error}"))?;
+        self.placement_by_key(workload_key)?
+            .ok_or_else(|| "placement disappeared after observe".to_string())
+    }
+
     pub fn placement_by_key(&self, workload_key: &str) -> Result<Option<VmPlacement>, String> {
         let mut conn = pool_get(&self.pool)?;
         let row = diesel::sql_query(
