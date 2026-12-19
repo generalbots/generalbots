@@ -109,11 +109,11 @@ fn mail_mobile_list_and_reader_scroll_without_clipped_panes(
     let view = read_repo("botui/ui/suite/mail/modules/12b_mail_view.js")?;
 
     assert!(
-        mail_css.contains("mail/12_mail_narrow.css?v=3"),
+        mail_css.contains("mail/12_mail_narrow.css?v=4"),
         "mail.css busts the narrow layout stylesheet cache"
     );
     assert!(
-        mail_html.contains("/suite/mail/mail.css?v=12"),
+        mail_html.contains("/suite/mail/mail.css?v=13"),
         "mail.html busts the Mail stylesheet cache"
     );
 

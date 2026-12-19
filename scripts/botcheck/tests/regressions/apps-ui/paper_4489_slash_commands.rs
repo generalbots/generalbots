@@ -145,9 +145,8 @@ fn consume_slash(text: &str, start: usize, end: usize) -> Option<Consumed> {
     if start >= chars.len() || chars[start] != '/' {
         return None;
     }
-    let mut end = end;
     if end < start + 1 || end > chars.len() {
-        end = start + 1;
+        return None;
     }
     let removed: String = chars[start..end].iter().collect();
     if !removed.starts_with('/') {
@@ -200,10 +199,74 @@ fn slash_trigger_consumption_preserves_prefix_and_suffix() {
     // An invalid/stale range points at ordinary text and must not mutate it.
     assert_eq!(consume_slash("Alpha target omega", 6, 7), None);
     assert_eq!(consume_slash("", 0, 1), None);
+    assert_eq!(consume_slash("/abc", 0, 8), None);
 
     // A second dispatch with the already-consumed trigger is a no-op, so the
     // paragraph and the first insertion are never touched twice.
     let first = consume_slash("Alpha target/ omega", 12, 13).expect("first dispatch");
     assert_eq!(first.text, "Alpha target omega");
     assert_eq!(consume_slash(&first.text, 12, 13), None);
+}
+
+#[test]
+fn keyboard_dispatch_consumes_only_a_current_matching_trigger() {
+    let runtime = rquickjs::Runtime::new().expect("QuickJS");
+    let context = rquickjs::Context::full(&runtime).expect("Paper context");
+    context.with(|ctx| {
+        ctx.eval::<(), _>(r#"
+            globalThis.window = globalThis;
+            function classes(...initial) {
+                const set = new Set(initial);
+                return {contains: x => set.has(x), add: x => set.add(x), remove: x => set.delete(x)};
+            }
+            const items = ["h1", "table", "image"].map(cmd => ({
+                classList: classes(), dataset: {cmd}, textContent: cmd, style: {},
+                querySelector: () => null
+            }));
+            const menu = {
+                classList: classes("hidden"), style: {}, querySelectorAll: () => items,
+                querySelector: s => s.endsWith(".selected")
+                    ? items.find(i => i.classList.contains("selected")) : items[0]
+            };
+            const node = {nodeType: 3};
+            const on = {}, calls = [];
+            const editor = {
+                contains: n => n === node, addEventListener: (name, cb) => on[name] = cb,
+                style: {setProperty() {}}, getAttribute: () => null, removeAttribute() {}
+            };
+            const document = {getElementById: id => id === "slash-menu" ? menu : null};
+            const range = {startContainer: node};
+            globalThis.getSelection = () => ({rangeCount: 1, getRangeAt: () => range});
+            globalThis.gbFormat = (cmd, value) => calls.push([cmd, value]);
+            globalThis.GBModal = {prompt: () => calls.push(["prompt"])};
+            function input(text, offset) {
+                node.nodeValue = text;
+                range.startOffset = offset;
+                on.input({});
+            }
+            function enter() { on.keydown({key: "Enter", preventDefault() {}}); }
+        "#).expect("fixture");
+        let core = read("botui/ui/suite/paper/modules/01_paper_core.js");
+        ctx.eval::<(), _>(core.as_str()).expect("Paper script");
+        ctx.eval::<(), _>(r#"
+            __gbPaper.bindToolbar = ctx => globalThis.dispatch = ctx.executeSlashCommand;
+            __gbPaper.init(editor);
+            input("abc/xyz", 4);
+            input("abc/xayz", 6);
+            dispatch("table");
+        "#).expect("caret moved into suffix");
+        for (step, expected) in [
+            ("", "abc/xayz|0"),
+            ("input('/',1); input('/zz',3); enter()", "/zz|0"),
+            ("input('/',1); input('/im',3); enter()", "|1"),
+            ("input('/',1); on.keydown({key:'ArrowDown', preventDefault(){}}); enter()", "|2"),
+            ("input('a/b',2); node.nodeValue='a/c'; dispatch('table')", "a/c|2"),
+        ] {
+            let expression = format!("{step}; node.nodeValue + '|' + calls.length");
+            assert_eq!(ctx.eval::<String, _>(expression.as_str()).expect("dispatch"), expected, "{step}");
+        }
+        assert!(ctx.eval::<bool, _>(
+            "calls[0][0] === 'prompt' && calls[1][0] === 'insertHTML' && calls[1][1].startsWith('<table')"
+        ).expect("image and table dispatched once"));
+    });
 }

@@ -300,4 +300,19 @@
     #mailTplSlot1 .mail-layout .mail-panes.gb-panes .gb-panes-resize {
         display: none !important;
     }
+
+    /* #4502 — the shared panes controller inserts a hidden Back button
+     * before a message is selected. Reclaim that empty column until HTMX
+     * inserts reader content, then let the desktop split above take over.
+     * Measure the main area because the rail returns at 721px. */
+    @container mail-main (max-width: 720px) {
+        #mailTplSlot1 .mail-layout .mail-panes.gb-panes > #mail-content:not(:has(> :not(.gb-pane-back))) {
+            display: none !important;
+        }
+
+        #mailTplSlot1 .mail-layout .mail-panes.gb-panes:not(:has(> #mail-content > :not(.gb-pane-back))) > #mail-list {
+            flex: 1 1 auto;
+            border-right: 0;
+        }
+    }
 }

@@ -180,6 +180,9 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
                     node: caret.node,
                     startOffset: caret.offset - 1,
                     endOffset: caret.offset,
+                    prefix: value.slice(0, caret.offset - 1),
+                    suffix: value.slice(caret.offset),
+                    text: "/",
                     range: makeTextRange(caret.node, caret.offset - 1, caret.offset),
                 };
                 showSlashMenu(range);
@@ -198,13 +201,11 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
                     hideSlashMenu();
                     e.preventDefault();
                 } else if (e.key === "Enter") {
-                    const selected =
-                        slashMenu.querySelector(".slash-item.selected") ||
-                        slashMenu.querySelector(".slash-item");
+                    const selected = slashMenu.querySelector(".slash-item.selected");
                     if (selected) {
                         executeSlashCommand(selected.dataset.cmd);
                         e.preventDefault();
-                    }
+                    } else hideSlashMenu();
                 } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
                     navigateSlashMenu(e.key === "ArrowDown" ? 1 : -1);
                     e.preventDefault();
@@ -245,6 +246,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
             slashMenu.style.top =
                 rect.bottom - editorRect.top + editor.scrollTop + 8 + "px";
             slashMenu.style.left = rect.left - editorRect.left + "px";
+            filterSlashMenu("");
             slashMenu.classList.remove("hidden");
         }
 
@@ -291,11 +293,15 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
                 return;
             }
             const filter = value.slice(trigger.startOffset + 1, caret.offset);
-            if (/\s/.test(filter)) {
+            // A caret move followed by typing must never absorb the original
+            // suffix into the filter, even when the suffix contains no spaces.
+            if (/\s/.test(filter) || value.slice(0, trigger.startOffset) !== trigger.prefix ||
+                value.slice(caret.offset) !== trigger.suffix) {
                 hideSlashMenu();
                 return;
             }
             trigger.endOffset = caret.offset;
+            trigger.text = "/" + filter;
             if (!setRangeBounds(trigger.range, trigger.node, trigger.startOffset, caret.offset)) {
                 trigger.range = makeTextRange(trigger.node, trigger.startOffset, caret.offset);
             }
@@ -332,10 +338,8 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
             const text = nodeText(node);
             if (trigger.startOffset < 0 || trigger.startOffset >= text.length ||
                 text.charAt(trigger.startOffset) !== "/") return false;
-            let end = typeof trigger.endOffset === "number" ? trigger.endOffset : trigger.startOffset + 1;
-            if (end < trigger.startOffset + 1 || end > text.length) end = trigger.startOffset + 1;
-            const removed = text.slice(trigger.startOffset, end);
-            if (!removed || removed.charAt(0) !== "/") return false;
+            const end = trigger.endOffset;
+            if (text !== trigger.prefix + trigger.text + trigger.suffix) return false;
 
             let caretRange = trigger.range;
             let removedByRange = false;
