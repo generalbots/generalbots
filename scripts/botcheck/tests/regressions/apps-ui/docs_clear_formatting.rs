@@ -87,6 +87,30 @@ fn clear_formatting_module_is_loaded_and_removes_vertical_alignment_markup() {
 }
 
 #[test]
+fn standalone_docs_loads_shared_formatters_before_editor_modules() {
+    let html = read("botui/ui/suite/docs/docs.html");
+    let shared_a = html
+        .find("/suite/js/gb-shared_a.js")
+        .expect("docs.html loads shared_a");
+    let shared_b = html
+        .find("/suite/js/gb-shared_b.js")
+        .expect("docs.html loads shared_b");
+    let format = html
+        .find("/suite/docs/modules/04_ui_b_format.js")
+        .expect("docs.html loads the Docs formatter module");
+    assert!(shared_a < shared_b, "shared formatter loaders keep canonical order");
+    assert!(
+        shared_b < format,
+        "gbFormat must exist before docsFormat is evaluated"
+    );
+    let shared = read("botui/ui/suite/js/gb-shared_b.js");
+    assert!(
+        shared.contains("window.gbFormat = format;"),
+        "shared formatter owns the editing command"
+    );
+}
+
+#[test]
 fn toolbar_state_reads_the_effective_selection_after_clearing() {
     let format = read("botui/ui/suite/docs/modules/04_ui_b_format.js");
     require(
