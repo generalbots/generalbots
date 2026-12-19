@@ -6,14 +6,14 @@
 //! job finish before exit.
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use diesel::prelude::*;
 use diesel::sql_types::{BigInt, Integer, Text};
 use serde_json::{json, Value};
 
-use botcontracts::jobs::JobRecord;
+use botcontracts::jobs::{JobRecord, JobState};
 use botcontracts::placement::{HostRecord, HostState};
 use botcontracts::roles::{ExecutionRole, RuntimeConfig};
 use botscale::runtime::{help_text, parse_role_args, role_spec};
@@ -21,6 +21,22 @@ use botscale::runtime::{help_text, parse_role_args, role_spec};
 use crate::placement::PgPlacementStore;
 use crate::scheduler::{ClaimedJob, PgSchedulerStore};
 use crate::{pool_get, PgPool};
+
+type JobExecutor = dyn Fn(ExecutionRole, &JobRecord, &Value, &PgPool) -> Result<String, String>
+    + Send
+    + Sync;
+
+static JOB_EXECUTOR: OnceLock<Box<JobExecutor>> = OnceLock::new();
+
+/// Install the concrete application engine dispatcher for role workers
+/// (#4546). Worker binaries with an engine adapter register it once at startup;
+/// the validation-only fallback remains for contract/process tests and
+/// single-machine roles that have no external engine.
+pub fn install_job_executor(executor: Box<JobExecutor>) -> Result<(), String> {
+    JOB_EXECUTOR
+        .set(executor)
+        .map_err(|_| "job executor already installed".to_string())
+}
 
 fn now_ms() -> i64 {
     std::time::SystemTime::now()
@@ -105,12 +121,7 @@ fn host_auth_token_hash() -> Option<String> {
         .map(|token| hex::encode(sha2::Sha256::digest(token.as_bytes())))
 }
 
-fn register_host(
-    store: &PgPlacementStore,
-    role: ExecutionRole,
-    config: &RuntimeConfig,
-    host_id: &str,
-) -> Result<(), String> {
+fn build_host_record(role: ExecutionRole, config: &RuntimeConfig, host_id: &str) -> HostRecord {
     let address = std::env::var("GB_HOST_ADDRESS")
         .ok()
         .filter(|value| !value.trim().is_empty())
@@ -150,6 +161,16 @@ fn register_host(
             .min(100),
     };
     let _ = role;
+    host
+}
+
+fn register_host(
+    store: &PgPlacementStore,
+    role: ExecutionRole,
+    config: &RuntimeConfig,
+    host_id: &str,
+) -> Result<(), String> {
+    let host = build_host_record(role, config, host_id);
     store.register_host(&host)?;
     if let Some(token_hash) = host_auth_token_hash() {
         store.set_host_auth_token(host_id, &token_hash)?;
@@ -162,6 +183,7 @@ fn execute_job_with_placement(
     job: &JobRecord,
     payload: &Value,
     placement: Option<&(PgPlacementStore, String)>,
+    pool: &PgPool,
 ) -> Result<String, String> {
     if let Some((store, host_id)) = placement {
         if let Some(workload_key) = payload.get("workload_key").and_then(Value::as_str) {
@@ -173,7 +195,8 @@ fn execute_job_with_placement(
                 return Err("forbidden: host id does not match this host agent".to_string());
             }
             let generation = payload
-                .get("generation")
+                .get("placement_generation")
+                .or_else(|| payload.get("generation"))
                 .and_then(Value::as_u64)
                 .ok_or_else(|| "vibe-host job missing placement generation".to_string())?;
             let token_hash = host_auth_token_hash().unwrap_or_default();
@@ -184,12 +207,18 @@ fn execute_job_with_placement(
                 &token_hash,
                 now_ms(),
             )?;
+            if let Some(executor) = JOB_EXECUTOR.get() {
+                return executor(role, job, payload, pool);
+            }
             return Ok(payload
                 .get("output_ref")
                 .and_then(Value::as_str)
                 .map(str::to_string)
                 .unwrap_or_else(|| format!("vibe-host://{workload_key}/{}/{}", job.job_id, generation)));
         }
+    }
+    if let Some(executor) = JOB_EXECUTOR.get() {
+        return executor(role, job, payload, pool);
     }
     execute_job(role, job, payload)
 }
@@ -304,6 +333,73 @@ fn parse_max_polls(args: &[String]) -> Option<u64> {
     None
 }
 
+fn network_worker_loop(
+    role: ExecutionRole,
+    config: RuntimeConfig,
+    pool: PgPool,
+    worker_index: u32,
+    stop: Arc<AtomicBool>,
+    max_polls: Option<u64>,
+    client: crate::host_channel::HostChannelClient,
+    host: String,
+    placement_store: PgPlacementStore,
+) -> Result<(), String> {
+    let host_record = build_host_record(role, &config, &host);
+    client.register(&host_record)?;
+    let worker_id = format!("worker-{worker_index}");
+    let placement = (placement_store, host.clone());
+    let mut polls = 0_u64;
+    loop {
+        if stop.load(Ordering::Relaxed) {
+            return Ok(());
+        }
+        let health = client.heartbeat(0, 0, 0)?;
+        if health.draining || draining() {
+            return Ok(());
+        }
+        let claimed = client.claim(&worker_id, 30_000)?;
+        if let Some(command) = claimed {
+            let mut job = JobRecord::queued(
+                command.job_id.clone(),
+                command.tenant_id.clone(),
+                command.role.clone(),
+                command.occurrence_key.clone(),
+                command.idempotency_key.clone(),
+            );
+            job.state = JobState::Running;
+            job.generation = command.generation;
+            let result = execute_job_with_placement(
+                role,
+                &job,
+                &command.payload,
+                Some(&placement),
+                &pool,
+            );
+            match result {
+                Ok(output_ref) => {
+                    client.complete(&worker_id, &command.job_id, command.generation, &output_ref)?;
+                }
+                Err(error) => {
+                    let ambiguous = error.starts_with("ambiguous:");
+                    client.fail(
+                        &worker_id,
+                        &command.job_id,
+                        command.generation,
+                        ambiguous,
+                        &error,
+                    )?;
+                }
+            }
+        } else {
+            std::thread::sleep(Duration::from_millis(400));
+        }
+        polls = polls.saturating_add(1);
+        if max_polls.is_some_and(|limit| polls >= limit) {
+            return Ok(());
+        }
+    }
+}
+
 fn worker_loop(
     role: ExecutionRole,
     config: RuntimeConfig,
@@ -317,6 +413,19 @@ fn worker_loop(
     let placement = if role == ExecutionRole::VibeHost {
         let placement_store = PgPlacementStore::new(pool.clone());
         let host = host_id(&config);
+        if let Some(client) = crate::host_channel::HostChannelClient::from_env(&host) {
+            return network_worker_loop(
+                role,
+                config,
+                pool,
+                worker_index,
+                stop,
+                max_polls,
+                client,
+                host,
+                placement_store,
+            );
+        }
         register_host(&placement_store, role, &config, &host)?;
         Some((placement_store, host))
     } else {
@@ -343,7 +452,8 @@ fn worker_loop(
             if let Some((placement_store, host)) = &placement {
                 let _ = placement_store.heartbeat(host, 0, 0, 1, now_ms());
             }
-            let result = execute_job_with_placement(role, &job, &payload, placement.as_ref());
+            let result =
+                execute_job_with_placement(role, &job, &payload, placement.as_ref(), &pool);
             match result {
                 Ok(output_ref) => {
                     store.complete(

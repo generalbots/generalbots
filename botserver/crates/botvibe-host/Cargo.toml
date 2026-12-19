@@ -14,6 +14,7 @@ path = "src/main.rs"
 botcontracts = { workspace = true }
 botscale = { workspace = true }
 botscale-pg = { workspace = true }
+botvibe = { workspace = true }
 
 [lints]
 workspace = true

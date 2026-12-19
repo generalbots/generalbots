@@ -211,6 +211,16 @@ pub fn platform_public_routes() -> Vec<PublicRoute> {
     // handler before any machine row is written. Everything else under
     // `/api/scale` remains authenticated.
     routes.webhook(Method::POST, "/api/scale/enroll");
+    // Authenticated host-agent channel (#4563): each request carries
+    // `x-host-id` + `x-host-token`, verified by hash against `scale_hosts`.
+    routes.webhook(Method::POST, "/api/scale/hosts/register");
+    routes.webhook(Method::POST, "/api/scale/hosts/heartbeat");
+    routes.webhook(Method::POST, "/api/scale/hosts/commands/claim");
+    routes.webhook(Method::POST, "/api/scale/hosts/commands/:job_id/complete");
+    routes.webhook(Method::POST, "/api/scale/hosts/commands/:job_id/fail");
+    // Drain-aware probe used by the generated edge Caddyfile: returns 503
+    // while draining and exposes no dependency secrets or tenant data.
+    routes.read("/api/scale/edge/ready");
 
     // ── Peer network (machine callers, shared GB_PEER_TOKEN) ────────────────
     // Peers hold no user session. #2141 — only the machine-to-machine routes

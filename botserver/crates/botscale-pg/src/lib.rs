@@ -8,6 +8,7 @@
 
 pub mod auth;
 pub mod cluster;
+pub mod host_channel;
 pub mod outbox;
 pub mod placement;
 pub mod runs;

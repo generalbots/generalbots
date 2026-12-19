@@ -76,11 +76,29 @@ pub struct VmResult {
 #[derive(Clone)]
 pub struct VmLifecycle {
     pub(crate) pool: DbPool,
+    /// Optional durable storage reference used by distributed host agents to
+    /// attach the same Incus workspace volume across hosts (#4565).
+    pub(crate) storage_reference: Option<String>,
 }
 
 impl VmLifecycle {
     pub fn new(pool: DbPool) -> Self {
-        Self { pool }
+        Self {
+            pool,
+            storage_reference: None,
+        }
+    }
+
+    #[must_use]
+    pub fn with_storage_reference(mut self, storage_reference: impl Into<String>) -> Self {
+        let reference = storage_reference.into();
+        let trimmed = reference.trim();
+        self.storage_reference = if trimmed.is_empty() {
+            None
+        } else {
+            Some(trimmed.to_string())
+        };
+        self
     }
 
     pub fn ensure_schema(&self) -> Result<(), String> {

@@ -5,7 +5,7 @@ use diesel::sql_types::{BigInt, Integer, Text};
 
 use botcontracts::placement::{HostRecord, HostState, VmPlacement};
 
-use crate::{pool_get, PgPool};
+use crate::{begin, commit, pool_get, rollback, PgPool};
 
 #[derive(QueryableByName)]
 #[diesel(check_for_backend(diesel::pg::Pg))]
@@ -83,6 +83,20 @@ struct FenceRow {
     found: i64,
 }
 
+#[derive(QueryableByName)]
+#[diesel(check_for_backend(diesel::pg::Pg))]
+struct AuthHashRow {
+    #[diesel(sql_type = Text)]
+    auth_token_hash: String,
+}
+
+#[derive(QueryableByName)]
+#[diesel(check_for_backend(diesel::pg::Pg))]
+struct TokenRow {
+    #[diesel(sql_type = Text)]
+    token_hash: String,
+}
+
 fn parse_host_state(value: &str) -> HostState {
     match value {
         "draining" => HostState::Draining,
@@ -150,7 +164,7 @@ impl PgPlacementStore {
               max_vms, labels, version, reserved_headroom_percent, last_heartbeat_ms) \
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, $13, $14, $15) \
              ON CONFLICT (host_id) DO UPDATE SET \
-               address = EXCLUDED.address, state = EXCLUDED.state, \
+               address = EXCLUDED.address, \
                cpu_millicores_total = EXCLUDED.cpu_millicores_total, \
                memory_mb_total = EXCLUDED.memory_mb_total, \
                disk_mb_total = EXCLUDED.disk_mb_total, \
@@ -196,6 +210,115 @@ impl PgPlacementStore {
         } else {
             Err("unknown host".to_string())
         }
+    }
+
+    /// Verify a host's per-host command token hash. Unknown hosts, revoked
+    /// hosts and hosts without a configured token are rejected closed.
+    pub fn authenticate_host(&self, host_id: &str, token_hash: &str) -> Result<HostRecord, String> {
+        if token_hash.trim().is_empty() {
+            return Err("forbidden: missing host authentication token".to_string());
+        }
+        let host = self
+            .hosts()?
+            .into_iter()
+            .find(|host| host.host_id == host_id)
+            .ok_or_else(|| "forbidden: unknown host".to_string())?;
+        if host.state == HostState::Revoked {
+            return Err("forbidden: revoked host".to_string());
+        }
+        let mut conn = pool_get(&self.pool)?;
+        let expected = diesel::sql_query(
+            "SELECT auth_token_hash FROM scale_hosts WHERE host_id = $1 AND state <> 'revoked'",
+        )
+        .bind::<Text, _>(host_id)
+        .get_result::<AuthHashRow>(&mut conn)
+        .map_err(|_| "forbidden: unknown host".to_string())?;
+        if expected.auth_token_hash.is_empty()
+            || expected.auth_token_hash.as_bytes() != token_hash.as_bytes()
+        {
+            return Err("forbidden: invalid host authentication token".to_string());
+        }
+        Ok(host)
+    }
+
+    /// Initial host registration authenticated by a single-use enrollment
+    /// token, or idempotent re-registration authenticated by the host's own
+    /// existing token hash. The host token is never stored in plaintext.
+    pub fn register_host_authenticated(
+        &self,
+        host: &HostRecord,
+        token_hash: &str,
+        enrollment_token_hash: Option<&str>,
+        now_ms: i64,
+    ) -> Result<(), String> {
+        if token_hash.trim().is_empty() {
+            return Err("invalid: host authentication token is required".to_string());
+        }
+        let mut conn = pool_get(&self.pool)?;
+        let existing = diesel::sql_query(
+            "SELECT auth_token_hash FROM scale_hosts WHERE host_id = $1",
+        )
+        .bind::<Text, _>(&host.host_id)
+        .get_result::<AuthHashRow>(&mut conn);
+        match existing {
+            Ok(row) => {
+                if row.auth_token_hash.is_empty()
+                    || row.auth_token_hash.as_bytes() != token_hash.as_bytes()
+                {
+                    return Err("forbidden: host already registered with a different token".to_string());
+                }
+                drop(conn);
+                let current = self
+                    .hosts()?
+                    .into_iter()
+                    .find(|existing| existing.host_id == host.host_id)
+                    .ok_or_else(|| "forbidden: unknown host".to_string())?;
+                if current.state == HostState::Revoked {
+                    return Err("forbidden: revoked host".to_string());
+                }
+                return self.register_host(host);
+            }
+            Err(diesel::result::Error::NotFound) => {}
+            Err(error) => return Err(format!("scale host registration lookup failed: {error}")),
+        }
+        let Some(enrollment_hash) = enrollment_token_hash else {
+            return Err("forbidden: enrollment token required for new host".to_string());
+        };
+        begin(&mut conn)?;
+        let consumed = diesel::sql_query(
+            "UPDATE scale_enrollment_tokens SET used_at_ms = $2              WHERE token_hash = $1 AND used_at_ms IS NULL AND revoked = FALSE \
+               AND expires_at_ms > $2              RETURNING token_hash",
+        )
+        .bind::<Text, _>(enrollment_hash)
+        .bind::<BigInt, _>(now_ms)
+        .get_result::<TokenRow>(&mut conn);
+        match consumed {
+            Ok(_) => {
+                commit(&mut conn)?;
+            }
+            Err(diesel::result::Error::NotFound) => {
+                rollback(&mut conn);
+                return Err("forbidden: invalid, used or expired enrollment token".to_string());
+            }
+            Err(error) => {
+                rollback(&mut conn);
+                return Err(format!("scale enrollment token consume failed: {error}"));
+            }
+        }
+        drop(conn);
+        self.register_host(host)?;
+        if let Err(error) = self.set_host_auth_token(&host.host_id, token_hash) {
+            let mut cleanup = pool_get(&self.pool)?;
+            let _ = diesel::sql_query("DELETE FROM scale_hosts WHERE host_id = $1")
+                .bind::<Text, _>(&host.host_id)
+                .execute(&mut cleanup);
+            return Err(error);
+        }
+        // The enrollment token was consumed in a separate transaction above;
+        // keep the registration durable even if the auth update failed is
+        // intentionally prevented by the cleanup. This method is only called
+        // after handler-side validation, and the host row is now usable.
+        Ok(())
     }
 
     pub fn heartbeat(
