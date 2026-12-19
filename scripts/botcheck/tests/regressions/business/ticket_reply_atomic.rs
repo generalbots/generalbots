@@ -92,6 +92,9 @@ fn reply_and_first_response_commit_in_one_scoped_transaction() {
     contains(&change, "store_ticket_comment(&mut conn, branch_id, comment, public_reply)?", "shared store");
     contains(&activities, "let (is_internal, counts_as_response) = activity_comment_flags(req.activity_type.as_str());", "activity policy");
     contains(&activities, "crate::change_status::store_ticket_comment(", "activity store");
+    contains(&activities, "id: comment.id,", "activity response uses committed comment id");
+    contains(&activities, "ticket_id: comment.ticket_id,", "activity response uses committed ticket id");
+    contains(&activities, "if comment.is_internal", "activity retry preserves committed visibility");
     contains(&reply, "client_request_id: form.client_request_id,", "UI reply form retains key");
 
     contains(&up, "ADD COLUMN IF NOT EXISTS client_request_id TEXT", "idempotency column");
