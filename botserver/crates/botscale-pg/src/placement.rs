@@ -179,6 +179,25 @@ impl PgPlacementStore {
         .map_err(|error| format!("scale host register failed: {error}"))
     }
 
+    /// Store or rotate the per-host command authentication hash. Empty values
+    /// preserve single-machine compatibility; configured hosts reject commands
+    /// without a matching token hash.
+    pub fn set_host_auth_token(&self, host_id: &str, token_hash: &str) -> Result<(), String> {
+        let mut conn = pool_get(&self.pool)?;
+        let updated = diesel::sql_query(
+            "UPDATE scale_hosts SET auth_token_hash = $2 WHERE host_id = $1",
+        )
+        .bind::<Text, _>(host_id)
+        .bind::<Text, _>(token_hash)
+        .execute(&mut conn)
+        .map_err(|error| format!("scale host auth token update failed: {error}"))?;
+        if updated == 1 {
+            Ok(())
+        } else {
+            Err("unknown host".to_string())
+        }
+    }
+
     pub fn heartbeat(
         &self,
         host_id: &str,
@@ -305,6 +324,42 @@ impl PgPlacementStore {
         }
         self.placement_by_key(workload_key)?
             .ok_or_else(|| "placement disappeared after move".to_string())
+    }
+
+    /// Authenticated command fence: generation, lease and optional per-host
+    /// token hash must all match. Hosts with an empty stored hash keep the
+    /// current single-machine behavior.
+    pub fn authorize_authenticated_command(
+        &self,
+        workload_key: &str,
+        host_id: &str,
+        generation: u64,
+        token_hash: &str,
+        now_ms: i64,
+    ) -> Result<(), String> {
+        let mut conn = pool_get(&self.pool)?;
+        let found = diesel::sql_query(
+            "SELECT COUNT(*)::bigint AS found \
+             FROM scale_vm_placements p \
+             JOIN scale_hosts h ON h.host_id = p.host_id \
+             WHERE p.workload_key = $1 AND p.host_id = $2 AND p.lease_owner = $2 \
+               AND p.placement_generation = $3 AND p.lease_expiration_ms > $4 \
+               AND h.state <> 'revoked' \
+               AND (h.auth_token_hash = '' OR h.auth_token_hash = $5)",
+        )
+        .bind::<Text, _>(workload_key)
+        .bind::<Text, _>(host_id)
+        .bind::<BigInt, _>(i64::try_from(generation).unwrap_or(i64::MAX))
+        .bind::<BigInt, _>(now_ms)
+        .bind::<Text, _>(token_hash)
+        .get_result::<FenceRow>(&mut conn)
+        .map_err(|error| format!("scale placement auth fence lookup failed: {error}"))?
+        .found;
+        if found > 0 {
+            Ok(())
+        } else {
+            Err("stale host, authentication or generation fence".to_string())
+        }
     }
 
     pub fn authorize_command(

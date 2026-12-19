@@ -9,6 +9,9 @@ ALTER TABLE scale_sessions
 ALTER TABLE scale_sessions
     ADD COLUMN IF NOT EXISTS username TEXT NOT NULL DEFAULT '';
 
+ALTER TABLE scale_hosts
+    ADD COLUMN IF NOT EXISTS auth_token_hash TEXT NOT NULL DEFAULT '';
+
 CREATE TABLE IF NOT EXISTS scale_workers (
     worker_id TEXT PRIMARY KEY,
     role TEXT NOT NULL,

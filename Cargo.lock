@@ -3290,8 +3290,10 @@ dependencies = [
  "botcontracts",
  "botscale",
  "diesel",
+ "hex",
  "log",
  "serde_json",
+ "sha2",
 ]
 
 [[package]]

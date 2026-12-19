@@ -96,6 +96,15 @@ fn host_id(config: &RuntimeConfig) -> String {
         .unwrap_or_else(|| config.replica_id.clone())
 }
 
+fn host_auth_token_hash() -> Option<String> {
+    use sha2::Digest as _;
+    std::env::var("GB_HOST_AUTH_TOKEN")
+        .ok()
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+        .map(|token| hex::encode(sha2::Sha256::digest(token.as_bytes())))
+}
+
 fn register_host(
     store: &PgPlacementStore,
     role: ExecutionRole,
@@ -141,7 +150,11 @@ fn register_host(
             .min(100),
     };
     let _ = role;
-    store.register_host(&host)
+    store.register_host(&host)?;
+    if let Some(token_hash) = host_auth_token_hash() {
+        store.set_host_auth_token(host_id, &token_hash)?;
+    }
+    Ok(())
 }
 
 fn execute_job_with_placement(
@@ -163,7 +176,14 @@ fn execute_job_with_placement(
                 .get("generation")
                 .and_then(Value::as_u64)
                 .ok_or_else(|| "vibe-host job missing placement generation".to_string())?;
-            store.authorize_command(workload_key, host_id, generation, now_ms())?;
+            let token_hash = host_auth_token_hash().unwrap_or_default();
+            store.authorize_authenticated_command(
+                workload_key,
+                host_id,
+                generation,
+                &token_hash,
+                now_ms(),
+            )?;
             return Ok(payload
                 .get("output_ref")
                 .and_then(Value::as_str)

@@ -10,7 +10,9 @@ description = "PostgreSQL durable adapters for General Bots scale coordination"
 botcontracts = { workspace = true }
 botscale = { workspace = true }
 diesel = { workspace = true, features = ["postgres", "r2d2", "chrono", "serde_json", "uuid"] }
+hex = { workspace = true }
 log = { workspace = true }
+sha2 = { workspace = true }
 serde_json = { workspace = true }
 
 [lints]
