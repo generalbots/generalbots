@@ -1031,7 +1031,7 @@ impl BackgroundFill {
 }
 
 /// The layer that supplied the effective background.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum PartKind {
     Slide,
     Layout,
@@ -1078,6 +1078,7 @@ impl ResolvedBackground {
                 gradient: None,
                 image_url: None,
                 image_fit: None,
+                inherited_elements: Vec::new(),
             },
             BackgroundFill::Gradient {
                 gradient_type,
@@ -1099,6 +1100,7 @@ impl ResolvedBackground {
                 }),
                 image_url: None,
                 image_fit: None,
+                inherited_elements: Vec::new(),
             },
             BackgroundFill::Image { src, fit, .. } => SlideBackground {
                 bg_type: "image".to_string(),
@@ -1106,6 +1108,7 @@ impl ResolvedBackground {
                 gradient: None,
                 image_url: Some(src.clone()),
                 image_fit: Some(fit.clone()),
+                inherited_elements: Vec::new(),
             },
             BackgroundFill::None => SlideBackground {
                 bg_type: "solid".to_string(),
@@ -1113,6 +1116,7 @@ impl ResolvedBackground {
                 gradient: None,
                 image_url: None,
                 image_fit: None,
+                inherited_elements: Vec::new(),
             },
             BackgroundFill::Unsupported { color, .. } => SlideBackground {
                 bg_type: "solid".to_string(),
@@ -1125,6 +1129,7 @@ impl ResolvedBackground {
                 gradient: None,
                 image_url: None,
                 image_fit: None,
+                inherited_elements: Vec::new(),
             },
         }
     }
@@ -1134,7 +1139,7 @@ impl ResolvedBackground {
 // Resolved placeholder / inherited artwork
 // ---------------------------------------------------------------------------
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ResolvedFrame {
     pub x: f64,
     pub y: f64,
@@ -1170,7 +1175,7 @@ pub struct ResolvedBody {
     pub wrap: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, Default, serde::Serialize, serde::Deserialize)]
 pub struct ResolvedTextStyle {
     pub font_family: Option<String>,
     /// Editor pixels (`a:rPr/@sz` is hundredths of a point = px * 75).
@@ -1329,14 +1334,14 @@ impl ResolvedPlaceholder {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum InheritedElementKind {
     Shape,
     Picture,
 }
 
 /// A layout or master element composed behind the slide's editable content.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct InheritedElement {
     pub origin: PartKind,
     /// Source part (`ppt/slideMasters/slideMaster1.xml`, …).
