@@ -133,6 +133,111 @@ impl CapacityTier {
     }
 }
 
+/// Resource-aware Vibe environment density. `allocatable_*` values are the
+/// host budget the operator is willing to allocate (physical capacity times an
+/// explicit CPU-overcommit policy for container workloads), not raw hardware
+/// specs; all densities are qualification targets to measure per workload tier.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VibeEnvironmentDensity {
+    pub allocatable_cpu_millicores: u32,
+    pub allocatable_memory_mb: u64,
+    pub allocatable_disk_mb: u64,
+    pub cpu_millicores_per_environment: u32,
+    pub memory_mb_per_environment: u64,
+    pub disk_mb_per_environment: u64,
+    pub max_environments_per_host: u32,
+}
+
+impl VibeEnvironmentDensity {
+    /// Lightweight agent/container sandbox (for example 250m CPU, 512 MiB RAM,
+    /// 2 GiB copy-on-write root/workspace delta, pre-baked image).
+    #[must_use]
+    pub fn light_agent_container() -> Self {
+        Self {
+            allocatable_cpu_millicores: 512_000,
+            allocatable_memory_mb: 524_288,
+            allocatable_disk_mb: 4_000_000,
+            cpu_millicores_per_environment: 250,
+            memory_mb_per_environment: 512,
+            disk_mb_per_environment: 2_048,
+            max_environments_per_host: 1_024,
+        }
+    }
+
+    /// Standard interactive workspace/Incus container (1 CPU, 1 GiB RAM,
+    /// 4 GiB isolated disk delta) with the same allocatable host budget.
+    #[must_use]
+    pub fn standard_workspace() -> Self {
+        Self {
+            allocatable_cpu_millicores: 512_000,
+            allocatable_memory_mb: 524_288,
+            allocatable_disk_mb: 4_000_000,
+            cpu_millicores_per_environment: 1_000,
+            memory_mb_per_environment: 1_024,
+            disk_mb_per_environment: 4_096,
+            max_environments_per_host: 512,
+        }
+    }
+
+    /// Heavy project environment (2 CPU, 4 GiB RAM, 8 GiB disk delta).
+    #[must_use]
+    pub fn heavy_workspace() -> Self {
+        Self {
+            allocatable_cpu_millicores: 512_000,
+            allocatable_memory_mb: 524_288,
+            allocatable_disk_mb: 4_000_000,
+            cpu_millicores_per_environment: 2_000,
+            memory_mb_per_environment: 4_096,
+            disk_mb_per_environment: 8_192,
+            max_environments_per_host: 256,
+        }
+    }
+
+    pub fn validate(&self) -> Result<(), String> {
+        if self.allocatable_cpu_millicores == 0
+            || self.allocatable_memory_mb == 0
+            || self.allocatable_disk_mb == 0
+            || self.cpu_millicores_per_environment == 0
+            || self.memory_mb_per_environment == 0
+            || self.disk_mb_per_environment == 0
+            || self.max_environments_per_host == 0
+        {
+            return Err("vibe density resource values must be positive".to_string());
+        }
+        if u64::from(self.cpu_millicores_per_environment)
+            > u64::from(self.allocatable_cpu_millicores)
+            || self.memory_mb_per_environment > self.allocatable_memory_mb
+            || self.disk_mb_per_environment > self.allocatable_disk_mb
+        {
+            return Err(
+                "one Vibe environment cannot exceed the host allocatable budget".to_string(),
+            );
+        }
+        Ok(())
+    }
+
+    /// Effective environments per host after reserved headroom, bounded by
+    /// CPU, memory, disk and the explicit per-host cap.
+    #[must_use]
+    pub fn environments_per_host(&self, reserved_headroom_percent: u8) -> u64 {
+        let headroom = 100_u64.saturating_sub(u64::from(reserved_headroom_percent.min(90)));
+        let cpu_capacity = u64::from(self.allocatable_cpu_millicores)
+            .saturating_mul(headroom)
+            / 100
+            / u64::from(self.cpu_millicores_per_environment.max(1));
+        let memory_capacity = self.allocatable_memory_mb.saturating_mul(headroom)
+            / 100
+            / self.memory_mb_per_environment.max(1);
+        let disk_capacity = self.allocatable_disk_mb.saturating_mul(headroom)
+            / 100
+            / self.disk_mb_per_environment.max(1);
+        cpu_capacity
+            .min(memory_capacity)
+            .min(disk_capacity)
+            .min(u64::from(self.max_environments_per_host))
+    }
+}
+
 /// One cell's node layout and explicit per-node concurrency limits.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CellNodeProfile {
@@ -358,6 +463,12 @@ impl CellNodeProfile {
             .saturating_mul(u64::from(self.vms_per_host))
             .saturating_mul(self.headroom_percent())
             / 100
+    }
+
+    #[must_use]
+    pub fn vibe_capacity_per_cell(&self, density: &VibeEnvironmentDensity) -> u64 {
+        u64::from(self.vibe_hosts)
+            .saturating_mul(density.environments_per_host(self.reserved_headroom_percent))
     }
 }
 
@@ -593,6 +704,38 @@ fn ceil_div_rate(demand: f64, capacity: u64) -> u64 {
 /// capacity limits. This is the planning step that replaces a single global
 /// server-count estimate with `cells × per-cell infrastructure`.
 pub fn plan_cell_capacity(request: &CellCapacityRequest) -> Result<CellCapacityPlan, String> {
+    plan_cell_capacity_for_vibe(request, request.cell.vm_capacity_per_cell())
+}
+
+/// Same planner with a resource-aware Vibe environment density model. Use this
+/// to evaluate lightweight containers, idle scale-to-zero and higher host
+/// density instead of assuming the legacy `vms_per_host` target.
+pub fn plan_cell_capacity_with_vibe_density(
+    request: &CellCapacityRequest,
+    density: &VibeEnvironmentDensity,
+) -> Result<CellCapacityPlan, String> {
+    density.validate()?;
+    request.validate()?;
+    let vibe_capacity = request.cell.vibe_capacity_per_cell(density);
+    if vibe_capacity == 0 {
+        return Err(
+            "vibe density yields zero environments per cell after reserved headroom".to_string(),
+        );
+    }
+    let mut plan = plan_cell_capacity_for_vibe(request, vibe_capacity)?;
+    plan.notes.push(format!(
+        "Vibe density model: {} environment(s)/host ({} hosts/cell) -> {} environments/cell; limited by CPU/memory/disk/max-per-host",
+        density.environments_per_host(request.cell.reserved_headroom_percent),
+        request.cell.vibe_hosts,
+        vibe_capacity
+    ));
+    Ok(plan)
+}
+
+fn plan_cell_capacity_for_vibe(
+    request: &CellCapacityRequest,
+    vibe_capacity_per_cell: u64,
+) -> Result<CellCapacityPlan, String> {
     request.validate()?;
     let cell = &request.cell;
     let demand = &request.demand;
@@ -654,10 +797,10 @@ pub fn plan_cell_capacity(request: &CellCapacityRequest) -> Result<CellCapacityP
         CapacityDimension {
             name: "active_vibe_environments".to_string(),
             demand: demand.active_vibe_environments,
-            capacity_per_cell: cell.vm_capacity_per_cell(),
+            capacity_per_cell: vibe_capacity_per_cell,
             cells_required: ceil_div(
                 demand.active_vibe_environments,
-                cell.vm_capacity_per_cell(),
+                vibe_capacity_per_cell,
             ),
         },
     ];
@@ -726,7 +869,7 @@ pub fn plan_cell_capacity(request: &CellCapacityRequest) -> Result<CellCapacityP
         "per-cell capacity model; multiply per-cell infrastructure by cells_total".to_string(),
         format!("per-cell connection capacity: {}", cell.connection_capacity_per_cell()),
         format!("per-cell operation capacity: {}", cell.operation_capacity_per_cell()),
-        format!("per-cell VM capacity: {}", cell.vm_capacity_per_cell()),
+        format!("per-cell VM capacity: {}", vibe_capacity_per_cell),
         "each cell owns one PostgreSQL authority, Redis namespace, storage prefix and placement shard set".to_string(),
     ];
     if demand.tolerate_one_cell_loss {
@@ -902,6 +1045,34 @@ mod tests {
             .notes
             .iter()
             .any(|note| note.contains("one-cell failure tolerance")));
+    }
+
+    #[test]
+    fn vibe_density_model_reduces_cells_for_light_containers_and_size_to_zero() {
+        let request = CellCapacityRequest::preset(CapacityTier::ProviderScale);
+        let default_plan = plan_cell_capacity(&request)
+            .unwrap_or_else(|error| panic!("{error}"));
+        let light = VibeEnvironmentDensity::light_agent_container();
+        let standard = VibeEnvironmentDensity::standard_workspace();
+        let heavy = VibeEnvironmentDensity::heavy_workspace();
+        assert_eq!(light.environments_per_host(20), 819);
+        assert_eq!(standard.environments_per_host(20), 409);
+        let light_plan = plan_cell_capacity_with_vibe_density(&request, &light)
+            .unwrap_or_else(|error| panic!("{error}"));
+        let standard_plan = plan_cell_capacity_with_vibe_density(&request, &standard)
+            .unwrap_or_else(|error| panic!("{error}"));
+        let heavy_plan = plan_cell_capacity_with_vibe_density(&request, &heavy)
+            .unwrap_or_else(|error| panic!("{error}"));
+        assert!(light_plan.cells_total < standard_plan.cells_total);
+        assert!(standard_plan.cells_total < default_plan.cells_total);
+        assert!(heavy_plan.cells_total > default_plan.cells_total);
+        assert_eq!(light_plan.cells_total, 44);
+        assert_eq!(standard_plan.cells_total, 84);
+        assert_eq!(light_plan.totals.postgres_authorities, light_plan.cells_total);
+        assert!(light_plan
+            .notes
+            .iter()
+            .any(|note| note.contains("Vibe density model")));
     }
 
     #[test]

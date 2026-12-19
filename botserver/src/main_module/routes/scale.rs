@@ -1323,6 +1323,8 @@ struct CapacityPlanRequest {
     demand: Option<botcontracts::capacity::RegionalDemand>,
     #[serde(default)]
     cell: Option<botcontracts::capacity::CellNodeProfile>,
+    #[serde(default)]
+    vibe_density: Option<botcontracts::capacity::VibeEnvironmentDensity>,
 }
 
 #[cfg(feature = "security")]
@@ -1353,6 +1355,7 @@ async fn capacity_plan_handler(
             "administrator access required",
         ));
     }
+    let vibe_density = request.vibe_density;
     let tier = parse_capacity_tier(request.tier.as_deref())?;
     let mut plan_request = botcontracts::capacity::CellCapacityRequest::preset(tier);
     if let Some(demand) = request.demand {
@@ -1361,8 +1364,12 @@ async fn capacity_plan_handler(
     if let Some(cell) = request.cell {
         plan_request.cell = cell;
     }
-    let plan = botcontracts::capacity::plan_cell_capacity(&plan_request)
-        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
+    let plan = if let Some(density) = vibe_density {
+        botcontracts::capacity::plan_cell_capacity_with_vibe_density(&plan_request, &density)
+    } else {
+        botcontracts::capacity::plan_cell_capacity(&plan_request)
+    }
+    .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
     Ok(Json(json!({ "status": "ok", "plan": plan })))
 }
 
@@ -1391,5 +1398,27 @@ async fn capacity_presets_handler(
         let value = serde_json::to_value(plan).unwrap_or(Value::Null);
         presets.insert(tier.label().to_string(), value);
     }
-    Ok(Json(json!({ "status": "ok", "presets": presets })))
+    let mut vibe_densities = serde_json::Map::new();
+    for (name, density) in [
+        (
+            "light_agent_container",
+            botcontracts::capacity::VibeEnvironmentDensity::light_agent_container(),
+        ),
+        (
+            "standard_workspace",
+            botcontracts::capacity::VibeEnvironmentDensity::standard_workspace(),
+        ),
+        (
+            "heavy_workspace",
+            botcontracts::capacity::VibeEnvironmentDensity::heavy_workspace(),
+        ),
+    ] {
+        let value = serde_json::to_value(density).unwrap_or(Value::Null);
+        vibe_densities.insert(name.to_string(), value);
+    }
+    Ok(Json(json!({
+        "status": "ok",
+        "presets": presets,
+        "vibe_densities": vibe_densities,
+    })))
 }

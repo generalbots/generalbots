@@ -219,6 +219,73 @@ Runtime cell identity comes from `GB_CELL_ID`, `GB_REGION_ID`,
 `GB_CELL_ENDPOINT`, `GB_CELL_EVENT_PARTITIONS` and `GB_CELL_PLACEMENT_SHARDS`.
 Unset values keep the `local`/`default` single-machine profile.
 
+## Reducing the active Vibe environment bottleneck
+
+In the provider-scale preset, active Vibe environments are the binding
+dimension because the planner uses a conservative `256 environments/host`
+(`32 Vibe hosts/cell`, 20% headroom → 6,553 environments/cell). There are two
+different problems to improve:
+
+1. **Physical density per host** — how many running Incus environments a host
+   can actually hold safely.
+2. **Cell topology** — how many Vibe hosts are grouped in one cell before
+   paying for another cell's PostgreSQL/Redis/storage/outbox/placement/role
+   infrastructure.
+
+### Levers, in priority order
+
+1. **Make environments lighter.** The current Vibe lifecycle already uses
+   Incus containers with CPU/memory limits; default tiers are 1 CPU/1 GiB,
+   medium 2 CPU/2 GiB and large 4 CPU/4 GiB. Use the smallest tier that fits
+   the workload, keep a pre-baked image with dependencies/CodeGraph installed
+   once instead of per environment, and prefer containers or microVMs over
+   full VMs for agent sandboxes. Separate agent-home/lightweight sandboxes from
+   heavy project environments.
+2. **Scale to zero and suspend idle environments.** Do not count every
+   provisioned workspace as active. Stop or snapshot idle environments after a
+   TTL, restore on demand from snapshot, and keep a small warm pool for latency.
+   The `active_vibe_environments` demand is running concurrency; provisioned
+   workspaces are storage, not always-on host count.
+3. **Model CPU/memory/disk, not only VM count.** `VibeEnvironmentDensity`
+   (`light_agent_container`, `standard_workspace`, `heavy_workspace`) caps
+   density by allocatable CPU, memory, disk and max-per-host. The API
+   `POST /api/scale/capacity/plan` accepts an optional `vibe_density` object;
+   `GET /api/scale/capacity/presets` includes the density presets. Values are
+   targets to qualify on real hardware, not guarantees.
+4. **Cheap workspace storage and fast clones.** Use copy-on-write root/workspace
+   deltas and shared base images instead of one full disk per environment;
+   attach the durable shared workspace volume for persistent data; monitor
+   storage IOPS/latency because it often binds before CPU/RAM in VM hosts.
+5. **Group more Vibe hosts per cell when control overhead dominates.** Raising
+   `vibe_hosts` per cell reduces duplicated cell databases/Redis/storage and
+   other role nodes, while total Vibe hosts still follow density. Balance cell
+   failure blast radius and migration size against duplicated infrastructure.
+6. **Resource-aware placement and dense bin packing.** `HostRecord::eligible`
+   now rejects hosts at CPU, memory or disk headroom (using the reserved
+   headroom percentage), in addition to host max-VM capacity and heartbeat
+   freshness. Combine with sharded placement and placement-generation fencing
+   so high-density hosts stay balanced without one global placement lock.
+7. **Idle/cold tiers and separate pools.** Put interactive sessions on a dense
+   container pool, heavy builds/VMs on a smaller high-memory pool, and batch
+   agents on ephemeral containers. This avoids sizing every environment for
+   the heaviest workload.
+
+Illustrative effect on the provider-scale preset with 1,000,000 active Vibe
+environments, `provider_cell` (32 Vibe hosts/cell, 4 regions, one-cell failure
+tolerance, 128 physical cores / 512 GiB / 4 TB allocatable budget with 4× CPU
+overcommit as an explicit qualification target):
+
+| Density model | Effective envs/host | Envs/cell | Cells | Logical role nodes | Vibe hosts |
+|---|---:|---:|---:|---:|---:|
+| Legacy preset (`vms_per_host=256`) | 256 | 6,553 | 160 | 13,440 | 5,120 |
+| `standard_workspace` (1 CPU/1 GiB/4 GiB) | 409 | 13,088 | 84 | 7,056 | 2,688 |
+| `light_agent_container` (250m/512 MiB/2 GiB) | 819 | 26,208 | 44 | 3,696 | 1,408 |
+
+The physical host count still needs benchmarks for actual Incus startup,
+density, CPU overcommit policy, disk IOPS and network. Do not claim the dense
+numbers until measured on the target hardware; the model exists to show which
+levers move the bottleneck and to keep the assumptions explicit.
+
 ## Relationship to the existing Incus installer and botserver containers
 
 The existing installer (`botcorepkg::facade_container::install_container`,

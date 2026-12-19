@@ -161,6 +161,14 @@ impl HostRecord {
         if self.memory_mb_used >= usable_mem {
             return false;
         }
+        let usable_cpu = u64::from(self.cpu_millicores_total).saturating_mul(100 - headroom) / 100;
+        if u64::from(self.cpu_millicores_used) >= usable_cpu {
+            return false;
+        }
+        let usable_disk = self.disk_mb_total.saturating_mul(100 - headroom) / 100;
+        if self.disk_mb_used >= usable_disk {
+            return false;
+        }
         required_labels
             .iter()
             .all(|label| self.labels.iter().any(|present| present == label))
@@ -286,5 +294,38 @@ mod tests {
         )
         .unwrap_or_else(|| panic!("expected host"));
         assert_eq!(decision.host_id, "ready");
+    }
+}
+
+#[cfg(test)]
+mod headroom_tests {
+    use super::*;
+
+    fn host_with(cpu_used: u32, disk_used: u64) -> HostRecord {
+        HostRecord {
+            host_id: "host-x".to_string(),
+            address: "host-x.internal".to_string(),
+            state: HostState::Ready,
+            cpu_millicores_total: 16_000,
+            cpu_millicores_used: cpu_used,
+            memory_mb_total: 32_768,
+            memory_mb_used: 1_024,
+            disk_mb_total: 200_000,
+            disk_mb_used: disk_used,
+            active_vms: 1,
+            max_vms: 256,
+            labels: vec!["incus".to_string()],
+            version: "7.1.3".to_string(),
+            last_heartbeat_ms: 1_000,
+            reserved_headroom_percent: 20,
+        }
+    }
+
+    #[test]
+    fn placement_rejects_hosts_without_cpu_or_disk_headroom() {
+        assert!(host_with(1_000, 1_000).eligible(&["incus".to_string()], 1_100, 5_000));
+        // 80% of 16,000 millicores is 12,800; 90% of 200,000 MB is 160,000.
+        assert!(!host_with(12_900, 1_000).eligible(&["incus".to_string()], 1_100, 5_000));
+        assert!(!host_with(1_000, 160_001).eligible(&["incus".to_string()], 1_100, 5_000));
     }
 }
