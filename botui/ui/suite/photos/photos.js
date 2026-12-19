@@ -406,6 +406,7 @@
   }
   function bootPhotos() {
     bindGalleryDispose();
+    window.GBPhotosSession?.watch(root, load);
     if (window.GBPhotosWallpapers && typeof window.GBPhotosWallpapers.init === "function") {
       window.GBPhotosWallpapers.init();
     }
@@ -466,9 +467,10 @@
   };
   window.gbPhotosOpenLocalFile = openLocalFile;
   window.GBPhotos = root.gbPhotos;
+  const ready = function () { Promise.resolve(window.GBPhotosSession?.ready).then(bootPhotos); };
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", bootPhotos, { once: true });
+    document.addEventListener("DOMContentLoaded", ready, { once: true });
   } else {
-    bootPhotos();
+    ready();
   }
 })();

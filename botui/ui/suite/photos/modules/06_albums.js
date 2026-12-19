@@ -16,6 +16,7 @@
   var injectedUser = "";
   var albums = [];
   var activeId = "";
+  var loadedScope;
   var undoStack = [];
   var listeners = [];
   var status = { key: "", fallback: "", params: null, error: false };
@@ -27,24 +28,18 @@
 
   function userScope() {
     if (injectedUser) return injectedUser;
-    try {
-      if (window.GBAuthGuard && typeof window.GBAuthGuard.getUser === "function") {
-        var user = window.GBAuthGuard.getUser();
-        if (user && user.id) return String(user.id);
-      }
-      if (window.__GB_SESSION__ && window.__GB_SESSION__.user_id) return String(window.__GB_SESSION__.user_id);
-      var raw = window.localStorage.getItem("gb-user-data");
-      if (raw) {
-        var data = JSON.parse(raw);
-        var id = data && (data.id || data.sub || data.user_id);
-        if (id) return String(id);
-      }
-    } catch (error) { logError(error, "photos-albums-user"); }
-    return "anonymous";
+    if (window.__GB_SESSION__?.is_authenticated && window.__GB_SESSION__.user_id) {
+      return String(window.__GB_SESSION__.user_id);
+    }
+    // The no-security desktop profile serves one local owner.
+    return window.productConfig?.no_security === true ? "anonymous" : "";
   }
 
   function storage() { return injectedStore || window.localStorage; }
-  function storageKey() { return STORE_PREFIX + userScope(); }
+  function storageKey() {
+    var id = userScope();
+    return id ? STORE_PREFIX + id : "";
+  }
 
   function memberOf(ref) {
     if (!ref) return null;
@@ -65,9 +60,10 @@
     };
   }
 
-  function readAll() {
+  function readAll(scope) {
+    if (!scope) return [];
     try {
-      var raw = storage().getItem(storageKey());
+      var raw = storage().getItem(scope);
       if (!raw) return [];
       var parsed = JSON.parse(raw);
       var list = parsed && Array.isArray(parsed.albums) ? parsed.albums : (Array.isArray(parsed) ? parsed : []);
@@ -79,8 +75,9 @@
   }
 
   function writeAll(next) {
+    if (!loadedScope || loadedScope !== storageKey()) return false;
     try {
-      storage().setItem(storageKey(), JSON.stringify({ albums: next, updatedAt: new Date().toISOString() }));
+      storage().setItem(loadedScope, JSON.stringify({ albums: next, updatedAt: new Date().toISOString() }));
       return true;
     } catch (error) {
       logError(error, "photos-albums-write");
@@ -264,9 +261,11 @@
   }
 
   function load() {
-    albums = readAll();
+    loadedScope = storageKey();
+    albums = readAll(loadedScope);
     activeId = "";
     undoStack = [];
+    status = { key: "", fallback: "", params: null, error: false };
     notify();
   }
 
@@ -280,6 +279,11 @@
   function init() {
     if (init.bound) return;
     init.bound = true;
+    ["gb:session:ready", "gb:session:cleared"].forEach(function (event) {
+      window.addEventListener(event, function () {
+        if (loadedScope !== storageKey()) load();
+      });
+    });
     load();
   }
 
