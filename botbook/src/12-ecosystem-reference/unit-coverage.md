@@ -13,7 +13,7 @@ The attribute count is a static function count, not a line-coverage percentage, 
 
 - Workspace members (Cargo.toml): **124**
 - `.rs` files scanned: **7530**
-- Test attributes (`#[test]` / `#[tokio::test]`): **15451**
+- Test attributes (`#[test]` / `#[tokio::test]`): **15452**
 - Members with source test attributes: **119**
 - Members with no source test attributes: **5**
 - Members with 1–4 test attributes: **5**
@@ -93,7 +93,7 @@ Run one crate at a time (`cargo test -p <crate> --lib`); the workspace graph doe
 | `botlearn` | `botserver/crates/botlearn` | lib | 54 | `certification`, `content_store`, `gamification`, `routes_learn`, +1 more |
 | `botvision` | `botserver/crates/botvision` | lib | 53 | `blocks (integration)`, `engine (integration)`, `mod (integration)`, `sources (integration)` |
 | `botsampledata` | `botserver/crates/botsampledata` | lib | 50 | `data`, `drive`, `programs`, `sample` |
-| `botretail` | `botserver/crates/botretail` | lib | 48 | `catalog`, `pos`, `pricing`, `promotion`, +1 more |
+| `botretail` | `botserver/crates/botretail` | lib | 49 | `catalog`, `pos`, `pricing`, `promotion`, +1 more |
 | `botcanvas` | `botserver/crates/botcanvas` | lib | 47 | `auth`, `convert`, `export`, `models`, +2 more |
 | `boteval` | `botserver/crates/boteval` | lib; bin: boteval-run; feature-gated test files: 1 | 45 | inline `#[cfg(test)]` modules |
 | `botdatabase` | `botserver/crates/botdatabase` | lib | 43 | inline `#[cfg(test)]` modules |
@@ -306,7 +306,7 @@ Generated from `workspace-test-matrix.toml` and the workflow selectors in the tr
 | `botpublic` | 0 | workspace-test maintainers | No source test attributes under the member tree; there is no unit-test selection to claim yet. | #4162 review: add focused tests or record the explicit thin-glue rationale |
 | `botqdrant` | 25 | workspace-test maintainers | Library has source test attributes but is not in the workspace-tests matrix yet; no full-library selector is claimed. | #4162 follow-up: add to workspace-tests after the per-crate memory budget check |
 | `botresearch` | 35 | workspace-test maintainers | Library has source test attributes but is not in the workspace-tests matrix yet; no full-library selector is claimed. | #4162 follow-up: add to workspace-tests after the per-crate memory budget check |
-| `botretail` | 48 | workspace-test maintainers | Library has source test attributes but is not in the workspace-tests matrix yet; no full-library selector is claimed. | #4162 follow-up: add to workspace-tests after the per-crate memory budget check |
+| `botretail` | 49 | workspace-test maintainers | Library has source test attributes but is not in the workspace-tests matrix yet; no full-library selector is claimed. | #4162 follow-up: add to workspace-tests after the per-crate memory budget check |
 | `botsampledata` | 50 | workspace-test maintainers | Library has source test attributes but is not in the workspace-tests matrix yet; no full-library selector is claimed. | #4162 follow-up: add to workspace-tests after the per-crate memory budget check |
 | `botsearch` | 5 | workspace-test maintainers | Library has source test attributes but is not in the workspace-tests matrix yet; no full-library selector is claimed. | #4162 follow-up: add to workspace-tests after the per-crate memory budget check |
 | `botsecurity` | 17 | workspace-test maintainers | Library has source test attributes but is not in the workspace-tests matrix yet; no full-library selector is claimed. | #4162 follow-up: add to workspace-tests after the per-crate memory budget check |

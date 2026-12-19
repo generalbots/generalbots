@@ -199,9 +199,10 @@ pub async fn list_branches(
     headers: HeaderMap,
 ) -> Result<axum::Json<serde_json::Value>, (StatusCode, String)> {
     db::ensure_schema_sync()?;
-    let branch = resolve_branch(&headers);
     let pool = db::pool()?;
     let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
+    let scope = botcore::shared::tenant::branch_from_request(&headers, &mut conn);
+    let branch = crate::mutations::verified_workspace(scope)?;
     #[derive(diesel::QueryableByName)]
     struct Row {
         #[diesel(sql_type = diesel::sql_types::Uuid)] id: Uuid,

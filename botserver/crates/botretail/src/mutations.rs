@@ -50,27 +50,27 @@ pub struct RetailReadQuery {
     pub period: Option<String>,
 }
 
-fn read_branch(headers: &HeaderMap, query: &RetailReadQuery) -> Result<Uuid, (StatusCode, String)> {
-    let claim = resolve_branch(headers);
+pub(crate) fn verified_workspace(scope: Option<Uuid>) -> Result<Uuid, (StatusCode, String)> {
+    scope.ok_or_else(|| (StatusCode::UNAUTHORIZED, "Missing workspace scope".to_string()))
+}
+
+fn read_branch(
+    scope: Option<Uuid>,
+    query: &RetailReadQuery,
+) -> Result<(Uuid, Uuid), (StatusCode, String)> {
+    let claim = verified_workspace(scope)?;
     let requested = query
         .branch_id
         .as_deref()
         .map(str::trim)
         .filter(|value| !value.is_empty() && !value.eq_ignore_ascii_case("all"));
     match requested {
-        None => Ok(claim),
+        None => Ok((claim, claim)),
         Some(raw) => {
             let parsed = Uuid::parse_str(raw).map_err(|_| {
                 (StatusCode::BAD_REQUEST, format!("Invalid branch_id '{raw}'"))
             })?;
-            if claim == Uuid::nil() || parsed == claim {
-                Ok(parsed)
-            } else {
-                Err((
-                    StatusCode::FORBIDDEN,
-                    "Requested branch is outside the caller scope".to_string(),
-                ))
-            }
+            Ok((claim, parsed))
         }
     }
 }
@@ -88,23 +88,35 @@ async fn relation_exists(conn: &mut diesel::PgConnection, name: &str) -> bool {
         .unwrap_or(false)
 }
 
-/// Resolves the display name of the requested branch from `retail_branches`.
-/// An absent record yields an empty label instead of borrowing an unrelated
-/// field such as the product SKU.
-async fn branch_display_name(conn: &mut diesel::PgConnection, branch: Uuid) -> String {
-    if !relation_exists(conn, "retail_branches").await {
-        return String::new();
+/// The picker sends retail_branches.id. Only stores returned by the caller's
+/// branch list are selectable. A verified global claim is a scope, not a wildcard.
+async fn authorize_store(
+    conn: &mut diesel::PgConnection,
+    claim: Uuid,
+    branch: Uuid,
+) -> Result<String, (StatusCode, String)> {
+    if claim == branch && !relation_exists(conn, "retail_branches").await {
+        return Ok(String::new());
     }
     #[derive(diesel::QueryableByName)]
     struct BranchNameRow {
         #[diesel(sql_type = diesel::sql_types::Text)]
         name: String,
     }
-    diesel::sql_query("SELECT name FROM retail_branches WHERE id = $1 LIMIT 1")
+    let store = diesel::sql_query("SELECT name FROM retail_branches WHERE id = $1 AND branch_id = $2")
         .bind::<diesel::sql_types::Uuid, _>(branch)
+        .bind::<diesel::sql_types::Uuid, _>(claim)
         .get_result::<BranchNameRow>(conn)
-        .map(|row| row.name)
-        .unwrap_or_default()
+        .optional()
+        .map_err(db::map_diesel_err)?;
+    match store {
+        Some(row) => Ok(row.name),
+        None if branch == claim => Ok(String::new()),
+        None => Err((
+            StatusCode::FORBIDDEN,
+            "Requested branch is outside the caller scope".to_string(),
+        )),
+    }
 }
 
 /// Availability and quantities exposed to the Retail stock table. Unlimited
@@ -138,9 +150,11 @@ pub async fn list_stock(
     headers: HeaderMap,
     Query(query): Query<RetailReadQuery>,
 ) -> Result<axum::Json<Value>, (StatusCode, String)> {
-    let branch = read_branch(&headers, &query)?;
     let pool = db::pool()?;
     let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
+    let scope = botcore::shared::tenant::branch_from_request(&headers, &mut conn);
+    let (claim, branch) = read_branch(scope, &query)?;
+    let branch_name = authorize_store(&mut conn, claim, branch).await?;
     if !relation_exists(&mut conn, "pos_products").await {
         return Err((
             StatusCode::SERVICE_UNAVAILABLE,
@@ -160,7 +174,6 @@ pub async fn list_stock(
         None
     };
     let (effective, unmatched_products) = botpos::product_map::effective_products(rows, products);
-    let branch_name = branch_display_name(&mut conn, branch).await;
     let mut items: Vec<Value> = effective
         .into_iter()
         .map(|(r, view)| {
@@ -250,10 +263,12 @@ pub async fn list_top_products(
     Query(query): Query<RetailReadQuery>,
 ) -> Result<axum::Json<Value>, (StatusCode, String)> {
     use std::collections::HashMap;
-    let branch = read_branch(&headers, &query)?;
     let since = period_start(query.period.as_deref());
     let pool = db::pool()?;
     let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
+    let scope = botcore::shared::tenant::branch_from_request(&headers, &mut conn);
+    let (claim, branch) = read_branch(scope, &query)?;
+    authorize_store(&mut conn, claim, branch).await?;
     if !relation_exists(&mut conn, "pos_orders").await {
         return Err((
             StatusCode::SERVICE_UNAVAILABLE,
@@ -378,6 +393,17 @@ mod tests {
     use super::*;
     use botpos::product_map::ProductView;
     use rust_decimal_macros::dec;
+
+    #[test]
+    fn unsigned_requests_never_inherit_global_stock_or_a_requested_store() {
+        for branch_id in [None, Some("all".to_string()), Some(Uuid::new_v4().to_string())] {
+            let query = RetailReadQuery { branch_id, period: None };
+            assert!(matches!(
+                read_branch(None, &query),
+                Err((StatusCode::UNAUTHORIZED, _))
+            ));
+        }
+    }
 
     fn view(stock: i64, availability: &'static str, available: Option<i64>) -> ProductView {
         ProductView {
