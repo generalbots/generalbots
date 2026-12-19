@@ -9,7 +9,9 @@ repository = "https://github.com/generalbots/generalbots"
 
 [dependencies]
 botlib = { workspace = true, features = ["database"] }
+botcontracts = { workspace = true }
 botcontracts-storage = { workspace = true }
+botscale-pg = { workspace = true }
 botdrive = { workspace = true }
 botuifragments = { workspace = true }
 axum = { workspace = true, features = ["ws", "multipart", "macros"] }
