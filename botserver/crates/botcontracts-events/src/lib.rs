@@ -153,7 +153,7 @@ impl std::fmt::Display for ReplayError {
 
 /// Tracks high-water mark between replay and live consumption so a frame that
 /// arrives during the switch is delivered exactly once.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct ReplayBridge {
     pub live_watermark: u64,
     pub last_delivered: u64,
