@@ -313,7 +313,7 @@ mod tests {
     fn rollback_produces_neither_visible_result_nor_event() {
         let log = OutboxLog::new();
         let result: Result<((), EventEnvelope), String> = log.append_with_business_write(
-            || Err("transaction rolled back".to_string()),
+            || -> Result<(), String> { Err("transaction rolled back".to_string()) },
             "t1",
             "chat-1",
             "chat.done",

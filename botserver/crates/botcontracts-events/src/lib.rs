@@ -270,6 +270,9 @@ mod tests {
         assert!(bridge.push_live(sample(2)));
         assert!(!bridge.push_live(sample(2)));
         let drained = bridge.drain_after(1);
-        assert_eq!(drained.iter().map(|e| e.sequence).collect::<Vec<_>>(), vec![2]);
+        assert_eq!(
+            drained.iter().map(|event| event.sequence).collect::<Vec<_>>(),
+            vec![2]
+        );
     }
 }

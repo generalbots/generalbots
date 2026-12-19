@@ -35,7 +35,7 @@ async fn runtime_handler(
         "draining": crate::scale_runtime::is_draining(),
         "replica_id": std::env::var("GB_REPLICA_ID").ok(),
         "capabilities": role.capabilities().iter().map(|c| c.as_str()).collect::<Vec<_>>(),
-        "viewer": user.user_id,
+        "viewer": user.user_id.to_string(),
     }))
 }
 

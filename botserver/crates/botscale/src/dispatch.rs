@@ -82,10 +82,11 @@ impl Dispatcher {
                 reason,
             });
         }
+        let heartbeat_ttl_ms = state.heartbeat_ttl_ms;
         let worker_id = state
             .workers
             .values()
-            .filter(|worker| worker.accepts(&request, now_ms, state.heartbeat_ttl_ms))
+            .filter(|worker| worker.accepts(&request, now_ms, heartbeat_ttl_ms))
             .min_by_key(|worker| worker.active_jobs)
             .map(|worker| worker.worker_id.clone());
         if let Some(worker_id) = worker_id {
@@ -119,7 +120,8 @@ impl Dispatcher {
         let Some(worker) = state.workers.get(worker_id).cloned() else {
             return Err("unknown worker".to_string());
         };
-        if now_ms.saturating_sub(worker.last_heartbeat_ms) > state.heartbeat_ttl_ms {
+        let heartbeat_ttl_ms = state.heartbeat_ttl_ms;
+        if now_ms.saturating_sub(worker.last_heartbeat_ms) > heartbeat_ttl_ms {
             return Err("worker heartbeat stale".to_string());
         }
         if worker.active_jobs >= worker.max_concurrency {
@@ -133,7 +135,7 @@ impl Dispatcher {
                     if request.deadline_ms <= now_ms {
                         continue;
                     }
-                    if worker.accepts(request, now_ms, state.heartbeat_ttl_ms) {
+                    if worker.accepts(request, now_ms, heartbeat_ttl_ms) {
                         selected = Some((capability, index));
                         break;
                     }

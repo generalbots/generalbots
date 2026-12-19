@@ -162,7 +162,7 @@ impl SharedAuthCoordinator {
         let Some(record) = state.csrf.get(session_id) else {
             return false;
         };
-        record.token_hash == token_hash
+        record.token_hash.as_str() == token_hash
             && now_ms < record.expires_at_ms
             && state.accepted_key_versions.contains(&record.key_version)
             && state
