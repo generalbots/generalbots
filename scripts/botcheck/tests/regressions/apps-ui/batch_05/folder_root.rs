@@ -204,5 +204,4 @@ fn title_case(value: &str, fallback: &str) -> String {
     }
 }
 
-#[cfg(not(test))]
 
