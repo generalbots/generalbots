@@ -18,6 +18,24 @@ pub fn run(root: &Path, checks: &mut Checks) {
     let flat = flatten_newlines(&source);
 
     checks.matches_in(
+        &flat,
+        r#"function uploadHeaders\(json\).*?security\.getCsrfToken\(\).*?document\.cookie\.match.*?csrf_token=.*?headers\["X-CSRF-Token"\] = token"#,
+        "standalone Vision can echo the CSRF nonce without a desktop interceptor",
+    );
+    for endpoint in ["analyze", "layout/parse"] {
+        checks.matches_in(
+            &flat,
+            &format!(r#"fetch\(API_BASE \+ "/{endpoint}", \{{ method: "POST", mode: "same-origin", headers: uploadHeaders\(true\)"#),
+            "JSON analysis and layout POSTs use same-origin upload headers",
+        );
+    }
+    checks.matches_in(
+        &flat,
+        r#"fetch\(BARCODE_API, \{ method: "POST", mode: "same-origin", headers: uploadHeaders\(false\), body: barcodeBody"#,
+        "barcode upload preserves the browser-generated multipart boundary",
+    );
+
+    checks.matches_in(
         &source,
         r"runTab:\s*null",
         "the view tracks the mode that owns the current run",
