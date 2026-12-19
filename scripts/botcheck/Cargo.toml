@@ -23,7 +23,7 @@ rquickjs = { version = "=0.9.0", optional = true }
 serde = { version = "1", features = ["derive"], optional = true }
 serde_json = { version = "1", optional = true }
 regex = { version = "1", optional = true }
-html5ever = { version = "0.36.1", optional = true }
+html5ever = { version = "0.40.1", optional = true }
 url = { version = "2", optional = true }
 
 [[bin]]
