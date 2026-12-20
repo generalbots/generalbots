@@ -1,0 +1,14 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//General Bots//Sample//EN
+BEGIN:VEVENT
+UID:LOG-807-es@workday.example.test
+DTSTAMP:20260916T090000Z
+DTSTART:20260916T110000
+DTEND:20260916T113000
+SUMMARY:LOG-807 Reunión de revisión · Recogidas de la ruta norte
+DESCRIPTION:Decide si el segundo viaje puede incluir esos paquetes sin re
+ trasar las entregas.
+STATUS:CONFIRMED
+END:VEVENT
+END:VCALENDAR

@@ -1,0 +1,14 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//General Bots//Sample//EN
+BEGIN:VEVENT
+UID:SAU-915-it@workday.example.test
+DTSTAMP:20260916T090000Z
+DTSTART:20260916T110000
+DTEND:20260916T113000
+SUMMARY:SAU-915 Riunione di verifica · Agenda della clinica
+DESCRIPTION:Approva l’agenda aggiornata dopo aver controllato le sale d
+ isponibili.
+STATUS:CONFIRMED
+END:VEVENT
+END:VCALENDAR

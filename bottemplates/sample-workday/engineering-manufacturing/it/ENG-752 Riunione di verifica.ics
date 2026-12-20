@@ -1,0 +1,15 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//General Bots//Sample//EN
+BEGIN:VEVENT
+UID:ENG-752-it@workday.example.test
+DTSTAMP:20260916T090000Z
+DTSTART:20260916T110000
+DTEND:20260916T113000
+SUMMARY:ENG-752 Riunione di verifica · Manutenzione della linea di monta
+ ggio
+DESCRIPTION:Conferma la finestra di manutenzione dopo la verifica dei ric
+ ambi da parte dei tecnici.
+STATUS:CONFIRMED
+END:VEVENT
+END:VCALENDAR
