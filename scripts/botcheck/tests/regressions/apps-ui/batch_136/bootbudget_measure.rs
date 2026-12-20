@@ -94,7 +94,7 @@ fn baseline_observe_suite_totals() {
     let (_, _, t) = load();
     assert_eq!(t.scripts, 2179, "scripts");
     assert_eq!(t.script_src, 2122, "scriptSrc");
-    assert_eq!(t.blocking_script_src, 2091, "blockingScriptSrc");
+    assert_eq!(t.blocking_script_src, 2092, "blockingScriptSrc");
     assert_eq!(t.inline_script, 57, "inlineScript");
     assert_eq!(t.stylesheet, 738, "stylesheet");
     assert_eq!(t.defer_async, 30, "deferAsync");
