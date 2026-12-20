@@ -125,6 +125,13 @@ pub const SUITE_DIRS: &[&str] = &[
     "editor-partials",
     "designer-partials",
     "base-layout",
+    // #4627 — templates assets, PDF vendor bundle, audit and bundled fonts.
+    // The `tests` directory is intentionally not served as static UI.
+    "templates",
+    "vendor",
+    "audit",
+    "fonts",
+    "webfonts",
 ];
 
 pub const ROOT_FILES: &[&str] = &[

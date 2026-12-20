@@ -74,15 +74,23 @@ fn xlsx_import_has_streaming_prepass_before_full_reader() {
     let import = read(IMPORT);
     let parse = read(XLSX_PARSE);
     require_text(&import, "streaming pre-scan in `xlsx.rs`", "import documents pre-scan");
+    let book = read("botserver/crates/botsheet/src/storage/xlsx_first_window_book.rs");
     contains_all(
         &parse,
         &[
-            "fn count_marker_in_chunk(chunk: &[u8], marker: &[u8], carry: &mut Vec<u8>) -> u64",
-            "fn count_rows_streaming(bytes: &[u8], limit: u64) -> u64",
-            "let rows = count_rows_streaming(bytes, budget.max_rows);",
-            "#2530 streaming",
+            "check_full_grid(bytes, budget.max_rows)?;",
+            "parse_xlsx_to_worksheets_after_preflight",
         ],
         "streaming row prepass",
+    );
+    contains_all(
+        &book,
+        &[
+            "pub(super) fn exceeds_row_or_cell_cap(bytes: &[u8], max_rows: u64) -> Result<bool, String>",
+            "MarkerCounter::new(b\"row\")",
+            "MarkerCounter::new(b\"c\")",
+        ],
+        "streaming row and cell prepass",
     );
     assert_eq!(count_regex(&parse, r"read_reader\("), 1, "full reader still once");
 }

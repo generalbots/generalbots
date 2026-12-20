@@ -332,11 +332,25 @@
                 }
                 el.innerHTML = people.map(function (p) {
                     var name = ((p.first_name || "") + " " + (p.last_name || "")).trim();
-                    return '<div class="recent-item">' +
+                    return '<div class="recent-item" role="button" tabindex="0" data-person-id="' + escapeHtml(p.id || "") + '">' +
                         '<div class="recent-name">' + escapeHtml(name) + "</div>" +
                         '<div class="recent-meta">' + escapeHtml(p.email || "") + "</div>" +
                         "</div>";
                 }).join("");
+                if (!el.dataset.recentBound) {
+                    el.dataset.recentBound = "1";
+                    el.addEventListener("click", function (e) {
+                        var item = e.target.closest(".recent-item[data-person-id]");
+                        if (item) openDirectoryPerson(item.dataset.personId);
+                    });
+                    el.addEventListener("keydown", function (e) {
+                        if (e.key !== "Enter" && e.key !== " ") return;
+                        var item = e.target.closest(".recent-item[data-person-id]");
+                        if (!item) return;
+                        e.preventDefault();
+                        openDirectoryPerson(item.dataset.personId);
+                    });
+                }
             } catch (e) {
                 el.innerHTML = '<div class="empty-state"><p>Unable to load recent contacts</p></div>';
             }

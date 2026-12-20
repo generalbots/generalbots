@@ -261,7 +261,7 @@ pub(crate) async fn list_offers(
         {
             "id": "shared-solo",
             "name": "Shared Solo",
-            "description": "Standard Shared subscription with 5 workspaces, 5 organizations and 50GB shared storage.",
+            "description": "Standard Shared subscription with 5 users, 5 bots and 50GB shared storage.",
             "base": "shared",
             "addons": [],
             "monthly_price": 3.99,

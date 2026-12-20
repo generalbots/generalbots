@@ -88,7 +88,26 @@
     return proto + "//" + loc.host + "/ws/" + app + "/" + encodeURIComponent(docId);
   }
 
-  function GBCollab() {}
+  function GBCollab() {
+    // #4624 — `window.GBCollab` is created before connect(); sheet controls
+    // call setAudience() during early boot. Keep every field setAudience and
+    // presence rendering touch initialized from construction.
+    this.opts = {};
+    this.user = readUser();
+    this.knownUsers = new Map();
+    this._audienceIds = new Set();
+    this._audience = audienceInput({});
+    this._audienceCount = 0;
+    this.callbacks = {};
+    this.collaboratorsEl = null;
+    this.typingEl = null;
+    this.connected = false;
+    this.ws = null;
+    this.disposed = false;
+    this.reconnectAttempts = 0;
+    this.terminal = false;
+    this._manualClose = false;
+  }
 
   GBCollab.prototype._init = function (opts) {
     this.opts = opts || {};
@@ -132,8 +151,10 @@
     var A = audienceApi();
     this._audience = Object.assign({}, this._audience || {}, input || {});
     if (A && typeof A.setContext === "function") A.setContext(this._audience);
+    if (!this._audienceIds) this._audienceIds = new Set();
+    if (!this.knownUsers) this.knownUsers = new Map();
     this._audienceIds.clear();
-    if (this.knownUsers) this.knownUsers.clear();
+    this.knownUsers.clear();
     this._audienceCount = 0;
     this._renderPresence();
     if (this.callbacks && this.callbacks.onPresence) this.callbacks.onPresence([]);

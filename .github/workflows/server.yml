@@ -109,6 +109,10 @@ jobs:
         with:
           cache-scope: server-${{ env.PROFILE }}-${{ matrix.binary }}
 
+      - name: Run botvibe agent loop fixtures
+        if: matrix.binary == 'botvibe-control'
+        run: cargo test --locked -p botvibe --lib agent_loop::read_progress_tests:: -- --nocapture
+
       - name: Build ${{ matrix.binary }} independently
         run: |
           set -euo pipefail

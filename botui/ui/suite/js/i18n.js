@@ -1,4 +1,15 @@
 (function () {
+  function debugLog() {
+    try {
+      if (window.gbLog && typeof window.gbLog.debug === "function") {
+        window.gbLog.debug.apply(window.gbLog, arguments);
+      } else if (typeof gbLog !== "undefined" && gbLog && typeof gbLog.debug === "function") {
+        gbLog.debug.apply(gbLog, arguments);
+      }
+    } catch (_) { /* logging must never break i18n */ }
+  }
+
+
   "use strict";
 
   const DEFAULT_LOCALE = "en";
@@ -52,7 +63,7 @@
       if (cached) {
         const { data, timestamp } = JSON.parse(cached);
         const age = Date.now() - timestamp;
-        gbLog.debug(`i18n: Cache check for ${locale}: age=${Math.round(age/1000)}s, valid=${age < CACHE_TTL_MS}, keys=${Object.keys(data || {}).length}`);
+        debugLog(`i18n: Cache check for ${locale}: age=${Math.round(age/1000)}s, valid=${age < CACHE_TTL_MS}, keys=${Object.keys(data || {}).length}`);
         if (age < CACHE_TTL_MS) {
           return data;
         }
@@ -79,7 +90,7 @@
 
   async function fetchTranslations(locale) {
     try {
-      gbLog.debug(`i18n: Fetching translations for locale: ${locale}`);
+      debugLog(`i18n: Fetching translations for locale: ${locale}`);
       const response = await fetch(`/api/i18n/${locale}`, {
         headers: { Accept: "application/json" },
       });
@@ -89,7 +100,7 @@
       }
 
       const result = await response.json();
-      gbLog.debug(`i18n: Loaded ${Object.keys(result.translations || {}).length} translations for ${locale}`);
+      debugLog(`i18n: Loaded ${Object.keys(result.translations || {}).length} translations for ${locale}`);
       return result.translations || {};
     } catch (e) {
       console.error(`i18n: Failed to fetch translations for ${locale}`, e);
@@ -98,16 +109,16 @@
   }
 
   async function loadTranslations(locale) {
-    gbLog.debug(`i18n: loadTranslations called for locale: ${locale}`);
+    debugLog(`i18n: loadTranslations called for locale: ${locale}`);
     const cached = getCachedTranslations(locale);
     if (cached) {
-      gbLog.debug(`i18n: Using cached translations for ${locale}`);
+      debugLog(`i18n: Using cached translations for ${locale}`);
       translations = cached;
       currentLocale = locale;
       return true;
     }
 
-    gbLog.debug(`i18n: Cache miss, fetching from API for ${locale}`);
+    debugLog(`i18n: Cache miss, fetching from API for ${locale}`);
     const fetched = await fetchTranslations(locale);
     if (fetched && Object.keys(fetched).length > 0) {
       translations = fetched;
@@ -277,9 +288,9 @@
   }
 
   async function init() {
-    gbLog.debug("i18n: Initialization started");
+    debugLog("i18n: Initialization started");
     if (isInitialized) {
-      gbLog.debug("i18n: Already initialized, skipping");
+      debugLog("i18n: Already initialized, skipping");
       return;
     }
 
@@ -328,7 +339,7 @@
     if (!locale) {
       locale = detectBrowserLocale();
     }
-    gbLog.debug(`i18n: Detected locale: ${locale}`);
+    debugLog(`i18n: Detected locale: ${locale}`);
     await loadTranslations(locale);
     try {
       if (!localStorage.getItem(STORAGE_KEY) && currentLocale === locale) {
@@ -343,7 +354,7 @@
 
     isInitialized = true;
     resolveEarlyKeys();
-    gbLog.debug(`i18n: Initialization complete, current locale: ${currentLocale}`);
+    debugLog(`i18n: Initialization complete, current locale: ${currentLocale}`);
 
     function announceLocale() {
       if (sameRenderedLocale(currentLocale, renderedLang)) return;
@@ -396,7 +407,7 @@
         localStorage.removeItem(key);
       }
     });
-    gbLog.debug("i18n: Cleared all translation caches");
+    debugLog("i18n: Cleared all translation caches");
   }
 
   window.i18n = {

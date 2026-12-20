@@ -275,7 +275,11 @@ pub(crate) async fn list_plans(
         let price = match &plan.price {
             botbilling::PlanPrice::Free => serde_json::json!({"type": "free"}),
             botbilling::PlanPrice::Fixed { amount, currency, period } => serde_json::json!({
-                "type": "fixed", "amount": amount, "currency": currency, "period": period,
+                "type": "fixed",
+                "amount": *amount as f64 / 100.0,
+                "amount_cents": amount,
+                "currency": currency,
+                "period": period,
             }),
             botbilling::PlanPrice::Custom => serde_json::json!({"type": "custom"}),
         };
@@ -308,7 +312,11 @@ pub(crate) async fn get_plan_detail(
     let price = match &plan.price {
         botbilling::PlanPrice::Free => serde_json::json!({"type": "free"}),
         botbilling::PlanPrice::Fixed { amount, currency, period } => serde_json::json!({
-            "type": "fixed", "amount": amount, "currency": currency, "period": period,
+            "type": "fixed",
+            "amount": *amount as f64 / 100.0,
+            "amount_cents": amount,
+            "currency": currency,
+            "period": period,
         }),
         botbilling::PlanPrice::Custom => serde_json::json!({"type": "custom"}),
     };

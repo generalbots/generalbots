@@ -320,7 +320,7 @@
         return {
             xrm: "/api/xrm/activities?limit=200",
             tickets: "/api/tickets?limit=200",
-            calendar: "/contacts/" + id + "/events?limit=100",
+            calendar: "/api/contacts/" + id + "/events?limit=100",
             marketing: "/api/xrm/revenue/contacts/" + id + "/timeline",
         };
     }

@@ -34,7 +34,7 @@ fn total_regex(files: &[String], pattern: &str) -> usize {
 #[test]
 fn sheet_large_baseline_observes_shipped_sheet_js_module_count() {
     let files = sheet_js_files();
-    assert_eq!(files.len(), 154, "sheet JS module count");
+    assert_eq!(files.len(), 155, "sheet JS module count");
     assert!(
         files.iter().all(|rel| !rel.contains("/tests/")),
         "tests/ leaked into the scan set"
@@ -48,7 +48,7 @@ fn sheet_large_baseline_observes_sheet_js_tree_line_count() {
         .iter()
         .map(|rel| line_count(&read(rel)))
         .sum();
-    assert_eq!(lines, 40128, "shipped sheet JS line count");
+    assert_eq!(lines, 40290, "shipped sheet JS line count");
 }
 
 #[test]
@@ -58,12 +58,12 @@ fn sheet_large_baseline_observes_loaded_sheet_references() {
         .iter()
         .map(|rel| count_matches(&read(rel), "__LOADED_SHEET"))
         .sum::<usize>();
-    assert_eq!(occurrences, 149, "__LOADED_SHEET occurrences");
+    assert_eq!(occurrences, 150, "__LOADED_SHEET occurrences");
     let matching = files
         .iter()
         .filter(|rel| read(rel).contains("__LOADED_SHEET"))
         .count();
-    assert_eq!(matching, 49, "modules retaining the global");
+    assert_eq!(matching, 50, "modules retaining the global");
 }
 
 #[test]
@@ -99,7 +99,7 @@ fn sheet_large_baseline_observes_range_client_and_get_range_caller() {
     let range_files = files_matching(&files, "/api/sheet/range");
     let caller_files = files_matching(&files, r"\.getRange\(");
     assert_eq!(range_files.len(), 2, "range endpoint client modules");
-    assert_eq!(caller_files.len(), 1, "getRange caller modules");
+    assert_eq!(caller_files.len(), 2, "getRange caller modules");
     assert!(
         range_files[0].contains("05_sheet_api.js"),
         "range client moved: {}",
@@ -113,6 +113,10 @@ fn sheet_large_baseline_observes_range_client_and_get_range_caller() {
         caller_files[0].contains("02_grid_geometry.js"),
         "range caller moved: {}",
         caller_files[0]
+    );
+    assert!(
+        caller_files.iter().any(|rel| rel.contains("37b_charting_refresh.js")),
+        "chart refresh range caller should be observed"
     );
     require_text(
         &read("botui/ui/suite/sheet/js/constants/05_sheet_api.js"),

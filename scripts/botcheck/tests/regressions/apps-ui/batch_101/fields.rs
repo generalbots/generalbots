@@ -161,7 +161,7 @@ fn integrations_connect_inputs_render_required_autocomplete_and_aria() {
     );
     require_text(
         &form,
-        "'<form class=\"integrations-connect-form\" data-connect-form novalidate>'",
+        "'<form class=\"integrations-connect-form\" method=\"post\" data-connect-form novalidate>'",
         "connect form marker",
     );
     require_text(

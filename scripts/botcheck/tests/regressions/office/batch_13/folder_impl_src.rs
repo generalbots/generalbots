@@ -47,7 +47,7 @@ pub fn repo_root() -> PathBuf {
 fn find_root(start: &Path) -> Option<PathBuf> {
     let mut cursor = Some(start);
     while let Some(dir) = cursor {
-        if dir.join("botui").join("package.json").is_file() {
+        if dir.join("botui").join("ui").is_dir() {
             return Some(dir.to_path_buf());
         }
         cursor = dir.parent();

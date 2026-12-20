@@ -206,19 +206,19 @@ fn ci_clippy_baseline_job_pipes_clippy_json_into_checker_and_runs_self_tests() {
     );
     require_text(
         &job,
-        "cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-clippy-baseline /tmp/clippy-baseline.json",
+        "cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-clippy-baseline -- /tmp/clippy-baseline.json",
         "the checker consumes the clippy JSON file",
     );
     ordered(
         &job,
         "--message-format=json > /tmp/clippy-baseline.json",
-        "--bin check-clippy-baseline /tmp/clippy-baseline.json",
+        "--bin check-clippy-baseline -- /tmp/clippy-baseline.json",
         "JSON must be produced before the baseline checker reads it",
     );
 
     require_text(
         &ci,
-        "cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-rust-error-ratchet --self-test",
+        "cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-rust-error-ratchet -- --self-test",
         "ratchet self-test is wired into CI",
     );
     require_text(
