@@ -85,3 +85,27 @@ fn chart_apply_rebuilds_layers_without_dropping_core_charts() {
     assert_contains(&render, "function makeLayer(def, local, id)", "layer bootstrap");
     assert_contains(&render, "const before = body ? Array.from(body.querySelectorAll(\".ss-chart-float\")) : [];", "new layer detection");
 }
+
+#[test]
+fn acknowledged_sheet_edits_refresh_visible_charts_without_rebuilding_layers() {
+    let api = repo_file("botui/ui/suite/sheet/js/constants/05_sheet_api.js");
+    let remote = repo_file("botui/ui/suite/sheet/js/constants/04b_collab_version.js");
+    let base = "botui/ui/suite/sheet/js/modules-sheet-advanced/";
+    let source = |name| repo_file(&format!("{base}{name}"));
+    let clipboard = source("05_clipboard.js");
+    let undo = source("04_undo.js");
+    let refresh = source("37b_charting_refresh.js");
+    let data = source("31_charting_data.js");
+
+    assert_contains(&api, "if (acknowledged(out)) D.notifyChartDataChanged?.(sheetId);", "cell and formula writes notify only after the recalc acknowledgement");
+    assert_contains(&clipboard, "api().updateCell(cell.ref, cell.value)", "paste uses the acknowledged cell path");
+    assert_contains(&undo, "updates.push(a.updateCell(", "local undo and redo use the acknowledged cell path");
+    assert_contains(&remote, "window.SheetDefaults?.notifyChartDataChanged?.(docId)", "collaboration and server history also refresh charts");
+    assert_contains(&refresh, "await Promise.allSettled(defaults.pendingWrites.get(ctx.id));", "bulk writes settle before chart inputs are read");
+    assert_contains(&refresh, "worksheetIndex: index", "cross-sheet references fetch their own worksheet");
+    assert_contains(&refresh, "cell?.typed?.t === \"number\" ? cell.typed.v", "charts use current numeric formula output");
+    assert_contains(&refresh, "current.worksheet !== ctx.worksheet", "stale responses cannot repaint a different worksheet");
+    assert_contains(&data, "(!read || !item.values_ref)", "an authoritative empty named range does not revive old series values");
+    assert_contains(&source("18_charts.js"), "svg.outerHTML = plot(", "core charts replace only the plot");
+    assert_contains(&source("36_charting_render.js"), "table.replaceWith(next);", "advanced charts keep their controls and update the data table");
+}

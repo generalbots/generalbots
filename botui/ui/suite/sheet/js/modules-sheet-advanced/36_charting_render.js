@@ -73,7 +73,7 @@
   function renderSvg(definition, width, height) {
     const def = definition || {};
     const type = def.chart_type || "";
-    const model = window.SheetChartingData.model(def);
+    const model = window.SheetChartRefresh?.model(def) || window.SheetChartingData.model(def);
     const colors = window.SheetChartingPalette.colors(model.series, def.options && def.options.palette);
     const geo = S.geometry(width, height);
     const ctx = {
@@ -165,7 +165,7 @@
   function decorate(layer, def, local, id) {
     const width = layer.offsetWidth || (def.position && def.position.width) || 300;
     const height = layer.offsetHeight || (def.position && def.position.height) || 180;
-    const model = window.SheetChartingData.model(def);
+    const model = window.SheetChartRefresh?.model(def) || window.SheetChartingData.model(def);
     const handle = layer.querySelector(".ss-chart-resize");
     layer.innerHTML = "";
 
@@ -182,7 +182,7 @@
     badge.setAttribute("role", "note");
     layer.appendChild(badge);
 
-    const table = dataTable(def, model);
+    let table = dataTable(def, model);
     layer.appendChild(table);
     const toggle = document.createElement("button");
     toggle.type = "button";
@@ -204,6 +204,15 @@
     });
     layer.appendChild(toggle);
     if (handle) layer.appendChild(handle);
+    layer.__sheetChart = def;
+    layer.__redrawSheetChart = function () {
+      const current = window.SheetChartRefresh?.model(def) || window.SheetChartingData.model(def);
+      wrapper.innerHTML = renderSvg(def, layer.offsetWidth || width, layer.offsetHeight || height);
+      const next = dataTable(def, current);
+      table.replaceWith(next);
+      table = next;
+      setToggle(showing);
+    };
 
     layer.setAttribute("data-ss-charting", def.chart_type);
     layer.setAttribute("data-ss-charting-id", id);

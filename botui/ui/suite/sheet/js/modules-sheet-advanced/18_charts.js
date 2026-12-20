@@ -392,7 +392,17 @@
     layer.style.cssText =
       "position:absolute;left:" + cx(pos.col) + "px;top:" + chartRowTop(pos.row) + "px;width:" + w + "px;height:" + h + "px;" +
       "z-index:12;overflow:hidden;border:1px solid var(--sheet-border, var(--id-line));border-radius: var(--id-radius-sm);background:var(--sheet-bg, var(--id-surface-solid));box-shadow:var(--id-shadow-float);pointer-events:none;";
-    layer.innerHTML = c.chart_type === "pie" ? pieChart(c, w, h) : c.chart_type === "line" ? lineChart(c, w, h) : barChart(c, w, h);
+    function plot(width, height) {
+      const model = window.SheetChartRefresh?.model(c);
+      const data = model ? { ...c, labels: model.labels, datasets: model.series } : c;
+      return c.chart_type === "pie" ? pieChart(data, width, height) : c.chart_type === "line" ? lineChart(data, width, height) : barChart(data, width, height);
+    }
+    layer.innerHTML = plot(w, h);
+    layer.__sheetChart = c;
+    layer.__redrawSheetChart = function () {
+      const svg = layer.querySelector("svg");
+      if (svg) svg.outerHTML = plot(layer.offsetWidth || w, layer.offsetHeight || h);
+    };
     g.bodyInner.appendChild(layer);
     makeInteractable(layer, c);
     return layer;
