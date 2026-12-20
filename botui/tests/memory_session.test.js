@@ -45,15 +45,17 @@ h.test("Memory reopens idempotently and uses session headers for reads and write
   h.assert(runtime.calls.length === 4, "reopening Memory does not duplicate its API client");
 });
 
-h.test("Memory fallback uses cookie CSRF and propagates denied requests", async () => {
+h.test("Memory fallback uses security headers and propagates denied requests", async () => {
   const calls = [];
   const runtime = fixture(async (url, options) => {
     calls.push({ url, options });
     if (url.endsWith("/denied")) return { ok: false, status: 401, json: async () => ({}) };
     return { ok: true, json: async () => ({ items: [] }) };
   });
+  runtime.window.GBSecurity = { buildAuthHeaders: headers => { headers["X-CSRF-Token"] = "current"; return headers; } };
   await runtime.window.GBMemory.api("/api/memory/import", { method: "POST", body: "{}" });
-  h.assert(calls[0].options.headers["X-CSRF-Token"] === "fallback", "fallback fetch reads the CSRF cookie");
+  h.assert(calls[0].options.headers["X-CSRF-Token"] === "current", "fallback fetch uses current security headers");
+  h.assert(calls[0].options.credentials === "same-origin", "fallback fetch uses the cookie session");
   h.assert(calls[0].options.headers["Content-Type"] === "application/json", "JSON writes set content type");
   let denied = false;
   try { await runtime.window.GBMemory.api("/denied"); } catch (error) { denied = /401/.test(error.message); }

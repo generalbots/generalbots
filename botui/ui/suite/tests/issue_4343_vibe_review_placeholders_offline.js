@@ -1,12 +1,9 @@
 "use strict";
-/* #4343 — localized Vibe review strings must receive Fluent parameters.
- * Run: node botui/ui/suite/tests/issue_4343_vibe_review_placeholders_offline.js */
+/* #4343 — localized Vibe review strings must receive Fluent parameters. */
 var h = require("./shared_ui_harness");
 var test = h.test;
 var assert = h.assert;
 var makeDocument = h.makeDocument;
-var makeSandbox = h.makeSandbox;
-var load = h.load;
 
 function addId(doc, id, tag) {
   var el = doc.createElement(tag || "div");
@@ -25,8 +22,16 @@ function localizedRun() {
   doc.querySelectorAll = function () { return []; };
   doc.querySelector = function () { return null; };
   var mounted = [];
-  var sandbox = makeSandbox(doc);
-  sandbox.context.gbT = function (key, fallback, params) {
+  var timers = new Map();
+  var timerId = 0;
+  var win = {
+    setTimeout: function (callback) {
+      timers.set(++timerId, callback);
+      return timerId;
+    },
+    clearTimeout: function (id) { timers.delete(id); }
+  };
+  win.gbT = function (key, fallback, params) {
     var text = {
       "vibe-review-lines": "{ $count } linha(s) no diff",
       "vibe-review-change-count": "Alteração { $current } de { $total }",
@@ -38,41 +43,36 @@ function localizedRun() {
     });
     return text;
   };
-  sandbox.context.window.currentProject = "Alpha";
-  sandbox.context.window.currentProjectId = "alpha";
-  sandbox.context.window.VibeRunContext = {
+  win.currentProject = "Alpha";
+  win.currentProjectId = "alpha";
+  win.VibeRunContext = {
     projectName: function () { return "Alpha"; },
     projectId: function () { return "alpha"; },
     branchName: function () { return "main"; },
     activeFile: function () { return "index.html"; }
   };
-  sandbox.context.window.vibeApi = function (path) {
+  win.vibeApi = function (path) {
     if (path.indexOf("/api/git/status") === 0) {
       return Promise.resolve({ success: true, files: [{ file: "index.html" }] });
     }
     return Promise.resolve({ success: true, diff: "@@ -1 +1 @@\n-old\n+new\n" });
   };
-  sandbox.context.window.GBEntityChat = { mount: function (payload) { mounted.push(payload); } };
-  load("vibe/vibe-run-review.js", sandbox);
-  return { doc: doc, sandbox: sandbox, mounted: mounted };
-}
-
-function settle(run) {
-  return new Promise(function (resolve) {
-    setTimeout(function () {
-      h.flush(run.sandbox, 20);
-      resolve();
-    }, 20);
-  });
+  win.GBEntityChat = { mount: function (payload) { mounted.push(payload); } };
+  new Function("window", "document", "clearTimeout", h.src("vibe/vibe-run-review.js"))(
+    win, doc, win.clearTimeout
+  );
+  return { doc: doc, review: win.VibeRunReview, mounted: mounted, timers: timers };
 }
 
 test("Portuguese review strings interpolate count, navigation and Chat context", async function () {
   var run = localizedRun();
-  run.sandbox.context.VibeRunReview.load();
-  await settle(run);
-  await settle(run);
-  assert(run.doc._ids.vibeReviewStatus.textContent.indexOf("{") === -1,
-    "line count has no raw Fluent placeholder: " + run.doc._ids.vibeReviewStatus.textContent);
+  run.review.load();
+  for (var job = 0; job < 12; job += 1) await Promise.resolve();
+  assert(run.doc._ids.vibeReviewStatus.textContent === "4 linha(s) no diff",
+    "line count is interpolated: " + run.doc._ids.vibeReviewStatus.textContent);
+  run.review.next();
+  assert(run.doc._ids.vibeReviewStatus.textContent === "Alteração 1 de 1",
+    "change navigation interpolates its position and total");
   run.doc._ids.vibeReviewAsk.click();
   assert(run.mounted.length === 1, "Ask mounts one Chat draft");
   var context = run.mounted[0].context;
@@ -85,7 +85,7 @@ test("Portuguese review strings interpolate count, navigation and Chat context",
   run.doc._ids.vibeRunState.textContent = "RUNNING";
   run.doc._ids.vibeRunId.textContent = "run-1";
   (run.doc._listeners["gb:vibe-run"] || []).forEach(function (handler) { handler(); });
-  h.flush(run.sandbox, 10);
+  run.timers.forEach(function (callback) { callback(); });
   assert(run.doc._ids.vibeRunOutputText.textContent.indexOf("Estado: RUNNING") !== -1,
     "output state is translated with its value");
   assert(run.doc._ids.vibeRunOutputText.textContent.indexOf("{ $") === -1,
