@@ -379,8 +379,10 @@
       title = window.gbAppTitle ? window.gbAppTitle(app) : app.title;
     }
     const hasLaunchOptions = Object.keys(opts).some((key) => key !== "noMaximize");
-    if (!hasLaunchOptions && app && app.deep_link_params && Object.keys(app.deep_link_params).length) {
-      this.openDeepLink(id, app.deep_link_params);
+    const deepLinkValues = app && app.deep_link_params;
+    if (!hasLaunchOptions && deepLinkValues && !Array.isArray(deepLinkValues) &&
+        typeof deepLinkValues === "object" && Object.keys(deepLinkValues).length) {
+      this.openDeepLink(id, deepLinkValues);
       return;
     }
     if (!hxGet && app && typeof app.hxGet === "string") hxGet = app.hxGet;

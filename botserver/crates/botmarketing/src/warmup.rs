@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use std::net::IpAddr;
 use uuid::Uuid;
 
-use crate::schema::{marketing_contacts, marketing_email_opens, warmup_schedules};
+use crate::schema::{marketing_contacts, marketing_email_opens, marketing_list_contacts, warmup_schedules};
 use crate::state::AppState;
 
 pub const WARMUP_SCHEDULE: [(u32, u32, u32); 8] = [
@@ -240,7 +240,13 @@ impl WarmupEngine {
                 marketing_email_opens::table
                     .on(marketing_contacts::email.eq(marketing_email_opens::email)),
             )
-            .filter(marketing_contacts::list_id.eq(list_id))
+            .filter(
+                marketing_contacts::id.eq_any(
+                    marketing_list_contacts::table
+                        .filter(marketing_list_contacts::list_id.eq(list_id))
+                        .select(marketing_list_contacts::contact_id),
+                ),
+            )
             .filter(marketing_email_opens::opened_at.gt(ninety_days_ago))
             .select(marketing_contacts::email)
             .distinct()

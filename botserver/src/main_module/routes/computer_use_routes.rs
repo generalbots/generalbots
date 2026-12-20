@@ -68,12 +68,30 @@ fn api_error_db<E: std::fmt::Display>(
     )
 }
 
+fn cookie_access_token(headers: &HeaderMap) -> Option<&str> {
+    headers
+        .get(axum::http::header::COOKIE)?
+        .to_str()
+        .ok()?
+        .split(';')
+        .find_map(|cookie| {
+            let (name, value) = cookie.trim().split_once('=')?;
+            if name == "gb-access-token" {
+                let value = value.trim();
+                if value.is_empty() { None } else { Some(value) }
+            } else {
+                None
+            }
+        })
+}
+
 fn resolve_user(headers: &HeaderMap) -> Result<Uuid, ApiError> {
     let locale = botcore::i18n::locale_from_headers(headers);
     let token = headers
         .get(axum::http::header::AUTHORIZATION)
         .and_then(|value| value.to_str().ok())
         .and_then(|value| value.strip_prefix("Bearer "))
+        .or_else(|| cookie_access_token(headers))
         .ok_or_else(|| {
             api_error(
                 &locale,

@@ -58,6 +58,16 @@
         '</div>'
       );
     }).join("");
+    root.querySelectorAll("[data-llm-credentials]").forEach(function (el) {
+      var id = el.getAttribute("data-llm-credentials");
+      var box = root.querySelector('[data-llm-enabled="' + id + '"]');
+      if (!box) return;
+      var enable = function () {
+        if (String(el.value || "").trim()) box.checked = true;
+      };
+      el.addEventListener("input", enable);
+      el.addEventListener("change", enable);
+    });
   }
 
   function describe(status) {
@@ -153,7 +163,7 @@
       var modelsEl = document.querySelector('[data-llm-models="' + def.id + '"]');
       var credentialsInput = credsEl ? String(credsEl.value || "").trim() : "";
       providers[def.id] = {
-        enabled: enabledBox ? enabledBox.checked : false,
+        enabled: !!(enabledBox && enabledBox.checked) || !!credentialsInput,
         credentials: credentialsInput || previous.credentials || "",
         baseUrl: baseEl ? String(baseEl.value || "").trim() : "",
         models: parseModels(modelsEl ? modelsEl.value : "")

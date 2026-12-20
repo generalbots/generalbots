@@ -56,7 +56,12 @@ pub(crate) fn resolve_recipients(
     list_id: Uuid,
 ) -> Result<Vec<RecipientRow>, (StatusCode, String)> {
     let mut contact_rows: Vec<RecipientRow> = marketing_contacts::table
-        .filter(marketing_contacts::list_id.eq(list_id))
+        .inner_join(
+            marketing_list_contacts::table
+                .on(marketing_list_contacts::contact_id.eq(marketing_contacts::id)),
+        )
+        .filter(marketing_list_contacts::list_id.eq(list_id))
+        .filter(marketing_contacts::branch_id.eq(campaign.branch_id))
         .select((
             marketing_contacts::id,
             marketing_contacts::email,
@@ -67,6 +72,21 @@ pub(crate) fn resolve_recipients(
         ))
         .load(conn)
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Recipients query: {e}")))?;
+
+    if contact_rows.is_empty() {
+        contact_rows = marketing_contacts::table
+            .filter(marketing_contacts::list_id.eq(list_id))
+            .select((
+                marketing_contacts::id,
+                marketing_contacts::email,
+                marketing_contacts::name,
+                marketing_contacts::phone,
+                marketing_contacts::subscribed,
+                marketing_contacts::metadata,
+            ))
+            .load(conn)
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Recipients query: {e}")))?;
+    }
 
     if contact_rows.is_empty() {
         let member_ids: Vec<Uuid> = marketing_list_contacts::table

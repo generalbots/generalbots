@@ -311,9 +311,19 @@ function fmtCurrency(amount) {
       const plan = plansData.plans && plansData.plans[currentPlan];
       if (plan) {
         document.getElementById('plan-name').textContent = plan.name || currentPlan;
-        const price = plan.pricing === 'free' ? gbT('cloud-price-free', 'Free')
-          : plan.pricing === 'custom' ? gbT('cloud-price-custom', 'Custom')
-          : fmtCurrency(parseFloat(plan.pricing) || 0) + ' / ' + gbT('cloud-settings-month', 'month');
+        const priceObj = plan.price || null;
+        const priceType = priceObj ? priceObj.type : plan.pricing;
+        let price;
+        if (priceType === 'free') {
+          price = gbT('cloud-price-free', 'Free');
+        } else if (priceType === 'custom') {
+          price = gbT('cloud-price-custom', 'Custom');
+        } else {
+          const amount = priceObj
+            ? (priceObj.amount_cents != null ? priceObj.amount_cents : (priceObj.amount || 0)) / 100
+            : (parseFloat(plan.pricing) || 0);
+          price = fmtCurrency(amount) + ' / ' + gbT('cloud-settings-month', 'month');
+        }
         document.getElementById('plan-price').textContent = price;
       }
     }

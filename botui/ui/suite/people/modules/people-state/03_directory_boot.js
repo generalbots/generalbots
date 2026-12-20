@@ -326,8 +326,9 @@
                     return new Date(b.created_at || 0) - new Date(a.created_at || 0);
                 });
                 people = people.slice(0, 10);
+                var tr = function (k, f) { return typeof gbT === "function" ? gbT(k, f) : f; };
                 if (!people.length) {
-                    el.innerHTML = '<div class="empty-state"><p>No recent contacts</p></div>';
+                    el.innerHTML = '<div class="empty-state"><p>' + escapeHtml(tr('people-no-recent-contacts', 'No recent contacts')) + '</p></div>';
                     return;
                 }
                 el.innerHTML = people.map(function (p) {
@@ -352,7 +353,8 @@
                     });
                 }
             } catch (e) {
-                el.innerHTML = '<div class="empty-state"><p>Unable to load recent contacts</p></div>';
+                var tr = function (k, f) { return typeof gbT === "function" ? gbT(k, f) : f; };
+                el.innerHTML = '<div class="empty-state"><p>' + escapeHtml(tr('people-recent-unavailable', 'Unable to load recent contacts')) + '</p></div>';
             }
         }
 

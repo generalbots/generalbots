@@ -64,6 +64,21 @@
     overscroll-behavior: contain;
 }
 
+/* Native <dialog> keeps UA centering; global * { margin: 0 } disabled it. */
+dialog.modal[open] {
+    margin: auto;
+    position: fixed;
+    inset: 0;
+    transform: none;
+}
+
+dialog.modal .form-actions {
+    position: sticky;
+    bottom: 0;
+    background: var(--bg-primary);
+    padding-top: 8px;
+}
+
 .modal-header {
     display: flex;
     justify-content: space-between;
