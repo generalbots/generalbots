@@ -104,12 +104,10 @@
     "use strict";
     try {
         var p = new URLSearchParams(window.location.search);
-        var t = p.get("token");
-        if (t) {
+        var scrubKeys = ["token", "gb_token", "access_token", "refresh_token", "id_token", "email", "name", "password", "code", "state"];
+        if (scrubKeys.some(function (key) { return p.has(key); })) {
             var u = new URL(window.location.href);
-            u.searchParams.delete("token");
-            u.searchParams.delete("email");
-            u.searchParams.delete("name");
+            scrubKeys.forEach(function (key) { u.searchParams.delete(key); });
             window.history.replaceState({}, "", u.pathname + u.search + u.hash);
         }
     } catch (e) { /* storage unavailable */ }

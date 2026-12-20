@@ -45,7 +45,7 @@ fn charting_depth_render_svg_frame_is_deterministic_and_accessible() {
     let source = module("36_charting_render.js");
     require_text(
         &source,
-        "const model = window.SheetChartingData.model(def);",
+        "const model = window.SheetChartRefresh?.model(def) || window.SheetChartingData.model(def);",
         "renderSvg resolves model each call",
     );
     require_text(

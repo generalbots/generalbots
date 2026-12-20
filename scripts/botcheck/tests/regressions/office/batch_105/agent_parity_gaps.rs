@@ -261,7 +261,7 @@ fn toolbar_parity_is_hand_maintained_with_non_blocking_ci_gate() {
     );
     require_file(
         CI,
-        "--bin check-office-toolbar-parity --self-test",
+        "--bin check-office-toolbar-parity -- --self-test",
         "toolbar guard step is shipped",
     );
     require_file(

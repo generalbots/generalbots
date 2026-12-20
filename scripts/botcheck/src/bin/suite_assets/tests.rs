@@ -331,16 +331,16 @@ fn first_window_markers_bound_caps_and_deep_rows_in_rust() {
         "botserver/crates/botsheet/src/storage/xlsx_first_window_book.rs",
     );
     assert!(
-        book.contains("marker_ends_in_tag_name")
-            && book.contains("is_tag_boundary")
-            && book.contains("MarkerCounter::new(b\"<row\")")
-            && book.contains("MarkerCounter::new(b\"<c\")"),
+        book.contains("marker_counter_counts_split_markers_for_several_chunk_sizes")
+            && book.contains("preflight_counts_attribute_free_and_self_closing_tags_without_prefix_false_positives")
+            && book.contains("MarkerCounter::new(b\"row\")")
+            && book.contains("MarkerCounter::new(b\"c\")"),
         "preflight markers must count attribute-free tags with a name boundary"
     );
     let import = repo_text("botserver/crates/botsheet/src/storage/import/xlsx.rs");
     assert!(
-        import.contains("count_marker_in_chunk(&buffer[..read], b\"<row\"")
-            && import.contains("boundary_required"),
+        import.contains("check_full_grid(bytes, budget.max_rows)?;")
+            && import.contains("parse_xlsx_to_worksheets_after_preflight"),
         "import row preflight must match attribute-free rows"
     );
     let scan = repo_text(

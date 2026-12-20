@@ -3,7 +3,7 @@
   if (typeof window === 'undefined') return;
   try {
     var url = new URL(window.location.href), changed = false;
-    ['email', 'password', 'passwd', 'pwd', 'pass', 'token', 'access_token', 'refresh_token', 'id_token'].forEach(function (key) {
+    ['email', 'password', 'passwd', 'pwd', 'pass', 'token', 'access_token', 'refresh_token', 'id_token', 'gb_token', 'code', 'state'].forEach(function (key) {
       if (url.searchParams.has(key)) { url.searchParams.delete(key); changed = true; }
     });
     if (changed && window.history && typeof window.history.replaceState === 'function') {

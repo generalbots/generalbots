@@ -19,9 +19,16 @@ const GBShellMode = (() => {
   }
 
   function viewportWidth() {
-    const vv = window.visualViewport;
-    if (vv && typeof vv.width === "number" && vv.width > 0) {
-      return vv.width;
+    // Read the viewport without touching layout-forcing metrics during boot.
+    // `matchMedia` evaluates breakpoints without forcing a synchronous layout.
+    if (typeof window.matchMedia === "function") {
+      if (window.matchMedia("(min-width: " + BREAKPOINTS.desktopMin + "px)").matches) {
+        return BREAKPOINTS.desktopMin;
+      }
+      if (window.matchMedia("(max-width: " + BREAKPOINTS.compactMax + "px)").matches) {
+        return BREAKPOINTS.compactMax;
+      }
+      return BREAKPOINTS.tabletMin;
     }
     return window.innerWidth || (document.documentElement && document.documentElement.clientWidth) || 0;
   }

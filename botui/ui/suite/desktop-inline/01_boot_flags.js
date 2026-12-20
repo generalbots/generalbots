@@ -62,6 +62,7 @@
             window.__BOT_IS_PUBLIC__ = false;
             document.documentElement.classList.add('gb-auth-gate');
             setTimeout(function() {
+                if (!document.body) return;
                 document.body.style.pointerEvents = 'auto';
                 document.body.style.overflow = 'auto';
             }, 8000);

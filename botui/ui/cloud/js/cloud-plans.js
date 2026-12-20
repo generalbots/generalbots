@@ -75,7 +75,7 @@ function renderPlans(period) {
   grid.innerHTML = entries.map(([id, plan]) => {
     const isFree = plan.price.type === 'free';
     const isCustom = plan.price.type === 'custom';
-    const monthlyAmount = isFree ? 0 : (plan.price.amount || 0) / 100;
+    const monthlyAmount = isFree ? 0 : ((plan.price.amount_cents != null ? plan.price.amount_cents : (plan.price.amount || 0)) / 100);
     const yearlyAmount = monthlyAmount * 12 * 0.8;
     const displayAmount = period === 'yearly' ? yearlyAmount : monthlyAmount;
     const periodLabel = period === 'yearly' ? gbT('cloud-plans-period-year', '/yr') : gbT('cloud-plans-period-month', '/mo');
@@ -156,7 +156,7 @@ function selectPlan(planId) {
     period: currentPeriod,
     storage: 5,
     ai: [],
-    total: currentPeriod === 'yearly' ? ((plan.price.amount || 0) / 100 * 12 * 0.8) : ((plan.price.amount || 0) / 100),
+    total: currentPeriod === 'yearly' ? (((plan.price.amount_cents != null ? plan.price.amount_cents : (plan.price.amount || 0)) / 100) * 12 * 0.8) : ((plan.price.amount_cents != null ? plan.price.amount_cents : (plan.price.amount || 0)) / 100),
     currency: 'usd',
   }));
   window.location.href = '/checkout?payload=' + payload;

@@ -56,7 +56,7 @@ fn streaming_prepass_progress_and_abort_controls_are_present() {
         "new AbortController()",
         "sidebar abort controller",
     );
-    require_text(&parse, "count_rows_streaming", "streaming row counter");
+    require_text(&parse, "check_full_grid(bytes, budget.max_rows)?;", "streaming row preflight");
 }
 
 #[test]

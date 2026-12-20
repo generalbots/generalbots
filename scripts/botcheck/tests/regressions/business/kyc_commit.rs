@@ -260,7 +260,7 @@ fn deterministic_tests_cover_concurrency_rollback_retry_and_replay() {
         "FailPhase::InsertDecision",
         "FailPhase::ApplyDecision",
         "FailPhase::RecordTimeline",
-        "assert_eq!(status, StatusCode::CONFLICT)",
+        "Err(KycUpdateError::Http(StatusCode::CONFLICT, message))",
         "assert_eq!(db.decisions.len(), 1)",
         "assert_eq!(db.timeline.len(), 1)",
         "assert_eq!(db.completed_at, Some(completed_at))",

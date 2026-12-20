@@ -32,7 +32,7 @@ pub fn default_product_config() -> ProductConfig {
 
     plans.insert("shared".to_string(), PlanConfig {
         name: "Standard".to_string(),
-        description: Some("Seu escritório digital com 50GB, BYOK e 5 workspaces".to_string()),
+        description: Some("Seu escritório digital com 50GB, BYOK, 5 bots e 5 usuários".to_string()),
         price: PlanPrice::Fixed {
             amount: 399,
             currency: "usd".to_string(),

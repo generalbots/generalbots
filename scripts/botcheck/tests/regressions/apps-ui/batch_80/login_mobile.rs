@@ -254,7 +254,7 @@ pub fn run(checks: &mut Checks) {
     let cloud_form = tag_with(&cloud_html, "id=\"login-form\"");
     checks.check(matches(&cloud_form, r"novalidate"), "cloud login form carries novalidate (no silent native block)");
     checks.check(
-        matches(&cloud_form, r#"onsubmit="onLoginSubmit\(event\)""#),
+        matches(&cloud_form, r#"onsubmit="return onLoginSubmit\(event\)""#),
         "cloud form still submits through onLoginSubmit",
     );
     checks.check(cloud_html.contains("handleLogin(e)"), "cloud inline wrapper still reaches handleLogin");

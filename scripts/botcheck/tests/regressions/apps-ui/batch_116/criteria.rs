@@ -70,7 +70,7 @@ fn ci_runs_route_guards_and_filtered_route_contract_tests() {
     let ci = read(CI_WORKFLOW);
     require_text(
         &ci,
-        "--bin check-route-contract --self-test",
+        "--bin check-route-contract -- --self-test",
         "route contract guard self-test absent from CI",
     );
     require_text(
@@ -80,12 +80,12 @@ fn ci_runs_route_guards_and_filtered_route_contract_tests() {
     );
     require_text(
         &ci,
-        "--bin check-sales-route-contract --self-test",
+        "--bin check-sales-route-contract -- --self-test",
         "sales guard self-test absent from CI",
     );
     require_text(
         &ci,
-        "--bin check-sales-route-contract --check",
+        "--bin check-sales-route-contract -- --check",
         "sales guard absent from CI",
     );
     require_text(

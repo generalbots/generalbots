@@ -205,7 +205,7 @@ function renderDashboardPlans(plans) {
   grid.innerHTML = Object.entries(plans).map(([id, plan]) => {
     const isFree = plan.price.type === 'free';
     const isCustom = plan.price.type === 'custom';
-    const monthlyAmount = isFree ? 0 : (plan.price.amount || 0) / 100;
+    const monthlyAmount = isFree ? 0 : ((plan.price.amount_cents != null ? plan.price.amount_cents : (plan.price.amount || 0)) / 100);
     const periodLabel = plan.price.period || 'mo';
     return `
     <div class="saas-plan-card">

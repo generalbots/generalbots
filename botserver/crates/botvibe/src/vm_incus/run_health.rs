@@ -268,6 +268,16 @@ impl VmLifecycle {
 
     /// Push the health-check probe into the container and return the
     /// in-container path it was written to.
+    #[cfg(target_os = "windows")]
+    pub(crate) fn push_run_health_probe(
+        &self,
+        _name: &str,
+        _temp: &std::path::Path,
+        _entry: &WebEntry,
+    ) -> Result<String, String> {
+        Err("dev app health probes are not supported on Windows".to_string())
+    }
+
     #[cfg(not(target_os = "windows"))]
     pub(crate) fn push_run_health_probe(
         &self,
@@ -373,6 +383,16 @@ impl VmLifecycle {
     }
 
     /// Run a sequence of `systemctl` commands inside the dev container.
+    #[cfg(target_os = "windows")]
+    pub(crate) fn run_systemctl(
+        &self,
+        _name: &str,
+        context: &str,
+        _commands: &[&[&str]],
+    ) -> Result<(), String> {
+        Err(format!("{context}: systemctl is not supported on Windows"))
+    }
+
     #[cfg(not(target_os = "windows"))]
     pub(crate) fn run_systemctl(
         &self,

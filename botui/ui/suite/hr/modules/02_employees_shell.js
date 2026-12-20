@@ -147,8 +147,12 @@ function reloadDashboard() {
   loadStats();
 }
 
+function hrT(key, fallback) {
+  return typeof gbT === 'function' ? gbT(key, fallback) : fallback;
+}
+
 function formatTime(value) {
-  if (value == null) return gbT('status-unavailable', 'Unavailable');
+  if (value == null) return hrT('status-unavailable', 'Unavailable');
   const date = new Date(value);
   return typeof gbFormatDateTime === 'function' ? gbFormatDateTime(date) : date.toISOString();
 }
@@ -159,7 +163,7 @@ function renderDashboard() {
   const cycleEl = dashboardRoot.querySelector('#hrCycle');
   cycleEl.textContent = cycle ? [cycle.name, period].filter(Boolean).join(' · ') : '—';
   if (snapshot && !cycle) {
-    cycleEl.textContent = gbT('hr-cycle-unconfigured', 'No active review cycle (not configured)');
+    cycleEl.textContent = hrT('hr-cycle-unconfigured', 'No active review cycle (not configured)');
   }
   const values = {
     hrUpdated: formatTime(snapshot?.source_updated_at),
@@ -175,10 +179,10 @@ function renderDashboard() {
   }
 
   const messages = {
-    denied: () => gbT('hr-sync-denied', 'Access denied — HR data requires an authorized role.'),
-    stale: () => gbT('hr-sync-stale', 'Stale — refresh failed; showing the last loaded data.'),
-    error: () => gbT('hr-sync-error', 'Unavailable — HR data could not be loaded.'),
-    partial: () => gbT('hr-sync-incomplete', 'Incomplete HR dashboard response.'),
+    denied: () => hrT('hr-sync-denied', 'Access denied — HR data requires an authorized role.'),
+    stale: () => hrT('hr-sync-stale', 'Stale — refresh failed; showing the last loaded data.'),
+    error: () => hrT('hr-sync-error', 'Unavailable — HR data could not be loaded.'),
+    partial: () => hrT('hr-sync-incomplete', 'Incomplete HR dashboard response.'),
   };
   const markers = { denied: 'permission', partial: 'partial-error', stale: 'stale', error: 'error' };
   const status = dashboardRoot.querySelector('#hrSyncStatus');
