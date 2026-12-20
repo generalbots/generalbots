@@ -535,6 +535,9 @@
                         "This selection is no longer available. Choose it again to ask about it."))
                 : t("entity-chat-handed-off",
                     "Added to Chat as a draft. Nothing is sent from here.");
+            if (started && started.ok !== false && typeof config.onDelivered === "function") {
+                try { config.onDelivered(started.payload); } catch (error) { void error; }
+            }
         });
 
         host.append(chip, label, question, ask, status);
@@ -595,19 +598,36 @@
         const body = document.createElement("div");
         popover.append(head, body);
         document.body.appendChild(popover);
-        const handle = attach(body, config);
         const previousFocus = document.activeElement;
-
-        function close() {
+        let closed = false;
+        let outsideHandler = null;
+        function close(options) {
+            if (closed) return;
+            closed = true;
             popover.remove();
+            if (outsideHandler) {
+                document.removeEventListener("pointerdown", outsideHandler, true);
+                outsideHandler = null;
+            }
             if (typeof config.onClose === "function") {
                 try { config.onClose(); } catch (error) { void error; }
             }
-            if (previousFocus && typeof previousFocus.focus === "function") {
+            if (!(options && options.restoreFocus === false) &&
+                previousFocus && typeof previousFocus.focus === "function") {
                 try { previousFocus.focus(); } catch (error) { void error; }
             }
         }
+        const handle = attach(body, Object.assign({}, config, {
+            onDelivered: function () { close({ restoreFocus: false }); }
+        }));
         closeButton.addEventListener("click", close);
+        outsideHandler = function (event) {
+            if (popover.contains(event.target)) return;
+            const trigger = event.target && event.target.closest && event.target.closest("button[data-chat-app]");
+            if (trigger) return;
+            close();
+        };
+        document.addEventListener("pointerdown", outsideHandler, true);
         popover.addEventListener("keydown", function (event) {
             if (event.key === "Escape") {
                 event.stopPropagation();
@@ -770,6 +790,17 @@
                 typeof window.SheetAdvanced.getSelection === "function") {
                 const selection = window.SheetAdvanced.getSelection() || {};
                 context = "Selected sheet range: " + String(selection.range || selection.ref || "visible range").slice(0, 120);
+            }
+            if (!context && appId === "drive" && window.DriveModule && window.DriveModule.selectedFiles) {
+                const selected = Array.from(window.DriveModule.selectedFiles || []).map(function (path) {
+                    return String(path || "").split("/").filter(Boolean).pop();
+                }).filter(Boolean);
+                if (selected.length) {
+                    const shown = selected.slice(0, 5).join(", ");
+                    context = "Selected Drive item" + (selected.length === 1 ? "" : "s") +
+                        " (" + selected.length + "): " + shown +
+                        (selected.length > 5 ? " (+" + (selected.length - 5) + " more)" : "");
+                }
             }
         } catch (error) { void error; }
         return contextLine(context || "Visible context from " + appId + ".");

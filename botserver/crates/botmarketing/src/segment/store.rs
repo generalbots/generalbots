@@ -257,7 +257,13 @@ pub struct MaterializeResult {
 pub fn segment_from_list(list: &MarketingList) -> Result<Segment, SegmentStoreError> {
     if let Some(value) = list.criteria.as_ref() {
         if !value.is_null() {
-            return Ok(serde_json::from_value(value.clone())?);
+            // Only structured segment documents carry `match`/`groups`.
+            // Legacy/static lists store source metadata or member snapshots in
+            // `criteria`; those must fall back to the legacy compiler instead
+            // of failing every preview with a serialization error.
+            if value.get("match").is_some() || value.get("groups").is_some() {
+                return Ok(serde_json::from_value(value.clone())?);
+            }
         }
     }
     Ok(compile_legacy_query(list.query_text.as_deref().unwrap_or("")))

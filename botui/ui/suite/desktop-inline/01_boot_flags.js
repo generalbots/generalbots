@@ -37,15 +37,23 @@
             })();
             try {
                 var __rp = new URLSearchParams(window.location.search);
-                if (__rp.has("state") || __rp.has("gb_state")) {
+                var __rh = window.location.hash ? new URLSearchParams(window.location.hash.replace(/^#/, "")) : null;
+                if (__rp.has("state") || __rp.has("gb_state") || (__rh && (__rh.has("state") || __rh.has("gb_state")))) {
                     var __rs = window.GB_SSO_STATE.fromUrl();
                     if (!window.GB_SSO_STATE.consume(__rs.state, __rs.ts)) {
                         localStorage.removeItem("gb-access-token");
                         sessionStorage.removeItem("gb-access-token");
                     }
                     var __ru = new URL(window.location.href);
-                    ["state", "ts", "gb_state", "gb_ts"].forEach(function (k) { __rp.delete(k); });
+                    ["state", "ts", "gb_state", "gb_ts"].forEach(function (k) {
+                        __rp.delete(k);
+                        if (__rh) __rh.delete(k);
+                    });
                     __ru.search = __rp.toString();
+                    if (__rh) {
+                        var __rhs = __rh.toString();
+                        __ru.hash = __rhs ? "#" + __rhs : "";
+                    }
                     window.history.replaceState({}, "", __ru.pathname + __ru.search + __ru.hash);
                 }
             } catch (e) { window.gbLogError ? gbLogError(e, "js") : console.error("js", e); }

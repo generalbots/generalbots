@@ -98,8 +98,11 @@
     const g = grid();
     if (!g) { setTimeout(wireDragResize, 100); return; }
     if (g.__dragWired) return;
+    if (!g.headerRow || !g.headerRow.addEventListener || !g.bodyInner || !g.bodyInner.addEventListener) {
+      setTimeout(wireDragResize, 100);
+      return;
+    }
     g.__dragWired = true;
-    if (!g.headerRow || !g.headerRow.addEventListener || !g.bodyInner || !g.bodyInner.addEventListener) return;
 
     const root = g.root || document;
     let mode = null;
