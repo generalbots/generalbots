@@ -411,7 +411,15 @@ pub fn configure_cloud_router() -> Router {
                 get(serve_cloud_shared_asset),
             )
             .route(
+                "/suite/css/palette-tokens-part2.css",
+                get(serve_cloud_shared_asset),
+            )
+            .route(
                 "/suite/css/identity-tokens.css",
+                get(serve_cloud_shared_asset),
+            )
+            .route(
+                "/suite/js/gb-open.js",
                 get(serve_cloud_shared_asset),
             )
             .route("/manifest.webmanifest", get(serve_cloud_shared_asset))
@@ -442,6 +450,7 @@ pub fn configure_login_router() -> Router {
             .route("/signup/", get(serve_login_signup).post(serve_signup_post))
             .route("/js/*path", get(serve_login_js))
             .route("/images/*path", get(serve_login_images))
+            .route("/manifest.webmanifest", get(serve_cloud_shared_asset))
             // #4241 — allowlisted public/signup/protected fragments are proxied
             // before the cloud static asset fallback.
             .route("/cloud/partials/*path", any(login_fragment_proxy))

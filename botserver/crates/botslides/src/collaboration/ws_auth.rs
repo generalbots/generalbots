@@ -11,7 +11,7 @@
 //! presenter claim and mention is attributed to, so it has to be the *same* id
 //! the Slides REST handlers use for the same person. See [`canonical_user_id`].
 
-use axum::http::StatusCode;
+use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::Json;
 use botsecurity_core::canonical_identity;
@@ -22,6 +22,25 @@ use serde::Deserialize;
 pub struct WsAuthQuery {
     #[serde(default)]
     pub token: String,
+}
+
+/// Reads the suite credential cookie for cookie-only WebSocket upgrades.
+/// The value is still verified as a signed JWT by [`extract_user_from_token`].
+pub fn access_token_cookie(headers: &HeaderMap) -> Option<String> {
+    headers
+        .get(axum::http::header::COOKIE)?
+        .to_str()
+        .ok()?
+        .split(';')
+        .find_map(|cookie| {
+            let (name, value) = cookie.trim().split_once('=')?;
+            if name == "gb-access-token" {
+                let value = value.trim();
+                if value.is_empty() { None } else { Some(value.to_string()) }
+            } else {
+                None
+            }
+        })
 }
 
 /// Deterministic signing secret used only by this module's unit tests.

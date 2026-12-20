@@ -1,5 +1,5 @@
 use crate::collaboration::ws_auth::{
-    extract_user_from_token, reason_code, unauthorized, WsAuthQuery,
+    access_token_cookie, extract_user_from_token, reason_code, unauthorized, WsAuthQuery,
 };
 use crate::collaboration::{
     get_mentions, get_presence, get_presenter_control, get_questions, get_selections,
@@ -13,6 +13,7 @@ use axum::extract::{
     ws::{Message, WebSocket, WebSocketUpgrade},
     Path, Query, State,
 };
+use axum::http::HeaderMap;
 use axum::response::{IntoResponse, Response};
 use futures_util::{SinkExt, StreamExt};
 use std::sync::Arc;
@@ -21,9 +22,17 @@ pub async fn handle_slides_websocket<D: DriveOps>(
     ws: WebSocketUpgrade,
     Path(presentation_id): Path<String>,
     Query(q): Query<WsAuthQuery>,
+    headers: HeaderMap,
     State(_state): State<Arc<SlidesState<D>>>,
 ) -> Response {
-    match extract_user_from_token(&q.token) {
+    // Browser sessions no longer expose a readable token; the same-origin
+    // upgrade carries the HttpOnly cookie, which is verified identically.
+    let token = if q.token.trim().is_empty() {
+        access_token_cookie(&headers).unwrap_or_default()
+    } else {
+        q.token.trim().to_string()
+    };
+    match extract_user_from_token(&token) {
         Ok(identity) => ws
             .on_upgrade(move |socket| handle_slides_connection(socket, presentation_id, identity))
             .into_response(),

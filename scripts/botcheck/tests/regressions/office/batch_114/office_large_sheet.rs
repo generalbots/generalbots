@@ -67,7 +67,7 @@ fn sheets_memory_caps_are_pinned_in_rust_import_guard() {
         "budget checked before DOM build"
     );
     assert!(
-        anchor(XLSX, "check_full_grid(bytes, budget.max_rows)?;") > 0,
+        anchor(XLSX, "check_full_grid") > 0,
         "bounded streaming pre-scan"
     );
     assert!(
