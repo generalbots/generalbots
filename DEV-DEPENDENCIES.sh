@@ -9,11 +9,14 @@
 # Running bots from a published binary? DEPENDENCIES.sh alone is enough.
 # Usage: sudo ./DEV-DEPENDENCIES.sh            # system-wide setup
 #        ./DEV-DEPENDENCIES.sh --user         # no-root setup
+#        ./DEV-DEPENDENCIES.sh --user --desktop-check  # Debian 13, cargo check only
 set -eo pipefail
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 USER_MODE=0
 if [ "${1:-}" = "--user" ]; then USER_MODE=1; shift; fi
-if [ "${1:-}" != "" ]; then echo "Usage: $0 [--user]" >&2; exit 2; fi
+DESKTOP_CHECK=0
+if [ "$USER_MODE" = 1 ] && [ "${1:-}" = "--desktop-check" ]; then DESKTOP_CHECK=1; shift; fi
+if [ "$#" != 0 ]; then echo "Usage: $0 [--user [--desktop-check]]" >&2; exit 2; fi
 if [ "$USER_MODE" -eq 0 ] && [ "$EUID" -ne 0 ]; then
   echo "Run as root (use sudo), or use: $0 --user" >&2
   exit 1
@@ -30,6 +33,49 @@ if [ "$USER_MODE" -eq 1 ]; then
   mkdir -p "$LOCAL_PREFIX/bin"
   echo "User mode: local prefix $LOCAL_PREFIX"
 fi
+
+install_desktop_headers() (
+  # Tauri's sys crates probe the development metadata even for cargo check.
+  # Download without installing or running package scripts on the host.
+  . /etc/os-release
+  if [ "$ID" != debian ] || [ "$VERSION_ID" != 13 ]; then
+    echo "Rootless desktop checks currently require Debian 13." >&2
+    exit 1
+  fi
+  local arch cache deb
+  arch="$(cc -print-multiarch)"
+  cache="$(mktemp -d "$LOCAL_PREFIX/desktop.XXXXXX")"
+  trap 'rm -rf -- "$cache"' EXIT
+  cd "$cache"
+  mkdir -p lists/partial "$LOCAL_PREFIX/native/root"
+  local options=(-o "Dir::State::lists=$cache/lists")
+  apt-get "${options[@]}" -o APT::Update::Error-Mode=any update
+  local packages=(
+    libglib2.0-dev libgio-2.0-dev libglib2.0-0t64 libdbus-1-dev libsystemd-dev
+    libgtk-3-dev libwebkit2gtk-4.1-dev libjavascriptcoregtk-4.1-dev libsoup-3.0-dev
+    libatk1.0-dev libatk-bridge2.0-dev libatspi2.0-dev libcloudproviders-dev
+    libpango1.0-dev libcairo2-dev libgdk-pixbuf-2.0-dev libharfbuzz-dev
+    libfontconfig-dev libfreetype-dev libpng-dev libpixman-1-dev libfribidi-dev
+    libthai-dev libgraphite2-dev libdatrie-dev libmount-dev libblkid-dev
+    libselinux1-dev libpcre2-dev libepoxy-dev libx11-dev libxrender-dev
+    libxext-dev libxcb1-dev libxcb-render0-dev libxcb-shm0-dev libxau-dev
+    libxdmcp-dev libbrotli-dev libsysprof-capture-4-dev libnghttp2-dev
+    libpsl-dev libxml2-dev libffi-dev libsm-dev libice-dev libsepol-dev
+    libzstd-dev libbz2-dev liblzma-dev zlib1g-dev libxfixes-dev libxi-dev
+    libxtst-dev libxrandr-dev libxcursor-dev libxinerama-dev libxcomposite-dev
+    libxdamage-dev libwayland-dev libxkbcommon-dev x11proto-dev xtrans-dev
+    libxft-dev libjpeg62-turbo-dev libtiff-dev libsqlite3-dev libdeflate-dev
+    libjbig-dev liblerc-dev libwebp-dev libsharpyuv-dev libegl-dev libgl-dev
+    libglx-dev libglvnd-dev
+  )
+  apt-get "${options[@]}" download "${packages[@]}"
+  for deb in ./*.deb; do dpkg-deb -x "$deb" "$LOCAL_PREFIX/native/root"; done
+  cd "$LOCAL_PREFIX/native/root/usr"
+  sed -i 's|^prefix=/usr$|prefix=${pcfiledir}/../../..|' "lib/$arch/pkgconfig/"*.pc
+  sed -i 's|^prefix=/usr$|prefix=${pcfiledir}/../..|' share/pkgconfig/*.pc
+  PKG_CONFIG_PATH="$PWD/lib/$arch/pkgconfig:$PWD/share/pkgconfig" \
+    pkg-config --cflags glib-2.0 dbus-1 gtk+-3.0 webkit2gtk-4.1 >/dev/null
+)
 
 install_user_libpq() {
   local runtime package_dir deb bundled bundled_root
@@ -113,7 +159,7 @@ cache_user_runtime() {
 if [ "$USER_MODE" -eq 0 ]; then
   bash "$SCRIPT_DIR/DEPENDENCIES.sh" --install || echo "WARNING: runtime dependencies incomplete; verify with ./PROD-DEPENDENCIES.sh --check"
 else
-  echo "Web-only user mode: skipping desktop/runtime checks (WebKitGTK, GTK, Incus)."
+  echo "User mode: skipping system-wide runtime installation."
 fi
 OS=$(grep -oP '(?<=^ID=).+' /etc/os-release 2>/dev/null | tr -d '"' || echo "unknown")
 install_debian() { apt-get install -y -qq clang lld build-essential pkg-config libdbus-1-dev libssl-dev libpq-dev cmake git libglib2.0-dev libgtk-3-dev libwebkit2gtk-4.1-dev libjavascriptcoregtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libsoup-3.0-dev curl wget file unzip jq protobuf-compiler libprotobuf-dev libsqlite3-dev libfontconfig1-dev libfreetype6-dev libexpat1-dev libonig-dev; }
@@ -136,7 +182,9 @@ install_rust() {
     if command -v rustup >/dev/null 2>&1; then
       rustup default stable
     else
-      curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --no-modify-path --default-toolchain stable
+      local profile=default
+      if [ "$USER_MODE" = 1 ]; then profile=minimal; fi
+      curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --no-modify-path --profile "$profile" --default-toolchain stable
     fi
     . "${CARGO_HOME:-$HOME/.cargo}/env"
     echo "Rust installed: $(cargo --version), $(rustc --version)"
@@ -217,6 +265,12 @@ jobs = 10
 linker = "$host_linker"
 rustflags = ["-C", "link-arg=-B$LOCAL_PREFIX/bin/", "-C", "link-arg=-fuse-ld=mold", "-C", "debuginfo=1", "-C", "codegen-units=256", "-C", "link-arg=-L$LOCAL_PREFIX/lib"]
 CARGOCONF
+    local native="$LOCAL_PREFIX/native/root/usr" arch
+    arch="$(cc -print-multiarch)"
+    if [ -f "$native/lib/$arch/pkgconfig/glib-2.0.pc" ]; then
+      printf '\n[env]\nPKG_CONFIG_PATH = "%s/lib/%s/pkgconfig:%s/share/pkgconfig"\n' \
+        "$native" "$arch" "$native" >> "$CARGO_DIR/config.toml"
+    fi
     echo "Created .cargo/config.toml with rootless gcc + mold, 10 jobs, line tables, and 256 codegen units"
   elif [ ! -f "$CARGO_DIR/config.toml" ]; then
     cat > "$CARGO_DIR/config.toml" <<CARGOCONF
@@ -241,6 +295,7 @@ if [ "$USER_MODE" -eq 1 ]; then
   fi
   mkdir -p "$LOCAL_PREFIX/lib"
   install_user_libpq
+  if [ "$DESKTOP_CHECK" = 1 ]; then install_desktop_headers; fi
   if [ "$(uname -s)" = Linux ]; then
     cache_user_runtime
   fi
