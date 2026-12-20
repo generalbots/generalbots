@@ -191,29 +191,34 @@ impl PackageManager {
                     }
                 }
             } else {
-                self.exec_in_container(target, &rendered_cmd)?;
+                let command = format!("cd /opt/gbo/bin && {rendered_cmd}");
+                self.exec_in_container_redacting(target, &command, &[&db_password, &zitadel_password])?;
             }
         }
         Ok(())
     }
     pub fn exec_in_container(&self, container: &str, command: &str) -> Result<()> {
-        info!("Executing in container {}: {}", container, command);
+        self.exec_in_container_redacting(container, command, &[])
+    }
+
+    fn exec_in_container_redacting(&self, container: &str, command: &str, secrets: &[&str]) -> Result<()> {
+        let redact = |text: &str| {
+            secrets.iter().fold(text.to_owned(), |value, secret| redact_secret(&value, secret))
+        };
+        let display_command = redact(command);
+        info!("Executing in container {}: {}", container, display_command);
         let output = safe_incus_exec_in_container(container, command)
-            .ok_or_else(|| anyhow::anyhow!("Failed to execute lxc command"))?;
+            .ok_or_else(|| anyhow::anyhow!("Failed to execute Incus command"))?;
         if !output.status.success() {
-            let stderr = String::from_utf8_lossy(&output.stderr);
-            let stdout = String::from_utf8_lossy(&output.stdout);
+            let stderr = redact(&String::from_utf8_lossy(&output.stderr));
+            let stdout = redact(&String::from_utf8_lossy(&output.stdout));
             error!(
                 "Container command failed.\nCommand: {}\nStderr: {}\nStdout: {}",
-                command, stderr, stdout
+                display_command, stderr, stdout
             );
             return Err(anyhow::anyhow!(
                 "Container command failed: {}",
-                if stderr.is_empty() {
-                    stdout.to_string()
-                } else {
-                    stderr.to_string()
-                }
+                if stderr.is_empty() { stdout } else { stderr }
             ));
         }
         Ok(())
