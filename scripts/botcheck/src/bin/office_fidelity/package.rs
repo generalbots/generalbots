@@ -1822,7 +1822,7 @@ fn patch_pivot_cache_records(
         let Some(records) = pkg.xml.get_mut(&records_path) else {
             continue;
         };
-        let rows: Vec<_> = records
+        let mut rows: Vec<_> = records
             .children
             .iter_mut()
             .filter(|child| child.local() == "r")
