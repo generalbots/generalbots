@@ -6,9 +6,9 @@ pub(super) fn seed_sales(conn: &mut diesel::PgConnection, _s: &Scopes) -> Result
         return Ok(());
     }
     let deals: &[(&str, f64, &str, f64)] = &[
-        ("Acme Corporation expansion", 25000.0, "proposal", 0.6),
-        ("Beta Inc onboarding", 12000.0, "negotiation", 0.8),
-        ("Gamma renewal", 8000.0, "closed_won", 1.0),
+        ("Sample1 Company expansion", 25000.0, "proposal", 0.6),
+        ("Sample2 Company onboarding", 12000.0, "negotiation", 0.8),
+        ("Sample3 Company renewal", 8000.0, "closed_won", 1.0),
     ];
     for (title, value, stage, prob) in deals {
         let n = count(

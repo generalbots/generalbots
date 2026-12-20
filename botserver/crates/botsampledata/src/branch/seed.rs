@@ -279,13 +279,30 @@ fn seed_products(conn: &mut PgConnection, scope: &PackScope, run: Uuid) -> Resul
 
 fn seed_people(conn: &mut PgConnection, scope: &PackScope, run: Uuid) -> Result<usize, String> {
     let branch = scope.branch_id;
-    let suffix = branch_suffix(branch);
     let people = [
-        ("customer-1", "Ana", "Sample", "ana.sample@example.com"),
-        ("customer-2", "Bruno", "Sample", "bruno.sample@example.com"),
-        ("customer-3", "Carla", "Sample", "carla.sample@example.com"),
+        (
+            "customer-1",
+            "Ana",
+            "Sample",
+            "ana.sample@example.com",
+            "Sample1 Company",
+        ),
+        (
+            "customer-2",
+            "Bruno",
+            "Sample",
+            "bruno.sample@example.com",
+            "Sample2 Company",
+        ),
+        (
+            "customer-3",
+            "Carla",
+            "Sample",
+            "carla.sample@example.com",
+            "Sample3 Company",
+        ),
     ];
-    for (key, first, last, email) in people {
+    for (key, first, last, email, company) in people {
         let id = row_id(branch, "people", key);
         sql_query(
             "INSERT INTO xrm_contacts \
@@ -301,7 +318,7 @@ fn seed_people(conn: &mut PgConnection, scope: &PackScope, run: Uuid) -> Result<
         .bind::<Text, _>(first)
         .bind::<Text, _>(last)
         .bind::<Text, _>(email)
-        .bind::<Text, _>(format!("Sample Co {suffix}"))
+        .bind::<Text, _>(company)
         .bind::<SqlUuid, _>(branch)
         .execute(conn)
         .map_err(|e| format!("contact {key}: {e}"))?;
