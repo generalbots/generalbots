@@ -121,7 +121,20 @@ fn list_and_open_status_use_catalog_keys_in_all_eight_locales() {
 fn deep_link_retargets_one_docs_window_instead_of_creating_duplicate() {
     let wm = suite(WM_DEEPLINK);
     require_text(&wm, "openDeepLink(appId, params, opts)", "deep-link entry point shipped");
-    let target_at = find_index(&wm, "const targetId = forceNew ?", "window id dedup key");
+    let docs_branch_at = find_index(&wm, "if (appId === \"docs\") {", "Docs window special case");
+    let existing_docs_at = find_from(
+        &wm,
+        "if (existingDocs && (forceNew || existingDocs.id !== appId)) {",
+        docs_branch_at,
+        "existing Docs window retargets before new window ID selection",
+    );
+    assert!(existing_docs_at > docs_branch_at, "Docs special case checks the existing Docs window");
+    let target_at = find_index(
+        &wm,
+        "const targetId = forceNew && appId !== \"docs\" ?",
+        "only forced non-Docs launches receive unique window IDs",
+    );
+    assert!(target_at > existing_docs_at, "Docs special case runs before window ID selection");
     let dedup_at = find_index(
         &wm,
         "const existed = !forceNew && this.getWindow(targetId) !== null;",

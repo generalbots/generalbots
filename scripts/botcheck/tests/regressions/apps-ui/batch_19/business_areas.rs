@@ -264,12 +264,12 @@ pub fn run() {
     let models = read(&root, "botserver/src/vault/models.rs");
     has(
         &models,
-        r"url: if can_reveal \|\| can_manage \{ self\.url\.clone\(\) \} else \{ None \}",
+        r"url: if privileged \{ self\.url\.clone\(\) \} else \{ None \}",
         "Vault hides the URL from a plain viewer",
     );
     has(
         &models,
-        r"metadata: if can_reveal \|\| can_manage \{[\s\S]*else \{\s*serde_json::json!\(\{\}\)\s*\}",
+        r"metadata: if privileged \{[\s\S]*else \{\s*json!\(\{\}\)\s*\}",
         "Vault hides metadata from a plain viewer",
     );
 

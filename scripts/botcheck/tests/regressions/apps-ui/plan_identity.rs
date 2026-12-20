@@ -38,6 +38,7 @@ fn update_rejects_application_refusal_and_marks_unsaved() {
 fn server_deduplicates_retried_create_by_client_id_and_preserves_progress() {
     let model = source("botserver/crates/botplan/src/handlers.rs");
     has(&model, "client_task_id", "server stores the provisional identity");
-    has(&model, "existing.client_task_id.as_deref()", "retry returns the existing task");
+    has(&model, ".find(|task| task.client_task_id.as_deref() == Some(client_id))", "retry locates the existing task by client id");
+    has(&model, "return existing.clone();", "retry returns the original stored task");
     has(&model, "progress: req.progress.unwrap_or(0).min(100)", "server persists submitted progress");
 }

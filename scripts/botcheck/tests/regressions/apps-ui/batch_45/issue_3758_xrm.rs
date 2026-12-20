@@ -307,7 +307,9 @@ fn xrm_new_menu_css_html_and_focus_contract() {
     // Upstream currently cache-busts xrm.js at v=12; the test pinned v=11 when
     // written. Keep the non-empty cache-bust contract instead of a stale pin.
     assert!(matches(&html, r"xrm\.js\?v=\d+"));
-    assert!(matches(&html, r"xrm-workspace\.js\?v=2"));
+    // The multi-window workspace cache key was bumped with its current
+    // implementation; keep the precise version pinned so edits update it.
+    assert!(matches(&html, r"xrm-workspace\.js\?v=3"));
 
     require_text(&menu_js, "visualViewport", "menu reads visual viewport");
     require_text(&menu_js, "\"resize\", schedulePlace", "resize recomputes geometry");

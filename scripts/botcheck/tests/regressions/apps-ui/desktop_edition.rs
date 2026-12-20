@@ -495,11 +495,10 @@ fn windows_macos_install_and_uninstall_paths_clean_only_owned_artifacts() {
     ] {
         contains(&linux_uninstall, needle, "Linux uninstall group/icon cleanup");
     }
-    for script in ["desktop/linux/prerm.sh", "desktop/linux/postrm.sh"] {
-        assert!(root.join(script).is_file(), "{script} must exist");
-        let body = read(&root, script);
-        contains(&body, "update-desktop-database", script);
-    }
+    let prerm = read(&root, "desktop/linux/prerm.sh");
+    contains(&prerm, "--desktop-request-quit", "pre-removal asks running desktop to quit");
+    let postrm = read(&root, "desktop/linux/postrm.sh");
+    contains(&postrm, "update-desktop-database", "post-removal refreshes desktop entries");
     let linux_readme = read(&root, "desktop/linux/README.txt");
     contains(&linux_readme, "prerm.sh", "Linux package removal hook documented");
     contains(&linux_readme, "Manual checks on Linux", "Linux manual checks documented");

@@ -5,3 +5,4 @@ botui/ui/suite/tests/issue_3686_narrow_offline.js	standalone-offline	suite-offli
 botui/ui/suite/tests/issue_3688_learn_narrow_offline.js	standalone-offline	suite-offline	botcheck:learn.narrow	-	scheduled
 botui/ui/suite/tests/issue_3690_fraud_narrow_offline.js	standalone-offline	suite-xrm	botcheck:fraud.narrow	-	scheduled
 botui/ui/suite/tests/issue_3694_browser_narrow_offline.js	standalone-offline	suite-offline	botcheck:browser.narrow	-	scheduled
+botui/ui/suite/tests/issue_4343_vibe_review_placeholders_offline.js	standalone-offline	suite-vibe	botcheck:vibe.review-placeholders	-	scheduled

@@ -86,7 +86,8 @@ fn walk(dir: &Path, depth: usize, errors: &mut Vec<String>) -> Result<(), String
 fn self_test() -> bool {
     let bad_top = ["issue_4340.rs", "ui-tests-issue-4340.rs", "ui-tests-batch-01.rs"];
     let good_top = ["office.rs", "business.rs", "apps-ui.rs"];
-    let bad_stem = ["issue_4247.rs", "batch_07.rs", "0074.rs"];
+    // `walk` passes file stems (without `.rs`) to this classifier.
+    let bad_stem = ["issue_4247", "batch_07", "0074"];
     let good_stem = ["office_fidelity_4247.rs", "sheet_backend.rs"];
     bad_top.iter().all(|n| is_bad_top_level(n))
         && good_top.iter().all(|n| !is_bad_top_level(n))

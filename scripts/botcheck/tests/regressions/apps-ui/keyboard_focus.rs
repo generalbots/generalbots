@@ -83,12 +83,12 @@ fn browser_findbar_focus_targets_current_controls_with_fallback() {
     );
     assert_contains(
         &css,
-        ".browser-findbar :focus-visible {\n    outline: none;\n    box-shadow: var(--id-focus);\n}",
+        ":root .browser-findbar :focus-visible {\n    outline: none;\n    box-shadow: var(--id-focus);\n}",
         "Find bar focus ring uses the shared token",
     );
     assert_contains(
         &css,
-        "@media (forced-colors: active) {\n    .browser-findbar :focus-visible {\n        outline: 2px solid Highlight;\n        outline-offset: 2px;\n        box-shadow: none;\n    }\n}",
+        "@media (forced-colors: active) {\n    :root .browser-findbar :focus-visible {\n        outline: 2px solid Highlight;\n        outline-offset: 2px;\n        box-shadow: none;\n    }\n}",
         "Find bar focus has a forced-colors fallback",
     );
     assert_not_contains(&css, ".browser-find[", "obsolete Find selector removed");

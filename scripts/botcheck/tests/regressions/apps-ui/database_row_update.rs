@@ -163,7 +163,7 @@ fn update_checks_expected_values_under_lock_and_requires_one_affected_row() {
     assert!(expected < update, "snapshot check runs before the write inside the same transaction");
 
     let check = between(&row_update, "let predicates: Vec<String>", "let data_text");
-    contains(&check, "update_map.keys()", "only edited columns are compared");
+    contains(&check, "update_map\n            .keys()", "only edited columns are compared");
     contains(&check, "(r.{name} IS NOT DISTINCT FROM t.{name})", "null-safe expected value comparison");
     contains(&check, "jsonb_populate_record(NULL::{table}", "expected values are bound through Diesel");
     contains(&check, "\"stale_row\"", "stale edit is a recoverable conflict");
@@ -176,7 +176,7 @@ fn update_checks_expected_values_under_lock_and_requires_one_affected_row() {
     contains(&check, ".bind::<diesel::sql_types::Text, _>(pk_value)", "primary key is parameterized");
 
     let write = between(&row_update, "let set_clauses: Vec<String>", "Ok(())");
-    contains(&write, "update_map.keys()", "only edited columns are updated");
+    contains(&write, "update_map\n        .keys()", "only edited columns are updated");
     contains(&write, "jsonb_populate_record(NULL::{table}", "values are bound through Diesel");
     contains(&write, ".bind::<diesel::sql_types::Text, _>(data_text)", "update payload parameterized");
     contains(&write, "if affected == 0 {", "missing row check");

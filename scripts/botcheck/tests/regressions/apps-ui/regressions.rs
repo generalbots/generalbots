@@ -64,7 +64,7 @@ fn goals_automation_permission_test_recognizes_scoped_admin_constant() {
     let automation = read("botserver/src/main_module/routes/goal_runs/automation.rs");
     let roles = read("botserver/src/security/user_role.rs");
     let fallback = read("scripts/botcheck/tests/regressions/business/batch_16/deep_link.rs");
-    let consent = read("scripts/botcheck/tests/regressions/business/batch_23/issue_3372.rs");
+    let consent = read("scripts/botcheck/tests/regressions/apps-ui/batch_23/issue_3372.rs");
 
     contains(&port, "server_source.contains(\"if user == scope.owner_id\")", "port checks owner rule");
     contains(&port, "server_source.contains(\"resolve_user_role_for_bot(\")", "port checks bot-scoped role resolver");

@@ -79,7 +79,11 @@ fn lists_one_listener_per_control_type_change_search_guard() {
         "expected <=1 change listener registration"
     );
     require_text(&src, "function onListsSubmit(event)", "submit handler");
-    require_text(&src, "if (!form || form.id !== 'list-form') return;", "submit targets list-form");
+    require_text(
+        &src,
+        "if (!form || form.getAttribute('id') !== 'list-form') return;",
+        "submit targets only list-form and ignores other or missing targets",
+    );
     require_text(&src, "function onListsTypeChange(event)", "type change handler");
     require_text(&src, "if (select && select.id === 'list-form-type') syncQueryGroup();", "type change targets select");
     assert!(

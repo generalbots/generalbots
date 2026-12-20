@@ -151,6 +151,22 @@ fn detects_command_surfaces() {
             "let script = r#\"python3 -m pip install example\"#;",
             "python-command",
         ),
+        // Fixture output must not hide an actual command chained onto an
+        // installer error line. The detector's output filter is intentionally
+        // limited to standalone captured output.
+        (
+            "scripts/generate.rs",
+            r##"let script = r#"npm ERR!; npm ci"#;"##,
+            "node-command",
+        ),
+        // A JavaScript variable named `node` can precede a real command in the
+        // same generated script; masking that identifier must preserve the
+        // later shell command.
+        (
+            "scripts/generate.rs",
+            r##"let script = r#"node = document.querySelector('main'); npm ci"#;"##,
+            "node-command",
+        ),
         (
             ".github/workflows/ci.yml",
             "steps:\n  - uses: actions/setup-node@v4",
