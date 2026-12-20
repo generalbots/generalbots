@@ -228,6 +228,31 @@ pub(super) fn seed_goals(conn: &mut diesel::PgConnection, s: &Scopes) -> Result<
     }
     Ok(())
 }
+fn welcome_page_blocks() -> serde_json::Value {
+    serde_json::json!([
+        {"type": "heading1", "content": "Welcome to General Bots"},
+        {"type": "callout", "content": "Your AI OS home: apps, documents, skills and company intelligence in one place. This page is editable — click a block to change it."},
+        {"type": "heading2", "content": "Start here"},
+        {"type": "bullet", "content": "Open Drive to browse files and standard folders."},
+        {"type": "bullet", "content": "Ask the assistant to run a task; installed skills are applied automatically when they match."},
+        {"type": "bullet", "content": "Use the app launcher for XRM, Docs, Campaigns, Tasks, Products and Mail."},
+        {"type": "heading2", "content": "Quick links"},
+        {"type": "bullet", "content": "XRM — customer records, deals and historical intelligence"},
+        {"type": "bullet", "content": "Docs — collaborative policies and handbooks, with versions and review"},
+        {"type": "bullet", "content": "Drive — files and standard folders"},
+        {"type": "bullet", "content": "Campaigns — audience lists, templates and approval"},
+        {"type": "callout", "content": "Tip: make this your magazine-style home. Pin the apps and policies your team opens every day; keep the message short and visual."}
+    ])
+}
+
+fn welcome_page_properties() -> serde_json::Value {
+    serde_json::json!({
+        "layout": "magazine",
+        "welcome": true,
+        "show_on_desktop": true
+    })
+}
+
 pub(super) fn seed_workspaces(conn: &mut diesel::PgConnection, s: &Scopes) -> Result<(), String> {
     let org = s.org_id;
     let bot = s.bot_id;
@@ -238,7 +263,7 @@ pub(super) fn seed_workspaces(conn: &mut diesel::PgConnection, s: &Scopes) -> Re
     let ws_id = if n == 0 {
         sql_query(
             "INSERT INTO aiworkspaces (id, org_id, bot_id, name, description, icon_type, icon_value, settings, created_by, created_at, updated_at, branch_id)
-             VALUES ($1, $2, $3, 'Product Workspace', 'Shared product documentation', 'emoji', '🚀', '{}', $4, NOW(), NOW(), $5) RETURNING id",
+             VALUES ($1, $2, $3, 'Product Workspace', 'Shared product documentation and welcome home', 'emoji', '🚀', '{\"default_page_width\":\"wide\"}'::jsonb, $4, NOW(), NOW(), $5) RETURNING id",
         )
         .bind::<SqlUuid, _>(Uuid::new_v4())
         .bind::<SqlUuid, _>(org)
@@ -256,20 +281,42 @@ pub(super) fn seed_workspaces(conn: &mut diesel::PgConnection, s: &Scopes) -> Re
             .map_err(|e| e.to_string())?
     };
 
-    for (title, icon) in [("Home", "🏠"), ("Roadmap", "🗺️")] {
+    let welcome_content = welcome_page_blocks().to_string();
+    let welcome_properties = welcome_page_properties().to_string();
+    for (position, (title, icon)) in [("Home", "🏠"), ("Roadmap", "🗺️")].into_iter().enumerate() {
         let n = count(conn, "SELECT count(*) AS n FROM aiworkspace_pages WHERE workspace_id::text = $1 AND title = $2", &[&ws_id.to_string(), title])?;
         if n == 0 {
+            let (content, properties) = if title == "Home" {
+                (welcome_content.as_str(), welcome_properties.as_str())
+            } else {
+                ("[]", "{}")
+            };
             sql_query(
                 "INSERT INTO aiworkspace_pages (id, workspace_id, parent_id, title, icon_type, icon_value, content, properties, is_template, is_public, public_edit, position, created_by, last_edited_by, created_at, updated_at)
-                 VALUES ($1, $2, NULL, $3, 'emoji', $4, '[]', '{}', false, false, false, 0, $5, $5, NOW(), NOW())",
+                 VALUES ($1, $2, NULL, $3, 'emoji', $4, $5::jsonb, $6::jsonb, false, false, false, $7, $8, $8, NOW(), NOW())",
             )
                 .bind::<SqlUuid, _>(Uuid::new_v4())
                 .bind::<SqlUuid, _>(ws_id)
                 .bind::<Text, _>(title)
                 .bind::<Text, _>(icon)
+                .bind::<Text, _>(content)
+                .bind::<Text, _>(properties)
+                .bind::<Integer, _>(position as i32)
                 .bind::<SqlUuid, _>(user)
                 .execute(conn)
                 .map_err(|e| e.to_string())?;
+        } else if title == "Home" {
+            // Upgrade the old empty seed page without overwriting user edits.
+            sql_query(
+                "UPDATE aiworkspace_pages SET content = $1::jsonb, properties = $2::jsonb, updated_at = NOW() \
+                 WHERE workspace_id = $3 AND title = 'Home' \
+                 AND (content IS NULL OR content = '[]'::jsonb)",
+            )
+            .bind::<Text, _>(&welcome_content)
+            .bind::<Text, _>(&welcome_properties)
+            .bind::<SqlUuid, _>(ws_id)
+            .execute(conn)
+            .map_err(|e| e.to_string())?;
         }
     }
     Ok(())

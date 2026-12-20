@@ -170,7 +170,7 @@ jobs:
               --prerelease \
               --latest=false \
               --title "General Bots browser extension (latest build)" \
-              --notes 'Latest CI build of the General Bots browser extension for Firefox and Brave. Verify downloads with `sha256sum -c SHA256SUMS`.'
+              --notes 'Latest CI build of the General Bots browser extension for Firefox and Brave. Verify downloads with sha256sum -c SHA256SUMS.'
           fi
 
       - name: Add download links to the run summary

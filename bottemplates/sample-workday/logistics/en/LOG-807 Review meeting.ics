@@ -1,0 +1,14 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//General Bots//Sample//EN
+BEGIN:VEVENT
+UID:LOG-807-en@workday.example.test
+DTSTAMP:20260916T090000Z
+DTSTART:20260916T110000
+DTEND:20260916T113000
+SUMMARY:LOG-807 Review meeting · North route pickups
+DESCRIPTION:Decide whether the second trip can include the remaining parc
+ els without delaying deliveries.
+STATUS:CONFIRMED
+END:VEVENT
+END:VCALENDAR

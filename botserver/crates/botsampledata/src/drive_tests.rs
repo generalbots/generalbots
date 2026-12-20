@@ -2,7 +2,7 @@
 //! written to Drive for the banking-import scenario, so its header and row
 //! shapes are part of the contract.
 
-use super::build_cashflow_csv;
+use super::{build_cashflow_csv, sample_prompt_location, SAMPLE_PROMPT_MD};
 
 fn lines(csv: &str) -> Vec<&str> {
     csv.lines().collect()
@@ -71,4 +71,18 @@ fn a_single_digit_month_keeps_two_date_digits() {
     let csv = build_cashflow_csv(2026, 9);
     assert!(csv.contains("2026-09-02"));
     assert!(!csv.contains("2026-9-2"));
+}
+
+#[test]
+fn sample_prompt_lands_in_the_sample_bot_gbot_folder() {
+    let (bucket, key) = sample_prompt_location();
+    assert_eq!(bucket, "sample.gborg");
+    assert_eq!(key, "sample.gbai/sample.gbot/PROMPT.md");
+}
+
+#[test]
+fn sample_prompt_states_the_skill_and_honesty_rules() {
+    assert!(SAMPLE_PROMPT_MD.contains("skills.find"));
+    assert!(SAMPLE_PROMPT_MD.contains("never invent"));
+    assert!(SAMPLE_PROMPT_MD.contains("user's language"));
 }

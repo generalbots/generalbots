@@ -152,6 +152,7 @@
             window.SheetVersion.observe(sheetId, out.seq);
             window.SheetVersion.markApplied(sheetId, key, out.seq);
           }
+          if (acknowledged(out)) D.notifyChartDataChanged?.(sheetId);
           return out;
         }).catch(function () {
           // Offline: keep the edit instead of swallowing it. The queue replays on

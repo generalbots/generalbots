@@ -1,0 +1,2530 @@
+{
+  "version": 1,
+  "locale_source": "botlib/locales/{locale}/sample-workday.ftl",
+  "reference_date": "2026-09-16",
+  "app_groups": {
+    "collaboration": [
+      "drive",
+      "docs",
+      "sheet",
+      "slides",
+      "mail",
+      "calendar",
+      "chat",
+      "meet",
+      "minutes",
+      "paper",
+      "workspace",
+      "translation",
+      "o365"
+    ],
+    "work": [
+      "approvals",
+      "tasks",
+      "plan",
+      "goals",
+      "timeclock",
+      "learn",
+      "lists",
+      "hr",
+      "project"
+    ],
+    "xrm": [
+      "people",
+      "xrm",
+      "campaigns",
+      "social"
+    ],
+    "billing": [
+      "billing",
+      "banking",
+      "tax",
+      "kyc",
+      "fraud"
+    ],
+    "store": [
+      "store",
+      "products",
+      "pos",
+      "retail"
+    ],
+    "support": [
+      "tickets",
+      "attendant",
+      "handoff"
+    ],
+    "utilities": [
+      "timer",
+      "notepad",
+      "notes",
+      "clock",
+      "calculator",
+      "weather",
+      "preview",
+      "photos",
+      "recycle",
+      "player",
+      "browser"
+    ],
+    "creative": [
+      "video",
+      "jukebox",
+      "canvas",
+      "vision",
+      "designer"
+    ],
+    "development": [
+      "vibe",
+      "research",
+      "memory",
+      "editor",
+      "database",
+      "integrations",
+      "plugins",
+      "terminal",
+      "automations"
+    ],
+    "operations": [
+      "events",
+      "analytics",
+      "monitoring",
+      "about",
+      "settings",
+      "desktop",
+      "vault",
+      "migration"
+    ]
+  },
+  "templates": {
+    "finance": {
+      "company": "Bruma Capital",
+      "case_id": "FIN-204",
+      "staff": [
+        {
+          "name": "Lia Prado",
+          "role": "operations",
+          "alias": "operations@finance.example.test"
+        },
+        {
+          "name": "Theo Costa",
+          "role": "review",
+          "alias": "review@finance.example.test"
+        },
+        {
+          "name": "Noa Lima",
+          "role": "communications",
+          "alias": "communications@finance.example.test"
+        },
+        {
+          "name": "Ivo Alves",
+          "role": "inventory",
+          "alias": "inventory@finance.example.test"
+        },
+        {
+          "name": "Eva Melo",
+          "role": "service",
+          "alias": "service@finance.example.test"
+        }
+      ],
+      "learner": {
+        "source": "authenticated_user",
+        "alias": "learner@finance.example.test"
+      },
+      "reviews": [
+        {
+          "item_key": "sample-workday-finance-item-a",
+          "planned": 24,
+          "checked": 24,
+          "owner": "operations"
+        },
+        {
+          "item_key": "sample-workday-finance-item-b",
+          "planned": 12,
+          "checked": 10,
+          "owner": "review"
+        },
+        {
+          "item_key": "sample-workday-finance-item-c",
+          "planned": 8,
+          "checked": 7,
+          "owner": "inventory"
+        },
+        {
+          "item_key": "sample-workday-finance-item-d",
+          "planned": 5,
+          "checked": 3,
+          "owner": "service"
+        }
+      ],
+      "locales": {
+        "pt-BR": {
+          "brief": {
+            "path": "finance/pt-BR/FIN-204 Revisão de tarifas.docx",
+            "sha256": "d0cfe56e57a7fbc17bf2b713f078dd01b245ff73fbb7ddd77a2dce966813024f"
+          },
+          "tracker": {
+            "path": "finance/pt-BR/FIN-204 Conferência do dia.xlsx",
+            "sha256": "7a71e9beb22662cca9cfa0a05a4234d8ec7a72a4fe147564abf8e7f6262681ba"
+          },
+          "request": {
+            "path": "finance/pt-BR/FIN-204 Aprovação pendente.eml",
+            "sha256": "8235725ab3e65325fcde35bd69905de23e31fd5120df8c96addbce49ec740731"
+          },
+          "meeting": {
+            "path": "finance/pt-BR/FIN-204 Reunião de revisão.ics",
+            "sha256": "ccd1fe5f0fbdda9c5cd82506d4d5d4e6252927b575e6161d4379909e3e452edc"
+          }
+        },
+        "en": {
+          "brief": {
+            "path": "finance/en/FIN-204 Fee review.docx",
+            "sha256": "9c3fe74a88f3e699e087ff08958c0099f7eee7b232e41a972d9f9052694190fa"
+          },
+          "tracker": {
+            "path": "finance/en/FIN-204 Daily review.xlsx",
+            "sha256": "ae68d63653ee2b02f5f37281b97446e4f5641f55715b957429e5cfc61e84a9d7"
+          },
+          "request": {
+            "path": "finance/en/FIN-204 Awaiting approval.eml",
+            "sha256": "a400cd82dcf9d85b9cb9d3e7298df7bb793c04d4ed36fffa225c317740e1920e"
+          },
+          "meeting": {
+            "path": "finance/en/FIN-204 Review meeting.ics",
+            "sha256": "4e92fe1d9ea30ec5ef7a8885ca9d99f3307c70006a61537a6c53443b39a0ca00"
+          }
+        },
+        "es": {
+          "brief": {
+            "path": "finance/es/FIN-204 Revisión de comisiones.docx",
+            "sha256": "2550248e4f83463a8870fabbb24a951f75942221ca18c72c6bff5bea0228c202"
+          },
+          "tracker": {
+            "path": "finance/es/FIN-204 Revisión diaria.xlsx",
+            "sha256": "087e7363784ca5eb611d34cfa560181ad7017ff1435e347ea043fdc609695b00"
+          },
+          "request": {
+            "path": "finance/es/FIN-204 Pendiente de aprobación.eml",
+            "sha256": "536855a1b61ede9c62f01416aa979568865d53dc713b1ddb29b7f7da43b6103c"
+          },
+          "meeting": {
+            "path": "finance/es/FIN-204 Reunión de revisión.ics",
+            "sha256": "af4a02adc3247c674cd566275ab8110ddcf02e132f6837f710364c59fd85e709"
+          }
+        },
+        "fr": {
+          "brief": {
+            "path": "finance/fr/FIN-204 Vérification des frais.docx",
+            "sha256": "3cd614b6af043f39f9c1440d4c829df148db4654781c63fb721135730c1449b8"
+          },
+          "tracker": {
+            "path": "finance/fr/FIN-204 Suivi du jour.xlsx",
+            "sha256": "3d04b6513665922320e354c2bf0b6350db0567573a3bd51ea85c2d57380f0bd9"
+          },
+          "request": {
+            "path": "finance/fr/FIN-204 En attente de validation.eml",
+            "sha256": "d6ec452fef7b6e2f261f45e2bf215f827f8c03c71017a175b591f2dff5e7da6b"
+          },
+          "meeting": {
+            "path": "finance/fr/FIN-204 Réunion de suivi.ics",
+            "sha256": "ff986dbe38b7a99a7591aaf444953f6468fdad183728e1c08d0c8a03c2a65ae0"
+          }
+        },
+        "it": {
+          "brief": {
+            "path": "finance/it/FIN-204 Verifica delle commissioni.docx",
+            "sha256": "9788860ee4f63d88df447d623e76d73bb9e9ba3e8fc4b231ddfed29cc2fbb1dc"
+          },
+          "tracker": {
+            "path": "finance/it/FIN-204 Verifica giornaliera.xlsx",
+            "sha256": "4c6dcac62dda9d690e4da9681a4837aafc9e851d975d906f1bf21bb1c63ee739"
+          },
+          "request": {
+            "path": "finance/it/FIN-204 In attesa di approvazione.eml",
+            "sha256": "5bada1ce452c6a92ec2656d33ecc48ac35b0c55b76e7975f3ec1e19764b570be"
+          },
+          "meeting": {
+            "path": "finance/it/FIN-204 Riunione di verifica.ics",
+            "sha256": "82a3b115d38ee8e874543647bb13bd7508f7a721423056f7fac587dd3719d0a1"
+          }
+        },
+        "de": {
+          "brief": {
+            "path": "finance/de/FIN-204 Gebührenprüfung.docx",
+            "sha256": "a368a0b91a929434b40f378b65c54533be6e4bc9185c8e24f4b838aca6e995cd"
+          },
+          "tracker": {
+            "path": "finance/de/FIN-204 Tagesprüfung.xlsx",
+            "sha256": "6f14361f1eafa82b252fc95d23f9d60eaab7994541c168a904afc9c089cbb042"
+          },
+          "request": {
+            "path": "finance/de/FIN-204 Freigabe ausstehend.eml",
+            "sha256": "435c42dd04275c91de45da714dd3b29aa6c28240b2b68c40ffe3951299ad7118"
+          },
+          "meeting": {
+            "path": "finance/de/FIN-204 Abstimmung im Team.ics",
+            "sha256": "42b7dc566a3d1bf1033d1ae704cf06d7320ba1ff07007a7a8a49923bad9a366a"
+          }
+        },
+        "ru": {
+          "brief": {
+            "path": "finance/ru/FIN-204 Проверка комиссий.docx",
+            "sha256": "e48917578f37ade581c3d719286091f2f01d8b9bdd62e7938bc7f1997c62c229"
+          },
+          "tracker": {
+            "path": "finance/ru/FIN-204 Проверка за день.xlsx",
+            "sha256": "66ec2e816f78d5fc532c3cdf21cf4dbdeca6b9e5dd24d1dcd1083ccaf118b5bb"
+          },
+          "request": {
+            "path": "finance/ru/FIN-204 Ожидает согласования.eml",
+            "sha256": "120f12e5210da809c4066d425c6208f0cae9c4f3ba2094773cb3d71ad0580c01"
+          },
+          "meeting": {
+            "path": "finance/ru/FIN-204 Рабочая встреча.ics",
+            "sha256": "680b2d331318b4a57d8ca4630de087100b9c6d1da7c209b6ac0c3a94d0d6dc07"
+          }
+        },
+        "ja": {
+          "brief": {
+            "path": "finance/ja/FIN-204 手数料の確認.docx",
+            "sha256": "db062d1b47020345fd6bd83d38fd3b432f6a7d36087d750f36f9b78ce40097f5"
+          },
+          "tracker": {
+            "path": "finance/ja/FIN-204 本日の確認状況.xlsx",
+            "sha256": "8d002e585ac0ffb2dd981bcb4b1e9c00fdce29cde2a35cf4c096a6cc54aa54a9"
+          },
+          "request": {
+            "path": "finance/ja/FIN-204 承認待ち.eml",
+            "sha256": "72d181cbc5f9dd50cc2ae2b104e127b4637ee53c3421a0490dfca7b067524585"
+          },
+          "meeting": {
+            "path": "finance/ja/FIN-204 確認会議.ics",
+            "sha256": "198fa22c5f405387903b52a3d6097ecd4ee20bd242b1dc6143135ea47be64c11"
+          }
+        },
+        "ko": {
+          "brief": {
+            "path": "finance/ko/FIN-204 수수료 검토.docx",
+            "sha256": "1817e6eb843e1b0d01eabc41e471ddb19b1db4f352fc91abfa9658da38a355c9"
+          },
+          "tracker": {
+            "path": "finance/ko/FIN-204 오늘의 점검 현황.xlsx",
+            "sha256": "9794719357900c0d58e4d76772bb44f6e44f406cd07f6afe1b5e2399f2ec8ee7"
+          },
+          "request": {
+            "path": "finance/ko/FIN-204 승인 대기.eml",
+            "sha256": "70d7351c369136787b650233d670a2594411fea1d1fd905e469fec9f8cc61ed7"
+          },
+          "meeting": {
+            "path": "finance/ko/FIN-204 검토 회의.ics",
+            "sha256": "2d08c6f9f6247e403d3936ccefc3e6c0c7bd36e70615e67e3d5990effafa6aae"
+          }
+        },
+        "zh-CN": {
+          "brief": {
+            "path": "finance/zh-CN/FIN-204 手续费复核.docx",
+            "sha256": "130de435bb9a9124b064abc42ea8953c954da71a157a96ae1115efa0c26a8ef7"
+          },
+          "tracker": {
+            "path": "finance/zh-CN/FIN-204 今日核对情况.xlsx",
+            "sha256": "0971d03c4d8f57032820942e3ad3c8880495e18a68c83590197186eed4238cd3"
+          },
+          "request": {
+            "path": "finance/zh-CN/FIN-204 待审批.eml",
+            "sha256": "64332bec6659f23fc0b17a28510f0492de8d1da2da1becacc20e666eda0cc735"
+          },
+          "meeting": {
+            "path": "finance/zh-CN/FIN-204 复核会议.ics",
+            "sha256": "0146207fd10bf9edcb7c390b220c93821868cbcaf82d807e636b7df58a785c39"
+          }
+        }
+      }
+    },
+    "legal-services": {
+      "company": "Lume Legal",
+      "case_id": "JUR-318",
+      "staff": [
+        {
+          "name": "Bia Neves",
+          "role": "operations",
+          "alias": "operations@legal-services.example.test"
+        },
+        {
+          "name": "Davi Brito",
+          "role": "review",
+          "alias": "review@legal-services.example.test"
+        },
+        {
+          "name": "Rui Vidal",
+          "role": "communications",
+          "alias": "communications@legal-services.example.test"
+        },
+        {
+          "name": "Mara Lobo",
+          "role": "inventory",
+          "alias": "inventory@legal-services.example.test"
+        },
+        {
+          "name": "Yuri Luz",
+          "role": "service",
+          "alias": "service@legal-services.example.test"
+        }
+      ],
+      "learner": {
+        "source": "authenticated_user",
+        "alias": "learner@legal-services.example.test"
+      },
+      "reviews": [
+        {
+          "item_key": "sample-workday-legal-services-item-a",
+          "planned": 12,
+          "checked": 12,
+          "owner": "operations"
+        },
+        {
+          "item_key": "sample-workday-legal-services-item-b",
+          "planned": 14,
+          "checked": 11,
+          "owner": "review"
+        },
+        {
+          "item_key": "sample-workday-legal-services-item-c",
+          "planned": 5,
+          "checked": 3,
+          "owner": "inventory"
+        },
+        {
+          "item_key": "sample-workday-legal-services-item-d",
+          "planned": 4,
+          "checked": 3,
+          "owner": "service"
+        }
+      ],
+      "locales": {
+        "pt-BR": {
+          "brief": {
+            "path": "legal-services/pt-BR/JUR-318 Revisão de contratos.docx",
+            "sha256": "6d12376a9d9178e5e596130c3b5c5e1596bfbfe15372fc5bf550046f2d089d18"
+          },
+          "tracker": {
+            "path": "legal-services/pt-BR/JUR-318 Conferência do dia.xlsx",
+            "sha256": "09f753ca23b90bacd9fddd1d48be073f2ec55b13879fe34d49e368a638078a8b"
+          },
+          "request": {
+            "path": "legal-services/pt-BR/JUR-318 Aprovação pendente.eml",
+            "sha256": "b83a70d906a8dbf2ee97450763b1b69b87f981a166ba1d38f8de2f1c97af1b54"
+          },
+          "meeting": {
+            "path": "legal-services/pt-BR/JUR-318 Reunião de revisão.ics",
+            "sha256": "575bde3f47c5c13bc14bc02fd5e0b14b155e46846f82c83a00f5fa8a2b6fb8b4"
+          }
+        },
+        "en": {
+          "brief": {
+            "path": "legal-services/en/JUR-318 Contract review.docx",
+            "sha256": "f03770eaa7838adef00d961ea652c6f657f59dfe6340fe48d1f8c31d587690e9"
+          },
+          "tracker": {
+            "path": "legal-services/en/JUR-318 Daily review.xlsx",
+            "sha256": "d42068a952a0cfb7e513915dc4943019c8dfe8396b08fe0857a6ac320c161e31"
+          },
+          "request": {
+            "path": "legal-services/en/JUR-318 Awaiting approval.eml",
+            "sha256": "846c1dc9a8730b21be374908d14718b830aebf01f1f213d94f7193285b998ed4"
+          },
+          "meeting": {
+            "path": "legal-services/en/JUR-318 Review meeting.ics",
+            "sha256": "bf73ffaaa434be6efc65362971c49c1e4f02ad7a96f22551cd02c120e1afc7d0"
+          }
+        },
+        "es": {
+          "brief": {
+            "path": "legal-services/es/JUR-318 Revisión de contratos.docx",
+            "sha256": "390ea9b4b2c7d3f99d9465300e19149cecea4cde6cc37b8dac9ba67566d7f7b7"
+          },
+          "tracker": {
+            "path": "legal-services/es/JUR-318 Revisión diaria.xlsx",
+            "sha256": "b275ca30f50ded62421716961e47f91f3e42fbffd90d9b4960b6ddf1ddd271b2"
+          },
+          "request": {
+            "path": "legal-services/es/JUR-318 Pendiente de aprobación.eml",
+            "sha256": "f5ab203b4768ea9ebface2edc00201f7e99af26b105293c6b13f893f5bdb66c5"
+          },
+          "meeting": {
+            "path": "legal-services/es/JUR-318 Reunión de revisión.ics",
+            "sha256": "d2fd78eade0c45da46ca79ad7a5a2fd4ff710bfb5ec519307dd69f79d85903cd"
+          }
+        },
+        "fr": {
+          "brief": {
+            "path": "legal-services/fr/JUR-318 Révision des contrats.docx",
+            "sha256": "8cf8c1a1ef568ae6be90a47dd397a69996eadf9a778a791949b9c41de99552da"
+          },
+          "tracker": {
+            "path": "legal-services/fr/JUR-318 Suivi du jour.xlsx",
+            "sha256": "70e4a7900c6dbcb229303bb4582fddc5bf7df9f2f04156f84c67f5586a167230"
+          },
+          "request": {
+            "path": "legal-services/fr/JUR-318 En attente de validation.eml",
+            "sha256": "7970be631757cdbb96145e773b9319a6093c47a7e3f82ed55c891d2b630a09a7"
+          },
+          "meeting": {
+            "path": "legal-services/fr/JUR-318 Réunion de suivi.ics",
+            "sha256": "e6e41a1edb6170bbabb2e30592505f5d6124abd1f82b44177440da17a44211a7"
+          }
+        },
+        "it": {
+          "brief": {
+            "path": "legal-services/it/JUR-318 Revisione dei contratti.docx",
+            "sha256": "5af1b417897dffead6ee6bdb4db127842e9e6dea38a4b363f92f79bc5140a132"
+          },
+          "tracker": {
+            "path": "legal-services/it/JUR-318 Verifica giornaliera.xlsx",
+            "sha256": "b549de9fee09acaa2753d15b33b81a604037804efb4474b3157f305de6092175"
+          },
+          "request": {
+            "path": "legal-services/it/JUR-318 In attesa di approvazione.eml",
+            "sha256": "a194d3fdfa1b447910b9593a7fc70fa1fc0a61cd4cf17bebce60332acdfce816"
+          },
+          "meeting": {
+            "path": "legal-services/it/JUR-318 Riunione di verifica.ics",
+            "sha256": "948f45fc498e2b66d8c145f81d7ae544b9895323235f0f2e3573c75715ceb690"
+          }
+        },
+        "de": {
+          "brief": {
+            "path": "legal-services/de/JUR-318 Vertragsprüfung.docx",
+            "sha256": "b6ac500097627680f7f91b7c835d639b5130f0bf8a3560b7625ac255b10f71b3"
+          },
+          "tracker": {
+            "path": "legal-services/de/JUR-318 Tagesprüfung.xlsx",
+            "sha256": "62a2f22139b2800e494d866fe200c00f4e8177e50363984a2e40b4d8efee8a93"
+          },
+          "request": {
+            "path": "legal-services/de/JUR-318 Freigabe ausstehend.eml",
+            "sha256": "3a9fa0f65c852f85a94041704df7df3d07505b29f75e23fbd10435a1679dbe9b"
+          },
+          "meeting": {
+            "path": "legal-services/de/JUR-318 Abstimmung im Team.ics",
+            "sha256": "1c3c0aac6ef7e21eec2b9fa59cc06488b60ee0184827dff890baf47ee73033f1"
+          }
+        },
+        "ru": {
+          "brief": {
+            "path": "legal-services/ru/JUR-318 Проверка договоров.docx",
+            "sha256": "b16e055aa6211db3f4b9033a19ff93887c60db0443c97859d9d83b1813ea659a"
+          },
+          "tracker": {
+            "path": "legal-services/ru/JUR-318 Проверка за день.xlsx",
+            "sha256": "b4dfb65cffc2912385e7132e84b2185085e213928afc778fa6b383dea557a960"
+          },
+          "request": {
+            "path": "legal-services/ru/JUR-318 Ожидает согласования.eml",
+            "sha256": "aa14e6b7f7dadf7d332e174653f0c9d8efc065075bc711ed04718820abbfac94"
+          },
+          "meeting": {
+            "path": "legal-services/ru/JUR-318 Рабочая встреча.ics",
+            "sha256": "828baf2f3071a7c3cb2dffeb18fd52949a578b00c47dba41720d60bc819b6f5c"
+          }
+        },
+        "ja": {
+          "brief": {
+            "path": "legal-services/ja/JUR-318 契約書の確認.docx",
+            "sha256": "f86ae62cb4f2c9aa5ecb0aa88ab4a35ec5ee5dd28a34893814b704a320c59746"
+          },
+          "tracker": {
+            "path": "legal-services/ja/JUR-318 本日の確認状況.xlsx",
+            "sha256": "8164b5ea07c1de5e234bfa9eeb010f8c770f8c5012ad1b014018aa5d07937cda"
+          },
+          "request": {
+            "path": "legal-services/ja/JUR-318 承認待ち.eml",
+            "sha256": "c8e3aaca263e849903ab78a9b24764f9e1c65b54d4ca54798853642298c58b41"
+          },
+          "meeting": {
+            "path": "legal-services/ja/JUR-318 確認会議.ics",
+            "sha256": "3f795d020a15cbc0b0baa443f4f48d4f6c36ed68c57c30c2d6169fd29909d75d"
+          }
+        },
+        "ko": {
+          "brief": {
+            "path": "legal-services/ko/JUR-318 계약서 검토.docx",
+            "sha256": "124477be10b98a0ac867b3b98b98b4fe18be07e518604d1765f1237a912d93d3"
+          },
+          "tracker": {
+            "path": "legal-services/ko/JUR-318 오늘의 점검 현황.xlsx",
+            "sha256": "85024ad4be94b990518ea15dad80a0a03c3e808a4b7dc4ffef77457d825d0b65"
+          },
+          "request": {
+            "path": "legal-services/ko/JUR-318 승인 대기.eml",
+            "sha256": "58a86374c59128d3bd66911b8c4b4b5757868960b65b7b99eb3292ff02c707cc"
+          },
+          "meeting": {
+            "path": "legal-services/ko/JUR-318 검토 회의.ics",
+            "sha256": "78a810e14f6c7d835c6a0d56217ab90bbaeb70461a66a080794f7d5f1a53338e"
+          }
+        },
+        "zh-CN": {
+          "brief": {
+            "path": "legal-services/zh-CN/JUR-318 合同审阅.docx",
+            "sha256": "6e7a93aa3ed3777135ad5eadf1d995067e66c24d4526ddf9f5d02a50930045f6"
+          },
+          "tracker": {
+            "path": "legal-services/zh-CN/JUR-318 今日核对情况.xlsx",
+            "sha256": "8e06a85f194548081c03ddf8e4cf788486197bb0474406a9310be0cc82b7aa85"
+          },
+          "request": {
+            "path": "legal-services/zh-CN/JUR-318 待审批.eml",
+            "sha256": "315b3fbd1cfb5d84752b4e48069e90506975f7a5f560b2d6b83033e42788d793"
+          },
+          "meeting": {
+            "path": "legal-services/zh-CN/JUR-318 复核会议.ics",
+            "sha256": "ee02f837930294ff5a0e5705075c9b42c8a24a496552fd984b493c6d5c79ada7"
+          }
+        }
+      }
+    },
+    "agribusiness": {
+      "company": "Vale do Ipê",
+      "case_id": "AGR-416",
+      "staff": [
+        {
+          "name": "Ana Rios",
+          "role": "operations",
+          "alias": "operations@agribusiness.example.test"
+        },
+        {
+          "name": "Caio Neri",
+          "role": "review",
+          "alias": "review@agribusiness.example.test"
+        },
+        {
+          "name": "Cora Leal",
+          "role": "communications",
+          "alias": "communications@agribusiness.example.test"
+        },
+        {
+          "name": "José Rocha",
+          "role": "inventory",
+          "alias": "inventory@agribusiness.example.test"
+        },
+        {
+          "name": "Nina Ramos",
+          "role": "service",
+          "alias": "service@agribusiness.example.test"
+        }
+      ],
+      "learner": {
+        "source": "authenticated_user",
+        "alias": "learner@agribusiness.example.test"
+      },
+      "reviews": [
+        {
+          "item_key": "sample-workday-agribusiness-item-a",
+          "planned": 32,
+          "checked": 32,
+          "owner": "operations"
+        },
+        {
+          "item_key": "sample-workday-agribusiness-item-b",
+          "planned": 25,
+          "checked": 19,
+          "owner": "review"
+        },
+        {
+          "item_key": "sample-workday-agribusiness-item-c",
+          "planned": 9,
+          "checked": 8,
+          "owner": "inventory"
+        },
+        {
+          "item_key": "sample-workday-agribusiness-item-d",
+          "planned": 16,
+          "checked": 13,
+          "owner": "service"
+        }
+      ],
+      "locales": {
+        "pt-BR": {
+          "brief": {
+            "path": "agribusiness/pt-BR/AGR-416 Entrega de insumos.docx",
+            "sha256": "1438ca28cfbadaab722b21a6ab2f569d7bef28b7564febe94c50f5c7a15d69dd"
+          },
+          "tracker": {
+            "path": "agribusiness/pt-BR/AGR-416 Conferência do dia.xlsx",
+            "sha256": "a754dd40576db962c7805fabbbf25232128a684e795884a114e527fa4a7b63ee"
+          },
+          "request": {
+            "path": "agribusiness/pt-BR/AGR-416 Aprovação pendente.eml",
+            "sha256": "dbe7541589f8aba6e04d6629f67f91d74b408deb83a74bc0b5dd2efbccc3af00"
+          },
+          "meeting": {
+            "path": "agribusiness/pt-BR/AGR-416 Reunião de revisão.ics",
+            "sha256": "66fb4ec5c7b4ddae97dbda6426e069198fe9201a71964f597d88175b771704bc"
+          }
+        },
+        "en": {
+          "brief": {
+            "path": "agribusiness/en/AGR-416 Supply delivery.docx",
+            "sha256": "8a3e1eb4e03ed6a7c94fe3bad4a215cc9e67e40fd3c5da477f09847285b11f96"
+          },
+          "tracker": {
+            "path": "agribusiness/en/AGR-416 Daily review.xlsx",
+            "sha256": "d8b0b0b2543497ee4e6a0423d033ec5491810f19b416e86aaa00c07e0b4f59c7"
+          },
+          "request": {
+            "path": "agribusiness/en/AGR-416 Awaiting approval.eml",
+            "sha256": "93d5bf696ff8e34fd20e606f6ce5b23e0cacaed6b32298d3ef77c0a9f19811e6"
+          },
+          "meeting": {
+            "path": "agribusiness/en/AGR-416 Review meeting.ics",
+            "sha256": "2e7c608de5f1b56fc6361c23b851d0a5bf7a00a6ccbaf184b84d8a5909c68816"
+          }
+        },
+        "es": {
+          "brief": {
+            "path": "agribusiness/es/AGR-416 Entrega de suministros.docx",
+            "sha256": "275414a824192d81c7028a9e8d071094a5297ea2f77829761f6dd8e030eca21c"
+          },
+          "tracker": {
+            "path": "agribusiness/es/AGR-416 Revisión diaria.xlsx",
+            "sha256": "7273864ae79e28bbf07241dfd858cc4529525a6451bbb2eb7cc835e4c8f24e6d"
+          },
+          "request": {
+            "path": "agribusiness/es/AGR-416 Pendiente de aprobación.eml",
+            "sha256": "890e122efdb67d305c6dd0d5f31ac871b158ce1d8b3b72fd7ef165c9826c67b5"
+          },
+          "meeting": {
+            "path": "agribusiness/es/AGR-416 Reunión de revisión.ics",
+            "sha256": "0c845bce46c069351371d371ba166a3cb236904ca5f4ee343ebc55349ebc433d"
+          }
+        },
+        "fr": {
+          "brief": {
+            "path": "agribusiness/fr/AGR-416 Livraison des fournitures.docx",
+            "sha256": "5e917e2dc7313bdcb7e348d7f679ecfa14b3c073847212074b0d9daad8b7e41b"
+          },
+          "tracker": {
+            "path": "agribusiness/fr/AGR-416 Suivi du jour.xlsx",
+            "sha256": "56b889128cff614cffcb8a7405d2b5a62ffefd2bfee8fbf07d0ce4ba8a470727"
+          },
+          "request": {
+            "path": "agribusiness/fr/AGR-416 En attente de validation.eml",
+            "sha256": "0aff0eefaf9052977f45bf32ad2940187c2dad32d09a680b6a93321d43d0ea6f"
+          },
+          "meeting": {
+            "path": "agribusiness/fr/AGR-416 Réunion de suivi.ics",
+            "sha256": "417c7cf2726db8c09032f9763820c1eecd05deab7bdc579df54f9537ebc35816"
+          }
+        },
+        "it": {
+          "brief": {
+            "path": "agribusiness/it/AGR-416 Consegna delle forniture.docx",
+            "sha256": "07d4b20a46d35b51da54a8ed44bd5a8c12c7b64b57f07e1b494ba07cd72ccedd"
+          },
+          "tracker": {
+            "path": "agribusiness/it/AGR-416 Verifica giornaliera.xlsx",
+            "sha256": "7e5239c1b265b334d7412a9f0b0c620071bd27a05f3c512c1301a300b80e449f"
+          },
+          "request": {
+            "path": "agribusiness/it/AGR-416 In attesa di approvazione.eml",
+            "sha256": "b4083db392d181ef725a1c764b1e2f4b36fc4406902e7f0f51e01eb0cc7387e6"
+          },
+          "meeting": {
+            "path": "agribusiness/it/AGR-416 Riunione di verifica.ics",
+            "sha256": "a0909ef275b113a123c2e1ad122c6640c5f6537f8437360cfa7f78bf63c59f6f"
+          }
+        },
+        "de": {
+          "brief": {
+            "path": "agribusiness/de/AGR-416 Lieferung von Betriebsmitteln.docx",
+            "sha256": "13afd93546fedc318873feee2339bafb63f078a4f5e35c738c887492f177a9ad"
+          },
+          "tracker": {
+            "path": "agribusiness/de/AGR-416 Tagesprüfung.xlsx",
+            "sha256": "5926b579b10e28e3eda468678ddbbdb7dfe4254244ee8dc32c577397426a67be"
+          },
+          "request": {
+            "path": "agribusiness/de/AGR-416 Freigabe ausstehend.eml",
+            "sha256": "5a7672f2166bd5175e623c908910e0f4b6f82bfe4651b091ed82d13248b709d3"
+          },
+          "meeting": {
+            "path": "agribusiness/de/AGR-416 Abstimmung im Team.ics",
+            "sha256": "6a5d5fd2053d784b4bb8c67bde454e99b648858b19efab1c70341098f69c437b"
+          }
+        },
+        "ru": {
+          "brief": {
+            "path": "agribusiness/ru/AGR-416 Поставка материалов.docx",
+            "sha256": "67beb10fecd117a1a414c2173551337621627c4a0ce62a6a5c0fb9e74d08b6fd"
+          },
+          "tracker": {
+            "path": "agribusiness/ru/AGR-416 Проверка за день.xlsx",
+            "sha256": "1f54a48e4b1bfe212514cd0e3119502f7528aff74e43d22ada4f58858c289721"
+          },
+          "request": {
+            "path": "agribusiness/ru/AGR-416 Ожидает согласования.eml",
+            "sha256": "9c7b07cce32ca6ac70f7aff0dd36f8e5a208d4bb0fee67bcd81231854ff4d741"
+          },
+          "meeting": {
+            "path": "agribusiness/ru/AGR-416 Рабочая встреча.ics",
+            "sha256": "229c6d9859abdd28c3220ba2acd13ba3ca7dc887a20adc9ee3249634db9b0770"
+          }
+        },
+        "ja": {
+          "brief": {
+            "path": "agribusiness/ja/AGR-416 農業資材の配送.docx",
+            "sha256": "3dfd73d6b6712a935a4c83b5e0f21ce77e15444fea32ba09178e5d6eb006dfe5"
+          },
+          "tracker": {
+            "path": "agribusiness/ja/AGR-416 本日の確認状況.xlsx",
+            "sha256": "353806cf11aa85484eb658ec4193c3bb5b2ebfeec2e577ea134ad56b60c5b172"
+          },
+          "request": {
+            "path": "agribusiness/ja/AGR-416 承認待ち.eml",
+            "sha256": "91f48e0f62d59fcdce83a89bfdeb5c85576d95156d8299fb2877d441d73f8b99"
+          },
+          "meeting": {
+            "path": "agribusiness/ja/AGR-416 確認会議.ics",
+            "sha256": "74b47e55becb8963c4dc7982ee0cda6fc5148bc6f81a7191d9c267fd121e3be4"
+          }
+        },
+        "ko": {
+          "brief": {
+            "path": "agribusiness/ko/AGR-416 농자재 배송.docx",
+            "sha256": "dd10bc7eb92be7bdc013371cd498433732d5407a10deb9449f23cb7f829e72fc"
+          },
+          "tracker": {
+            "path": "agribusiness/ko/AGR-416 오늘의 점검 현황.xlsx",
+            "sha256": "f1100c993d8d4a18cfd06bb9e806ba40a0424b1c88f6ae0d12a7c9981f5557d9"
+          },
+          "request": {
+            "path": "agribusiness/ko/AGR-416 승인 대기.eml",
+            "sha256": "9b2e67936082bff67854f0d9bccbe5f29f1064fb15b1fdb845aeb05abd49096e"
+          },
+          "meeting": {
+            "path": "agribusiness/ko/AGR-416 검토 회의.ics",
+            "sha256": "3107fbd4edce368791ae333d4cfe2e585d389876cc836fe1a9076f2107c023d3"
+          }
+        },
+        "zh-CN": {
+          "brief": {
+            "path": "agribusiness/zh-CN/AGR-416 农资配送.docx",
+            "sha256": "0fdd5dfd0171c43cbaa8c56f2000fdd2f00b1e32f370066bc01f4adb17c15b28"
+          },
+          "tracker": {
+            "path": "agribusiness/zh-CN/AGR-416 今日核对情况.xlsx",
+            "sha256": "50d24e4887088d1725ad9969270063d5f6920594d010214a0002605e50de9776"
+          },
+          "request": {
+            "path": "agribusiness/zh-CN/AGR-416 待审批.eml",
+            "sha256": "27b87c48b0897db43ee145d6cbd6e8b9a1a9b21992e8da2d5440f2ee778cca52"
+          },
+          "meeting": {
+            "path": "agribusiness/zh-CN/AGR-416 复核会议.ics",
+            "sha256": "8a72962565884abc46bf417b140226f8838e7a11d14c27f62090b61229f6056e"
+          }
+        }
+      }
+    },
+    "media-marketing": {
+      "company": "Estúdio Maré",
+      "case_id": "MID-523",
+      "staff": [
+        {
+          "name": "Jo Lins",
+          "role": "operations",
+          "alias": "operations@media-marketing.example.test"
+        },
+        {
+          "name": "Luca Reis",
+          "role": "review",
+          "alias": "review@media-marketing.example.test"
+        },
+        {
+          "name": "Breno Sá",
+          "role": "communications",
+          "alias": "communications@media-marketing.example.test"
+        },
+        {
+          "name": "Inês Paiva",
+          "role": "inventory",
+          "alias": "inventory@media-marketing.example.test"
+        },
+        {
+          "name": "Tati Alves",
+          "role": "service",
+          "alias": "service@media-marketing.example.test"
+        }
+      ],
+      "learner": {
+        "source": "authenticated_user",
+        "alias": "learner@media-marketing.example.test"
+      },
+      "reviews": [
+        {
+          "item_key": "sample-workday-media-marketing-item-a",
+          "planned": 12,
+          "checked": 12,
+          "owner": "operations"
+        },
+        {
+          "item_key": "sample-workday-media-marketing-item-b",
+          "planned": 8,
+          "checked": 7,
+          "owner": "review"
+        },
+        {
+          "item_key": "sample-workday-media-marketing-item-c",
+          "planned": 6,
+          "checked": 4,
+          "owner": "inventory"
+        },
+        {
+          "item_key": "sample-workday-media-marketing-item-d",
+          "planned": 9,
+          "checked": 7,
+          "owner": "service"
+        }
+      ],
+      "locales": {
+        "pt-BR": {
+          "brief": {
+            "path": "media-marketing/pt-BR/MID-523 Fechamento da campanha.docx",
+            "sha256": "04012d1d714da1de9a2f4ac8f015adc6ca53282b0cf2818de2fbe9806d574dd1"
+          },
+          "tracker": {
+            "path": "media-marketing/pt-BR/MID-523 Conferência do dia.xlsx",
+            "sha256": "3140c3026c5106bebb7ad3d6d5b2a371c4e2e5b4c21704b8d1a7ac4945f5a412"
+          },
+          "request": {
+            "path": "media-marketing/pt-BR/MID-523 Aprovação pendente.eml",
+            "sha256": "81e21fc6acb23d208f1f043bf8c320358875f8f4adde9178468a9be128deb624"
+          },
+          "meeting": {
+            "path": "media-marketing/pt-BR/MID-523 Reunião de revisão.ics",
+            "sha256": "3f2819ad76d17ba20a1e6412b711133c9e425e436c5e56d3dd8210438972b63e"
+          }
+        },
+        "en": {
+          "brief": {
+            "path": "media-marketing/en/MID-523 Campaign launch.docx",
+            "sha256": "a5cf049f4feed5572505e00772995d01d747b10e69faaa8773fc03ed2b06efca"
+          },
+          "tracker": {
+            "path": "media-marketing/en/MID-523 Daily review.xlsx",
+            "sha256": "449c08d6e50ad10190f4bf2b1fa35299bd00e64cec8fcf06e184e9795b111ade"
+          },
+          "request": {
+            "path": "media-marketing/en/MID-523 Awaiting approval.eml",
+            "sha256": "a9ef1c9cb7498d6dc66719ca42996f25479604aa618a9fb53062d966aebdca75"
+          },
+          "meeting": {
+            "path": "media-marketing/en/MID-523 Review meeting.ics",
+            "sha256": "5fa4249faa9eabc1355544dc42d8d14dc517f261ca24f0b4798d8466e195e925"
+          }
+        },
+        "es": {
+          "brief": {
+            "path": "media-marketing/es/MID-523 Lanzamiento de la campaña.docx",
+            "sha256": "1c3979005920f6d69b4f0500c6789fd88a7712182849f421f930efc4aceebe16"
+          },
+          "tracker": {
+            "path": "media-marketing/es/MID-523 Revisión diaria.xlsx",
+            "sha256": "f21a9049920cbb4d28193453441d2d067156873f18930ce3420fea9844065380"
+          },
+          "request": {
+            "path": "media-marketing/es/MID-523 Pendiente de aprobación.eml",
+            "sha256": "733a69e7a2e52525aeec62161616ebd3fa3812374c86cbd59cc079ab7858a2f1"
+          },
+          "meeting": {
+            "path": "media-marketing/es/MID-523 Reunión de revisión.ics",
+            "sha256": "6d90c29d233769fd0053ed1d65589681e6a9215b4f1b31dd299f2374d7708eae"
+          }
+        },
+        "fr": {
+          "brief": {
+            "path": "media-marketing/fr/MID-523 Lancement de la campagne.docx",
+            "sha256": "f1ca116f4ad2e6bece5a160861ab3e2642d2aadba7bb403fd76e55c50a6678b1"
+          },
+          "tracker": {
+            "path": "media-marketing/fr/MID-523 Suivi du jour.xlsx",
+            "sha256": "054c3201e3e5ac484bc518034d0ff93e35317be34e772cd06517216f0f81ae3f"
+          },
+          "request": {
+            "path": "media-marketing/fr/MID-523 En attente de validation.eml",
+            "sha256": "7a493ff1b0b12d01e8bf60cf501181e7f8a6457bfdd1a334dd0a9e71086142e7"
+          },
+          "meeting": {
+            "path": "media-marketing/fr/MID-523 Réunion de suivi.ics",
+            "sha256": "f45db66030cc019ebf2ad02faaa347e51f6fb4e427824945fb9903c969450c28"
+          }
+        },
+        "it": {
+          "brief": {
+            "path": "media-marketing/it/MID-523 Lancio della campagna.docx",
+            "sha256": "47f450f8699f00f59a305148788b222592b05078a3bb5b21380677fea292992c"
+          },
+          "tracker": {
+            "path": "media-marketing/it/MID-523 Verifica giornaliera.xlsx",
+            "sha256": "b61598d8637ec87e9faab090d3a58fbc5ed573a0adf3118079a8ae1080d6f12b"
+          },
+          "request": {
+            "path": "media-marketing/it/MID-523 In attesa di approvazione.eml",
+            "sha256": "d09af05532b5dfa22805928d0f21c9aab8125edcad31e26bd52fecb3f3fb7a30"
+          },
+          "meeting": {
+            "path": "media-marketing/it/MID-523 Riunione di verifica.ics",
+            "sha256": "6ef798e38c751acfcc4f3d9ad8d2b21869a8954f9cae03da2e4e9ee2d0b8b0e1"
+          }
+        },
+        "de": {
+          "brief": {
+            "path": "media-marketing/de/MID-523 Kampagnenstart.docx",
+            "sha256": "4f37bf6631ccc975f6643f951e999cfa57b2fbc56200fa8e68c1717cf210fa34"
+          },
+          "tracker": {
+            "path": "media-marketing/de/MID-523 Tagesprüfung.xlsx",
+            "sha256": "28d532d08c6ffb4f5ec2f41597fc19ff34671baf92982da063a01158c840bac5"
+          },
+          "request": {
+            "path": "media-marketing/de/MID-523 Freigabe ausstehend.eml",
+            "sha256": "fa6c21472837f326aea1caf9da03410d6a083b6650da5337c57f298fc749db6d"
+          },
+          "meeting": {
+            "path": "media-marketing/de/MID-523 Abstimmung im Team.ics",
+            "sha256": "b797f8dda0610db73609bc6566cdaf4bbaa087c10e636ad2c92df7658896ccf6"
+          }
+        },
+        "ru": {
+          "brief": {
+            "path": "media-marketing/ru/MID-523 Запуск кампании.docx",
+            "sha256": "739938ea65807b2736831a8c74434982c0f42e49c394aec951ac1408ad50430d"
+          },
+          "tracker": {
+            "path": "media-marketing/ru/MID-523 Проверка за день.xlsx",
+            "sha256": "9b66ee8dc727dafa9e6d47d60781d177114023c0b5302042089cb4d550dfb5c9"
+          },
+          "request": {
+            "path": "media-marketing/ru/MID-523 Ожидает согласования.eml",
+            "sha256": "9f49d470fb9561fdee4b71ac8ed05852b432b5fbcc1ec390ccc4be948001fac0"
+          },
+          "meeting": {
+            "path": "media-marketing/ru/MID-523 Рабочая встреча.ics",
+            "sha256": "c07de053363261003dc1013d4b1323d2e701ddf19ad726bd1bb4cf02db1719e2"
+          }
+        },
+        "ja": {
+          "brief": {
+            "path": "media-marketing/ja/MID-523 広告キャンペーンの開始.docx",
+            "sha256": "52f7e4b89a195e4b74bc8898e393d2e032f43ce678d41d40ac769d3c2b380fdf"
+          },
+          "tracker": {
+            "path": "media-marketing/ja/MID-523 本日の確認状況.xlsx",
+            "sha256": "44dfea1d0556e388af82c6887cb7c5c2aea9917dc5322cd4937e02e26dae4918"
+          },
+          "request": {
+            "path": "media-marketing/ja/MID-523 承認待ち.eml",
+            "sha256": "8ec43fdd86a69e64ac10b5dd9d002b960b5cd14dbd2cafba12dd7e147c28bfc7"
+          },
+          "meeting": {
+            "path": "media-marketing/ja/MID-523 確認会議.ics",
+            "sha256": "24eb9578ea0a3778c747c74b2065df08f6036675f27a84f6324a142343599d51"
+          }
+        },
+        "ko": {
+          "brief": {
+            "path": "media-marketing/ko/MID-523 광고 캠페인 시작.docx",
+            "sha256": "10caef085c94d1fdbaa133dd1b43525c174d0776bed5ab6a6f2702c5f868cf58"
+          },
+          "tracker": {
+            "path": "media-marketing/ko/MID-523 오늘의 점검 현황.xlsx",
+            "sha256": "84221ca340eb2a4139ca9bbbf6e1f0dea2f04ce1386d83d769eef6aa6d5d2bc2"
+          },
+          "request": {
+            "path": "media-marketing/ko/MID-523 승인 대기.eml",
+            "sha256": "5f89241f059503aa64faf913bb77194f279fee67ca21bdf091f61c3179ef3334"
+          },
+          "meeting": {
+            "path": "media-marketing/ko/MID-523 검토 회의.ics",
+            "sha256": "44bef58a4f9b6410c3a6c64de233ecf154dcbb836e997ac592fcf87f336a86d8"
+          }
+        },
+        "zh-CN": {
+          "brief": {
+            "path": "media-marketing/zh-CN/MID-523 广告活动上线.docx",
+            "sha256": "c21ae5da2424563fd3deac591bdd1f3e837ece488afb43fc71d66a7ab80a72cf"
+          },
+          "tracker": {
+            "path": "media-marketing/zh-CN/MID-523 今日核对情况.xlsx",
+            "sha256": "fa599a9668a254d9fe26280f9b95a4a3d81f6e7bf979cc3b52b126d4e6498062"
+          },
+          "request": {
+            "path": "media-marketing/zh-CN/MID-523 待审批.eml",
+            "sha256": "92afebeb0d8f4d095bf4089d1153c4963f3ca612806ef301b6d08c6dcfdc5f52"
+          },
+          "meeting": {
+            "path": "media-marketing/zh-CN/MID-523 复核会议.ics",
+            "sha256": "8a14a714634c6486c598c9194fa0641f531f83f23beb8f76286d7f94a93d3378"
+          }
+        }
+      }
+    },
+    "telecom": {
+      "company": "Nimbo Fibra",
+      "case_id": "TEL-640",
+      "staff": [
+        {
+          "name": "Rosa Lima",
+          "role": "operations",
+          "alias": "operations@telecom.example.test"
+        },
+        {
+          "name": "Eric Dias",
+          "role": "review",
+          "alias": "review@telecom.example.test"
+        },
+        {
+          "name": "Iara Pires",
+          "role": "communications",
+          "alias": "communications@telecom.example.test"
+        },
+        {
+          "name": "Luís Paz",
+          "role": "inventory",
+          "alias": "inventory@telecom.example.test"
+        },
+        {
+          "name": "Sofia Klein",
+          "role": "service",
+          "alias": "service@telecom.example.test"
+        }
+      ],
+      "learner": {
+        "source": "authenticated_user",
+        "alias": "learner@telecom.example.test"
+      },
+      "reviews": [
+        {
+          "item_key": "sample-workday-telecom-item-a",
+          "planned": 48,
+          "checked": 48,
+          "owner": "operations"
+        },
+        {
+          "item_key": "sample-workday-telecom-item-b",
+          "planned": 36,
+          "checked": 32,
+          "owner": "review"
+        },
+        {
+          "item_key": "sample-workday-telecom-item-c",
+          "planned": 16,
+          "checked": 13,
+          "owner": "inventory"
+        },
+        {
+          "item_key": "sample-workday-telecom-item-d",
+          "planned": 12,
+          "checked": 7,
+          "owner": "service"
+        }
+      ],
+      "locales": {
+        "pt-BR": {
+          "brief": {
+            "path": "telecom/pt-BR/TEL-640 Troca de equipamentos.docx",
+            "sha256": "0123c5cf59b7f6bd459bae2de63e3e51c6b915f35302192429ab38682da7a604"
+          },
+          "tracker": {
+            "path": "telecom/pt-BR/TEL-640 Conferência do dia.xlsx",
+            "sha256": "543ecd39d4b328f9c99cb4d032900405ede36221d54b7909d44e7b3a48668af8"
+          },
+          "request": {
+            "path": "telecom/pt-BR/TEL-640 Aprovação pendente.eml",
+            "sha256": "fda8e3a5cd6bf855e7727bc0b3a2a68936880d1688fccb15f5fa82fb0a05fe36"
+          },
+          "meeting": {
+            "path": "telecom/pt-BR/TEL-640 Reunião de revisão.ics",
+            "sha256": "992923be54450db987f76cec0c996cb3ac84cc740c772a6f621b29e263695f25"
+          }
+        },
+        "en": {
+          "brief": {
+            "path": "telecom/en/TEL-640 Equipment replacement.docx",
+            "sha256": "7eabd65cad079e33f4d2bace3675fcd25612f7462ea64b8f9fec49762993aa0c"
+          },
+          "tracker": {
+            "path": "telecom/en/TEL-640 Daily review.xlsx",
+            "sha256": "dfcbe85069ee57cb1839f233a2ee82b83f198e242924864f92ec485cf6265461"
+          },
+          "request": {
+            "path": "telecom/en/TEL-640 Awaiting approval.eml",
+            "sha256": "b8b2acbf95ff1670941021a1536d599aac8a88cf0946adc20eba137c6fbb1ab6"
+          },
+          "meeting": {
+            "path": "telecom/en/TEL-640 Review meeting.ics",
+            "sha256": "7a7d57e36dfc638198d9f263f224b37d8dc9603d86eac0a19328a91c1b43cb65"
+          }
+        },
+        "es": {
+          "brief": {
+            "path": "telecom/es/TEL-640 Cambio de equipos.docx",
+            "sha256": "50db4c15ca57387d8a99b9bd741b9a27bab09ad9862556d25548c8e883be7435"
+          },
+          "tracker": {
+            "path": "telecom/es/TEL-640 Revisión diaria.xlsx",
+            "sha256": "b1406c79447bc4157ed38e17222c99d0344bb920e453262c2794f3d77b696bee"
+          },
+          "request": {
+            "path": "telecom/es/TEL-640 Pendiente de aprobación.eml",
+            "sha256": "bcfb1cb0133414ad3a33650f31dd1f113ad295671a75e19d2e47347ca7791258"
+          },
+          "meeting": {
+            "path": "telecom/es/TEL-640 Reunión de revisión.ics",
+            "sha256": "e7f59fcdb3f42b0042fda5038638636f2e1c1a0ce4ed6f1528ef50e5a0e03594"
+          }
+        },
+        "fr": {
+          "brief": {
+            "path": "telecom/fr/TEL-640 Remplacement du matériel.docx",
+            "sha256": "6e10783515ae8710f7c506e02933d2ea63a9920da6e120826df011e39cde3614"
+          },
+          "tracker": {
+            "path": "telecom/fr/TEL-640 Suivi du jour.xlsx",
+            "sha256": "0104c150a294846f72ecb286b3d8340de7492855452422929d9d53bf3b266e9d"
+          },
+          "request": {
+            "path": "telecom/fr/TEL-640 En attente de validation.eml",
+            "sha256": "8ca9e11e91a5a11fa21fe0218a3605697ea63e495e7aab423a125101436c1395"
+          },
+          "meeting": {
+            "path": "telecom/fr/TEL-640 Réunion de suivi.ics",
+            "sha256": "cd632fed3124cc423569fdff257bef77a94bf0f5af5130a098e708e47f64291c"
+          }
+        },
+        "it": {
+          "brief": {
+            "path": "telecom/it/TEL-640 Sostituzione degli apparati.docx",
+            "sha256": "74c4aafb7cd0485f2dc643b0ad1f6ef249b65c840eecbdb8d66a627e74c91139"
+          },
+          "tracker": {
+            "path": "telecom/it/TEL-640 Verifica giornaliera.xlsx",
+            "sha256": "fffb35acb6eda10934d6656e5fec5ad3e2e592eb9ecde6fabfccfff0b9518550"
+          },
+          "request": {
+            "path": "telecom/it/TEL-640 In attesa di approvazione.eml",
+            "sha256": "3f4a0a0bd2abc245c35735d7b1894888d7cead94739f081bbd3a742bc38c6a15"
+          },
+          "meeting": {
+            "path": "telecom/it/TEL-640 Riunione di verifica.ics",
+            "sha256": "c75369ab3229351c4da2ce67c732079559c71c6da211a5a93364067ed1909931"
+          }
+        },
+        "de": {
+          "brief": {
+            "path": "telecom/de/TEL-640 Geräteaustausch.docx",
+            "sha256": "2d61e021456c561a6764056bbc0f8bd41884a3cd45b73b7ea7852b28674bb138"
+          },
+          "tracker": {
+            "path": "telecom/de/TEL-640 Tagesprüfung.xlsx",
+            "sha256": "0a6af98c3c345d0bb6107b37b9a4e053e3d82d9fefed22224574f1b862be9cc3"
+          },
+          "request": {
+            "path": "telecom/de/TEL-640 Freigabe ausstehend.eml",
+            "sha256": "ce9ec86ab1abb07243dc9343342e2d5be62640b5fe42d3c6b2b92c9cdb4237cf"
+          },
+          "meeting": {
+            "path": "telecom/de/TEL-640 Abstimmung im Team.ics",
+            "sha256": "b7b3980b92b5868d925c74df14b60141275cac919ed782bc88d8c8e91257d6f0"
+          }
+        },
+        "ru": {
+          "brief": {
+            "path": "telecom/ru/TEL-640 Замена оборудования.docx",
+            "sha256": "d9032ea86c50c5fb39c557ac92e1dc315cc3a890b8923671ada8d0a6702c8fa6"
+          },
+          "tracker": {
+            "path": "telecom/ru/TEL-640 Проверка за день.xlsx",
+            "sha256": "2a91536dd528d30978f8e716b537521f2a34466ecc6241eaa804182aa1a605c8"
+          },
+          "request": {
+            "path": "telecom/ru/TEL-640 Ожидает согласования.eml",
+            "sha256": "aa9a65d0f234e02f68564ab8d67b96138d2bdcef80a557d97588e00aebfed9cd"
+          },
+          "meeting": {
+            "path": "telecom/ru/TEL-640 Рабочая встреча.ics",
+            "sha256": "c702374604aa7acbb33c0cdc7ad2d416e67e786acfa0faca0f01ef44b5fd777c"
+          }
+        },
+        "ja": {
+          "brief": {
+            "path": "telecom/ja/TEL-640 機器の交換.docx",
+            "sha256": "f7c8ce53c5c62390dd9c849caeefbb741ef391ee1a950e530d1efe1413e8246b"
+          },
+          "tracker": {
+            "path": "telecom/ja/TEL-640 本日の確認状況.xlsx",
+            "sha256": "b4b312782c1c33a18eafc3b7e9ea8222122276dd78bf39f3552ebbdf19c3e3d7"
+          },
+          "request": {
+            "path": "telecom/ja/TEL-640 承認待ち.eml",
+            "sha256": "2677f6848d8aa8073d0e87463d781d1e9fdc9eeea2d1e539665d84e0ea18b921"
+          },
+          "meeting": {
+            "path": "telecom/ja/TEL-640 確認会議.ics",
+            "sha256": "4c38f576fd2a206be3b2761738f595d152d6b36dc636966daac7aff4351391b3"
+          }
+        },
+        "ko": {
+          "brief": {
+            "path": "telecom/ko/TEL-640 장비 교체.docx",
+            "sha256": "679956ffcc21c2925828d8d3cc60311b60dd02523089401d6cec1f10f0103d02"
+          },
+          "tracker": {
+            "path": "telecom/ko/TEL-640 오늘의 점검 현황.xlsx",
+            "sha256": "19b818981d9298ba274f408889358b2ae0782a571e54dde296ac1e40e394c0dc"
+          },
+          "request": {
+            "path": "telecom/ko/TEL-640 승인 대기.eml",
+            "sha256": "4f4ff5c2e44f38f7fdb92a58c96ee0bb1962862739cca4836c81ad176bd2fd3b"
+          },
+          "meeting": {
+            "path": "telecom/ko/TEL-640 검토 회의.ics",
+            "sha256": "38e130eb7bcf6de48616193b95e7166d732489a15b13bbc9df388c38b3549f58"
+          }
+        },
+        "zh-CN": {
+          "brief": {
+            "path": "telecom/zh-CN/TEL-640 设备更换.docx",
+            "sha256": "ed81243b29970b263433662f4fc0c5ef8475afa4635599a651325b3435bcdb42"
+          },
+          "tracker": {
+            "path": "telecom/zh-CN/TEL-640 今日核对情况.xlsx",
+            "sha256": "5fd03c62fe89837804a6d6d4ff3f8247fd07cb36022eca17a4117df644ffe1f4"
+          },
+          "request": {
+            "path": "telecom/zh-CN/TEL-640 待审批.eml",
+            "sha256": "817dfe79f591bb6fbb67d940588ece7365581d17ec42152f41c5ad0a48b1b23b"
+          },
+          "meeting": {
+            "path": "telecom/zh-CN/TEL-640 复核会议.ics",
+            "sha256": "679aa3403bae76ee8b45a70778a4242e07707e9f2753a69c967425dff0f520af"
+          }
+        }
+      }
+    },
+    "engineering-manufacturing": {
+      "company": "Cobalto Oficina",
+      "case_id": "ENG-752",
+      "staff": [
+        {
+          "name": "Hugo Maia",
+          "role": "operations",
+          "alias": "operations@engineering-manufacturing.example.test"
+        },
+        {
+          "name": "Dora Pinto",
+          "role": "review",
+          "alias": "review@engineering-manufacturing.example.test"
+        },
+        {
+          "name": "Fábio Mora",
+          "role": "communications",
+          "alias": "communications@engineering-manufacturing.example.test"
+        },
+        {
+          "name": "Cléo Lima",
+          "role": "inventory",
+          "alias": "inventory@engineering-manufacturing.example.test"
+        },
+        {
+          "name": "Alex Melo",
+          "role": "service",
+          "alias": "service@engineering-manufacturing.example.test"
+        }
+      ],
+      "learner": {
+        "source": "authenticated_user",
+        "alias": "learner@engineering-manufacturing.example.test"
+      },
+      "reviews": [
+        {
+          "item_key": "sample-workday-engineering-manufacturing-item-a",
+          "planned": 18,
+          "checked": 18,
+          "owner": "operations"
+        },
+        {
+          "item_key": "sample-workday-engineering-manufacturing-item-b",
+          "planned": 12,
+          "checked": 9,
+          "owner": "review"
+        },
+        {
+          "item_key": "sample-workday-engineering-manufacturing-item-c",
+          "planned": 14,
+          "checked": 12,
+          "owner": "inventory"
+        },
+        {
+          "item_key": "sample-workday-engineering-manufacturing-item-d",
+          "planned": 10,
+          "checked": 6,
+          "owner": "service"
+        }
+      ],
+      "locales": {
+        "pt-BR": {
+          "brief": {
+            "path": "engineering-manufacturing/pt-BR/ENG-752 Manutenção da linha de montagem.docx",
+            "sha256": "ac304004f9a57dd3ccfe78c0717586faccf913bc9353c257ef68aefe6102bb23"
+          },
+          "tracker": {
+            "path": "engineering-manufacturing/pt-BR/ENG-752 Conferência do dia.xlsx",
+            "sha256": "610270327bfd5679631ed07e8fa4f3ecc5788b4040a446d4105cd9b6b02648ed"
+          },
+          "request": {
+            "path": "engineering-manufacturing/pt-BR/ENG-752 Aprovação pendente.eml",
+            "sha256": "26bd7c7831b6a4df1f29b3db0e3406c1f4f2fe5d87f2ac6b42df838e4787d61c"
+          },
+          "meeting": {
+            "path": "engineering-manufacturing/pt-BR/ENG-752 Reunião de revisão.ics",
+            "sha256": "84e2ed0fe3b1d9a010a4ed7158ded88f5b6485aeefaf43b337721ec9dde25e41"
+          }
+        },
+        "en": {
+          "brief": {
+            "path": "engineering-manufacturing/en/ENG-752 Assembly line maintenance.docx",
+            "sha256": "0f8c1148e68bf250808a429465824e02da845b2764af17298b8cb511e8576297"
+          },
+          "tracker": {
+            "path": "engineering-manufacturing/en/ENG-752 Daily review.xlsx",
+            "sha256": "68b28dc7fb9c8f5ffb4a4f4ca434b215d2f9a3f335d46dd738e03371e1160ed4"
+          },
+          "request": {
+            "path": "engineering-manufacturing/en/ENG-752 Awaiting approval.eml",
+            "sha256": "af4974b0b620a19904ee3de99f6374a7573c1233590c36d79a65c785cd5a7782"
+          },
+          "meeting": {
+            "path": "engineering-manufacturing/en/ENG-752 Review meeting.ics",
+            "sha256": "23f9281358ac4336c8df1e011c8716f2cd423118fbb73b17ebf54ec26b4befb5"
+          }
+        },
+        "es": {
+          "brief": {
+            "path": "engineering-manufacturing/es/ENG-752 Mantenimiento de la línea de montaje.docx",
+            "sha256": "36b570fe84c7f668c8745c762e2c0c419d1136430e3596ab4251108809f61eef"
+          },
+          "tracker": {
+            "path": "engineering-manufacturing/es/ENG-752 Revisión diaria.xlsx",
+            "sha256": "b04cb9bbf0c1fe7364b5b32b9f5d9cc0d338488103abd759dfebd3dc024cda24"
+          },
+          "request": {
+            "path": "engineering-manufacturing/es/ENG-752 Pendiente de aprobación.eml",
+            "sha256": "387b184efe9930b8ccb4292cf74d094668a326458b55deccc5f393d15121fdb2"
+          },
+          "meeting": {
+            "path": "engineering-manufacturing/es/ENG-752 Reunión de revisión.ics",
+            "sha256": "d2da9a0934fb308807445eff1dd0b3a1f8edc5b044b150db3540094af3a8691c"
+          }
+        },
+        "fr": {
+          "brief": {
+            "path": "engineering-manufacturing/fr/ENG-752 Maintenance de la ligne de montage.docx",
+            "sha256": "adad46c355480953e972a98ba8d987227177d11757e23701cbbff2e040a72930"
+          },
+          "tracker": {
+            "path": "engineering-manufacturing/fr/ENG-752 Suivi du jour.xlsx",
+            "sha256": "6d5ffed36feb7064a66291ea6a8d68aa93f0c9ccbd1936378ec29134f3131c42"
+          },
+          "request": {
+            "path": "engineering-manufacturing/fr/ENG-752 En attente de validation.eml",
+            "sha256": "40af1f59dfdd1638ce0367846701d41c9a7d7b955cdd1d4364b0ffe197a29967"
+          },
+          "meeting": {
+            "path": "engineering-manufacturing/fr/ENG-752 Réunion de suivi.ics",
+            "sha256": "30bf89b234eb29baae245effa9d95ae3ab57262a44cf66066f397141f087b3e5"
+          }
+        },
+        "it": {
+          "brief": {
+            "path": "engineering-manufacturing/it/ENG-752 Manutenzione della linea di montaggio.docx",
+            "sha256": "39b52e56adaf3c14f5eb14e3f66372e17699cd7986828d9881a6c1b5f540ea17"
+          },
+          "tracker": {
+            "path": "engineering-manufacturing/it/ENG-752 Verifica giornaliera.xlsx",
+            "sha256": "fd3eb69ed8777b638cd60f57ef07b9621b84a14d8f80544470d1ab378054039f"
+          },
+          "request": {
+            "path": "engineering-manufacturing/it/ENG-752 In attesa di approvazione.eml",
+            "sha256": "7f8dc0ecf986a1379b03de34d8c969d5a322a687a7b87d33fb2b01eb5fca31bb"
+          },
+          "meeting": {
+            "path": "engineering-manufacturing/it/ENG-752 Riunione di verifica.ics",
+            "sha256": "180963175e759c152b01f3a79b5779ec6e5d577845fe46cf3f1dede2b5cf4a72"
+          }
+        },
+        "de": {
+          "brief": {
+            "path": "engineering-manufacturing/de/ENG-752 Wartung der Montagelinie.docx",
+            "sha256": "e627150a78bc00c4b9c6379c176dfe02c7c4f071ba0008d6904cf8af0ffecc78"
+          },
+          "tracker": {
+            "path": "engineering-manufacturing/de/ENG-752 Tagesprüfung.xlsx",
+            "sha256": "50b680f0a7bc14e27bb9fc9ecc22e63492edf4c4be61b02ad6823ba6dcf7765a"
+          },
+          "request": {
+            "path": "engineering-manufacturing/de/ENG-752 Freigabe ausstehend.eml",
+            "sha256": "802dd55bf11ae798a2fa4087fe180baea5fca77c797e992beae2a1a2901126c4"
+          },
+          "meeting": {
+            "path": "engineering-manufacturing/de/ENG-752 Abstimmung im Team.ics",
+            "sha256": "23f273c517ed72a5ad235a5ac7819ba639ebdfee7c843b5633ff85a058c418a2"
+          }
+        },
+        "ru": {
+          "brief": {
+            "path": "engineering-manufacturing/ru/ENG-752 Обслуживание сборочной линии.docx",
+            "sha256": "a49e2e97a357fb04a2a30b493e123d4f667056872fe7a3c9a0d82751b3549181"
+          },
+          "tracker": {
+            "path": "engineering-manufacturing/ru/ENG-752 Проверка за день.xlsx",
+            "sha256": "acf9e157d29cab67f624cd02f4ebc6a22edc2d4f90425d1a2e5cd7a23148a7ea"
+          },
+          "request": {
+            "path": "engineering-manufacturing/ru/ENG-752 Ожидает согласования.eml",
+            "sha256": "8102e7e619ca113fdc4d96e99fd40eb8c4849446514c15c57b26096914fd161f"
+          },
+          "meeting": {
+            "path": "engineering-manufacturing/ru/ENG-752 Рабочая встреча.ics",
+            "sha256": "dea2f7118af24a92c19807633d595e75618f6be596a220ea9234a7d8ab5db37a"
+          }
+        },
+        "ja": {
+          "brief": {
+            "path": "engineering-manufacturing/ja/ENG-752 組立ラインの保守.docx",
+            "sha256": "d6bc9fc2030c24cf1a17d9f6bd6a1b0994ae661031ca0708ca9c8b47d934c816"
+          },
+          "tracker": {
+            "path": "engineering-manufacturing/ja/ENG-752 本日の確認状況.xlsx",
+            "sha256": "b5aa53f662b1ccfe4d438241df2841aa6569444f34bda5c88ce4fc1f7b4994c5"
+          },
+          "request": {
+            "path": "engineering-manufacturing/ja/ENG-752 承認待ち.eml",
+            "sha256": "065518e12a63e9f0afa2ea642c3bab5bfdef8bb040fb4f16e4b912824a5543b2"
+          },
+          "meeting": {
+            "path": "engineering-manufacturing/ja/ENG-752 確認会議.ics",
+            "sha256": "bfa8e8bd79ade5936885e9c4f58dc92b40399f787da9cccaf4dc966b520707d8"
+          }
+        },
+        "ko": {
+          "brief": {
+            "path": "engineering-manufacturing/ko/ENG-752 조립 라인 정비.docx",
+            "sha256": "fbc84ef7b24c3129e368e2e3a7338ef0dc3f38bd0c877bf9464f5519b1cc3445"
+          },
+          "tracker": {
+            "path": "engineering-manufacturing/ko/ENG-752 오늘의 점검 현황.xlsx",
+            "sha256": "6d789730a0ecc00e072c40e70ad65b4ea8fcdc94aced181bb41b6598a342157a"
+          },
+          "request": {
+            "path": "engineering-manufacturing/ko/ENG-752 승인 대기.eml",
+            "sha256": "adc997ed3d9ff62c9bf0c4a9c946f666ddf70b214e2fa07bbbe239507d9ce30a"
+          },
+          "meeting": {
+            "path": "engineering-manufacturing/ko/ENG-752 검토 회의.ics",
+            "sha256": "3fe7f9c96c9c6385f828eaf62ae92f33086c16ce595b2eb2b6dfa16c6bd9757c"
+          }
+        },
+        "zh-CN": {
+          "brief": {
+            "path": "engineering-manufacturing/zh-CN/ENG-752 装配线维护.docx",
+            "sha256": "11d70909cbf6a058c8db81b3b0b7753e8d0b05d95b040053589d2b8ed8332e1f"
+          },
+          "tracker": {
+            "path": "engineering-manufacturing/zh-CN/ENG-752 今日核对情况.xlsx",
+            "sha256": "ab4563bfefd4960f2080b36e78d9b11e88fa4337559441bacd94aa594f93324c"
+          },
+          "request": {
+            "path": "engineering-manufacturing/zh-CN/ENG-752 待审批.eml",
+            "sha256": "8f1a013d891d9b571873ac462e1497601c798118cf2792fa527c30d077cf88f9"
+          },
+          "meeting": {
+            "path": "engineering-manufacturing/zh-CN/ENG-752 复核会议.ics",
+            "sha256": "89f71f3e00b4a3ed04f6db16645735d5968fd3bcd19f08afe5cbafd7e5d0b3d2"
+          }
+        }
+      }
+    },
+    "logistics": {
+      "company": "Rota do Cedro",
+      "case_id": "LOG-807",
+      "staff": [
+        {
+          "name": "Elisa Vaz",
+          "role": "operations",
+          "alias": "operations@logistics.example.test"
+        },
+        {
+          "name": "Nilo Faria",
+          "role": "review",
+          "alias": "review@logistics.example.test"
+        },
+        {
+          "name": "Ari Teles",
+          "role": "communications",
+          "alias": "communications@logistics.example.test"
+        },
+        {
+          "name": "Mila Barros",
+          "role": "inventory",
+          "alias": "inventory@logistics.example.test"
+        },
+        {
+          "name": "Beto Lima",
+          "role": "service",
+          "alias": "service@logistics.example.test"
+        }
+      ],
+      "learner": {
+        "source": "authenticated_user",
+        "alias": "learner@logistics.example.test"
+      },
+      "reviews": [
+        {
+          "item_key": "sample-workday-logistics-item-a",
+          "planned": 46,
+          "checked": 46,
+          "owner": "operations"
+        },
+        {
+          "item_key": "sample-workday-logistics-item-b",
+          "planned": 28,
+          "checked": 23,
+          "owner": "review"
+        },
+        {
+          "item_key": "sample-workday-logistics-item-c",
+          "planned": 16,
+          "checked": 11,
+          "owner": "inventory"
+        },
+        {
+          "item_key": "sample-workday-logistics-item-d",
+          "planned": 12,
+          "checked": 10,
+          "owner": "service"
+        }
+      ],
+      "locales": {
+        "pt-BR": {
+          "brief": {
+            "path": "logistics/pt-BR/LOG-807 Coletas da rota norte.docx",
+            "sha256": "12b3ec7fc22aba30ceb547e9070b4f03cad97b6760e828e580b92c4c003ba1f1"
+          },
+          "tracker": {
+            "path": "logistics/pt-BR/LOG-807 Conferência do dia.xlsx",
+            "sha256": "4ee88e82d4d81be4d2797b35971fb8e0fa1c9d8a922ae55ea2c74401ff75eed0"
+          },
+          "request": {
+            "path": "logistics/pt-BR/LOG-807 Aprovação pendente.eml",
+            "sha256": "1fbcaa68d2adf1d7ad8af734d60e6932863d546647362b58f5bb451aa6f3c77c"
+          },
+          "meeting": {
+            "path": "logistics/pt-BR/LOG-807 Reunião de revisão.ics",
+            "sha256": "ea087579b2fad2d8eec8228f459b1d91e054644639e98196619060bf29acf859"
+          }
+        },
+        "en": {
+          "brief": {
+            "path": "logistics/en/LOG-807 North route pickups.docx",
+            "sha256": "25eba58babc72c17688e0c59e7bfd601049648b9380dfa3280cf744944700b14"
+          },
+          "tracker": {
+            "path": "logistics/en/LOG-807 Daily review.xlsx",
+            "sha256": "b40d26a93fb1a94fc94e5f95cc1f01d74a696318d55e09b32e8465e3908665fb"
+          },
+          "request": {
+            "path": "logistics/en/LOG-807 Awaiting approval.eml",
+            "sha256": "08fb4d5185b98f92e8940a4781d894f52c1735f33d172c74e4ae4fffc025aae0"
+          },
+          "meeting": {
+            "path": "logistics/en/LOG-807 Review meeting.ics",
+            "sha256": "cf9615996424b54b2dd2395fdfb12cfe873558b2239f2f845e38f5379ef6d183"
+          }
+        },
+        "es": {
+          "brief": {
+            "path": "logistics/es/LOG-807 Recogidas de la ruta norte.docx",
+            "sha256": "7ec77ccd38d5d6c14d1af28ebcd8fd97c312bceffa78396f728c7a5d582514b7"
+          },
+          "tracker": {
+            "path": "logistics/es/LOG-807 Revisión diaria.xlsx",
+            "sha256": "cb8fc733df4d7a327df4d990ffe0a0df9fee24ebcb42aec3925d1953a6158ba8"
+          },
+          "request": {
+            "path": "logistics/es/LOG-807 Pendiente de aprobación.eml",
+            "sha256": "691b8c0b2f552efe44c5b4c037095eb0b4a9f769f0ba45c016568243cdd33e02"
+          },
+          "meeting": {
+            "path": "logistics/es/LOG-807 Reunión de revisión.ics",
+            "sha256": "17a794b82b5851d8339060e1b82c8c92d8ba5aaca5e3144a06aae7ccc34b8104"
+          }
+        },
+        "fr": {
+          "brief": {
+            "path": "logistics/fr/LOG-807 Collectes de la tournée nord.docx",
+            "sha256": "ca5dde8fbf0a6dc4ebd5fe31bb9b5b8f5f6b7049cac9c821e18a09c11dcb8931"
+          },
+          "tracker": {
+            "path": "logistics/fr/LOG-807 Suivi du jour.xlsx",
+            "sha256": "0482ee6ded686fb3ab0442bd61f13b4653769836fddde61d9e5661eb3e0de179"
+          },
+          "request": {
+            "path": "logistics/fr/LOG-807 En attente de validation.eml",
+            "sha256": "21b63f16f7bf9ae9d56424b8d4e9fbd356608eff3aff0d01db6c555f8f926c06"
+          },
+          "meeting": {
+            "path": "logistics/fr/LOG-807 Réunion de suivi.ics",
+            "sha256": "51bd6d636f6d878dcf405da77e524b350441dbea1aa7624d2f4499b8190865a8"
+          }
+        },
+        "it": {
+          "brief": {
+            "path": "logistics/it/LOG-807 Ritiri del percorso nord.docx",
+            "sha256": "45c4558966be101bc67c0a0c332d1d4769fa9dc2fbb0b8329b88eefbcdfdce31"
+          },
+          "tracker": {
+            "path": "logistics/it/LOG-807 Verifica giornaliera.xlsx",
+            "sha256": "276d437ffb9c1fc8afca166a3ef7f2c3a80e21c10fa22d1d5a32afe98d7f0c4c"
+          },
+          "request": {
+            "path": "logistics/it/LOG-807 In attesa di approvazione.eml",
+            "sha256": "cc40cdb1488665bed180d2cc18cf36acb67441d5485395ca13cc53634e666e21"
+          },
+          "meeting": {
+            "path": "logistics/it/LOG-807 Riunione di verifica.ics",
+            "sha256": "f89ddbc935503cf4620be586248eb7de59dbcd49dc7ba21b60f574f43b4bc1ea"
+          }
+        },
+        "de": {
+          "brief": {
+            "path": "logistics/de/LOG-807 Abholungen auf der Nordroute.docx",
+            "sha256": "9cb9e94342e2bd02e96a889c643ab90bd4d8f4a16b3b70301e990108034ec19e"
+          },
+          "tracker": {
+            "path": "logistics/de/LOG-807 Tagesprüfung.xlsx",
+            "sha256": "ca21830fcb72517f1d15373208a6f4ca94ce4d783a6ab985626691bb91ddf0cd"
+          },
+          "request": {
+            "path": "logistics/de/LOG-807 Freigabe ausstehend.eml",
+            "sha256": "343fbf391a5646da4485548d1390625917a3a134dcd77b1646f96c61c736aad5"
+          },
+          "meeting": {
+            "path": "logistics/de/LOG-807 Abstimmung im Team.ics",
+            "sha256": "94884ad5b2880293a0947714d668c081064f4e39451a08ec5a508e04dde420b0"
+          }
+        },
+        "ru": {
+          "brief": {
+            "path": "logistics/ru/LOG-807 Вывоз посылок на северном маршруте.docx",
+            "sha256": "1657d3253199e08f820502209fd0f8ecf0c2673f24d9bd215fc890d02a2d9df6"
+          },
+          "tracker": {
+            "path": "logistics/ru/LOG-807 Проверка за день.xlsx",
+            "sha256": "5f88c7958dff5b9be2cee5471185c6286fcc8b0467da741dbc33b9a90e96fc6b"
+          },
+          "request": {
+            "path": "logistics/ru/LOG-807 Ожидает согласования.eml",
+            "sha256": "0f5f198636e6ab7f704f2992d73dc51a1194922511acf5dd7d1eec1ecb716ff7"
+          },
+          "meeting": {
+            "path": "logistics/ru/LOG-807 Рабочая встреча.ics",
+            "sha256": "985d370ecc9bfbd14d02e4bcccdbecc18f94afafad455d967c30e836676f58b8"
+          }
+        },
+        "ja": {
+          "brief": {
+            "path": "logistics/ja/LOG-807 北ルートの集荷.docx",
+            "sha256": "86b40c4dc2d4845a8fecd2ea3907939542b5daf0b9c8ae444a9003c88c5d686a"
+          },
+          "tracker": {
+            "path": "logistics/ja/LOG-807 本日の確認状況.xlsx",
+            "sha256": "ebc470ad5a1b52e1445b35db7af648cbacd8729a5fa0962ff0bd0d846dc89f0a"
+          },
+          "request": {
+            "path": "logistics/ja/LOG-807 承認待ち.eml",
+            "sha256": "ed2ffed19e367e4c6971b0be48f14dd24a6c9b9b9584ef3af48ea3f6370936d3"
+          },
+          "meeting": {
+            "path": "logistics/ja/LOG-807 確認会議.ics",
+            "sha256": "3cd3a752caf8e3921519554790f74d05c1869111320840e9e83cdfbb4bdb28d7"
+          }
+        },
+        "ko": {
+          "brief": {
+            "path": "logistics/ko/LOG-807 북부 노선 수거.docx",
+            "sha256": "8e99c271d1c5a922d8250d0c8b06158551cb2003d496a219f07ec0098060c028"
+          },
+          "tracker": {
+            "path": "logistics/ko/LOG-807 오늘의 점검 현황.xlsx",
+            "sha256": "d9f4f825252a523edb954a82a97bceddcfe88a6e1d1c3834d45f6b8590cb4fb9"
+          },
+          "request": {
+            "path": "logistics/ko/LOG-807 승인 대기.eml",
+            "sha256": "c79cd6e14382b9a3c3d097e42c99b3dc82012daf832e7e69c38be5e0d1e8aaa2"
+          },
+          "meeting": {
+            "path": "logistics/ko/LOG-807 검토 회의.ics",
+            "sha256": "fae9537766dca885913c87dde3825ee55a219c7a7fe2a1f5583d207175d597b2"
+          }
+        },
+        "zh-CN": {
+          "brief": {
+            "path": "logistics/zh-CN/LOG-807 北线揽收.docx",
+            "sha256": "a0457fd3029dc7d121cc776e3cc8186bec77b2400930c314f4e5c4b477db232d"
+          },
+          "tracker": {
+            "path": "logistics/zh-CN/LOG-807 今日核对情况.xlsx",
+            "sha256": "e8ab394818e1206c8425de4e0e3a62d00319ef6b5e9ab2dd181b028be4b31e03"
+          },
+          "request": {
+            "path": "logistics/zh-CN/LOG-807 待审批.eml",
+            "sha256": "713479d92fdc132813cd68e44f3573f49db064dd091105d9ab4d278a31915359"
+          },
+          "meeting": {
+            "path": "logistics/zh-CN/LOG-807 复核会议.ics",
+            "sha256": "5cafc24e7e78c3c6b56285f0876279ae68a3e70e1919fad0dca5c90a1d137913"
+          }
+        }
+      }
+    },
+    "healthcare": {
+      "company": "Clínica Alvorada",
+      "case_id": "SAU-915",
+      "staff": [
+        {
+          "name": "Lina Freire",
+          "role": "operations",
+          "alias": "operations@healthcare.example.test"
+        },
+        {
+          "name": "Marc Rosa",
+          "role": "review",
+          "alias": "review@healthcare.example.test"
+        },
+        {
+          "name": "Vera Silva",
+          "role": "communications",
+          "alias": "communications@healthcare.example.test"
+        },
+        {
+          "name": "Dani Gil",
+          "role": "inventory",
+          "alias": "inventory@healthcare.example.test"
+        },
+        {
+          "name": "Tom Silva",
+          "role": "service",
+          "alias": "service@healthcare.example.test"
+        }
+      ],
+      "learner": {
+        "source": "authenticated_user",
+        "alias": "learner@healthcare.example.test"
+      },
+      "reviews": [
+        {
+          "item_key": "sample-workday-healthcare-item-a",
+          "planned": 15,
+          "checked": 15,
+          "owner": "operations"
+        },
+        {
+          "item_key": "sample-workday-healthcare-item-b",
+          "planned": 18,
+          "checked": 13,
+          "owner": "review"
+        },
+        {
+          "item_key": "sample-workday-healthcare-item-c",
+          "planned": 12,
+          "checked": 11,
+          "owner": "inventory"
+        },
+        {
+          "item_key": "sample-workday-healthcare-item-d",
+          "planned": 9,
+          "checked": 6,
+          "owner": "service"
+        }
+      ],
+      "locales": {
+        "pt-BR": {
+          "brief": {
+            "path": "healthcare/pt-BR/SAU-915 Agenda de atendimento.docx",
+            "sha256": "80fd91e33e1e1182c25138dccbeb220207db99f806bdc99e89d8f01b0bd1d9d9"
+          },
+          "tracker": {
+            "path": "healthcare/pt-BR/SAU-915 Conferência do dia.xlsx",
+            "sha256": "8c3593e6179b15465da1b244a03788ac3da4e46d09b0971a457e5d2a1682fb6d"
+          },
+          "request": {
+            "path": "healthcare/pt-BR/SAU-915 Aprovação pendente.eml",
+            "sha256": "1d9731eea01b161c03dfd861aded2d5028a604447c242115f1e52176a6edda0d"
+          },
+          "meeting": {
+            "path": "healthcare/pt-BR/SAU-915 Reunião de revisão.ics",
+            "sha256": "2cfa9143766df811e9d6ac7e23586cdc453c5be294a5f02390b4b3e58dc2b091"
+          }
+        },
+        "en": {
+          "brief": {
+            "path": "healthcare/en/SAU-915 Clinic schedule.docx",
+            "sha256": "62bed7138aec3dca2e8001337f291ef458df6ec2e3151c5ce817f62f735812ec"
+          },
+          "tracker": {
+            "path": "healthcare/en/SAU-915 Daily review.xlsx",
+            "sha256": "adbeb592a9dae0f176ae617a5e4cc83f749e1894e40e0eaf98f89d13dc36aee8"
+          },
+          "request": {
+            "path": "healthcare/en/SAU-915 Awaiting approval.eml",
+            "sha256": "7f58f3bbfea176a599ae456941355aac9638fcc4096c65f639a5f81bfc4e4ca8"
+          },
+          "meeting": {
+            "path": "healthcare/en/SAU-915 Review meeting.ics",
+            "sha256": "3f7d81014fc505135d5d2c48ac6b95b64d85232d7f2db254956d5051ff63ca29"
+          }
+        },
+        "es": {
+          "brief": {
+            "path": "healthcare/es/SAU-915 Agenda de la clínica.docx",
+            "sha256": "e055532a0c7587cba102a041418a6b215928d6d1020d560237499ce15b4f89db"
+          },
+          "tracker": {
+            "path": "healthcare/es/SAU-915 Revisión diaria.xlsx",
+            "sha256": "358975f9abcab44d0edecc32da60421715a4f29bce82e47d99affa9ad4fd88fe"
+          },
+          "request": {
+            "path": "healthcare/es/SAU-915 Pendiente de aprobación.eml",
+            "sha256": "26eec83abedce3fe277f79d0acb4357d46fbf667fb411c33d667af0969fd70ab"
+          },
+          "meeting": {
+            "path": "healthcare/es/SAU-915 Reunión de revisión.ics",
+            "sha256": "57bb5161383f3040a6e5627000c6c0845886d5b2ea84a6b847d135a780ed4e62"
+          }
+        },
+        "fr": {
+          "brief": {
+            "path": "healthcare/fr/SAU-915 Planning de la clinique.docx",
+            "sha256": "bbca9298a0671b62b57984755fa685b27c6676240ee131f57fe7abeb84a7bdc6"
+          },
+          "tracker": {
+            "path": "healthcare/fr/SAU-915 Suivi du jour.xlsx",
+            "sha256": "6c1fbd2ff1ba38ad0aaf2155c541f8d383657e3a84713f92c79c3b9587202d42"
+          },
+          "request": {
+            "path": "healthcare/fr/SAU-915 En attente de validation.eml",
+            "sha256": "36876130731c2de0d1cb2760218886a9dbe5f7114c7b44bd208ea8ce01b1009d"
+          },
+          "meeting": {
+            "path": "healthcare/fr/SAU-915 Réunion de suivi.ics",
+            "sha256": "ce80ddfb9d42d6af76f04433200aeee4f8a859d36f959ef5db6aa117506e1b83"
+          }
+        },
+        "it": {
+          "brief": {
+            "path": "healthcare/it/SAU-915 Agenda della clinica.docx",
+            "sha256": "1b209076bd752f62bbe2661a1721440ef0c22ac916a807af9094c77a8346e50b"
+          },
+          "tracker": {
+            "path": "healthcare/it/SAU-915 Verifica giornaliera.xlsx",
+            "sha256": "fee9ac53fcdf2f3ca88cbd0b322612b43aae7c5d167e21d82a4d96cbd9ea6b19"
+          },
+          "request": {
+            "path": "healthcare/it/SAU-915 In attesa di approvazione.eml",
+            "sha256": "d9628731e5ddefb2c73733ac5bc3c2a5de9fb433495f54b76df58b4d9b485a03"
+          },
+          "meeting": {
+            "path": "healthcare/it/SAU-915 Riunione di verifica.ics",
+            "sha256": "a525db97e0bc136b03c323500cb395a723cb33781a077ec210de3b9ce5249a23"
+          }
+        },
+        "de": {
+          "brief": {
+            "path": "healthcare/de/SAU-915 Terminplan der Klinik.docx",
+            "sha256": "f72ce66bc171854363e3b8d0ae91a19f110dc5a45aae5ffa9c95b9858b1b7c57"
+          },
+          "tracker": {
+            "path": "healthcare/de/SAU-915 Tagesprüfung.xlsx",
+            "sha256": "0f6991d71980176af3ed32fb907472d7325671672120058d95f4cbdcddc48f28"
+          },
+          "request": {
+            "path": "healthcare/de/SAU-915 Freigabe ausstehend.eml",
+            "sha256": "52416ee6f3b011791ee569555067d94a7fc734a7517ed8684a6cb0d38b2e2465"
+          },
+          "meeting": {
+            "path": "healthcare/de/SAU-915 Abstimmung im Team.ics",
+            "sha256": "8a2e03cb96491492c714e097253c265e66953441bc5909e4c6c31de1791d50a5"
+          }
+        },
+        "ru": {
+          "brief": {
+            "path": "healthcare/ru/SAU-915 Расписание клиники.docx",
+            "sha256": "6664366bf2bfe2654e3c20b52039cc31171bc70e4b9610cd7fa27c644b998f5e"
+          },
+          "tracker": {
+            "path": "healthcare/ru/SAU-915 Проверка за день.xlsx",
+            "sha256": "211c96c661fd1f11aa57165793836eac489c6433da24daa1e9712512d8f239c7"
+          },
+          "request": {
+            "path": "healthcare/ru/SAU-915 Ожидает согласования.eml",
+            "sha256": "4ca8115b8e8c7f1ec294be3297130eb3dd8a07000916514fc58fcf5cafdf1651"
+          },
+          "meeting": {
+            "path": "healthcare/ru/SAU-915 Рабочая встреча.ics",
+            "sha256": "cf0bb8c0a61f620719d220b56540d21d1bfe26c6da2b00dbb2c8772720dd8eb5"
+          }
+        },
+        "ja": {
+          "brief": {
+            "path": "healthcare/ja/SAU-915 クリニックの予約調整.docx",
+            "sha256": "d2f630585f213e8f24af8a7a724a99c31fc11c6a12b0b5c653663156876a4583"
+          },
+          "tracker": {
+            "path": "healthcare/ja/SAU-915 本日の確認状況.xlsx",
+            "sha256": "e57bdfbc268ccd5c55d0945fe47e013017ce914aa03971994328d3dd1a931eae"
+          },
+          "request": {
+            "path": "healthcare/ja/SAU-915 承認待ち.eml",
+            "sha256": "3f59ec384b6a890b6d5a163938052def64007908aa40872f21f24134a6a997f3"
+          },
+          "meeting": {
+            "path": "healthcare/ja/SAU-915 確認会議.ics",
+            "sha256": "c5dc4f0377f35fbd5ad415a2465e57054605f85b2c4542cbe089233442e7c618"
+          }
+        },
+        "ko": {
+          "brief": {
+            "path": "healthcare/ko/SAU-915 진료 일정 조정.docx",
+            "sha256": "2c80980e67e24106665e76f0c1d922864f054ad702f10c09f1476f23e23b77ac"
+          },
+          "tracker": {
+            "path": "healthcare/ko/SAU-915 오늘의 점검 현황.xlsx",
+            "sha256": "75e063b7ad399fad1ac0fd25311f8c14671a0ab7d42b1f6d634b157eb0c07213"
+          },
+          "request": {
+            "path": "healthcare/ko/SAU-915 승인 대기.eml",
+            "sha256": "ede28b6b784aa01ca3938d1417c97b10d7d3a8f2ab846f609e18f51a2699522d"
+          },
+          "meeting": {
+            "path": "healthcare/ko/SAU-915 검토 회의.ics",
+            "sha256": "2aac022d82093a4221fcabf84045f6b7077e43f72a625e82d978e80ade20847c"
+          }
+        },
+        "zh-CN": {
+          "brief": {
+            "path": "healthcare/zh-CN/SAU-915 门诊排班.docx",
+            "sha256": "3e60ee88c974f40aa23ba778aafdc329d3771bdca0e62b65ad8fb0d49ac0860b"
+          },
+          "tracker": {
+            "path": "healthcare/zh-CN/SAU-915 今日核对情况.xlsx",
+            "sha256": "afcdcb2a78e57353bd7397a9d45be5a4fe7f616864c89c79f722868b15a3b08f"
+          },
+          "request": {
+            "path": "healthcare/zh-CN/SAU-915 待审批.eml",
+            "sha256": "f7d8e4658ecf8f1724cfd1cd147b702c276e1ba9197b5941848d04f5de42fc51"
+          },
+          "meeting": {
+            "path": "healthcare/zh-CN/SAU-915 复核会议.ics",
+            "sha256": "d4db0d7eb11d9dc0f262f21a9d16bff9decaeac8bafddd776bb063637aa03531"
+          }
+        }
+      }
+    },
+    "education": {
+      "company": "Colégio Farol",
+      "case_id": "EDU-126",
+      "staff": [
+        {
+          "name": "Clara Vale",
+          "role": "operations",
+          "alias": "operations@education.example.test"
+        },
+        {
+          "name": "Raul Pina",
+          "role": "review",
+          "alias": "review@education.example.test"
+        },
+        {
+          "name": "Yara Nunes",
+          "role": "communications",
+          "alias": "communications@education.example.test"
+        },
+        {
+          "name": "Enzo Valle",
+          "role": "inventory",
+          "alias": "inventory@education.example.test"
+        },
+        {
+          "name": "João Leite",
+          "role": "service",
+          "alias": "service@education.example.test"
+        }
+      ],
+      "learner": {
+        "source": "authenticated_user",
+        "alias": "learner@education.example.test"
+      },
+      "reviews": [
+        {
+          "item_key": "sample-workday-education-item-a",
+          "planned": 24,
+          "checked": 24,
+          "owner": "operations"
+        },
+        {
+          "item_key": "sample-workday-education-item-b",
+          "planned": 16,
+          "checked": 12,
+          "owner": "review"
+        },
+        {
+          "item_key": "sample-workday-education-item-c",
+          "planned": 9,
+          "checked": 8,
+          "owner": "inventory"
+        },
+        {
+          "item_key": "sample-workday-education-item-d",
+          "planned": 12,
+          "checked": 9,
+          "owner": "service"
+        }
+      ],
+      "locales": {
+        "pt-BR": {
+          "brief": {
+            "path": "education/pt-BR/EDU-126 Revisão da turma.docx",
+            "sha256": "54b1e6fd790aef22894b8560064437f66d2dc456bcb9a7977cf33c975330b559"
+          },
+          "tracker": {
+            "path": "education/pt-BR/EDU-126 Conferência do dia.xlsx",
+            "sha256": "1e58066200eb34fe9fe536476266c4bb247c89d790562cc720fab2b51783875b"
+          },
+          "request": {
+            "path": "education/pt-BR/EDU-126 Aprovação pendente.eml",
+            "sha256": "df77bb5266468e5f29156a40a24dd0cf350cd2134204ad979ca4bf739c05f035"
+          },
+          "meeting": {
+            "path": "education/pt-BR/EDU-126 Reunião de revisão.ics",
+            "sha256": "0be3a30598c82d44ee8b0a4abd378442f412052d301e344bf4325a4f26aa8693"
+          }
+        },
+        "en": {
+          "brief": {
+            "path": "education/en/EDU-126 Class review.docx",
+            "sha256": "4ed34f2ca88388e3ce3b456fb79b8446fa7e8b448d6d83c8555bd705b5393e1b"
+          },
+          "tracker": {
+            "path": "education/en/EDU-126 Daily review.xlsx",
+            "sha256": "e733732d083f3a5febbe290dc2ffeb78aa061c3f15f77d249996645ec51eb127"
+          },
+          "request": {
+            "path": "education/en/EDU-126 Awaiting approval.eml",
+            "sha256": "7c2d9108a0c3fe1388f1308058c0cf342c6a4d9fe9d6b863be10ed800f3a58db"
+          },
+          "meeting": {
+            "path": "education/en/EDU-126 Review meeting.ics",
+            "sha256": "3af501cd2a169c14f2636d980065d4961d3ba630c68967a50983d2691f2ebdbe"
+          }
+        },
+        "es": {
+          "brief": {
+            "path": "education/es/EDU-126 Revisión de la clase.docx",
+            "sha256": "96cf948344c3df2d1d3ef7d46de6b1288024b86011a4c25ca7e6ef93f98f0587"
+          },
+          "tracker": {
+            "path": "education/es/EDU-126 Revisión diaria.xlsx",
+            "sha256": "12bdbae2da9738acf89a7ebbefa19f668cf148c9f6a229d17f540af0cb2dc371"
+          },
+          "request": {
+            "path": "education/es/EDU-126 Pendiente de aprobación.eml",
+            "sha256": "15edfa846467818d9e073bad568687955efb23f6d4953e1130e75c58027a80d6"
+          },
+          "meeting": {
+            "path": "education/es/EDU-126 Reunión de revisión.ics",
+            "sha256": "a98b18f2c12673a61c30534dd5f96c6e19c3b9d94b7b53ff928b757529237177"
+          }
+        },
+        "fr": {
+          "brief": {
+            "path": "education/fr/EDU-126 Bilan de la classe.docx",
+            "sha256": "841f593c58358949cd8ca4f8474128d68962bf41fcd95ae4c8f0a5009b41b406"
+          },
+          "tracker": {
+            "path": "education/fr/EDU-126 Suivi du jour.xlsx",
+            "sha256": "94027c5800723d5c5b3741fc44b8ba649f59cc34cb21bc01315baac8c0811156"
+          },
+          "request": {
+            "path": "education/fr/EDU-126 En attente de validation.eml",
+            "sha256": "8d5b76a5b08984ccbe30d44fcc4890f5114efd51fb726d3c7a941d6c96b6097a"
+          },
+          "meeting": {
+            "path": "education/fr/EDU-126 Réunion de suivi.ics",
+            "sha256": "3d8d9516660e8520b33f1b9ef72543e0171943797d96e096a14a05b95662a33b"
+          }
+        },
+        "it": {
+          "brief": {
+            "path": "education/it/EDU-126 Verifica della classe.docx",
+            "sha256": "dac04598f616afcdef96592035ca92d22cbfc095d72fef5cf747623221f690b5"
+          },
+          "tracker": {
+            "path": "education/it/EDU-126 Verifica giornaliera.xlsx",
+            "sha256": "e7a91088501328add2c3dcbd34f681c8d4a22d0069b9203fd3df2c8b5f59d20a"
+          },
+          "request": {
+            "path": "education/it/EDU-126 In attesa di approvazione.eml",
+            "sha256": "ff9013a5b77228aa807609825e954b7b3d060e3c9864b91964bdf2db8c8869c9"
+          },
+          "meeting": {
+            "path": "education/it/EDU-126 Riunione di verifica.ics",
+            "sha256": "c1f1c91596f2b03e3dfbb23558233000a32c4cc874d1009916f4ee1538dcc6e5"
+          }
+        },
+        "de": {
+          "brief": {
+            "path": "education/de/EDU-126 Besprechung des Klassenprojekts.docx",
+            "sha256": "06698873e5e43ab5d21f24b0db0d9df946cdc77d44a1c9a22e9b9f00537799bb"
+          },
+          "tracker": {
+            "path": "education/de/EDU-126 Tagesprüfung.xlsx",
+            "sha256": "46fc28bca556204c53de4db6587d3f195d30346c8b9bcd93e4d0c1c1071fae2e"
+          },
+          "request": {
+            "path": "education/de/EDU-126 Freigabe ausstehend.eml",
+            "sha256": "9248ec0d534555f597c182066c7b98cbc398cf3b01d7fcc4691e20bd6701c2f8"
+          },
+          "meeting": {
+            "path": "education/de/EDU-126 Abstimmung im Team.ics",
+            "sha256": "ab1fd7d787bd80361d07d17d31eb71ca74f62e1c5f9930b066e61c828340dad5"
+          }
+        },
+        "ru": {
+          "brief": {
+            "path": "education/ru/EDU-126 Обсуждение проекта класса.docx",
+            "sha256": "82303eac501d4b5ff8c5d20fbdd56d7016e3f15d025cf89f9ec22ee4f0c0af31"
+          },
+          "tracker": {
+            "path": "education/ru/EDU-126 Проверка за день.xlsx",
+            "sha256": "39629c3ff5679798fa1c252bb9e4b65a2adc913abbb3a96591e7bd58fdb71989"
+          },
+          "request": {
+            "path": "education/ru/EDU-126 Ожидает согласования.eml",
+            "sha256": "9042e44ad87ab5f3e4e6e3f0b2b67e36b730d5365fb9389ad386d9fe0914c549"
+          },
+          "meeting": {
+            "path": "education/ru/EDU-126 Рабочая встреча.ics",
+            "sha256": "6300c0096465bbd1cd773c8d96bc9d60e97738291af6b2a86a2c98c0aa436491"
+          }
+        },
+        "ja": {
+          "brief": {
+            "path": "education/ja/EDU-126 クラスの振り返り.docx",
+            "sha256": "19915890b033243a1eea06d53b67dc9cf7ed40cbb629ba7551cf4da5841b3bde"
+          },
+          "tracker": {
+            "path": "education/ja/EDU-126 本日の確認状況.xlsx",
+            "sha256": "9e8650dcebfefb8c302f5fa1e58a836d53990f165ce50ebd5811e55821e4dddb"
+          },
+          "request": {
+            "path": "education/ja/EDU-126 承認待ち.eml",
+            "sha256": "ea6c73e313af6391f959ac361567f89718309507d9d442264e966f4a102cec7b"
+          },
+          "meeting": {
+            "path": "education/ja/EDU-126 確認会議.ics",
+            "sha256": "c35c57879627042b722a80e9c131dcdd44fd8d825dfbb2d4bb3bfc075ae93a2a"
+          }
+        },
+        "ko": {
+          "brief": {
+            "path": "education/ko/EDU-126 학급 프로젝트 검토.docx",
+            "sha256": "6f327ab227f639c7b6b3bf0f16b566f5e16efbf58dd2d29198df66d3c2764dcf"
+          },
+          "tracker": {
+            "path": "education/ko/EDU-126 오늘의 점검 현황.xlsx",
+            "sha256": "b24198340468c83bf5d20c46a92b59f6fff622afc079cb08429602916a5e804a"
+          },
+          "request": {
+            "path": "education/ko/EDU-126 승인 대기.eml",
+            "sha256": "c3ca4f747c3c7143568e1b28f40874930df76a3d9f3d1de0169058d73a553ba9"
+          },
+          "meeting": {
+            "path": "education/ko/EDU-126 검토 회의.ics",
+            "sha256": "0dfe492538ce905d5b1a25719d19874608bf4a457eb72f25d02a6c98da6b0f08"
+          }
+        },
+        "zh-CN": {
+          "brief": {
+            "path": "education/zh-CN/EDU-126 班级项目复盘.docx",
+            "sha256": "9f3caadbef5ec5b3cad228e35c447739557cf2e7f060b7e24d12dcee75bb2f4d"
+          },
+          "tracker": {
+            "path": "education/zh-CN/EDU-126 今日核对情况.xlsx",
+            "sha256": "402dd7b3fcbda0df060b875e89af9350d96e7cdd39a2d2dbda0a886cba27ab13"
+          },
+          "request": {
+            "path": "education/zh-CN/EDU-126 待审批.eml",
+            "sha256": "d07496a26840fa0a4a602a7cc8aa6e3d537f73e88e75bde70cfa1de3a499b574"
+          },
+          "meeting": {
+            "path": "education/zh-CN/EDU-126 复核会议.ics",
+            "sha256": "e9331024f31068ff3baf12008752ae8711ab810160b412242f0a0a30bef35a3d"
+          }
+        }
+      }
+    },
+    "retail": {
+      "company": "Vento Urbano",
+      "case_id": "LOJ-237",
+      "staff": [
+        {
+          "name": "Nara Lago",
+          "role": "operations",
+          "alias": "operations@retail.example.test"
+        },
+        {
+          "name": "Léo Lopes",
+          "role": "review",
+          "alias": "review@retail.example.test"
+        },
+        {
+          "name": "Sara Cruz",
+          "role": "communications",
+          "alias": "communications@retail.example.test"
+        },
+        {
+          "name": "Rita Leão",
+          "role": "inventory",
+          "alias": "inventory@retail.example.test"
+        },
+        {
+          "name": "Ícaro Reis",
+          "role": "service",
+          "alias": "service@retail.example.test"
+        }
+      ],
+      "learner": {
+        "source": "authenticated_user",
+        "alias": "learner@retail.example.test"
+      },
+      "reviews": [
+        {
+          "item_key": "sample-workday-retail-item-a",
+          "planned": 36,
+          "checked": 36,
+          "owner": "operations"
+        },
+        {
+          "item_key": "sample-workday-retail-item-b",
+          "planned": 20,
+          "checked": 17,
+          "owner": "review"
+        },
+        {
+          "item_key": "sample-workday-retail-item-c",
+          "planned": 15,
+          "checked": 13,
+          "owner": "inventory"
+        },
+        {
+          "item_key": "sample-workday-retail-item-d",
+          "planned": 10,
+          "checked": 6,
+          "owner": "service"
+        }
+      ],
+      "locales": {
+        "pt-BR": {
+          "brief": {
+            "path": "retail/pt-BR/LOJ-237 Pedidos para retirada.docx",
+            "sha256": "fe6e0403abe37627c1b9a439cfd7e0ba880eddffc03612576d2176cf859fa8bc"
+          },
+          "tracker": {
+            "path": "retail/pt-BR/LOJ-237 Conferência do dia.xlsx",
+            "sha256": "ab0991d002e609ae82af71da7dbf5951c7fdeb85034ce137f3958532769f3141"
+          },
+          "request": {
+            "path": "retail/pt-BR/LOJ-237 Aprovação pendente.eml",
+            "sha256": "7df5b4cb3e3b4f1f0edaf1e28f0e7bc610f13d47c76b5f7aedf712a48eba175f"
+          },
+          "meeting": {
+            "path": "retail/pt-BR/LOJ-237 Reunião de revisão.ics",
+            "sha256": "f712cc3f07cbe302ff9ecffbc63bc60d04067d0afc33be552a4669295232069a"
+          }
+        },
+        "en": {
+          "brief": {
+            "path": "retail/en/LOJ-237 Orders for pickup.docx",
+            "sha256": "24c19c1d53af0d7a1ab15e5ed9b9dda406b8e8ba3c2e2a7216c244d940e83d43"
+          },
+          "tracker": {
+            "path": "retail/en/LOJ-237 Daily review.xlsx",
+            "sha256": "2e74911a958af302954815e298928dbcfba9909885749dca2d7abcb018bcdde1"
+          },
+          "request": {
+            "path": "retail/en/LOJ-237 Awaiting approval.eml",
+            "sha256": "7f18f45af5ecb6b551617822d1dbae4bc0b6331a7a4380264f976fb36a50da9d"
+          },
+          "meeting": {
+            "path": "retail/en/LOJ-237 Review meeting.ics",
+            "sha256": "d1227807257a41e7a617f4abf02bd1a7347febbdb362e5fc4a82d3f44e38e5e9"
+          }
+        },
+        "es": {
+          "brief": {
+            "path": "retail/es/LOJ-237 Pedidos para recoger.docx",
+            "sha256": "7a6255de3d18edb58009a4dff6cd92dfc66d14df321e4b1dad6091e6c07938fd"
+          },
+          "tracker": {
+            "path": "retail/es/LOJ-237 Revisión diaria.xlsx",
+            "sha256": "e37bb1ffbf285b95542a12161407cd1eddab581c844f8374f2a904da96a12834"
+          },
+          "request": {
+            "path": "retail/es/LOJ-237 Pendiente de aprobación.eml",
+            "sha256": "48330c3289ac097c52bfb4b77e5526715738437b73675efa14a3f942dbceb201"
+          },
+          "meeting": {
+            "path": "retail/es/LOJ-237 Reunión de revisión.ics",
+            "sha256": "0e9dfa8723ccaea6f07405dbfe4f3c27673358416915cb027e00addafdf33b29"
+          }
+        },
+        "fr": {
+          "brief": {
+            "path": "retail/fr/LOJ-237 Commandes à retirer.docx",
+            "sha256": "a33a5cecaf2292f220efe36ededad5fd5563877ec15941645beda316c3d66d87"
+          },
+          "tracker": {
+            "path": "retail/fr/LOJ-237 Suivi du jour.xlsx",
+            "sha256": "a43c10dbb7ac0bbc8462a6a78e4a8b3f9d9146c2ae90a0f3048db26ace5ca7b8"
+          },
+          "request": {
+            "path": "retail/fr/LOJ-237 En attente de validation.eml",
+            "sha256": "9e8e3a84d9f07bb13079ddd550c05a2b5da7d4fb5056dd16aad5f11c375f133e"
+          },
+          "meeting": {
+            "path": "retail/fr/LOJ-237 Réunion de suivi.ics",
+            "sha256": "09b155d60aa0319d9cd33ce3d66c3545ba699c2c1aeb0e5bb98dc2b8234d994c"
+          }
+        },
+        "it": {
+          "brief": {
+            "path": "retail/it/LOJ-237 Ordini da ritirare.docx",
+            "sha256": "be02802c6c1a473c1cdd559e9808f01efd228bd5dc513eab8d9718a90b793ac4"
+          },
+          "tracker": {
+            "path": "retail/it/LOJ-237 Verifica giornaliera.xlsx",
+            "sha256": "34e939d6929ab68549ca2548502672334126f58c07f36d6cf6f0807048105e16"
+          },
+          "request": {
+            "path": "retail/it/LOJ-237 In attesa di approvazione.eml",
+            "sha256": "536e0708040acefa98ef408a44249179d643261f556b1c50d37c420f38d680e7"
+          },
+          "meeting": {
+            "path": "retail/it/LOJ-237 Riunione di verifica.ics",
+            "sha256": "6b7cdb733fcc2cd4e7173a76debb501a9fb8498ca869acf6c4006b97d774b452"
+          }
+        },
+        "de": {
+          "brief": {
+            "path": "retail/de/LOJ-237 Abholbestellungen.docx",
+            "sha256": "7e743e6130a8237b0e0af6bfd7a8499297c781348fc3d71dc9e094042d309bfc"
+          },
+          "tracker": {
+            "path": "retail/de/LOJ-237 Tagesprüfung.xlsx",
+            "sha256": "34408e2d62baf4afa39dcaf3e711d18cf804c1c61f3c5b5ebca0d0b5bac29bd0"
+          },
+          "request": {
+            "path": "retail/de/LOJ-237 Freigabe ausstehend.eml",
+            "sha256": "35febce364be739358d0a847b6dcc13c4e58f14e4bbd0316eed4ddebcb46dfa1"
+          },
+          "meeting": {
+            "path": "retail/de/LOJ-237 Abstimmung im Team.ics",
+            "sha256": "c7aca3f6001fe484b88dad44262339b54e5ed88addf19b6fda5244dc87b3e902"
+          }
+        },
+        "ru": {
+          "brief": {
+            "path": "retail/ru/LOJ-237 Заказы на самовывоз.docx",
+            "sha256": "9de62813de0120883b220a36c7cbbaeb9ca7a88a23ad9945a884f5ab3fecdbd4"
+          },
+          "tracker": {
+            "path": "retail/ru/LOJ-237 Проверка за день.xlsx",
+            "sha256": "f155cd3557a1fa0623699599c963d6a78a23df736f95f601fd15ebc5a54df2c5"
+          },
+          "request": {
+            "path": "retail/ru/LOJ-237 Ожидает согласования.eml",
+            "sha256": "7d179be0feea16ded3dd01dd4a1263381f24f4c6446982a584ef95bda2926fb3"
+          },
+          "meeting": {
+            "path": "retail/ru/LOJ-237 Рабочая встреча.ics",
+            "sha256": "824fc2d1033418c16fa6ee81eea064d0b7aeb5552dbf8de94f77f0eed587020b"
+          }
+        },
+        "ja": {
+          "brief": {
+            "path": "retail/ja/LOJ-237 店舗受け取りの注文.docx",
+            "sha256": "fc09b383d0ce114a258611e3887758181f56c97d486597f4d56ab0dc1b2818df"
+          },
+          "tracker": {
+            "path": "retail/ja/LOJ-237 本日の確認状況.xlsx",
+            "sha256": "e2be2d88dcb4305d6f3da8a94fd8f512d0cf496f6fa45c6cc56d0e68964f874f"
+          },
+          "request": {
+            "path": "retail/ja/LOJ-237 承認待ち.eml",
+            "sha256": "120e07ee629d0ea873a6b9ec676899219788dda82e8d4662e873f01ef6797cff"
+          },
+          "meeting": {
+            "path": "retail/ja/LOJ-237 確認会議.ics",
+            "sha256": "91c637fb9faf14f4e1a0051c8d63d1d99cc33342b5d75b6b74bce84119376351"
+          }
+        },
+        "ko": {
+          "brief": {
+            "path": "retail/ko/LOJ-237 매장 수령 주문.docx",
+            "sha256": "3d72578d9771daeb54b1a17b65c1cd2d41456983c855aca18debe33b98ddc2e8"
+          },
+          "tracker": {
+            "path": "retail/ko/LOJ-237 오늘의 점검 현황.xlsx",
+            "sha256": "1e23903df7595506237965db67cf78876c2ada375ca250814d6f2fdb20e6104d"
+          },
+          "request": {
+            "path": "retail/ko/LOJ-237 승인 대기.eml",
+            "sha256": "cff94b2040ce8d5c7a30fe0baaa6ff202fb07875762d70ce457762230368744d"
+          },
+          "meeting": {
+            "path": "retail/ko/LOJ-237 검토 회의.ics",
+            "sha256": "eb9ca65c3a8ebe63b7de8a0b275a763bc14d0e00ad0de50bc82b4e3ab8af6087"
+          }
+        },
+        "zh-CN": {
+          "brief": {
+            "path": "retail/zh-CN/LOJ-237 到店自提订单.docx",
+            "sha256": "1f09fad5ea41535b29f28c2f797feddd38de055604c9c5305be57dc6cfa81ae8"
+          },
+          "tracker": {
+            "path": "retail/zh-CN/LOJ-237 今日核对情况.xlsx",
+            "sha256": "400ce416c6eaf3a75086565b1ed7f093a4bcedf3734418a5b623d79272c17ac0"
+          },
+          "request": {
+            "path": "retail/zh-CN/LOJ-237 待审批.eml",
+            "sha256": "fe8e5f1e112caeb60f6ed6b9bf6fc4656a9ef32fae891def623c6814c905a597"
+          },
+          "meeting": {
+            "path": "retail/zh-CN/LOJ-237 复核会议.ics",
+            "sha256": "25f01d078cdbd9d49c8cb69d061d30e48e20607de5ffa94787d1b4b69db5ac28"
+          }
+        }
+      }
+    }
+  }
+}

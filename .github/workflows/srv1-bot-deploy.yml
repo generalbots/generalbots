@@ -113,9 +113,11 @@ jobs:
               done < <(git diff --name-only "$before" "$sha")
             fi
           fi
-          echo "botserver=$botserver" >> "$GITHUB_OUTPUT"
-          echo "botui=$botui" >> "$GITHUB_OUTPUT"
-          echo "ui=$ui" >> "$GITHUB_OUTPUT"
+          {
+            echo "botserver=$botserver"
+            echo "botui=$botui"
+            echo "ui=$ui"
+          } >> "$GITHUB_OUTPUT"
           echo "changes: botserver=$botserver botui=$botui ui=$ui"
 
   # #1811/#2120, #2088, #2082 — the same three repository-wide static gates as

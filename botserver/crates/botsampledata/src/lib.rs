@@ -16,6 +16,8 @@
 //!     tenant only, validated against the same goals contract user-created
 //!     objectives go through.
 //!   * A demo email account + a handful of messages so the Mail app is usable.
+//!   * Default Agent Skills + a short sample-bot PROMPT.md + a magazine-style
+//!     editable workspace Home page for fresh bots (#4538/#4542).
 //!
 //! Entry point: [`seed_all`].
 

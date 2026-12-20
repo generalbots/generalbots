@@ -170,8 +170,9 @@
     return bindSingleRange(text, options);
   }
   function bindSingleRange(text, options) {
-    const range = parseRange(text);
+    const range = parseSeriesRange(text);
     if (!range) return { range: text || "", labels: [], series: [] };
+    const read = options?.readCell || cellValue;
     const rowCount = range.end.row - range.start.row + 1;
     const labelColumnIsData = (function () {
       // A single column is always the data candidate. With more than one
@@ -179,7 +180,7 @@
       // categories; a text only in the top row is a series header instead.
       if (range.start.col === range.end.col) return true;
       for (let r = range.start.row + 1; r <= range.end.row; r++) {
-        const value = cellValue(r, range.start.col, range.sheet);
+        const value = read(r, range.start.col, range.sheet);
         if (value !== "" && !isNumeric(value)) return false;
       }
       return true;
@@ -188,7 +189,7 @@
     if (firstDataCol > range.end.col) return { range: text, labels: [], series: [] };
     const firstRowHasHeader = (function () {
       for (let c = firstDataCol; c <= range.end.col; c++) {
-        const value = cellValue(range.start.row, c, range.sheet);
+        const value = read(range.start.row, c, range.sheet);
         if (value !== "" && !isNumeric(value)) return true;
       }
       return false;
@@ -199,12 +200,12 @@
     for (let r = firstDataRow; r <= range.end.row; r++) {
       if (labelColumnIsData) labels.push(String(r + 1));
       else {
-        const raw = cellValue(r, range.start.col, range.sheet);
+        const raw = read(r, range.start.col, range.sheet);
         labels.push(raw === "" ? String(r + 1) : String(raw));
       }
       const row = [];
       for (let c = firstDataCol; c <= range.end.col; c++) {
-        const raw = cellValue(r, c, range.sheet);
+        const raw = read(r, c, range.sheet);
         const numeric = Number(raw);
         // Source values stay immutable (#4212). Axis bounds are a viewport
         // concern applied by the renderer, never a rewrite of the data.
@@ -214,7 +215,7 @@
     }
     const series = [];
     for (let c = firstDataCol; c <= range.end.col; c++) {
-      const header = firstRowHasHeader ? String(cellValue(range.start.row, c, range.sheet) || "") : "";
+      const header = firstRowHasHeader ? String(read(range.start.row, c, range.sheet) || "") : "";
       series.push({
         label: header,
         data: rows.map(function (row) { return row[c - firstDataCol]; }),
@@ -246,55 +247,55 @@
       }
     });
   }
-  function seriesRangeValues(ref) {
+  function seriesRangeValues(ref, read = cellValue) {
     const values = [];
     walkAreas(ref, function (r, c, sheet) {
-      const raw = cellValue(r, c, sheet);
+      const raw = read(r, c, sheet);
       const numeric = Number(raw);
       if (raw !== "" && raw != null && Number.isFinite(numeric)) values.push(numeric);
     });
     return values;
   }
-  function seriesRangeLabels(ref) {
+  function seriesRangeLabels(ref, read = cellValue) {
     const labels = [];
-    walkAreas(ref, function (r, c, sheet) { const raw = cellValue(r, c, sheet); if (raw !== "" && raw != null) labels.push(String(raw)); });
+    walkAreas(ref, function (r, c, sheet) { const raw = read(r, c, sheet); if (raw !== "" && raw != null) labels.push(String(raw)); });
     return labels;
   }
   function rangeLabels(text) {
     return typeof text === "string" && text.trim() ? seriesRangeLabels(text) : [];
   }
-  function modelFromDefinition(def) {
+  function modelFromDefinition(def, read) {
     const definitions = (def.definition && def.definition.series) || [];
     if (!definitions.length) return null;
     let labels = [];
     const series = [];
     definitions.forEach(function (item, index) {
       const existing = def.datasets && def.datasets[index];
-      let data = item.values_ref ? seriesRangeValues(item.values_ref) : [];
-      if (!data.length && item.values && item.values.length) data = numbers(item.values).filter(function (v) { return v != null; });
-      if (!data.length && existing) data = numbers(existing.data).filter(function (v) { return v != null; });
-      if (!data.length) return;
-      const categories = item.categories_ref ? seriesRangeLabels(item.categories_ref) : (item.categories || []);
+      let data = item.values_ref ? seriesRangeValues(item.values_ref, read) : [];
+      if (!data.length && (!read || !item.values_ref) && item.values?.length) data = numbers(item.values).filter(function (v) { return v != null; });
+      if (!data.length && (!read || !item.values_ref) && existing) data = numbers(existing.data).filter(function (v) { return v != null; });
+      if (!data.length && !read) return;
+      const categories = item.categories_ref ? seriesRangeLabels(item.categories_ref, read) : (item.categories || []);
       if (!labels.length && categories.length) labels = categories.slice();
-      const resolvedNames = item.name_ref ? seriesRangeLabels(item.name_ref) : [];
+      const resolvedNames = item.name_ref ? seriesRangeLabels(item.name_ref, read) : [];
       const liveName = resolvedNames.length && String(resolvedNames[0]).trim() !== "" ? String(resolvedNames[0]).trim() : "";
       series.push({ label: liveName || item.name || (existing && existing.label) || "", color: (existing && existing.color) || "", data: data });
     });
     if (!series.length) return null;
     return { labels: labels.length ? labels : (def.labels || []).slice(), series: series };
   }
-  function modelLiveData(def) {
+  function modelLiveData(def, read) {
     if (!def.data_range) return null;
-    const bound = bindRange(def.data_range, def.options);
-    const live = (bound.series || []).filter(function (item) { return (item.data || []).some(function (value) { return value != null; }); });
-    if (!live.length) return null;
-    let labels = def.label_range && String(def.label_range).trim() ? seriesRangeLabels(String(def.label_range)) : [];
+    const bound = bindRange(def.data_range, { ...def.options, readCell: read });
+    const live = read ? bound.series : (bound.series || []).filter(function (item) { return (item.data || []).some(function (value) { return value != null; }); });
+    if (!live.length && !read) return null;
+    let labels = def.label_range && String(def.label_range).trim() ? seriesRangeLabels(String(def.label_range), read) : [];
     if (!labels.length) labels = bound.labels && bound.labels.length ? bound.labels : (def.labels || []).slice();
     if (!def.datasets || !def.datasets.length) return { labels: labels, series: live };
-    if (live.length !== def.datasets.length) return null;
+    if (!read && live.length !== def.datasets.length) return null;
     return { labels: labels, series: live.map(function (item, index) { const existing = def.datasets[index] || {}; return { label: existing.label || item.label || "", color: existing.color || "", data: item.data }; }) };
   }
-  function model(definition) {
+  function model(definition, read) {
     const def = definition || {};
     const options = def.options || {};
     const bounds = boundsOf(options);
@@ -306,9 +307,9 @@
     let series = [];
     let live = null;
     if (def.definition && def.definition.series && def.definition.series.length) {
-      live = modelFromDefinition(def);
+      live = modelFromDefinition(def, read);
     }
-    if (!live && def.data_range) live = modelLiveData(def);
+    if (!live && def.data_range) live = modelLiveData(def, read);
     if (live) {
       labels = live.labels;
       series = live.series;
@@ -432,7 +433,7 @@
   }
   window.SheetChartingData = {
     bindRange: bindRange,
-    parseRange: parseRange,
+    parseRange: parseRange, parseSeriesRange: parseSeriesRange,
     parseAreas: splitAreas,
     parseRef: parseRef,
     cellValue: cellValue,

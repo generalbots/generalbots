@@ -57,6 +57,12 @@ class BackendOverrideTests(unittest.TestCase):
             with patch(
                 "src.services.backends.registry.backends_for",
                 return_value={"vision": "blip"},
+            ), patch(
+                "src.services.backends.vision.MoondreamBackend.is_available",
+                return_value=True,
+            ), patch(
+                "src.services.backends.vision.BlipCaptionBackend.is_available",
+                return_value=True,
             ):
                 self.assertEqual(build("vision").name, "moondream")
 
@@ -65,6 +71,12 @@ class BackendOverrideTests(unittest.TestCase):
             with patch(
                 "src.services.backends.registry.backends_for",
                 return_value={"vision": "blip"},
+            ), patch(
+                "src.services.backends.vision.MoondreamBackend.is_available",
+                return_value=False,
+            ), patch(
+                "src.services.backends.vision.BlipCaptionBackend.is_available",
+                return_value=True,
             ):
                 self.assertEqual(build("vision").name, "blip")
 

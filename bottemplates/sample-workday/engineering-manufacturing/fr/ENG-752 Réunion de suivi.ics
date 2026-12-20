@@ -1,0 +1,14 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//General Bots//Sample//EN
+BEGIN:VEVENT
+UID:ENG-752-fr@workday.example.test
+DTSTAMP:20260916T090000Z
+DTSTART:20260916T110000
+DTEND:20260916T113000
+SUMMARY:ENG-752 Réunion de suivi · Maintenance de la ligne de montage
+DESCRIPTION:Confirmez le créneau de maintenance après la vérification 
+ des pièces par les techniciens.
+STATUS:CONFIRMED
+END:VEVENT
+END:VCALENDAR

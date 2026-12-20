@@ -240,3 +240,39 @@ condition = "AND"
 paths = ['''^botserver/crates/botslides/src/route_contract_tests\.rs$''']
 regexTarget = "match"
 regexes = ['''dGhlIHNhbXBsZSBub25jZQ==''']
+
+# ---------------------------------------------------------------------------
+# UAT/CI regression fixtures and inline unit-test tokens (2026-12-20)
+# ---------------------------------------------------------------------------
+# These alerts are deterministic test fixtures, local-storage keys or i18n
+# catalog keys. They never authenticate to a service; paths/regexes are narrow.
+[[allowlists]]
+description = "Unit-test and fixture files with deterministic placeholder tokens; no live credential."
+paths = [
+  '''^botserver/crates/botcoresecrets/src/resolve_tests\.rs$''',
+  '''^botserver/crates/botlearn/src/routes_learn_tests\.rs$''',
+  '''^botserver/crates/botsettings/src/audit_log_redaction_tests\.rs$''',
+  '''^botserver/crates/bottickets/src/reply_policy_tests\.rs$''',
+  '''^botserver/crates/botrealtime-role/tests/process\.rs$''',
+  '''^scripts/botcheck/src/bin/check-botmodels-tests\.rs$''',
+  '''^scripts/botcheck/src/bin/ui_tests_batch_95/(docs_large_save|large_model)\.rs$''',
+  '''^scripts/botcheck/tests/fixtures/issue_4388/pluggy_partial_payment_journey\.json$''',
+]
+[[allowlists]]
+description = "Inline unit-test fixtures and UI constants flagged by the generic key heuristic; not credentials."
+condition = "AND"
+paths = [
+  '''^botserver/crates/botsecurity-core/src/redaction\.rs$''',
+  '''^botserver/src/core/bot/ws/stream/tool_call\.rs$''',
+  '''^botui/ui/suite/docs/modules/04e_inline_commands\.js$''',
+  '''^botui/ui/suite/js/gb-ai-provenance\.js$''',
+]
+regexTarget = "match"
+regexes = [
+  '''gb_abcdef123456''',
+  '''leaked-value''',
+  '''topsecretvalue''',
+  '''sk-live-4f9a2b7c8d''',
+  '''docs-heading-[123]''',
+  '''gb\.ai\.provenance\.v1''',
+]

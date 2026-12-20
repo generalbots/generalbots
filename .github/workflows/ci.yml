@@ -219,7 +219,7 @@ jobs:
       - name: Feature-stub guard (#2586)
         run: |
           set -euo pipefail
-          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-mobile-features --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-mobile-features -- --self-test
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-mobile-features
 
   mobile-android-check:
@@ -466,8 +466,8 @@ jobs:
       - name: SSRF fetch-site guard (#2131)
         run: |
           set -euo pipefail
-          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-ssrf --check
-          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-ssrf --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-ssrf -- --check
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-ssrf -- --self-test
 
       # #2140 — exactly one SaaS JWT secret resolver, no public fallback in
       # production code, and every consumer (routes, settings, Vibe) calls the
@@ -488,8 +488,8 @@ jobs:
       - name: Security header guards (IMP-09)
         run: |
           set -euo pipefail
-          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-security-headers --check
-          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-security-headers --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-security-headers -- --check
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-security-headers -- --self-test
 
       # #2327 — a target="_blank" anchor without rel="noopener noreferrer"
       # hands the destination a live window.opener handle back to the suite
@@ -518,7 +518,7 @@ jobs:
       - name: Route contract guard (#2546)
         run: |
           set -euo pipefail
-          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-route-contract --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-route-contract -- --self-test
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-route-contract
 
       # #2540 — /api/sales/* is tombstoned in favour of /api/xrm/*. The guard
@@ -527,8 +527,8 @@ jobs:
       - name: Sales route contract guard (#2540)
         run: |
           set -euo pipefail
-          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-sales-route-contract --self-test
-          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-sales-route-contract --check
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-sales-route-contract -- --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-sales-route-contract -- --check
 
       # #2935 — the ten /suite/settings/partials/*.html files must ship in the
       # tree, be requested by the Settings boot document without a query string,
@@ -551,10 +551,10 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           set -euo pipefail
-          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-rust-error-ratchet --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-rust-error-ratchet -- --self-test
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-rust-error-ratchet
           if [ -n "${BASE_SHA:-}" ] && git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
-            cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-rust-error-ratchet --check-baseline-diff --base "$BASE_SHA"
+            cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-rust-error-ratchet -- --check-baseline-diff --base "$BASE_SHA"
           else
             echo "no usable base commit; skipping baseline history check"
           fi
@@ -587,8 +587,8 @@ jobs:
       - name: Type scale guard (#2322)
         run: |
           set -euo pipefail
-          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-type-scale --self-test
-          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-type-scale --check
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-type-scale -- --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-type-scale -- --check
 
       # #2323/#2324 — the design-system sweeps removed 99 !important rules and
       # ~1 280 raw hex literals from component CSS. The shrink-only budget
@@ -641,8 +641,8 @@ jobs:
       - name: CSRF + rate-limit guards (IMP-08, IMP-07)
         run: |
           set -euo pipefail
-          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-security-directives --check
-          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-security-directives --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-security-directives -- --check
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-security-directives -- --self-test
 
       # #2673 / IMP-10 — crypto/security deps must use exact '=' versions;
       # Cargo.lock alone is not a substitute. Self-test proves the gate fails
@@ -700,8 +700,8 @@ jobs:
       - name: "Guard: upload validation on every upload handler (#2132)"
         run: |
           set -euo pipefail
-          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-upload-validation --self-test
-          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-upload-validation --check
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-upload-validation -- --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-upload-validation -- --check
 
       # #2674 — documentation must not commit real production IP literals.
       # The self-test proves the gate fails on an added literal (and accepts
@@ -748,7 +748,7 @@ jobs:
         continue-on-error: true
         run: |
           set -euo pipefail
-          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-office-toolbar-parity --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-office-toolbar-parity -- --self-test
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-office-toolbar-parity
 
       # #2459 — real, PR-blocking budget gate for the office performance
@@ -798,7 +798,7 @@ jobs:
           # #3717 — one process-wide gate, one shared peak budget, one tenant
           # share and a queue bounded by bytes; the self-test proves the guard
           # fails closed when any of those invariants is removed.
-          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-office-admission-fairness --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-office-admission-fairness -- --self-test
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-office-admission-fairness
 
       # #4169 — the #3727 reporter stays offline and offline-only: its Rust
@@ -817,8 +817,8 @@ jobs:
       - name: "Guard: graphics driver recipe and software fallback (#2481)"
         run: |
           set -euo pipefail
-          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-graphics-support --self-test
-          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-graphics-support --check
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-graphics-support -- --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-graphics-support -- --check
 
       # #3283 — the vertical-capacity envelope is derived from the admission
       # gates, so the numbers the operations chapter publishes must be the
@@ -895,7 +895,7 @@ jobs:
           set -euo pipefail
           cargo clippy --workspace --exclude botapp \
             --message-format=json > /tmp/clippy-baseline.json 2>/tmp/clippy-baseline.err
-          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-clippy-baseline /tmp/clippy-baseline.json
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-clippy-baseline -- /tmp/clippy-baseline.json
 
   reindex:
     name: Verify the committed BotBook
@@ -932,7 +932,7 @@ jobs:
         # Python: the owner table is read as data, so no cargo is needed.
         run: |
           set -euo pipefail
-          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-config-csv-retired --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-config-csv-retired -- --self-test
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-config-csv-retired
       - name: Router merges (#3096 follow-up)
         # A router merged twice panics at boot with "Overlapping method route"
@@ -1072,8 +1072,7 @@ jobs:
           diesel --version
       - name: Apply every migration to an empty database
         id: migrations
-        working-directory: botserver
-        run: diesel migration run
+        run: bash scripts/run_migrations_semantic.sh
       - name: Assert the 6.8.x schema and the goal_runs instruction
         run: |
           set -euo pipefail
@@ -1162,8 +1161,7 @@ jobs:
           diesel --version
       - name: Apply every migration to an empty database
         id: migrations
-        working-directory: botserver
-        run: diesel migration run
+        run: bash scripts/run_migrations_semantic.sh
       - name: Generate the production-like dataset (deterministic, seed 2117)
         run: cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin content-tools -- gen_integrity_dataset --out "$INTEGRITY_DATASET" --report
       - name: Load the dataset
@@ -1319,12 +1317,12 @@ jobs:
       # fails on a decrease; the per-crate `unit-coverage` jobs then enforce it
       # against `issues/coverage/baseline.json`.
       - name: Coverage ratchet self-test (#2119)
-        run: cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-coverage --self-test
+        run: cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-coverage -- --self-test
 
       # #2421 — the viewport matrix is a browser gate, but its argument parsing
       # and compact JSON shape must stay checkable offline. No CDP, no browser.
       - name: Viewport checker self-test (#2421)
-        run: cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-viewports --self-test
+        run: cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-viewports -- --self-test
 
       # #2421 — the mobile-budget ratchet is shrink-only; prove that a raised
       # count fails and that its baseline file parses, without a browser.
@@ -1338,7 +1336,7 @@ jobs:
       # and only lets the ceilings fall; Lighthouse timing stays a browser gate.
       - name: Boot budget ratchet (#2495)
         run: |
-          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-boot-budget --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-boot-budget -- --self-test
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-boot-budget
 
       # #2335 — the suite UI characterization guards are blocking, not
@@ -1582,7 +1580,7 @@ jobs:
       - name: Run the consolidated offline readiness gates
         run: |
           set -euo pipefail
-          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-enterprise-readiness --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-enterprise-readiness -- --self-test
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-enterprise-readiness
 
   static-precheck:
@@ -2586,7 +2584,7 @@ jobs:
         run: |
           set -euo pipefail
           log=/tmp/botevents-fixture-tests.log
-          cargo test -p botevents --lib office::runtime_tenant_tests:: 2>&1 | tee "$log"
+          cargo test -p botevents --lib office::runtime::runtime_tenant_tests:: 2>&1 | tee "$log"
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-workspace-tests -- verify-run --fixture events --log "$log" --revision "$GITHUB_SHA" --out /tmp/workspace-test-events.json --summary /tmp/workspace-test-events.md
       - name: Publish events run result
         if: always()
@@ -2804,8 +2802,8 @@ jobs:
         id: plan
         run: |
           set -euo pipefail
-          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-coverage --self-test
-          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-coverage --list-crates >> "$GITHUB_OUTPUT"
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-coverage -- --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-coverage -- --list-crates >> "$GITHUB_OUTPUT"
 
   # One crate per matrix entry: `cargo llvm-cov --workspace` exceeds the memory
   # budget, and a per-crate run keeps each job inside it (issue #2074).
@@ -2859,7 +2857,7 @@ jobs:
           # fails when the crate measures below `issues/coverage/baseline.json`
           # even while still above its floor. Raise it deliberately with
           # `--record-baseline` in the PR that adds the tests.
-          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-coverage \
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-coverage -- \
             --crate "${{ matrix.crate }}" \
             --json "coverage/${{ matrix.crate }}.json" \
             --baseline issues/coverage/baseline.json

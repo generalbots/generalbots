@@ -1,0 +1,15 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//General Bots//Sample//EN
+BEGIN:VEVENT
+UID:JUR-318-ru@workday.example.test
+DTSTAMP:20260916T090000Z
+DTSTART:20260916T110000
+DTEND:20260916T113000
+SUMMARY:JUR-318 Рабочая встреча · Проверка дог
+ оворов
+DESCRIPTION:Выберите документы для подписани
+ я и верните приложения на исправление.
+STATUS:CONFIRMED
+END:VEVENT
+END:VCALENDAR

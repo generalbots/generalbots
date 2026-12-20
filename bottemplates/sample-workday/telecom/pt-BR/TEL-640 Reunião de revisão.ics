@@ -1,0 +1,14 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//General Bots//Sample//EN
+BEGIN:VEVENT
+UID:TEL-640-pt-BR@workday.example.test
+DTSTAMP:20260916T090000Z
+DTSTART:20260916T110000
+DTEND:20260916T113000
+SUMMARY:TEL-640 Reunião de revisão · Troca de equipamentos
+DESCRIPTION:Confirme as visitas com equipamentos identificados e reagende
+  as demais.
+STATUS:CONFIRMED
+END:VEVENT
+END:VCALENDAR
