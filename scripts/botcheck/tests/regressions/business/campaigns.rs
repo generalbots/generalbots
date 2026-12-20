@@ -79,6 +79,35 @@ fn draft_reopen_is_revision_safe_and_publish_failure_uses_catalog_key() {
 }
 
 #[test]
+fn monitor_row_commands_resolve_to_campaign_actions() {
+    let monitor = repo_file("botui/ui/suite/js/campaigns/04_monitor.js");
+    let actions = repo_file("botui/ui/suite/js/campaigns/05_actions.js");
+    let table_start = index_of(&monitor, "var MONITOR_ACTIONS = {", "monitor actions");
+    let table = monitor[table_start..].split("};").next().unwrap_or_default();
+    let rendered: Vec<_> = monitor.split("monitorActionButton(\"").skip(1)
+        .filter_map(|call| call.split('"').next()).collect();
+    assert_eq!(rendered, ["request", "approve", "reject", "publish", "edit", "remove"]);
+
+    for command in rendered {
+        let prefix = format!(r#"{command}: [""#);
+        let method = table.lines().find_map(|line| {
+            line.trim_start().strip_prefix(prefix.as_str())?.split('"').next()
+        }).unwrap_or_default();
+        assert!(!method.is_empty(), "rendered command {command} has no handler");
+        let signature = format!("{method}(");
+        assert!(actions.lines().any(|line| {
+            let line = line.trim_start();
+            line.strip_prefix("async ").unwrap_or(line).starts_with(signature.as_str())
+        }), "rendered command {command} points to missing handler {method}");
+    }
+
+    assert_contains(table, r#"edit: ["showModal""#, "edit opens the existing editor");
+    assert_contains(&monitor, "tbody.addEventListener(\"click\", dispatchMonitorAction)", "dynamic rows dispatch through the table");
+    assert_contains(&monitor, "actions[action[0]](row.dataset.id, action[3])", "approval dispatch preserves selected row and decision");
+    assert!(!monitor.contains("onclick="), "monitor controls must not emit inline handlers");
+}
+
+#[test]
 fn publish_retry_replays_before_resolving_recipients_again() {
     let publish = repo_file("botserver/crates/botmarketing/src/publish.rs");
     let lookup = index_of(&publish, "lookup_publish_result(&mut conn, campaign_id", "publish");
