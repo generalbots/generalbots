@@ -1,4 +1,4 @@
-//! Offline Rust contracts for #4252 — a one-unit financial correction must
+//! Regression coverage for #4252. A one-unit financial correction must
 //! recalculate dependent totals and reconcile chart values on save. Reads the
 //! shipped sources without spawning node, python or a server.
 

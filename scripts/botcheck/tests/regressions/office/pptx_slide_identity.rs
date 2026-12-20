@@ -1,4 +1,4 @@
-//! Offline Rust regression checks for #4259: PPTX slide identity, duplicate
+//! Regression coverage for #4259: PPTX slide identity, duplicate
 //! text ambiguity, and deletion of only slide-owned package parts.
 //!
 //! These checks read the shipped Rust sources so they stay runnable without a

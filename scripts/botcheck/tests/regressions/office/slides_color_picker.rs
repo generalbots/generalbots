@@ -1,4 +1,4 @@
-//! Offline Slides regression for #4478: tabbing through the shared colour
+//! Regression coverage for #4478: tabbing through the shared colour
 //! picker must not commit, recent history, or write the selected element.
 //! The checks inspect the shipped source and do not launch a browser or script
 //! runtime.

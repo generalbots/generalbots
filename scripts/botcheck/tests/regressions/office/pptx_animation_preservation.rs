@@ -1,4 +1,4 @@
-//! Offline Rust botcheck #4260 contracts: slide-scoped shape/timing index,
+//! Regression coverage for #4260: slide-scoped shape/timing index,
 //! preservation of animation targets/grouped ids during ordinary edits,
 //! refusal of destructive dependency changes, and rejection of retargeted
 //! effects by the fidelity certifier even when counts are unchanged.

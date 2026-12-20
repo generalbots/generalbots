@@ -6,7 +6,7 @@
 //! VM-hour metering.
 //!
 //! Run with:
-//! `cargo test --manifest-path scripts/botcheck/Cargo.toml --test issue_4470_vibe_idle_lifecycle`
+//! `cargo test --manifest-path scripts/botcheck/Cargo.toml --test vibe -- vibe_idle_lifecycle::`
 
 use std::collections::HashMap;
 use std::fs;

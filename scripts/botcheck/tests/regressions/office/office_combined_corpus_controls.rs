@@ -1,4 +1,4 @@
-//! Rust botcheck #4246 checks: pinned combined corpus metadata, controls,
+//! Regression coverage for #4246: pinned combined corpus metadata, controls,
 //! offline cache resolution/tamper rejection and per-fixture green/failing
 //! mutation evidence for #4169.
 

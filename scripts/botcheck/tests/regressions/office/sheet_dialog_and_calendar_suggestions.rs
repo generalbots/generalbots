@@ -1,4 +1,4 @@
-//! Offline controls and stale-response contracts. Mounted checks remain separate.
+//! Regression coverage for #4474 and #4491. Checks Sheet dialog dispatch and stale Calendar suggestions.
 #[test]
 fn sheet_dialog_buttons_have_only_one_dispatch_owner() {
     let html = include_str!("../../../../../botui/ui/suite/sheet/sheet.html");

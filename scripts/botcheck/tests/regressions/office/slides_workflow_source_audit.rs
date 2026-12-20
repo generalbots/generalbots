@@ -1,3 +1,5 @@
+//! Regression coverage for #4197, #4200 and #4202. Checks local deck editing, delivery and presentation workflows.
+
 use std::fs;
 use std::path::PathBuf;
 

@@ -4,7 +4,7 @@
 //! loading/error/empty history states and keep delayed responses project-scoped.
 //!
 //! Run with:
-//! `cargo test --manifest-path scripts/botcheck/Cargo.toml --test vibe_run_logger_reopen_4346`
+//! `cargo test --manifest-path scripts/botcheck/Cargo.toml --test vibe -- vibe_run_logger_reopen::`
 
 use std::fs;
 use std::path::{Path, PathBuf};

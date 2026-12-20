@@ -6,7 +6,7 @@
 //! so removing a lockfile cannot reuse stale modules.
 //!
 //! Run with:
-//! `cargo test --manifest-path scripts/botcheck/Cargo.toml --test issue_4510_vibe_run_revisions`
+//! `cargo test --manifest-path scripts/botcheck/Cargo.toml --test vibe -- vibe_run_revisions::`
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;

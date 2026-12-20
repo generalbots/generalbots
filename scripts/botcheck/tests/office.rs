@@ -49,50 +49,50 @@ mod docx_formatting_spaces;
 mod docx_review_markup;
 #[path = "regressions/office/docx_sections.rs"]
 mod docx_sections;
-#[path = "regressions/office/office_fidelity_4246.rs"]
-mod office_fidelity_4246;
-#[path = "regressions/office/office_fidelity_4252.rs"]
-mod office_fidelity_4252;
-#[path = "regressions/office/office_fidelity_4259.rs"]
-mod office_fidelity_4259;
-#[path = "regressions/office/office_fidelity_4263_layout_redirect.rs"]
-mod office_fidelity_4263_layout_redirect;
+#[path = "regressions/office/office_combined_corpus_controls.rs"]
+mod office_combined_corpus_controls;
 #[path = "regressions/office/office_fidelity_certification.rs"]
 mod office_fidelity_certification;
 #[path = "regressions/office/office_fidelity_controls.rs"]
 mod office_fidelity_controls;
 #[path = "regressions/office/office_fidelity_corpus.rs"]
 mod office_fidelity_corpus;
+#[path = "regressions/office/pptx_animation_preservation.rs"]
+mod pptx_animation_preservation;
+#[path = "regressions/office/pptx_layout_redirect.rs"]
+mod pptx_layout_redirect;
+#[path = "regressions/office/pptx_mixed_template_save.rs"]
+mod pptx_mixed_template_save;
 #[path = "regressions/office/pptx_native_graphs.rs"]
 mod pptx_native_graphs;
+#[path = "regressions/office/pptx_slide_identity.rs"]
+mod pptx_slide_identity;
 #[path = "regressions/office/pptx_slide_order.rs"]
 mod pptx_slide_order;
 #[path = "regressions/office/sheet.rs"]
 mod sheet;
 #[path = "regressions/office/sheet_backend.rs"]
 mod sheet_backend;
-#[path = "regressions/office/sheet_calendar_4474_4491.rs"]
-mod sheet_calendar_4474_4491;
 #[path = "regressions/office/sheet_catalogs.rs"]
 mod sheet_catalogs;
+#[path = "regressions/office/sheet_dialog_and_calendar_suggestions.rs"]
+mod sheet_dialog_and_calendar_suggestions;
 #[path = "regressions/office/sheet_epic.rs"]
 mod sheet_epic;
 #[path = "regressions/office/sheet_new.rs"]
 mod sheet_new;
 #[path = "regressions/office/sheet_rules_js.rs"]
 mod sheet_rules_js;
-#[path = "regressions/office/slides_4260_animation_preservation.rs"]
-mod slides_4260_animation_preservation;
-#[path = "regressions/office/slides_4263_mixed_template_save.rs"]
-mod slides_4263_mixed_template_save;
-#[path = "regressions/office/slides_4476_4477.rs"]
-mod slides_4476_4477;
-#[path = "regressions/office/slides_4478_color_picker.rs"]
-mod slides_4478_color_picker;
-#[path = "regressions/office/slides_audit_4197_4200_4202.rs"]
-mod slides_audit_4197_4200_4202;
+#[path = "regressions/office/slides_color_picker.rs"]
+mod slides_color_picker;
+#[path = "regressions/office/slides_delete_and_font_size.rs"]
+mod slides_delete_and_font_size;
 #[path = "regressions/office/slides_pdf_print.rs"]
 mod slides_pdf_print;
+#[path = "regressions/office/slides_workflow_source_audit.rs"]
+mod slides_workflow_source_audit;
+#[path = "regressions/office/xlsx_financial_recalculation.rs"]
+mod xlsx_financial_recalculation;
 #[path = "regressions/office/xlsx_pivots.rs"]
 mod xlsx_pivots;
 pub use xlsx_pivots::types;

@@ -1,4 +1,4 @@
-//! #4263 / #4247 — redirecting a slide to the same-named layout on the other
+//! Regression coverage for #4263 and #4247. Redirecting a slide to the same-named layout on the other
 //! master must fail at threshold 1 even though the slide XML, text and object
 //! counts are identical. The only mutation is the slide → layout relationship.
 

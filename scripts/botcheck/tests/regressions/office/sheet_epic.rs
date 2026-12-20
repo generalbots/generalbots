@@ -2,8 +2,8 @@
 //! selection through Excel reopen) and its children #4211-#4216.
 //!
 //! Reads shipped JS sources without spawning node, python, a server or a
-//! browser. Catalogue parity lives in issue_4204_sheet_catalogs.rs and backend
-//! persistence invariants in issue_4204_sheet_backend.rs.
+//! browser. Catalogue parity lives in `sheet_catalogs.rs` and backend
+//! persistence invariants in `sheet_backend.rs`.
 
 use std::env;
 use std::fs;

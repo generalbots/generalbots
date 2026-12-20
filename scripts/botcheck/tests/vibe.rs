@@ -9,8 +9,6 @@ mod batch_123;
 mod batch_124;
 #[path = "regressions/vibe/batch_127/folder_root.rs"]
 mod batch_127;
-#[path = "regressions/vibe/project_planning_publish_4291.rs"]
-mod project_planning_publish_4291;
 #[path = "regressions/vibe/vibe_app_run_tier.rs"]
 mod vibe_app_run_tier;
 #[path = "regressions/vibe/vibe_dependency_install.rs"]
@@ -23,8 +21,8 @@ mod vibe_idle_lifecycle;
 mod vibe_import_checkout;
 #[path = "regressions/vibe/vibe_import_deploy.rs"]
 mod vibe_import_deploy;
-#[path = "regressions/vibe/vibe_mcp_4338.rs"]
-mod vibe_mcp_4338;
+#[path = "regressions/vibe/vibe_mcp_panel.rs"]
+mod vibe_mcp_panel;
 #[path = "regressions/vibe/vibe_mcp_scope.rs"]
 mod vibe_mcp_scope;
 #[path = "regressions/vibe/vibe_mcp_surface.rs"]
@@ -35,14 +33,14 @@ mod vibe_nested_entries;
 mod vibe_preview_readiness;
 #[path = "regressions/vibe/vibe_project_slug.rs"]
 mod vibe_project_slug;
-#[path = "regressions/vibe/vibe_publish_caps_4517.rs"]
-mod vibe_publish_caps_4517;
+#[path = "regressions/vibe/vibe_publish_caps.rs"]
+mod vibe_publish_caps;
 #[path = "regressions/vibe/vibe_read_progress.rs"]
 mod vibe_read_progress;
 #[path = "regressions/vibe/vibe_restore_source_control.rs"]
 mod vibe_restore_source_control;
-#[path = "regressions/vibe/vibe_run_logger_reopen_4346.rs"]
-mod vibe_run_logger_reopen_4346;
+#[path = "regressions/vibe/vibe_run_logger_reopen.rs"]
+mod vibe_run_logger_reopen;
 #[path = "regressions/vibe/vibe_run_revisions.rs"]
 mod vibe_run_revisions;
 #[path = "regressions/vibe/vibe_rust_apps.rs"]

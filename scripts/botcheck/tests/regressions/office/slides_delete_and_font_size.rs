@@ -1,4 +1,4 @@
-//! Offline Slides regressions for delete selection (#4476) and font-size entry (#4477).
+//! Regression coverage for Slides selection deletion (#4476) and font-size entry (#4477).
 //! These checks inspect the shipped source and do not launch a browser or script runtime.
 
 use std::fs;

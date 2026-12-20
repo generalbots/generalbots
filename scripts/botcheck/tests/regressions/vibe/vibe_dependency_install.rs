@@ -5,7 +5,7 @@
 //! install, and keep the healthy unchanged fast path.
 //!
 //! Run with:
-//! `cargo test --manifest-path scripts/botcheck/Cargo.toml --test issue_4511_vibe_dependency_install`
+//! `cargo test --manifest-path scripts/botcheck/Cargo.toml --test vibe -- vibe_dependency_install::`
 
 #![cfg(any(
     feature = "runner",

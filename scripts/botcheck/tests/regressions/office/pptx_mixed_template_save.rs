@@ -1,4 +1,4 @@
-//! Offline Rust botcheck regression for #4263: a saved mixed-template PPTX
+//! Regression coverage for #4263. A saved mixed-template PPTX
 //! keeps each slide's layout → master → theme chain, local overrides and the
 //! unreferenced master design intact. These checks inspect the shipped source
 //! and never launch a browser, server or runtime.
@@ -184,7 +184,7 @@ fn mixed_template_behavioral_regressions_are_wired() {
 
     let manifest = source("botsampledocs/manifest.json");
     has(&manifest, "\"NEG-PPTX-LAYOUT-REDIRECT\"", "the same-named layout redirect negative control is pinned");
-    let redirect = source("scripts/botcheck/tests/regressions/office/office_fidelity_4263_layout_redirect.rs");
+    let redirect = source("scripts/botcheck/tests/regressions/office/pptx_layout_redirect.rs");
     has(
         &redirect,
         "same_named_layout_redirect_fails_threshold_one_with_identical_slide_text",

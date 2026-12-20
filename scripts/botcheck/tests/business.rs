@@ -165,6 +165,8 @@ mod project_durability;
 mod project_mpp_reliability;
 #[path = "regressions/business/project_planning.rs"]
 mod project_planning;
+#[path = "regressions/business/project_planning_publish.rs"]
+mod project_planning_publish;
 #[path = "regressions/business/project_simulation.rs"]
 mod project_simulation;
 #[path = "regressions/business/qa_research_4379.rs"]

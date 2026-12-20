@@ -6,7 +6,7 @@
 //! provider calls cover Node and Python reruns reusing one instance.
 //!
 //! Run with:
-//! `cargo test --manifest-path scripts/botcheck/Cargo.toml --test issue_4472_vibe_app_run_tier`
+//! `cargo test --manifest-path scripts/botcheck/Cargo.toml --test vibe -- vibe_app_run_tier::`
 
 #![cfg(any(
     feature = "runner",

@@ -4,7 +4,7 @@
 //! must exist in the snapshot, and deployment checks presence before starting.
 //!
 //! Run with:
-//! `cargo test --manifest-path scripts/botcheck/Cargo.toml --test issue_4509_vibe_nested_entries`
+//! `cargo test --manifest-path scripts/botcheck/Cargo.toml --test vibe -- vibe_nested_entries::`
 #![cfg(any(
     feature = "runner",
     feature = "site",
