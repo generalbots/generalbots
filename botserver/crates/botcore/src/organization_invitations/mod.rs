@@ -10,6 +10,7 @@ pub(crate) use crate::i18n::Locale;
 pub(crate) const INVITE_ACCEPT_PATH: &str = "/invitations/accept";
 
 /// Last-resort origin for invitation links (local/offline development only).
+#[cfg(feature = "mail")]
 const DEFAULT_INVITE_ORIGIN: &str = "http://localhost:5000";
 
 /// True when `value` is an absolute http(s) URL — emailed links must never be

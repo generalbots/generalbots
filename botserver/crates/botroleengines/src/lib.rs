@@ -172,7 +172,6 @@ fn inference(job: &JobRecord, payload: &Value) -> Result<String, String> {
         None,
         None,
     );
-    use botllm::traits::LLMProvider;
     let generated = block_on(async move {
         provider
             .generate(
