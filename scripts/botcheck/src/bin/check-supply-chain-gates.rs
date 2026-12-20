@@ -516,8 +516,8 @@ fn run_self_test(
 
     let reordered = gh_draft_original
         .replace(
-            "            --lockfile botui/package-lock.json \\\n            --lockfile botui/ui/suite/js/vendor/package-lock.json \\\n            --lockfile botbook/site/package-lock.json \\\n",
-            "            --lockfile botbook/site/package-lock.json --lockfile botui/ui/suite/js/vendor/package-lock.json \\\n            --lockfile botui/package-lock.json \\\n",
+            "            --lockfile botui/ui/suite/js/vendor/package-lock.json \\\n            --lockfile botbook/site/package-lock.json \\\n",
+            "            --lockfile botbook/site/package-lock.json --lockfile botui/ui/suite/js/vendor/package-lock.json \\\n",
         )
         .replace(
             "            --requirement botmodels/requirements.txt \\\n            --requirement botmodels/requirements-barcode.txt \\\n            --requirement botmodels/requirements-jupyter.txt \\\n",

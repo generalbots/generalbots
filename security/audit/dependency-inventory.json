@@ -302,44 +302,6 @@
       ]
     },
     {
-      "path": "botui/package.json",
-      "ecosystem": "npm",
-      "kind": "manifest",
-      "purpose": "runtime",
-      "product": "botui",
-      "owner": "@rodrigorodriguez",
-      "audit_policy": ["osv-npm"],
-      "update_policy": "dependabot",
-      "dependabot_directory": "/botui",
-      "review_reference": "https://github.com/generalbots/generalbots/issues/4164",
-      "consumers": [
-        "botui/package-lock.json",
-        ".github/workflows/ci.yml",
-        ".github/workflows/security.yml",
-        ".forgejo/workflows/security.yml",
-        ".github/workflows/advisory-draft.yml",
-        ".forgejo/workflows/advisory-draft.yml"
-      ]
-    },
-    {
-      "path": "botui/package-lock.json",
-      "ecosystem": "npm",
-      "kind": "lockfile",
-      "purpose": "runtime",
-      "product": "botui",
-      "owner": "@rodrigorodriguez",
-      "audit_policy": ["osv-npm"],
-      "update_policy": "dependabot",
-      "dependabot_directory": "/botui",
-      "review_reference": "https://github.com/generalbots/generalbots/issues/4164",
-      "consumers": [
-        ".github/workflows/security.yml",
-        ".forgejo/workflows/security.yml",
-        ".github/workflows/advisory-draft.yml",
-        ".forgejo/workflows/advisory-draft.yml"
-      ]
-    },
-    {
       "path": "botui/ui/suite/js/vendor/package.json",
       "ecosystem": "npm",
       "kind": "manifest",

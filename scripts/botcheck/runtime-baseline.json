@@ -1,13 +1,11 @@
 {
   "node-artifact 1611da106115080d botskills/research/last30days/scripts/lib/vendor/bird-search/package.json": 1,
   "node-artifact 383d1e39b14357a4 botbook/site/package-lock.json": 1,
-  "node-artifact 3ca1773d4b5b3ced botui/package.json": 1,
   "node-artifact 5d08a753295d8bea bottemplates/apps/node-starter/package.json": 1,
   "node-artifact 6a0be43448803e84 botbook/site/package.json": 1,
   "node-artifact a356e5695692289f bottemplates/bots/ai/marketing-campaign.gbai/package.json": 1,
   "node-artifact ae91fe13fd268b12 botui/ui/suite/js/vendor/package-lock.json": 1,
   "node-artifact b158e5f2590ca80a botui/ui/suite/js/vendor/package.json": 1,
-  "node-artifact bd51e159cb3e1a87 botui/package-lock.json": 1,
   "node-artifact c31975bdbd74c372 bottemplates/apps/node-starter/package-lock.json": 1,
   "node-artifact dcaa97675bf71216 bottemplates/bots/ai/customer-support-workflow.gbai/package.json": 1,
   "node-command 07bfc4375e1ef8f7 scripts/botcheck/src/bin/last30days/group21.rs": 1,

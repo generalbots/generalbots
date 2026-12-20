@@ -1,12 +1,11 @@
-# npm advisory baseline for the botui, vendored-js and docs lockfiles (#2742 /
+# npm advisory baseline for the vendored-js and docs lockfiles (#2742 /
 # #3579 / #4164).
 #
 # `check-osv-allowlist --allow-empty` accepts this file with no IDs: the
 # baseline is "no known advisories" for the exact versions pinned in
-# botui/package-lock.json, botui/ui/suite/js/vendor/package-lock.json and
-# botbook/site/package-lock.json as of 2026-11-23. The osv job feeds the npm
-# scan report to the same gate, so any advisory reported from any of the
-# reviewed lockfiles is NEW and fails CI.
+# botui/ui/suite/js/vendor/package-lock.json and botbook/site/package-lock.json
+# as of 2026-11-23. The osv job feeds the npm scan report to the same gate, so
+# any advisory reported from any of the reviewed lockfiles is NEW and fails CI.
 #
 # To accept one, add its advisory ID here with the same auditable fields as the
 # Rust allowlist — `check-security-exceptions` refuses an entry without a

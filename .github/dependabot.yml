@@ -88,21 +88,6 @@ updates:
     commit-message:
       prefix: "chore(py)"
 
-  # Front-end build tooling (botui/package.json).
-  - package-ecosystem: npm
-    directory: "/botui"
-    schedule:
-      interval: weekly
-      day: monday
-      time: "05:30"
-      timezone: America/Sao_Paulo
-    open-pull-requests-limit: 5
-    labels:
-      - dependencies
-      - frontend
-    commit-message:
-      prefix: "chore(ui)"
-
   # Vendored browser package metadata lockfile; the copied bundles themselves
   # stay hash-pinned in botui/ui/suite/js/vendor/vendored-js.toml (#2742).
   - package-ecosystem: npm

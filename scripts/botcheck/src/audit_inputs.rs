@@ -396,7 +396,6 @@ mod tests {
             vec![
                 vec!["Cargo.lock".to_string()],
                 vec![
-                    "botui/package-lock.json".to_string(),
                     "botui/ui/suite/js/vendor/package-lock.json".to_string(),
                     "botbook/site/package-lock.json".to_string(),
                 ],
@@ -416,8 +415,7 @@ mod tests {
           osv-scanner scan source \
             --lockfile Cargo.lock \
             --format json --output-file /tmp/r.json || true
-          osv-scanner scan source --lockfile botui/package-lock.json \
-            --lockfile botbook/site/package-lock.json \
+          osv-scanner scan source --lockfile botbook/site/package-lock.json \
             --lockfile botui/ui/suite/js/vendor/package-lock.json --format json || true
           /tmp/venv/bin/pip-audit -r botmodels/requirements.txt \
             --requirement botmodels/requirements-jupyter.txt \

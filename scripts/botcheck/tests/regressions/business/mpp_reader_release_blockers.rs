@@ -137,7 +137,7 @@ fn the_reader_is_wired_through_handler_normalization_and_limits() {
 #[test]
 fn both_mpp_suites_are_normal_ci_release_blockers() {
     let ci = read(".github/workflows/ci.yml");
-    let package = read("botui/package.json");
+    let package_path = root().join("botui/package.json");
     let scheduled = read("scripts/botcheck/offline-inventory/00_scheduled.tsv");
     let pending = read("scripts/botcheck/offline-inventory/01_pending.tsv");
     let guard = "botui/ui/suite/tests/issue_3698_project_mpp_guard_offline.js";
@@ -147,9 +147,7 @@ fn both_mpp_suites_are_normal_ci_release_blockers() {
     // `business` integration suite. Keep this a CI blocker check without
     // relying on the removed `ui-tests-batch-*.rs` target naming.
     assert!(ci.contains("--test business") && ci.contains("cargo test"));
-    assert!(!package.contains("issue_3698_project_mpp_guard_offline.js"));
-    assert!(!package.contains("issue_3699_project_mpp_reader_offline.js"));
-    assert!(!package.contains("node tests/"));
+    assert!(!package_path.exists(), "botui/package.json is retired");
     assert!(!scheduled.contains(guard));
     assert!(!scheduled.contains(reader));
     assert!(!pending.contains(guard));

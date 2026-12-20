@@ -69,12 +69,13 @@ pub fn require_absent(text: &str, pattern: &str, label: &str) {
 }
 
 pub fn package_json() -> Value {
-    match serde_json::from_str(&read("botui/package.json")) {
-        Ok(value) => value,
-        Err(error) => {
-            assert!(false, "valid botui/package.json: {error}");
-            Value::Null
-        }
+    let path = repo_root().join("botui/package.json");
+    match fs::read_to_string(&path)
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+    {
+        Some(value) => value,
+        None => Value::Null,
     }
 }
 
