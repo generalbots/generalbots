@@ -41,7 +41,10 @@ ready() {
   for port in 8080 3000 4000 5000; do
     curl --max-time 5 -fs -o /dev/null "http://127.0.0.1:$port/health" || return 1
   done
+  curl --max-time 5 -fs http://127.0.0.1:8080/api/product |
+    jq -e '.apps | type == "array" and length > 0' > /dev/null || return 1
   curl --max-time 5 -fs -o /dev/null http://127.0.0.1:3000/suite/desktop.html || return 1
+  curl --max-time 5 -fs -o /dev/null http://127.0.0.1:5000/login || return 1
   local count
   count=$(psql "$DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 -c "
     SELECT count(DISTINCT role) FROM scale_workers
