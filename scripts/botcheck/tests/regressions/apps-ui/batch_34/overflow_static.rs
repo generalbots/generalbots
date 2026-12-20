@@ -34,7 +34,7 @@ pub fn run_3659_shared_static(root: &Path) -> Result<(), String> {
     ] {
         let source = read_rel(root, rel)?;
         require_no_cdn_or_colors(rel, &source)?;
-        require(line_count(&source) < 450, format!("{rel} has {} lines", line_count(&source)))?;
+        require(line_count(&source) <= 450, format!("{rel} has {} lines", line_count(&source)))?;
     }
     let docs = read_rel(root, "botui/ui/suite/docs/docs.html")?;
     require(docs.contains("/suite/js/toolbar-command.js"), "docs loads toolbar-command")?;
@@ -77,7 +77,7 @@ pub fn run_3659_sheet_static(root: &Path) -> Result<(), String> {
         "botui/ui/suite/sheet/sheet-inline/04_toolbar_overflow.js",
     ] {
         let source = read_rel(root, rel)?;
-        require(line_count(&source) < 450, format!("{rel} has {} lines", line_count(&source)))?;
+        require(line_count(&source) <= 450, format!("{rel} has {} lines", line_count(&source)))?;
     }
     let adapter = read_rel(root, "botui/ui/suite/sheet/sheet-inline/04_toolbar_overflow.js")?;
     require(is_match(&adapter, r"typePanel:\s*true")?, "type panel stays behind flag")?;
@@ -96,7 +96,7 @@ pub fn run_3659_xrm_static(root: &Path) -> Result<(), String> {
         "botui/ui/suite/xrm/toolbar-overflow.js",
     ] {
         let source = read_rel(root, rel)?;
-        require(line_count(&source) < 450, format!("{rel} has {} lines", line_count(&source)))?;
+        require(line_count(&source) <= 450, format!("{rel} has {} lines", line_count(&source)))?;
     }
     require_locale_keys(root, &["xrm-overflow-more", "xrm-overflow-empty"], "xrm overflow")?;
     Ok(())

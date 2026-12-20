@@ -221,7 +221,7 @@ fn lists_lifecycle_reimplemented_and_contracts() {
     }
     contains(&src, "if (!document.__gbListsDelegated)", "delegation binds once");
     contains(&src, "document.addEventListener('submit', onListsSubmit, true)", "delegated submit");
-    contains(&src, "if (!form || form.id !== 'list-form') return;", "delegated target guard");
+    contains(&src, "if (!form || form.getAttribute('id') !== 'list-form') return;", "delegated target guard");
     contains(&src, "event.preventDefault();", "submit prevents default");
     contains(&src, "Object.fromEntries(new FormData(form))", "form values read through FormData");
     contains(&src, "method: id ? 'PUT' : 'POST'", "create posts/update puts");

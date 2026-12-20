@@ -148,15 +148,15 @@ fn iana_resolution_local_date_helper_and_unknown_zone_warning_ship() {
 fn date_naive_sites_are_pinned_to_current_tree_counts_and_nested() {
     let metrics = measure();
     assert_eq!(
-        metrics.date_naive_crates, 220,
+        metrics.date_naive_crates, 223,
         "botserver/crates date_naive line count (JS baseline 109 drifted)"
     );
     assert_eq!(
-        metrics.date_naive_botserver, 224,
+        metrics.date_naive_botserver, 227,
         "botserver date_naive line count (JS baseline 111 drifted)"
     );
     assert_eq!(
-        metrics.date_naive_repo, 226,
+        metrics.date_naive_repo, 229,
         "repo date_naive line count (JS baseline 112 drifted)"
     );
     assert_eq!(

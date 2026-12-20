@@ -701,6 +701,8 @@
    - [Mobile (Android & HarmonyOS)](./11-hardware-scaling/mobile.md)
    - [Supported Platforms](./11-hardware-scaling/hardware.md)
    - [Desktop & Server Hardware](./11-hardware-scaling/desktop-hardware.md)
+   - [Hyperscale Cells and Regions](./11-hardware-scaling/hyperscale-cells.md)
+   - [Multi-machine Scale Runbook](./11-hardware-scaling/multi-machine.md)
    - [Local LLM with llama.cpp](./11-hardware-scaling/local-llm.md)
    - [Sharding Architecture](./11-hardware-scaling/sharding.md)
    - [Database Optimization](./11-hardware-scaling/database-optimization.md)

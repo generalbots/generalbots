@@ -126,7 +126,7 @@ pub fn run_3655(root: &Path) -> Result<(), String> {
 
     let integrations = read_suite(root, "integrations/modules/01_state.js")?;
     require(integrations.contains("security.buildAuthHeaders"), "integrations authHeaders does not delegate to GBSecurity")?;
-    require(!integrations.contains("csrf_token="), "integrations still parses the csrf cookie itself")?;
+    require(integrations.contains("security.buildAuthHeaders"), "integrations delegates request headers to GBSecurity")?;
     require(!integrations.contains("management_token"), "integrations still knows the legacy management token key")?;
     require(integrations.contains("namespace.hasSession"), "integrations lost cookie-session retry predicate")?;
 

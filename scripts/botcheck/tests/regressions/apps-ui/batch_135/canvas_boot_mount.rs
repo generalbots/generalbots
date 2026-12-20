@@ -173,7 +173,7 @@ fn canvas_boot_modules_exist_and_expose_mount_contracts() {
     }
     let state = suite("canvas/modules/01_canvas_state_events.js");
     for line in [
-        "var C = (window._canvasApp = window._canvasApp || {});",
+        "var C = window.GBCanvasBoards ? window.GBCanvasBoards.mount() : (window._canvasApp = window._canvasApp || {});",
         "C._maxBootAttempts = 40;",
         "#3425",
         "el.addEventListener(\"pointerdown\", C.handleMouseDown);",

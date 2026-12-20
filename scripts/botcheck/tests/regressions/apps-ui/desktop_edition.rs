@@ -26,25 +26,25 @@ fn contains(haystack: &str, needle: &str, context: &str) {
 #[test]
 fn icons_are_generated_from_artwork_and_packaging_fails_on_catalog_gaps() {
     let root = repo_root();
-    let generator = read(&root, "desktop/linux/generate-icons.py");
+    let generator = read(&root, "scripts/botcheck/src/bin/generate-icons.rs");
     for needle in [
-        "validate(root, catalog)",
+        "read_inputs(&root, catalog.as_ref().unwrap())",
         "missing icon for",
         "missing route for",
         "duplicate desktop app id",
-        "encode_png",
+        "png_bytes",
         "write_ico",
         "write_icns",
-        "tint(",
+        "let tint = color(&app.color)",
         "general-bots.ico",
         "general-bots.icns",
-        "scalable",
+        "app_svg",
     ] {
         contains(&generator, needle, "icon generator");
     }
     let package = read(&root, "desktop/linux/package.sh");
     for needle in [
-        "generate-icons.py",
+        "generate-icons",
         "missing generated icon for app",
         "missing generated icon size",
         "desktop icon generation or validation failed",
@@ -65,13 +65,13 @@ fn icons_are_generated_from_artwork_and_packaging_fails_on_catalog_gaps() {
         contains(&install, needle, "Linux installer icons/rollback");
     }
 
-    let good = Command::new("python3")
-        .arg(root.join("desktop/linux/generate-icons.py"))
+    let generator_bin = env!("CARGO_BIN_EXE_generate-icons");
+    let good = Command::new(generator_bin)
         .arg("--root")
         .arg(&root)
         .arg("--validate-only")
         .output()
-        .expect("python3 available");
+        .expect("run desktop icon generator");
     assert!(
         good.status.success(),
         "shipped catalog must validate: {}",
@@ -87,35 +87,32 @@ fn icons_are_generated_from_artwork_and_packaging_fails_on_catalog_gaps() {
     };
 
     write_catalog("docs\tDocs\t/suite/docs/docs.html\toffice\ndocs\tDocs\t/suite/docs/docs.html\toffice\n");
-    let dup = Command::new("python3")
-        .arg(root.join("desktop/linux/generate-icons.py"))
+    let dup = Command::new(generator_bin)
         .arg("--root").arg(&root)
         .arg("--catalog").arg(&catalog)
         .arg("--validate-only")
         .output()
-        .expect("python3 available");
+        .expect("run desktop icon generator");
     assert!(!dup.status.success());
     assert!(String::from_utf8_lossy(&dup.stderr).contains("duplicate desktop app id"));
 
     write_catalog("docs\tDocs\t/suite/docs/does-not-exist.html\toffice\n");
-    let missing_route = Command::new("python3")
-        .arg(root.join("desktop/linux/generate-icons.py"))
+    let missing_route = Command::new(generator_bin)
         .arg("--root").arg(&root)
         .arg("--catalog").arg(&catalog)
         .arg("--validate-only")
         .output()
-        .expect("python3 available");
+        .expect("run desktop icon generator");
     assert!(!missing_route.status.success());
     assert!(String::from_utf8_lossy(&missing_route.stderr).contains("missing route for docs"));
 
     write_catalog("not-a-real-app\tNope\t/suite/docs/docs.html\toffice\n");
-    let unknown = Command::new("python3")
-        .arg(root.join("desktop/linux/generate-icons.py"))
+    let unknown = Command::new(generator_bin)
         .arg("--root").arg(&root)
         .arg("--catalog").arg(&catalog)
         .arg("--validate-only")
         .output()
-        .expect("python3 available");
+        .expect("run desktop icon generator");
     assert!(!unknown.status.success());
     assert!(String::from_utf8_lossy(&unknown.stderr).contains("not in the registry"));
 
@@ -147,13 +144,12 @@ fn icons_are_generated_from_artwork_and_packaging_fails_on_catalog_gaps() {
     )
     .expect("fixture registry");
     write_catalog("docs\tDocs\t/suite/docs/docs.html\toffice\n");
-    let missing_icon = Command::new("python3")
-        .arg(root.join("desktop/linux/generate-icons.py"))
+    let missing_icon = Command::new(generator_bin)
         .arg("--root").arg(&fixture)
         .arg("--catalog").arg(&catalog)
         .arg("--validate-only")
         .output()
-        .expect("python3 available");
+        .expect("run desktop icon generator");
     assert!(!missing_icon.status.success(), "empty icon markup must fail packaging");
     assert!(String::from_utf8_lossy(&missing_icon.stderr).contains("missing icon for docs"));
     let _ = fs::remove_dir_all(&temp);

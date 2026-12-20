@@ -339,7 +339,6 @@ meet-msg-audit = Audit
 meet-msg-settings-saved = Settings saved
 meet-msg-invite-created = Invite link (copies as token)
 meet-msg-revoked = revoked
-meet-msg-revoke = Revoke
 meet-msg-no-requests = No pending requests
 meet-msg-approve = Approve
 meet-msg-deny = Deny

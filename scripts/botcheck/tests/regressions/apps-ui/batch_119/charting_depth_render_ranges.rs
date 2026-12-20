@@ -139,9 +139,10 @@ fn charting_depth_render_translation_order_gbt_then_i18n_then_fallback() {
     let source = module("36_charting_render.js");
     let gbt_at = find_index(&source, "typeof window.gbT === \"function\"", "gbT check");
     let i18n_at = find_index(&source, "window.SheetI18n.t === \"function\"", "SheetI18n check");
-    let fallback_at = find_index(&source, "return fallback;", "fallback return");
+    let fallback_at = find_index(&source, "let text = fallback;", "initial fallback");
+    let result_at = find_index(&source, "return text;", "translated result");
     assert!(gbt_at < i18n_at, "gbT checked before SheetI18n");
-    assert!(i18n_at < fallback_at, "i18n checked before fallback");
+    assert!(fallback_at < gbt_at && i18n_at < result_at, "fallback initialized before translation and interpolation");
 }
 
 #[test]

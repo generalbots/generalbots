@@ -93,22 +93,22 @@ fn test_floor_criteria_campaign_flow_encodes_full_campaign_steps() {
 }
 
 #[test]
-fn test_floor_criteria_gap_botserver_has_no_library_target() {
+fn test_floor_criteria_botserver_has_shared_runtime_library_and_launcher() {
     let manifest = read("botserver/Cargo.toml");
     let lib_section = match Regex::new(r"(?m)^\[lib\]\s*$") {
         Ok(rx) => rx.is_match(&manifest),
         Err(_) => false,
     };
-    assert!(!lib_section, "botserver [lib] section");
-    assert!(!exists("botserver/src/lib.rs"), "botserver src/lib.rs");
+    assert!(lib_section, "botserver [lib] section");
+    assert!(exists("botserver/src/lib.rs"), "botserver src/lib.rs");
     assert!(exists("botserver/src/main.rs"), "botserver src/main.rs present");
+    assert!(
+        manifest.contains("path = \"src/lib.rs\""),
+        "botserver library points at shared runtime"
+    );
     assert!(
         find_line("botserver/Cargo.toml", "name = \"botserver\"") > 0,
         "botserver package line"
-    );
-    assert!(
-        find_line("AGENTS.md", "no library target") > 0,
-        "AGENTS.md documents missing library target"
     );
 }
 
@@ -189,7 +189,7 @@ fn test_floor_criteria_gap_issue_snapshot_is_stale_but_residuals_remain() {
         .count();
     // JS gap check required a nonzero zero-test set and both named flows.
     assert!(zero > 0, "issue-era zero-test claim no longer reflects the tree");
-    assert_eq!(crates.len(), 120, "current crate count observed by the port");
+    assert_eq!(crates.len(), 138, "current crate count observed by the port");
     assert!(exists(XRM) && exists(CAMPAIGN), "XRM/Campaign flows present");
     let integration = super::support::walk_rs("bottest/tests/integration");
     let xrm_named = integration

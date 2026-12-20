@@ -13,16 +13,20 @@
   var saveFailed = false;
   var failed = new Set();
 
+  function t(key, fallback) {
+    return typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
+  }
+
   function queue(task) {
     pending++;
-    status.textContent = "Saving…";
+    status.textContent = t("slides-persistence-saving", "Saving…");
     var result = tail.then(task);
     tail = result.then(function () {
       pending--;
-      if (!pending && !failed.size) status.textContent = "Saved";
+      if (!pending && !failed.size) status.textContent = t("slides-persistence-saved", "Saved");
     }, function () {
       pending--;
-      status.textContent = "Save failed. Retry before closing.";
+      status.textContent = t("slides-persistence-save-failed", "Save failed. Retry before closing.");
     });
     return result;
   }
@@ -134,7 +138,10 @@
   root.gbBeforeClose = async function () {
     if (renamed && !(await save())) return false;
     await tail;
-    return (!saveFailed && !failed.size) || window.confirm("Some slide edits failed. Discard them and close?");
+    return (!saveFailed && !failed.size) || window.confirm(t(
+      "slides-persistence-discard-close",
+      "Some slide edits failed. Discard them and close?"
+    ));
   };
   function warn(event) {
     if (!pending && !(root.isConnected && (failed.size || document.activeElement === title ||

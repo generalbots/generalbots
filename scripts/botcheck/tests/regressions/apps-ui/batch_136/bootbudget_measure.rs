@@ -43,9 +43,9 @@ fn baseline_observe_221_shipped_suite_html_files_scanned_tests_excluded() {
 fn baseline_observe_desktop_html_tag_counts() {
     let (_, per_file, _) = load();
     let d = file_counts(&per_file, "desktop.html");
-    assert_eq!(d.scripts, 158, "scripts");
-    assert_eq!(d.script_src, 156, "scriptSrc");
-    assert_eq!(d.blocking_script_src, 156, "blockingScriptSrc");
+    assert_eq!(d.scripts, 159, "scripts");
+    assert_eq!(d.script_src, 157, "scriptSrc");
+    assert_eq!(d.blocking_script_src, 157, "blockingScriptSrc");
     assert_eq!(d.inline_script, 2, "inlineScript");
     assert_eq!(d.defer_async, 0, "deferAsync");
 }
@@ -92,11 +92,11 @@ fn baseline_observe_projector_html_counts() {
 #[test]
 fn baseline_observe_suite_totals() {
     let (_, _, t) = load();
-    assert_eq!(t.scripts, 2162, "scripts");
-    assert_eq!(t.script_src, 2104, "scriptSrc");
-    assert_eq!(t.blocking_script_src, 2074, "blockingScriptSrc");
-    assert_eq!(t.inline_script, 58, "inlineScript");
-    assert_eq!(t.stylesheet, 736, "stylesheet");
+    assert_eq!(t.scripts, 2178, "scripts");
+    assert_eq!(t.script_src, 2121, "scriptSrc");
+    assert_eq!(t.blocking_script_src, 2091, "blockingScriptSrc");
+    assert_eq!(t.inline_script, 57, "inlineScript");
+    assert_eq!(t.stylesheet, 738, "stylesheet");
     assert_eq!(t.defer_async, 30, "deferAsync");
 }
 
@@ -140,7 +140,7 @@ fn baseline_observe_issue_era_figures_drifted_to_current_measurements() {
         c.blocking_script_src != 81 || c.stylesheet != 19,
         "chat counts unexpectedly match the 2025 issue snapshot exactly"
     );
-    assert_eq!(d.blocking_script_src, 156, "desktop blocking scripts today");
+    assert_eq!(d.blocking_script_src, 157, "desktop blocking scripts today");
     assert_eq!(d.stylesheet, 51, "desktop stylesheets today");
     assert_eq!(c.blocking_script_src, 52, "chat blocking scripts today");
     assert_eq!(c.stylesheet, 33, "chat stylesheets today");

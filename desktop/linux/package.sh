@@ -70,9 +70,8 @@ done < "$ROOT/desktop/linux/file-formats.tsv"
 # any catalog app has no icon. Outputs stay in the package: hicolor PNG sizes
 # for Linux, a multi-resolution ICO/ICNS for the host and per-app SVG/ICO
 # artwork for entries and Windows shortcuts.
-command -v python3 >/dev/null 2>&1 || { echo "python3 is required to generate desktop icons" >&2; exit 1; }
 ICON_STAGE="$DEST/icons"
-python3 "$ROOT/desktop/linux/generate-icons.py" --root "$ROOT" --out "$ICON_STAGE" \
+cargo run --locked --quiet --manifest-path "$ROOT/scripts/botcheck/Cargo.toml" --no-default-features --features icons --bin generate-icons -- --root "$ROOT" --out "$ICON_STAGE" \
   || { echo "desktop icon generation or validation failed" >&2; exit 1; }
 mkdir -p "$ICON_STAGE/hicolor/scalable/apps" "$ICON_STAGE/windows"
 for size in 16 24 32 48 64 128 256; do

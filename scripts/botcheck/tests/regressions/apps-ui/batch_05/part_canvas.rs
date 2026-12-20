@@ -270,7 +270,7 @@ pub(crate) fn issue_3425_canvas_boot_fixtures_and_source_contracts() {
         "C._maxBootAttempts = 40;",
         "C._boundCanvas = el;",
         "C._booted = true;",
-        "if (C._booted && C._boundCanvas && C._boundCanvas === document.getElementById(\"main-canvas\"))",
+        "if (C._booted && C._boundCanvas && C._boundCanvas === C.byId(\"main-canvas\"))",
         "if (!el.__gbCanvasBound)",
         "el.addEventListener(\"pointerdown\", C.handleMouseDown);",
         "function bootError(message, withRetry)",

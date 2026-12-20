@@ -348,7 +348,9 @@ fn page_helpers_send_expected_dom_expressions_and_wrap_script_errors() {
         Ok(_) => {}
         Err(error) => assert!(false, "style path read failed: {} {}", error.code, error.message),
     }
-    assert!(sent_expressions(&sent).iter().any(|value| value.contains("use crate::common")));
+    assert!(sent_expressions(&sent)
+        .iter()
+        .any(|value| value.contains("use crate::batch_10::common")));
 }
 
 #[test]

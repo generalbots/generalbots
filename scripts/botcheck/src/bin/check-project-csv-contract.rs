@@ -107,7 +107,7 @@ fn check_engineering_contract(mut read: impl FnMut(&str) -> Option<String>) -> V
             "signed_working_delta",
             "task_forecast_work_hours",
             "remaining_work_hours",
-            "Actual finish requires an actual start date",
+            "An actual finish requires an actual start date.",
             "A 100% complete task cannot carry remaining duration",
             "calculate indices from",
         ],

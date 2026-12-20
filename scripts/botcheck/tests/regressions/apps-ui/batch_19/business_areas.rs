@@ -83,7 +83,7 @@ pub fn run() {
     );
     has(
         &xrm_records,
-        r"fetch\('/api/ui/xrm/records/' \+ entity \+ '/' \+ id",
+        r"request\('/api/ui/xrm/records/' \+ entity \+ '/' \+ id",
         "the detail pane is re-read from the server, not patched from the form",
     );
     let xrm_pipeline = suite_read(&root, "xrm/xrm-pipeline-move.js");

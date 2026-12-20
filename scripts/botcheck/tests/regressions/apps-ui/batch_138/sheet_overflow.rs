@@ -34,8 +34,13 @@ fn sheet_overflow_source_contracts() {
     let shared = suite(SHARED_OVERFLOW);
     require_text(
         &shared,
-        "var overflow = eligible && (container.scrollWidth > container.clientWidth + 1 || sources.length > 1);",
-        "extra roots keep overflow affordance visible",
+        "var collapsed = container.querySelector('.tb-overflow-collapsed');",
+        "collapsed overflow controls remain detectable",
+    );
+    require_text(
+        &shared,
+        "var overflow = eligible && (container.scrollWidth > container.clientWidth + 1 || !!collapsed || sources.length > 1);",
+        "collapsed controls and extra roots keep overflow affordance visible",
     );
     require_text(
         &shared,

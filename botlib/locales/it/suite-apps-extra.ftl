@@ -330,7 +330,6 @@ entity-chat-help-only = Solo aiuto
 entity-chat-remove-context = Rimuovi contesto
 entity-chat-question = Domanda
 entity-chat-placeholder = Chiedi info…
-entity-chat-open = Apri in Chat
 entity-chat-not-sent = Nulla viene inviato automaticamente.
 entity-chat-draft-saved = Bozza salvata in Chat. Rivedila prima di inviare.
 entity-chat-context-line = Contesto: {context}

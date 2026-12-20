@@ -388,7 +388,6 @@
   "node-workflow 0ff49de72a616a8a .github/workflows/desktop-macos.yml": 1,
   "node-workflow 31fc46e42c397ce1 .github/workflows/desktop-macos.yml": 1,
   "node-workflow 3a34cec80ec5fe34 .github/workflows/ci.yml": 2,
-  "python-artifact 89035195b09684e8 desktop/linux/generate-icons.py": 1,
   "python-artifact c3b329291587f756 botskills/integration/mcp-builder/scripts/requirements.txt": 1,
   "python-artifact d9d17cb916828aca bottemplates/apps/python-starter/requirements.txt": 1,
   "python-command 02efb092678af2a1 botserver/crates/botvibe/src/proxy_sites/caddy_deploy.rs": 1,

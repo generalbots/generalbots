@@ -18,7 +18,7 @@ fn canvas_screenshot_wireframe_source_contracts() {
     require_text(&group, "el.x = snap.x + dx;", "drag moves selected element x");
     require_text(&group, "el.y = snap.y + dy;", "drag moves selected element y");
     require_text(&export, "C.backgroundLayerSvg = function backgroundLayerSvg() {", "background layer helper");
-    require_text(&export, "const host = document.getElementById(\"canvas-bg-svg\");", "background host id");
+    require_text(&export, "const host = C.byId(\"canvas-bg-svg\");", "background host id");
     require_text(&export, "const markup = layer ? layer.outerHTML : String(host.innerHTML || \"\").trim();", "background reads embedded SVG");
     require_text(&export, "C.composeSvg = function composeSvg(bg) {", "composed SVG entry");
     require_text(&export, "const layer = C.backgroundLayerSvg();", "compose includes background layer");

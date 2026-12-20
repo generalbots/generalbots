@@ -76,7 +76,7 @@ pub fn check() -> Result<(), String> {
         "detail pane module loads before record CRUD",
     );
     checks.check(
-        html.contains("xrm-detail-pane.js?v=1"),
+        matches(&html, r"xrm-detail-pane\.js\?v=[1-9][0-9]*")?,
         "detail pane module is cache-busted",
     );
 

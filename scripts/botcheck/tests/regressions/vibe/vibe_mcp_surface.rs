@@ -314,7 +314,7 @@ fn mcp_behavioral_http_suite_and_redacted_transcript_are_committed() {
     );
     contains(
         &botcheck_workflow,
-        "cargo test --locked -p botserver --bin botserver core::bot::mcp_apps::tests",
+        "cargo test --locked -p botserver --lib core::bot::mcp_apps::tests",
         "Botcheck workflow executes generated-app resource tests",
     );
 }

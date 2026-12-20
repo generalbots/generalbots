@@ -38,7 +38,7 @@ fn intake_baseline_drive_inputs_and_attributes() {
         "inputs with standard directory attribute"
     );
     assert_eq!(
-        m.drive.file_accept_entries, 16,
+        m.drive.file_accept_entries, 18,
         "accept entries on #file-input"
     );
     assert!(!m.drive.camera_on_general_input, "capture on #file-input");

@@ -138,6 +138,11 @@ fn ci_executes_botvibe_agent_loop_fixtures() {
     let deploy = read_repo(".github/workflows/srv1-bot-deploy.yml");
     assert_contains(
         &deploy,
+        "uses: ./.github/workflows/server.yml",
+        "dev2 deploy runs the shared platform build",
+    );
+    assert_contains(
+        &read_repo(".github/workflows/server.yml"),
         "cargo test --locked -p botvibe --lib agent_loop::read_progress_tests::",
         "dev2 deploy lane fixture execution",
     );

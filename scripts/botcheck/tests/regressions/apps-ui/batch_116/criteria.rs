@@ -90,7 +90,7 @@ fn ci_runs_route_guards_and_filtered_route_contract_tests() {
     );
     require_text(
         &ci,
-        "run: cargo test -p botserver --bin botserver route_contract",
+        "run: cargo test -p botserver --lib route_contract",
         "filtered route_contract command absent from CI",
     );
     require_text(

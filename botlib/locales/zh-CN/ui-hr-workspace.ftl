@@ -1,6 +1,5 @@
 hr-net = 实发
 hr-days-open = 平均招聘天数
-hr-none = 无匹配记录
 hr-open = 开放
 hr-draft = 草稿
 hr-present = 出勤
@@ -9,8 +8,6 @@ hr-saved = 已保存
 hr-duplicate = 该期间已存在
 hr-save-failed = 保存失败，请检查各字段并重试。
 hr-load-failed = 部分人事数据加载失败，请刷新重试。
-hr-candidates = 候选人
-hr-position = 职位
 hr-payroll-draft = 创建工资单草稿
 hr-payroll-note = 保存本月在职人数，不计算或发放工资。
 hr-cycle-name = 周期名称

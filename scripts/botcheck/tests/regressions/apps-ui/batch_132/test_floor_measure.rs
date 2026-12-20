@@ -21,6 +21,7 @@ struct Snapshot {
     campaign_named: Vec<String>,
     integration_files: Vec<String>,
     ci_bin_command: bool,
+    ci_lib_command: bool,
     ci_coverage: bool,
     agents_documents_bin: bool,
     coverage_baseline: bool,
@@ -93,6 +94,7 @@ fn snapshot() -> Snapshot {
         campaign_named: named(&integration_files, "campaign"),
         integration_files,
         ci_bin_command: ci.contains("cargo test -p botserver --bin botserver"),
+        ci_lib_command: ci.contains("cargo test -p botserver --lib"),
         ci_coverage: ci.contains("unit-coverage") && ci.contains("coverage-plan"),
         agents_documents_bin: read("AGENTS.md")
             .contains("cargo test -p botserver --bin botserver"),
@@ -102,10 +104,10 @@ fn snapshot() -> Snapshot {
 
 #[test]
 fn test_floor_measure_observes_current_crate_scan_set() {
-    // The JS snapshot hardcoded 119 crates; this checkout has 120 workspace
+    // The JS snapshot hardcoded 119 crates; this checkout has 136 role and application
     // crates plus the botserver/bottest roots. Observe the shipped tree.
     let snap = snapshot();
-    assert_eq!(snap.crates.len(), 120, "crate count in current checkout");
+    assert_eq!(snap.crates.len(), 138, "crate count in current checkout");
     assert!(
         snap.crates.iter().any(|name| name == "botserver")
             && snap.crates.iter().any(|name| name == "bottest"),
@@ -120,8 +122,8 @@ fn test_floor_measure_observes_current_crate_scan_set() {
 #[test]
 fn test_floor_measure_partitions_tested_and_zero_test_crates() {
     let snap = snapshot();
-    // JS snapshot said 111/8; current tree is 115/5 and remains exhaustive.
-    assert_eq!(snap.tested.len(), 115, "crates with tests");
+    // JS snapshot said 111/8; current tree is 133/5 and remains exhaustive.
+    assert_eq!(snap.tested.len(), 133, "crates with tests");
     assert_eq!(snap.zero.len(), 5, "zero-test crates");
     assert_eq!(
         snap.tested.len() + snap.zero.len(),
@@ -141,10 +143,10 @@ fn test_floor_measure_observes_exact_zero_test_crate_set() {
 }
 
 #[test]
-fn test_floor_measure_botserver_is_binary_only() {
+fn test_floor_measure_botserver_has_library_and_launcher_targets() {
     let snap = snapshot();
-    assert!(!snap.lib_section, "botserver [lib] section");
-    assert!(!snap.server_lib_file, "botserver src/lib.rs");
+    assert!(snap.lib_section, "botserver [lib] section");
+    assert!(snap.server_lib_file, "botserver src/lib.rs");
     assert!(snap.server_main_file, "botserver src/main.rs");
     require_text(
         &read("botserver/Cargo.toml"),
@@ -231,12 +233,14 @@ fn test_floor_measure_observes_integration_surface() {
 #[test]
 fn test_floor_measure_ci_documents_bin_and_ships_coverage() {
     let snap = snapshot();
-    assert!(snap.ci_bin_command, "ci.yml cargo test --bin command");
+    assert!(snap.ci_bin_command, "ci.yml cargo test --bin launcher command");
+    assert!(snap.ci_lib_command, "ci.yml cargo test --lib runtime command");
     assert!(snap.agents_documents_bin, "AGENTS.md --bin documentation");
     assert!(snap.ci_coverage, "ci.yml coverage jobs");
     assert!(snap.coverage_baseline, "issues/coverage/baseline.json");
     let ci = read(".github/workflows/ci.yml");
     assert!(regex_is_match(&ci, r"cargo test -p botserver --bin botserver", "ci"));
+    assert!(regex_is_match(&ci, r"cargo test -p botserver --lib", "ci"));
     // The JS audit hardcoded scripts/check_coverage.py; the shipped workflow
     // now invokes the check-coverage binary from scripts/botcheck instead.
     assert!(regex_is_match(

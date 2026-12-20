@@ -250,7 +250,7 @@ fn shared_resolver_policy_and_scheduler_implement_documented_precedence() {
     assert!(branch_eq.find_iter(&count_stats).count() >= 4, "ticket counts and stats filter branch");
     assert!(read("botserver/crates/botpeople/src/export.rs").contains("branch_id"));
     assert!(read("botserver/crates/botanalytics/src/goals/export_scope.rs").contains("record.branch_id != branch_id"));
-    assert!(read("botserver/crates/botretail/src/mutations.rs").contains("AND branch_id=$7"));
+    assert!(read("botserver/crates/botretail/src/mutations.rs").contains("WHERE branch_id = $1"), "top product sales query is scoped to the resolved branch");
     assert!(read("botserver/crates/botproducts/src/create_product.rs").contains("products::is_public.eq(true)"));
 }
 

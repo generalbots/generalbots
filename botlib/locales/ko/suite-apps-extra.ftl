@@ -330,7 +330,6 @@ entity-chat-help-only = 도움만
 entity-chat-remove-context = 컨텍스트 제거
 entity-chat-question = 질문
 entity-chat-placeholder = 이것에 대해 질문…
-entity-chat-open = Chat에서 열기
 entity-chat-not-sent = 자동으로 전송되지 않습니다.
 entity-chat-draft-saved = Chat에 초안을 저장했습니다. 보내기 전에 검토하세요.
 entity-chat-context-line = 컨텍스트: {context}

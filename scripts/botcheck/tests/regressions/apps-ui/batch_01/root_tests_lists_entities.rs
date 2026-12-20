@@ -357,7 +357,6 @@ fn entity_surfaces_3515_3522() {
 
     let keys = [
         "entity-chat-title",
-        "entity-chat-open",
         "jukebox-retry",
         "jukebox-tune",
         "vision-status-empty",
@@ -374,6 +373,12 @@ fn entity_surfaces_3515_3522() {
             let pattern = format!("(?m)^{key} = ");
             checks.matches_in(&catalog, &pattern, format!("{locale}: {key}"));
         }
+        let entity_catalog = read_text(&root, &format!("botlib/locales/{locale}/ui-entity-chat.ftl"));
+        checks.matches_in(
+            &entity_catalog,
+            r"(?m)^entity-chat-open = ",
+            format!("{locale}: entity-chat-open"),
+        );
     }
 
     checks.finish("3515_3522_entity_surfaces");

@@ -1008,9 +1008,6 @@ research-chat-question = 比较此主张的证据。
 
 tasks-step-skipped = 已跳过
 
-meet-link-copied = Link copied
-meet-copy-manually = Copy the selected link manually.
-meet-invitation = Invitation
 tasks-repeat = 重复
 tasks-repeat-none = 不重复
 tasks-repeat-daily = 每天

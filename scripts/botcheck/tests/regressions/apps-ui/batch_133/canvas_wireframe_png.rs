@@ -55,22 +55,22 @@ fn wireframe_png_sources_prompt_labels_drag_and_export_scales() {
     require_text(&selection, "el.y = snap.y + dy;", "drag updates y from snapshot");
     require_text(
         &export,
-        "const format = (document.getElementById(\"export-format\") || {}).value || \"png\";",
+        "const format = (C.byId(\"export-format\") || {}).value || \"png\";",
         "export reads format",
     );
     require_text(
         &export,
-        "const scale = parseInt((document.getElementById(\"export-scale\") || {}).value || \"2\");",
+        "const scale = parseInt((C.byId(\"export-scale\") || {}).value || \"2\");",
         "export reads integer scale",
     );
     require_text(
         &export,
-        "const bg = (document.getElementById(\"export-bg\") || {}).checked;",
+        "const bg = (C.byId(\"export-bg\") || {}).checked;",
         "export reads background flag",
     );
     require_text(
         &export,
-        "const name = (document.getElementById(\"canvas-name\") || {}).value || \"canvas\";",
+        "const name = (C.byId(\"canvas-name\") || {}).value || \"canvas\";",
         "export reads canvas name",
     );
     require_text(

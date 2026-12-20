@@ -1014,9 +1014,6 @@ research-chat-question = 이 주장의 근거를 비교하세요.
 
 tasks-step-skipped = 건너뜀
 
-meet-link-copied = Link copied
-meet-copy-manually = Copy the selected link manually.
-meet-invitation = Invitation
 tasks-repeat = 반복
 tasks-repeat-none = 반복 안 함
 tasks-repeat-daily = 매일
