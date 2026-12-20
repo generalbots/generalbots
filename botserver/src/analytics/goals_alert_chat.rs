@@ -27,7 +27,6 @@ use serde_json::{json, Value};
 use uuid::Uuid;
 
 use crate::core::bot::runs::bus;
-use crate::session_pool::DbPool;
 
 /// How often the delivery pass looks for new alerts.
 const TICK_SECS: u64 = 8;

@@ -36,6 +36,20 @@ function vmFetchBlobUrl(url, box) {
   });
 }
 
+function vmOpenImageInPreview(card, conversationId, path) {
+  var manager = window.WindowManager;
+  if (!manager || typeof manager.openDeepLink !== "function" || !conversationId || !path) return false;
+  var group = card.closest(".gb-attachment-folder") || card.closest(".gb-attachments") || card.closest(".message");
+  var files = group ? Array.from(group.querySelectorAll(".gb-attachment[data-path]"))
+    .filter(function (sibling) {
+      var owner = sibling.dataset.conversationId || vmConversationIdForElement(sibling);
+      return !owner || owner === conversationId;
+    })
+    .map(function (sibling) { return sibling.dataset.path; }) : [path];
+  manager.openDeepLink("preview", { conversation: conversationId, path: path, files: files });
+  return true;
+}
+
 function vmToggleInlinePreview(card, url, path, convId) {
   if (!card) return;
   var existing = card.querySelector(".gb-attachment-inline");
@@ -75,6 +89,7 @@ function vmToggleInlinePreview(card, url, path, convId) {
   open.className = "gb-attachment-inline-btn";
   open.textContent = gbT("chat-open-in-window", "Open in window");
   open.addEventListener("click", function () {
+    if (kind === "image" && vmOpenImageInPreview(card, convId, path)) return;
     vmShowPreviewUrl(url, path);
   });
   head.appendChild(open);

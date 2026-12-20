@@ -42,7 +42,7 @@ struct HandlerPermit;
 impl HandlerPermit {
     fn try_acquire(limit: usize) -> Option<Self> {
         IN_FLIGHT
-            .fetch_update(Ordering::AcqRel, Ordering::Acquire, |count| {
+            .try_update(Ordering::AcqRel, Ordering::Acquire, |count| {
                 (count < limit).then_some(count + 1)
             })
             .ok()

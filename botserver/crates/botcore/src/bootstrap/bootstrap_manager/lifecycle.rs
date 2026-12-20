@@ -83,6 +83,11 @@ impl BootstrapManager {
             info!("All services are assumed to be running in separate containers");
             return Ok(());
         }
+        // The container install pass starts each instance in dependency order.
+        // Its systemd units own services, including any restarts.
+        if matches!(self.install_mode, InstallMode::Container) {
+            return Ok(());
+        }
 
         // Stop leftover processes of services that the product file switches
         // off. An older version may have left Redis, Qdrant, Zitadel or the

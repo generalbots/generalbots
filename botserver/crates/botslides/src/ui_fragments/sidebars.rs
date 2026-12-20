@@ -733,11 +733,77 @@ fn render_slide_mode(slide: &Slide, interactive: bool) -> String {
     } else {
         "#0f172a"
     };
+    for (index, inherited) in slide.background.inherited_elements.iter().enumerate() {
+        let frame = inherited.frame;
+        let fill = inherited.fill.as_deref().unwrap_or("transparent");
+        let color = css_color(inherited.style.color.as_deref(), fallback_ink);
+        let mut style = format!(
+            "position:absolute;left:{}px;top:{}px;width:{}px;height:{}px;transform:rotate({}deg);transform-origin:center center;z-index:{};pointer-events:none;user-select:none;color:{};",
+            frame.x, frame.y, frame.width, frame.height, inherited.rotation, index, color
+        );
+        if let Some(opacity) = inherited.opacity.filter(|value| value.is_finite()) {
+            style.push_str(&format!("opacity:{};", opacity.clamp(0.0, 1.0)));
+        }
+        if let Some(stroke) = inherited.stroke.as_deref() {
+            style.push_str(&format!("border:1px solid {};", css_color(Some(stroke), "transparent")));
+        }
+        let (kind, inner) = match inherited.kind {
+            crate::pptx::InheritedElementKind::Picture => (
+                "picture",
+                inherited.image_src.as_deref().map_or_else(String::new, |src| {
+                    render_picture_html(src, None, true)
+                }),
+            ),
+            crate::pptx::InheritedElementKind::Shape => {
+                let mut paint = format!("background:{};", css_color(Some(fill), "transparent"));
+                if inherited.preset.as_deref().is_some_and(|preset| {
+                    matches!(preset, "ellipse" | "round" | "roundRect")
+                }) {
+                    paint.push_str("border-radius:50%;");
+                }
+                style.push_str(&paint);
+                if let Some(size) = inherited.style.font_size.filter(|value| value.is_finite()) {
+                    style.push_str(&format!("font-size:{}px;", size.clamp(1.0, 1000.0)));
+                }
+                if let Some(family) = inherited.style.font_family.as_deref() {
+                    style.push_str(&format!("font-family:{};", html_escape(family)));
+                }
+                if inherited.style.bold == Some(true) {
+                    style.push_str("font-weight:700;");
+                }
+                if inherited.style.italic == Some(true) {
+                    style.push_str("font-style:italic;");
+                }
+                if let Some(align) = inherited.style.align.as_deref() {
+                    let safe_align = match align { "center" => "center", "right" | "end" => "right", _ => "left" };
+                    style.push_str(&format!("text-align:{};", safe_align));
+                }
+                ("shape", html_escape(inherited.text.as_deref().unwrap_or("")))
+            }
+        };
+        html.push_str(&format!(
+            "<div class=\"sl-inherited-element\" data-origin=\"{}\" data-source-part=\"{}\" data-source-id=\"{}\" data-type=\"{}\" aria-hidden=\"true\" style=\"{}\">{}</div>",
+            inherited.origin.as_str(),
+            html_escape(&inherited.part),
+            html_escape(inherited.id.as_deref().unwrap_or("")),
+            kind,
+            style,
+            inner
+        ));
+    }
     for e in &slide.elements {
+        let editable_z = e.z_index.saturating_add(
+            (slide
+                .background
+                .inherited_elements
+                .len()
+                .min(i32::MAX as usize) as i32)
+                .saturating_add(1),
+        );
         let style = format!(
             "position:absolute;left:{x}px;top:{y}px;width:{w}px;height:{h}px;transform:rotate({r}deg);transform-origin:center center;z-index:{z};",
             x = e.x, y = e.y, w = e.width, h = e.height,
-            r = e.rotation, z = e.z_index
+            r = e.rotation, z = editable_z
         );
         let fill = e
             .style

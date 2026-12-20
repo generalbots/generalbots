@@ -238,7 +238,7 @@ async fn handle_signup_create(
             };
             (row, false, valid_cookie, cookie)
         }
-        CreateAttemptOutcome::ReviewRequired(_) => {
+        CreateAttemptOutcome::ReviewRequired => {
             return Err((
                 StatusCode::CONFLICT,
                 json!({

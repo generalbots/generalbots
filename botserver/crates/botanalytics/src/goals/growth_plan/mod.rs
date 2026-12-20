@@ -84,22 +84,3 @@ pub(crate) fn routes() -> Router<(Arc<DbPool>, GetBotContextFn)> {
             axum::routing::post(handlers_preview::reconcile_growth_plan_draft),
         )
 }
-
-// Re-export pure helpers for the crate-internal tests and other Goals modules.
-pub(crate) use assign::{apply_assignment_preview, assign_work, dedupe_bookings, resolve_availability};
-pub(crate) use cascade::{
-    build_org_units, match_existing_objective, propose_cascade, propose_contributions,
-    reconcile_contributions, stable_item_id,
-};
-pub(crate) use initiatives::{
-    decompose_work_items, propose_initiatives, retain_selected_initiatives, InitiativeContext,
-};
-pub(crate) use intent::{classify_prompt, extract_detail_unit, interpret_request};
-pub(crate) use money::{
-    calculate_growth_target, format_minor, growth_rate_percent, parse_money_minor, parse_percent,
-    reconcile_revenue_events, resolve_revenue, round_decimal_places,
-};
-pub(crate) use publish::{apply_subset_selection, prepare_publication_items, publish_plan};
-pub(crate) use reconcile::{build_reconcile_report, corrected_actual};
-pub(crate) use reconcile_read::read_only_revenue_answer;
-pub(crate) use review::{bind_approval, build_review, can_approve_plan, revalidate_approval};

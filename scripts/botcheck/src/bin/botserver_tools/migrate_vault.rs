@@ -24,13 +24,6 @@ const SENSITIVE_PATTERNS: [&str; 12] = [
 const ZERO_UUID: &str = "00000000-0000-0000-0000-000000000000";
 const REPORT_PATH: &str = "/tmp/migrate_bot_config_vault_report.txt";
 
-pub fn is_sensitive_key(key: &str) -> bool {
-    let lower = key.to_lowercase();
-    SENSITIVE_PATTERNS
-        .iter()
-        .any(|pattern| lower.contains(pattern))
-}
-
 fn env_or_exit(name: &str) -> String {
     match std::env::var(name) {
         Ok(value) if !value.is_empty() => value,

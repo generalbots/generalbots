@@ -19,8 +19,6 @@ pub(crate) const PACKAGE_REL_NS: &str =
     "http://schemas.openxmlformats.org/package/2006/relationships";
 pub(crate) const CHART_NS: &str =
     "http://schemas.openxmlformats.org/drawingml/2006/chart";
-pub(crate) const DIAGRAM_NS: &str =
-    "http://schemas.openxmlformats.org/drawingml/2006/diagram";
 const XML_NS: &str = "http://www.w3.org/XML/1998/namespace";
 
 #[derive(Debug, Clone, PartialEq, Eq)]

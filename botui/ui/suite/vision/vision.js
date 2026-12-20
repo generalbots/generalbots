@@ -4,6 +4,27 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
 
   var API_BASE = "/api/vision";
   var BARCODE_API = "/api/botmodels/api/vision/barcode";
+
+  // A standalone Vision page has no desktop fetch interceptor. Echo only
+  // the CSRF nonce for these same-origin uploads, reading it on each POST.
+  function uploadHeaders(json) {
+    var headers = json ? { "Content-Type": "application/json" } : {};
+    try {
+      var security = window.GBSecurity;
+      var token;
+      if (security && typeof security.getCsrfToken === "function") {
+        token = security.getCsrfToken();
+      } else {
+        var match = document.cookie.match(/(?:^|;\s*)csrf_token=([^;]+)/);
+        if (match) token = match[1];
+      }
+      if (token) headers["X-CSRF-Token"] = token;
+    } catch (error) {
+      // Cookie access can be disabled. The server still enforces its policy.
+    }
+    return headers;
+  }
+
   var state = {
     tab: "ocr",
     runTab: null,
@@ -272,7 +293,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
       var payload = await currentPayload(state.file);
       if (token !== state.token) return;
       var response = await fetch(API_BASE + "/layout/parse", {
-        method: "POST", headers: { "Content-Type": "application/json" },
+        method: "POST", mode: "same-origin", headers: uploadHeaders(true),
         body: JSON.stringify(layoutRequest(payload))
       });
       if (!response.ok) throw new Error("HTTP " + response.status);
@@ -574,7 +595,9 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
         var barcodeBody = new FormData();
         barcodeBody.append("file", barcodePayload.blob,
           barcodePayload.region ? "selection.png" : file.name);
-        var barcodeResponse = await fetch(BARCODE_API, { method: "POST", body: barcodeBody });
+        var barcodeResponse = await fetch(BARCODE_API, {
+          method: "POST", mode: "same-origin", headers: uploadHeaders(false), body: barcodeBody
+        });
         if (!barcodeResponse.ok) throw new Error("HTTP " + barcodeResponse.status);
         var barcodeData = await barcodeResponse.json();
         if (!isCurrentRequest(request)) return { cancelled: true };
@@ -614,7 +637,8 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
     try {
       var response = await fetch(API_BASE + "/analyze", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        mode: "same-origin",
+        headers: uploadHeaders(true),
         body: JSON.stringify({
           image_url: payload.dataUrl,
           kind: request.tab,

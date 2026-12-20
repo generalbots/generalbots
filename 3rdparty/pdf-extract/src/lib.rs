@@ -22,7 +22,7 @@ use std::collections::HashMap;
 use std::collections::hash_map::Entry;
 use std::rc::Rc;
 use std::marker::PhantomData;
-use std::result::Result;
+use std::result::Result as OutputResult;
 use log::{warn, error, debug};
 mod core_fonts;
 mod glyphnames;
@@ -42,7 +42,7 @@ pub enum OutputError
 
 impl std::fmt::Display for OutputError
 {
-    fn fmt(&self, f: &mut Formatter<'_>) -> Result<(), std::fmt::Error> {
+    fn fmt(&self, f: &mut Formatter<'_>) -> OutputResult<(), std::fmt::Error> {
         match self {
             OutputError::FormatError(e) => write!(f, "Formating error: {}", e),
             OutputError::IoError(e) => write!(f, "IO error: {}", e),
@@ -74,47 +74,6 @@ impl From<lopdf::Error> for OutputError {
 macro_rules! dlog {
     ($($e:expr),*) => { {} }
     //($($t:tt)*) => { println!($($t)*) }
-}
-
-fn get_info(doc: &Document) -> Option<&Dictionary> {
-    match doc.trailer.get(b"Info") {
-        Ok(&Object::Reference(ref id)) => {
-            match doc.get_object(*id) {
-                Ok(&Object::Dictionary(ref info)) => { return Some(info); }
-                _ => {}
-            }
-        }
-        _ => {}
-    }
-    None
-}
-
-fn get_catalog(doc: &Document) -> &Dictionary {
-    match doc.trailer.get(b"Root").unwrap() {
-        &Object::Reference(ref id) => {
-            match doc.get_object(*id) {
-                Ok(&Object::Dictionary(ref catalog)) => { return catalog; }
-                _ => {}
-            }
-        }
-        _ => {}
-    }
-    panic!();
-}
-
-fn get_pages(doc: &Document) -> &Dictionary {
-    let catalog = get_catalog(doc);
-    match catalog.get(b"Pages").unwrap() {
-        &Object::Reference(ref id) => {
-            match doc.get_object(*id) {
-                Ok(&Object::Dictionary(ref pages)) => { return pages; }
-                other => {dlog!("pages: {:?}", other)}
-            }
-        }
-        other => { dlog!("pages: {:?}", other)}
-    }
-    dlog!("catalog {:?}", catalog);
-    panic!();
 }
 
 #[allow(non_upper_case_globals)]
@@ -312,7 +271,6 @@ struct PdfSimpleFont<'a> {
 #[derive(Clone)]
 struct PdfType3Font<'a> {
     font: &'a Dictionary,
-    doc: &'a Document,
     encoding: Option<Vec<u16>>,
     unicode_map: Option<HashMap<CharCode, String>>,
     widths: HashMap<CharCode, f64>, // should probably just use i32 here
@@ -511,7 +469,7 @@ impl<'a> PdfSimpleFont<'a> {
                                             // code point, so we'll use an empty string instead. See issue #76
                                             match unicode_map.entry(code as u32) {
                                                 Entry::Vacant(v) => { v.insert("".to_owned()); }
-                                                Entry::Occupied(e) => {
+                                                Entry::Occupied(_) => {
                                                     panic!("unexpected entry in unicode map")
                                                 }
                                             }
@@ -522,13 +480,6 @@ impl<'a> PdfSimpleFont<'a> {
                                     }
                                 }
                                 dlog!("{} = {} ({:?})", code, name, unicode);
-                                if let Some(ref mut unicode_map) = unicode_map {
-                                    // The unicode map might not have the code in it, but the code might
-                                    // not be used so we don't want to panic here.
-                                    // An example of this is the 'suppress' character in the TeX Latin Modern font.
-                                    // This shows up in https://arxiv.org/pdf/2405.01295v1.pdf
-                                    dlog!("{} {:?}", code, unicode_map.get(&(code as u32)));
-                                }
                                 code += 1;
                             }
                             _ => { panic!("wrong type {:?}", o); }
@@ -536,8 +487,6 @@ impl<'a> PdfSimpleFont<'a> {
                     }
                 }
                 // "Type" is optional
-                let name = encoding.get(b"Type").and_then(|x| x.as_name()).and_then(|x| Ok(pdf_to_utf8(x)));
-                dlog!("name: {}", name);
 
                 encoding_table = Some(table);
             }
@@ -583,27 +532,9 @@ impl<'a> PdfSimpleFont<'a> {
             }
             assert_eq!(first_char + i - 1, last_char);
         } else {
-            let name = if is_core_font(&base_name) {
-                &base_name
-            } else {
+            if !is_core_font(&base_name) {
                 warn!("no widths and not core font {:?}", base_name);
-
-                // This situation is handled differently by different readers
-                // but basically we try to substitute the best font that we can.
-
-                // Poppler/Xpdf:
-                // this is technically an error -- the Widths entry is required
-                // for all but the Base-14 fonts -- but certain PDF generators
-                // apparently don't include widths for Arial and TimesNewRoman
-
-                // Pdfium: CFX_FontMapper::FindSubstFont
-
-                // mupdf: pdf_load_substitute_font
-
-                // We can try to do a better job guessing at a font by looking at the flags
-                // or the basename but for now we'll just use Helvetica
-                "Helvetica"
-            };
+            }
             for font_metrics in core_fonts::metrics().iter() {
                 if font_metrics.0 == base_name {
                     if let Some(ref encoding) = encoding_table {
@@ -682,7 +613,7 @@ impl<'a> PdfSimpleFont<'a> {
     }
 
     #[allow(dead_code)]
-    fn get_descriptor(&self) -> Option<PdfFontDescriptor> {
+    fn get_descriptor(&self) -> Option<PdfFontDescriptor<'_>> {
         maybe_get_obj(self.doc, self.font, b"FontDescriptor").and_then(|desc| desc.as_dict().ok()).map(|desc| PdfFontDescriptor{desc: desc, doc: self.doc})
     }
 }
@@ -725,20 +656,11 @@ impl<'a> PdfType3Font<'a> {
                                     table[code as usize] = unicode;
                                 }
                                 dlog!("{} = {} ({:?})", code, name, unicode);
-                                if let Some(ref unicode_map) = unicode_map {
-                                    dlog!("{} {:?}", code, unicode_map.get(&(code as u32)));
-                                }
                                 code += 1;
                             }
                             _ => { panic!("wrong type"); }
                         }
                     }
-                }
-                let name_encoded = encoding.get(b"Type");
-                if let Ok(Object::Name(name)) = name_encoded {
-                    dlog!("name: {}", pdf_to_utf8(name));
-                } else {
-                    dlog!("name not found");
                 }
 
                 encoding_table = Some(table);
@@ -760,7 +682,7 @@ impl<'a> PdfType3Font<'a> {
             i += 1;
         }
         assert_eq!(first_char + i - 1, last_char);
-        PdfType3Font {doc, font, widths: width_map, encoding: encoding_table, unicode_map}
+        PdfType3Font {font, widths: width_map, encoding: encoding_table, unicode_map}
     }
 }
 
@@ -792,12 +714,8 @@ trait PdfFont : Debug {
 }
 
 impl<'a> dyn PdfFont + 'a {
-    fn char_codes(&'a self, chars: &'a [u8]) -> PdfFontIter {
+    fn char_codes(&'a self, chars: &'a [u8]) -> PdfFontIter<'a> {
         PdfFontIter{i: chars.iter(), font: self}
-    }
-    fn decode(&self, chars: &[u8]) -> String {
-        let strings = self.char_codes(chars).map(|x| self.decode_char(x.0)).collect::<Vec<_>>();
-        strings.join("")
     }
 
 }
@@ -970,11 +888,9 @@ fn get_unicode_map<'a>(doc: &'a Document, font: &'a Dictionary) -> Option<HashMa
 
 impl<'a> PdfCIDFont<'a> {
     fn new(doc: &'a Document, font: &'a Dictionary) -> PdfCIDFont<'a> {
-        let base_name = get_name_string(doc, font, b"BaseFont");
         let descendants = maybe_get_array(doc, font, b"DescendantFonts").expect("Descendant fonts required");
         let ciddict = maybe_deref(doc, &descendants[0]).as_dict().expect("should be CID dict");
         let encoding = maybe_get_obj(doc, font, b"Encoding").expect("Encoding required in type0 fonts");
-        dlog!("base_name {} {:?}", base_name, font);
 
         let encoding = match encoding {
             &Object::Name(ref name) => {
@@ -1116,7 +1032,7 @@ impl<'a> fmt::Debug for PdfFontDescriptor<'a> {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 struct Type0Func {
     domain: Vec<f64>,
     range: Vec<f64>,
@@ -1125,6 +1041,20 @@ struct Type0Func {
     bits_per_sample: i64,
     encode: Vec<f64>,
     decode: Vec<f64>,
+}
+
+impl fmt::Debug for Type0Func {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Type0Func")
+            .field("domain", &self.domain)
+            .field("range", &self.range)
+            .field("contents", &self.contents.len())
+            .field("size", &self.size)
+            .field("bits_per_sample", &self.bits_per_sample)
+            .field("encode", &self.encode)
+            .field("decode", &self.decode)
+            .finish()
+    }
 }
 
 #[allow(dead_code)]
@@ -1148,14 +1078,24 @@ impl Type0Func {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 struct Type2Func {
     c0: Option<Vec<f64>>,
     c1: Option<Vec<f64>>,
     n: f64,
 }
 
-#[derive(Clone, Debug)]
+impl fmt::Debug for Type2Func {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Type2Func")
+            .field("c0", &self.c0)
+            .field("c1", &self.c1)
+            .field("n", &self.n)
+            .finish()
+    }
+}
+
+#[derive(Clone)]
 enum Function {
     Type0(Type0Func),
     Type2(Type2Func),
@@ -1163,6 +1103,17 @@ enum Function {
     Type3,
     #[allow(dead_code)]
     Type4(Vec<u8>)
+}
+
+impl fmt::Debug for Function {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Type0(sampled) => f.debug_tuple("Type0").field(sampled).finish(),
+            Self::Type2(exponential) => f.debug_tuple("Type2").field(exponential).finish(),
+            Self::Type3 => f.write_str("Type3"),
+            Self::Type4(code) => f.debug_tuple("Type4").field(&code.len()).finish(),
+        }
+    }
 }
 
 impl Function {
@@ -1276,12 +1227,10 @@ struct GraphicsState<'a>
 fn show_text(gs: &mut GraphicsState, s: &[u8],
              _tlm: &Transform,
              _flip_ctm: &Transform,
-             output: &mut dyn OutputDev) -> Result<(), OutputError> {
+             output: &mut dyn OutputDev) -> OutputResult<(), OutputError> {
     let ts = &mut gs.ts;
     let font = ts.font.as_ref().unwrap();
     //let encoding = font.encoding.as_ref().map(|x| &x[..]).unwrap_or(&PDFDocEncoding);
-    dlog!("{:?}", font.decode(s));
-    dlog!("{:?}", font.decode(s).as_bytes());
     dlog!("{:?}", s);
     output.begin_word()?;
 
@@ -1392,14 +1341,24 @@ impl Path {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct CalGray {
     white_point: [f64; 3],
     black_point: Option<[f64; 3]>,
     gamma: Option<f64>,
 }
 
-#[derive(Clone, Debug)]
+impl fmt::Debug for CalGray {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("CalGray")
+            .field("white_point", &self.white_point)
+            .field("black_point", &self.black_point)
+            .field("gamma", &self.gamma)
+            .finish()
+    }
+}
+
+#[derive(Clone)]
 pub struct CalRGB {
     white_point: [f64; 3],
     black_point: Option<[f64; 3]>,
@@ -1407,11 +1366,32 @@ pub struct CalRGB {
     matrix: Option<Vec<f64>>
 }
 
-#[derive(Clone, Debug)]
+impl fmt::Debug for CalRGB {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("CalRGB")
+            .field("white_point", &self.white_point)
+            .field("black_point", &self.black_point)
+            .field("gamma", &self.gamma)
+            .field("matrix", &self.matrix)
+            .finish()
+    }
+}
+
+#[derive(Clone)]
 pub struct Lab {
     white_point: [f64; 3],
     black_point: Option<[f64; 3]>,
     range: Option<[f64; 4]>,
+}
+
+impl fmt::Debug for Lab {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Lab")
+            .field("white_point", &self.white_point)
+            .field("black_point", &self.black_point)
+            .field("range", &self.range)
+            .finish()
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -1423,6 +1403,16 @@ pub enum AlternateColorSpace {
     CalGray(CalGray),
     Lab(Lab),
     ICCBased(Vec<u8>)
+}
+
+impl fmt::Debug for Separation {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Separation")
+            .field("name", &self.name)
+            .field("alternate_space", &self.alternate_space)
+            .field("tint_transform", &self.tint_transform)
+            .finish()
+    }
 }
 
 #[derive(Clone)]
@@ -1578,12 +1568,12 @@ impl<'a> Processor<'a> {
         Processor { font_table: HashMap::new(), _none: PhantomData }
     }
 
-    fn process_stream(&mut self, doc: &'a Document, content: Vec<u8>, resources: &'a Dictionary, media_box: &MediaBox, output: &mut dyn OutputDev, page_num: u32) -> Result<(), OutputError> {
+    fn process_stream(&mut self, doc: &'a Document, content: Vec<u8>, resources: &'a Dictionary, media_box: &MediaBox, output: &mut dyn OutputDev, page_num: u32) -> OutputResult<(), OutputError> {
         let content = Content::decode(&content).unwrap();
         let mut gs: GraphicsState = GraphicsState {
             ts: TextState {
                 font: None,
-                font_size: std::f64::NAN,
+                font_size: f64::NAN,
                 character_spacing: 0.,
                 word_spacing: 0.,
                 horizontal_scaling: 100. / 100.,
@@ -1877,14 +1867,14 @@ impl<'a> Processor<'a> {
 
 
 pub trait OutputDev {
-    fn begin_page(&mut self, page_num: u32, media_box: &MediaBox, art_box: Option<(f64, f64, f64, f64)>)-> Result<(), OutputError>;
-    fn end_page(&mut self)-> Result<(), OutputError>;
-    fn output_character(&mut self, trm: &Transform, width: f64, spacing: f64, font_size: f64, char: &str) -> Result<(), OutputError>;
-    fn begin_word(&mut self)-> Result<(), OutputError>;
-    fn end_word(&mut self)-> Result<(), OutputError>;
-    fn end_line(&mut self)-> Result<(), OutputError>;
-    fn stroke(&mut self, _ctm: &Transform, _colorspace: &ColorSpace, _color: &[f64], _path: &Path)-> Result<(), OutputError> {Ok(())}
-    fn fill(&mut self, _ctm: &Transform, _colorspace: &ColorSpace, _color: &[f64], _path: &Path)-> Result<(), OutputError> {Ok(())}
+    fn begin_page(&mut self, page_num: u32, media_box: &MediaBox, art_box: Option<(f64, f64, f64, f64)>)-> OutputResult<(), OutputError>;
+    fn end_page(&mut self)-> OutputResult<(), OutputError>;
+    fn output_character(&mut self, trm: &Transform, width: f64, spacing: f64, font_size: f64, char: &str) -> OutputResult<(), OutputError>;
+    fn begin_word(&mut self)-> OutputResult<(), OutputError>;
+    fn end_word(&mut self)-> OutputResult<(), OutputError>;
+    fn end_line(&mut self)-> OutputResult<(), OutputError>;
+    fn stroke(&mut self, _ctm: &Transform, _colorspace: &ColorSpace, _color: &[f64], _path: &Path)-> OutputResult<(), OutputError> {Ok(())}
+    fn fill(&mut self, _ctm: &Transform, _colorspace: &ColorSpace, _color: &[f64], _path: &Path)-> OutputResult<(), OutputError> {Ok(())}
 }
 
 
@@ -1918,7 +1908,7 @@ fn insert_nbsp(input: &str) -> String {
 }
 
 impl<'a> HTMLOutput<'a> {
-    pub fn new(file: &mut dyn std::io::Write) -> HTMLOutput {
+    pub fn new(file: &mut dyn std::io::Write) -> HTMLOutput<'_> {
         HTMLOutput {
             file,
             flip_ctm: Transform2D::identity(),
@@ -1928,7 +1918,7 @@ impl<'a> HTMLOutput<'a> {
             buf_font_size: 0.,
         }
     }
-    fn flush_string(&mut self) -> Result<(), OutputError>{
+    fn flush_string(&mut self) -> OutputResult<(), OutputError>{
         if self.buf.len() != 0 {
 
             let position = self.buf_ctm.post_transform(&self.flip_ctm);
@@ -1948,21 +1938,21 @@ impl<'a> HTMLOutput<'a> {
 type ArtBox = (f64, f64, f64, f64);
 
 impl<'a> OutputDev for HTMLOutput<'a> {
-    fn begin_page(&mut self, page_num: u32, media_box: &MediaBox, _: Option<ArtBox>) -> Result<(), OutputError> {
+    fn begin_page(&mut self, page_num: u32, media_box: &MediaBox, _: Option<ArtBox>) -> OutputResult<(), OutputError> {
         write!(self.file, "<meta charset='utf-8' /> ")?;
         write!(self.file, "<!-- page {} -->", page_num)?;
         write!(self.file, "<div id='page{}' style='position: relative; height: {}px; width: {}px; border: 1px black solid'>", page_num, media_box.ury - media_box.lly, media_box.urx - media_box.llx)?;
         self.flip_ctm = Transform::row_major(1., 0., 0., -1., 0., media_box.ury - media_box.lly);
         Ok(())
     }
-    fn end_page(&mut self) -> Result<(), OutputError> {
+    fn end_page(&mut self) -> OutputResult<(), OutputError> {
         self.flush_string()?;
         self.buf = String::new();
         self.last_ctm = Transform::identity();
         write!(self.file, "</div>")?;
         Ok(())
     }
-    fn output_character(&mut self, trm: &Transform, width: f64, spacing: f64, font_size: f64, char: &str) -> Result<(), OutputError>{
+    fn output_character(&mut self, trm: &Transform, width: f64, spacing: f64, font_size: f64, char: &str) -> OutputResult<(), OutputError>{
         if trm.approx_eq(&self.last_ctm) {
             let position = trm.post_transform(&self.flip_ctm);
             let (x, y) = (position.m31, position.m32);
@@ -1987,22 +1977,22 @@ impl<'a> OutputDev for HTMLOutput<'a> {
 
         Ok(())
     }
-    fn begin_word(&mut self) -> Result<(), OutputError> {Ok(())}
-    fn end_word(&mut self) -> Result<(), OutputError> {Ok(())}
-    fn end_line(&mut self) -> Result<(), OutputError> {Ok(())}
+    fn begin_word(&mut self) -> OutputResult<(), OutputError> {Ok(())}
+    fn end_word(&mut self) -> OutputResult<(), OutputError> {Ok(())}
+    fn end_line(&mut self) -> OutputResult<(), OutputError> {Ok(())}
 }
 
 pub struct SVGOutput<'a>  {
     file: &'a mut dyn std::io::Write
 }
 impl<'a> SVGOutput<'a> {
-    pub fn new(file: &mut dyn std::io::Write) -> SVGOutput {
+    pub fn new(file: &mut dyn std::io::Write) -> SVGOutput<'_> {
         SVGOutput{file}
     }
 }
 
 impl<'a> OutputDev for SVGOutput<'a> {
-    fn begin_page(&mut self, _page_num: u32, media_box: &MediaBox, art_box: Option<(f64, f64, f64, f64)>) -> Result<(), OutputError> {
+    fn begin_page(&mut self, _page_num: u32, media_box: &MediaBox, art_box: Option<(f64, f64, f64, f64)>) -> OutputResult<(), OutputError> {
         let ver = 1.1;
         write!(self.file, "<?xml version=\"1.0\" encoding=\"UTF-8\" ?>\n")?;
         if ver == 1.1 {
@@ -2034,18 +2024,18 @@ impl<'a> OutputDev for SVGOutput<'a> {
         )?;
         Ok(())
     }
-    fn end_page(&mut self) -> Result<(), OutputError>{
+    fn end_page(&mut self) -> OutputResult<(), OutputError>{
         write!(self.file, "</g>\n")?;
         write!(self.file, "</svg>")?;
         Ok(())
     }
-    fn output_character(&mut self, _trm: &Transform, _width: f64, _spacing: f64, _font_size: f64, _char: &str) -> Result<(), OutputError>{
+    fn output_character(&mut self, _trm: &Transform, _width: f64, _spacing: f64, _font_size: f64, _char: &str) -> OutputResult<(), OutputError>{
         Ok(())
     }
-    fn begin_word(&mut self) -> Result<(), OutputError> {Ok(())}
-    fn end_word(&mut self) -> Result<(), OutputError> {Ok(())}
-    fn end_line(&mut self) -> Result<(), OutputError> {Ok(())}
-    fn fill(&mut self, ctm: &Transform, _colorspace: &ColorSpace, _color: &[f64], path: &Path) -> Result<(), OutputError>{
+    fn begin_word(&mut self) -> OutputResult<(), OutputError> {Ok(())}
+    fn end_word(&mut self) -> OutputResult<(), OutputError> {Ok(())}
+    fn end_line(&mut self) -> OutputResult<(), OutputError> {Ok(())}
+    fn fill(&mut self, ctm: &Transform, _colorspace: &ColorSpace, _color: &[f64], path: &Path) -> OutputResult<(), OutputError>{
         write!(self.file, "<g transform='matrix({}, {}, {}, {}, {}, {})'>",
                ctm.m11,
                ctm.m12,
@@ -2109,7 +2099,7 @@ pub struct WriteAdapter<W> {
 }
 
 impl<W: std::io::Write> std::fmt::Write for WriteAdapter<W> {
-    fn write_str(&mut self, s: &str) -> Result<(), std::fmt::Error> {
+    fn write_str(&mut self, s: &str) -> OutputResult<(), std::fmt::Error> {
         self.f.write_all(s.as_bytes()).map_err(|_| fmt::Error)
     }
 }
@@ -2151,14 +2141,14 @@ impl<W: ConvertToFmt> PlainTextOutput<W> {
 /* There are some structural hints that PDFs can use to signal word and line endings:
  * however relying on these is not likely to be sufficient. */
 impl<W: ConvertToFmt> OutputDev for PlainTextOutput<W> {
-    fn begin_page(&mut self, _page_num: u32, media_box: &MediaBox, _: Option<ArtBox>) -> Result<(), OutputError> {
+    fn begin_page(&mut self, _page_num: u32, media_box: &MediaBox, _: Option<ArtBox>) -> OutputResult<(), OutputError> {
         self.flip_ctm = Transform2D::row_major(1., 0., 0., -1., 0., media_box.ury - media_box.lly);
         Ok(())
     }
-    fn end_page(&mut self) -> Result<(), OutputError> {
+    fn end_page(&mut self) -> OutputResult<(), OutputError> {
         Ok(())
     }
-    fn output_character(&mut self, trm: &Transform, width: f64, _spacing: f64, font_size: f64, char: &str) -> Result<(), OutputError> {
+    fn output_character(&mut self, trm: &Transform, width: f64, _spacing: f64, font_size: f64, char: &str) -> OutputResult<(), OutputError> {
         let position = trm.post_transform(&self.flip_ctm);
         let transformed_font_size_vec = trm.transform_vector(vec2(font_size, font_size));
         // get the length of one sized of the square with the same area with a rectangle of size (x, y)
@@ -2188,12 +2178,12 @@ impl<W: ConvertToFmt> OutputDev for PlainTextOutput<W> {
         self.last_end = x + width * transformed_font_size;
         Ok(())
     }
-    fn begin_word(&mut self) -> Result<(), OutputError> {
+    fn begin_word(&mut self) -> OutputResult<(), OutputError> {
         self.first_char = true;
         Ok(())
     }
-    fn end_word(&mut self) -> Result<(), OutputError> {Ok(())}
-    fn end_line(&mut self) -> Result<(), OutputError>{
+    fn end_word(&mut self) -> OutputResult<(), OutputError> {Ok(())}
+    fn end_line(&mut self) -> OutputResult<(), OutputError>{
         //write!(self.file, "\n");
         Ok(())
     }
@@ -2201,22 +2191,11 @@ impl<W: ConvertToFmt> OutputDev for PlainTextOutput<W> {
 
 
 pub fn print_metadata(doc: &Document) {
-    dlog!("Version: {}", doc.version);
-    if let Some(ref info) = get_info(&doc) {
-        for (k, v) in *info {
-            match v {
-                &Object::String(ref s, StringFormat::Literal) => { dlog!("{}: {}", pdf_to_utf8(k), pdf_to_utf8(s)); }
-                _ => {}
-            }
-        }
-    }
-    dlog!("Page count: {}", get::<i64>(&doc, &get_pages(&doc), b"Count"));
-    dlog!("Pages: {:?}", get_pages(&doc));
-    dlog!("Type: {:?}", get_pages(&doc).get(b"Type").and_then(|x| x.as_name()).unwrap());
+    log::debug!("PDF version {}, pages {}", doc.version, doc.get_pages().len());
 }
 
 /// Extract the text from a pdf at `path` and return a `String` with the results
-pub fn extract_text<P: std::convert::AsRef<std::path::Path>>(path: P) -> Result<String, OutputError> {
+pub fn extract_text<P: std::convert::AsRef<std::path::Path>>(path: P) -> OutputResult<String, OutputError> {
     let mut s = String::new();
     {
         let mut output = PlainTextOutput::new(&mut s);
@@ -2227,7 +2206,7 @@ pub fn extract_text<P: std::convert::AsRef<std::path::Path>>(path: P) -> Result<
     Ok(s)
 }
 
-fn maybe_decrypt(doc: &mut Document) -> Result<(), OutputError> {
+fn maybe_decrypt(doc: &mut Document) -> OutputResult<(), OutputError> {
     if ! doc.is_encrypted() {
         return Ok(());
     }
@@ -2246,7 +2225,7 @@ fn maybe_decrypt(doc: &mut Document) -> Result<(), OutputError> {
 pub fn extract_text_encrypted<P: std::convert::AsRef<std::path::Path>>(
     path: P,
     password: &str,
-) -> Result<String, OutputError> {
+) -> OutputResult<String, OutputError> {
     let mut s = String::new();
     {
         let mut output = PlainTextOutput::new(&mut s);
@@ -2256,7 +2235,7 @@ pub fn extract_text_encrypted<P: std::convert::AsRef<std::path::Path>>(
     Ok(s)
 }
 
-pub fn extract_text_from_mem(buffer: &[u8]) -> Result<String, OutputError> {
+pub fn extract_text_from_mem(buffer: &[u8]) -> OutputResult<String, OutputError> {
     let mut s = String::new();
     {
         let mut output = PlainTextOutput::new(&mut s);
@@ -2270,7 +2249,7 @@ pub fn extract_text_from_mem(buffer: &[u8]) -> Result<String, OutputError> {
 pub fn extract_text_from_mem_encrypted(
     buffer: &[u8],
     password: &str,
-) -> Result<String, OutputError> {
+) -> OutputResult<String, OutputError> {
     let mut s = String::new();
     {
         let mut output = PlainTextOutput::new(&mut s);
@@ -2281,7 +2260,7 @@ pub fn extract_text_from_mem_encrypted(
 }
 
 
-fn extract_text_by_page(doc: &Document, page_num: u32) -> Result<String, OutputError> {
+fn extract_text_by_page(doc: &Document, page_num: u32) -> OutputResult<String, OutputError> {
     let mut s = String::new();
     {
         let mut output = PlainTextOutput::new(&mut s);
@@ -2292,7 +2271,7 @@ fn extract_text_by_page(doc: &Document, page_num: u32) -> Result<String, OutputE
 
 /// Extract the text from a pdf at `path` and return a `Vec<String>` with the results separately by page
 
-pub fn extract_text_by_pages<P: std::convert::AsRef<std::path::Path>>(path: P) -> Result<Vec<String>, OutputError> {
+pub fn extract_text_by_pages<P: std::convert::AsRef<std::path::Path>>(path: P) -> OutputResult<Vec<String>, OutputError> {
     let mut v = Vec::new();
     {
         let mut doc = Document::load(path)?;
@@ -2306,7 +2285,7 @@ pub fn extract_text_by_pages<P: std::convert::AsRef<std::path::Path>>(path: P) -
     Ok(v)
 }
 
-pub fn extract_text_by_pages_encrypted<P: std::convert::AsRef<std::path::Path>>(path: P, password: &str) -> Result<Vec<String>, OutputError> {
+pub fn extract_text_by_pages_encrypted<P: std::convert::AsRef<std::path::Path>>(path: P, password: &str) -> OutputResult<Vec<String>, OutputError> {
     let mut v = Vec::new();
     {
         let mut doc = Document::load(path)?;
@@ -2320,7 +2299,7 @@ pub fn extract_text_by_pages_encrypted<P: std::convert::AsRef<std::path::Path>>(
     Ok(v)
 }
 
-pub fn extract_text_from_mem_by_pages(buffer: &[u8]) -> Result<Vec<String>, OutputError> {
+pub fn extract_text_from_mem_by_pages(buffer: &[u8]) -> OutputResult<Vec<String>, OutputError> {
     let mut v = Vec::new();
     {
         let mut doc = Document::load_mem(buffer)?;
@@ -2334,7 +2313,7 @@ pub fn extract_text_from_mem_by_pages(buffer: &[u8]) -> Result<Vec<String>, Outp
     Ok(v)
 }
 
-pub fn extract_text_from_mem_by_pages_encrypted(buffer: &[u8], password: &str) -> Result<Vec<String>, OutputError> {
+pub fn extract_text_from_mem_by_pages_encrypted(buffer: &[u8], password: &str) -> OutputResult<Vec<String>, OutputError> {
     let mut v = Vec::new();
     {
         let mut doc = Document::load_mem(buffer)?;
@@ -2365,13 +2344,13 @@ pub fn output_doc_encrypted(
     doc: &mut Document,
     output: &mut dyn OutputDev,
     password: &str,
-) -> Result<(), OutputError> {
+) -> OutputResult<(), OutputError> {
     doc.decrypt(password)?;
     output_doc(doc, output)
 }
 
 /// Parse a given document and output it to `output`
-pub fn output_doc(doc: &Document, output: &mut dyn OutputDev) -> Result<(), OutputError> {
+pub fn output_doc(doc: &Document, output: &mut dyn OutputDev) -> OutputResult<(), OutputError> {
     if doc.is_encrypted() {
         error!("Encrypted documents must be decrypted with a password using {{extract_text|extract_text_from_mem|output_doc}}_encrypted");
     }
@@ -2386,7 +2365,7 @@ pub fn output_doc(doc: &Document, output: &mut dyn OutputDev) -> Result<(), Outp
     Ok(())
 }
 
-pub fn output_doc_page(doc: &Document, output: &mut dyn OutputDev, page_num: u32) -> Result<(), OutputError> {
+pub fn output_doc_page(doc: &Document, output: &mut dyn OutputDev, page_num: u32) -> OutputResult<(), OutputError> {
     if doc.is_encrypted() {
         error!("Encrypted documents must be decrypted with a password using {{extract_text|extract_text_from_mem|output_doc}}_encrypted");
     }
@@ -2398,7 +2377,7 @@ pub fn output_doc_page(doc: &Document, output: &mut dyn OutputDev, page_num: u32
     Ok(())
 }
 
-fn output_doc_inner<'a>(page_num: u32, object_id: ObjectId, doc: &'a Document, p: & mut Processor<'a>, output: &mut dyn OutputDev, empty_resources: &'a Dictionary) -> Result<(), OutputError> {
+fn output_doc_inner<'a>(page_num: u32, object_id: ObjectId, doc: &'a Document, p: & mut Processor<'a>, output: &mut dyn OutputDev, empty_resources: &'a Dictionary) -> OutputResult<(), OutputError> {
     let page_dict = doc.get_object(object_id).unwrap().as_dict().unwrap();
     dlog!("page {} {:?}", page_num, page_dict);
     // Font resource names (e.g. /F0) are only unique within a page's resource

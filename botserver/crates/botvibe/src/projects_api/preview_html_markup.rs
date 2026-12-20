@@ -129,7 +129,9 @@ pub(crate) fn rewrite_html_urls(
             out.push_str(&rewrite_start_tag(tag, proxy_base, document_path));
             i = end;
             if is_raw_text_tag(name) {
-                i = skip_raw_text(html, i, name);
+                let content_end = skip_raw_text(html, i, name);
+                out.push_str(&html[i..content_end]);
+                i = content_end;
             }
             continue;
         }

@@ -185,9 +185,9 @@ pub async fn assign_followup(
             .get_result::<UuidRow>(&mut conn)
             .optional()
             .map_err(|error| GoalsError::Database(error.to_string()))?;
-        if existing.is_some() {
+        if let Some(existing) = existing {
             return Ok::<_, GoalsError>(json!({
-                "task_id": task_id,
+                "task_id": existing.id,
                 "created": false,
                 "duplicate": true,
                 "idempotency_key": key_source,

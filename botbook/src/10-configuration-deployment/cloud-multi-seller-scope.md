@@ -66,5 +66,5 @@ live status announcements and responsive 360 px layout using `--id-*` tokens.
 Disabling the per-installation switch never deletes ownership mappings,
 quarantine rows, audit links or issuer columns. Existing customers remain
 readable under their last verified account scope; new sales and provider
-offer writes return `feature_disabled`. Historic invoices retain the legal
-issuer captured on their commercial record link.
+offer writes return `feature_disabled`. Historic invoices retain the legal issuer
+captured on their commercial record link.

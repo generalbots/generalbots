@@ -61,6 +61,7 @@ pub(super) struct Detector {
     python_node: Regex,
     rust_piece: Regex,
     rust_script: Regex,
+    js_node_binding: Regex,
     generated_node_manifest: Regex,
     workflow_key: Regex,
     config_command: Regex,
@@ -92,6 +93,11 @@ impl Detector {
                 r#"(?ix)\b(?:subprocess\.(?:run|call|check_call|check_output|Popen)|os\.(?:system|popen|exec\w*|spawn\w*)|create_subprocess_exec)\s*\(\s*\[?\s*["']{PATH_PREFIX}{NODE}(?:\.(?:exe|cmd))?(?:["']|\s)"#
             ))?,
             rust_piece: compile(r#"(?xs)//[^\n]*|/\*.*?\*/|r(?P<hashes>\#*)"|"(?:\\.|[^"\\])*""#)?,
+            // Exclude the JS identifier only. Commands later on the same
+            // line still pass through the ordinary shell command detector.
+            js_node_binding: compile(
+                r"(?m)(?P<before>\(|!!|^[ \t]*)node(?P<after>[),;]|[ \t]+={1,3}[ \t]+)",
+            )?,
             rust_script: compile(
                 r#"(?:\n|^\s*(?:exec|sudo|env|apt(?:-get)?|apk|dnf|yum|brew|winget|choco)\s|^\s*(?:[./~]|Exec\w*=|FROM\s|CMD\s|ENTRYPOINT\s|RUN\s)|\s(?:-|[^\s"']+\.(?:py|[cm]?js|ts)\b|ci\b|install\b|run\b|exec\b|add\b|sync\b)|&&|\|\|)"#,
             )?,
@@ -356,7 +362,21 @@ impl Detector {
                     spawned = true;
                 }
             }
+            // A "for needle in [...]" assertion checks a source fragment. The
+            // fragment isn't a generated script. Actual launches are checked
+            // above, even inside the test suite.
             if !spawned && self.rust_script.is_match(&payload) {
+                let source_prefix =
+                    &content.as_bytes()[found.start().saturating_sub(2048)..found.start()];
+                if path.starts_with("scripts/botcheck/tests/")
+                    && String::from_utf8_lossy(source_prefix)
+                        .rsplit_once("for needle in [")
+                        .is_some_and(|(_, entries)| !entries.contains(']'))
+                {
+                    previous_line += content[found.start()..position].matches('\n').count();
+                    continue;
+                }
+                let payload = self.js_node_binding.replace_all(&payload, "$before$after");
                 let mut physical_line = number;
                 let mut payload_lines = payload.lines();
                 let source = &content[found.start()..position];
@@ -367,7 +387,7 @@ impl Detector {
                     FileKind::Build,
                     std::iter::from_fn(move || {
                         let line = payload_lines.next()?;
-                        let result = (physical_line, line);
+                        let result = (physical_line, if fixture_output(line) { "" } else { line });
                         physical_line = (physical_line + 1).min(number + real_lines);
                         Some(result)
                     }),
@@ -398,6 +418,20 @@ impl Detector {
                 .count();
         }
     }
+}
+
+// Output captured in installer fixtures is data. Never discard chained
+// commands or scripts containing shell expansions.
+fn fixture_output(line: &str) -> bool {
+    let text = line.trim();
+    if text.contains([';', '&', '|', '$', '`', '<', '>']) {
+        return false;
+    }
+    if text.starts_with("npm ERR!") || text.starts_with("pip install failed: ERROR:") {
+        return true;
+    }
+    matches!(text.split_once(' '), Some(("Python" | "pip", version))
+        if version.contains('.') && version.split('.').all(|v| v.parse::<u32>().is_ok()))
 }
 
 fn compile(pattern: &str) -> Result<Regex, String> {

@@ -56,8 +56,6 @@ struct DraftRow {
     to_address: String,
     #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Varchar>)]
     subject: Option<String>,
-    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
-    body: Option<String>,
     #[diesel(sql_type = diesel::sql_types::Timestamptz)]
     updated_at: chrono::DateTime<chrono::Utc>,
 }
@@ -68,7 +66,7 @@ fn load_local_drafts(
 ) -> Result<Vec<DraftRow>, String> {
     let mut conn = pool.get().map_err(|error| format!("DB connection error: {error}"))?;
     diesel::sql_query(
-        "SELECT id, account_id, to_address, subject, body, updated_at \
+        "SELECT id, account_id, to_address, subject, updated_at \
          FROM email_drafts WHERE user_id = $1 \
          ORDER BY updated_at DESC LIMIT 100",
     )

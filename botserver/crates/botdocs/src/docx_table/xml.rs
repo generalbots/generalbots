@@ -123,10 +123,6 @@ pub(crate) fn attr_u32(body: &str, local: &str) -> Option<u32> {
     attr(body, local)?.trim().parse::<u32>().ok()
 }
 
-pub(crate) fn attr_i32(body: &str, local: &str) -> Option<i32> {
-    attr(body, local)?.trim().parse::<i32>().ok()
-}
-
 /// Whether a Word boolean property element / value is switched on.
 pub(crate) fn on_value(value: Option<&str>) -> bool {
     match value.map(str::trim) {

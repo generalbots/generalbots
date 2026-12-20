@@ -776,7 +776,7 @@ jobs:
           set -euo pipefail
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin perf-tools -- check_perf_budgets --validate-config
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin perf-tools -- check_perf_budgets --self-test
-          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin bottest-interop -- --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin office-interop -- --self-test
           if [ -f bottest/tools/perf/reports/latest.json ]; then
             cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin perf-tools -- check_perf_budgets \
               --report bottest/tools/perf/reports/latest.json
@@ -1352,10 +1352,7 @@ jobs:
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-suite-infrastructure -- --check-reference-apps
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin suite-tools -- app-404-smoke --self-test
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-suite-assets -- js-size
-          mapfile -t ui_bins < <(find scripts/botcheck/src/bin -maxdepth 1 -name 'ui-tests-batch-*.rs' -printf '%f\n' | sed 's/\.rs$//' | sort)
-          ui_args=()
-          for ui_bin in "${ui_bins[@]}"; do ui_args+=(--bin "$ui_bin"); done
-          cargo test --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools "${ui_args[@]}"
+          cargo test --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --test office --test business --test apps-ui --test vibe
           # #3664 — the suite data scope inventory, resolver precedence and the
           # isolated branch/organization/personal fixture contract.
           # #3622/#3623/#3624 — credential/session/logging source guards: no JWT
@@ -1988,10 +1985,12 @@ jobs:
         with:
           cache-scope: suite-console-smoke
           packages: build-essential clang mold pkg-config zstd libpq-dev libssl-dev liblzma-dev zlib1g-dev
-      - name: Build botserver and botui
+      - name: Build and verify the complete server distribution
         run: |
-          cargo build -p botserver
-          cargo build -p botui
+          cargo build --locked
+          scripts/server-bundle.sh debug "$RUNNER_TEMP"
+          (cd "$RUNNER_TEMP" && sha256sum -c SHA256SUMS && tar -xzf server-debug.tar.gz)
+          scripts/verify-server-bundle.sh "$RUNNER_TEMP/server-bundle"
       # CI-ONLY TEST DOUBLE. The runner has no Incus; `botagent` shells out to
       # `incus`, so a tiny shim is installed on PATH before botserver starts.
       # It is never copied into an artifact, image or package.
@@ -2039,22 +2038,11 @@ jobs:
           {"base_url":"http://127.0.0.1:8099","saas_base_url":"http://127.0.0.1:8080","service_token":"ci-smoke-token","allow_insecure_http":true,"oc_path":"/tmp/oc"}
           JSON
           printf '%s' 'ci-smoke-token' > "$BOTSERVER_STACK_PATH/conf/directory/admin-pat.txt"
-          nohup ./target/debug/botserver --noconsole > /tmp/botserver-smoke.log 2>&1 &
+          cd "$RUNNER_TEMP/server-bundle"
+          export GB_REPLICA_ID=ci-suite
+          nohup ./botserver --noconsole > /tmp/botserver-smoke.log 2>&1 &
           echo $! > /tmp/botserver-smoke.pid
-          for _ in $(seq 1 300); do
-            if curl -sf -o /dev/null http://127.0.0.1:8080/health; then break; fi
-            sleep 2
-          done
-          curl -sf -o /dev/null http://127.0.0.1:8080/health
-      - name: Start botui (suite on port 3000)
-        run: |
-          nohup ./target/debug/botui > /tmp/botui-smoke.log 2>&1 &
-          echo $! > /tmp/botui-smoke.pid
-          for _ in $(seq 1 60); do
-            if curl -sf -o /dev/null http://127.0.0.1:3000/; then break; fi
-            sleep 1
-          done
-          curl -sf -o /dev/null http://127.0.0.1:3000/
+          "$GITHUB_WORKSPACE/scripts/smoke-server-bundle.sh" "$PWD" "$(cat /tmp/botserver-smoke.pid)"
       - name: Start headless Chrome with CDP
         run: |
           nohup google-chrome --headless=new --no-sandbox --disable-gpu \
@@ -2105,7 +2093,6 @@ jobs:
             /tmp/opencode/chat-vm-pdf-uat-report.json
             /tmp/opencode/uat-vm-pdf-*.png
             /tmp/botserver-smoke.log
-            /tmp/botui-smoke.log
             /tmp/mock-llm.log
             /tmp/mock-llm-requests.log
             /tmp/chrome-smoke.log
@@ -2114,7 +2101,7 @@ jobs:
       - name: Stop CI processes
         if: always()
         run: |
-          for pid_file in /tmp/mock-zitadel.pid /tmp/botserver-smoke.pid /tmp/botui-smoke.pid /tmp/chrome-smoke.pid; do
+          for pid_file in /tmp/mock-zitadel.pid /tmp/botserver-smoke.pid /tmp/chrome-smoke.pid; do
             if [ -f "$pid_file" ]; then
               kill "$(cat "$pid_file")" 2>/dev/null || true
             fi
@@ -2219,10 +2206,8 @@ jobs:
             --api-key "$KEY" \
             --model "$MODEL"
 
-  # #1512 — botserver is a BINARY crate: its unit tests only build with
-  # `--bin botserver`. `cargo test -p botserver --lib` fails with "no library
-  # targets found" and silently tests nothing, which is how four stale
-  # expectations accumulated unnoticed. This job is the regression guard.
+  # The runtime tests live in the shared library. Exercise the launcher and
+  # the fixed-role process contracts as well.
   unit-tests:
     if: ${{ github.server_url == 'https://github.com' }}
     runs-on: ubuntu-latest
@@ -2236,10 +2221,12 @@ jobs:
           cache-scope: unit-tests
 
       - name: Run botserver route contract tests (#2546)
-        run: cargo test -p botserver --bin botserver route_contract
+        run: cargo test -p botserver --lib route_contract
 
       - name: Run botserver unit tests
-        run: cargo test -p botserver --bin botserver
+        run: cargo test -p botserver --bin botserver --lib
+      - name: Verify role executable contracts
+        run: cargo test --locked -p botgateway -p botrealtime-role --test process
 
   # #4162 — reconcile declared Cargo workspace members with CI Rust test
   # selection. Offline source/config checks only; the checker never invokes
@@ -2275,7 +2262,7 @@ jobs:
           path: /tmp/workspace-test-matrix.json
           if-no-files-found: warn
 
-  # #2074 — the binary job above only runs botserver's tests. Every other
+  # #2074 — the unit job above only runs botserver's tests. Every other
   # crate's unit tests were never invoked, so a regression in a library shipped
   # green. This matrix runs the crates that have offline tests; `bottest` runs
   # the cross-crate unit module.
@@ -2352,6 +2339,23 @@ jobs:
           cache-scope: workspace-tests
       - name: Unit tests (${{ matrix.crate }})
         run: cargo test -p ${{ matrix.crate }} --lib
+
+      - name: Project MPP reader compiled integration tests (#4267)
+        if: matrix.crate == 'botproject'
+        shell: bash
+        run: |
+          set -euo pipefail
+          receipt_dir="${RUNNER_TEMP}/office-readiness-3727"
+          mkdir -p "$receipt_dir"
+          log="$receipt_dir/botproject-mpp-reader.log"
+          cargo test --color never -p botproject --test mpp_reader_integration 2>&1 | tee "$log"
+      - name: Upload Project MPP reader test log (#4267)
+        if: always() && matrix.crate == 'botproject'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: project-mpp-reader-4267-test-log
+          path: ${{ runner.temp }}/office-readiness-3727/botproject-mpp-reader.log
+          if-no-files-found: warn
 
       # #4169 — the Project XML fidelity claim needs an executed Rust result,
       # not a source comment or a passing unrelated target. Run the named

@@ -14,6 +14,8 @@ General Bots is designed from the ground up to scale horizontally. The architect
 ## Chapter Contents
 
 - [Sharding Architecture](./sharding.md) - How data is distributed across shards
+- [Hyperscale Cells and Regions](./hyperscale-cells.md) - Cell boundaries, partitioned outbox, connection tier and per-cell/region capacity model (#4617)
+- [Multi-machine scale runbook](./multi-machine.md) - Cluster rollout, host channel, edge rendering and drain
 - [Database Optimization](./database-optimization.md) - Schema design for billion-scale
 
 ## Key Concepts

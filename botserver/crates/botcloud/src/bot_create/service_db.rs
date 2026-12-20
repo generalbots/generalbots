@@ -4,10 +4,10 @@ use super::types::*;
 use chrono::{DateTime, Utc};
 use diesel::deserialize::QueryableByName;
 use diesel::prelude::*;
-use diesel::sql_types::{BigInt, Bool, Int4, Nullable, Text, Timestamptz, Uuid as SqlUuid};
+use diesel::sql_types::{BigInt, Bool, Nullable, Text, Timestamptz, Uuid as SqlUuid};
 use uuid::Uuid;
 
-pub(super) const JOB_COLUMNS: &str = "id, org_id, branch_id, subscription_id, requested_by, bot_id, bot_name, bot_slug, workspace_id, template, fingerprint, status, error_code, reserved_slot, attempts, last_attempt_at, ready_at, created_at, updated_at";
+pub(super) const JOB_COLUMNS: &str = "id, org_id, branch_id, bot_id, bot_name, bot_slug, workspace_id, template, fingerprint, status, error_code, reserved_slot, ready_at, created_at";
 
 #[derive(Debug, Clone, QueryableByName)]
 pub(super) struct JobRow {
@@ -17,10 +17,6 @@ pub(super) struct JobRow {
     pub org_id: Uuid,
     #[diesel(sql_type = SqlUuid)]
     pub branch_id: Uuid,
-    #[diesel(sql_type = Nullable<SqlUuid>)]
-    pub subscription_id: Option<Uuid>,
-    #[diesel(sql_type = Nullable<SqlUuid>)]
-    pub requested_by: Option<Uuid>,
     #[diesel(sql_type = SqlUuid)]
     pub bot_id: Uuid,
     #[diesel(sql_type = Text)]
@@ -39,16 +35,10 @@ pub(super) struct JobRow {
     pub error_code: Option<String>,
     #[diesel(sql_type = Bool)]
     pub reserved_slot: bool,
-    #[diesel(sql_type = Int4)]
-    pub attempts: i32,
-    #[diesel(sql_type = Nullable<Timestamptz>)]
-    pub last_attempt_at: Option<DateTime<Utc>>,
     #[diesel(sql_type = Nullable<Timestamptz>)]
     pub ready_at: Option<DateTime<Utc>>,
     #[diesel(sql_type = Timestamptz)]
     pub created_at: DateTime<Utc>,
-    #[diesel(sql_type = Timestamptz)]
-    pub updated_at: DateTime<Utc>,
 }
 
 impl JobRow {
@@ -335,8 +325,6 @@ mod tests {
             id: Uuid::new_v4(),
             org_id: Uuid::new_v4(),
             branch_id: Uuid::new_v4(),
-            subscription_id: None,
-            requested_by: None,
             bot_id: Uuid::new_v4(),
             bot_name: "zephyr".to_string(),
             bot_slug: "zephyr".to_string(),
@@ -346,11 +334,8 @@ mod tests {
             status: STATUS_PENDING.to_string(),
             error_code: None,
             reserved_slot: true,
-            attempts: 0,
-            last_attempt_at: None,
             ready_at: None,
             created_at: now,
-            updated_at: now,
         };
         assert!(!job.is_retryable());
         job.status = STATUS_READY.to_string();

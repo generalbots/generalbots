@@ -264,7 +264,6 @@ pub fn group_diff_by_app(rows: &[ReviewDiffRow]) -> BTreeMap<String, Vec<ReviewD
 pub fn build_notifications(
     draft_id: Uuid,
     revision: u32,
-    approver_id: Option<Uuid>,
     recipients: &[Uuid],
     recipient_names: &BTreeMap<Uuid, String>,
     content_preview: Option<&str>,
@@ -372,33 +371,6 @@ pub fn bind_approval_scoped(
         responsible_approver_id: Some(approver_id),
         note: note.map(str::to_string),
     })
-}
-
-pub fn bind_approval(
-    draft_id: Uuid,
-    revision: u32,
-    approver_id: Uuid,
-    approver_role: &str,
-    note: Option<&str>,
-    approved_revision: u32,
-    hash: &str,
-    diff: &[ReviewDiffRow],
-) -> Result<PlanApproval, GrowthPlanError> {
-    // Unscoped callers cannot prove unit membership; scoped managers must use
-    // `bind_approval_scoped`.
-    bind_approval_scoped(
-        draft_id,
-        revision,
-        approver_id,
-        approver_role,
-        note,
-        approved_revision,
-        hash,
-        diff,
-        None,
-        None,
-        None,
-    )
 }
 
 /// Revalidates roles, unit membership, financial source revision, project

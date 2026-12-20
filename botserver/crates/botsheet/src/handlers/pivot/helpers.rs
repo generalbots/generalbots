@@ -1,5 +1,3 @@
-use std::collections::HashMap;
-
 pub(super) fn col_letter_to_index(s: &str) -> Option<u32> {
     let mut n: u32 = 0;
     for c in s.chars() {
@@ -110,23 +108,6 @@ pub(super) fn cell_to_observation(
         populated,
         numeric,
     }
-}
-
-pub(super) fn collect_field_index(
-    header_row: u32,
-    start_col: u32,
-    end_col: u32,
-    data: &HashMap<String, crate::types::CellData>,
-) -> HashMap<String, u32> {
-    let mut idx = HashMap::new();
-    for col in start_col..=end_col {
-        let key = format!("{},{}", header_row, col);
-        let name = cell_to_string(data.get(&key)).trim().to_string();
-        if !name.is_empty() {
-            idx.insert(name, col);
-        }
-    }
-    idx
 }
 
 #[cfg(test)]

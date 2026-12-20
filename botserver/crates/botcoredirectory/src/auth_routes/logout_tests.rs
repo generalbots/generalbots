@@ -58,7 +58,7 @@ fn captured_info_log_has_no_token_material() {
     assert!(snapshot.contains(&format!("len={}", RAW.len())), "no length: {snapshot}");
 }
 
-fn session(token: &str) -> SessionUserData {
+fn session() -> SessionUserData {
     SessionUserData {
         user_id: "11111111-1111-1111-1111-111111111111".to_string(),
         email: "logout-test@example.com".to_string(),
@@ -172,7 +172,7 @@ fn bearer_stays_canonical_and_distinct_cookie_is_also_revoked() {
 #[tokio::test]
 async fn cookie_only_logout_removes_the_opaque_session() {
     let token = "sess_logout_cookie_only_removes_this";
-    SESSION_CACHE.write().await.insert(token.to_string(), session(token));
+    SESSION_CACHE.write().await.insert(token.to_string(), session());
 
     revoke_presented_tokens(&cookie_headers(token))
         .await
@@ -187,7 +187,7 @@ async fn cookie_only_logout_removes_the_opaque_session() {
 #[tokio::test]
 async fn bearer_only_logout_still_removes_the_session() {
     let token = "sess_logout_bearer_only_removes_this";
-    SESSION_CACHE.write().await.insert(token.to_string(), session(token));
+    SESSION_CACHE.write().await.insert(token.to_string(), session());
     let mut headers = platform_headers(None);
     headers.insert(
         header::AUTHORIZATION,

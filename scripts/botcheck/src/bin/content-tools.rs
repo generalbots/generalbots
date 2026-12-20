@@ -4537,8 +4537,7 @@ mod release {
         ];
         let pkg_rx = re(r#""version"\s*:\s*"\d+\.\d+\.\d+""#)?;
         let pkg_capture = r#""version"\s*:\s*"(\d+\.\d+\.\d+)""#.to_string();
-        for candidate in ["package.json", "botapp/package.json", "botui/package.json"] {
-            if candidate == "botui/package.json" { continue; }
+        for candidate in ["package.json", "botapp/package.json"] {
             let path = root.join(candidate);
             if path.is_file() && pkg_rx.is_match(&read_utf8(&path)?) {
                 found.push(Artifact { path: candidate.to_string(), pattern: pkg_capture.clone(), expected: 1 });

@@ -102,14 +102,18 @@ pub async fn add_activity(
     )?;
 
     Ok(Json(TicketActivity {
-        id,
-        ticket_id,
-        actor_id: None,
+        id: comment.id,
+        ticket_id: comment.ticket_id,
+        actor_id: comment.author_id,
         actor_name: match comment.author_name {
             Some(name) => name,
             None => String::new(),
         },
-        activity_type: req.activity_type,
+        activity_type: if comment.is_internal {
+            "internal_note".to_string()
+        } else {
+            "comment".to_string()
+        },
         description: comment.content,
         metadata: comment.attachments,
         created_at: comment.created_at,

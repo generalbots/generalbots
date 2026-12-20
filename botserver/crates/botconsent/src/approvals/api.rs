@@ -208,7 +208,7 @@ pub fn router() -> Router<Arc<ConsentService>> {
 
 /// `POST /api/approvals` — creates a draft owned by the authenticated caller
 /// and scoped to that caller's tenant.
-pub async fn create(
+async fn create(
     State(service): State<Arc<ConsentService>>,
     headers: HeaderMap,
     Json(body): Json<CreateBody>,
@@ -255,7 +255,7 @@ pub async fn get_approval(
     Ok(Json(serde_json::json!({ "approval": record })))
 }
 
-pub async fn route(
+async fn route(
     State(service): State<Arc<ConsentService>>,
     headers: HeaderMap,
     Path(id): Path<Uuid>,
@@ -269,7 +269,7 @@ pub async fn route(
     Ok(Json(serde_json::json!({ "approval": record })))
 }
 
-pub async fn delegate(
+async fn delegate(
     State(service): State<Arc<ConsentService>>,
     headers: HeaderMap,
     Path(id): Path<Uuid>,
@@ -290,7 +290,7 @@ pub async fn delegate(
     Ok(Json(serde_json::json!({ "approval": record })))
 }
 
-pub async fn decide(
+async fn decide(
     State(service): State<Arc<ConsentService>>,
     headers: HeaderMap,
     Path(id): Path<Uuid>,
@@ -316,7 +316,7 @@ pub async fn decide(
     Ok(Json(serde_json::json!({ "approval": record })))
 }
 
-pub async fn sign(
+async fn sign(
     State(service): State<Arc<ConsentService>>,
     headers: HeaderMap,
     Path(id): Path<Uuid>,
@@ -333,7 +333,7 @@ pub async fn sign(
     Ok(Json(serde_json::json!({ "approval": record })))
 }
 
-pub async fn update_content(
+async fn update_content(
     State(service): State<Arc<ConsentService>>,
     headers: HeaderMap,
     Path(id): Path<Uuid>,
@@ -348,7 +348,7 @@ pub async fn update_content(
 
 /// `POST /api/approvals/:id/check-sla` — read-only preview of due events for
 /// this record. The global sweep marks events as delivered.
-pub async fn check_sla(
+async fn check_sla(
     State(service): State<Arc<ConsentService>>,
     headers: HeaderMap,
     Path(id): Path<Uuid>,
@@ -366,7 +366,7 @@ pub async fn check_sla(
 
 /// `POST /api/approvals/sla-sweep` — sweeps only the caller's tenant. `{"at":"..."}`
 /// is optional.
-pub async fn sla_sweep(
+async fn sla_sweep(
     State(service): State<Arc<ConsentService>>,
     headers: HeaderMap,
     Json(body): Json<SlaBody>,
@@ -420,7 +420,7 @@ mod tests {
 
     #[test]
     fn router_builds_without_panics() {
-        router();
+        assert!(router().has_routes());
     }
 
     #[test]

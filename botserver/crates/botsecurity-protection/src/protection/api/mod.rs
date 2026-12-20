@@ -108,5 +108,5 @@ mod security_fix_handler;
 
 use get_manager::*;
 pub use configure_protection_routes::*;
-pub use quarantine_routes::*;
+use quarantine_routes::*;
 use security_fix_handler::*;

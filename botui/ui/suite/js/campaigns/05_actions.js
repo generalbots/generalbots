@@ -427,25 +427,59 @@ window.CampStudio.actions = {
     }
   },
 
-  async requestApproval(id) {
-    try {
-      await window.CampStudio.api.approval(decodeURIComponent(id), "request");
-      campaignsNotify(campaignsT("campaigns-review-requested", "Review requested."));
-      window.CampStudio.monitor.load();
-    } catch (err) {
-      campaignsNotify(campaignsT("campaigns-failed-request-review",
-        "Failed to request review: {message}", { message: err.message }), true);
-    }
+  requestApproval(id) {
+    return this.decideApproval(id, "request");
   },
 
   async decideApproval(id, action) {
+    var pending = this.pendingApprovals || (this.pendingApprovals = new Set());
+    if (pending.has(id)) return;
+    var row = Array.from(document.querySelectorAll("#studio-monitor-body tr[data-id]"))
+      .find(function (item) { return item.dataset.id === id; });
+    var cell = row && row.querySelector(".studio-m-recipients");
+    var buttons = row ? row.querySelectorAll('[data-monitor-action="request"], [data-monitor-action="approve"], [data-monitor-action="reject"]') : [];
+    pending.add(id);
+    buttons.forEach(function (button) { button.disabled = true; });
     try {
-      await window.CampStudio.api.approval(decodeURIComponent(id), action);
-      campaignsNotify(campaignsT("campaigns-approval-recorded", "Approval decision recorded."));
-      window.CampStudio.monitor.load();
-    } catch (err) {
-      campaignsNotify(campaignsT("campaigns-failed-record-approval",
-        "Failed to record approval: {message}", { message: err.message }), true);
+      var conflict = null;
+      try {
+        await window.CampStudio.api.approval(decodeURIComponent(id), action,
+          action !== "reject" && cell ? cell.dataset.fingerprint : undefined);
+      } catch (err) {
+        if (err.status !== 409) {
+          campaignsNotify(action === "request"
+            ? campaignsT("campaigns-failed-request-review", "Failed to request review: {message}", { message: err.message })
+            : campaignsT("campaigns-failed-record-approval", "Failed to record approval: {message}", { message: err.message }), true);
+          return;
+        }
+        conflict = err;
+      }
+      try {
+        await window.CampStudio.monitor.load();
+      } catch (loadError) {
+        campaignsNotify(campaignsT("campaigns-load-failed", "This campaign could not be loaded. The draft is unchanged."), true);
+        return;
+      }
+      if (conflict) {
+        var reasons = {
+          already_approved: ["campaigns-approval-already", "This campaign is already approved."],
+          delivery_started: ["campaigns-approval-delivery", "Delivery has started. Approval can no longer change."],
+          not_draft: ["campaigns-approval-draft", "Only drafts can be reviewed."],
+          empty_audience: ["campaigns-approval-empty", "No eligible recipients. Check the audience before requesting review."],
+          not_pending: ["campaigns-approval-ended", "The review is no longer pending. Check the latest decision."],
+          stale_review: ["campaigns-approval-stale", "This revision no longer matches the recorded approval. Request a new review before scheduling."]
+        };
+        var reason = Object.hasOwn(reasons, conflict.reason) ? reasons[conflict.reason]
+          : ["campaigns-approval-changed", "The campaign changed. Check the latest version before trying again."];
+        campaignsNotify(campaignsT(reason[0], reason[1]), true);
+      } else {
+        campaignsNotify(action === "request"
+          ? campaignsT("campaigns-review-requested", "Review requested.")
+          : campaignsT("campaigns-approval-recorded", "Approval decision recorded."));
+      }
+    } finally {
+      pending.delete(id);
+      buttons.forEach(function (button) { button.disabled = false; });
     }
   },
 

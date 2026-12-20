@@ -3,7 +3,6 @@
 //! Fixtures are throwaway keypairs that sign nothing outside `cargo test`.
 
 use super::jwks::{jwks_uri, keys_from_jwks, seed_key, verify_with_key};
-use super::*;
 use crate::zitadel_auth::{AuthError, ZitadelAuthConfig, ZitadelAuthProvider};
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
 use chrono::{Duration, Utc};

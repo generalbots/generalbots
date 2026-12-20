@@ -1,6 +1,13 @@
 use super::*;
 
 /// The tower layers the server applies to every route.
+fn csrf_now_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|duration| i64::try_from(duration.as_millis()).unwrap_or(i64::MAX))
+        .unwrap_or(0)
+}
+
 pub(super) struct ServerLayers {
     pub cors: tower_http::cors::CorsLayer,
     pub csrf_manager: Arc<CsrfManager>,
@@ -48,6 +55,10 @@ pub(super) fn apply_middleware(
                 botsecurity_auth::csrf::extract_csrf_from_cookie(raw, &cookie_name)
             })
             .filter(|token| manager.verify_signed_token(token));
+        let session_id = request
+            .extensions()
+            .get::<botsecurity_auth::AuthenticatedUser>()
+            .and_then(|user| user.session_id.clone());
         let mut response = next.run(request).await;
         let has_csrf = response
             .headers()
@@ -55,7 +66,30 @@ pub(super) fn apply_middleware(
             .iter()
             .any(|v| v.to_str().ok().is_some_and(|s| s.contains("csrf_token")));
         if !has_csrf {
-            let token = existing.unwrap_or_else(|| manager.generate_signed_token());
+            let (token, is_new) = match existing {
+                Some(token) => (token, false),
+                None => (manager.generate_signed_token(), true),
+            };
+            if is_new {
+                if let (Some(session_id), Some(store)) = (
+                    session_id.as_deref(),
+                    botsecurity_auth::csrf::shared_csrf_store(),
+                ) {
+                    let token_hash = botsecurity_auth::csrf::csrf_token_hash(&token);
+                    let ttl_ms = manager
+                        .config()
+                        .token_expiry_minutes
+                        .saturating_mul(60_000);
+                    if let Err(error) = (store.issue)(
+                        session_id,
+                        &token_hash,
+                        csrf_now_ms(),
+                        ttl_ms,
+                    ) {
+                        log::warn!("shared CSRF token issue failed: {error}");
+                    }
+                }
+            }
             let cookie = manager.build_cookie(&token);
             if let Ok(cv) = cookie.parse::<axum::http::HeaderValue>() {
                 response

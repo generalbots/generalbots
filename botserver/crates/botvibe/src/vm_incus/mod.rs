@@ -39,10 +39,8 @@ pub(crate) use health::checked_run;
 pub(crate) use probe_scripts::{HEALTH_PROBE_JS, HEALTH_PROBE_PYTHON, HEALTH_PROBE_SH};
 pub(crate) use run_revision::{prepare_run_files, ActiveRevision, PreparedRunFiles, RunDependencies};
 pub(crate) use web_entry::{
-    exec_start_line, exec_start_program_line, is_safe_entry, normalize_rel_dir, resolve_web_entry,
-    resolve_web_entry_with_config, resolve_rust_plan, start_command_exec_line,
-    validate_manifest_entries, validate_manifest_entries_for, validate_run_config,
-    validate_start_command, workspace_file_present, RunConfig, WebEntry,
+    exec_start_line, exec_start_program_line, is_safe_entry, resolve_web_entry,
+    resolve_web_entry_with_config, start_command_exec_line, validate_manifest_entries_for, validate_run_config, workspace_file_present, RunConfig, WebEntry,
 };
 
 pub(crate) fn incus_source_path(path: &std::path::Path) -> Result<String, String> {

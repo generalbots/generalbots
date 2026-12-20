@@ -300,13 +300,11 @@ fn opposing_reviewers_leave_one_terminal_outcome_and_the_loser_reloads_it() {
             fallback_reviewer: Some("reviewer-b@example.test"),
         },
     );
-    match loser {
-        Err(KycUpdateError::Http(status, message)) => {
-            assert_eq!(status, StatusCode::CONFLICT);
-            assert!(message.contains("terminal"), "conflict names state: {message}");
-        }
-        other => panic!("competing decision must conflict, got {other:?}"),
-    }
+    assert!(matches!(
+        loser,
+        Err(KycUpdateError::Http(StatusCode::CONFLICT, message))
+            if message.contains("terminal")
+    ), "competing decision must report a terminal-state conflict");
 
     assert_eq!(db.status, "approved");
     assert_eq!(db.completed_at, Some(completed_at));

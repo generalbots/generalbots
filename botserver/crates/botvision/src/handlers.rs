@@ -238,8 +238,6 @@ pub async fn list_history(
         #[diesel(sql_type = diesel::sql_types::Uuid)]
         id: Uuid,
         #[diesel(sql_type = diesel::sql_types::Text)]
-        image_url: String,
-        #[diesel(sql_type = diesel::sql_types::Text)]
         kind: String,
         #[diesel(sql_type = diesel::sql_types::Text)]
         status: String,
@@ -255,7 +253,7 @@ pub async fn list_history(
         created_at: chrono::DateTime<Utc>,
     }
     let rows: Vec<Row> = diesel::sql_query(
-        "SELECT id, image_url, kind, status, labels, confidence, parameters, evidence, created_at
+        "SELECT id, kind, status, labels, confidence, parameters, evidence, created_at
          FROM vision_analysis WHERE branch_id = $1 ORDER BY created_at DESC LIMIT 500",
     )
     .bind::<diesel::sql_types::Uuid, _>(branch)

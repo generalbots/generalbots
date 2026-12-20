@@ -149,6 +149,7 @@ pub(crate) fn can_apply(
 
 /// Tenant scope of a read/write. System rows are global by design; every other
 /// row must match both ids, so one tenant can never read or mutate another's.
+#[cfg(test)]
 pub(crate) fn in_scope(
     is_system: bool,
     template_org: Uuid,

@@ -8,6 +8,7 @@
 //! its honest "cannot read" note.
 
 /// Most pages read from a scanned PDF.
+#[cfg(windows)]
 const MAX_PDF_PAGES: u32 = 20;
 /// Characters kept, the same bound as the other attachment extractors.
 const MAX_CHARS: usize = 12_000;

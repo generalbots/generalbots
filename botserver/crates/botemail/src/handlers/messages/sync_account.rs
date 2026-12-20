@@ -54,7 +54,7 @@ pub async fn sync_account_now(
         .get_result::<OwnedRow>(&mut conn)
         .optional()
         .map_err(|error| format!("Ownership query failed: {error}"))?;
-        Ok(found.is_some())
+        Ok(found.is_some_and(|row| row.one == 1))
     })
     .await;
 

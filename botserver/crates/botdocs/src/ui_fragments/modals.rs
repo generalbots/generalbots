@@ -203,8 +203,7 @@ pub async fn handle_compare_modal(Json(payload): Json<serde_json::Value>) -> Htm
     ))
 }
 
-pub async fn handle_template_modal(Json(payload): Json<serde_json::Value>) -> Html<String> {
-    let id = html_escape(payload.get("id").and_then(|v| v.as_str()).unwrap_or(""));
+pub async fn handle_template_modal(Json(_): Json<serde_json::Value>) -> Html<String> {
     // #3019 — the picker is server-rendered, so every visible string carries a
     // data-i18n key (the shell's i18n pass re-runs on htmx:afterSwap) and the
     // styling lives in docs-forms.css instead of inline pt-BR hex colours.

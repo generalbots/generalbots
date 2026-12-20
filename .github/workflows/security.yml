@@ -154,13 +154,12 @@ jobs:
         # together with a written reachability argument in SECURITY.md.
         run: cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-osv-allowlist -- --report /tmp/osv.json --allowlist scripts/osv_allowlist.txt
       - name: Scan npm lockfiles (SARIF)
-        # #2742 — botui's two checked-in npm lockfiles were invisible to every
-        # gate. Publish their findings to the Security tab; the blocking check
-        # below uses the JSON report so advisory IDs (not CVE aliases) match.
+        # #2742 — the checked-in npm lockfiles were invisible to every gate.
+        # Publish their findings to the Security tab; the blocking check below
+        # uses the JSON report so advisory IDs (not CVE aliases) match.
         run: |
           set -euo pipefail
           osv-scanner scan source \
-            --lockfile botui/package-lock.json \
             --lockfile botui/ui/suite/js/vendor/package-lock.json \
             --lockfile botbook/site/package-lock.json \
             --format sarif \
@@ -179,7 +178,6 @@ jobs:
         run: |
           set -euo pipefail
           osv-scanner scan source \
-            --lockfile botui/package-lock.json \
             --lockfile botui/ui/suite/js/vendor/package-lock.json \
             --lockfile botbook/site/package-lock.json \
             --format json \

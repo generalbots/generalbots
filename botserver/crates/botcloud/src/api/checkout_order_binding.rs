@@ -35,7 +35,6 @@ pub(crate) enum OrderBindingRefusal {
     QuoteNotAccepted,
     QuoteExpired,
     TermsVersionChanged,
-    QuoteSellerMismatch,
     OrderQuoteMismatch,
     OrderQuoteRevisionMismatch,
     OrderOfferIdMismatch,

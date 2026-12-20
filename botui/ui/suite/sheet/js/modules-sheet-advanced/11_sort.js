@@ -18,15 +18,7 @@
     return window.__SHEET_INITIAL_ID || "current";
   }
 
-  function wsIndex() {
-    if (window.SheetCore && window.SheetCore.wsIndex) return window.SheetCore.wsIndex();
-    try {
-      const v = parseInt(sessionStorage.getItem("sheet_active_index") || "0", 10);
-      return isNaN(v) || v < 0 ? 0 : v;
-    } catch (_) {
-      return 0;
-    }
-  }
+  const wsIndex = window.SheetCore.wsIndex;
 
   function sortRangeModule() {
     return window.SheetSortRange || null;
@@ -54,16 +46,7 @@
     return text == null ? fallback : String(text);
   }
 
-  function colName(idx) {
-    let n = idx + 1;
-    let s = "";
-    while (n > 0) {
-      const r = (n - 1) % 26;
-      s = String.fromCharCode(65 + r) + s;
-      n = Math.floor((n - 1) / 26);
-    }
-    return s;
-  }
+  const colName = window.SheetCore.colName;
 
   function sameRange(a, b) {
     return !!a && !!b && a.start_row === b.start_row && a.start_col === b.start_col &&

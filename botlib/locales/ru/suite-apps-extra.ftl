@@ -330,7 +330,6 @@ entity-chat-help-only = Только помощь
 entity-chat-remove-context = Убрать контекст
 entity-chat-question = Вопрос
 entity-chat-placeholder = Спросите об этом…
-entity-chat-open = Открыть в Chat
 entity-chat-not-sent = Ничего не отправляется автоматически.
 entity-chat-draft-saved = Черновик сохранён в Chat. Проверьте перед отправкой.
 entity-chat-context-line = Контекст: {context}

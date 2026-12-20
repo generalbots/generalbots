@@ -32,7 +32,9 @@ pub use formats::{
     media_download_url, ExportFormat, GOOGLE_DOC, GOOGLE_DRAWING, GOOGLE_SHEET, GOOGLE_SLIDES,
 };
 pub use parse::{classify_status, parse_page};
-pub(crate) use parse::{percent_encode, DRIVE_API, FOLDER_MIME};
+pub(crate) use parse::{percent_encode, DRIVE_API};
+#[cfg(test)]
+pub(crate) use parse::FOLDER_MIME;
 pub use transfer::{
     decide_export, import_is_duplicate, keep_both_name, resolve_export_format,
     safe_destination_key, ConflictPolicy, ExportDecision, PathIssue, RemoteVersion, TransferError,

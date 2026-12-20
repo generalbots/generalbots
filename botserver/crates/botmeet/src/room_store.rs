@@ -811,19 +811,20 @@ pub async fn transfer_ownership(
     let mut conn = pool.get().map_err(db_error)?;
     #[derive(diesel::QueryableByName)]
     struct TargetRow {
-        #[diesel(sql_type = Text)]
-        role: String,
+        #[diesel(sql_type = Bool)]
+        active: bool,
     }
-    sql_query(
-        "SELECT role FROM meet_conversation_members
-         WHERE conversation_id = $1 AND user_id = $2 AND status = 'active'",
+    let target = sql_query(
+        "SELECT EXISTS (SELECT 1 FROM meet_conversation_members
+         WHERE conversation_id = $1 AND user_id = $2 AND status = 'active') AS active",
     )
     .bind::<DieselUuid, _>(conversation_id)
     .bind::<DieselUuid, _>(target_user_id)
     .get_result::<TargetRow>(&mut conn)
-    .optional()
-    .map_err(db_error)?
-    .ok_or(ConversationError::NotMember)?;
+    .map_err(db_error)?;
+    if !target.active {
+        return Err(ConversationError::NotMember);
+    }
 
     sql_query(
         "UPDATE meet_conversation_members SET role = 'moderator'
@@ -1011,8 +1012,6 @@ struct InviteRow {
     revoked_at: Option<DateTime<Utc>>,
     #[diesel(sql_type = Timestamptz)]
     created_at: DateTime<Utc>,
-    #[diesel(sql_type = Text)]
-    token_hash: String,
 }
 
 /// Give a live meeting room (`meeting_rooms`) the persistent conversation
@@ -1134,7 +1133,7 @@ pub async fn create_invite(
              email, role, created_by, expires_at, max_uses, uses)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 0)
          RETURNING id, conversation_id, invite_type, target_user_id, target_group_id,
-                   email, role, expires_at, max_uses, uses, revoked_at, created_at, token_hash",
+                   email, role, expires_at, max_uses, uses, revoked_at, created_at",
     )
     .bind::<DieselUuid, _>(conversation_id)
     .bind::<Text, _>(&hash)
@@ -1181,7 +1180,7 @@ pub async fn list_invites(
     let mut conn = pool.get().map_err(db_error)?;
     let rows: Vec<InviteRow> = sql_query(
         "SELECT id, conversation_id, invite_type, target_user_id, target_group_id,
-                email, role, expires_at, max_uses, uses, revoked_at, created_at, token_hash
+                email, role, expires_at, max_uses, uses, revoked_at, created_at
          FROM meet_room_invites WHERE conversation_id = $1
          ORDER BY created_at DESC",
     )
@@ -1508,24 +1507,23 @@ pub async fn update_settings(
         }
         #[derive(diesel::QueryableByName)]
         struct DuplicateRow {
-            #[diesel(sql_type = DieselUuid)]
-            id: Uuid,
+            #[diesel(sql_type = Bool)]
+            found: bool,
         }
         let duplicate = sql_query(
-            "SELECT id FROM meet_conversations c
+            "SELECT EXISTS (SELECT 1 FROM meet_conversations c
              WHERE c.id <> $1 AND c.archived_at IS NULL
                AND lower(c.name) = lower($2)
                AND COALESCE(c.org_id, '00000000-0000-0000-0000-000000000000'::uuid)
                    = COALESCE((SELECT org_id FROM meet_conversations WHERE id = $1),
                               '00000000-0000-0000-0000-000000000000'::uuid)
-             LIMIT 1",
+             ) AS found",
         )
         .bind::<DieselUuid, _>(conversation_id)
         .bind::<Text, _>(name.trim())
         .get_result::<DuplicateRow>(&mut conn)
-        .optional()
         .map_err(db_error)?;
-        if duplicate.is_some() {
+        if duplicate.found {
             return Err(ConversationError::RoomNameTaken);
         }
     }

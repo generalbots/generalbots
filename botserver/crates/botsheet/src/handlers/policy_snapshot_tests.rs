@@ -23,13 +23,14 @@ fn snapshot_request(sheet_id: &str) -> Json<PolicySnapshotRequest> {
 }
 
 async fn create_snapshot(state: &Arc<SheetState>, sheet_id: &str) {
-    handle_create_snapshot(
+    let Json(reply) = handle_create_snapshot(
         State(state.clone()),
         Some(Extension(alice())),
         snapshot_request(sheet_id),
     )
     .await
     .expect("snapshot created");
+    assert!(reply.policy.snapshot.is_some());
 }
 
 async fn verify(state: &Arc<SheetState>, sheet_id: &str) -> botsheet_core::types::SnapshotVerification {

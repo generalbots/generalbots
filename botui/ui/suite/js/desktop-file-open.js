@@ -4,7 +4,7 @@
  * Finder, Open With) and are consumed here: the native host returns only the
  * explicitly selected file's bytes, the UI shows the filename, a content
  * preview and the save destination, and asks before any import, conversion or
- * overwrite. Paths never enter innerHTML, a shell command or an eval string.
+ * overwrite. Paths never enter HTML markup, a shell command or an eval string.
  */
 "use strict";
 (function (window, document) {

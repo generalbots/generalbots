@@ -1,0 +1,25 @@
+# Cloud → Infrastructure scale management page (#4572)
+scale-infra-document-title = Инфраструктура — General Bots Cloud
+scale-infra-title = Инфраструктура
+scale-infra-refresh = Обновить
+scale-infra-loading = Загрузка состояния кластера…
+scale-infra-cluster = Обзор кластера
+scale-infra-role = Роль реплики
+scale-infra-draining = Вывод из работы
+scale-infra-machines = Машины
+scale-infra-ready = готовы
+scale-infra-capabilities = Локальные возможности
+scale-infra-enroll = Зарегистрировать машину
+scale-infra-enroll-help = Добавьте машину через исполняемый файл роли с кратковременным токеном регистрации. Машина подключается исходящим соединением и передаёт heartbeat, версию и ёмкость.
+scale-infra-error = Не удалось загрузить состояние инфраструктуры
+scale-infra-none = нет
+scale-infra-stale = stale
+scale-infra-queued = Queued jobs
+scale-infra-empty = No machines enrolled; local all-role mode.
+scale-infra-drain-action = Drain
+scale-infra-rejoin = Rejoin
+scale-infra-enroll-token = Create enrollment token
+scale-infra-token-created = Enrollment token created
+scale-infra-token-hint = Single-use token; expires at
+scale-infra-assign = Apply assignment
+scale-infra-assigned = Assignment applied

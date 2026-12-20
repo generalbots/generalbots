@@ -79,7 +79,7 @@
                 (last ? ' gb-sp-last' : '') + '"><input class="gb-sp-input" id="' + id + '" type="password" autocomplete="' + autocomplete + '" maxlength="128"></div>';
         };
         panel.insertAdjacentHTML("beforeend", '<section class="gb-sp-card" id="gbPasswordCard"><div class="gb-sp-head"><strong>' +
-            tr("Alterar senha", "Change password") + '</strong></div><form class="gb-sp-grid" novalidate>' +
+            tr("Alterar senha", "Change password") + '</strong></div><form class="gb-sp-grid" method="post" novalidate>' +
             field("gbPwCurrent", tr("Senha atual", "Current password"), "current-password") +
             field("gbPwNew", tr("Nova senha", "New password"), "new-password") +
             field("gbPwConfirm", tr("Confirme a nova senha", "Confirm new password"), "new-password", true) +

@@ -55,7 +55,7 @@ mod deploy_to_caddy;
 mod rate_limit;
 
 pub(crate) use published_domain::*;
-pub(crate) use gateway_key::*;
+use gateway_key::*;
 pub use configure_gateway_routes::*;
 use deploy_to_caddy::*;
 use rate_limit::*;

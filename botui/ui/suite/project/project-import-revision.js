@@ -99,8 +99,7 @@
     }
 
     async function loadPreview(file, input, mode) {
-        var run = state && state.runNewImport;
-        if (!state) state = { file: file, input: input, runNewImport: run, preview: null, busy: false };
+        if (!state) state = { file: file, input: input, runNewImport: null, preview: null, busy: false };
         state.mode = mode === "compare" ? "compare" : "new";
         state.file = file;
         state.input = input;
@@ -108,10 +107,16 @@
         var host = modalHost();
         if (host) {
             host.innerHTML =
-                '<div class="modal" style="display:flex"><div class="modal-backdrop"></div>' +
+                '<div class="modal" style="display:flex"><div class="modal-backdrop" data-revision-close></div>' +
                 '<div class="modal-content project-import-revision-dialog" role="dialog" aria-modal="true">' +
                 '<p role="status" aria-live="polite">' + esc(t("project-import-preview-loading", "Comparing schedule…")) + '</p>' +
+                '<div class="form-actions"><button type="button" class="btn-cancel" id="project-import-revision-loading-cancel">' +
+                esc(t("action-cancel", "Cancel")) + '</button></div>' +
                 '</div></div>';
+            var loadingClose = host.querySelector("[data-revision-close]");
+            if (loadingClose) loadingClose.addEventListener("click", cancel);
+            var loadingCancel = host.querySelector("#project-import-revision-loading-cancel");
+            if (loadingCancel) loadingCancel.addEventListener("click", cancel);
         }
         var form = new FormData();
         form.append("file", file);
@@ -128,12 +133,25 @@
                 body: form
             });
             var detail = await resp.json().catch(function () { return {}; });
+            if (!state) return;
             if (!resp.ok) throw new Error(detail.error || ("HTTP " + resp.status));
-            if (state) state.preview = detail;
+            state.preview = detail;
             renderPreview();
         } catch (error) {
+            if (!state) return;
+            var message = error && error.message ? error.message : String(error);
+            var sourceFile = state.file;
+            var sourceInput = state.input;
+            var mppRefusal = (typeof projectImportIsNativeMpp === "function" && projectImportIsNativeMpp(sourceFile)) ||
+                (typeof projectImportLooksUnsupportedMpp === "function" && projectImportLooksUnsupportedMpp(message));
+            if (mppRefusal && typeof showUnsupportedMppImportNotice === "function") {
+                closeModal();
+                if (sourceInput) sourceInput.value = "";
+                showUnsupportedMppImportNotice(message);
+                return;
+            }
             renderMessage(t("project-import-preview-failed", "Could not compare the schedule: {error}", {
-                error: error && error.message ? error.message : String(error)
+                error: message
             }));
         }
     }

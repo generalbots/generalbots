@@ -297,17 +297,17 @@ fn named_retired_cases_map_to_ci_rust_ports() {
     for (former, file, test) in [
         (
             "botui/ui/suite/tests/issue_3723_offline_draft_retention_offline.js",
-            "scripts/botcheck/src/bin/ui_tests_batch_41/issue_3723.rs",
+            "scripts/botcheck/tests/regressions/business/batch_41/issue_3723.rs",
             "original_editor_recovers_draft_and_metadata_after_restart",
         ),
         (
             "botui/ui/suite/tests/issue_3866_docs_startup_recovery_offline.js",
-            "scripts/botcheck/src/bin/ui_tests_batch_83/issue_3866.rs",
+            "scripts/botcheck/tests/regressions/apps-ui/batch_83/issue_3866.rs",
             "edge_3866_docs_startup_recovery_keeps_article_and_guides_user",
         ),
         (
             "botui/ui/suite/tests/issue_4137_office_save_receipt_scope_offline.js",
-            "scripts/botcheck/src/bin/ui-tests-batch-80.rs",
+            "scripts/botcheck/tests/regressions/apps-ui/batch_80/batch_common.rs",
             "office_save_receipt_scope_4137",
         ),
     ] {
@@ -330,9 +330,9 @@ fn replacement_manifest_fails_closed_on_stale_or_missing_ports() {
     fixture.write("botui/package.json", r#"{"scripts":{}}"#);
     fixture.write(
         ".github/workflows/ci.yml",
-        "steps:\n  - run: cargo test --bin ui-tests-batch-42 # ui-tests-batch-*.rs\n",
+        "steps:\n  - run: cargo test --test apps-ui --test office --test business --test vibe\n",
     );
-    let port = "scripts/botcheck/src/bin/ui-tests-batch-42.rs";
+    let port = "scripts/botcheck/tests/regressions/apps-ui/batch_42/folder_root.rs";
     fixture.write(port, "#[test]\nfn retired_case_42() {}\n");
     let header = "former_path\treplacement_file\treplacement_test\towner\tdisposition";
     let manifest = format!(
@@ -409,6 +409,6 @@ fn replacement_manifest_fails_closed_on_stale_or_missing_ports() {
     fixture.write(port, "#[test]\nfn retired_case_42() {}\n");
     fixture.write(".github/workflows/ci.yml", "steps:\n  - run: node botui/x.js\n");
     let error = validate(fixture.root(), &[retired])
-        .expect_err("CI without batch runner must fail");
-    assert!(error.contains("does not run ui-tests-batch"));
+        .expect_err("CI without feature test targets must fail");
+    assert!(error.contains("does not run the feature test targets"));
 }

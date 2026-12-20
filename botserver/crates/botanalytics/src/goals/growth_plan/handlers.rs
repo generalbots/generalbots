@@ -1,6 +1,6 @@
 //! HTTP handlers for the growth-plan flow (#4294, #4297).
 
-use super::cascade::{reconcile_contributions};
+use super::cascade::{reconcile_contributions, stable_item_id};
 use super::compose::{compose_draft, deep_link_for, ComposeInput};
 use super::intent::classify_prompt;
 use super::money::resolve_revenue;
@@ -366,15 +366,12 @@ fn viewer_ids(conn: &mut PgConnection, user: &AuthenticatedUser) -> Vec<Uuid> {
 #[derive(Debug, Default, Deserialize)]
 pub struct DraftQuery {
     pub detail_unit: Option<String>,
-    pub revision: Option<u32>,
 }
 
 #[derive(Debug, Deserialize)]
 pub struct ApproveDraftRequest {
     #[serde(default)]
     pub approver_id: Option<Uuid>,
-    #[serde(default)]
-    pub role: Option<String>,
     pub expected_revision: u32,
     #[serde(default)]
     pub note: Option<String>,

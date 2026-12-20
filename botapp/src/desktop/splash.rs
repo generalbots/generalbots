@@ -134,6 +134,7 @@ pub fn show(app: &tauri::AppHandle) {
 static SPLASH_SHOWN_AT: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
 
 /// Whether the splash page has painted (or its paint deadline has passed).
+#[cfg(feature = "desktop-local")]
 pub(crate) fn painted() -> bool {
     SPLASH_SHOWN_AT.get().is_some()
 }

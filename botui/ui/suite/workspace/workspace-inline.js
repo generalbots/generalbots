@@ -324,18 +324,17 @@
     function flushPendingSave() {
         var pending = null;
         var savePageId = null;
-        if (saveTimer) {
-            clearTimeout(saveTimer);
-            saveTimer = null;
-            var save = pendingSave;
-            pendingSave = null;
-            if (save) {
-                savePageId = save.pageId;
-                pending = savePage({ blocks: save.blocks }, save.pageId);
-            }
+        if (saveTimer) clearTimeout(saveTimer);
+        saveTimer = null;
+        var save = pendingSave;
+        pendingSave = null;
+        if (save) {
+            savePageId = save.pageId;
+            pending = savePage({ blocks: save.blocks }, save.pageId);
         }
         var wait = pending ? pending.catch(function () {
             if (savePageId && savePageId === currentPageId) {
+                if (!pendingSave) pendingSave = save;
                 status(wsT("workspace-save-failed", "Save failed"));
             }
             var error = new Error("save-failed");

@@ -465,6 +465,7 @@ async fn ingest_single_attachment(
 
 /// OtterIO answers a full disk with HTTP 507 and `XOtterioStorageFull`; the
 /// store error carries the status and the body.
+#[cfg(test)]
 fn is_storage_full(raw: &str) -> bool {
     raw.contains("StorageFull") || raw.contains("HTTP 507") || raw.contains("Insufficient Storage")
 }

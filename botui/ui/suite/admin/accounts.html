@@ -347,7 +347,7 @@
             </button>
         </div>
         <div class="modal-body">
-            <form id="smtpForm" hx-post="/api/settings/accounts/smtp" hx-swap="none">
+            <form id="smtpForm" method="post" hx-post="/api/settings/accounts/smtp" hx-swap="none">
                 <div class="form-group">
                     <label for="smtpHost" data-i18n="channel-email-smtp-host">SMTP Host</label>
                     <input type="text" id="smtpHost" name="host" required data-i18n-placeholder="accounts-placeholder-smtp-host">

@@ -1,7 +1,7 @@
 use super::*;
 
 #[tokio::main]
-pub(super) async fn main() -> std::io::Result<()> {
+pub(super) async fn boot(args: Vec<String>) -> std::io::Result<()> {
     use main_module::{
         init_database, init_logging_and_i18n, load_config, parse_cli_args, run_axum_server,
         run_bootstrap, start_background_services, BootstrapProgress,
@@ -16,7 +16,10 @@ pub(super) async fn main() -> std::io::Result<()> {
         warn!("rustls provider install failed: {e:?}");
     }
 
-    let args: Vec<String> = std::env::args().collect();
+    if let Err(error) = crate::scale_runtime::init_from_args(&args) {
+        eprintln!("botserver: {error}");
+        return Err(std::io::Error::other(error));
+    }
     let no_ui = args.contains(&"--noui".to_string());
 
     // #2094 — the CLI language comes from `--lang`/`LANG`; log lines stay
@@ -188,7 +191,7 @@ pub(super) async fn main() -> std::io::Result<()> {
     #[cfg(feature = "security")]
     main_module::init_tls::init_internal_tls(&install_mode, is_remote_vault);
 
-    let cfg = run_bootstrap(install_mode, tenant, &progress_tx).await?;
+    let _cfg = run_bootstrap(install_mode, tenant, &progress_tx).await?;
     #[cfg(windows)]
     {
         let stack = std::path::PathBuf::from(botcore::shared::utils::get_stack_path());
@@ -238,6 +241,9 @@ pub(super) async fn main() -> std::io::Result<()> {
     // The bootstrap-time `cfg` has no Drive credentials, which made AppState
     // fall back to NoopDrive and broke every Docs write.
     let app_state = main_module::create_app_state(refreshed_cfg, pool, &redis_client).await?;
+
+    #[cfg(feature = "security")]
+    crate::scale_wiring::install_shared_auth_hooks(&app_state);
 
     // #1674 — model-authored UI is served from a separate origin. On desktop
     // this is loopback port 8081; cloud deployments set GB_SANDBOX_PORT and
@@ -343,6 +349,20 @@ pub(super) async fn main() -> std::io::Result<()> {
                     {
                         Ok(r) => r,
                         Err(_) => {
+                            if let Some(user) =
+                                botcoredirectory::auth_routes::session_from_shared(token)
+                            {
+                                return Some(botsecurity_core::SessionCacheEntry {
+                                    user_id: user.user_id.clone(),
+                                    email: user.email.clone(),
+                                    roles: user.roles.clone(),
+                                    organization_id: user
+                                        .organization_id
+                                        .as_ref()
+                                        .and_then(|s| Uuid::parse_str(s).ok()),
+                                    is_api_key: false,
+                                });
+                            }
                             // Fall back to persisted API keys (issue #889): a
                             // `gb_` secret created via the settings UI resolves
                             // to its owning user, so keys work against the API
@@ -493,9 +513,31 @@ pub(super) async fn main() -> std::io::Result<()> {
         });
     }
 
-    start_background_services(app_state.clone(), &app_state.conn).await;
+    // On one machine the gateway also owns the original in-process jobs.
+    // Distributed gateways leave these to the dedicated workers.
+    let local_services = crate::scale_runtime::role() == botcontracts::roles::ExecutionRole::Gateway
+        && args.iter().any(|arg| arg == "--local-services");
+    if local_services || crate::scale_runtime::role().runs_background_loops() {
+        start_background_services(app_state.clone(), &app_state.conn).await;
+    }
+    if crate::scale_runtime::role().runs_background_loops()
+        || crate::scale_runtime::role().serves_public_http()
+    {
+        crate::scale_wiring::spawn_outbox_relay(app_state.clone());
+    }
 
-    crate::main_module::start_automation_service(app_state.clone());
+    if local_services || crate::scale_runtime::role().runs_schedulers() {
+        crate::main_module::start_automation_service(app_state.clone());
+    }
+
+    if !crate::scale_runtime::role().serves_public_http() {
+        info!(
+            "Role {} started without a public HTTP listener; waiting for shutdown",
+            crate::scale_runtime::role().as_str()
+        );
+        crate::scale_runtime::wait_for_shutdown().await;
+        return Ok(());
+    }
 
     trace!("Initial data setup task spawned");
     trace!("All system threads started, starting HTTP server...");
@@ -537,9 +579,11 @@ pub(super) async fn main() -> std::io::Result<()> {
     }
 
     info!("Server started on port {}", config.server.port);
-    if let Err(e) = run_axum_server(app_state, config.server.port, worker_count).await {
-        error!("Failed to start HTTP server: {}", e);
-        std::process::exit(1);
+    let http = run_axum_server(app_state, config.server.port, worker_count);
+    if local_services {
+        crate::local_workers::serve(http).await?;
+    } else {
+        http.await?;
     }
     trace!("run_axum_server returned (should not happen normally)");
 

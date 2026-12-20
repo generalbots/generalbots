@@ -765,7 +765,7 @@ fn run() -> Result<ExitCode, Box<dyn std::error::Error>> {
 }
 
 #[cfg(test)]
-#[path = "ui_issue_regressions.rs"]
+#[path = "../../tests/regressions/apps-ui/lists_detail/lists_detail.rs"]
 mod issue_regressions;
 
 fn main() -> ExitCode {

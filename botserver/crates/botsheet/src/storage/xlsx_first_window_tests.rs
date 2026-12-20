@@ -128,13 +128,13 @@ fn reports_complete_when_the_window_reaches_the_end() {
 #[test]
 fn preview_is_triggered_only_above_a_full_import_limit() {
     let bytes = large_workbook();
-    assert!(needs_first_window(&bytes, 1, 250_000), "byte cap");
-    assert!(needs_first_window(&bytes, u64::MAX, 1), "row cap");
+    assert_eq!(needs_first_window(&bytes, 1, 250_000), Ok(true), "byte cap");
+    assert_eq!(needs_first_window(&bytes, u64::MAX, 1), Ok(true), "row cap");
     assert!(
-        !needs_first_window(&small_workbook(), u64::MAX, 250_000),
+        matches!(needs_first_window(&small_workbook(), u64::MAX, 250_000), Ok(false)),
         "a workbook inside every cap keeps the full import"
     );
-    assert!(!needs_first_window(b"not a zip", u64::MAX, 250_000));
+    assert!(needs_first_window(b"not a zip", u64::MAX, 250_000).is_err());
 }
 
 #[test]

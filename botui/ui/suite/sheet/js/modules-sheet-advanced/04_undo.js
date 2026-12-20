@@ -5,6 +5,7 @@
   let undoStack = [];
   let redoStack = [];
   let pendingBulk = null;
+  let boundDocument = null;
 
   function grid() {
     return window.SheetVirtualGrid || null;
@@ -120,7 +121,12 @@
   function bindDocument() {
     const anchors = window.SheetAnchors;
     if (!anchors || typeof anchors.ensure !== "function") return false;
-    if (!anchors.ensure()) return false;
+    const changed = anchors.ensure();
+    const documentKey = String(anchors.docId() || "current");
+    // `undo()` and `redo()` call this guard before every action. Rebinding the
+    // same workbook must not erase the stack that the button is about to use.
+    if (!changed && boundDocument === documentKey) return true;
+    boundDocument = documentKey;
     undoStack = [];
     redoStack = [];
     pendingBulk = null;
@@ -169,16 +175,7 @@
     return fallback || key;
   }
 
-  function colName(idx) {
-    let n = idx + 1;
-    let s = "";
-    while (n > 0) {
-      const r = (n - 1) % 26;
-      s = String.fromCharCode(65 + r) + s;
-      n = Math.floor((n - 1) / 26);
-    }
-    return s;
-  }
+  const colName = window.SheetCore.colName;
 
   function parseRef(ref) {
     const m = String(ref).match(/^([A-Z]+)(\d+)$/);

@@ -198,7 +198,13 @@
         if (action === "link") {
             var linkUrl = endpoint(section, "/link-token");
             if (!linkUrl) return;
-            var link = await namespace.fetchJson(linkUrl, { method: "POST", body: { country: body.country } });
+            var linkBody = { country: body.country };
+            var origin = window.location && window.location.origin ? window.location.origin : "";
+            if (origin) {
+                linkBody.webhook = origin + "/api/integrations/plaid/webhook";
+                linkBody.redirect_uri = origin + "/integrations";
+            }
+            var link = await namespace.fetchJson(linkUrl, { method: "POST", body: linkBody });
             var target = namespace.safeUrl(link && link.hosted_link_url);
             if (!target) throw new Error("Hosted Link URL unavailable");
             setStatus(section, t("integrations-banking-plaid-link", "Continue to Plaid Link"));

@@ -173,7 +173,7 @@ pub async fn publish_and_attach(identity: &SessionIdentity<'_>) {
     let SessionIdentity {
         state,
         sink,
-        bot_uuid,
+        bot_uuid: _,
         session_id,
         user_id,
         ..

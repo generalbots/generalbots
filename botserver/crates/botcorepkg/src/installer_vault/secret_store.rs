@@ -92,6 +92,21 @@ fn secure_file(_path: &Path) -> Result<()> {
     Ok(())
 }
 
+/// Never write directly into a shared TMPDIR. Both the policy writer and
+/// credential helper require an owner-only parent, even on a fresh system.
+pub(super) fn private_temp_dir() -> Result<tempfile::TempDir> {
+    let mut builder = tempfile::Builder::new();
+    builder.prefix("gb-vault-");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        builder.permissions(std::fs::Permissions::from_mode(0o700));
+    }
+    let dir = builder.tempdir()?;
+    secure_dir(dir.path())?;
+    Ok(dir)
+}
+
 pub(crate) fn write_private(path: &Path, value: &str) -> Result<()> {
     if let Some(parent) = path.parent().filter(|parent| !parent.as_os_str().is_empty()) {
         if parent.exists() {
@@ -179,10 +194,8 @@ pub fn write(name: &str, value: &str) -> Result<PathBuf> {
     if dir.as_path() == Path::new(CREDENTIAL_DIR) {
         // Appliance: always go through the root-owned helper so the file ends
         // up root:gbsvc 0640 no matter which account provisions it.
-        let source = std::env::temp_dir().join(format!(
-            "gb-secret-input-{}-{name}",
-            std::process::id()
-        ));
+        let temp = private_temp_dir()?;
+        let source = temp.path().join(format!("gb-secret-input-{name}"));
         write_private(&source, value)?;
         let source_arg = source.to_string_lossy().to_string();
         let result = helper_call(&[HELPER, "store", name, &source_arg]);
@@ -213,7 +226,8 @@ fn read_direct(name: &str) -> Result<String> {
 }
 
 fn read_via_helper(name: &str) -> Result<String> {
-    let dest = std::env::temp_dir().join(format!("gb-secret-read-{}-{name}", std::process::id()));
+    let temp = private_temp_dir()?;
+    let dest = temp.path().join(format!("gb-secret-read-{name}"));
     let dest_arg = dest.to_string_lossy().to_string();
     let result = helper_call(&[HELPER, "read", name, &dest_arg]);
     if let Err(error) = result {

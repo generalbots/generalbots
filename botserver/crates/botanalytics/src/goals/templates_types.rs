@@ -153,7 +153,7 @@ impl From<r2d2::Error> for TemplateError {
 impl IntoResponse for TemplateError {
     fn into_response(self) -> Response {
         let body = self.body();
-        (self.status, axum::Json(body)).into_response()
+        (self.status(), axum::Json(body)).into_response()
     }
 }
 

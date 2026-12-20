@@ -1,5 +1,3 @@
-use super::*;
-
 use super::{choose_llm, normalize_provider, ResolvedLlm};
 
 #[test]

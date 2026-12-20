@@ -13,7 +13,7 @@ use botsecurity::auth::AuthenticatedUser;
 
 use crate::channel_store::{self, ChannelReadState, ChannelResponse};
 use crate::conversation_access::RoomAction;
-use crate::conversation_errors::{error_response, ConversationError};
+use crate::conversation_errors::error_response;
 use crate::conversation_message_reads;
 use crate::conversation_types::MessageResponse;
 use crate::room_handlers::{member_for, require_action, ApiError};

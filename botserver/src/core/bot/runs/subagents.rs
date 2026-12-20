@@ -14,7 +14,7 @@
 use crate::core::bot::runs::agent_progress;
 use crate::core::bot::runs::rooms::{GroupRoom, RoomTurn};
 use crate::core::bot::runs::roster::NamedAgent;
-use serde_json::{json, Value};
+use serde_json::json;
 
 /// Hard bound on sub-agents per request (cost and fan-out control).
 pub const MAX_SUBAGENTS: usize = 8;

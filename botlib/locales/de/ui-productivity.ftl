@@ -1008,9 +1008,6 @@ research-chat-question = Vergleiche die Belege für diese Aussage.
 
 tasks-step-skipped = Übersprungen
 
-meet-link-copied = Link copied
-meet-copy-manually = Copy the selected link manually.
-meet-invitation = Invitation
 tasks-repeat = Wiederholen
 tasks-repeat-none = Wiederholt sich nicht
 tasks-repeat-daily = Täglich

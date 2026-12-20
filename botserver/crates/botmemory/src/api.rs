@@ -24,7 +24,7 @@ use std::sync::Arc;
 use axum::{
     extract::{Extension, Path, Query, State},
     http::{HeaderMap, StatusCode},
-    routing::{get, post, put},
+    routing::{get, post},
     Json, Router,
 };
 use botsecurity_auth::auth_api::types::AuthenticatedUser;

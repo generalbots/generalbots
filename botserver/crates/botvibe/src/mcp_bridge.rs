@@ -25,9 +25,9 @@ use std::sync::{Mutex, OnceLock};
 use uuid::Uuid;
 
 use crate::mcp_bridge_support::{
-    encode_segment, safe_tool_name, validate_schema_arguments,
+    safe_tool_name, validate_schema_arguments,
 };
-use crate::types::{VibeToolResult, VibeUseCase};
+use crate::types::VibeToolResult;
 pub(crate) use crate::mcp_bridge_support::is_remote_tool_name;
 
 #[derive(Debug, Clone)]

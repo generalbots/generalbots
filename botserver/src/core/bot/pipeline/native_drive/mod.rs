@@ -88,6 +88,7 @@ fn split_bucket_path(bucket_path: &str) -> (&str, &str) {
 }
 
 /// Bucket-relative key of a [`drive_bridge::save_object`] result (`bucket/key`).
+#[cfg(test)]
 fn relative_key(bucket_path: &str) -> &str {
     split_bucket_path(bucket_path).1
 }

@@ -71,7 +71,7 @@ const DRIVE_EXTENSIONS: &[&str] = &[
     "xz", "bz2", "docx", "xlsx", "pptx", "odt", "ods", "odp", "doc", "xls", "ppt", "csv", "txt",
     "md", "markdown", "json", "xml", "rtf", "mp4", "m4v", "mov", "webm", "mkv", "avi", "mp3",
     "wav", "ogg", "oga", "m4a", "flac", "log", "yaml", "yml", "toml", "ini", "sql", "rs", "ts",
-    "css", "py", "bas", "ast", "bin", "dat", "html", "htm", "svg",
+    "css", "py", "bas", "ast", "bin", "dat", "html", "htm", "svg", "mpp",
 ];
 
 /// Endpoint class: decides the size cap, filename length and extension

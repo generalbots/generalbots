@@ -323,4 +323,3 @@ function sendMessage(messageContent, extra) {
     queueOfflineMessage(payload);
   }
 }
-

@@ -98,7 +98,7 @@ argument list is compared. Consequences:
   preserved.
 
 The reviewed input sets are: OSV Rust `Cargo.lock`; OSV npm
-`botui/package-lock.json`, `botui/ui/suite/js/vendor/package-lock.json`,
+`botui/ui/suite/js/vendor/package-lock.json`,
 `botbook/site/package-lock.json`; Python `botmodels/requirements.txt`,
 `botmodels/requirements-barcode.txt`, `botmodels/requirements-jupyter.txt`.
 

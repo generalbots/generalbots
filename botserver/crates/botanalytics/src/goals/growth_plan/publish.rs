@@ -231,24 +231,7 @@ pub fn apply_subset_selection(
     draft: &mut GrowthPlanDraft,
     subset_keys: &[String],
 ) -> Vec<String> {
-    let wanted: std::collections::HashSet<&str> =
-        subset_keys.iter().map(String::as_str).collect();
-    let mut excluded = Vec::new();
-    for initiative in draft.initiatives.iter_mut() {
-        if initiative.pinned {
-            initiative.included = true;
-            initiative.excluded_reason = None;
-            continue;
-        }
-        if wanted.contains(initiative.item_key.as_str()) {
-            initiative.included = true;
-            initiative.excluded_reason = None;
-        } else {
-            initiative.included = false;
-            initiative.excluded_reason = Some("not_in_published_subset".to_string());
-            excluded.push(initiative.item_key.clone());
-        }
-    }
+    let excluded = super::initiatives::retain_selected_initiatives(&mut draft.initiatives, subset_keys);
     recompute_contributions_for_included(draft);
     excluded
 }
@@ -892,13 +875,14 @@ pub fn publish_plan(
     if is_observer_role(actor_role) {
         return Err(GrowthPlanError::forbidden("observer_cannot_publish"));
     }
-    let existing = store::load_publication(conn, context.org_id, context.branch_id, draft.draft_id)?;
     let subset_keys = request.subset_keys.clone();
     let idempotency_key =
         publication_idempotency_key(draft.draft_id, draft.revision, subset_keys.as_deref());
+    let existing = store::load_publication_by_key(
+        conn, context.org_id, context.branch_id, draft.draft_id, &idempotency_key,
+    )?;
     if let Some(record) = existing.as_ref() {
-        if record.idempotency_key == idempotency_key
-            && matches!(record.status.as_str(), "complete" | "partial")
+        if matches!(record.status.as_str(), "complete" | "partial")
             && !record.cancelled
         {
             return Ok(PublishResponse {
@@ -915,7 +899,6 @@ pub fn publish_plan(
     }
     let resume_record = existing.as_ref().filter(|record| {
         request.resume.unwrap_or(false)
-            && record.idempotency_key == idempotency_key
             && record.status == "incomplete"
             && !record.cancelled
     });
@@ -996,7 +979,6 @@ pub fn publish_plan(
     draft.notifications = build_notifications(
         draft.draft_id,
         draft.revision,
-        approver_id,
         &request.notification_recipients,
         &recipient_names,
         request.notification_preview.as_deref(),
@@ -1125,12 +1107,4 @@ fn finish_publication(
         duplicate_notifications: 0,
         live_records_before_consent: 0,
     })
-}
-
-/// Recomputes the uncovered gap after rejecting/publishing a subset.
-pub fn recompute_after_subset(
-    draft: &mut GrowthPlanDraft,
-    subset_keys: &[String],
-) -> Vec<String> {
-    apply_subset_selection(draft, subset_keys)
 }

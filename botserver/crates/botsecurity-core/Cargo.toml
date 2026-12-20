@@ -30,9 +30,7 @@ tokio = { workspace = true, features = ["sync", "time", "rt", "macros", "net"] }
 tower-http = { workspace = true, features = ["cors"] }
 tracing = { workspace = true }
 url = { workspace = true }
-urlencoding = { workspace = true }
 uuid = { workspace = true, features = ["serde", "v4", "v5"] }
-governor = { workspace = true }
 rustls = { workspace = true }
 zip = { workspace = true }
 

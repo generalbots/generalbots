@@ -51,7 +51,7 @@ pub fn slide_id_entries(presentation: &str) -> Vec<SlideIdEntry> {
     let Some(root_index) = root.position_in(&document) else {
         return Vec::new();
     };
-    let Some((list_index, _)) = find_descendant(&document, root_index, "sldIdLst", PRESENTATION_NS)
+    let Some((list_index, _)) = document.descend_in_ns(root_index, "sldIdLst", PRESENTATION_NS)
     else {
         return Vec::new();
     };
@@ -100,7 +100,7 @@ pub fn replace_slide_ids(presentation: &str, tags: &[String]) -> Result<String, 
         .iter()
         .position(|candidate| std::ptr::eq(candidate, root))
         .ok_or_else(|| "presentation root is outside its document".to_string())?;
-    if let Some((list_index, list)) = find_child(&document, root_index, "sldIdLst", PRESENTATION_NS) {
+    if let Some((_, list)) = find_child(&document, root_index, "sldIdLst", PRESENTATION_NS) {
         if list.self_closing {
             let open = &presentation[list.start..list.open_end];
             let open = if let Some(stripped) = open.strip_suffix("/>") {
@@ -110,13 +110,12 @@ pub fn replace_slide_ids(presentation: &str, tags: &[String]) -> Result<String, 
             };
             let close = format!("</{}>", list.qname);
             return Ok(format!(
-                "{}{body}{close}{}",
+                "{}{open}{body}{close}{}",
                 &presentation[..list.start],
                 &presentation[list.open_end..]
             ));
         }
         let close_start = list.close_start.unwrap_or(list.end);
-        let _ = list_index;
         return Ok(format!(
             "{}{body}{}",
             &presentation[..list.open_end],
@@ -463,17 +462,6 @@ fn find_child<'a>(
     document
         .children(parent)
         .find(|(_, element)| element_matches(element, local, ns))
-}
-
-fn find_descendant<'a>(
-    document: &'a Document,
-    root: usize,
-    local: &str,
-    ns: &str,
-) -> Option<(usize, &'a Element)> {
-    document.descendants(root).into_iter().find(|(_, element)| {
-        element_matches(element, local, ns)
-    })
 }
 
 trait PositionIn {

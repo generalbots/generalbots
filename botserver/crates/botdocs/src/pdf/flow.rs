@@ -44,6 +44,7 @@ pub(crate) struct Layouter {
 }
 
 impl Layouter {
+    #[cfg(test)]
     pub(crate) fn new_with_bounds(top: f32, bottom: f32) -> Self {
         Self::new_with_geometry(PageGeometry::default(), top, bottom)
     }

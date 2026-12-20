@@ -333,12 +333,6 @@ impl SheetBinding {
     }
 }
 
-/// Normalizes a relationship `Target` (relative to `xl/`) into a zip part path.
-pub(crate) fn part_from_target(target: &str) -> String {
-    resolve_package_target("xl", target)
-        .unwrap_or_else(|| target.trim_start_matches('/').to_string())
-}
-
 fn max_sheet_number(entries: &[(String, Vec<u8>)]) -> u64 {
     let Some(re) = crate::re_cache::cached_re!(r"^xl/worksheets/sheet(\d+)\.xml$") else {
         return 0;
@@ -373,10 +367,4 @@ fn entry_text(entries: &[(String, Vec<u8>)], name: &str) -> Result<String, Strin
         .find(|(n, _)| n == name)
         .map(|(_, d)| String::from_utf8_lossy(d).to_string())
         .ok_or_else(|| format!("missing {name}"))
-}
-
-pub(crate) fn first_capture(re: &regex::Regex, s: &str) -> Option<String> {
-    re.captures(s)
-        .and_then(|c| c.get(1))
-        .map(|m| m.as_str().to_string())
 }

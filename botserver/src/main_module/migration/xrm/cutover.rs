@@ -151,7 +151,7 @@ pub fn evaluate(
     row: &CutoverRow,
     approvals: &[Approval],
 ) -> CutoverDocument {
-    let mut gates = Vec::new();
+    let mut gates = Vec::with_capacity(GATE_IDS.len());
 
     gates.push(match inventory {
         Some(report) if !report.tables.is_empty() => Gate::ready(

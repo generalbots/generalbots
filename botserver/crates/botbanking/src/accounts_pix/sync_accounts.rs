@@ -9,7 +9,6 @@ struct AccountSyncRow {
     id: Uuid,
     provider_id: Option<String>,
     status: String,
-    last_sync: Option<chrono::DateTime<Utc>>,
     last_verified_success: Option<chrono::DateTime<Utc>>,
     last_imported_rows: i64,
 }
@@ -23,8 +22,6 @@ struct AccountSyncDbRow {
     #[diesel(sql_type = diesel::sql_types::Text)]
     status: String,
     #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>)]
-    last_sync: Option<chrono::DateTime<Utc>>,
-    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>)]
     last_verified_success: Option<chrono::DateTime<Utc>>,
     #[diesel(sql_type = diesel::sql_types::BigInt)]
     last_imported_rows: i64,
@@ -36,7 +33,6 @@ impl From<AccountSyncDbRow> for AccountSyncRow {
             id: row.id,
             provider_id: row.provider_id,
             status: row.status,
-            last_sync: row.last_sync,
             last_verified_success: row.last_verified_success,
             last_imported_rows: row.last_imported_rows,
         }
@@ -108,7 +104,7 @@ fn load_account(
     id: Option<Uuid>,
 ) -> Result<Vec<AccountSyncRow>, (StatusCode, String)> {
     let rows: Vec<AccountSyncDbRow> = diesel::sql_query(
-        "SELECT id, provider_id, status, last_sync,
+        "SELECT id, provider_id, status,
                 last_verified_sync_at AS last_verified_success,
                 last_imported_rows
          FROM banking_accounts

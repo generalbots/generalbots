@@ -412,6 +412,7 @@ pub struct SettingsRequest {
 
 /// Filenames come from a provider, so a name containing quotes or newlines must
 /// not be able to break out of the Content-Disposition header.
+#[cfg(test)]
 pub(super) fn sanitize_filename(name: &str) -> String {
     let cleaned: String = name
         .chars()

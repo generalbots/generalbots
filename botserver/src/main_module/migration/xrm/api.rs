@@ -19,7 +19,7 @@ use crate::security::auth_api::types::AuthenticatedUser;
 use super::dryrun::{self, DryRunReport};
 use super::inventory::{self, InventoryReport};
 use super::map::{MapEntry, MigrationMap};
-use super::source::{self, XrmConnector, XrmError};
+use super::source::{XrmConnector, XrmError};
 use super::store::{self, RunRecord};
 use super::{api_error_internal, ApiError};
 
@@ -239,7 +239,7 @@ pub async fn get_inventory(
     }
 }
 
-pub async fn post_inventory(
+pub(super) async fn post_inventory(
     State(state): State<Arc<AppState>>,
     Extension(user): Extension<AuthenticatedUser>,
     Path(job_id): Path<Uuid>,
@@ -396,7 +396,7 @@ fn validate_target(target: &str) -> Result<(), ApiError> {
     Ok(())
 }
 
-pub async fn post_dry_run(
+pub(super) async fn post_dry_run(
     State(state): State<Arc<AppState>>,
     Extension(user): Extension<AuthenticatedUser>,
     Path(job_id): Path<Uuid>,

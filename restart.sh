@@ -1,6 +1,17 @@
 #!/bin/bash
 set -e
 
+# Keep provisioning and the compatibility pair available on both paths.
+api=botgateway
+api_args=(--noconsole --local-services)
+ui=botrealtime
+role_bins=(botgateway botrealtime botoffice botagents botinference botvibe-control botvibe-host botmail botscheduler botintegrationworker)
+if [[ "${GB_SERVER_ROLE:-}" == all ]]; then
+  api=botserver
+  api_args=(--noconsole --role all)
+  ui=botui
+fi
+
 if [ "${1:-}" = "--user" ]; then
   cd "$(dirname "$0")"
   umask 077
@@ -8,6 +19,8 @@ if [ "${1:-}" = "--user" ]; then
   export GB_LOCAL_PREFIX="$prefix"
   export CARGO_HOME="${CARGO_HOME:-$prefix/cargo}" RUSTUP_HOME="${RUSTUP_HOME:-$prefix/rustup}"
   export PATH="$CARGO_HOME/bin:$prefix/bin:$PATH"
+  export BOTSERVER_STACK_PATH="${BOTSERVER_STACK_PATH:-$prefix/web-stack}"
+  export BOTSERVER_INSTALLERS_PATH="${BOTSERVER_INSTALLERS_PATH:-$BOTSERVER_STACK_PATH/botserver-installers}"
   ./DEV-DEPENDENCIES.sh --user
   export LIBRARY_PATH="$prefix/lib${LIBRARY_PATH:+:$LIBRARY_PATH}"
   export LD_LIBRARY_PATH="$prefix/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
@@ -18,13 +31,15 @@ if [ "${1:-}" = "--user" ]; then
   if [ -n "${GB_BOTSERVER_FEATURES:-}" ]; then
     features=(--features "$GB_BOTSERVER_FEATURES")
   fi
-  cargo build --locked -p botserver -p botui "${features[@]}"
+  build_packages=(-p botgateway -p botrealtime-role -p botoffice -p botagents -p botinference -p botvibe-control -p botvibe-host -p botmail -p botscheduler -p botintegrationworker -p botui)
+  if [[ "${GB_SERVER_ROLE:-}" == all ]]; then
+    build_packages=(-p botserver -p botui)
+  fi
+  CARGO_BUILD_JOBS="${GB_BUILD_JOBS:-3}" cargo build --locked "${build_packages[@]}" "${features[@]}"
   export PORT="${PORT:-3080}"
   export GB_ROOTLESS_WEB=1
   export BOTSERVER_ENV="${BOTSERVER_ENV:-development}"
   export BOTSERVER_URL="${BOTSERVER_URL:-http://127.0.0.1:$PORT}"
-  export BOTSERVER_STACK_PATH="${BOTSERVER_STACK_PATH:-$prefix/web-stack}"
-  export BOTSERVER_INSTALLERS_PATH="${BOTSERVER_INSTALLERS_PATH:-$prefix/installers}"
   mkdir -p "$BOTSERVER_STACK_PATH" "$BOTSERVER_INSTALLERS_PATH"
   BOTSERVER_STACK_PATH="$(realpath "$BOTSERVER_STACK_PATH")"
   BOTSERVER_INSTALLERS_PATH="$(realpath "$BOTSERVER_INSTALLERS_PATH")"
@@ -54,25 +69,25 @@ if [ "${1:-}" = "--user" ]; then
     touch "$BOTSERVER_STACK_PATH/.provisioned"
   fi
   if [[ "${2:-}" == "--uat" ]]; then
-    python3 scripts/uat_drive_directory.py --verify-logins
+    cargo run --manifest-path scripts/botcheck/Cargo.toml --locked --bin uat-drive-directory -- --verify-logins
   fi
-  (cd "$BOTSERVER_STACK_PATH" && exec "$build_dir/botserver" --noconsole) > "$prefix/botserver.log" 2>&1 &
+  (cd "$BOTSERVER_STACK_PATH" && exec "$build_dir/$api" "${api_args[@]}") > "$prefix/botserver.log" 2>&1 &
   server_pid=$!
-  "$build_dir/botui" > "$prefix/botui.log" 2>&1 &
+  "$build_dir/$ui" > "$prefix/botui.log" 2>&1 &
   ui_pid=$!
   trap 'kill "$server_pid" "$ui_pid" 2>/dev/null || true' EXIT
   trap 'exit 130' INT
   trap 'exit 143' TERM
-  echo "Starting botserver ($server_pid) and botui ($ui_pid). Logs are in $prefix."
+  echo "Starting $api ($server_pid) and $ui ($ui_pid). Logs are in $prefix."
   status=0
   wait -n "$server_pid" "$ui_pid" || status=$?
   echo "A web service exited. See $prefix/botserver.log and $prefix/botui.log." >&2
   exit "$((status == 0 ? 1 : status))"
 fi
 
-echo "=== Fast Restart: botserver + botui + botmodels ==="
+echo "=== Fast Restart: $api + $ui + botmodels ==="
 
-killall -9 botserver botui uvicorn 2>/dev/null || true
+killall -9 botserver botui "${role_bins[@]}" uvicorn 2>/dev/null || true
 pkill -x botserver || true
 pkill -x botui || true
 pkill -f "target/debug/botserver" || true
@@ -86,12 +101,17 @@ FEATURES_ARG=""
 if [ -n "${GB_BOTSERVER_FEATURES:-}" ]; then
   FEATURES_ARG="--features ${GB_BOTSERVER_FEATURES}"
 fi
-cargo build -p botserver ${FEATURES_ARG}
-cargo build -p botui
+build_packages=(-p botgateway -p botrealtime-role -p botoffice -p botagents -p botinference -p botvibe-control -p botvibe-host -p botmail -p botscheduler -p botintegrationworker -p botui)
+if [[ "${GB_SERVER_ROLE:-}" == all ]]; then
+  build_packages=(-p botserver -p botui)
+fi
+CARGO_BUILD_JOBS="${GB_BUILD_JOBS:-3}" cargo build "${build_packages[@]}" ${FEATURES_ARG}
 
 # Load operator-provided secrets before choosing the BotModels key, so a value
 # from .env/Vault-injected env is honoured. Never fall back to a shipped literal.
-set -a; source .env 2>/dev/null; set +a
+if [ -f .env ]; then
+  set -a; source .env; set +a
+fi
 if [ -z "${BOTMODELS_API_KEY:-}" ] || [ ${#BOTMODELS_API_KEY} -lt 32 ]; then
   if [ -n "${BOTMODELS_API_KEY:-}" ]; then
     echo "WARNING: BOTMODELS_API_KEY is too short; generating an ephemeral key instead" >&2
@@ -139,12 +159,19 @@ fi
 OTTERIO_ENDPOINT="${OTTERIO_ENDPOINT:-http://127.0.0.1:9100}"
 OTTERIO_BUCKET="${OTTERIO_BUCKET:-default.gbai}"
 OTTERIO_SERVER="${OTTERIO_SERVER:-http://127.0.0.1:9100}"
-BOTMODELS_HOST="http://localhost:8085" RUST_LOG=info nohup ./target/debug/botserver --noconsole > botserver.log 2>&1 &
-echo "  botserver PID: $!"
+BOTMODELS_HOST="http://localhost:8085" RUST_LOG=info nohup "./target/debug/$api" "${api_args[@]}" > botserver.log 2>&1 &
+server_pid=$!
+echo "  $api PID: $server_pid"
 
 sleep 2
 
-nohup ./target/debug/botui > botui.log 2>&1 &
-echo "  botui PID: $!"
+nohup "./target/debug/$ui" > botui.log 2>&1 &
+ui_pid=$!
+echo "  $ui PID: $ui_pid"
 
-echo "Done. botserver=$(pgrep -f 'botserver --noconsole') botui=$(pgrep -f botui) botmodels=$(pgrep -f botmodels)"
+for worker in botoffice botagents botinference botvibe-control botvibe-host botmail botscheduler botintegrationworker; do
+  nohup "./target/debug/$worker" --noconsole > "$worker.log" 2>&1 &
+  echo "  $worker PID: $!"
+done
+
+echo "Done. $api=$server_pid $ui=$ui_pid botmodels=$(pgrep -f botmodels)"

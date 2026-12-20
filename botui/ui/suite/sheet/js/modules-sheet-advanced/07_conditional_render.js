@@ -8,15 +8,7 @@
     return window.SheetVirtualGrid || null;
   }
 
-  function wsIndex() {
-    if (window.SheetCore && window.SheetCore.wsIndex) return window.SheetCore.wsIndex();
-    try {
-      const v = parseInt(sessionStorage.getItem("sheet_active_index") || "0", 10);
-      return isNaN(v) || v < 0 ? 0 : v;
-    } catch (_) {
-      return 0;
-    }
-  }
+  const wsIndex = window.SheetCore.wsIndex;
 
   function t(key, fallback) {
     if (window.SheetI18n && window.SheetI18n.t) return window.SheetI18n.t(key, fallback);

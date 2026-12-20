@@ -1605,11 +1605,7 @@ struct SelectionRow {
     #[diesel(sql_type = diesel::sql_types::Text)]
     locale: String,
     #[diesel(sql_type = diesel::sql_types::Text)]
-    currency: String,
-    #[diesel(sql_type = diesel::sql_types::Text)]
     term: String,
-    #[diesel(sql_type = diesel::sql_types::Text)]
-    price_basis: String,
     #[diesel(sql_type = diesel::sql_types::Text)]
     approved_destination: String,
     #[diesel(sql_type = diesel::sql_types::Text)]

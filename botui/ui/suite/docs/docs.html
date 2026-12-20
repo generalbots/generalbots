@@ -325,6 +325,11 @@
 <script src="/suite/js/office-task-dialog-style.js?v=1"></script>
 <script src="/suite/js/office-task-dialog-fields.js?v=1"></script>
 <script src="/suite/js/office-task-dialog.js?v=1"></script>
+<!-- Direct navigation skips desktop.html, so provide the shared formatter
+     used by Docs commands before the editor modules are evaluated. The
+     guarded loaders are safe when the desktop shell already loaded them. -->
+<script src="/suite/js/gb-shared_a.js"></script>
+<script src="/suite/js/gb-shared_b.js"></script>
 <script src="/suite/docs/modules/00a_i18n.js"></script>
 <script src="/suite/docs/modules/00b_load_state.js"></script>
 <script src="/suite/docs/modules/01_state.js"></script>

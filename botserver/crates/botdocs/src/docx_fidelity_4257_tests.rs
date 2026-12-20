@@ -101,8 +101,8 @@ fn companion_bookmarks_pair_ends_and_keep_story_coordinates() -> Result<(), Stri
     assert_eq!(term.start.offset, 10);
     assert_eq!(term.end.offset, 17);
     assert_eq!(term.start.part, "word/document.xml");
-    assert_eq!(term.start_paragraph, Some(0));
-    assert_eq!(term.end_paragraph, Some(0));
+    assert_eq!(term.start.paragraph, Some(0));
+    assert_eq!(term.end.paragraph, Some(0));
     assert!(term.start_tag.contains("w:name=\"Term\""));
 
     let box_term = bookmarks

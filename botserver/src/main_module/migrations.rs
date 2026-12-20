@@ -70,6 +70,12 @@ pub fn run_diesel_migrations(
 }
 
 fn semantic_migration_key(name: &str) -> Vec<u64> {
+    // The historical product extension predates its base tables numerically.
+    // Keep deployed migration IDs intact, but apply it immediately after the
+    // products and product_variants definitions on new installations.
+    if name == "6.0.2-01-core" {
+        return vec![6, 0, 10, 1];
+    }
     name.split_once('-')
         .map(|(version, _)| version)
         .unwrap_or(name)
@@ -80,7 +86,12 @@ fn semantic_migration_key(name: &str) -> Vec<u64> {
 
 #[cfg(test)]
 mod tests {
-    use super::MIGRATIONS;
+    use super::{semantic_migration_key, MIGRATIONS};
+
+    #[test]
+    fn product_tables_precede_their_extensions() {
+        assert!(semantic_migration_key("6.0.10-01-products") < semantic_migration_key("6.0.2-01-core"));
+    }
     use diesel::migration::MigrationSource;
     use diesel_migrations::EmbeddedMigrations;
 

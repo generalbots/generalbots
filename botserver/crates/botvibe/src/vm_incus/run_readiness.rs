@@ -6,6 +6,7 @@
 //! success is signalled. Keeping the decision table pure lets the botcheck
 //! provider-double matrix exercise every case without Incus.
 
+#[cfg(test)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum EntryKind {
     Node,
@@ -14,12 +15,14 @@ pub(crate) enum EntryKind {
     Static,
 }
 
+#[cfg(test)]
 impl EntryKind {
     pub(crate) fn is_runtime(self) -> bool {
         !matches!(self, Self::Static)
     }
 }
 
+#[cfg(test)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ProbeOutcome {
     Passed,
@@ -29,6 +32,7 @@ pub(crate) enum ProbeOutcome {
     Unavailable,
 }
 
+#[cfg(test)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct LaunchChecks {
     pub(crate) entry_kind: EntryKind,
@@ -41,6 +45,7 @@ pub(crate) struct LaunchChecks {
     pub(crate) preview_probe: ProbeOutcome,
 }
 
+#[cfg(test)]
 impl Default for LaunchChecks {
     fn default() -> Self {
         Self {
@@ -58,6 +63,7 @@ impl Default for LaunchChecks {
 
 pub(crate) const ENTRY_MISSING_REASON: &str =
     "The project web entry is missing from the workspace.";
+#[cfg(test)]
 pub(crate) const RUNTIME_FALLBACK_REASON: &str =
     "A runtime project cannot be served by the generated static fallback server.";
 pub(crate) const PORT_BUSY_REASON: &str =
@@ -70,9 +76,11 @@ pub(crate) const SERVICE_EXIT_REASON: &str =
     "The project service exited during startup. Check vibe-app.service in Terminal.";
 pub(crate) const PREVIEW_UNREACHABLE_REASON: &str =
     "The project did not answer HTTP through the preview URL. Check vibe-app.service in Terminal.";
+#[cfg(test)]
 pub(crate) const PREVIEW_TIMEOUT_REASON: &str =
     "The preview URL timed out before answering HTTP. Check vibe-app.service in Terminal.";
 
+#[cfg(test)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum LaunchDecision {
     Ready,
@@ -82,6 +90,7 @@ pub(crate) enum LaunchDecision {
     },
 }
 
+#[cfg(test)]
 fn failed(phase: &'static str, reason: &'static str) -> LaunchDecision {
     LaunchDecision::Failed { phase, reason }
 }
@@ -89,6 +98,7 @@ fn failed(phase: &'static str, reason: &'static str) -> LaunchDecision {
 /// Evaluate the whole launch gate. Readiness is based on concrete outcomes,
 /// never on proxy attachment alone, and a runtime entry is never accepted via
 /// the static fallback.
+#[cfg(test)]
 pub(crate) fn evaluate_launch(checks: &LaunchChecks) -> LaunchDecision {
     if checks.fallback_used && checks.entry_kind.is_runtime() {
         return failed("workspace", RUNTIME_FALLBACK_REASON);
@@ -124,6 +134,7 @@ pub(crate) fn evaluate_launch(checks: &LaunchChecks) -> LaunchDecision {
 }
 
 /// Classify a failed readiness probe (timeout vs service exit vs generic).
+#[cfg(test)]
 pub(crate) fn probe_outcome_from_error(error: &str) -> ProbeOutcome {
     let lower = error.to_ascii_lowercase();
     if lower.contains("timed out") || lower.contains("time limit") || lower.contains("timeout") {
@@ -138,6 +149,7 @@ pub(crate) fn probe_outcome_from_error(error: &str) -> ProbeOutcome {
 /// A retry of the same project must not reuse a stale listener from the
 /// previous attempt: the port-free gate fails until the managed service is
 /// stopped and the new revision binds the port itself.
+#[cfg(test)]
 pub(crate) fn stale_listener_blocks_launch(port_free: bool) -> bool {
     !port_free
 }
@@ -151,6 +163,22 @@ mod tests {
             entry_kind: kind,
             ..LaunchChecks::default()
         }
+    }
+
+    #[test]
+    fn failed_probes_preserve_the_failure_phase() {
+        assert_eq!(probe_outcome_from_error("process exited"), ProbeOutcome::Exited);
+        assert_eq!(probe_outcome_from_error("timed out"), ProbeOutcome::TimedOut);
+        assert_eq!(probe_outcome_from_error("connection refused"), ProbeOutcome::Failed);
+        let mut unavailable = checks(EntryKind::Rust);
+        unavailable.preview_probe = ProbeOutcome::Unavailable;
+        assert_eq!(
+            evaluate_launch(&unavailable),
+            LaunchDecision::Failed {
+                phase: "preview",
+                reason: PREVIEW_UNREACHABLE_REASON,
+            }
+        );
     }
 
     #[test]

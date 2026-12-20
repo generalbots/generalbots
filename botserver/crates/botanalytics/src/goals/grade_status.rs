@@ -166,6 +166,7 @@ pub(crate) fn status_from_signals(actual: f32, expected: f32, ended: bool) -> Ob
 /// The status a derived write should store, or `None` when the objective must
 /// keep the status it has: `draft` has not started, and a closed objective is
 /// terminal.
+#[cfg(test)]
 pub(crate) fn next_status(
     current: ObjectiveStatus,
     actual: f32,
@@ -245,20 +246,6 @@ fn round_gap(gap: f32) -> f32 {
         rounded as f32
     } else {
         0.0
-    }
-}
-
-/// Key-result badge derived from its score: a full score is done, no movement
-/// is not started, anything in between is in progress. Used by a check-in so a
-/// key result never keeps a stale status after its value moved (#3248).
-pub(crate) fn key_result_status_from_score(score: f32) -> KRStatus {
-    let score = round_score(f64::from(score));
-    if score >= COMPLETE_SCORE {
-        KRStatus::Completed
-    } else if score <= 0.0 {
-        KRStatus::NotStarted
-    } else {
-        KRStatus::InProgress
     }
 }
 

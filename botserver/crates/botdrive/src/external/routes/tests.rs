@@ -1,7 +1,5 @@
 use super::*;
 
-use super::*;
-
 #[test]
 fn provider_parsing_rejects_unknown_values() {
     assert_eq!(parse_provider("onedrive").unwrap(), Provider::OneDrive);

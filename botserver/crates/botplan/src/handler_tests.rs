@@ -181,7 +181,7 @@ async fn the_owner_updates_and_deletes_their_tasks_and_plan() {
 #[tokio::test]
 async fn a_member_writes_tasks_but_cannot_administer_membership() {
     let plan = create_plan_for(OWNER, Some(BRANCH)).await;
-    handle_add_member(
+    let added = handle_add_member(
         headers_for(OWNER, Some(BRANCH)),
         Path(plan.id.clone()),
         Json(AddMemberRequest {
@@ -190,6 +190,7 @@ async fn a_member_writes_tasks_but_cannot_administer_membership() {
     )
     .await
     .expect("owner adds member");
+    assert_eq!(added.0["ok"], serde_json::json!(true));
 
     add_task(&plan.id, MEMBER, Some(BRANCH)).await;
 

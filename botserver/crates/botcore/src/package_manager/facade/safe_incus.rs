@@ -9,7 +9,8 @@ pub(super) fn safe_incus(args: &[&str]) -> Option<std::process::Output> {
 
 pub(super) fn safe_incus_exec_in_container(container: &str, command: &str) -> Option<std::process::Output> {
     SafeCommand::new("incus")
-        .and_then(|c| c.args(&["exec", container, "--", "bash", "-c", command]))
+        .and_then(|c| c.args(&["exec", container, "--", "bash", "-c"]))
+        .and_then(|c| c.trusted_shell_script_arg(command))
         .ok()
         .and_then(|cmd| cmd.execute().ok())
 }

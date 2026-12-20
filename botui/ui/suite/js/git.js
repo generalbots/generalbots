@@ -2,6 +2,20 @@ function gbt(key, fallback, params) {
   return window.gbT ? window.gbT(key, fallback, params) : fallback;
 }
 
+function gitEsc(value) {
+    return String(value == null ? "" : value).replace(/[&<>"']/g, function (ch) {
+        return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch];
+    });
+}
+function gitEscJs(value) {
+    return String(value == null ? "" : value)
+        .replace(/\\/g, "\\\\")
+        .replace(/'/g, "\\'")
+        .replace(/\r/g, "\\r")
+        .replace(/\n/g, "\\n")
+        .replace(/</g, "\\x3c");
+}
+
 const botCoderGit = {
     status: [],
     branches: [],
@@ -54,14 +68,18 @@ const botCoderGit = {
 
         let html = '';
         this.status.forEach(item => {
-            const badgeClass = `git-badge-${item.status}`;
-            const badgeText = item.status.charAt(0).toUpperCase();
-            
+            const status = String(item.status || '');
+            const file = String(item.file || '');
+            const badgeClass = `git-badge-${gitEsc(status)}`;
+            const badgeText = gitEsc(status.charAt(0).toUpperCase());
+            const clickArg = gitEsc(gitEscJs(file));
+            const baseName = file.split('/').pop();
+
             html += `
-                <div class="botcoder-git-file" onclick="botCoderGit.viewDiff('${item.file}')">
+                <div class="botcoder-git-file" onclick="botCoderGit.viewDiff('${clickArg}')">
                     <input type="checkbox" checked class="git-checkbox" onclick="event.stopPropagation()">
-                    <span class="git-file-name">${item.file.split('/').pop()}</span>
-                    <span class="git-file-path">${item.file}</span>
+                    <span class="git-file-name">${gitEsc(baseName)}</span>
+                    <span class="git-file-path">${gitEsc(file)}</span>
                     <span class="git-badge ${badgeClass}">${badgeText}</span>
                 </div>
             `;
@@ -76,7 +94,7 @@ const botCoderGit = {
             if (resp.ok && select) {
                 const data = await resp.json();
                 select.innerHTML = data.branches.map(b => 
-                    `<option value="${b.name}" ${b.current ? 'selected' : ''}>${b.name}</option>`
+                    `<option value="${gitEsc(b.name)}" ${b.current ? 'selected' : ''}>${gitEsc(b.name)}</option>`
                 ).join('');
             }
         } catch (e) {
@@ -88,7 +106,7 @@ const botCoderGit = {
         var self = this;
         GBModal.prompt(gbt("git-new-branch-prompt", "New branch name:"), async function (name) {
             if (!name) return;
-            await fetch(`/api/git/branch/${name}`, { method: 'POST' });
+            await fetch(`/api/git/branch/${encodeURIComponent(name)}`, { method: 'POST' });
             self.refreshBranches();
         });
     },
@@ -96,7 +114,7 @@ const botCoderGit = {
     switchBranch: async function() {
         const select = document.getElementById('gitBranchSelect');
         if (select && select.value) {
-            await fetch(`/api/git/branch/${select.value}`, { method: 'POST' });
+            await fetch(`/api/git/branch/${encodeURIComponent(select.value)}`, { method: 'POST' });
             this.refreshStatus();
         }
     },
@@ -112,9 +130,10 @@ const botCoderGit = {
             const resp = await fetch(`/api/git/diff/${encodeURIComponent(file)}`);
             if (resp.ok) {
                 const data = await resp.json();
-                viewer.innerHTML = `<pre class="git-diff-pre"><code>${data.diff}</code></pre>`;
+                viewer.innerHTML = `<pre class="git-diff-pre"><code>${gitEsc(data.diff)}</code></pre>`;
             } else {
-                viewer.innerHTML = `<pre class="git-diff-pre"><code>--- a/${file}\n+++ b/${file}\n@@ -1,3 +1,4 @@\n // Sample diff\n+ // Added line\n- // Removed line</code></pre>`;
+                const safeFile = gitEsc(file);
+                viewer.innerHTML = `<pre class="git-diff-pre"><code>--- a/${safeFile}\n+++ b/${safeFile}\n@@ -1,3 +1,4 @@\n // Sample diff\n+ // Added line\n- // Removed line</code></pre>`;
             }
         } catch (e) {
             viewer.innerHTML = '<div class="botcoder-error">' +

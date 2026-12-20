@@ -19,6 +19,8 @@ anyhow = { workspace = true }
 argon2 = { workspace = true }
 axum = { workspace = true }
 async-trait = { workspace = true }
+botcontracts = { workspace = true }
+botscale-pg = { workspace = true }
 botcoresecrets = { workspace = true }
 botemail = { workspace = true, optional = true }
 botschema = { workspace = true, features = ["mail"] }

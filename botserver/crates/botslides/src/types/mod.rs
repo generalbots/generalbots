@@ -326,6 +326,11 @@ pub struct SlideBackground {
     pub image_url: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub image_fit: Option<String>,
+    /// PowerPoint layout/master artwork composed behind editable slide items.
+    /// Kept with the background so slide editing APIs never treat source master
+    /// content as an ordinary editable/exported slide element.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub inherited_elements: Vec<crate::pptx::InheritedElement>,
 }
 
 fn default_bg_type() -> String {

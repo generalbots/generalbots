@@ -4,6 +4,18 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Create Account — General Bots Cloud</title>
+  <script>
+  /* Never keep credentials in the signup URL/history; strip them immediately. */
+  (function () {
+    try {
+      var url = new URL(window.location.href), changed = false;
+      ['email', 'password', 'passwd', 'pwd', 'pass', 'token', 'access_token', 'refresh_token', 'id_token'].forEach(function (key) {
+        if (url.searchParams.has(key)) { url.searchParams.delete(key); changed = true; }
+      });
+      if (changed) window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+    } catch (_) {}
+  })();
+  </script>
   <link rel="stylesheet" href="/suite/css/identity-tokens.css" />
   <link rel="stylesheet" href="/suite/identity/fonts.css" />
   <link rel="stylesheet" href="/cloud/css/cloud-fragments.css?v=1" />
@@ -184,7 +196,7 @@
     <div id="signup-error" class="error-box" role="status" aria-live="polite"></div>
     <div id="signup-live" class="sr-only" role="status" aria-live="polite"></div>
 
-    <form id="signup-form" onsubmit="return doSignup(event)" style="width:100%">
+    <form id="signup-form" method="post" action="/signup" onsubmit="return onSignupSubmit(event)" style="width:100%">
       <div class="form-row">
         <div class="form-group">
           <label class="form-label" for="signup-name" data-i18n="signup-label-name">Name</label>
@@ -336,6 +348,11 @@
 <div class="bottombar"></div>
 
 <script>
+function onSignupSubmit(e){
+  if(e){e.preventDefault();e.stopPropagation();}
+  try{doSignup(e);}catch(_){}
+  return false;
+}
 function gbCloudBaseUrl() {
   if (window.GB_CLOUD_URL) return window.GB_CLOUD_URL;
   try {

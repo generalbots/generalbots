@@ -1,6 +1,6 @@
 //! #3718 — hosted print preview for Sheets (split from export_import.rs).
 
-use crate::auth::{resolve_user_id, resolve_user_name, SheetUser};
+use crate::auth::{resolve_user_id, SheetUser};
 use crate::export::export_to_pdf_data_with_pages;
 use crate::handlers::admission::{admit, sheet_payload_bytes};
 use crate::state::SheetState;

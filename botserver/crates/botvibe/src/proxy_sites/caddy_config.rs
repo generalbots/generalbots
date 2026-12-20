@@ -5,6 +5,7 @@ use super::*;
 /// Render the block for an arbitrary target (production or test). The test
 /// python port differs from production's so both services can run at once.
 /// Kept as the default-config entry point for existing callers/tests.
+#[cfg(test)]
 pub(crate) fn site_block_for_target(
     target: &SiteTarget,
     slug: &str,

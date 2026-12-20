@@ -1,3 +1,19 @@
+
+## Test layout and naming
+
+Regression tests live in `scripts/botcheck/tests/<area>.rs` entry targets with
+modules under `tests/regressions/<area>/<behavior>.rs` (or a feature folder
+`tests/regressions/<area>/<behavior>/` with an explicit root file). Filenames
+and test target names use `<area>/<behavior>`, never issue numbers or batch
+numbers. Issue numbers stay in `//!` doc comments (`//! Regression coverage for #NNNN ...`)
+and in `issues: &[...]` metadata. To add a test, add it to the matching area
+target; a new area needs an owner note in this README. `check-*` and `*-tools`
+binaries are tools, not feature tests.
+
+Areas: `office`, `business`, `apps-ui`, `vibe` (plus `platform` when needed).
+
+Run the layout guard: `cargo run --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-test-layout -- --check`
+(the guard also accepts `--self-test`).
 # Botcheck
 
 Run at the General Bots checkout root. This Cargo workspace is independent of

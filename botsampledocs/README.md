@@ -115,7 +115,7 @@ pins, the three negative controls and fail-explicit inputs.
 `scripts/botcheck/tests/issue_4245_office_fidelity_corpus.rs` verifies the
 combined corpus, the result reports and the published matrix, certifies the
 edited artifacts through the manifest allowance, and checks that raw edits fail.
-`scripts/botcheck/tests/office_fidelity_4246.rs` verifies 4246 metadata,
+`scripts/botcheck/tests/regressions/office/office_combined_corpus_controls.rs` verifies #4246 metadata,
 pinned controls/renders/fonts, fresh-checkout cache preparation and tamper
 rejection, and one green control plus one failing mutation per combined fixture
 with per-case `#4169` logging.

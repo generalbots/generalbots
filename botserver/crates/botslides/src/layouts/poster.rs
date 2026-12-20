@@ -285,6 +285,7 @@ pub fn create_poster_slide(theme: &PresentationTheme) -> Slide {
             gradient: None,
             image_url: None,
             image_fit: None,
+            inherited_elements: Vec::new(),
         },
         notes: None,
         transition: None,

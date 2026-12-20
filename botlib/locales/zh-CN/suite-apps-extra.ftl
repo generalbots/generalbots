@@ -322,7 +322,6 @@ entity-chat-help-only = 仅帮助
 entity-chat-remove-context = 移除上下文
 entity-chat-question = 问题
 entity-chat-placeholder = 询问此事…
-entity-chat-open = 在 Chat 中打开
 entity-chat-not-sent = 不会自动发送任何内容。
 entity-chat-draft-saved = 草稿已保存到 Chat。发送前请检查。
 entity-chat-context-line = 上下文：{context}

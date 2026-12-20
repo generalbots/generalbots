@@ -8,8 +8,9 @@
     "dialog:default",
     "opener:default",
     "notification:default",
-    "http:default",
-    "geolocation:default",
+    "geolocation:allow-check-permissions",
+    "geolocation:allow-request-permissions",
+    "geolocation:allow-get-current-position",
     {
       "identifier": "http:default",
       "allow": [

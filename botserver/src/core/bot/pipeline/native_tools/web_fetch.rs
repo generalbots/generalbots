@@ -17,7 +17,9 @@ use botsecurity_core::validation::{fetch_user_url, FetchPolicy};
 use uuid::Uuid;
 
 use super::super::types::SessionIdentity;
-use super::web_text::{addresses_in, plain_text, readable_text, site_of};
+#[cfg(test)]
+use super::web_text::addresses_in;
+use super::web_text::{plain_text, readable_text, site_of};
 
 pub(crate) const TOOL: &str = "web_fetch";
 /// Pages one answer may read.
@@ -45,6 +47,7 @@ fn offers() -> MutexGuard<'static, HashMap<Uuid, Offer>> {
 
 /// Decides whether this turn offers `web_fetch` and returns the prompt block
 /// that teaches it, or `None` when the turn may not read the web.
+#[cfg(test)]
 pub(crate) fn offer(session_id: Uuid, user_text: &str, web_switch_on: bool) -> Option<String> {
     let addresses = addresses_in(user_text);
     let sites: Vec<String> = addresses
@@ -66,25 +69,7 @@ pub(crate) fn offer(session_id: Uuid, user_text: &str, web_switch_on: bool) -> O
     Some(prompt_block(&addresses, web_switch_on))
 }
 
-/// [`offer`] for this turn's request: always open in this edition, otherwise
-/// the Web switch (`web_search` in the message); the block, when offered,
-/// joins the prompt as a system message.
-pub(crate) fn apply(
-    parsed: &serde_json::Value,
-    session_id: Uuid,
-    user_text: &str,
-    messages: &mut Vec<serde_json::Value>,
-) {
-    let web_switch_on = super::web_steps::ALWAYS_ON
-        || parsed
-            .get("web_search")
-            .and_then(serde_json::Value::as_bool)
-            == Some(true);
-    if let Some(block) = offer(session_id, user_text, web_switch_on) {
-        messages.push(serde_json::json!({"role": "system", "content": block}));
-    }
-}
-
+#[cfg(test)]
 fn prompt_block(addresses: &[String], open: bool) -> String {
     let scope = if open {
         "You may read any public page the answer needs.".to_string()

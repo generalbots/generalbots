@@ -322,7 +322,6 @@ entity-chat-help-only = ヘルプのみ
 entity-chat-remove-context = コンテキストを削除
 entity-chat-question = 質問
 entity-chat-placeholder = これについて質問…
-entity-chat-open = Chat で開く
 entity-chat-not-sent = 自動では送信されません。
 entity-chat-draft-saved = 下書きを Chat に保存しました。送信前に確認してください。
 entity-chat-context-line = コンテキスト: {context}

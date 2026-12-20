@@ -221,6 +221,24 @@
     }, LOAD_TIMEOUT_MS);
   }
 
+  // The desktop already owns HTMX. Direct navigation to Mail has no shell
+  // to initialize the account and folder load triggers or the reader swaps.
+  var standaloneLoad = null;
+  function ensureTransport() {
+    if (window.htmx || window.location.pathname !== "/suite/mail/mail.html") return;
+    if (standaloneLoad) return standaloneLoad;
+    standaloneLoad = new Promise(function (resolve) {
+      var script = document.createElement("script");
+      script.src = "/suite/js/vendor/htmx.min.js";
+      script.onload = script.onerror = function () {
+        standaloneLoad = null;
+        resolve();
+      };
+      document.head.appendChild(script);
+    });
+    return standaloneLoad;
+  }
+
   function start(options) {
     var opts = options || {};
     var list = listElement();
@@ -276,7 +294,10 @@
       log("session probe failed", error);
       return false;
     }).then(function () {
-      if (seq !== state.seq || list !== listElement()) return;
+      if (seq !== state.seq || list !== listElement() || state.phase !== "loading") return;
+      return ensureTransport();
+    }).then(function () {
+      if (seq !== state.seq || list !== listElement() || state.phase !== "loading") return;
       if (window.GBMailSearch && typeof window.GBMailSearch.restore === "function" &&
           window.GBMailSearch.restore()) {
         /* The search module owns this request; the htmx events below settle

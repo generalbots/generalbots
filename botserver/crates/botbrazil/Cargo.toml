@@ -12,7 +12,6 @@ serde = { workspace = true, features = ["derive"], default-features = true }
 serde_json = { workspace = true }
 chrono = { workspace = true, features = ["serde"], default-features = true }
 uuid = { workspace = true, features = ["v4", "serde"], default-features = true }
-log = { workspace = true }
 thiserror = { workspace = true }
 
 [features]

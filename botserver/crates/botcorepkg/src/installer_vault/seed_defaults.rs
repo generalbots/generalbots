@@ -5,12 +5,7 @@ use anyhow::Result;
 use botlib::security::SafeCommand;
 use log::{info, warn};
 
-pub fn seed_vault_defaults(
-    vault_addr: &str,
-    root_token: &str,
-    ca_cert: &std::path::Path,
-    vault_bin: &std::path::Path,
-) -> Result<()> {
+pub(super) fn vault_defaults() -> Vec<(&'static str, Vec<(String, String)>)> {
     info!("Seeding default credentials into Vault...");
 
     let drive_user = generate_random_string(16);
@@ -31,7 +26,7 @@ pub fn seed_vault_defaults(
         "Generated strong random credentials for: drive, cache, tables, directory, encryption, meet, alm, vectordb"
     );
 
-    let defaults: Vec<(&str, Vec<(String, String)>)> = vec![
+    vec![
         (
             // #1968 - canonical peer-node settings. The node stays off until an
             // operator runs `vault kv put secret/gbo/peer enabled=1`.
@@ -163,8 +158,16 @@ pub fn seed_vault_defaults(
                 ("default-name".to_string(), "".to_string()),
             ],
         ),
-    ];
+    ]
+}
 
+pub fn seed_vault_defaults(
+    vault_addr: &str,
+    root_token: &str,
+    ca_cert: &std::path::Path,
+    vault_bin: &std::path::Path,
+) -> Result<()> {
+    let defaults = vault_defaults();
     info!("Provisioned secret/gbo/vdi path (default VDI connection configured at deploy time)");
 
     for (path, kv_pairs) in &defaults {

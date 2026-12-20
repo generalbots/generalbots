@@ -5,12 +5,7 @@ use std::io::{BufRead, Write};
 
 pub fn send_line(value: &Value) -> Result<(), String> {
     let text = serde_json::to_string(value).map_err(|error| error.to_string())?;
-    let stdout = std::io::stdout();
-    let mut lock = stdout.lock();
-    lock.write_all(text.as_bytes())
-        .map_err(|error| error.to_string())?;
-    lock.write_all(b"\n").map_err(|error| error.to_string())?;
-    lock.flush().map_err(|error| error.to_string())
+    send_line_str(&text)
 }
 
 pub fn send_line_str(text: &str) -> Result<(), String> {

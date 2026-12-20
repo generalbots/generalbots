@@ -76,6 +76,7 @@ impl ObservedValue {
         }
     }
 
+    #[cfg(test)]
     pub(super) fn number(value: f64) -> Self {
         let finite = value.is_finite();
         Self {
@@ -84,6 +85,7 @@ impl ObservedValue {
         }
     }
 
+    #[cfg(test)]
     pub(super) const fn text() -> Self {
         Self {
             populated: true,
@@ -117,10 +119,6 @@ impl Default for Accumulator {
 }
 
 impl Accumulator {
-    pub(super) fn add(&mut self, value: f64) {
-        self.add_observation(ObservedValue::number(value));
-    }
-
     pub(super) fn add_observation(&mut self, observation: ObservedValue) {
         if observation.populated {
             self.populated += 1;
@@ -184,6 +182,7 @@ impl PivotAggregator {
 
     /// Feed one source row with numeric-only observations. `Some` contributes
     /// to both COUNT and numeric metrics; `None` is an empty observation.
+    #[cfg(test)]
     pub(super) fn observe_numeric(
         &mut self,
         row_key: String,

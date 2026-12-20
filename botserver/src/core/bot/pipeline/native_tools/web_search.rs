@@ -38,6 +38,7 @@ fn offers() -> MutexGuard<'static, HashMap<Uuid, usize>> {
 
 /// Offers `web_search` for this turn when `open`, and returns the prompt
 /// block that teaches it.
+#[cfg(test)]
 pub(crate) fn offer(session_id: Uuid, open: bool) -> Option<String> {
     if !open {
         offers().remove(&session_id);
@@ -57,6 +58,7 @@ pub(crate) fn offer(session_id: Uuid, open: bool) -> Option<String> {
 
 /// [`offer`] for this turn's request: always on in this edition, otherwise
 /// the composer's Web switch (`web_search` in the message).
+#[cfg(test)]
 pub(crate) fn apply(
     parsed: &serde_json::Value,
     session_id: Uuid,

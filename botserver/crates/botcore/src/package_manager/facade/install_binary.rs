@@ -191,29 +191,34 @@ impl PackageManager {
                     }
                 }
             } else {
-                self.exec_in_container(target, &rendered_cmd)?;
+                let command = format!("cd /opt/gbo/bin && {rendered_cmd}");
+                self.exec_in_container_redacting(target, &command, &[&db_password, &zitadel_password])?;
             }
         }
         Ok(())
     }
     pub fn exec_in_container(&self, container: &str, command: &str) -> Result<()> {
-        info!("Executing in container {}: {}", container, command);
+        self.exec_in_container_redacting(container, command, &[])
+    }
+
+    fn exec_in_container_redacting(&self, container: &str, command: &str, secrets: &[&str]) -> Result<()> {
+        let redact = |text: &str| {
+            secrets.iter().fold(text.to_owned(), |value, secret| redact_secret(&value, secret))
+        };
+        let display_command = redact(command);
+        info!("Executing in container {}: {}", container, display_command);
         let output = safe_incus_exec_in_container(container, command)
-            .ok_or_else(|| anyhow::anyhow!("Failed to execute lxc command"))?;
+            .ok_or_else(|| anyhow::anyhow!("Failed to execute Incus command"))?;
         if !output.status.success() {
-            let stderr = String::from_utf8_lossy(&output.stderr);
-            let stdout = String::from_utf8_lossy(&output.stdout);
+            let stderr = redact(&String::from_utf8_lossy(&output.stderr));
+            let stdout = redact(&String::from_utf8_lossy(&output.stdout));
             error!(
                 "Container command failed.\nCommand: {}\nStderr: {}\nStdout: {}",
-                command, stderr, stdout
+                display_command, stderr, stdout
             );
             return Err(anyhow::anyhow!(
                 "Container command failed: {}",
-                if stderr.is_empty() {
-                    stdout.to_string()
-                } else {
-                    stderr.to_string()
-                }
+                if stderr.is_empty() { stdout } else { stderr }
             ));
         }
         Ok(())
@@ -300,43 +305,7 @@ impl PackageManager {
         Ok(())
     }
     pub fn mount_container_directories(&self, container: &str, component: &str) -> Result<()> {
-        let host_base = format!("/opt/gbo/tenants/{}/{}", self.tenant, component);
-        for dir in &["data", "conf", "logs"] {
-            let host_path = format!("{}/{}", host_base, dir);
-            std::fs::create_dir_all(&host_path)?;
-            let device_name = format!("{}-{}", component, dir);
-            let container_path = format!("/opt/gbo/{}", dir);
-            drop(safe_incus(&["config", "device", "remove", container, &device_name]));
-            let source_arg = format!("source={}", host_path);
-            let path_arg = format!("path={}", container_path);
-            let output = safe_incus(&[
-                "config",
-                "device",
-                "add",
-                container,
-                &device_name,
-                "disk",
-                &source_arg,
-                &path_arg,
-            ]);
-            let output = match output {
-                Some(o) => o,
-                None => {
-                    warn!("Failed to execute lxc mount command for {}", dir);
-                    continue;
-                }
-            };
-            if !output.status.success() {
-                warn!("Failed to mount {} in container {}", dir, container);
-            }
-            trace!(
-                "Mounted {} to {} in container {}",
-                host_path,
-                container_path,
-                container
-            );
-        }
-        Ok(())
+        botcorepkg::facade_container::mount_container_directories(container, component, &self.tenant)
     }
     pub fn create_container_service(
         &self,
@@ -436,7 +405,6 @@ mod unpinned_checksum_tests {
 #[cfg(test)]
 mod preserve_source_tests {
     use super::*;
-    use std::path::PathBuf;
 
     /// Helper: construct a minimal `PackageManager` for unit tests.
     fn test_pm(base: &std::path::Path) -> PackageManager {

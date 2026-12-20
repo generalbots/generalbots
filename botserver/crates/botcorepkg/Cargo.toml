@@ -10,6 +10,7 @@ repository = "https://github.com/generalbots/generalbots"
 default = []
 
 [dependencies]
+tempfile = { workspace = true }
 botlib = { workspace = true }
 botcoresecrets = { workspace = true }
 anyhow = { workspace = true }
@@ -44,9 +45,6 @@ windows-sys = { version = "0.61", features = [
     "Win32_Security_Cryptography",
     "Win32_System_Threading",
 ] }
-
-[dev-dependencies]
-tempfile = { workspace = true }
 
 [lints]
 workspace = true

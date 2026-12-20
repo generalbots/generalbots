@@ -14,7 +14,7 @@ use availability::round_hours;
 use std::collections::{BTreeMap, HashSet};
 use uuid::Uuid;
 
-pub use availability::{dedupe_bookings, resolve_availability};
+pub use availability::resolve_availability;
 
 fn item_in_rerun_scope(item: &WorkItemProposal, request: &AssignmentRequest) -> bool {
     match request.rerun_department_id {

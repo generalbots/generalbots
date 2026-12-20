@@ -4,7 +4,6 @@ pub mod content_items;
 pub mod content_store;
 pub mod durability;
 pub mod course;
-mod enrollment;
 pub mod gamification;
 pub use gamification::GamificationService;
 pub mod models;

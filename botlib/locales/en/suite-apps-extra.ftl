@@ -330,7 +330,6 @@ entity-chat-help-only = Help only
 entity-chat-remove-context = Remove context
 entity-chat-question = Question
 entity-chat-placeholder = Ask about this…
-entity-chat-open = Open in Chat
 entity-chat-not-sent = Nothing is sent automatically.
 entity-chat-draft-saved = Draft saved to Chat. Review it before sending.
 entity-chat-context-line = Context: {context}

@@ -45,7 +45,12 @@ const state = {
 const review = app.reviewProgress = app.reviewProgress || {};
 
 function t(key, fallback, params) {
-  return typeof gbT === 'function' ? gbT(key, fallback, params) : fallback;
+  const text = typeof gbT === 'function' ? gbT(key, fallback, params) : fallback;
+  if (!params) return text;
+  // Direct navigation can render the roster before the locale helper loads.
+  return text.replace(/\{(\w+)\}/g, (token, name) =>
+    Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : token
+  );
 }
 
 function cycleId(item) {

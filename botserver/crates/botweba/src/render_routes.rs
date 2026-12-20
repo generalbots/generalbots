@@ -53,7 +53,7 @@ pub(super) async fn render_app(
             .await;
     }
     Ok(document_response(
-        render_document(&app, &content, campaign.as_deref(), &query),
+        render_document(&content, campaign.as_deref(), &query),
         "public, max-age=60",
     ))
 }
@@ -79,7 +79,7 @@ pub(super) async fn render_page(
             .await;
     }
     Ok(document_response(
-        render_document(&app, &content, campaign.as_deref(), &query),
+        render_document(&content, campaign.as_deref(), &query),
         "public, max-age=60",
     ))
 }
@@ -87,7 +87,6 @@ pub(super) async fn render_page(
 /// Builds the page body: campaign attribution for the form, plus the
 /// confirmation the plain-HTML endpoint redirects back with (#3078).
 fn render_document(
-    app: &WebApp,
     content: &str,
     campaign: Option<&str>,
     query: &HashMap<String, String>,

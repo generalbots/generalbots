@@ -59,6 +59,7 @@ const REVIEWED: &[(&str, &str, Option<&str>)] = &[
 /// #3327 — GB target → canonical route that proves the capability shipped.
 /// Mirrors `botxrm::compat::SHIPPED_ROUTES`; the rows no mapped table reaches
 /// belong to the offline importers (`scripts/xrm/import_*.py`).
+#[cfg(test)]
 const SHIPPED_TARGETS: &[(&str, &str)] = &[
     ("xrm.contacts", "/api/xrm/contacts"),
     ("xrm.accounts", "/api/xrm/accounts"),
@@ -98,6 +99,7 @@ const SHIPPED_TARGETS: &[(&str, &str)] = &[
 
 /// #3327 — reviewed targets with no GB server surface. Kept explicit so the
 /// gap is a decision with a reason, never an unresolved target string.
+#[cfg(test)]
 const KNOWN_GAPS: &[(&str, &str)] = &[(
     "workspace.notes",
     "the notes/notepad apps are client-local; XRM comments cover record notes",
@@ -149,12 +151,14 @@ fn area_of(target: &str) -> &'static str {
 }
 
 /// The reviewed legacy tables, for the parity tests and the migration report.
+#[cfg(test)]
 pub(crate) fn reviewed() -> &'static [(&'static str, &'static str, Option<&'static str>)] {
     REVIEWED
 }
 
 /// The canonical route that proves a reviewed target shipped (`None` for a
 /// declared gap).
+#[cfg(test)]
 pub(crate) fn shipped_route(target: &str) -> Option<&'static str> {
     SHIPPED_TARGETS
         .iter()
@@ -163,6 +167,7 @@ pub(crate) fn shipped_route(target: &str) -> Option<&'static str> {
 }
 
 /// Declared gaps: reviewed targets with no GB server surface.
+#[cfg(test)]
 pub(crate) fn known_gaps() -> &'static [(&'static str, &'static str)] {
     KNOWN_GAPS
 }
@@ -187,17 +192,6 @@ impl Decision {
             Self::Skip => "skip",
             Self::Reject => "reject",
             Self::Unmatched => "unmatched",
-        }
-    }
-
-    pub fn parse(value: &str) -> Option<Self> {
-        match value {
-            "map" => Some(Self::Map),
-            "archive" => Some(Self::Archive),
-            "skip" => Some(Self::Skip),
-            "reject" => Some(Self::Reject),
-            "unmatched" => Some(Self::Unmatched),
-            _ => None,
         }
     }
 }

@@ -10,7 +10,7 @@ use super::save::RenamePresentationRequest;
 use super::*;
 use crate::auth::SlidesUser;
 use crate::storage::{
-    create_new_presentation, get_presentation_pptx_path, get_user_presentations_path,
+    create_new_presentation, get_presentation_pptx_path,
     save_presentation_to_drive, DriveOps,
 };
 use crate::types::Presentation;

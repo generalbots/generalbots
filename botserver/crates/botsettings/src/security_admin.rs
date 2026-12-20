@@ -11,7 +11,7 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use botcore::shared::state::AppState;
-use botcoresecrets::mtls::status::{current_status, is_enabled as mtls_is_enabled};
+use botcoresecrets::mtls::status::is_enabled as mtls_is_enabled;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SecurityOverview {
@@ -445,6 +445,6 @@ mod tests {
     use super::*;
     #[test]
     fn overview_mtls_flag_matches_resolved_status() {
-        assert_eq!(mtls_is_enabled(), current_status().enabled);
+        assert_eq!(mtls_is_enabled(), botcoresecrets::mtls::status::current_status().enabled);
     }
 }

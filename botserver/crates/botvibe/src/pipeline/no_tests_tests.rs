@@ -17,6 +17,7 @@ use crate::types::{
 use crate::workspace_run::BudgetLimits;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
+use tokio::sync::Notify;
 
 #[tokio::test]
 async fn full_deploy_pipeline_carries_no_tests_through_live_and_reloaded_telemetry() {
@@ -355,6 +356,98 @@ async fn configured_suite_outcomes_are_distinct_and_invoked_once() {
     }));
     assert_ne!(StageStatus::Completed, StageStatus::NoTests);
     assert_ne!(StageStatus::Failed, StageStatus::TimedOut);
+}
+
+#[tokio::test]
+async fn cancellation_between_live_stages_skips_remaining_tool_dispatch(
+) -> Result<(), Box<dyn std::error::Error>> {
+    // This models the real worker boundary: the first tool is already in
+    // flight when the cancel endpoint marks the shared run snapshot. The
+    // pipeline must finish that in-flight call but dispatch no later stage.
+    let started = Arc::new(Notify::new());
+    let release = Arc::new(Notify::new());
+    let attempts = Arc::new(AtomicUsize::new(0));
+    let first_started = Arc::clone(&started);
+    let first_release = Arc::clone(&release);
+    let first_attempts = Arc::clone(&attempts);
+    let first: ToolHandler = Arc::new(move |_, _| {
+        first_attempts.fetch_add(1, Ordering::SeqCst);
+        first_started.notify_one();
+        let release = Arc::clone(&first_release);
+        Box::pin(async move {
+            release.notified().await;
+            super::no_tests_fixture::ok_result()
+        })
+    });
+    let publish_attempts = Arc::new(AtomicUsize::new(0));
+    let publish_count = Arc::clone(&publish_attempts);
+    let publish: ToolHandler = Arc::new(move |_, _| {
+        publish_count.fetch_add(1, Ordering::SeqCst);
+        Box::pin(async { super::no_tests_fixture::ok_result() })
+    });
+
+    let registry = Arc::new(ToolRegistry::new());
+    registry.register(fixture_descriptor("test/run"), first).await;
+    registry
+        .register(fixture_descriptor("bot/deploy-prod"), publish)
+        .await;
+    let executor = VibeToolExecutor::new(registry);
+    let state = Arc::new(CapturingState::new());
+    let run_id = Uuid::new_v4();
+    let mut live = VibeRun::new(
+        Uuid::nil(),
+        Uuid::nil(),
+        Uuid::nil(),
+        "deploy".to_string(),
+        VibeRunConfig::default(),
+    );
+    live.run_id = run_id;
+    live.transition(VibeRunState::Running);
+    state.runs.write().await.insert(run_id, live);
+
+    let pipeline = RunPipeline {
+        pipeline_id: "fixture/cancel-between-stages".to_string(),
+        use_case: VibeUseCase::SoftwareDevelopment,
+        stages: vec![
+            stage("test", PipelineStageKind::BuildTest, 5),
+            stage("publish", PipelineStageKind::PromoteBotProd, 5),
+        ],
+    };
+    let run_state = Arc::clone(&state);
+    let worker = tokio::spawn(async move {
+        PipelineEngine::new(Arc::new(VibeTelemetry::new()))
+            .run(
+                &pipeline,
+                &executor,
+                run_state.as_ref(),
+                &PipelineRunContext {
+                    run_id,
+                    use_case: VibeUseCase::SoftwareDevelopment,
+                    intent: "deploy",
+                    project_id: None,
+                    project_name: None,
+                    user_id: Uuid::nil(),
+                },
+            )
+            .await
+    });
+
+    let deadline = std::time::Duration::from_secs(5);
+    tokio::time::timeout(deadline, started.notified()).await?;
+    {
+        let mut runs = state.runs.write().await;
+        let run = runs.get_mut(&run_id).ok_or("missing live fixture run")?;
+        run.transition(VibeRunState::Cancelled);
+    }
+    release.notify_one();
+    let report = tokio::time::timeout(deadline, worker).await??;
+
+    assert_eq!(attempts.load(Ordering::SeqCst), 1);
+    assert_eq!(publish_attempts.load(Ordering::SeqCst), 0);
+    assert_eq!(report.stages[0].status, StageStatus::Completed);
+    assert_eq!(report.stages[1].status, StageStatus::Skipped);
+    assert_eq!(report.stages[1].error.as_deref(), Some("Run cancelled"));
+    Ok(())
 }
 
 #[tokio::test]

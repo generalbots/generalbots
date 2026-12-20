@@ -1,6 +1,7 @@
 //! Text helpers for `web_fetch`: the web addresses a message names, and a
 //! fetched page reduced to the readable text a model can quote.
 
+#[cfg(test)]
 use std::sync::OnceLock;
 
 /// Most characters of page text handed to the model.
@@ -39,6 +40,7 @@ const BLOCKS: [&str; 24] = [
     "dd",
 ];
 
+#[cfg(test)]
 fn address_re() -> Option<&'static regex::Regex> {
     static RE: OnceLock<Option<regex::Regex>> = OnceLock::new();
     RE.get_or_init(|| {
@@ -52,6 +54,7 @@ fn address_re() -> Option<&'static regex::Regex> {
 
 /// The web addresses written in `text`, as `http(s)` URLs, in order and
 /// without duplicates. A bare `www.` or domain name becomes `https://`.
+#[cfg(test)]
 pub(super) fn addresses_in(text: &str) -> Vec<String> {
     let Some(re) = address_re() else {
         return Vec::new();

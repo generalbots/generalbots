@@ -28,7 +28,8 @@ pub use analytics::{
     get_analytics, get_sla, list_channels, list_csat, list_deflection, rate_session,
 };
 pub use conversation::{list_messages, post_message};
-pub use queue::{claim_item, list_queue, resolve_item};
+pub use queue::{claim_item, resolve_item};
+pub(crate) use queue::list_queue;
 pub use transcripts::{get_transcript, list_transcripts};
 pub use transfer::transfer_item;
 

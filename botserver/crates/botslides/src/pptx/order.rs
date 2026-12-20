@@ -75,6 +75,7 @@ pub fn slide_order(bytes: &[u8]) -> Result<Vec<SlideRef>, String> {
 }
 
 /// Slide part names (`ppt/slides/slideN.xml`) in presentation order.
+#[cfg(test)]
 pub fn slide_part_names(bytes: &[u8]) -> Result<Vec<String>, String> {
     Ok(slide_order(bytes)?
         .into_iter()

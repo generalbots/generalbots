@@ -9,9 +9,8 @@
 //! plus the exact calling convention of the keywords a generated automation
 //! realistically uses; anything not listed must not be emitted.
 
-use super::get_unavailable_keywords;
 #[cfg(test)]
-use super::get_all_keywords;
+use super::{get_all_keywords, get_unavailable_keywords};
 
 /// `(keyword, signature)` for the keywords worth generating. Kept short on
 /// purpose: a long, wrong list is worse than a short, right one, and the

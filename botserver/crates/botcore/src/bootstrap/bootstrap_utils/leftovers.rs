@@ -5,6 +5,7 @@
 //! stopped them until now. This module kills those processes at the start of
 //! the bootstrap so they release their ports and memory.
 
+#[cfg(windows)]
 use log::{info, warn};
 
 #[cfg(not(windows))]
@@ -110,6 +111,7 @@ fn stop_stack_embedding_engine() -> usize {
 }
 
 /// Whether `cmd_line` indicates an embedding engine (not the chat engine).
+#[cfg(any(windows, test))]
 fn is_embedding_engine(cmd_line: &str) -> bool {
     let args: Vec<&str> = cmd_line.split_whitespace().collect();
     if args.contains(&"--embeddings") {

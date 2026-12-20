@@ -814,7 +814,6 @@ dependencies = [
  "tower 0.5.3",
  "tower-layer",
  "tower-service",
- "tracing",
 ]
 
 [[package]]
@@ -854,29 +853,6 @@ dependencies = [
  "sync_wrapper",
  "tower-layer",
  "tower-service",
- "tracing",
-]
-
-[[package]]
-name = "axum-extra"
-version = "0.12.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "be44683b41ccb9ab2d23a5230015c9c3c55be97a25e4428366de8873103f7970"
-dependencies = [
- "axum 0.8.9",
- "axum-core 0.5.6",
- "bytes",
- "futures-core",
- "futures-util",
- "headers",
- "http",
- "http-body",
- "http-body-util",
- "mime",
- "pin-project-lite",
- "tower-layer",
- "tower-service",
- "tracing",
 ]
 
 [[package]]
@@ -1125,7 +1101,6 @@ dependencies = [
  "botsettings",
  "chrono",
  "diesel",
- "diesel_migrations",
  "jsonwebtoken",
  "r2d2",
  "regex",
@@ -1136,6 +1111,16 @@ dependencies = [
  "tracing",
  "uuid",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "botagents"
+version = "7.1.3"
+dependencies = [
+ "botcontracts",
+ "botroleengines",
+ "botscale",
+ "botscale-pg",
 ]
 
 [[package]]
@@ -1182,7 +1167,6 @@ dependencies = [
  "diesel",
  "futures-util",
  "log",
- "postgres",
  "serde",
  "serde_json",
  "tokio",
@@ -1212,9 +1196,6 @@ dependencies = [
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",
- "tauri-plugin-geolocation",
- "tauri-plugin-http",
- "tauri-plugin-notification",
  "tauri-plugin-single-instance",
  "thiserror 2.0.21",
  "tokio",
@@ -1275,7 +1256,9 @@ version = "7.1.3"
 dependencies = [
  "async-stream",
  "axum 0.7.9",
+ "botcontracts",
  "botlib",
+ "botscale-pg",
  "botschema",
  "botsecurity",
  "botsecurity-core",
@@ -1295,7 +1278,6 @@ version = "7.1.3"
 dependencies = [
  "async-trait",
  "axum 0.7.9",
- "botbasic_compiler",
  "botbasic_core",
  "botcore",
  "botlib",
@@ -1304,7 +1286,6 @@ dependencies = [
  "botsecurity-auth",
  "chrono",
  "diesel",
- "futures",
  "log",
  "once_cell",
  "r2d2",
@@ -1542,7 +1523,6 @@ dependencies = [
  "diesel",
  "log",
  "redis",
- "rhai",
  "serde",
  "serde_json",
  "tokio",
@@ -1581,7 +1561,6 @@ dependencies = [
  "async-trait",
  "chrono",
  "serde",
- "serde_json",
  "thiserror 2.0.21",
  "uuid",
 ]
@@ -1591,7 +1570,6 @@ name = "botbrazil"
 version = "7.1.3"
 dependencies = [
  "chrono",
- "log",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
@@ -1749,7 +1727,6 @@ name = "botclock"
 version = "7.1.3"
 dependencies = [
  "chrono",
- "rust_decimal",
  "rust_decimal_macros",
  "serde",
  "thiserror 2.0.21",
@@ -1864,6 +1841,49 @@ dependencies = [
 ]
 
 [[package]]
+name = "botcontracts"
+version = "7.1.3"
+dependencies = [
+ "botcontracts-ai",
+ "botcontracts-auth",
+ "botcontracts-events",
+ "botcontracts-storage",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "botcontracts-ai"
+version = "7.1.3"
+dependencies = [
+ "serde",
+]
+
+[[package]]
+name = "botcontracts-auth"
+version = "7.1.3"
+dependencies = [
+ "serde",
+]
+
+[[package]]
+name = "botcontracts-events"
+version = "7.1.3"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "botcontracts-storage"
+version = "7.1.3"
+dependencies = [
+ "botcontracts-events",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "botcore"
 version = "7.1.3"
 dependencies = [
@@ -1872,10 +1892,12 @@ dependencies = [
  "axum 0.7.9",
  "base64 0.23.1",
  "botbasic_types",
+ "botcontracts",
  "botcorepkg",
  "botcoresecrets",
  "botlib",
  "botlog",
+ "botscale-pg",
  "botschema",
  "botsecurity-core",
  "botsecurity-crypto",
@@ -1883,7 +1905,6 @@ dependencies = [
  "chrono",
  "cron",
  "diesel",
- "diesel_migrations",
  "dirs 5.0.1",
  "dotenvy",
  "flate2",
@@ -1926,13 +1947,10 @@ version = "7.1.3"
 dependencies = [
  "anyhow",
  "async-trait",
- "axum 0.7.9",
- "base64 0.23.1",
  "botlib",
  "botschema",
  "chrono",
  "diesel",
- "futures",
  "log",
  "r2d2",
  "redis",
@@ -1942,7 +1960,6 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.21",
  "tokio",
- "tokio-stream",
  "toml 0.8.2",
  "uuid",
 ]
@@ -1956,11 +1973,13 @@ dependencies = [
  "async-trait",
  "axum 0.7.9",
  "base64 0.23.1",
+ "botcontracts",
  "botcore",
  "botcoresecrets",
  "botemail",
  "botlib",
  "botlog",
+ "botscale-pg",
  "botschema",
  "botsecurity",
  "chrono",
@@ -2157,7 +2176,6 @@ dependencies = [
  "serde",
  "serde_json",
  "tokio",
- "tokio-stream",
  "uuid",
 ]
 
@@ -2190,12 +2208,14 @@ version = "7.1.3"
 dependencies = [
  "axum 0.7.9",
  "base64 0.23.1",
+ "botcontracts",
+ "botcontracts-storage",
  "botcore",
  "botdrive",
  "botlib",
+ "botscale-pg",
  "botsecurity-core",
  "botuifragments",
- "botzip",
  "calamine",
  "chrono",
  "diesel",
@@ -2301,7 +2321,6 @@ dependencies = [
  "anyhow",
  "async-trait",
  "axum 0.7.9",
- "axum-extra",
  "base64 0.23.1",
  "botcalendar",
  "botcoresecrets",
@@ -2313,7 +2332,6 @@ dependencies = [
  "botsecurity-crypto",
  "chrono",
  "diesel",
- "futures",
  "hex",
  "hmac 0.12.1",
  "image",
@@ -2330,7 +2348,6 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.21",
  "tokio",
- "tower 0.4.13",
  "tower-http",
  "tracing",
  "url",
@@ -2402,6 +2419,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "botgateway"
+version = "7.1.3"
+dependencies = [
+ "botcontracts",
+ "botscale",
+ "botscale-pg",
+ "botserver",
+]
+
+[[package]]
 name = "botgit"
 version = "7.1.3"
 dependencies = [
@@ -2467,6 +2494,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "botinference"
+version = "7.1.3"
+dependencies = [
+ "botcontracts",
+ "botroleengines",
+ "botscale",
+ "botscale-pg",
+]
+
+[[package]]
 name = "botinstagram"
 version = "7.1.3"
 dependencies = [
@@ -2523,6 +2560,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "botintegrationworker"
+version = "7.1.3"
+dependencies = [
+ "botcontracts",
+ "botroleengines",
+ "botscale",
+ "botscale-pg",
+]
+
+[[package]]
 name = "botinventory"
 version = "7.1.3"
 dependencies = [
@@ -2547,7 +2594,6 @@ dependencies = [
  "chrono",
  "diesel",
  "log",
- "rust_decimal",
  "serde",
  "serde_json",
  "tokio",
@@ -2690,6 +2736,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "botmail"
+version = "7.1.3"
+dependencies = [
+ "botcontracts",
+ "botroleengines",
+ "botscale",
+ "botscale-pg",
+]
+
+[[package]]
 name = "botmaintenance"
 version = "7.1.3"
 dependencies = [
@@ -2816,7 +2872,6 @@ dependencies = [
  "chrono",
  "diesel",
  "log",
- "rust_decimal",
  "serde",
  "serde_json",
  "tokio",
@@ -2904,6 +2959,16 @@ dependencies = [
  "anyhow",
  "botlib",
  "sysinfo",
+]
+
+[[package]]
+name = "botoffice"
+version = "7.1.3"
+dependencies = [
+ "botcontracts",
+ "botroleengines",
+ "botscale",
+ "botscale-pg",
 ]
 
 [[package]]
@@ -3089,6 +3154,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "botrealtime-role"
+version = "7.1.3"
+dependencies = [
+ "botcontracts",
+ "botscale",
+ "botscale-pg",
+ "botui",
+]
+
+[[package]]
 name = "botresearch"
 version = "7.1.3"
 dependencies = [
@@ -3122,6 +3197,26 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 2.0.21",
+ "uuid",
+]
+
+[[package]]
+name = "botroleengines"
+version = "7.1.3"
+dependencies = [
+ "base64 0.23.1",
+ "botautomation",
+ "botcontracts",
+ "botcoresecrets",
+ "botdocs",
+ "botemail",
+ "botintegrations",
+ "botllm",
+ "botscale-pg",
+ "hex",
+ "serde_json",
+ "sha2 0.10.9",
+ "tokio",
  "uuid",
 ]
 
@@ -3163,6 +3258,39 @@ dependencies = [
  "serde_json",
  "tokio",
  "uuid",
+]
+
+[[package]]
+name = "botscale"
+version = "7.1.3"
+dependencies = [
+ "botcontracts",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "botscale-pg"
+version = "7.1.3"
+dependencies = [
+ "botcontracts",
+ "botscale",
+ "diesel",
+ "hex",
+ "log",
+ "reqwest 0.12.28",
+ "serde_json",
+ "sha2 0.10.9",
+ "uuid",
+]
+
+[[package]]
+name = "botscheduler"
+version = "7.1.3"
+dependencies = [
+ "botcontracts",
+ "botscale",
+ "botscale-pg",
 ]
 
 [[package]]
@@ -3266,7 +3394,6 @@ dependencies = [
  "chrono",
  "diesel",
  "futures-util",
- "governor",
  "hex",
  "hmac 0.12.1",
  "log",
@@ -3285,7 +3412,6 @@ dependencies = [
  "tower-http",
  "tracing",
  "url",
- "urlencoding",
  "uuid",
  "zip",
 ]
@@ -3299,7 +3425,6 @@ dependencies = [
  "base64 0.23.1",
  "botcoresecrets",
  "botlib",
- "botsecurity-core",
  "chrono",
  "hex",
  "rand 0.9.4",
@@ -3378,6 +3503,7 @@ dependencies = [
  "botcompliance",
  "botconnectors",
  "botconsent",
+ "botcontracts",
  "botcore",
  "botcorebot",
  "botcoredirectory",
@@ -3436,6 +3562,8 @@ dependencies = [
  "botretail",
  "botsales",
  "botsampledata",
+ "botscale",
+ "botscale-pg",
  "botschema",
  "botsearch",
  "botsecurity",
@@ -3594,7 +3722,6 @@ dependencies = [
  "botsecurity-core",
  "botsheet-core",
  "botuifragments",
- "botzip",
  "calamine",
  "cfb 0.14.0",
  "chrono",
@@ -3652,7 +3779,6 @@ dependencies = [
  "botsecurity-auth",
  "botsecurity-core",
  "botuifragments",
- "botzip",
  "chrono",
  "diesel",
  "flate2",
@@ -3729,7 +3855,6 @@ dependencies = [
  "cron",
  "diesel",
  "log",
- "redis",
  "serde",
  "serde_json",
  "tokio",
@@ -3896,9 +4021,12 @@ version = "7.1.3"
 dependencies = [
  "anyhow",
  "axum 0.7.9",
+ "botcontracts",
  "botlib",
+ "botscale",
  "botsecurity-core",
  "futures-util",
+ "governor",
  "http",
  "log",
  "mime_guess",
@@ -3940,6 +4068,7 @@ dependencies = [
  "base64 0.23.1",
  "botautotask",
  "botbasic_ai",
+ "botcontracts",
  "botcore",
  "botcoresecrets",
  "botdeployment",
@@ -3947,10 +4076,10 @@ dependencies = [
  "botllm",
  "botlog",
  "botresearch",
+ "botscale-pg",
  "botsecurity-auth",
  "botsecurity-core",
  "botsources",
- "botxrm",
  "chrono",
  "diesel",
  "futures",
@@ -3967,6 +4096,25 @@ dependencies = [
  "tokio",
  "tokio-tungstenite",
  "uuid",
+]
+
+[[package]]
+name = "botvibe-control"
+version = "7.1.3"
+dependencies = [
+ "botcontracts",
+ "botscale",
+ "botscale-pg",
+]
+
+[[package]]
+name = "botvibe-host"
+version = "7.1.3"
+dependencies = [
+ "botcontracts",
+ "botscale",
+ "botscale-pg",
+ "botvibe",
 ]
 
 [[package]]
@@ -4091,7 +4239,6 @@ dependencies = [
  "chrono-tz",
  "csv",
  "diesel",
- "diesel_migrations",
  "log",
  "regex",
  "reqwest 0.12.28",
@@ -5193,12 +5340,6 @@ name = "data-encoding"
 version = "2.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a4ae5f15dda3c708c0ade84bfee31ccab44a3da4f88015ed22f63732abe300c8"
-
-[[package]]
-name = "data-url"
-version = "0.3.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "be1e0bca6c3637f992fc1cc7cbc52a78c1ef6db076dbf1059c4323d6a2048376"
 
 [[package]]
 name = "dbus"
@@ -6641,30 +6782,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "headers"
-version = "0.4.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b3314d5adb5d94bcdf56771f2e50dbbc80bb4bdf88967526706205ac9eff24eb"
-dependencies = [
- "base64 0.22.1",
- "bytes",
- "headers-core",
- "http",
- "httpdate",
- "mime",
- "sha1 0.10.6",
-]
-
-[[package]]
-name = "headers-core"
-version = "0.3.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "54b4a22553d4242c49fddb9ba998a99962b5cc6f22cb5a3482bec22522403ce4"
-dependencies = [
- "http",
-]
-
-[[package]]
 name = "heck"
 version = "0.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7761,20 +7878,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c41e0c4fef86961ac6d6f8a82609f55f31b05e4fce149ac5710e439df7619ba4"
 
 [[package]]
-name = "mac-notification-sys"
-version = "0.6.15"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fd604973958ddcc11b561193c0fb96ba146506ef2f231ef2e7c35fd2cbc9beca"
-dependencies = [
- "cc",
- "log",
- "objc2",
- "objc2-foundation",
- "time",
- "uuid",
-]
-
-[[package]]
 name = "mac_address"
 version = "1.1.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8193,20 +8296,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b11ce00d2594068e8a27c9146fdc5cf9f3ac38eb42c7cd34d05fea618873ac9f"
 dependencies = [
  "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "notify-rust"
-version = "4.18.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c5b4c1b4f2aa9f25f63a7a49d3dd0ed567b3670da15330a66b29434be899b891"
-dependencies = [
- "futures-lite",
- "log",
- "mac-notification-sys",
- "serde",
- "tauri-winrt-notification",
- "zbus",
 ]
 
 [[package]]
@@ -11557,64 +11646,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "tauri-plugin-geolocation"
-version = "2.3.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0366e51823ad001ff1a47f116cd34ddfea3d94ebeb2309caf42e290dec27e0a6"
-dependencies = [
- "log",
- "serde",
- "serde_json",
- "tauri",
- "tauri-plugin",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "tauri-plugin-http"
-version = "2.8.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2c57e3451553f95a1db3bfed6a358a77ce5080b6399a242c6eadac113f97abd2"
-dependencies = [
- "bytes",
- "cookie_store",
- "data-url",
- "http",
- "regex",
- "reqwest 0.12.28",
- "schemars 0.8.22",
- "serde",
- "serde_json",
- "tauri",
- "tauri-plugin",
- "tauri-plugin-fs",
- "thiserror 2.0.21",
- "tokio",
- "url",
- "urlpattern",
-]
-
-[[package]]
-name = "tauri-plugin-notification"
-version = "2.8.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "14a226bfb8189ec4ab2c1936e66330ad06c44d9f6c54a674338208491dee177f"
-dependencies = [
- "log",
- "notify-rust",
- "rand 0.10.1",
- "serde",
- "serde_json",
- "serde_repr",
- "tauri",
- "tauri-plugin",
- "thiserror 2.0.21",
- "time",
- "url",
- "zbus",
-]
-
-[[package]]
 name = "tauri-plugin-single-instance"
 version = "2.5.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -11727,17 +11758,6 @@ dependencies = [
  "dunce",
  "embed-resource",
  "toml 1.1.2+spec-1.1.0",
-]
-
-[[package]]
-name = "tauri-winrt-notification"
-version = "0.7.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9ed071c670382e85fc2f48ae706492d8c338f4f89bf72520d32f8abfe880aade"
-dependencies = [
- "thiserror 2.0.21",
- "windows 0.61.3",
- "windows-version",
 ]
 
 [[package]]

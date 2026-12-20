@@ -19,7 +19,6 @@ botsettings = { workspace = true }
 botsecurity-core = { workspace = true }
 chrono = { workspace = true, features = ["serde"] }
 diesel = { workspace = true, features = ["postgres", "r2d2", "chrono", "serde_json", "uuid"] }
-diesel_migrations = { workspace = true }
 r2d2 = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }

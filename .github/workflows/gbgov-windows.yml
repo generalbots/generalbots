@@ -83,7 +83,7 @@ jobs:
         # They are skipped so this gate reports what the edition changes;
         # remove a line as soon as `main` fixes the test.
         run: >
-          cargo test -p botserver --bin botserver --no-default-features
+          cargo test -p botserver --lib --no-default-features
           --features ${{ env.GBLITE_FEATURES }} --no-fail-fast --
           --skip every_registry_app_has_a_verb_a_deep_link_and_a_ui_hint
           --skip every_command_targets_a_registered_app

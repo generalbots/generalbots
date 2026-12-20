@@ -6,9 +6,7 @@ use chrono::Duration;
 use serde_json::json;
 use uuid::Uuid;
 
-#[path = "tests_support.rs"]
-mod support;
-use support::*;
+use super::tests_support::*;
 
 #[test]
 fn manifest_digest_and_drift_ignore_generation_time() {

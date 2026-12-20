@@ -16,6 +16,14 @@ var METRIC_LABELS = {
   replied: ["campaigns-table-replied", "Replied"],
   failed: ["status-failed", "Failed"],
 };
+var MONITOR_ACTIONS = {
+  request: ["requestApproval", "campaigns-approval-request", "Request review"],
+  approve: ["decideApproval", "campaigns-approval-approve", "Approve", "approve"],
+  reject: ["decideApproval", "campaigns-approval-reject", "Reject", "reject"],
+  publish: ["openPublish", "campaigns-publish-btn", "Publish"],
+  edit: ["showModal", "action-edit", "Edit"],
+  remove: ["remove", "action-delete", "Delete"],
+};
 
 function label(key, fallback, params) {
   var text = typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
@@ -43,6 +51,26 @@ function metricCell(field, value) {
 
 function totalValue(count, measuredRows) {
   return measuredRows > 0 ? String(count) : "—";
+}
+
+function monitorActionButton(command) {
+  var action = MONITOR_ACTIONS[command];
+  var variant = command === "publish" ? " primary" : "";
+  var style = command === "remove" ? ' style="color:var(--id-danger-text)"' : "";
+  return '<button type="button" class="campaign-action-btn' + variant + '" data-monitor-action="' + command + '"' + style + '>' +
+    escapeHtml(label(action[1], action[2])) + "</button> ";
+}
+
+function dispatchMonitorAction(event) {
+  var button = event.target.closest("button[data-monitor-action]");
+  if (!button || !event.currentTarget.contains(button)) return;
+  var row = button.closest("tr[data-id]");
+  var command = button.dataset.monitorAction;
+  if (!row || !row.dataset.id || !Object.hasOwn(MONITOR_ACTIONS, command)) return;
+  var action = MONITOR_ACTIONS[command];
+  var actions = window.CampStudio.actions;
+  if (action[3]) actions[action[0]](row.dataset.id, action[3]);
+  else actions[action[0]](row.dataset.id);
 }
 
 window.CampStudio.monitor = {
@@ -104,6 +132,10 @@ window.CampStudio.monitor = {
     var tbody = document.getElementById("studio-monitor-body");
     var totalsEl = document.getElementById("studio-monitor-totals");
     if (!tbody) return;
+    if (!tbody.dataset.monitorActionsBound) {
+      tbody.addEventListener("click", dispatchMonitorAction);
+      tbody.dataset.monitorActionsBound = "true";
+    }
 
     var monitor = window.CampStudio.monitor;
     var normalize = monitor.normalizeMetrics;
@@ -150,12 +182,9 @@ window.CampStudio.monitor = {
         '<td><span class="campaign-approval ' + escapeHtml(r.approval) + '">' + escapeHtml(label("campaigns-approval-" + r.approval, r.approval)) + "</span></td>" +
         '<td class="studio-m-recipients" data-campaign-id="' + encodeURIComponent(r.id) + '">…</td>' +
         '<td class="studio-m-actions">' +
-        (r.approval === "none" ? '<button class="campaign-action-btn" onclick="window.CampStudio.actions.requestApproval(\'' + encodeURIComponent(r.id) + '\')">' + escapeHtml(label("campaigns-approval-request", "Request review")) + '</button> ' : "") +
-        (r.approval === "pending" ? '<button class="campaign-action-btn" onclick="window.CampStudio.actions.decideApproval(\'' + encodeURIComponent(r.id) + '\',\'approve\')">' + escapeHtml(label("campaigns-approval-approve", "Approve")) + '</button> ' +
-          '<button class="campaign-action-btn" onclick="window.CampStudio.actions.decideApproval(\'' + encodeURIComponent(r.id) + '\',\'reject\')">' + escapeHtml(label("campaigns-approval-reject", "Reject")) + '</button> ' : "") +
-        '<button class="campaign-action-btn primary" onclick="window.CampStudio.actions.openPublish(\'' + encodeURIComponent(r.id) + '\')">Publish ' + (window.GBIcons ? window.GBIcons.html("rocket", 14) : "") + '</button> ' +
-        '<button class="campaign-action-btn" onclick="window.CampStudio.actions.edit(\'' + encodeURIComponent(r.id) + '\')">Edit</button> ' +
-        '<button class="campaign-action-btn" onclick="window.CampStudio.actions.remove(\'' + encodeURIComponent(r.id) + '\')" style="color:var(--danger,#ef4444);">Delete</button>' +
+        (r.approval === "none" || r.approval === "rejected" ? monitorActionButton("request") : "") +
+        (r.approval === "pending" ? monitorActionButton("approve") + monitorActionButton("reject") : "") +
+        monitorActionButton("publish") + monitorActionButton("edit") + monitorActionButton("remove") +
         "</td></tr>";
     }).join("");
 
@@ -163,6 +192,15 @@ window.CampStudio.monitor = {
       var cell = tbody.querySelector('.studio-m-recipients[data-campaign-id="' + encodeURIComponent(r.id) + '"]');
       if (!cell) return;
       window.CampStudio.api.recipients(r.id).then(function (data) {
+        // Pin the fingerprint to the displayed preview, never a silent refetch on click.
+        if (data.fingerprint) {
+          cell.dataset.fingerprint = data.fingerprint;
+          if (r.approval === "pending" && data.approval &&
+              data.approval.fingerprint !== data.fingerprint) {
+            var approve = cell.closest("tr").querySelector('[data-monitor-action="approve"]');
+            if (approve) approve.outerHTML = monitorActionButton("request");
+          }
+        }
         cell.textContent = data.recipients + " / " + (data.recipients + data.excluded);
         cell.setAttribute("title", data.recipients + " eligible, " + data.excluded + " excluded by consent");
       }).catch(function () { cell.textContent = "—"; });

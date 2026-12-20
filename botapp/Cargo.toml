@@ -25,15 +25,11 @@ env_logger = { workspace = true }
 argon2 = { workspace = true }
 
 # ─── TAURI 2.12 (Desktop/Mobile) ───
-# #2009 — 2.12 + tauri-plugin-http 2.8 move tauri-utils to urlpattern 0.6,
+# #2009 — Tauri 2.12 moves tauri-utils to urlpattern 0.6,
 # which drops the whole unimplemented unic-* family (5 advisories).
 tauri = { version = "2.12", features = ["tray-icon", "image-ico", "image-png", "unstable"] }
-tauri-build = "2.6"
 tauri-plugin-dialog = "2.7"
-tauri-plugin-notification = "2.8"
-tauri-plugin-http = "2.8"
 opener = "0.7"
-tauri-plugin-geolocation = "2.3"
 # One running copy per person (desktop/single_instance.rs). The gbgov merge
 # added the call site without the manifest entry, breaking desktop builds.
 tauri-plugin-single-instance = "2.5"
@@ -61,7 +57,7 @@ botvideo = { workspace = true }
 # Core helpers (SafeCommand, compact logger) are used only by the desktop
 # module, which is itself compiled only on non-mobile targets. Keeping botlib
 # here excludes diesel/pq-sys/libpq from the Android and iOS cross-links.
-botlib = { workspace = true, default-features = false, features = ["http-client", "i18n"] }
+botlib = { workspace = true, features = ["http-client", "i18n"] }
 
 # Unix process control
 [target.'cfg(unix)'.dependencies]

@@ -243,7 +243,6 @@ fn has_tool(tools: &[Value], name: &str) -> bool {
 
 fn reply_for(body: &Value, counter: u64) -> Value {
     let tools = tools_list(body);
-    let tool_names: Vec<Value> = tools.iter().map(tool_name).collect();
     let items = body
         .get("input")
         .and_then(Value::as_array)
@@ -319,9 +318,9 @@ fn reply_for(body: &Value, counter: u64) -> Value {
             });
         }
     };
-    let (name, args) = if tool_names.contains(&json!("shell_command")) {
+    let (name, args) = if has_tool(&tools, "shell_command") {
         ("shell_command", json!({"command": cmd}))
-    } else if tool_names.contains(&json!("exec_command")) {
+    } else if has_tool(&tools, "exec_command") {
         ("exec_command", json!({"cmd": cmd}))
     } else {
         ("shell", json!({"command": ["bash", "-lc", cmd]}))

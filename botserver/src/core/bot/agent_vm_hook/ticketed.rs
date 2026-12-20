@@ -4,20 +4,7 @@
 
 use super::*;
 
-/// Execute code in the user's VM within the conversation folder. Returns
-/// (success, stdout, stderr) or None if the service is absent.
-pub async fn exec_in_user_vm(
-    ticket: crate::core::bot::pipeline::vm_consent::VmConsent,
-    user_id: uuid::Uuid,
-    session_id: uuid::Uuid,
-    language: &str,
-    code: &str,
-) -> Option<(bool, String, String)> {
-    exec_in_user_vm_with_timeout(ticket, user_id, session_id, language, code, 60_000, &[]).await
-}
-
-/// Same as [`exec_in_user_vm`] with an explicit timeout (bounded by the
-/// native tool to 120s) and optional third-party packages to install first.
+/// Run in the conversation folder with an explicit timeout and optional packages.
 pub async fn exec_in_user_vm_with_timeout(
     ticket: crate::core::bot::pipeline::vm_consent::VmConsent,
     user_id: uuid::Uuid,
@@ -76,7 +63,7 @@ pub async fn write_session_file(
 /// What a live terminal run produced: its whole output (stdout, then
 /// stderr) and the program's exit code (`timeout` reports 124 when the limit
 /// was reached).
-#[cfg(feature = "agent-vm")]
+#[cfg(all(feature = "agent-vm", windows))]
 pub(crate) struct TerminalRun {
     pub output: String,
     pub exit_code: Option<i32>,
@@ -88,7 +75,7 @@ pub(crate) struct TerminalRun {
 /// decision for this conversation. It goes through the same guarded Incus
 /// command as every other VM exec (`AGENT_INCUS_BIN`, so the WSL wrapper on
 /// Windows).
-#[cfg(feature = "agent-vm")]
+#[cfg(all(feature = "agent-vm", windows))]
 pub(crate) async fn run_in_terminal(
     ticket: crate::core::bot::pipeline::vm_consent::VmConsent,
     user_id: uuid::Uuid,
@@ -152,7 +139,7 @@ pub(crate) async fn run_in_terminal(
 /// The in-VM script: the command reaches `bash -l` as a 0600 file decoded
 /// from base64, so no quoting of the person's command crosses the host
 /// shell or the WSL wrapper.
-#[cfg(feature = "agent-vm")]
+#[cfg(all(feature = "agent-vm", any(windows, test)))]
 fn terminal_script(command: &str, timeout_secs: u64) -> String {
     use base64::Engine;
 
@@ -163,7 +150,7 @@ fn terminal_script(command: &str, timeout_secs: u64) -> String {
     )
 }
 
-#[cfg(feature = "agent-vm")]
+#[cfg(all(feature = "agent-vm", windows))]
 fn publish_line(thread_id: &str, run_id: &str, line: &str, stream: &str) {
     let line = line.trim_end();
     if line.is_empty() {

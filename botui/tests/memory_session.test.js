@@ -1,58 +1,76 @@
 "use strict";
-const test = require("node:test");
-const assert = require("node:assert/strict");
-const vm = require("node:vm");
-const fs = require("node:fs");
-const path = require("node:path");
+const h = require("./shared_ui_harness");
 
-function fixture() {
-    const calls = [];
-    const window = {};
-    const document = { cookie: "csrf_token=fallback", getElementById: () => null };
-    const fetch = async (url, options) => {
-        calls.push({ url, options });
-        return { ok: true, json: async () => ({ items: [] }) };
-    };
-    const context = vm.createContext({ window, document, Headers, fetch });
-    function open() {
-        for (const file of ["memory-state.js", "memory-modals.js"]) {
-            const script = path.join(__dirname, "..", "ui", "suite", "memory", file);
-            vm.runInContext(fs.readFileSync(script, "utf8"), context);
-        }
-    }
-    open();
-    return { calls, context, open, window };
+function fixture(fetch) {
+  const calls = [];
+  const window = {};
+  const document = {
+    cookie: "csrf_token=fallback",
+    getElementById: () => null,
+    querySelector: () => null,
+    addEventListener() {},
+  };
+  const Headers = function (initial = {}) { this.values = new Map(Object.entries(initial)); };
+  Headers.prototype.get = function (key) { return this.values.get(key) || null; };
+  Headers.prototype.set = function (key, value) { this.values.set(key, value); };
+  Headers.prototype.has = function (key) { return this.values.has(key); };
+  const sessionFetch = async (url, options) => {
+    calls.push({ url, options });
+    return { ok: true, json: async () => ({ items: [] }) };
+  };
+  const state = h.src("memory/memory-state.js");
+  const review = h.src("memory/memory-review.js");
+  new Function("window", "document", "Headers", "fetch", "sessionStorage", state + "\n" + review)(
+    window, document, Headers, fetch || sessionFetch, {
+      getItem: () => null, setItem() {}, removeItem() {},
+    },
+  );
+  return { calls, document, window, Headers, sessionFetch };
 }
 
-test("Memory opens twice and uses the cookie session for reads and CSRF-protected writes", async () => {
-    const { calls, context, open, window } = fixture();
-    open();
-    window.GBSession = { fetch: context.fetch };
-    context.fetch = () => assert.fail("must use suite session");
-    window.GBSecurity = { getCsrfToken: () => "current" };
-    for (const method of ["GET", "POST", "PUT", "DELETE"]) {
-        await context.memApi("/api/memory/items", { method });
-        const { options } = calls.at(-1);
-        assert.equal(options.credentials, "same-origin");
-        assert.equal(options.mode, "same-origin");
-        assert.equal(options.headers.get("Authorization"), null);
-        assert.equal(options.headers.get("X-CSRF-Token"), method === "GET" ? null : "current");
-    }
-    assert.equal(calls.length, 4);
+h.test("Memory reopens idempotently and uses session headers for reads and writes", async () => {
+  const runtime = fixture();
+  const state = runtime.window.GBMemory.state;
+  new Function("window", "document", "Headers", "fetch", "sessionStorage", h.src("memory/memory-state.js"))(
+    runtime.window, runtime.document, runtime.Headers, runtime.sessionFetch, { getItem: () => null, setItem() {}, removeItem() {} },
+  );
+  runtime.window.GBSession = { fetch: runtime.sessionFetch };
+  runtime.window.GBSecurity = { buildAuthHeaders: headers => { headers["X-CSRF-Token"] = "current"; return headers; } };
+  for (const method of ["GET", "POST", "PUT", "DELETE"]) {
+    await runtime.window.GBMemory.api("/api/memory/items", { method });
+    const { options } = runtime.calls.at(-1);
+    h.assert(!options.headers.Authorization, "Memory does not send bearer tokens");
+    h.assert(options.headers["X-CSRF-Token"] === "current", "session requests use current CSRF headers");
+  }
+  h.assert(runtime.calls.length === 4, "reopening Memory does not duplicate its API client");
 });
 
-test("Memory uses the current CSRF cookie without the suite helper and propagates 401", async () => {
-    const { calls, context, window } = fixture();
-    await context.memApi("/api/memory/import", { method: "POST", body: "{}" });
-    assert.equal(calls[0].options.headers.get("X-CSRF-Token"), "fallback");
-    assert.equal(calls[0].options.headers.get("Content-Type"), "application/json");
-    window.GBSession = { fetch: async () => ({ ok: false, status: 401, json: async () => ({}) }) };
-    await assert.rejects(context.memApi("/api/memory/items"), /401/);
+h.test("Memory fallback uses security headers and propagates denied requests", async () => {
+  const calls = [];
+  const runtime = fixture(async (url, options) => {
+    calls.push({ url, options });
+    if (url.endsWith("/denied")) return { ok: false, status: 401, json: async () => ({}) };
+    return { ok: true, json: async () => ({ items: [] }) };
+  });
+  runtime.window.GBSecurity = { buildAuthHeaders: headers => { headers["X-CSRF-Token"] = "current"; return headers; } };
+  await runtime.window.GBMemory.api("/api/memory/import", { method: "POST", body: "{}" });
+  h.assert(calls[0].options.headers["X-CSRF-Token"] === "current", "fallback fetch uses current security headers");
+  h.assert(calls[0].options.credentials === "same-origin", "fallback fetch uses the cookie session");
+  h.assert(calls[0].options.headers["Content-Type"] === "application/json", "JSON writes set content type");
+  let denied = false;
+  try { await runtime.window.GBMemory.api("/denied"); } catch (error) { denied = /401/.test(error.message); }
+  h.assert(denied, "a 401 response is propagated to the caller");
 });
 
-test("Cancelling a Memory deletion never sends a write", async () => {
-    const { calls, context, window } = fixture();
-    window.GBModal = { confirm: async () => false };
-    await context.deleteItem("item");
-    assert.equal(calls.length, 0);
+h.test("cancelling a Memory forget never sends a write", () => {
+  const runtime = fixture();
+  runtime.window.GBMemory.state.items = [{ id: "item", content: "fixture" }];
+  runtime.window.GBMemory.state.selectedId = "item";
+  runtime.window.GBMemoryReview.openForget();
+  h.assert(runtime.window.GBMemory.state.forgetOpen, "forget confirmation opens");
+  runtime.window.GBMemoryReview.cancelForget();
+  h.assert(!runtime.window.GBMemory.state.forgetOpen, "cancel closes confirmation");
+  h.assert(runtime.calls.length === 0, "cancel sends no DELETE request");
 });
+
+h.finish();

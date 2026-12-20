@@ -51,13 +51,13 @@ fn manual_calculation_and_zero_denominator_derivatives_reconcile() {
     close(number(&zero_sheet, "Dados", "M2"), 0.0, "zero denominator M2");
     close(
         number(&zero_sheet, "Pivot Mensal", "F5"),
-        0.0,
-        "zero denominator F5",
+        162722.0,
+        "zero budget row drops from Jan/23 forecast",
     );
     close(
         number(&zero_sheet, "Pivot Mensal", "H5"),
-        0.0,
-        "zero denominator H5",
+        193311.0 / 162722.0,
+        "forecast attainment updates without error",
     );
     apply_k2_correction(&mut zero_sheet, 34145.0);
     assert_no_errors(&zero_sheet);
@@ -65,6 +65,11 @@ fn manual_calculation_and_zero_denominator_derivatives_reconcile() {
         number(&zero_sheet, "Dados", "M2"),
         0.0,
         "IFERROR fallback stays zero",
+    );
+    close(
+        number(&zero_sheet, "Pivot Mensal", "H5"),
+        193312.0 / 162722.0,
+        "attainment uses corrected revenue",
     );
     let zero_saved = save(&zero_sheet);
     let zero_saved_parts = read_entries(&zero_saved).expect("zero saved package");

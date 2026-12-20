@@ -6,7 +6,6 @@
 //! defaults (proxy, DNS, mail, media) are part of a fresh install and are
 //! installed after what they depend on.
 
-use super::*;
 use crate::package_manager::component::ComponentConfig;
 use std::collections::HashMap;
 

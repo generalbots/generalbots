@@ -114,7 +114,7 @@ fn legacy_rows_assign_to_the_branch_account_and_totals_by_currency() {
 
 #[test]
 fn ambiguous_contact_missing_branch_and_conflicting_mapping_stay_quarantined() {
-    let (installation, branches, accounts, rows) = fixture();
+    let (installation, branches, accounts, _) = fixture();
     let mut ambiguous = row(RecordKind::Invoice, 2001, 100, 10, 1000, "usd");
     ambiguous.candidate_branch_ids = vec![uuid(10), uuid(20)];
     let missing = LegacyCommercialRow {

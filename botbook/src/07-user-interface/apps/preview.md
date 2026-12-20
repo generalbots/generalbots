@@ -27,6 +27,10 @@ generation can be followed without guessing.
 
 ## Where it opens from
 
+In Chat, select **Preview** on an image attachment and then **Open in window**.
+Previous and Next move through that attachment group. **Recent previews**
+returns to an image without reopening the conversation first.
+
 Chat and other apps call `GBPreview.open(conversation, path)` with the
 conversation id and the workspace path. The window also accepts deep-link
 parameters (`conversation`/`conversation_id` and `path`/`file`) and falls back

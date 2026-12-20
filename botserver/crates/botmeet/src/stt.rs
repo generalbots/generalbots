@@ -17,7 +17,7 @@ use uuid::Uuid;
 use botcore::config::ConfigManager;
 use botcore::shared::state::AppState;
 
-const DEFAULT_PORT: &str = "8085";
+#[cfg(test)]
 const DEFAULT_BASE: &str = "http://127.0.0.1:8085";
 const DEFAULT_KEY: &str = "starter";
 const DEFAULT_EXTENSION: &str = "webm";
@@ -62,6 +62,7 @@ fn botmodels_api_key_from_vault() -> Option<String> {
 
 /// Accepts a bare host (`botmodels`), a host:port pair or a full URL and
 /// returns a base URL without a trailing slash.
+#[cfg(test)]
 fn normalize_base(host: Option<&str>, port: &str) -> String {
     let Some(host) = host.map(str::trim).filter(|host| !host.is_empty()) else {
         return DEFAULT_BASE.to_string();

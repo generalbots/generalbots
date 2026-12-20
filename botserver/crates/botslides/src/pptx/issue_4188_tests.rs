@@ -173,7 +173,7 @@ fn table_keeps_widths_heights_and_clamps_hostile_spans() {
 }
 
 #[test]
-fn shape_strokes_read_only_spPr_and_ignore_self_closing_or_text_outlines() {
+fn shape_strokes_read_only_sp_pr_and_ignore_self_closing_or_text_outlines() {
     let first = "<p:sp><p:spPr><a:solidFill><a:srgbClr val=\"FF0000\"/></a:solidFill>\
         <a:ln w=\"127000\"><a:solidFill><a:srgbClr val=\"00FF00\"/></a:solidFill></a:ln>\
         </p:spPr></p:sp>";
@@ -401,6 +401,7 @@ fn css_and_chart_render_fallbacks_reject_invalid_values() {
         }),
         image_url: None,
         image_fit: None,
+        inherited_elements: Vec::new(),
     };
     let css = slide_background_css(&gradient_slide, "#ffffff");
     assert!(!css.contains("NaN"));

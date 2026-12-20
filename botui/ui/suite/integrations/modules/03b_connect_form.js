@@ -45,7 +45,7 @@
     function credentialForm(provider, uid, heading, note) {
         return '<section class="integrations-detail-section"><div class="integrations-detail-section-head"><h4>' +
             namespace.escapeHtml(heading) + '</h4><span>Vault-backed</span></div>' +
-            '<form class="integrations-connect-form" data-connect-form novalidate>' +
+            '<form class="integrations-connect-form" method="post" data-connect-form novalidate>' +
             '<label class="integrations-connect-field"><span>' + namespace.escapeHtml(t("integrations-visibility-label", "Visibility")) + '</span>' +
             '<select name="visibility" data-visibility>' +
             '<option value="private">Only me (private)</option>' +
@@ -80,7 +80,7 @@
             '<details class="integrations-oauth-setup"><summary>App configuration (only without a managed app)</summary>' +
             '<p class="integrations-connect-help">A packaged desktop ships a managed public client, so Authorize works as-is. Self-hosted installations register one app at the provider console with this redirect URI and paste its client id here; no client secret is needed because the flow uses PKCE.</p>' +
             '<p class="integrations-connect-help"><code data-oauth-redirect>' + namespace.escapeHtml(redirectUri) + '</code></p>' +
-            '<form class="integrations-connect-form" data-oauth-client-form>' +
+            '<form class="integrations-connect-form" method="post" data-oauth-client-form>' +
             '<label class="integrations-field"><span class="integrations-field-label"><span>Client ID</span></span>' +
             '<input type="text" name="oauth_client_id" required autocomplete="off" aria-label="OAuth client id"></label>' +
             '<label class="integrations-field"><span class="integrations-field-label"><span>Client secret</span>' +

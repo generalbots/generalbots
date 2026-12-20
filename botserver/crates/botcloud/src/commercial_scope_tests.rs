@@ -1,10 +1,15 @@
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use crate::commercial_scope::{
+        authorize_scoped_job_or_event, authorize_scoped_notification, refusal_json,
+        scope_guc_values, ScopedConnectionState, ScopedResultCache,
+    };
     use botbilling::commercial::{
-        local_installation_id, ActorKind, CommercialActor, CustomerAccountIdentity,
+        local_installation_id, ActorKind, CommercialActor, CommercialContext,
+        CommercialOperation, CommercialRefusal, CommercialRefusalCode, CustomerAccountIdentity,
         CustomerAccountStatus, ProviderIdentity, ProviderStatus,
     };
+    use uuid::Uuid;
 
     fn seller(id: u128) -> ProviderIdentity {
         ProviderIdentity {

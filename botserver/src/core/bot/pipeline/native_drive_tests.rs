@@ -1,7 +1,5 @@
 use super::*;
 
-use super::*;
-
 /// #2143 gap A — the chat renderer resolves only `vmfile:` and `app://`
 /// links, so a `drive:` URL rendered as dead text and the artifact was
 /// unreachable. The emitted string must be one of those two prefixes.

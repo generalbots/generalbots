@@ -183,7 +183,7 @@ fn extract_period(text: &str, lowered: &str) -> (Option<String>, Option<String>)
     (None, None)
 }
 
-fn extract_metric(text: &str, lowered: &str) -> Option<String> {
+fn extract_metric(lowered: &str) -> Option<String> {
     if lowered.contains("pipeline") || lowered.contains("funil") || lowered.contains("booking") {
         return Some("pipeline".to_string());
     }
@@ -211,7 +211,7 @@ pub fn classify_prompt(text: &str) -> ParsedPrompt {
     } else {
         "en".to_string()
     };
-    let metric = extract_metric(original, &lowered);
+    let metric = extract_metric(&lowered);
     let (target_period, comparison_period) = extract_period(original, &lowered);
     let percent = first_percent(original);
     let detail_unit = extract_detail_unit(original);
@@ -226,7 +226,7 @@ pub fn classify_prompt(text: &str) -> ParsedPrompt {
         || lowered.contains("what was our revenue")
         || lowered.contains("what is our revenue")
         || lowered.contains("quanto de faturamento")
-        || (lowered.ends_with('?') && percent.is_none() && extract_metric(original, &lowered).is_some());
+        || (lowered.ends_with('?') && percent.is_none() && metric.is_some());
     let growth_verb = lowered.contains("aument") || lowered.contains("cresc")
         || lowered.contains("increase") || lowered.contains("grow")
         || lowered.contains("raise") || lowered.contains("dobrar") || lowered.contains("double");
@@ -288,7 +288,7 @@ pub fn interpret_request(
     let explicit_metric = parsed.metric.clone().or(request_metric);
     let metric = match explicit_metric.as_deref() {
         Some(value) => canonical_metric(Some(value)),
-        None => "net_invoiced_revenue".to_string(),
+        None => super::money::default_metric(),
     };
     let explicit_period = request
         .period
@@ -370,29 +370,4 @@ pub fn interpret_request(
         read_only: parsed.read_only,
         unresolved_inputs: unresolved,
     }
-}
-
-pub fn format_intent_summary(intent: &IntentInterpretation) -> String {
-    format!(
-        "metric={} change={}% comparison={} target={} scope={} period={} provisional={}",
-        intent.metric,
-        intent
-            .relative_change_percent
-            .clone()
-            .unwrap_or_else(|| "missing".to_string()),
-        intent
-            .comparison_period
-            .clone()
-            .unwrap_or_else(|| "missing".to_string()),
-        intent
-            .target_period
-            .clone()
-            .unwrap_or_else(|| "missing".to_string()),
-        intent.organizational_scope,
-        intent
-            .target_period
-            .clone()
-            .unwrap_or_else(|| "missing".to_string()),
-        !intent.unresolved_inputs.is_empty()
-    )
 }

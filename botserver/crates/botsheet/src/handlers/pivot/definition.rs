@@ -26,10 +26,6 @@ fn relative_index(column: u32, plan: &PivotPlan) -> u32 {
     column.saturating_sub(plan.bounds.1)
 }
 
-pub(super) fn pivot_aggregation(aggregation: Aggregation) -> PivotAggregation {
-    ooxml_aggregation(aggregation)
-}
-
 pub(super) fn column_letter(column: u32) -> String {
     botsheet_core::formulas::refs::col_index_to_name(column).unwrap_or_else(|| "A".to_string())
 }

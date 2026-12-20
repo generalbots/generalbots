@@ -1,17 +1,12 @@
 use std::sync::Arc;
 
-use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
-use axum::extract::{Query, State};
 use axum::response::IntoResponse;
 use axum::routing::{get, post};
-use axum::{Extension, Json, Router};
-use futures_util::StreamExt;
+use axum::{Json, Router};
 use serde::Deserialize;
-use uuid::Uuid;
 
-use crate::security::auth_api::types::AuthenticatedUser;
 
-use super::{sanitize_container_cwd, TerminalManager};
+use super::TerminalManager;
 use botcore::shared::utils::DbPool;
 
 pub(crate) mod authz;

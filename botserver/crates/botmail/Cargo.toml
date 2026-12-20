@@ -1,0 +1,20 @@
+[package]
+name = "botmail"
+version.workspace = true
+edition = "2021"
+license = "MIT"
+authors = ["General Bots"]
+description = "General Bots mail worker executable"
+
+[[bin]]
+name = "botmail"
+path = "src/main.rs"
+
+[dependencies]
+botcontracts = { workspace = true }
+botscale = { workspace = true }
+botroleengines = { workspace = true, features = ["mail"] }
+botscale-pg = { workspace = true }
+
+[lints]
+workspace = true

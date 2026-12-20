@@ -1,6 +1,5 @@
 hr-net = Netto
 hr-days-open = Durchschnittliche Vakanzdauer in Tagen
-hr-none = Keine passenden Einträge
 hr-open = Offen
 hr-draft = Entwurf
 hr-present = Anwesend
@@ -9,8 +8,6 @@ hr-saved = Gespeichert
 hr-duplicate = Dieser Zeitraum existiert bereits
 hr-save-failed = Speichern fehlgeschlagen. Prüfen Sie die Felder und versuchen Sie es erneut.
 hr-load-failed = Einige Personaldaten fehlen. Aktualisieren Sie die Ansicht.
-hr-candidates = Bewerbungen
-hr-position = Stelle
 hr-payroll-draft = Abrechnungsentwurf erstellen
 hr-payroll-note = Speichert die Zahl der aktiven Beschäftigten für diesen Monat. Es wird kein Gehalt berechnet oder überwiesen.
 hr-cycle-name = Zyklusname

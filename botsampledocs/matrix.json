@@ -164,9 +164,9 @@
           "check": "print ranges/titles, panes and quoted worksheet names survive save"
         }
       ],
-      "input_sha256": "b25570f87999e86a9bffe3729ce0b348899da8d1d89ba426d91961ae0c245722",
-      "unmodified_output_sha256": "b25570f87999e86a9bffe3729ce0b348899da8d1d89ba426d91961ae0c245722",
-      "edited_output_sha256": "2f279871aa1e798d56482d5087883aff8376095978381c410f5f8afff299fe56",
+      "input_sha256": "40e956380fb1208a6d34d54d115482ec4f863df4564850fc960acfdd82c3ab94",
+      "unmodified_output_sha256": "40e956380fb1208a6d34d54d115482ec4f863df4564850fc960acfdd82c3ab94",
+      "edited_output_sha256": "a2707f06c0c7874118945649484101864f6ad70acd471bc7bcb787a7e0be6e28",
       "result_report": "botsampledocs/results/2026-12-17.1/XLSX-CLOSE-01.json",
       "stages": {
         "structure_verification": {

@@ -52,6 +52,7 @@ pub(crate) struct CellLine {
 }
 
 impl CellLine {
+    #[cfg(test)]
     pub(crate) fn text(&self) -> String {
         self.segments
             .iter()
@@ -159,7 +160,6 @@ fn block_tokens(block: &CellBlock, header_bold: bool) -> Vec<CellToken> {
                     glue: word_glue,
                 });
                 word_glue = true;
-                after_space = false;
             } else if word.is_empty() {
                 word_glue = !out.is_empty() && !after_space;
             }
@@ -300,6 +300,7 @@ pub(crate) fn wrap_cell_blocks(
 }
 
 /// Wraps plain text as a single paragraph (legacy helper used by tests).
+#[cfg(test)]
 pub(crate) fn wrap_cell(text: &str, width: f32) -> Vec<String> {
     let runs = vec![InlineRun {
         text: text.to_string(),

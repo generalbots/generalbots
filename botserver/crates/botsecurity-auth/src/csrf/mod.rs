@@ -68,6 +68,30 @@ pub enum CsrfValidationResult {
     SessionMismatch,
 }
 
+/// Shared cross-replica CSRF store hooks (#4560). The server wires these to
+/// the PostgreSQL authority; tests and single-process builds leave them unset.
+pub struct SharedCsrfStore {
+    pub verify: Box<dyn Fn(&str, &str, i64) -> Result<Option<bool>, String> + Send + Sync>,
+    pub issue: Box<dyn Fn(&str, &str, i64, i64) -> Result<(), String> + Send + Sync>,
+}
+
+static SHARED_CSRF_STORE: std::sync::OnceLock<SharedCsrfStore> = std::sync::OnceLock::new();
+
+pub fn set_shared_csrf_store(store: SharedCsrfStore) {
+    let _ = SHARED_CSRF_STORE.set(store);
+}
+
+#[must_use]
+pub fn shared_csrf_store() -> Option<&'static SharedCsrfStore> {
+    SHARED_CSRF_STORE.get()
+}
+
+#[must_use]
+pub fn csrf_token_hash(token: &str) -> String {
+    use sha2::Digest as _;
+    hex::encode(Sha256::digest(token.as_bytes()))
+}
+
 pub struct CsrfManager {
     config: CsrfConfig,
     secret: Vec<u8>,

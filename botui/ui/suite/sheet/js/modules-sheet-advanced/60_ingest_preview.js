@@ -4,7 +4,6 @@
   var C = window.SheetIngestCore;
   var selected = null;
 
-  function t(key, fallback, params) { return C.t(key, fallback, params); }
 
   function badge(kind) {
     var map = {
@@ -14,7 +13,7 @@
       low: ["sheet-ingest-low", "Low confidence"],
     };
     var entry = map[kind] || [kind, kind];
-    return C.element("span", "ss-ingest-tag", t(entry[0], entry[1]));
+    return C.element("span", "ss-ingest-tag", C.t(entry[0], entry[1]));
   }
 
   function structureFor(parse, row, col) {
@@ -43,9 +42,9 @@
     var tag = structureFor(parse, row, col);
     if (tag) button.classList.add("ss-ingest-cell-structured");
     button.textContent = unreadable ? "" : C.effectiveValue(window.SheetIngestCore.state(), fileId, row, col);
-    var parts = [label, t("sheet-ingest-page", "Page { $page }", { page: cellValue ? cellValue.page : "?" })];
-    if (low) parts.push(t("sheet-ingest-low", "Low confidence"));
-    if (unreadable) parts.push(t("sheet-ingest-unreadable", "Unreadable - left empty"));
+    var parts = [label, C.t("sheet-ingest-page", "Page { $page }", { page: cellValue ? cellValue.page : "?" })];
+    if (low) parts.push(C.t("sheet-ingest-low", "Low confidence"));
+    if (unreadable) parts.push(C.t("sheet-ingest-unreadable", "Unreadable - left empty"));
     button.setAttribute("aria-label", parts.join(" - "));
     if (selected && selected.fileId === fileId && selected.row === row && selected.col === col) {
       button.classList.add("ss-ingest-cell-selected");
@@ -62,7 +61,7 @@
     headRow.appendChild(C.element("th", "ss-ingest-rowhead", ""));
     parse.columns.forEach(function (column) {
       var th = C.element("th", "", column.header);
-      var small = C.element("small", "ss-ingest-col-hint", t("sheet-ingest-confidence-short",
+      var small = C.element("small", "ss-ingest-col-hint", C.t("sheet-ingest-confidence-short",
         "conf. { $value }", { value: Number(column.confidence || 0.99).toFixed(2) }));
       th.appendChild(small);
       headRow.appendChild(th);
@@ -74,7 +73,7 @@
       if (C.isDataRow(parse, rowIndex)) tr.classList.add("ss-ingest-row-data");
       var rowHead = C.element("th", "ss-ingest-rowhead", String(rowIndex + 1));
       var page = row[0] ? row[0].page : "?";
-      rowHead.setAttribute("title", t("sheet-ingest-page", "Page { $page }", { page: page }));
+      rowHead.setAttribute("title", C.t("sheet-ingest-page", "Page { $page }", { page: page }));
       tr.appendChild(rowHead);
       row.forEach(function (unused, colIndex) {
         var td = C.element("td");
@@ -93,15 +92,15 @@
 
   function renderStructures(host, parse) {
     var box = C.element("div", "ss-ingest-structures");
-    box.appendChild(C.element("h3", "ss-ingest-subtitle", t("sheet-ingest-structure-title", "Table structures")));
+    box.appendChild(C.element("h3", "ss-ingest-subtitle", C.t("sheet-ingest-structure-title", "Table structures")));
     if (!parse.structures.length) {
       box.appendChild(C.element("p", "ss-ingest-muted",
-        t("sheet-ingest-structure-empty", "No special structures detected.")));
+        C.t("sheet-ingest-structure-empty", "No special structures detected.")));
     } else {
       parse.structures.forEach(function (item) {
         var line = C.element("p", "ss-ingest-structure-item");
         line.appendChild(badge(item.kind));
-        line.appendChild(document.createTextNode(" " + t("sheet-ingest-struct-item",
+        line.appendChild(document.createTextNode(" " + C.t("sheet-ingest-struct-item",
           "at row { $row }, page { $page }", { row: item.row + 1, page: item.page })));
         box.appendChild(line);
       });
@@ -111,7 +110,7 @@
 
   function detailLine(host, key, fallback, value) {
     var line = C.element("p", "ss-ingest-detail");
-    line.appendChild(C.element("strong", "", t(key, fallback) + ": "));
+    line.appendChild(C.element("strong", "", C.t(key, fallback) + ": "));
     line.appendChild(document.createTextNode(String(value == null ? "" : value)));
     host.appendChild(line);
   }
@@ -119,13 +118,13 @@
   function renderProvenance(host, ctx) {
     host.textContent = "";
     var panel = C.element("aside", "ss-ingest-provenance");
-    panel.setAttribute("aria-label", t("sheet-ingest-provenance-title", "Cell provenance"));
-    panel.appendChild(C.element("h3", "ss-ingest-subtitle", t("sheet-ingest-provenance-title", "Cell provenance")));
+    panel.setAttribute("aria-label", C.t("sheet-ingest-provenance-title", "Cell provenance"));
+    panel.appendChild(C.element("h3", "ss-ingest-subtitle", C.t("sheet-ingest-provenance-title", "Cell provenance")));
     var current = ctx.state();
     var parse = current.parses[current.activeFileId];
     if (!selected || !parse || selected.fileId !== current.activeFileId) {
       panel.appendChild(C.element("p", "ss-ingest-muted",
-        t("sheet-ingest-provenance-hint", "Select a cell to see its source details.")));
+        C.t("sheet-ingest-provenance-hint", "Select a cell to see its source details.")));
       host.appendChild(panel);
       return;
     }
@@ -139,13 +138,13 @@
     var region = cellValue.region || {};
     detailLine(panel, "sheet-ingest-source-page", "Source page", cellValue.page);
     detailLine(panel, "sheet-ingest-source-region", "Region",
-      t("sheet-ingest-region", "x { $x }, y { $y }, { $w } x { $h }", {
+      C.t("sheet-ingest-region", "x { $x }, y { $y }, { $w } x { $h }", {
         x: region.x, y: region.y, w: region.w, h: region.h,
       }));
     detailLine(panel, "sheet-ingest-source-confidence", "Confidence", Number(cellValue.confidence).toFixed(2));
     detailLine(panel, "sheet-ingest-source-original", "Original value",
       cellValue.unreadable || !cellValue.value
-        ? t("sheet-ingest-source-empty", "No value read (left empty)") : cellValue.value);
+        ? C.t("sheet-ingest-source-empty", "No value read (left empty)") : cellValue.value);
     var corrected = C.overrideFor(current, selected.fileId, selected.row, selected.col);
     if (corrected) {
       detailLine(panel, "sheet-ingest-source-corrected", "Corrected value", corrected.corrected);
@@ -154,18 +153,18 @@
       panel.appendChild(badge("low"));
       if (C.isResolved(current, selected.fileId, selected.row, selected.col)) {
         panel.appendChild(C.element("span", "ss-ingest-badge-ok",
-          t("sheet-ingest-confirmed", "Confirmed")));
+          C.t("sheet-ingest-confirmed", "Confirmed")));
       } else {
         panel.appendChild(C.element("p", "ss-ingest-warning",
-          t("sheet-ingest-confirm-required", "Confirm this low-confidence value before a formula may use it.")));
+          C.t("sheet-ingest-confirm-required", "Confirm this low-confidence value before a formula may use it.")));
         var confirm = C.element("button", "ss-ingest-btn",
-          t("sheet-ingest-confirm", "Confirm value"));
+          C.t("sheet-ingest-confirm", "Confirm value"));
         confirm.type = "button";
         confirm.addEventListener("click", function () {
           C.mutate(function (target) {
             target.confirmations[C.cellKey(selected.fileId, selected.row, selected.col)] = true;
           });
-          ctx.setStatus(t("sheet-ingest-confirmed-status", "Cell confirmed for formula use."), false);
+          ctx.setStatus(C.t("sheet-ingest-confirmed-status", "Cell confirmed for formula use."), false);
           ctx.rerender();
         });
         panel.appendChild(confirm);
@@ -180,12 +179,12 @@
     var parse = current.parses[fileId];
     var section = C.element("section", "ss-ingest-section");
     section.appendChild(C.element("h3", "ss-ingest-section-title",
-      t("sheet-ingest-preview-title", "Parsed grid preview")));
+      C.t("sheet-ingest-preview-title", "Parsed grid preview")));
     section.appendChild(C.element("p", "ss-ingest-note",
-      t("sheet-ingest-preview-note", "Simulated parse result. No PDF, image or CSV is actually read.")));
+      C.t("sheet-ingest-preview-note", "Simulated parse result. No PDF, image or CSV is actually read.")));
     if (!parse) {
       section.appendChild(C.element("p", "ss-ingest-muted",
-        t("sheet-ingest-batch-empty", "No files in the batch.")));
+        C.t("sheet-ingest-batch-empty", "No files in the batch.")));
       body.appendChild(section);
       return;
     }

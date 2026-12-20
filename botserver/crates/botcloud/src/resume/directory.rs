@@ -1,8 +1,8 @@
 //! Directory identity stage for resumable signup (#4230).
 //!
 //! Network calls run outside SQL transactions. A retry reconciles by looking
-//! up the email before importing, and a failed password probe removes only an
-//! identity created by the current call.
+//! up the email before importing. Only explicit start-over removes a newly
+//! imported identity. A failed session probe does not prove the import failed.
 
 use crate::api::{directory_url_allows_password, signup_email_verified};
 use crate::SaasService;
@@ -66,15 +66,15 @@ async fn search_directory_user_id(
         .map(str::to_string))
 }
 
-async fn probe_directory_password(
+fn password_probe_request(
     client: &reqwest::Client,
     dir_url: &str,
     token: &str,
     external_domain: Option<&str>,
     email: &str,
     password: &str,
-) -> bool {
-    let probe = with_dir_headers(
+) -> reqwest::RequestBuilder {
+    with_dir_headers(
         client.post(format!("{dir_url}/v2/sessions")),
         token,
         external_domain,
@@ -85,14 +85,11 @@ async fn probe_directory_password(
             "password": { "password": password }
         }
     }))
-    .send()
-    .await;
-    matches!(probe, Ok(response) if response.status().is_success())
 }
 
 /// Creates or reconciles the directory identity. A retry after a lost
-/// response finds the existing user by email before importing, and a failed
-/// password probe rolls back only an account created by this call.
+/// response finds the existing user by email before importing. Keep a new
+/// identity bound to its attempt even if the session endpoint is unavailable.
 pub(crate) async fn provision_directory_identity(
     service: &SaasService,
     attempt: &AttemptRow,
@@ -226,13 +223,25 @@ pub(crate) async fn provision_directory_identity(
         };
     }
 
+    if created_here {
+        let recorded = service.pool().get().ok().is_some_and(|mut conn| {
+            mark_directory_identity_owned(&mut conn, attempt.id, &user_id).is_ok()
+        });
+        if !recorded {
+            tracing::warn!("signup: identity ownership unavailable for attempt {}", attempt.id);
+            return DirectoryStageOutcome::Failed {
+                code: "identity_lookup_required",
+                verification: VerificationState::Unknown,
+            };
+        }
+    }
+
     if let Some(password) = password.map(str::trim).filter(|p| !p.is_empty()) {
-        let pw_ok;
         // ImportHumanUser already stores the supplied password. Zitadel keeps
         // the new identity in INITIAL state, where SetHumanPassword returns
         // FailedPrecondition. Probe the imported credential directly and never
         // issue the redundant password mutation.
-        pw_ok = probe_directory_password(
+        let probe = password_probe_request(
             &client,
             dir_url,
             dir_token,
@@ -240,20 +249,9 @@ pub(crate) async fn provision_directory_identity(
             &attempt.email,
             password,
         )
+        .send()
         .await;
-        if !pw_ok {
-            if created_here {
-                let delete = with_dir_headers(
-                    client.delete(format!("{dir_url}/management/v1/users/{user_id}")),
-                    dir_token,
-                    external,
-                )
-                .send()
-                .await;
-                if delete.is_err() {
-                    tracing::warn!("signup: rollback delete failed for attempt {}", attempt.id);
-                }
-            }
+        if !matches!(probe, Ok(response) if response.status().is_success()) {
             return DirectoryStageOutcome::Failed {
                 code: if created_here {
                     "identity_provisioning_failed"
@@ -270,31 +268,35 @@ pub(crate) async fn provision_directory_identity(
         };
     }
 
-    if created_here {
-        match service.pool().get() {
-            Ok(mut conn) => {
-                if let Err(error) = mark_directory_identity_owned(&mut conn, attempt.id) {
-                    tracing::warn!(
-                        "signup: identity ownership mark failed for attempt {}: {error}",
-                        attempt.id
-                    );
-                }
-            }
-            Err(error) => {
-                tracing::warn!(
-                    "signup: identity ownership pool error for attempt {}: {error}",
-                    attempt.id
-                );
-            }
-        }
-    }
-
     DirectoryStageOutcome::Provisioned {
         user_id,
         verified: verified_email
             .as_deref()
             .is_some_and(|email| signup_email_verified(Some(email), &attempt.email)),
     }
+}
+
+#[cfg(test)]
+#[test]
+fn initial_identity_uses_a_session_check_instead_of_a_password_mutation() {
+    let request = password_probe_request(
+        &reqwest::Client::new(),
+        "https://directory.invalid",
+        "fixture",
+        None,
+        "signup@example.invalid",
+        "synthetic",
+    )
+    .build()
+    .expect("valid probe");
+    assert_eq!(request.method(), reqwest::Method::POST);
+    assert_eq!(request.url().path(), "/v2/sessions");
+    let body: serde_json::Value = serde_json::from_slice(
+        request.body().and_then(reqwest::Body::as_bytes).expect("JSON body"),
+    )
+    .expect("valid JSON");
+    assert_eq!(body["checks"]["user"]["loginName"], "signup@example.invalid");
+    assert_eq!(body["checks"]["password"]["password"], "synthetic");
 }
 
 /// Best-effort cleanup of a directory identity when an unverified signup is

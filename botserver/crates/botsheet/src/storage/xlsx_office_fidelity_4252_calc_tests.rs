@@ -118,10 +118,7 @@ fn snapshot(sheet: &Spreadsheet) -> BTreeMap<(String, String), String> {
 
 fn apply_k2_correction(sheet: &mut Spreadsheet, value: f64) {
     let index = sheet_index(sheet, "Dados");
-    let k2 = sheet.worksheets[index]
-        .data
-        .get_mut("1,10")
-        .expect("Dados!K2");
+    let k2 = sheet.worksheets[index].data.get_mut("1,10").expect("Dados!K2");
     k2.value = Some(CellValue::Number(value).display());
     k2.typed = Some(CellValue::Number(value));
     k2.formula = None;
@@ -163,6 +160,18 @@ fn first_product_render_matches_the_pinned_native_control() {
     assert!(workbook_xml.contains(r#"<calcPr calcId="124519" fullCalcOnLoad="1"/>"#));
     assert!(!workbook_xml.contains("date1904"));
     assert!(workbook_xml.contains("'Dados'!$A$1:$M$457"));
+    assert!(workbook_xml.contains("<workbookPr/>"));
+    let (sheet2, sheet3, styles) = (
+        part("xl/worksheets/sheet2.xml"),
+        part("xl/worksheets/sheet3.xml"),
+        part("xl/styles.xml"),
+    );
+    assert!(sheet2.contains(r#"<c r="L2" s="20"><f>K2-J2</f><v></v></c>"#));
+    assert!(sheet2.contains(r#"<c r="M2" s="21"><f>IFERROR(K2/J2,0)</f><v></v></c>"#));
+    assert!(sheet3.contains(r#"<c r="D5" s="24"><f>B5-C5</f><v></v></c>"#));
+    assert!(sheet3.contains(r#"<c r="E5" s="25"><f>IFERROR(D5/B5,0)</f><v></v></c>"#));
+    assert!(styles.contains(r#"numFmtId="166" formatCode="R$ #,##0""#));
+    assert!(styles.contains(r#"numFmtId="167" formatCode="0.0%""#));
 
     // Original caches are present but empty (unknown), never a plausible zero.
     let worksheet_parts: Vec<String> = package
@@ -371,7 +380,10 @@ fn one_unit_correction_reconciles_dependents_other_months_and_charts() {
     let after = snapshot(&sheet);
     let changed: BTreeSet<(String, String)> = after
         .iter()
-        .filter(|(key, value)| before.get(key) != Some(value))
+        .filter(|entry| {
+            let (key, value) = *entry;
+            before.get(key) != Some(value)
+        })
         .map(|(key, _)| key.clone())
         .collect();
     let expected_changed: BTreeSet<(String, String)> = expected_after

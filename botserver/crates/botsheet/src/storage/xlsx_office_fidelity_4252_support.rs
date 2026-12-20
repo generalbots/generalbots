@@ -131,7 +131,7 @@ pub(super) fn replace_part(parts: &mut Parts, name: &str, from: &str, to: &str) 
         .iter_mut()
         .find(|(entry, _)| entry == name)
         .unwrap_or_else(|| panic!("missing part {name}"));
-    let text = String::from_utf8_lossy(data).into_owned();
+    let text = String::from_utf8_lossy(data.as_slice()).into_owned();
     assert!(text.contains(from), "{name}: replacement source not found");
     *data = text.replacen(from, to, 1).into_bytes();
 }

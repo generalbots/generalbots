@@ -99,7 +99,7 @@ mod sync;
 
 use err::*;
 pub use list_conflicts::*;
-pub use read_current_version::*;
+pub(crate) use read_current_version::*;
 pub use submit::*;
 pub use sync::*;
 

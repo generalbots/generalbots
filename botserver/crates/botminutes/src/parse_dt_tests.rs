@@ -67,7 +67,6 @@ fn malformed_dates_and_times_are_rejected() {
 }
 
 #[test]
-#[test]
 fn the_parsed_instant_keeps_its_calendar_fields() {
     let parsed = parse_dt("2026-03-04T05:06:07Z", "").expect("fallback parse");
     assert_eq!(parsed.year(), 2026);

@@ -178,6 +178,14 @@ pub async fn handle_docs_save(
             })?;
     }
     state.project_to_kb(&namespace, &doc_id, &title, &content);
+    crate::scale_outbox::publish_document_saved(
+        state.pool.as_ref(),
+        &namespace,
+        &doc_id,
+        &title,
+        response.new_size.unwrap_or(content.len() as u64),
+        response.new_version.as_deref(),
+    );
 
     Ok(Json(response))
 }
@@ -255,6 +263,14 @@ pub async fn handle_create_document(
         ));
     }
     state.project_to_kb(&user_id, &doc.id, &doc.title, &doc.content);
+    crate::scale_outbox::publish_document_saved(
+        state.pool.as_ref(),
+        &user_id,
+        &doc.id,
+        &doc.title,
+        doc.content.len() as u64,
+        None,
+    );
 
     Ok(Json(doc))
 }
@@ -352,6 +368,14 @@ pub async fn handle_save_document(
     )
     .await?;
     state.project_to_kb(&namespace, &doc_id, &title, &content);
+    crate::scale_outbox::publish_document_saved(
+        state.pool.as_ref(),
+        &namespace,
+        &doc_id,
+        &title,
+        response.new_size.unwrap_or(content.len() as u64),
+        response.new_version.as_deref(),
+    );
 
     Ok(Json(response))
 }

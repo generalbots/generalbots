@@ -22,6 +22,22 @@ use std::{
     sync::{Arc, OnceLock},
 };
 
+/// Shared cross-replica rate-limit hook (#4560). Args are
+/// `(tenant_id, identity, route)`; `Ok(None)` allows, `Ok(Some(seconds))`
+/// rejects with Retry-After, and `Err` fails closed as unavailable.
+pub type SharedRateLimitHook =
+    Box<dyn Fn(&str, &str, &str) -> Result<Option<u64>, String> + Send + Sync>;
+
+static SHARED_RATE_LIMIT_HOOK: OnceLock<SharedRateLimitHook> = OnceLock::new();
+
+pub fn set_shared_rate_limit_hook(hook: SharedRateLimitHook) {
+    let _ = SHARED_RATE_LIMIT_HOOK.set(hook);
+}
+
+fn shared_rate_limit_hook() -> Option<&'static SharedRateLimitHook> {
+    SHARED_RATE_LIMIT_HOOK.get()
+}
+
 pub type GlobalRateLimiter = GovernorRateLimiter<NotKeyed, InMemoryState, DefaultClock>;
 
 /// Per-client limiter for the authentication endpoints. Keyed by the resolved
@@ -231,7 +247,8 @@ pub async fn auth_rate_limit_middleware(
     request: Request<Body>,
     next: Next,
 ) -> Response {
-    let bucket = rate_limit_bucket(request.method(), request.uri().path());
+    let path = request.uri().path().to_string();
+    let bucket = rate_limit_bucket(request.method(), &path);
     if bucket == RateLimitBucket::StaticAsset {
         if !limiter.check_static_limit() {
             return http_rate_limit_response(1);
@@ -241,16 +258,43 @@ pub async fn auth_rate_limit_middleware(
     if !limiter.check_http_limit() {
         return http_rate_limit_response(30);
     }
+    let key = client_key(&request, addr.map(|info| info.0));
     // Legacy and cloud auth paths share the strict per-client quota; signup
     // additionally draws from its own lower quota (#2810).
     if bucket == RateLimitBucket::Auth || bucket == RateLimitBucket::Signup {
-        let key = client_key(&request, addr.map(|info| info.0));
         if !limiter.check_auth_limit(&key) {
             return http_rate_limit_response(30);
         }
         if bucket == RateLimitBucket::Signup && !limiter.check_signup_limit(&key) {
             // Distinct, longer backoff for the resource-heavy signup path.
             return http_rate_limit_response(60);
+        }
+    }
+    if let Some(check) = shared_rate_limit_hook() {
+        if bucket == RateLimitBucket::Auth
+            || bucket == RateLimitBucket::Signup
+            || path.starts_with("/api/scale")
+        {
+            let (tenant_id, identity) = match request
+                .extensions()
+                .get::<crate::auth::AuthenticatedUser>()
+            {
+                Some(user) => (
+                    user.organization_id
+                        .map(|id| id.to_string())
+                        .unwrap_or_else(|| "default".to_string()),
+                    user.user_id.to_string(),
+                ),
+                None => ("default".to_string(), key),
+            };
+            match check(&tenant_id, &identity, &path) {
+                Ok(None) => {}
+                Ok(Some(retry_after)) => return http_rate_limit_response(retry_after.max(1)),
+                Err(error) => {
+                    log::warn!("shared rate-limit authority unavailable: {error}");
+                    return shared_rate_limit_unavailable_response();
+                }
+            }
         }
     }
 
@@ -345,6 +389,21 @@ fn client_key(request: &Request<Body>, addr: Option<SocketAddr>) -> String {
         None => "unknown".to_string(),
     }
 }
+fn shared_rate_limit_unavailable_response() -> Response {
+    let mut response = (
+        StatusCode::SERVICE_UNAVAILABLE,
+        Json(json!({
+            "error": "rate_limit_unavailable",
+            "message": "Shared rate-limit authority is unavailable"
+        })),
+    )
+        .into_response();
+    if let Ok(value) = "5".to_string().parse() {
+        response.headers_mut().insert("Retry-After", value);
+    }
+    response
+}
+
 fn http_rate_limit_response(retry_after: u64) -> Response {
     let mut response = (
         StatusCode::TOO_MANY_REQUESTS,

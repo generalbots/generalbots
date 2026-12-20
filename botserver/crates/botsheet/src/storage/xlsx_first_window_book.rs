@@ -4,7 +4,7 @@
 //! row/cell preflight. Kept separate so the streaming scanner stays bounded.
 
 use super::xml::{attr_value, local_name};
-use super::{WorkbookSheet, FULL_CELL_CAP};
+use super::{WorkbookSheet, MAX_IMPORT_CELLS_PER_SHEET};
 use quick_xml::events::Event;
 use quick_xml::Reader;
 use std::collections::HashMap;
@@ -25,7 +25,7 @@ fn entry_bytes(
     name: &str,
     limit: usize,
 ) -> Result<Option<Vec<u8>>, String> {
-    let mut entry = match archive.by_name(name) {
+    let entry = match archive.by_name(name) {
         Ok(entry) => entry,
         Err(_) => return Ok(None),
     };
@@ -143,7 +143,7 @@ fn normalize_target(target: &str) -> String {
 
 pub(super) fn exceeds_row_or_cell_cap(bytes: &[u8], max_rows: u64) -> Result<bool, String> {
     let mut archive = open_archive(bytes)?;
-    Ok(exceeds_archive_caps(&mut archive, max_rows, FULL_CELL_CAP))
+    exceeds_archive_caps(&mut archive, max_rows, MAX_IMPORT_CELLS_PER_SHEET as u64)
 }
 
 /// Streaming preflight shared by `needs_first_window` and the focused tests.
@@ -156,25 +156,21 @@ fn exceeds_archive_caps(
     archive: &mut ZipArchive<Cursor<&[u8]>>,
     max_rows: u64,
     max_cells: u64,
-) -> bool {
+) -> Result<bool, String> {
     let mut total_rows = 0u64;
     for index in 0..archive.len() {
-        let entry = match archive.by_index(index) {
-            Ok(entry) => entry,
-            Err(_) => continue,
-        };
-        let name = match entry.name() {
-            Ok(name) => name.into_owned(),
-            Err(_) => continue,
-        };
+        let entry = archive.by_index(index).map_err(|error| format!("could not inspect workbook entry: {error}"))?;
+        let name = entry.name().map_err(|error| format!("could not read workbook entry name: {error}"))?;
         if !name.starts_with("xl/worksheets/") || !name.ends_with(".xml") {
             continue;
         }
-        if scan_part_caps(entry, &mut total_rows, max_rows, max_cells, 8192) {
-            return true;
+        if scan_part_caps(entry, &mut total_rows, max_rows, max_cells, 8192)
+            .map_err(|error| format!("could not scan worksheet: {error}"))?
+        {
+            return Ok(true);
         }
     }
-    false
+    Ok(false)
 }
 
 fn scan_part_caps<R: Read>(
@@ -183,35 +179,36 @@ fn scan_part_caps<R: Read>(
     max_rows: u64,
     max_cells: u64,
     chunk_size: usize,
-) -> bool {
+) -> std::io::Result<bool> {
     let chunk_size = chunk_size.max(1);
-    let mut row_counter = MarkerCounter::new(b"<row");
-    let mut cell_counter = MarkerCounter::new(b"<c");
+    let mut row_counter = MarkerCounter::new(b"row");
+    let mut cell_counter = MarkerCounter::new(b"c");
     let mut buffer = vec![0u8; chunk_size];
     loop {
         let read = match reader.read(&mut buffer) {
             Ok(0) => break,
             Ok(size) => size,
-            Err(_) => break,
+            Err(error) => return Err(error),
         };
         let chunk = &buffer[..read];
         *total_rows = total_rows.saturating_add(row_counter.feed(chunk));
         if *total_rows > max_rows {
-            return true;
+            return Ok(true);
         }
         cell_counter.feed(chunk);
         if cell_counter.total() > max_cells {
-            return true;
+            return Ok(true);
         }
     }
-    false
+    Ok(false)
 }
 
-/// Constant-memory marker counter with the same split-chunk carry as the import
-/// row preflight (#2530).
+/// A fixed-size count of XML start tags by local name. Only the matching
+/// offset survives a chunk boundary, including when a prefix spans chunks.
 struct MarkerCounter {
     marker: &'static [u8],
-    carry: Vec<u8>,
+    in_name: bool,
+    matched: usize,
     total: u64,
 }
 
@@ -219,7 +216,8 @@ impl MarkerCounter {
     fn new(marker: &'static [u8]) -> Self {
         Self {
             marker,
-            carry: Vec::new(),
+            in_name: false,
+            matched: 0,
             total: 0,
         }
     }
@@ -227,45 +225,36 @@ impl MarkerCounter {
     /// Counts markers in `chunk` and returns only the newly seen markers, never
     /// the running total. The running total is available through [`Self::total`].
     ///
-    /// A marker that ends in a tag name (for example `<c` or `<row`) must be
-    /// followed by an XML name boundary (`>`, `/`, or whitespace), so `<cols`
-    /// and `<cfRule` are not counted as cells while `<c>`, `<c/>`, `<row>`,
-    /// `<row/>` and attributed forms all are.
+    /// Count exact tag names such as `<row>` and `<m:c/>`. Longer names such
+    /// as `<cols>` and closing tags never contribute to the count.
     fn feed(&mut self, chunk: &[u8]) -> u64 {
         let before = self.total;
-        let marker = self.marker;
-        let boundary_required = marker_ends_in_tag_name(marker);
-        let mut combined = Vec::with_capacity(self.carry.len().saturating_add(chunk.len()));
-        combined.extend_from_slice(&self.carry);
-        combined.extend_from_slice(chunk);
-        let mut index = 0usize;
-        let mut pending_start = None;
-        while index + marker.len() <= combined.len() {
-            if &combined[index..index + marker.len()] == marker {
-                if boundary_required {
-                    let next = index + marker.len();
-                    if next == combined.len() {
-                        pending_start = Some(index);
-                        break;
+        for &byte in chunk {
+            if byte == b'<' {
+                self.in_name = true;
+                self.matched = 0;
+                continue;
+            }
+            if !self.in_name {
+                continue;
+            }
+            match byte {
+                b':' => self.matched = 0,
+                b' ' | b'\t' | b'\r' | b'\n' | b'>' | b'/' => {
+                    if self.matched == self.marker.len() {
+                        self.total = self.total.saturating_add(1);
                     }
-                    if !is_tag_boundary(combined[next]) {
-                        index += 1;
-                        continue;
+                    self.in_name = false;
+                }
+                byte if byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-' | b'.') || !byte.is_ascii() => {
+                    if self.marker.get(self.matched) == Some(&byte) {
+                        self.matched += 1;
+                    } else {
+                        self.matched = self.marker.len() + 1;
                     }
                 }
-                self.total = self.total.saturating_add(1);
-                index += marker.len();
-            } else {
-                index += 1;
+                _ => self.in_name = false,
             }
-        }
-        self.carry.clear();
-        if let Some(start) = pending_start {
-            self.carry.extend_from_slice(&combined[start..]);
-        } else {
-            let keep = marker.len().saturating_sub(1).min(combined.len());
-            let start = combined.len().saturating_sub(keep);
-            self.carry.extend_from_slice(&combined[start..]);
         }
         self.total.saturating_sub(before)
     }
@@ -273,17 +262,6 @@ impl MarkerCounter {
     fn total(&self) -> u64 {
         self.total
     }
-}
-
-fn marker_ends_in_tag_name(marker: &[u8]) -> bool {
-    matches!(
-        marker.last(),
-        Some(byte) if byte.is_ascii_alphanumeric() || *byte == b'_' || *byte == b'-' || *byte == b':'
-    )
-}
-
-fn is_tag_boundary(byte: u8) -> bool {
-    matches!(byte, b' ' | b'\t' | b'\r' | b'\n' | b'>' | b'/')
 }
 
 #[cfg(test)]
@@ -306,7 +284,7 @@ mod tests {
 
     #[test]
     fn marker_counter_feeds_deltas_not_cumulative_totals() {
-        let mut counter = MarkerCounter::new(b"<row ");
+        let mut counter = MarkerCounter::new(b"row");
         let mut total = 0;
         for chunk in b"<row r=\"1\"><row r=\"2\"><row r=\"3\">".chunks(4) {
             total += counter.feed(chunk);
@@ -319,7 +297,7 @@ mod tests {
     fn marker_counter_counts_split_markers_for_several_chunk_sizes() {
         let text = b"<ro<row w r=\"1\"><row r=\"2\"><row r=\"3\">";
         for size in [1usize, 2, 3, 5, 7, 8192] {
-            let mut counter = MarkerCounter::new(b"<row ");
+            let mut counter = MarkerCounter::new(b"row");
             let mut total = 0;
             for chunk in text.chunks(size) {
                 total += counter.feed(chunk);
@@ -333,10 +311,10 @@ mod tests {
     fn preflight_counts_rows_once_across_chunks_and_sheets() {
         let mut total_rows = 0;
         let first = Cursor::new(xml(6, 1));
-        assert!(!scan_part_caps(first, &mut total_rows, 10, u64::MAX, 7));
+        assert_eq!(scan_part_caps(first, &mut total_rows, 10, u64::MAX, 7).ok(), Some(false));
         assert_eq!(total_rows, 6);
         let second = Cursor::new(xml(4, 1));
-        assert!(!scan_part_caps(second, &mut total_rows, 10, u64::MAX, 13));
+        assert_eq!(scan_part_caps(second, &mut total_rows, 10, u64::MAX, 13).ok(), Some(false));
         assert_eq!(total_rows, 10, "6 + 4 rows, not 6 + 10");
         assert!(total_rows <= 10, "exact row limit is allowed");
     }
@@ -345,17 +323,17 @@ mod tests {
     fn preflight_trips_at_row_limit_plus_one() {
         let mut total_rows = 0;
         let part = Cursor::new(xml(11, 1));
-        assert!(scan_part_caps(part, &mut total_rows, 10, u64::MAX, 3));
+        assert_eq!(scan_part_caps(part, &mut total_rows, 10, u64::MAX, 3).ok(), Some(true));
     }
 
     #[test]
     fn preflight_keeps_cell_totals_per_worksheet() {
         let mut total_rows = 0;
         let first = Cursor::new(xml(1, 5));
-        assert!(!scan_part_caps(first, &mut total_rows, u64::MAX, 5, 4));
+        assert_eq!(scan_part_caps(first, &mut total_rows, u64::MAX, 5, 4).ok(), Some(false));
         let second = Cursor::new(xml(1, 5));
         assert!(
-            !scan_part_caps(second, &mut total_rows, u64::MAX, 5, 4),
+            matches!(scan_part_caps(second, &mut total_rows, u64::MAX, 5, 4), Ok(false)),
             "each worksheet gets its own cumulative cell count"
         );
     }
@@ -364,9 +342,9 @@ mod tests {
     fn preflight_cell_limit_allows_exact_and_refuses_plus_one() {
         let mut total_rows = 0;
         let exact = Cursor::new(xml(1, 5));
-        assert!(!scan_part_caps(exact, &mut total_rows, u64::MAX, 5, 2));
+        assert_eq!(scan_part_caps(exact, &mut total_rows, u64::MAX, 5, 2).ok(), Some(false));
         let over = Cursor::new(xml(1, 6));
-        assert!(scan_part_caps(over, &mut total_rows, u64::MAX, 5, 2));
+        assert_eq!(scan_part_caps(over, &mut total_rows, u64::MAX, 5, 2).ok(), Some(true));
     }
 
     #[test]
@@ -374,35 +352,44 @@ mod tests {
         let mut total_rows = 0;
         let body = b"<worksheet><cols><col min=\"1\" max=\"1\"/><cfRule/></cols><sheetData>\
             <row><c/><c/></row><row><c/></row></sheetData></worksheet>";
-        assert!(!scan_part_caps(
+        assert!(matches!(scan_part_caps(
             Cursor::new(body.to_vec()),
             &mut total_rows,
             u64::MAX,
             3,
             3
-        ));
+        ), Ok(false)));
         assert_eq!(total_rows, 2, "only <row> elements count as rows");
         let mut rows = 0;
-        assert!(scan_part_caps(
+        assert!(matches!(scan_part_caps(
             Cursor::new(body.to_vec()),
             &mut rows,
             u64::MAX,
             2,
             3
-        ));
+        ), Ok(true)));
         assert_eq!(rows, 2);
     }
 
     #[test]
     fn marked_tag_split_at_chunk_boundary_waits_for_its_boundary() {
         for size in [1usize, 2, 3, 4] {
-            let mut counter = MarkerCounter::new(b"<row");
+            let mut counter = MarkerCounter::new(b"row");
             let mut total = 0;
             for chunk in b"<row><row/><row r=\"3\"><rows>".chunks(size) {
                 total += counter.feed(chunk);
             }
             assert_eq!(total, 3, "chunk size {size}");
             assert_eq!(counter.total(), 3, "chunk size {size}");
+        }
+    }
+
+    #[test]
+    fn preflight_counts_namespaced_cells_with_split_prefixes() {
+        let worksheet = b"<m:worksheet><m:cols/><m:row><m:c/><m:c/><m:c/></m:row></m:worksheet>";
+        for chunk_size in [1, 2, 3, 8] {
+            let mut rows = 0;
+            assert!(matches!(scan_part_caps(&worksheet[..], &mut rows, 5, 2, chunk_size), Ok(true)));
         }
     }
 }

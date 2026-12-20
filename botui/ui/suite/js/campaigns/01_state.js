@@ -118,13 +118,20 @@ window.CampStudio.api = {
     if (!resp.ok) throw campaignApiError("Failed to delete campaign: " + resp.status, resp.status);
   },
 
-  async approval(id, action) {
+  async approval(id, action, fingerprint) {
     const resp = await fetch(this.baseUrl + "/" + id + "/approval", {
       method: "POST",
       headers: window.CampStudio.authHeaders({ "Content-Type": "application/json" }),
-      body: JSON.stringify({ action: action }),
+      body: JSON.stringify({ action: action, fingerprint: fingerprint }),
     });
-    if (!resp.ok) throw campaignApiError("Approval failed: " + resp.status, resp.status);
+    if (!resp.ok) {
+      var error = campaignApiError("Approval failed: " + resp.status, resp.status);
+      if (resp.status === 409) {
+        var conflict = await resp.json().catch(function () { return null; });
+        error.reason = conflict && conflict.reason;
+      }
+      throw error;
+    }
     return resp.json();
   },
 

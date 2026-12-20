@@ -2,6 +2,7 @@ use super::*;
 
 /// #2763 — resolve the Zitadel role password: explicit operator env, else the
 /// random value seeded in Vault, else a fresh random value for this run.
+#[cfg(test)]
 fn resolve_zitadel_password(from_env: Option<String>, from_vault: Option<String>) -> String {
     from_env
         .filter(|value| !value.is_empty())
@@ -71,9 +72,10 @@ pub fn make_executable(path: &std::path::Path) -> Result<()> {
 /// Extract the password embedded in a resolved database URL. A failed lookup
 /// is recoverable (callers then read the strict Vault field), so log the
 /// context and fall back to an empty string instead of masking the error.
+#[cfg(test)]
 fn db_password_from_url(url_lookup: Result<String>, component: &str) -> String {
     match url_lookup {
-        Ok(url) => parse_database_url(&url).1,
+        Ok(url) => crate::db_utils::parse_database_url(&url).1,
         Err(error) => {
             log::warn!(
                 "Database URL unavailable for DB_PASSWORD in '{}', using empty string: {error}",

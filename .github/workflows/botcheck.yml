@@ -1,7 +1,7 @@
 name: Botcheck offline suite
 on:
   push:
-    branches: [main]
+    branches: [main, 'build/server/**']
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -12,13 +12,20 @@ permissions:
 jobs:
   offline:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
       - name: Verify registered cases and runtime dependency inventory
         run: bash scripts/botcheck/ci.sh
+      - name: Verify deploy guards
+        run: |
+          tools=scripts/botcheck/target/debug
+          "$tools/quality-tools" product_profile_check
+          "$tools/content-tools" i18n_lint --check
+          "$tools/botbook-tools" botbook_guards --check
+          "$tools/suite-tools" suite_html_guard
 
   vibe-mcp:
     name: Vibe MCP behavioral tests (#4337)
@@ -34,4 +41,4 @@ jobs:
       - name: Vibe MCP handler, registry and independent HTTP client tests
         run: cargo test --locked -p botvibe --lib api::mcp_ -- --nocapture
       - name: Generated-app MCP resource runtime tests
-        run: cargo test --locked -p botserver --bin botserver core::bot::mcp_apps::tests -- --nocapture
+        run: cargo test --locked -p botserver --lib core::bot::mcp_apps::tests -- --nocapture

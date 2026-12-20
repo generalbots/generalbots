@@ -41,7 +41,7 @@ use tokio::time::{timeout, Duration};
 
 #[cfg(target_os = "windows")]
 pub(crate) use core::preferred_source_path;
-pub(crate) use core::{DEFAULT_TIMEOUT_SECS, MAX_TOOL_RESULT_CHARS, MAX_TOOL_RETRIES};
+pub(crate) use core::{MAX_TOOL_RESULT_CHARS, MAX_TOOL_RETRIES};
 pub use llm::AgentLoop;
 pub(crate) use llm::{LlmCallError, LlmCompletion};
 pub(crate) use llm::{
@@ -50,10 +50,9 @@ pub(crate) use llm::{
 pub(crate) use llm_nonstream::LlmRequest;
 pub use llm_payload::LlmUsage;
 pub(crate) use llm_payload::{
-    estimate_llm_cost, native_tool_calls_from_value, parse_sse, restore_tool_name_from_llm,
+    native_tool_calls_from_value, parse_sse, restore_tool_name_from_llm,
     sanitize_tool_name_for_llm, usage_from_payload,
 };
-pub(crate) use llm_response::PlainLlmCall;
 pub(crate) use llm_tool_calls::looks_like_tool_intent;
 pub(crate) use parsing::{
     canonical_tool_calls_json, extract_json_array, extract_json_object, ExtractedToolCall,
@@ -63,9 +62,8 @@ pub(crate) use run_loop::{truncate, DEFAULT_MAX_STEPS};
 #[cfg(target_os = "windows")]
 pub(crate) use verification::path_requires_repair;
 pub(crate) use verification::{
-    evaluate_verification, last_verdict, review_action, CheckOutcome, ModelReviewOutcome,
-    ReviewAction, ToolStep, VerificationCheck, VerificationReport, VerifyFailure,
-    MAX_VERIFY_FAILURES,
+    review_action, ModelReviewOutcome,
+    ReviewAction, ToolStep, VerifyFailure,
 };
 pub(crate) use verification_checks::{
     collect_verification_evidence, finalize_report, workspace_verification_fingerprint,

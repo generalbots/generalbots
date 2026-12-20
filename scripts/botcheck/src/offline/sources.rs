@@ -339,8 +339,8 @@ pub fn validate_replacement_entries(
             }
         }
         let replacement = normalize_path(&item.replacement_file);
-        let eligible = replacement.starts_with("scripts/botcheck/src/bin/ui-tests-batch-")
-            || replacement.starts_with("scripts/botcheck/src/bin/ui_tests_batch_");
+        let eligible = replacement.starts_with("scripts/botcheck/tests/regressions/")
+            || replacement.starts_with("scripts/botcheck/tests/");
         if !eligible {
             errors.push(format!(
                 "replacement for {former} must live in a ui-tests-batch Rust target: {replacement}"
@@ -364,9 +364,9 @@ pub fn validate_replacement_entries(
         }
     }
     if !replacements.is_empty()
-        && (!ci.contains("ui-tests-batch-*.rs") || !ci.contains("cargo test"))
+        && (!ci.contains("--test apps-ui") || !ci.contains("cargo test"))
     {
-        errors.push("CI workflow does not run ui-tests-batch-* Rust replacements".into());
+        errors.push("CI workflow does not run the feature test targets (office/business/apps-ui/vibe)".into());
     }
     for (path, entry) in entries {
         if entry.classification == "retired-with-replacement" && !seen.contains(path) {

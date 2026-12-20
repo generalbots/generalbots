@@ -1,7 +1,20 @@
 
 [workspace]
 resolver = "2"
-default-members = ["botserver", "botui", "botlib", "botschema"]
+# Let Cargo schedule independent role binaries in the same build graph.
+default-members = [
+  "botserver", "botui", "botlib", "botschema",
+  "botserver/crates/botgateway",
+  "botserver/crates/botrealtime-role",
+  "botserver/crates/botoffice",
+  "botserver/crates/botagents",
+  "botserver/crates/botinference",
+  "botserver/crates/botvibe-control",
+  "botserver/crates/botvibe-host",
+  "botserver/crates/botmail",
+  "botserver/crates/botscheduler",
+  "botserver/crates/botintegrationworker",
+]
 # Vendored office-document crates kept out of the workspace on purpose: they
 # are third-party code (MIT) with a minimal zip-9 patch, not workspace members.
 # See `3rdparty/*/Cargo.toml` for the change log and the removal condition.
@@ -141,6 +154,24 @@ members = [
   "botserver/crates/bottimeclock",
   "botserver/crates/bottax",
   "botserver/crates/botpublic",
+  "botserver/crates/botcontracts",
+  "botserver/crates/botcontracts-auth",
+  "botserver/crates/botcontracts-storage",
+  "botserver/crates/botcontracts-events",
+  "botserver/crates/botcontracts-ai",
+  "botserver/crates/botscale",
+  "botserver/crates/botscale-pg",
+  "botserver/crates/botroleengines",
+  "botserver/crates/botgateway",
+  "botserver/crates/botrealtime-role",
+  "botserver/crates/botoffice",
+  "botserver/crates/botagents",
+  "botserver/crates/botinference",
+  "botserver/crates/botvibe-control",
+  "botserver/crates/botvibe-host",
+  "botserver/crates/botmail",
+  "botserver/crates/botscheduler",
+  "botserver/crates/botintegrationworker",
 ]
 
 [workspace.package]
@@ -176,6 +207,14 @@ panic = "warn"
 [workspace.dependencies]
 # ─── INTERNAL CRATES ───
 botautotask = { path = "botserver/crates/botautotask" }
+botcontracts = { path = "botserver/crates/botcontracts" }
+botcontracts-auth = { path = "botserver/crates/botcontracts-auth" }
+botcontracts-storage = { path = "botserver/crates/botcontracts-storage" }
+botcontracts-events = { path = "botserver/crates/botcontracts-events" }
+botcontracts-ai = { path = "botserver/crates/botcontracts-ai" }
+botscale = { path = "botserver/crates/botscale" }
+botscale-pg = { path = "botserver/crates/botscale-pg" }
+botroleengines = { path = "botserver/crates/botroleengines" }
 botlib = { path = "botlib" }
 botlog = { path = "botserver/crates/botlog" }
 http = "1.0"
@@ -206,7 +245,6 @@ botchannelbindings = { path = "botserver/crates/botchannelbindings" }
 botconnectors = { path = "botserver/crates/botconnectors" }
 botconsent = { path = "botserver/crates/botconsent" }
 botdocs = { path = "botserver/crates/botdocs" }
-botzip = { path = "botserver/crates/botzip" }
 botemail = { path = "botserver/crates/botemail" }
 botlearn = { path = "botserver/crates/botlearn" }
 botlegal = { path = "botserver/crates/botlegal" }
@@ -311,7 +349,6 @@ color-eyre = "0.6.5"
 
 # ─── ASYNC RUNTIME ───
 tokio = { version = "1.41", default-features = false }
-tokio-stream = "0.1"
 tokio-rustls = "0.26"
 tokio-tungstenite = { version = "0.24", default-features = false }
 async-trait = "0.1"
@@ -333,7 +370,7 @@ time = { version = "0.3", default-features = false }
 cron = "0.15.0"
 
 # ─── UUID ───
-uuid = { version = "1.11", default-features = false }
+uuid = { version = "1.11", default-features = false, features = ["v4"] }
 
 # ─── WEB FRAMEWORK ───
 axum = { version = "0.7.5", features = ["ws", "multipart", "macros"] }
@@ -374,12 +411,6 @@ rustls = { version = "=0.23.46", default-features = false }
 rcgen = { version = "=0.14.8", default-features = false }
 x509-parser = "=0.15.1"
 native-tls = "=0.2.18"
-
-# ─── LLM PRICING ───
-# Dated, source-cited list prices (USD per 1M tokens) with no required
-# dependencies and no network access. The smart router reads the input price
-# from it instead of a hand-kept match (#2592).
-llm-prices = "1.8.0"
 
 # ─── REGEX / TEXT ───
 regex = "1.11"
@@ -515,7 +546,7 @@ inherits = "release"
 lto = false
 opt-level = 3
 strip = true
-codegen-units = 16
+codegen-units = 256
 
 [profile.ci]
 inherits = "release"
@@ -541,7 +572,9 @@ opt-level = 3
 
 [profile.dev]
 debug = false
-incremental = false
+# #4573: warm targeted checks rebuild faster with incremental compilation on.
+# Release/ci/fast keep their intentional non-incremental optimized profiles.
+incremental = true
 codegen-units = 128
 opt-level = 0
 

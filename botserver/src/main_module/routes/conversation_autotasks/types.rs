@@ -95,6 +95,7 @@ fn parse_cron(schedule: &str) -> Option<cron::Schedule> {
     cron::Schedule::from_str(&normalized).ok()
 }
 
+#[cfg(test)]
 pub(super) fn next_run_for(schedule: &str) -> Option<DateTime<Utc>> {
     #[cfg(feature = "automation")]
     {

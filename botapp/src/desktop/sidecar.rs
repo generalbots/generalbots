@@ -260,6 +260,7 @@ impl Sidecar {
         // wedge on terminal setup. The desktop sidecar must run headless.
         command
             .arg("--noconsole")
+            .env("GB_DESKTOP_SIDECAR", "1")
             .current_dir(&stack)
             .env_remove("DATABASE_URL")
             .env_remove("PG_URL")

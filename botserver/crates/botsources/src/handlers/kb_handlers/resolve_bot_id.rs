@@ -70,30 +70,6 @@ pub(super) fn resolve_bot_id_for_branch(
     )
 }
 
-/// Legacy global default-bot resolver. Retained only for callers outside this
-/// module that have not yet been migrated to pass the request `HeaderMap`; it
-/// has no tenant context and MUST NOT be used for new KB reads or writes. Use
-/// `resolve_bot_id_for_branch` for tenant-scoped access.
-pub(super) fn resolve_bot_id(pool: &KbPool) -> Uuid {
-    let Ok(mut conn) = pool.get() else {
-        return Uuid::nil();
-    };
-    #[derive(diesel::QueryableByName)]
-    #[diesel(check_for_backend(diesel::pg::Pg))]
-    struct BotIdRow {
-        #[diesel(sql_type = diesel::sql_types::Uuid)]
-        id: Uuid,
-    }
-    diesel::sql_query(
-        "SELECT id FROM bots WHERE is_default_for_branch = TRUE ORDER BY created_at ASC LIMIT 1",
-    )
-    .get_result::<BotIdRow>(&mut conn)
-    .map(|r| r.id)
-    .unwrap_or_else(|e| {
-        log::error!("Failed to resolve default bot id: {e}");
-        Uuid::nil()
-    })
-}
 pub async fn handle_upload_document(
     State(state): State<Arc<AppState>>,
     headers: axum::http::HeaderMap,

@@ -1,3 +1,17 @@
+/* Never keep credentials in the address bar or browser history. */
+(function scrubCredentialQuery() {
+  if (typeof window === 'undefined') return;
+  try {
+    var url = new URL(window.location.href), changed = false;
+    ['email', 'password', 'passwd', 'pwd', 'pass', 'token', 'access_token', 'refresh_token', 'id_token'].forEach(function (key) {
+      if (url.searchParams.has(key)) { url.searchParams.delete(key); changed = true; }
+    });
+    if (changed && window.history && typeof window.history.replaceState === 'function') {
+      window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+    }
+  } catch (_) {}
+})();
+
 const API_BASE = '/api/cloud';
 
 var SSO = (typeof window !== 'undefined' && window.GB_SSO_HANDOFF) || null;

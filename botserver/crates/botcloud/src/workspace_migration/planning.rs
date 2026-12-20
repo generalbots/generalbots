@@ -3,7 +3,6 @@
 use super::inventory::{scan_for_secret, sha256_hex};
 use super::model::*;
 use serde_json::{json, Value};
-use uuid::Uuid;
 
 fn check(id: &str, ready: bool, evidence: String, owner: &str) -> PreflightCheck {
     PreflightCheck {

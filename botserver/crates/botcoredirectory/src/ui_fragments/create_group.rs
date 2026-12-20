@@ -1,6 +1,6 @@
 use super::*;
 use crate::group_authz::{
-    authorize_group_mutation, resolve_caller, GroupAuthDenial, GroupMutation,
+    authorize_group_mutation, resolve_caller, GroupMutation,
 };
 use axum::extract::Extension;
 use botsecurity::auth::AuthenticatedUser;

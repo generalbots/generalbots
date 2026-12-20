@@ -77,6 +77,66 @@ impl VmLifecycle {
             .unwrap_or(false))
     }
 
+    fn shared_storage_pool() -> Option<String> {
+        std::env::var("GB_VIBE_SHARED_STORAGE_POOL")
+            .ok()
+            .map(|value| value.trim().to_string())
+            .filter(|value| !value.is_empty())
+    }
+
+    fn workspace_volume_name(storage_reference: &str) -> String {
+        use sha2::{Digest, Sha256};
+        let digest = Sha256::digest(storage_reference.as_bytes());
+        let suffix: String = digest
+            .iter()
+            .take(12)
+            .map(|byte| format!("{byte:02x}"))
+            .collect();
+        format!("vibe-ws-{suffix}")
+    }
+
+    fn ensure_shared_workspace_volume(&self, storage_reference: &str) -> Result<(String, String), String> {
+        let pool = Self::shared_storage_pool()
+            .ok_or_else(|| "GB_VIBE_SHARED_STORAGE_POOL is required for durable VM storage".to_string())?;
+        let volume = Self::workspace_volume_name(storage_reference);
+        let show = [
+            "storage".to_string(),
+            "volume".to_string(),
+            "show".to_string(),
+            pool.clone(),
+            volume.clone(),
+        ];
+        if self.incus_run(&show, 30).is_err() {
+            let create = [
+                "storage".to_string(),
+                "volume".to_string(),
+                "create".to_string(),
+                pool.clone(),
+                volume.clone(),
+            ];
+            self.incus_run(&create, 60)
+                .map_err(|e| format!("incus shared workspace volume create failed: {e}"))?;
+        }
+        Ok((pool, volume))
+    }
+
+    fn attach_workspace_volume(&self, name: &str, pool: &str, volume: &str) -> Result<(), String> {
+        let args = [
+            "config".to_string(),
+            "device".to_string(),
+            "add".to_string(),
+            name.to_string(),
+            "workspace".to_string(),
+            "disk".to_string(),
+            format!("pool={pool}"),
+            format!("source={volume}"),
+            "path=/opt/vibe/app".to_string(),
+        ];
+        self.incus_run(&args, 30)
+            .map(|_| ())
+            .map_err(|e| format!("attach durable workspace volume to {name}: {e}"))
+    }
+
     pub(crate) fn linux_create(
         &self,
         name: &str,
@@ -115,6 +175,10 @@ impl VmLifecycle {
             "--config".to_string(),
             format!("user.vibe.vm_id={vm_id}"),
         ];
+        let workspace_volume = match self.storage_reference.as_deref() {
+            Some(reference) => Some(self.ensure_shared_workspace_volume(reference)?),
+            None => None,
+        };
         self.incus_run(&args, 120)
             .map_err(|e| format!("incus launch {name} (tier {tier}): {e}"))?;
         // Attach the container to the managed bridge, but ONLY as an isolated
@@ -136,6 +200,9 @@ impl VmLifecycle {
         self.incus_run(&nic_args, 30).map_err(|e| {
             format!("incus config device add isolated eth0 to {name} (bridge {bridge}): {e}")
         })?;
+        if let Some((pool, volume)) = workspace_volume.as_ref() {
+            self.attach_workspace_volume(name, pool, volume)?;
+        }
         // Pre-create the app working directory so the project terminal
         // (`incus exec --cwd /opt/vibe/app`) and the publish flow never hit a
         // missing-directory error on a fresh container.

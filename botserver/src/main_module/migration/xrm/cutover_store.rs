@@ -2,15 +2,11 @@
 //!
 //! Split from `store.rs` to keep both files under the house limit.
 
-use std::collections::BTreeMap;
-
 use chrono::{DateTime, Utc};
 use diesel::prelude::*;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use uuid::Uuid;
-
-use super::store::RunRecord;
 
 /// The cutover document row. Defaults describe an untouched job.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -211,19 +207,4 @@ pub fn insert_approval(
     .bind::<Text, _>(decision)
     .bind::<Text, _>(note)
     .execute(conn)
-}
-
-/// Checksums by table from a run, for the manifest and verification.
-pub fn checksum_map(run: &RunRecord) -> BTreeMap<String, String> {
-    run.checksums
-        .as_object()
-        .map(|object| {
-            object
-                .iter()
-                .filter_map(|(key, value)| {
-                    value.as_str().map(|value| (key.clone(), value.to_string()))
-                })
-                .collect()
-        })
-        .unwrap_or_default()
 }

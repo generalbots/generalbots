@@ -73,7 +73,6 @@ fn literal_and_dynamic_sources_resolve_distinctly() {
         start_row: 1,
         start_col: 0,
         end_row: 2,
-        end_col: 1,
         columns: vec!["State".to_string(), "Num".to_string()],
     }];
     let resolve = |formula: &str| {
@@ -123,6 +122,7 @@ fn county_ranking_import_resolves_five_lists_and_conditional_formats() {
         Some(vec!["Alpha".to_string(), "Beta".to_string()])
     );
     assert_eq!(c6.list_source.as_deref(), Some("literal"));
+    assert!(!c6.allow_blank);
 
     resolve_workbook_rules(&bytes, &mut worksheets);
     let validations = worksheets[0].validations.as_ref().expect("validations");
@@ -143,7 +143,7 @@ fn county_ranking_import_resolves_five_lists_and_conditional_formats() {
     assert_eq!(b5.error_title.as_deref(), Some("Pick a state"));
     assert_eq!(b5.error_message.as_deref(), Some("Choose from the list"));
     assert!(b5.allow_blank);
-    assert!(!c6.allow_blank);
+    assert!(validations.get("5,2").is_some_and(|rule| !rule.allow_blank));
     let serialized = serde_json::to_value(b5).expect("serialize rule");
     assert_eq!(serialized["value1"], "states");
     assert_eq!(serialized["allowed_values"], serde_json::json!(["CA", "NY", "TX"]));

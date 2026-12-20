@@ -373,6 +373,35 @@ fn master_artwork_logo_footer_and_hidden_shapes_are_resolved() {
 }
 
 #[test]
+fn imported_master_art_is_carried_as_read_only_background_and_rendered() {
+    let (bytes, _) = fixture_a();
+    let presentation = super::load_pptx(&bytes).expect("import inherited artwork fixture");
+    let slide = presentation.slides.first().expect("imported slide");
+    let inherited = &slide.background.inherited_elements;
+    assert_eq!(
+        inherited.iter().filter_map(|item| item.name.as_deref()).collect::<Vec<_>>(),
+        vec!["Master Logo", "Footer", "Layout Rule"]
+    );
+    assert!(
+        slide.elements.iter().all(|element| element.id != "Master Logo"),
+        "source master content stays outside editable/exported slide elements"
+    );
+
+    let stored = serde_json::to_vec(&presentation).expect("serialize imported presentation");
+    let reopened: crate::types::Presentation =
+        serde_json::from_slice(&stored).expect("deserialize imported presentation");
+    assert_eq!(reopened.slides[0].background.inherited_elements, *inherited);
+
+    let html = crate::ui_fragments::sidebars::render_presentation_view(&reopened, 0);
+    let logo = html.find("data-source-id=\"2\"").expect("master logo layer rendered");
+    let footer = html.find("Confidential footer").expect("master footer rendered");
+    let rule = html.find("data-origin=\"layout\"").expect("layout artwork rendered");
+    let editable = html.find("class=\"sl-element\"").expect("editable slide element rendered");
+    assert!(logo < editable && footer < editable && rule < editable);
+    assert!(!html.contains("SECRET"), "hidden master decoration stays suppressed");
+}
+
+#[test]
 fn master_editor_summaries_preserve_theme_palette_fonts_and_counts() {
     let (bytes, _) = fixture_a();
     let chain = MasterChain::load(&bytes).expect("load inheritance chain");

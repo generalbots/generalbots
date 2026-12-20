@@ -8,17 +8,17 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 const REQUIRED_APPS: [(&str, &str); 11] = [
-    ("timer", "scripts/botcheck/src/bin/ui_tests_batch_90/timer.rs"),
-    ("notes", "scripts/botcheck/src/bin/ui_tests_batch_89/notes.rs"),
-    ("notepad", "scripts/botcheck/src/bin/ui_tests_batch_89/notepad.rs"),
-    ("recycle", "scripts/botcheck/src/bin/ui_tests_batch_89/recycle.rs"),
-    ("snapshot", "scripts/botcheck/src/bin/ui_tests_batch_89/snapshot.rs"),
-    ("calculator", "scripts/botcheck/src/bin/ui_tests_batch_89/calculator.rs"),
-    ("weather", "scripts/botcheck/src/bin/ui_tests_batch_90/weather.rs"),
-    ("store", "scripts/botcheck/src/bin/ui_tests_batch_90/store.rs"),
-    ("timeclock", "scripts/botcheck/src/bin/ui_tests_batch_90/timeclock.rs"),
-    ("lists", "scripts/botcheck/src/bin/ui_tests_batch_89/lists.rs"),
-    ("photos", "scripts/botcheck/src/bin/ui_tests_batch_89/photos.rs"),
+    ("timer", "scripts/botcheck/tests/regressions/apps-ui/batch_90/timer.rs"),
+    ("notes", "scripts/botcheck/tests/regressions/apps-ui/batch_89/notes.rs"),
+    ("notepad", "scripts/botcheck/tests/regressions/apps-ui/batch_89/notepad.rs"),
+    ("recycle", "scripts/botcheck/tests/regressions/apps-ui/batch_89/recycle.rs"),
+    ("snapshot", "scripts/botcheck/tests/regressions/apps-ui/batch_89/snapshot.rs"),
+    ("calculator", "scripts/botcheck/tests/regressions/apps-ui/batch_89/calculator.rs"),
+    ("weather", "scripts/botcheck/tests/regressions/apps-ui/batch_90/weather.rs"),
+    ("store", "scripts/botcheck/tests/regressions/apps-ui/batch_90/store.rs"),
+    ("timeclock", "scripts/botcheck/tests/regressions/apps-ui/batch_90/timeclock.rs"),
+    ("lists", "scripts/botcheck/tests/regressions/apps-ui/batch_89/lists.rs"),
+    ("photos", "scripts/botcheck/tests/regressions/apps-ui/batch_89/photos.rs"),
 ];
 const UTILITY_APPS: [&str; 12] = [
     "timer", "notes", "notepad", "recycle", "snapshot", "calculator", "weather",
@@ -84,7 +84,7 @@ fn run() -> Result<ExitCode, Box<dyn std::error::Error>> {
         }
     }
     println!("utility app Rust port budget (#2418/#4175)");
-    println!("  port dir: scripts/botcheck/src/bin/ui_tests_batch_89|90");
+    println!("  port dir: scripts/botcheck/tests/regressions/apps-ui/batch_89|batch_90");
     println!("  required: {}", REQUIRED_APPS.len());
     println!("  present : {}", present.len());
     for (app, port) in &present {

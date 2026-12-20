@@ -142,7 +142,6 @@ fn tracked_destination(
 pub(crate) fn direct_gate_inputs(
     conn: &mut diesel::PgConnection,
     branch_id: Uuid,
-    channel: MarketingChannel,
     address: &str,
 ) -> Result<(Option<String>, Option<bool>, Option<Value>), String> {
     let normalized = address.trim().to_ascii_lowercase();
@@ -440,7 +439,7 @@ pub async fn send_email_api(
         log::error!("direct email could not hydrate suppressions: {error}");
     }
     let (status, subscribed, metadata) =
-        direct_gate_inputs(&mut conn, branch_id, MarketingChannel::Email, &req.to)
+        direct_gate_inputs(&mut conn, branch_id, &req.to)
             .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
     let decision = evaluate_send_gate(branch_id, MarketingChannel::Email, &req.to,
         status.as_deref(), subscribed, metadata.as_ref());

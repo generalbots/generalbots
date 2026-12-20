@@ -61,7 +61,7 @@ pub fn seed(conn: &mut diesel::PgConnection) -> Result<(), String> {
         ),
         (
             "Your invoice INV-2026-0001",
-            "billing@acme.example.com",
+            "billing@sample1.example.com",
             "Your invoice is ready.",
             "INBOX",
             "false",

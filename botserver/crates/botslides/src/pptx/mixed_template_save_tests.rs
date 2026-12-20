@@ -116,8 +116,8 @@ fn reorder_and_added_slide_keep_the_mixed_chain_and_spare_layouts() {
     let parsed = load_pptx_preserving(&deck).expect("preserve scan");
     let source = SourceTexts::of(&parsed);
     let imported = load_pptx(&deck).expect("import mixed deck");
-    let model = model_slides(&imported);
-    let reordered = vec![model[1].clone(), model[0].clone(), model[2].clone()];
+    let slides = model_slides(&imported);
+    let reordered = vec![slides[1].clone(), slides[0].clone(), slides[2].clone()];
     let patched = match preserve_pptx(&deck, &source, &reordered).expect("reorder preserve") {
         PreservedPptx::Patched(bytes, _) => bytes,
         other => panic!("reordering must patch the slide list: {other:?}"),

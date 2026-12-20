@@ -343,7 +343,7 @@ impl BankingConsent {
         binding: WorkspaceBinding,
         provider_slug: &str,
         environment: &str,
-        now: i64,
+        _now: i64,
     ) -> Self {
         Self {
             connection_id: connection_id.to_string(),

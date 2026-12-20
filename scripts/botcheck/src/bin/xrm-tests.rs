@@ -28,6 +28,8 @@ use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 // ── generic helpers ─────────────────────────────────────────────────────────
 
@@ -60,6 +62,8 @@ fn find_root() -> PathBuf {
     env::current_dir().unwrap_or_else(|_| PathBuf::from("."))
 }
 
+static TEMP_DIR_SEQUENCE: AtomicU64 = AtomicU64::new(0);
+
 struct TempDir {
     path: PathBuf,
 }
@@ -68,11 +72,21 @@ impl TempDir {
     fn new(stem: &str) -> Result<Self, String> {
         let base = env::temp_dir();
         let pid = std::process::id();
-        for attempt in 0..1000u32 {
-            let path = base.join(format!("{stem}-{pid}-{attempt}"));
-            if !path.exists() {
-                fs::create_dir_all(&path).map_err(|error| error.to_string())?;
-                return Ok(Self { path });
+        let epoch = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_err(|error| error.to_string())?
+            .as_nanos();
+        for _ in 0..1000u32 {
+            let sequence = TEMP_DIR_SEQUENCE.fetch_add(1, Ordering::Relaxed);
+            let path = base.join(format!("{stem}-{pid}-{epoch}-{sequence}"));
+            match fs::create_dir(&path) {
+                Ok(()) => return Ok(Self { path }),
+                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                Err(error) => {
+                    return Err(format!(
+                        "could not allocate temp directory for {stem}: {error}"
+                    ))
+                }
             }
         }
         Err(format!("could not allocate temp directory for {stem}"))
@@ -90,8 +104,12 @@ impl Drop for TempDir {
 }
 
 fn read_jsonl(path: &Path) -> Result<Vec<Value>, String> {
-    let text = fs::read_to_string(path)
-        .map_err(|error| format!("source fixture not found or unreadable: {}: {error}", path.display()))?;
+    let text = fs::read_to_string(path).map_err(|error| {
+        format!(
+            "source fixture not found or unreadable: {}: {error}",
+            path.display()
+        )
+    })?;
     let mut rows = Vec::new();
     for (index, line) in text.lines().enumerate() {
         if line.trim().is_empty() {
@@ -100,7 +118,10 @@ fn read_jsonl(path: &Path) -> Result<Vec<Value>, String> {
         let parsed: Value = serde_json::from_str(line)
             .map_err(|error| format!("{}:{}: invalid JSON: {error}", path.display(), index + 1))?;
         if !parsed.is_object() {
-            return Err(format!("{}: every JSONL line must be an object", path.display()));
+            return Err(format!(
+                "{}: every JSONL line must be an object",
+                path.display()
+            ));
         }
         rows.push(parsed);
     }
@@ -118,7 +139,9 @@ fn rows_as_maps(rows: &[Value]) -> Result<Vec<Map<String, Value>>, String> {
     Ok(out)
 }
 
-fn load_target_tables(path: &Path) -> Result<Option<BTreeMap<String, Vec<Map<String, Value>>>>, String> {
+fn load_target_tables(
+    path: &Path,
+) -> Result<Option<BTreeMap<String, Vec<Map<String, Value>>>>, String> {
     if !path.exists() {
         return Ok(None);
     }
@@ -270,10 +293,7 @@ fn value_text(value: Option<&Value>) -> String {
         Some(Value::Bool(false)) => "False".to_string(),
         Some(Value::Number(number)) => py_number_string(number),
         Some(Value::Array(items)) => {
-            let rendered: Vec<String> = items
-                .iter()
-                .map(|item| value_text(Some(item)))
-                .collect();
+            let rendered: Vec<String> = items.iter().map(|item| value_text(Some(item))).collect();
             format!("[{}]", rendered.join(", "))
         }
         Some(Value::Object(_)) => value_py_str(value),
@@ -637,8 +657,8 @@ fn uuid5(namespace: [u8; 16], name: &str) -> String {
 
 fn namespace_url() -> [u8; 16] {
     [
-        0x6b, 0xa7, 0xb8, 0x11, 0x9d, 0xad, 0x11, 0xd1, 0x80, 0xb4, 0x00, 0xc0, 0x4f, 0xd4,
-        0x30, 0xc8,
+        0x6b, 0xa7, 0xb8, 0x11, 0x9d, 0xad, 0x11, 0xd1, 0x80, 0xb4, 0x00, 0xc0, 0x4f, 0xd4, 0x30,
+        0xc8,
     ]
 }
 
@@ -820,7 +840,8 @@ fn drive_parity_cli(args: &[String]) -> (u8, String, String) {
                     return (
                         2,
                         String::new(),
-                        "drive-parity: error: argument --legacy: expected one argument\n".to_string(),
+                        "drive-parity: error: argument --legacy: expected one argument\n"
+                            .to_string(),
                     )
                 }
             }
@@ -913,20 +934,60 @@ fn drive_parity_cli(args: &[String]) -> (u8, String, String) {
 // ── entities importer (scripts/xrm/import_entities.py + store.py) ───────────
 
 const ENTITY_ACCOUNT_COLUMNS: [&str; 16] = [
-    "id", "legacy_id", "category", "legacy_kind", "legacy_contact_type", "name",
-    "normalized_name", "email", "phone", "website", "domain", "source", "status",
-    "tags", "owner", "do_not_contact",
+    "id",
+    "legacy_id",
+    "category",
+    "legacy_kind",
+    "legacy_contact_type",
+    "name",
+    "normalized_name",
+    "email",
+    "phone",
+    "website",
+    "domain",
+    "source",
+    "status",
+    "tags",
+    "owner",
+    "do_not_contact",
 ];
 const ENTITY_CONTACT_COLUMNS: [&str; 19] = [
-    "id", "legacy_id", "account_id", "category", "legacy_kind",
-    "legacy_contact_type", "first_name", "last_name", "full_name", "normalized_name",
-    "email", "phone", "role", "domain", "source", "status", "tags", "owner",
+    "id",
+    "legacy_id",
+    "account_id",
+    "category",
+    "legacy_kind",
+    "legacy_contact_type",
+    "first_name",
+    "last_name",
+    "full_name",
+    "normalized_name",
+    "email",
+    "phone",
+    "role",
+    "domain",
+    "source",
+    "status",
+    "tags",
+    "owner",
     "do_not_contact",
 ];
 const ENTITY_LEAD_COLUMNS: [&str; 15] = [
-    "id", "legacy_id", "category", "legacy_kind", "legacy_contact_type", "title",
-    "normalized_name", "email", "phone", "domain", "source", "status", "tags",
-    "owner", "do_not_contact",
+    "id",
+    "legacy_id",
+    "category",
+    "legacy_kind",
+    "legacy_contact_type",
+    "title",
+    "normalized_name",
+    "email",
+    "phone",
+    "domain",
+    "source",
+    "status",
+    "tags",
+    "owner",
+    "do_not_contact",
 ];
 
 fn entity_table_columns(table: &str) -> &'static [&'static str] {
@@ -961,10 +1022,7 @@ fn parse_tags(value: Option<&Value>) -> Vec<String> {
     match value {
         None | Some(Value::Null) => return Vec::new(),
         Some(Value::Array(values)) => {
-            items = values
-                .iter()
-                .map(|item| value_py_str(Some(item)))
-                .collect();
+            items = values.iter().map(|item| value_py_str(Some(item))).collect();
         }
         Some(Value::String(text)) => {
             let trimmed = text.trim();
@@ -974,10 +1032,7 @@ fn parse_tags(value: Option<&Value>) -> Vec<String> {
             if trimmed.starts_with('[') {
                 match serde_json::from_str::<Value>(trimmed) {
                     Ok(Value::Array(parsed)) => {
-                        items = parsed
-                            .iter()
-                            .map(|item| value_py_str(Some(item)))
-                            .collect();
+                        items = parsed.iter().map(|item| value_py_str(Some(item))).collect();
                     }
                     _ => items = Vec::new(),
                 }
@@ -1008,7 +1063,11 @@ fn parse_tags(value: Option<&Value>) -> Vec<String> {
 
 fn entity_adapt(row: &Map<String, Value>) -> Map<String, Value> {
     let first_name = get_text(row, &["first_name", "firstname", "given_name"], "");
-    let last_name = get_text(row, &["last_name", "lastname", "surname", "family_name"], "");
+    let last_name = get_text(
+        row,
+        &["last_name", "lastname", "surname", "family_name"],
+        "",
+    );
     let mut person_name = get_text(row, &["person_name", "contact_name"], "");
     if person_name.is_empty() && (!first_name.is_empty() || !last_name.is_empty()) {
         let parts: Vec<&str> = [first_name.as_str(), last_name.as_str()]
@@ -1033,26 +1092,70 @@ fn entity_adapt(row: &Map<String, Value>) -> Map<String, Value> {
         &["1", "true", "yes", "y", "sim", "dnc"],
     );
     let mut out = Map::new();
-    out.insert("legacy_id".into(), json!(get_text(row, &["legacy_id", "source_id", "uuid", "id"], "")));
-    out.insert("kind".into(), json!(get_text(row, &["kind", "entity_kind"], "")));
-    out.insert("contact_type".into(), json!(get_text(row, &["contact_type", "contactType", "subtype", "category"], "")));
-    out.insert("name".into(), json!(get_text(row, &["name", "display_name", "full_name"], "")));
-    out.insert("org_name".into(), json!(get_text(row, &["org_name", "organization", "organisation", "company"], "")));
+    out.insert(
+        "legacy_id".into(),
+        json!(get_text(row, &["legacy_id", "source_id", "uuid", "id"], "")),
+    );
+    out.insert(
+        "kind".into(),
+        json!(get_text(row, &["kind", "entity_kind"], "")),
+    );
+    out.insert(
+        "contact_type".into(),
+        json!(get_text(
+            row,
+            &["contact_type", "contactType", "subtype", "category"],
+            ""
+        )),
+    );
+    out.insert(
+        "name".into(),
+        json!(get_text(row, &["name", "display_name", "full_name"], "")),
+    );
+    out.insert(
+        "org_name".into(),
+        json!(get_text(
+            row,
+            &["org_name", "organization", "organisation", "company"],
+            ""
+        )),
+    );
     out.insert("person_name".into(), json!(person_name));
     out.insert("first_name".into(), json!(first_name));
     out.insert("last_name".into(), json!(last_name));
-    out.insert("role".into(), json!(get_text(row, &["role", "job_title", "position"], "")));
+    out.insert(
+        "role".into(),
+        json!(get_text(row, &["role", "job_title", "position"], "")),
+    );
     out.insert("title".into(), json!(get_text(row, &["title"], "")));
     out.insert("email".into(), json!(email));
-    out.insert("phone".into(), json!(get_text(row, &["phone", "telephone", "mobile"], "")));
+    out.insert(
+        "phone".into(),
+        json!(get_text(row, &["phone", "telephone", "mobile"], "")),
+    );
     out.insert("website".into(), json!(website));
     out.insert("domain".into(), json!(domain));
-    out.insert("source".into(), json!(get_text(row, &["source", "source_system"], "legacy-xrm")));
-    out.insert("status".into(), json!(get_text(row, &["status", "stage"], "active")));
-    out.insert("tags".into(), Value::Array(tags.into_iter().map(Value::String).collect()));
+    out.insert(
+        "source".into(),
+        json!(get_text(row, &["source", "source_system"], "legacy-xrm")),
+    );
+    out.insert(
+        "status".into(),
+        json!(get_text(row, &["status", "stage"], "active")),
+    );
+    out.insert(
+        "tags".into(),
+        Value::Array(tags.into_iter().map(Value::String).collect()),
+    );
     out.insert("tags_json".into(), json!(tags_json));
-    out.insert("owner".into(), json!(get_text(row, &["owner", "owner_id", "responsible"], "")));
-    out.insert("do_not_contact".into(), json!(if do_not_contact { 1 } else { 0 }));
+    out.insert(
+        "owner".into(),
+        json!(get_text(row, &["owner", "owner_id", "responsible"], "")),
+    );
+    out.insert(
+        "do_not_contact".into(),
+        json!(if do_not_contact { 1 } else { 0 }),
+    );
     out
 }
 
@@ -1067,7 +1170,10 @@ fn entity_target_id(table: &str, legacy_id: &str, name: &str, category: &str) ->
 }
 
 fn entity_derive(row: &Map<String, Value>) -> Vec<Map<String, Value>> {
-    let kind = row.get("kind").map(|v| value_text(Some(v))).unwrap_or_default();
+    let kind = row
+        .get("kind")
+        .map(|v| value_text(Some(v)))
+        .unwrap_or_default();
     let contact_type = row
         .get("contact_type")
         .map(|v| value_text(Some(v)))
@@ -1077,9 +1183,18 @@ fn entity_derive(row: &Map<String, Value>) -> Vec<Map<String, Value>> {
         .get("legacy_id")
         .map(|v| value_text(Some(v)))
         .unwrap_or_default();
-    let domain = row.get("domain").map(|v| value_text(Some(v))).unwrap_or_default();
-    let source = row.get("source").map(|v| value_text(Some(v))).unwrap_or_default();
-    let status = row.get("status").map(|v| value_text(Some(v))).unwrap_or_default();
+    let domain = row
+        .get("domain")
+        .map(|v| value_text(Some(v)))
+        .unwrap_or_default();
+    let source = row
+        .get("source")
+        .map(|v| value_text(Some(v)))
+        .unwrap_or_default();
+    let status = row
+        .get("status")
+        .map(|v| value_text(Some(v)))
+        .unwrap_or_default();
     let tags = row
         .get("tags")
         .and_then(Value::as_array)
@@ -1091,7 +1206,10 @@ fn entity_derive(row: &Map<String, Value>) -> Vec<Map<String, Value>> {
         })
         .unwrap_or_default();
     let tags_json = serde_json::to_string(&tags).unwrap_or_else(|_| "[]".to_string());
-    let owner = row.get("owner").map(|v| value_text(Some(v))).unwrap_or_default();
+    let owner = row
+        .get("owner")
+        .map(|v| value_text(Some(v)))
+        .unwrap_or_default();
     let do_not_contact = as_int_value(row.get("do_not_contact"), 0);
     let mut common = Map::new();
     common.insert(
@@ -1112,12 +1230,21 @@ fn entity_derive(row: &Map<String, Value>) -> Vec<Map<String, Value>> {
     common.insert("owner".into(), json!(owner));
     common.insert("do_not_contact".into(), json!(do_not_contact));
 
-    let get = |key: &str| row.get(key).map(|v| value_text(Some(v))).unwrap_or_default();
+    let get = |key: &str| {
+        row.get(key)
+            .map(|v| value_text(Some(v)))
+            .unwrap_or_default()
+    };
     if category == "lead" {
-        let title = [get("title"), get("person_name"), get("name"), get("org_name")]
-            .into_iter()
-            .find(|value| !value.is_empty())
-            .unwrap_or_default();
+        let title = [
+            get("title"),
+            get("person_name"),
+            get("name"),
+            get("org_name"),
+        ]
+        .into_iter()
+        .find(|value| !value.is_empty())
+        .unwrap_or_default();
         if title.is_empty() {
             return Vec::new();
         }
@@ -1143,7 +1270,10 @@ fn entity_derive(row: &Map<String, Value>) -> Vec<Map<String, Value>> {
     let account_id = entity_target_id("accounts", &legacy_id, &account_name, &category);
     account.insert("table".into(), json!("accounts"));
     account.insert("name".into(), json!(account_name));
-    account.insert("normalized_name".into(), json!(normalize_name(&account_name)));
+    account.insert(
+        "normalized_name".into(),
+        json!(normalize_name(&account_name)),
+    );
     let account_email = if get("person_name").is_empty() {
         get("email")
     } else {
@@ -1164,7 +1294,10 @@ fn entity_derive(row: &Map<String, Value>) -> Vec<Map<String, Value>> {
         contact.insert("first_name".into(), json!(get("first_name")));
         contact.insert("last_name".into(), json!(get("last_name")));
         contact.insert("full_name".into(), json!(person_name));
-        contact.insert("normalized_name".into(), json!(normalize_name(&person_name)));
+        contact.insert(
+            "normalized_name".into(),
+            json!(normalize_name(&person_name)),
+        );
         contact.insert("email".into(), json!(get("email")));
         contact.insert("phone".into(), json!(get("phone")));
         contact.insert("role".into(), json!(get("role")));
@@ -1212,7 +1345,10 @@ impl EntityStore {
                     .map(|v| value_text(Some(v)).to_lowercase())
                     .unwrap_or_default();
                 if !email.is_empty() {
-                    let id = row.get("id").map(|v| value_py_str(Some(v))).unwrap_or_default();
+                    let id = row
+                        .get("id")
+                        .map(|v| value_py_str(Some(v)))
+                        .unwrap_or_default();
                     self.aliases
                         .entry(email)
                         .or_default()
@@ -1222,7 +1358,12 @@ impl EntityStore {
         }
     }
 
-    fn find_existing_index(&self, table: &str, legacy_id: &str, key: &str) -> Option<(usize, &'static str)> {
+    fn find_existing_index(
+        &self,
+        table: &str,
+        legacy_id: &str,
+        key: &str,
+    ) -> Option<(usize, &'static str)> {
         let rows = self.rows.get(table)?;
         if !legacy_id.is_empty() {
             for (index, row) in rows.iter().enumerate() {
@@ -1251,7 +1392,11 @@ impl EntityStore {
         None
     }
 
-    fn upsert(&mut self, table: &str, incoming: Map<String, Value>) -> Result<(String, Map<String, Value>, String), String> {
+    fn upsert(
+        &mut self,
+        table: &str,
+        incoming: Map<String, Value>,
+    ) -> Result<(String, Map<String, Value>, String), String> {
         let columns = entity_table_columns(table);
         let name_field = entity_name_field(table);
         let mut row = incoming;
@@ -1282,11 +1427,18 @@ impl EntityStore {
         let (existing_index, matched_by) = match existing_match {
             Some((index, matched)) => (index, matched.to_string()),
             None => {
-                self.rows.entry(table.to_string()).or_default().push(row.clone());
+                self.rows
+                    .entry(table.to_string())
+                    .or_default()
+                    .push(row.clone());
                 return Ok(("insert".to_string(), row, String::new()));
             }
         };
-        let existing = self.rows.get(table).and_then(|rows| rows.get(existing_index)).cloned()
+        let existing = self
+            .rows
+            .get(table)
+            .and_then(|rows| rows.get(existing_index))
+            .cloned()
             .ok_or_else(|| "internal store index error".to_string())?;
         let mut merged = existing.clone();
         for (key, value) in &row {
@@ -1477,7 +1629,10 @@ fn entity_run(
                 .get("email")
                 .map(|v| value_text(Some(v)))
                 .unwrap_or_default();
-            let id = stored.get("id").map(|v| value_py_str(Some(v))).unwrap_or_default();
+            let id = stored
+                .get("id")
+                .map(|v| value_py_str(Some(v)))
+                .unwrap_or_default();
             if let Some(warning) = store.add_alias(&email, &table, &id) {
                 warnings.push(warning);
             }
@@ -1511,17 +1666,39 @@ const CAMPAIGN_TABLE_ORDER: [&str; 5] = [
     "campaign_messages",
     "campaign_suppressions",
 ];
-const CAMPAIGN_COLUMNS_CAMPAIGNS: [&str; 6] =
-    ["legacy_id", "name", "slug", "status", "daily_cap", "template_set"];
-const CAMPAIGN_COLUMNS_TEMPLATES: [&str; 5] =
-    ["campaign_legacy_id", "touch_no", "language", "subject", "body"];
+const CAMPAIGN_COLUMNS_CAMPAIGNS: [&str; 6] = [
+    "legacy_id",
+    "name",
+    "slug",
+    "status",
+    "daily_cap",
+    "template_set",
+];
+const CAMPAIGN_COLUMNS_TEMPLATES: [&str; 5] = [
+    "campaign_legacy_id",
+    "touch_no",
+    "language",
+    "subject",
+    "body",
+];
 const CAMPAIGN_COLUMNS_TARGETS: [&str; 6] = [
-    "campaign_legacy_id", "contact_legacy_id", "status", "touch_no", "last_sent_at",
+    "campaign_legacy_id",
+    "contact_legacy_id",
+    "status",
+    "touch_no",
+    "last_sent_at",
     "next_due_at",
 ];
 const CAMPAIGN_COLUMNS_MESSAGES: [&str; 9] = [
-    "legacy_id", "message_id", "campaign_legacy_id", "contact_legacy_id", "touch_no",
-    "subject", "body", "status", "sent_at",
+    "legacy_id",
+    "message_id",
+    "campaign_legacy_id",
+    "contact_legacy_id",
+    "touch_no",
+    "subject",
+    "body",
+    "status",
+    "sent_at",
 ];
 const CAMPAIGN_COLUMNS_SUPPRESSIONS: [&str; 3] = ["email", "reason", "source"];
 
@@ -1558,7 +1735,10 @@ fn campaign_adapt_campaign(raw: &Map<String, Value>) -> (Option<Map<String, Valu
     let legacy_id = get_text(raw, &["legacy_id", "source_id", "uuid", "id"], "");
     let name = get_text(raw, &["name", "campaign_name", "title"], "");
     if legacy_id.is_empty() || name.is_empty() {
-        return (None, vec!["campaign without legacy_id/name skipped".to_string()]);
+        return (
+            None,
+            vec!["campaign without legacy_id/name skipped".to_string()],
+        );
     }
     let slug_raw = get_text(raw, &["slug"], "");
     let slug = if slug_raw.is_empty() {
@@ -1568,7 +1748,15 @@ fn campaign_adapt_campaign(raw: &Map<String, Value>) -> (Option<Map<String, Valu
     };
     let status = campaign_normalize_status(
         &get_text(raw, &["status", "state"], ""),
-        &["draft", "approved", "scheduled", "sending", "sent", "paused", "cancelled"],
+        &[
+            "draft",
+            "approved",
+            "scheduled",
+            "sending",
+            "sent",
+            "paused",
+            "cancelled",
+        ],
         "draft",
     );
     let daily_cap = as_int(raw, &["daily_cap", "cap", "daily_limit"], 0).max(0);
@@ -1578,11 +1766,21 @@ fn campaign_adapt_campaign(raw: &Map<String, Value>) -> (Option<Map<String, Valu
     out.insert("slug".into(), json!(slug));
     out.insert("status".into(), json!(status));
     out.insert("daily_cap".into(), json!(daily_cap));
-    out.insert("template_set".into(), json!(get_text(raw, &["template_set", "template_group", "templateset"], "")));
+    out.insert(
+        "template_set".into(),
+        json!(get_text(
+            raw,
+            &["template_set", "template_group", "templateset"],
+            ""
+        )),
+    );
     (Some(out), Vec::new())
 }
 
-fn campaign_adapt_template(raw: &Map<String, Value>, campaign_legacy_id: &str) -> Map<String, Value> {
+fn campaign_adapt_template(
+    raw: &Map<String, Value>,
+    campaign_legacy_id: &str,
+) -> Map<String, Value> {
     let mut out = Map::new();
     out.insert(
         "campaign_legacy_id".into(),
@@ -1594,10 +1792,20 @@ fn campaign_adapt_template(raw: &Map<String, Value>, campaign_legacy_id: &str) -
     );
     out.insert(
         "language".into(),
-        json!(campaign_normalize_language(&get_text(raw, &["language", "lang", "locale"], ""))),
+        json!(campaign_normalize_language(&get_text(
+            raw,
+            &["language", "lang", "locale"],
+            ""
+        ))),
     );
-    out.insert("subject".into(), json!(get_text(raw, &["subject", "title"], "")));
-    out.insert("body".into(), json!(get_text(raw, &["body", "content", "text"], "")));
+    out.insert(
+        "subject".into(),
+        json!(get_text(raw, &["subject", "title"], "")),
+    );
+    out.insert(
+        "body".into(),
+        json!(get_text(raw, &["body", "content", "text"], "")),
+    );
     out
 }
 
@@ -1605,7 +1813,13 @@ fn campaign_adapt_target(raw: &Map<String, Value>, campaign_legacy_id: &str) -> 
     let status = campaign_normalize_status(
         &get_text(raw, &["status", "state"], ""),
         &[
-            "pending", "queued", "sent", "bounced", "failed", "unsubscribed", "skipped",
+            "pending",
+            "queued",
+            "sent",
+            "bounced",
+            "failed",
+            "unsubscribed",
+            "skipped",
             "cancelled",
         ],
         "pending",
@@ -1623,24 +1837,38 @@ fn campaign_adapt_target(raw: &Map<String, Value>, campaign_legacy_id: &str) -> 
     );
     out.insert(
         "contact_legacy_id".into(),
-        json!(get_text(raw, &["contact_legacy_id", "contact_id", "legacy_contact_id"], "")),
+        json!(get_text(
+            raw,
+            &["contact_legacy_id", "contact_id", "legacy_contact_id"],
+            ""
+        )),
     );
     out.insert("status".into(), json!(status));
     out.insert(
         "touch_no".into(),
         json!(as_int(raw, &["touch_no", "touch", "sequence"], 0).max(0)),
     );
-    out.insert("last_sent_at".into(), json!(get_text(raw, &["last_sent_at", "sent_at"], "")));
+    out.insert(
+        "last_sent_at".into(),
+        json!(get_text(raw, &["last_sent_at", "sent_at"], "")),
+    );
     out.insert(
         "next_due_at".into(),
-        json!(get_text(raw, &["next_due_at", "due_at", "scheduled_at"], "")),
+        json!(get_text(
+            raw,
+            &["next_due_at", "due_at", "scheduled_at"],
+            ""
+        )),
     );
     out.insert("_email".into(), json!(email));
     out.insert("_do_not_contact".into(), json!(if dnc { 1 } else { 0 }));
     out
 }
 
-fn campaign_adapt_message(raw: &Map<String, Value>, campaign_legacy_id: &str) -> Map<String, Value> {
+fn campaign_adapt_message(
+    raw: &Map<String, Value>,
+    campaign_legacy_id: &str,
+) -> Map<String, Value> {
     let legacy_id = get_text(raw, &["legacy_id", "message_legacy_id", "source_id"], "");
     let message_id = get_text(raw, &["message_id", "legacy_message_id"], &legacy_id);
     let status = campaign_normalize_status(
@@ -1651,11 +1879,19 @@ fn campaign_adapt_message(raw: &Map<String, Value>, campaign_legacy_id: &str) ->
     let mut out = Map::new();
     out.insert(
         "legacy_id".into(),
-        json!(if legacy_id.is_empty() { message_id.clone() } else { legacy_id.clone() }),
+        json!(if legacy_id.is_empty() {
+            message_id.clone()
+        } else {
+            legacy_id.clone()
+        }),
     );
     out.insert(
         "message_id".into(),
-        json!(if message_id.is_empty() { legacy_id } else { message_id }),
+        json!(if message_id.is_empty() {
+            legacy_id
+        } else {
+            message_id
+        }),
     );
     out.insert(
         "campaign_legacy_id".into(),
@@ -1663,17 +1899,31 @@ fn campaign_adapt_message(raw: &Map<String, Value>, campaign_legacy_id: &str) ->
     );
     out.insert(
         "contact_legacy_id".into(),
-        json!(get_text(raw, &["contact_legacy_id", "contact_id", "legacy_contact_id"], "")),
+        json!(get_text(
+            raw,
+            &["contact_legacy_id", "contact_id", "legacy_contact_id"],
+            ""
+        )),
     );
     out.insert(
         "touch_no".into(),
         json!(as_int(raw, &["touch_no", "touch", "sequence"], 0).max(0)),
     );
-    out.insert("subject".into(), json!(get_text(raw, &["subject", "title"], "")));
-    out.insert("body".into(), json!(get_text(raw, &["body", "content", "text"], "")));
+    out.insert(
+        "subject".into(),
+        json!(get_text(raw, &["subject", "title"], "")),
+    );
+    out.insert(
+        "body".into(),
+        json!(get_text(raw, &["body", "content", "text"], "")),
+    );
     out.insert(
         "sent_at".into(),
-        json!(if status == "sent" { get_text(raw, &["sent_at", "sent_date"], "") } else { String::new() }),
+        json!(if status == "sent" {
+            get_text(raw, &["sent_at", "sent_date"], "")
+        } else {
+            String::new()
+        }),
     );
     out.insert("status".into(), json!(status));
     out
@@ -1686,8 +1936,14 @@ fn campaign_adapt_suppression(raw: &Map<String, Value>) -> Option<Map<String, Va
     }
     let mut out = Map::new();
     out.insert("email".into(), json!(email));
-    out.insert("reason".into(), json!(get_text(raw, &["reason", "suppression_reason"], "manual")));
-    out.insert("source".into(), json!(get_text(raw, &["source", "source_system"], "legacy-xrm")));
+    out.insert(
+        "reason".into(),
+        json!(get_text(raw, &["reason", "suppression_reason"], "manual")),
+    );
+    out.insert(
+        "source".into(),
+        json!(get_text(raw, &["source", "source_system"], "legacy-xrm")),
+    );
     Some(out)
 }
 
@@ -1768,7 +2024,9 @@ fn campaign_key_for(table: &str, row: &Map<String, Value>) -> String {
         "campaign_templates" => format!(
             "{}\t{}\t{}",
             text("campaign_legacy_id"),
-            row.get("touch_no").map(|v| as_int_value(Some(v), 0)).unwrap_or(0),
+            row.get("touch_no")
+                .map(|v| as_int_value(Some(v), 0))
+                .unwrap_or(0),
             text("language")
         ),
         "campaign_targets" => format!(
@@ -1901,7 +2159,10 @@ impl CampaignStore {
     }
 }
 
-fn campaign_preview_targets(targets: &[Map<String, Value>], suppressed: &BTreeSet<String>) -> Value {
+fn campaign_preview_targets(
+    targets: &[Map<String, Value>],
+    suppressed: &BTreeSet<String>,
+) -> Value {
     let mut counts = Map::new();
     counts.insert("targets".into(), json!(targets.len()));
     for key in [
@@ -1915,17 +2176,17 @@ fn campaign_preview_targets(targets: &[Map<String, Value>], suppressed: &BTreeSe
         counts.insert(key.to_string(), json!(0));
     }
     let excluded = [
-        "sent", "bounced", "failed", "unsubscribed", "skipped", "cancelled",
+        "sent",
+        "bounced",
+        "failed",
+        "unsubscribed",
+        "skipped",
+        "cancelled",
     ];
     for target in targets {
         let status = target.get("status").and_then(Value::as_str).unwrap_or("");
-        let email = target
-            .get("_email")
-            .and_then(Value::as_str)
-            .unwrap_or("");
-        let dnc = target
-            .get("_do_not_contact")
-            .map_or(false, entity_truthy);
+        let email = target.get("_email").and_then(Value::as_str).unwrap_or("");
+        let dnc = target.get("_do_not_contact").map_or(false, entity_truthy);
         let bucket = if status == "sent" {
             "already_sent"
         } else if excluded.contains(&status) {
@@ -2038,21 +2299,9 @@ fn campaign_run(records: &[Value], target: &Path, dry_run: bool) -> Result<Value
                         clean.insert(key.clone(), value.clone());
                     }
                 }
-                store_row(
-                    &mut store,
-                    &mut counts,
-                    &mut warnings,
-                    table,
-                    &clean,
-                );
+                store_row(&mut store, &mut counts, &mut warnings, table, &clean);
             } else {
-                store_row(
-                    &mut store,
-                    &mut counts,
-                    &mut warnings,
-                    table,
-                    row_value,
-                );
+                store_row(&mut store, &mut counts, &mut warnings, table, row_value);
             }
         }
     }
@@ -2109,11 +2358,24 @@ fn campaign_run(records: &[Value], target: &Path, dry_run: bool) -> Result<Value
 
 // ── finance importer (scripts/xrm/import_finance.py) ────────────────────────
 
-const FINANCE_CUSTOMER_COLUMNS: [&str; 6] =
-    ["legacy_id", "name", "invoice_emails", "cc_emails", "mobile", "status"];
+const FINANCE_CUSTOMER_COLUMNS: [&str; 6] = [
+    "legacy_id",
+    "name",
+    "invoice_emails",
+    "cc_emails",
+    "mobile",
+    "status",
+];
 const FINANCE_LEDGER_COLUMNS: [&str; 9] = [
-    "legacy_id", "account", "entry_date", "description", "amount", "currency",
-    "category", "person", "source",
+    "legacy_id",
+    "account",
+    "entry_date",
+    "description",
+    "amount",
+    "currency",
+    "category",
+    "person",
+    "source",
 ];
 const FINANCE_TABLES: [&str; 2] = ["customers", "finance_ledger"];
 
@@ -2151,37 +2413,51 @@ fn parse_date(value: Option<&Value>) -> Result<String, String> {
         .next()
         .unwrap_or("")
         .to_string();
-    let (year, month, day) = if candidate.len() == 8 && candidate.chars().all(|c| c.is_ascii_digit()) {
-        (
-            candidate[0..4].parse::<i64>().map_err(|_| format!("unrecognised date: '{text}'"))?,
-            candidate[4..6].parse::<i64>().map_err(|_| format!("unrecognised date: '{text}'"))?,
-            candidate[6..8].parse::<i64>().map_err(|_| format!("unrecognised date: '{text}'"))?,
-        )
-    } else {
-        let separator = if candidate.contains('-') {
-            '-'
-        } else if candidate.contains('/') {
-            '/'
-        } else if candidate.contains('.') {
-            '.'
+    let (year, month, day) =
+        if candidate.len() == 8 && candidate.chars().all(|c| c.is_ascii_digit()) {
+            (
+                candidate[0..4]
+                    .parse::<i64>()
+                    .map_err(|_| format!("unrecognised date: '{text}'"))?,
+                candidate[4..6]
+                    .parse::<i64>()
+                    .map_err(|_| format!("unrecognised date: '{text}'"))?,
+                candidate[6..8]
+                    .parse::<i64>()
+                    .map_err(|_| format!("unrecognised date: '{text}'"))?,
+            )
         } else {
-            return Err(format!("unrecognised date: '{text}'"));
+            let separator = if candidate.contains('-') {
+                '-'
+            } else if candidate.contains('/') {
+                '/'
+            } else if candidate.contains('.') {
+                '.'
+            } else {
+                return Err(format!("unrecognised date: '{text}'"));
+            };
+            let parts: Vec<&str> = candidate.split(separator).collect();
+            if parts.len() != 3
+                || parts
+                    .iter()
+                    .any(|p| p.is_empty() || !p.chars().all(|c| c.is_ascii_digit()))
+            {
+                return Err(format!("unrecognised date: '{text}'"));
+            }
+            let first_len = parts[0].len();
+            let third_len = parts[2].len();
+            let parse = |part: &str| {
+                part.parse::<i64>()
+                    .map_err(|_| format!("unrecognised date: '{text}'"))
+            };
+            if first_len == 4 && third_len <= 2 {
+                (parse(parts[0])?, parse(parts[1])?, parse(parts[2])?)
+            } else if third_len == 4 {
+                (parse(parts[2])?, parse(parts[1])?, parse(parts[0])?)
+            } else {
+                return Err(format!("unrecognised date: '{text}'"));
+            }
         };
-        let parts: Vec<&str> = candidate.split(separator).collect();
-        if parts.len() != 3 || parts.iter().any(|p| p.is_empty() || !p.chars().all(|c| c.is_ascii_digit())) {
-            return Err(format!("unrecognised date: '{text}'"));
-        }
-        let first_len = parts[0].len();
-        let third_len = parts[2].len();
-        let parse = |part: &str| part.parse::<i64>().map_err(|_| format!("unrecognised date: '{text}'"));
-        if first_len == 4 && third_len <= 2 {
-            (parse(parts[0])?, parse(parts[1])?, parse(parts[2])?)
-        } else if third_len == 4 {
-            (parse(parts[2])?, parse(parts[1])?, parse(parts[0])?)
-        } else {
-            return Err(format!("unrecognised date: '{text}'"));
-        }
-    };
     if !(1..=9999).contains(&year) || !(1..=12).contains(&month) {
         return Err(format!("unrecognised date: '{text}'"));
     }
@@ -2196,7 +2472,9 @@ fn parse_amount_value(value: Option<&Value>) -> Result<f64, String> {
     let amount = match value {
         None | Some(Value::Null) => return Err("amount is empty".to_string()),
         Some(Value::Bool(_)) => return Err("amount must be a number".to_string()),
-        Some(Value::Number(number)) => number.as_f64().ok_or_else(|| "amount must be a number".to_string())?,
+        Some(Value::Number(number)) => number
+            .as_f64()
+            .ok_or_else(|| "amount must be a number".to_string())?,
         Some(Value::String(text)) => {
             let mut text = text.trim().to_string();
             if text.is_empty() {
@@ -2231,7 +2509,10 @@ fn parse_amount_value(value: Option<&Value>) -> Result<f64, String> {
                 };
                 let thousands = tail.len() == 3
                     && !head.is_empty()
-                    && head.trim_start_matches('-').chars().all(|c| c.is_ascii_digit());
+                    && head
+                        .trim_start_matches('-')
+                        .chars()
+                        .all(|c| c.is_ascii_digit());
                 normalized = if thousands {
                     normalized.replace(',', "")
                 } else {
@@ -2335,7 +2616,10 @@ fn parse_email_list(value: Option<&Value>) -> Vec<String> {
 
 fn finance_classify(row: &Map<String, Value>) -> &'static str {
     let record = get_text(row, &["record_type", "type"], "").to_lowercase();
-    if record.starts_with("customer") || record.starts_with("client") || record.starts_with("billing") {
+    if record.starts_with("customer")
+        || record.starts_with("client")
+        || record.starts_with("billing")
+    {
         return "customers";
     }
     if record.starts_with("ledger")
@@ -2356,7 +2640,11 @@ fn finance_classify(row: &Map<String, Value>) -> &'static str {
 }
 
 fn finance_adapt_customer(row: &Map<String, Value>) -> Option<Map<String, Value>> {
-    let name = get_text(row, &["name", "customer_name", "company", "display_name"], "");
+    let name = get_text(
+        row,
+        &["name", "customer_name", "company", "display_name"],
+        "",
+    );
     if normalize_name(&name).is_empty() {
         return None;
     }
@@ -2383,19 +2671,23 @@ fn finance_adapt_customer(row: &Map<String, Value>) -> Option<Map<String, Value>
     out.insert("name".into(), json!(name));
     out.insert("invoice_emails".into(), json!(invoice));
     out.insert("cc_emails".into(), json!(cc));
-    out.insert("mobile".into(), json!(get_text(row, &["mobile", "phone", "telephone"], "")));
+    out.insert(
+        "mobile".into(),
+        json!(get_text(row, &["mobile", "phone", "telephone"], "")),
+    );
     out.insert("status".into(), json!(status));
     Some(out)
 }
 
 fn finance_adapt_ledger(row: &Map<String, Value>) -> Result<Map<String, Value>, String> {
     let entry_date = parse_date(pick(row, &["entry_date", "date", "posted_at", "entry_at"]))?;
-    let amount = parse_amount_value(pick(
-        row,
-        &["amount", "value", "total", "debit_credit"],
-    ))?;
+    let amount = parse_amount_value(pick(row, &["amount", "value", "total", "debit_credit"]))?;
     let currency = normalize_currency(&get_text(row, &["currency", "currency_code", "ccy"], ""));
-    let mut account = get_text(row, &["account", "account_name", "ledger_account"], "general");
+    let mut account = get_text(
+        row,
+        &["account", "account_name", "ledger_account"],
+        "general",
+    );
     if account.is_empty() {
         account = "general".to_string();
     }
@@ -2404,7 +2696,11 @@ fn finance_adapt_ledger(row: &Map<String, Value>) -> Result<Map<String, Value>, 
     if category.is_empty() {
         category = "uncategorized".to_string();
     }
-    let person = get_text(row, &["person", "person_name", "contact", "counterparty"], "");
+    let person = get_text(
+        row,
+        &["person", "person_name", "contact", "counterparty"],
+        "",
+    );
     let mut source = get_text(row, &["source", "source_system"], "legacy-xrm");
     if source.is_empty() {
         source = "legacy-xrm".to_string();
@@ -2478,7 +2774,12 @@ impl FinanceStore {
         Ok(store)
     }
 
-    fn same(&self, table: &str, existing: &Map<String, Value>, incoming: &Map<String, Value>) -> bool {
+    fn same(
+        &self,
+        table: &str,
+        existing: &Map<String, Value>,
+        incoming: &Map<String, Value>,
+    ) -> bool {
         for column in finance_columns(table) {
             if *column == "amount" {
                 let left = existing
@@ -2495,8 +2796,14 @@ impl FinanceStore {
                     return false;
                 }
             } else {
-                let left = existing.get(*column).map(|v| value_py_str(Some(v))).unwrap_or_default();
-                let right = incoming.get(*column).map(|v| value_py_str(Some(v))).unwrap_or_default();
+                let left = existing
+                    .get(*column)
+                    .map(|v| value_py_str(Some(v)))
+                    .unwrap_or_default();
+                let right = incoming
+                    .get(*column)
+                    .map(|v| value_py_str(Some(v)))
+                    .unwrap_or_default();
                 if left != right {
                     return false;
                 }
@@ -2514,11 +2821,15 @@ impl FinanceStore {
             .get("name")
             .map(|v| value_text(Some(v)))
             .unwrap_or_default();
-        self.by_customer_name.insert(normalize_name(&name), id.clone());
+        self.by_customer_name
+            .insert(normalize_name(&name), id.clone());
         self.customers.insert(id, row);
     }
 
-    fn upsert_customer(&mut self, incoming: Map<String, Value>) -> (String, Map<String, Value>, String) {
+    fn upsert_customer(
+        &mut self,
+        incoming: Map<String, Value>,
+    ) -> (String, Map<String, Value>, String) {
         let row = incoming;
         let id = row
             .get("legacy_id")
@@ -2619,14 +2930,23 @@ impl FinanceStore {
             return Ok(());
         }
         let mut tables: BTreeMap<String, Vec<Map<String, Value>>> = BTreeMap::new();
-        tables.insert("customers".to_string(), self.customers.values().cloned().collect());
-        tables.insert("finance_ledger".to_string(), self.ledger.values().cloned().collect());
+        tables.insert(
+            "customers".to_string(),
+            self.customers.values().cloned().collect(),
+        );
+        tables.insert(
+            "finance_ledger".to_string(),
+            self.ledger.values().cloned().collect(),
+        );
         save_target_tables(&self.path, &tables)
     }
 }
 
 fn finance_matches_filter(row: &Map<String, Value>, filters: &BTreeMap<String, String>) -> bool {
-    let entry_date = row.get("entry_date").map(|v| value_text(Some(v))).unwrap_or_default();
+    let entry_date = row
+        .get("entry_date")
+        .map(|v| value_text(Some(v)))
+        .unwrap_or_default();
     if let Some(from) = filters.get("from_date") {
         if entry_date.as_str() < from.as_str() {
             return false;
@@ -2652,7 +2972,10 @@ fn finance_matches_filter(row: &Map<String, Value>, filters: &BTreeMap<String, S
     if let Some(wanted) = filters.get("currency") {
         let wanted = wanted.trim().to_uppercase();
         if !wanted.is_empty() {
-            let actual = row.get("currency").map(|v| value_text(Some(v))).unwrap_or_default();
+            let actual = row
+                .get("currency")
+                .map(|v| value_text(Some(v)))
+                .unwrap_or_default();
             return actual == wanted;
         }
     }
@@ -2822,7 +3145,9 @@ fn finance_parse_args(args: &[String]) -> Result<FinanceArgs, String> {
             .ok()
             .filter(|v| !v.is_empty())
             .unwrap_or_else(|| "xrm_finance_target.db".to_string()),
-        source: env::var("XRM_FINANCE_SOURCE").ok().filter(|v| !v.is_empty()),
+        source: env::var("XRM_FINANCE_SOURCE")
+            .ok()
+            .filter(|v| !v.is_empty()),
         ..Default::default()
     };
     let mut index = 0usize;
@@ -2877,10 +3202,7 @@ fn finance_parse_filters(args: &FinanceArgs) -> Result<BTreeMap<String, String>,
     let mut filters: BTreeMap<String, String> = BTreeMap::new();
     if let Some(value) = &args.from_date {
         if !value.is_empty() {
-            filters.insert(
-                "from_date".to_string(),
-                parse_date(Some(&json!(value)))?,
-            );
+            filters.insert("from_date".to_string(), parse_date(Some(&json!(value)))?);
         }
     }
     if let Some(value) = &args.to_date {
@@ -2917,12 +3239,27 @@ fn finance_parse_filters(args: &FinanceArgs) -> Result<BTreeMap<String, String>,
 
 const FORM_TABLE_ORDER: [&str; 2] = ["xrm_form_fill_runs", "xrm_prompts"];
 const FORM_RUN_COLUMNS: [&str; 12] = [
-    "legacy_id", "url", "status", "vendor", "page_fingerprint", "field_map",
-    "missing_facts", "evidence", "browser_session_id", "screenshot_url",
-    "submitted", "created_at",
+    "legacy_id",
+    "url",
+    "status",
+    "vendor",
+    "page_fingerprint",
+    "field_map",
+    "missing_facts",
+    "evidence",
+    "browser_session_id",
+    "screenshot_url",
+    "submitted",
+    "created_at",
 ];
-const FORM_PROMPT_COLUMNS: [&str; 6] =
-    ["slug", "version", "body", "is_active", "metadata", "created_at"];
+const FORM_PROMPT_COLUMNS: [&str; 6] = [
+    "slug",
+    "version",
+    "body",
+    "is_active",
+    "metadata",
+    "created_at",
+];
 const FORM_RUN_STATUSES: [&str; 5] = ["blocked", "ready", "handoff", "submitted", "failed"];
 
 fn form_columns(table: &str) -> &'static [&'static str] {
@@ -2957,7 +3294,9 @@ fn form_json_text(value: Option<&Value>, fallback: &str) -> String {
         Some(Value::String(text)) => {
             let stripped = text.trim();
             match serde_json::from_str::<Value>(stripped) {
-                Ok(parsed) => serde_json::to_string(&parsed).unwrap_or_else(|_| fallback.to_string()),
+                Ok(parsed) => {
+                    serde_json::to_string(&parsed).unwrap_or_else(|_| fallback.to_string())
+                }
                 Err(_) => serde_json::to_string(stripped).unwrap_or_else(|_| fallback.to_string()),
             }
         }
@@ -2993,7 +3332,10 @@ fn form_adapt_run(raw: &Map<String, Value>) -> (Option<Map<String, Value>>, Vec<
     let legacy_id = get_text(raw, &["legacy_id", "source_id", "uuid", "id"], "");
     let url = get_text(raw, &["url", "form_url", "page_url"], "");
     if legacy_id.is_empty() || url.is_empty() {
-        return (None, vec!["form run without legacy_id/url skipped".to_string()]);
+        return (
+            None,
+            vec!["form run without legacy_id/url skipped".to_string()],
+        );
     }
     let mut status = form_normalize_status(&get_text(raw, &["status", "state"], ""));
     let submitted = as_bool(
@@ -3026,14 +3368,39 @@ fn form_adapt_run(raw: &Map<String, Value>) -> (Option<Map<String, Value>>, Vec<
     out.insert("url".into(), json!(url));
     out.insert("status".into(), json!(status));
     out.insert("vendor".into(), json!(vendor));
-    out.insert("page_fingerprint".into(), json!(get_text(raw, &["page_fingerprint", "fingerprint"], "")));
-    out.insert("field_map".into(), json!(form_json_text(field_map.as_ref(), "{}")));
+    out.insert(
+        "page_fingerprint".into(),
+        json!(get_text(raw, &["page_fingerprint", "fingerprint"], "")),
+    );
+    out.insert(
+        "field_map".into(),
+        json!(form_json_text(field_map.as_ref(), "{}")),
+    );
     out.insert("missing_facts".into(), json!(missing_json));
-    out.insert("evidence".into(), json!(form_json_text(pick(raw, &["evidence", "outcome"]), "{}")));
-    out.insert("browser_session_id".into(), json!(get_text(raw, &["browser_session_id", "session_id"], "")));
-    out.insert("screenshot_url".into(), json!(get_text(raw, &["screenshot_url", "screenshot"], "")));
-    out.insert("submitted".into(), json!(if status == "submitted" { 1 } else { 0 }));
-    out.insert("created_at".into(), json!(get_text(raw, &["created_at", "created", "submitted_at"], "")));
+    out.insert(
+        "evidence".into(),
+        json!(form_json_text(pick(raw, &["evidence", "outcome"]), "{}")),
+    );
+    out.insert(
+        "browser_session_id".into(),
+        json!(get_text(raw, &["browser_session_id", "session_id"], "")),
+    );
+    out.insert(
+        "screenshot_url".into(),
+        json!(get_text(raw, &["screenshot_url", "screenshot"], "")),
+    );
+    out.insert(
+        "submitted".into(),
+        json!(if status == "submitted" { 1 } else { 0 }),
+    );
+    out.insert(
+        "created_at".into(),
+        json!(get_text(
+            raw,
+            &["created_at", "created", "submitted_at"],
+            ""
+        )),
+    );
     (Some(out), Vec::new())
 }
 
@@ -3054,8 +3421,14 @@ fn form_adapt_prompt(raw: &Map<String, Value>) -> (Option<Map<String, Value>>, V
     out.insert("version".into(), json!(version));
     out.insert("body".into(), json!(body));
     out.insert("is_active".into(), json!(if is_active { 1 } else { 0 }));
-    out.insert("metadata".into(), json!(form_json_text(pick(raw, &["metadata", "meta"]), "{}")));
-    out.insert("created_at".into(), json!(get_text(raw, &["created_at", "created"], "")));
+    out.insert(
+        "metadata".into(),
+        json!(form_json_text(pick(raw, &["metadata", "meta"]), "{}")),
+    );
+    out.insert(
+        "created_at".into(),
+        json!(get_text(raw, &["created_at", "created"], "")),
+    );
     (Some(out), Vec::new())
 }
 
@@ -3074,7 +3447,11 @@ fn form_load_records(path: &Path) -> Result<Vec<Value>, String> {
         let text = fs::read_to_string(path).map_err(|error| error.to_string())?;
         let parsed: Value = serde_json::from_str(&text).map_err(|error| error.to_string())?;
         if let Some(array) = parsed.as_array() {
-            return Ok(array.iter().filter(|item| item.is_object()).cloned().collect());
+            return Ok(array
+                .iter()
+                .filter(|item| item.is_object())
+                .cloned()
+                .collect());
         }
         if let Some(object) = parsed.as_object() {
             let mut records = Vec::new();
@@ -3091,14 +3468,24 @@ fn form_load_records(path: &Path) -> Result<Vec<Value>, String> {
             }
             return Ok(records);
         }
-        return Err(format!("{}: JSON must be a list or an object", path.display()));
+        return Err(format!(
+            "{}: JSON must be a list or an object",
+            path.display()
+        ));
     }
     Err(format!("unsupported fixture extension: .{suffix}"))
 }
 
 fn form_split_records(
     records: &[Value],
-) -> Result<(Vec<Map<String, Value>>, Vec<Map<String, Value>>, Vec<String>), String> {
+) -> Result<
+    (
+        Vec<Map<String, Value>>,
+        Vec<Map<String, Value>>,
+        Vec<String>,
+    ),
+    String,
+> {
     let mut runs = Vec::new();
     let mut prompts = Vec::new();
     let mut warnings = Vec::new();
@@ -3107,10 +3494,17 @@ fn form_split_records(
             .as_object()
             .ok_or_else(|| "every source row must be a JSON object".to_string())?;
         let kind = form_slugify(&get_text(raw_map, &["kind", "record_type", "type"], ""));
-        let mut run_like = ["run", "runs", "form_run", "form_runs", "form_fill_run", "form_fill_runs"]
-            .contains(&kind.as_str());
-        let mut prompt_like = ["prompt", "prompts", "system_prompt", "system_prompts"]
-            .contains(&kind.as_str());
+        let mut run_like = [
+            "run",
+            "runs",
+            "form_run",
+            "form_runs",
+            "form_fill_run",
+            "form_fill_runs",
+        ]
+        .contains(&kind.as_str());
+        let mut prompt_like =
+            ["prompt", "prompts", "system_prompt", "system_prompts"].contains(&kind.as_str());
         if kind.is_empty() {
             run_like = pick(raw_map, &["url", "form_url"]).is_some();
             prompt_like = pick(raw_map, &["slug", "prompt_slug"]).is_some();
@@ -3155,8 +3549,12 @@ fn form_key_for(table: &str, row: &Map<String, Value>) -> String {
     } else {
         format!(
             "{}\t{}",
-            row.get("slug").map(|v| value_py_str(Some(v))).unwrap_or_default(),
-            row.get("version").map(|v| as_int_value(Some(v), 0)).unwrap_or(0)
+            row.get("slug")
+                .map(|v| value_py_str(Some(v)))
+                .unwrap_or_default(),
+            row.get("version")
+                .map(|v| as_int_value(Some(v), 0))
+                .unwrap_or(0)
         )
     }
 }
@@ -3255,10 +3653,7 @@ fn form_run(records: &[Value], target: &Path, dry_run: bool) -> Result<Value, St
     let (runs, prompts, warnings) = form_split_records(records)?;
     let mut store = FormStore::open(target, dry_run)?;
     let mut counts = empty_counts(&FORM_TABLE_ORDER);
-    for (table, rows) in [
-        ("xrm_form_fill_runs", &runs),
-        ("xrm_prompts", &prompts),
-    ] {
+    for (table, rows) in [("xrm_form_fill_runs", &runs), ("xrm_prompts", &prompts)] {
         for row in rows.iter() {
             let outcome = store.upsert(table, row.clone());
             bump_count(&mut counts, table, &outcome);
@@ -3278,7 +3673,10 @@ fn form_run(records: &[Value], target: &Path, dry_run: bool) -> Result<Value, St
 }
 
 fn form_report_text(report: &Value) -> String {
-    let dry = report.get("dry_run").and_then(Value::as_bool).unwrap_or(false);
+    let dry = report
+        .get("dry_run")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
     let mode = if dry { "DRY RUN" } else { "APPLIED" };
     let source_rows = report
         .get("source")
@@ -3307,9 +3705,7 @@ fn form_report_text(report: &Value) -> String {
             let update = entry.get("update").and_then(Value::as_i64).unwrap_or(0);
             let skip = entry.get("skip").and_then(Value::as_i64).unwrap_or(0);
             let duplicate = entry.get("duplicate").and_then(Value::as_i64).unwrap_or(0);
-            lines.push(format!(
-                "{table}: +{insert} ~{update} ={skip} !{duplicate}"
-            ));
+            lines.push(format!("{table}: +{insert} ~{update} ={skip} !{duplicate}"));
         }
     }
     if let Some(warnings) = report.get("warnings").and_then(Value::as_array) {
@@ -3323,26 +3719,68 @@ fn form_report_text(report: &Value) -> String {
 // ── OKR importer (scripts/xrm/import_okr.py + okr_mapping.py + okr_store.py)
 
 const OKR_TABLES: [&str; 13] = [
-    "objectives", "key_results", "initiatives", "risks", "decision_gates",
-    "business_plans", "knowledge_pages", "knowledge_entries", "products",
-    "product_features", "product_plugins", "tasks", "items",
+    "objectives",
+    "key_results",
+    "initiatives",
+    "risks",
+    "decision_gates",
+    "business_plans",
+    "knowledge_pages",
+    "knowledge_entries",
+    "products",
+    "product_features",
+    "product_plugins",
+    "tasks",
+    "items",
 ];
 const OKR_AREAS: [&str; 4] = ["okr", "knowledge", "products", "work_items"];
 
 fn okr_columns(table: &str) -> &'static [&'static str] {
     match table {
         "objectives" => &["legacy_id", "code", "title", "year", "owner", "status"],
-        "key_results" => &["legacy_id", "objective_code", "code", "metric", "baseline", "target", "owner", "score"],
+        "key_results" => &[
+            "legacy_id",
+            "objective_code",
+            "code",
+            "metric",
+            "baseline",
+            "target",
+            "owner",
+            "score",
+        ],
         "initiatives" => &["legacy_id", "code", "title", "owner", "status"],
         "risks" | "decision_gates" => &["legacy_id", "code", "title", "status"],
-        "business_plans" => &["legacy_id", "version", "language", "title", "body", "is_current"],
+        "business_plans" => &[
+            "legacy_id",
+            "version",
+            "language",
+            "title",
+            "body",
+            "is_current",
+        ],
         "knowledge_pages" => &["legacy_id", "source_path", "title", "body"],
         "knowledge_entries" => &["legacy_id", "question", "answer", "subjects"],
         "products" => &["legacy_id", "key", "name", "status"],
         "product_features" => &["legacy_id", "product_key", "key", "name", "status"],
         "product_plugins" => &["legacy_id", "product_key", "key", "name", "enabled"],
-        "tasks" => &["legacy_id", "task_key", "title", "status", "owner", "priority", "due"],
-        _ => &["legacy_id", "item_type", "title", "status", "owner", "priority", "due"],
+        "tasks" => &[
+            "legacy_id",
+            "task_key",
+            "title",
+            "status",
+            "owner",
+            "priority",
+            "due",
+        ],
+        _ => &[
+            "legacy_id",
+            "item_type",
+            "title",
+            "status",
+            "owner",
+            "priority",
+            "due",
+        ],
     }
 }
 
@@ -3448,23 +3886,29 @@ fn okr_adapt_row(row: &Map<String, Value>) -> Option<(&'static str, Map<String, 
     match table {
         "objectives" => {
             let code = text(&["code", "objective_code", "obj_code"], "");
-            let legacy_id = okr_derive_legacy_id(
-                table,
-                row,
-                &text(&["code", "objective_code"], ""),
-            );
+            let legacy_id =
+                okr_derive_legacy_id(table, row, &text(&["code", "objective_code"], ""));
             entity.insert("legacy_id".into(), json!(legacy_id));
             entity.insert("code".into(), json!(code));
-            entity.insert("title".into(), json!(text(&["title", "name", "objective"], "")));
+            entity.insert(
+                "title".into(),
+                json!(text(&["title", "name", "objective"], "")),
+            );
             match pick(row, &["year", "fy", "fiscal_year"]) {
                 Some(_) => {
-                    entity.insert("year".into(), json!(as_int_value(pick(row, &["year", "fy", "fiscal_year"]), 0)));
+                    entity.insert(
+                        "year".into(),
+                        json!(as_int_value(pick(row, &["year", "fy", "fiscal_year"]), 0)),
+                    );
                 }
                 None => {
                     entity.insert("year".into(), Value::Null);
                 }
             }
-            entity.insert("owner".into(), json!(text(&["owner", "owner_id", "responsible"], "")));
+            entity.insert(
+                "owner".into(),
+                json!(text(&["owner", "owner_id", "responsible"], "")),
+            );
             entity.insert("status".into(), json!(text(&["status", "state"], "active")));
         }
         "key_results" => {
@@ -3479,7 +3923,10 @@ fn okr_adapt_row(row: &Map<String, Value>) -> Option<(&'static str, Map<String, 
             entity.insert("legacy_id".into(), json!(legacy_id));
             entity.insert("objective_code".into(), json!(objective_code));
             entity.insert("code".into(), json!(code));
-            entity.insert("metric".into(), json!(text(&["metric", "measure", "name"], "")));
+            entity.insert(
+                "metric".into(),
+                json!(text(&["metric", "measure", "name"], "")),
+            );
             for (column, names) in [
                 ("baseline", &["baseline", "start"][..]),
                 ("target", &["target", "goal"][..]),
@@ -3494,16 +3941,28 @@ fn okr_adapt_row(row: &Map<String, Value>) -> Option<(&'static str, Map<String, 
                     }
                 }
             }
-            entity.insert("owner".into(), json!(text(&["owner", "owner_id", "responsible"], "")));
+            entity.insert(
+                "owner".into(),
+                json!(text(&["owner", "owner_id", "responsible"], "")),
+            );
         }
         "initiatives" => {
             let code = text(&["code", "initiative_code"], "");
             let legacy_id = okr_derive_legacy_id(table, row, &text(&["code"], ""));
             entity.insert("legacy_id".into(), json!(legacy_id));
             entity.insert("code".into(), json!(code));
-            entity.insert("title".into(), json!(text(&["title", "name", "initiative"], "")));
-            entity.insert("owner".into(), json!(text(&["owner", "owner_id", "responsible"], "")));
-            entity.insert("status".into(), json!(text(&["status", "state"], "planned")));
+            entity.insert(
+                "title".into(),
+                json!(text(&["title", "name", "initiative"], "")),
+            );
+            entity.insert(
+                "owner".into(),
+                json!(text(&["owner", "owner_id", "responsible"], "")),
+            );
+            entity.insert(
+                "status".into(),
+                json!(text(&["status", "state"], "planned")),
+            );
         }
         "risks" | "decision_gates" => {
             let code = text(&["code", "risk_code", "gate_code"], "");
@@ -3523,12 +3982,19 @@ fn okr_adapt_row(row: &Map<String, Value>) -> Option<(&'static str, Map<String, 
                 text(&["language", "lang"], "en")
             );
             let legacy_id = okr_derive_legacy_id(table, row, &basis);
-            let current = okr_as_bool_default(pick(row, &["current", "is_current", "active"]), false);
+            let current =
+                okr_as_bool_default(pick(row, &["current", "is_current", "active"]), false);
             entity.insert("legacy_id".into(), json!(legacy_id));
-            entity.insert("version".into(), json!(text(&["version", "plan_version"], "")));
+            entity.insert(
+                "version".into(),
+                json!(text(&["version", "plan_version"], "")),
+            );
             entity.insert("language".into(), json!(text(&["language", "lang"], "en")));
             entity.insert("title".into(), json!(text(&["title", "name"], "")));
-            entity.insert("body".into(), json!(text(&["body", "content", "text", "plan"], "")));
+            entity.insert(
+                "body".into(),
+                json!(text(&["body", "content", "text", "plan"], "")),
+            );
             entity.insert("is_current".into(), json!(0));
             entity.insert("_current".into(), json!(current));
         }
@@ -3538,39 +4004,62 @@ fn okr_adapt_row(row: &Map<String, Value>) -> Option<(&'static str, Map<String, 
             entity.insert("legacy_id".into(), json!(legacy_id));
             entity.insert("source_path".into(), json!(source_path));
             entity.insert("title".into(), json!(text(&["title", "name"], "")));
-            entity.insert("body".into(), json!(text(&["body", "content", "text", "markdown"], "")));
+            entity.insert(
+                "body".into(),
+                json!(text(&["body", "content", "text", "markdown"], "")),
+            );
         }
         "knowledge_entries" => {
             let question = text(&["question", "q", "prompt"], "");
             let legacy_id = okr_derive_legacy_id(table, row, &question);
             entity.insert("legacy_id".into(), json!(legacy_id));
             entity.insert("question".into(), json!(question));
-            entity.insert("answer".into(), json!(text(&["answer", "a", "response"], "")));
-            entity.insert("subjects".into(), json!(okr_as_subjects(pick(row, &["subjects", "topics", "tags"]))));
+            entity.insert(
+                "answer".into(),
+                json!(text(&["answer", "a", "response"], "")),
+            );
+            entity.insert(
+                "subjects".into(),
+                json!(okr_as_subjects(pick(row, &["subjects", "topics", "tags"]))),
+            );
         }
         "products" => {
             let key = text(&["key", "product_key", "sku"], "");
             let legacy_id = okr_derive_legacy_id(table, row, &key);
             entity.insert("legacy_id".into(), json!(legacy_id));
             entity.insert("key".into(), json!(key));
-            entity.insert("name".into(), json!(text(&["name", "title", "product"], "")));
+            entity.insert(
+                "name".into(),
+                json!(text(&["name", "title", "product"], "")),
+            );
             entity.insert("status".into(), json!(text(&["status", "state"], "active")));
         }
         "product_features" => {
             let product_key = text(&["product_key", "product", "product_id"], "");
             let key = text(&["key", "feature_key", "code"], "");
-            let basis = format!("{}:{}", product_key, text(&["key", "feature_key", "code"], ""));
+            let basis = format!(
+                "{}:{}",
+                product_key,
+                text(&["key", "feature_key", "code"], "")
+            );
             let legacy_id = okr_derive_legacy_id(table, row, &basis);
             entity.insert("legacy_id".into(), json!(legacy_id));
             entity.insert("product_key".into(), json!(product_key));
             entity.insert("key".into(), json!(key));
-            entity.insert("name".into(), json!(text(&["name", "title", "feature"], "")));
+            entity.insert(
+                "name".into(),
+                json!(text(&["name", "title", "feature"], "")),
+            );
             entity.insert("status".into(), json!(text(&["status", "state"], "active")));
         }
         "product_plugins" => {
             let product_key = text(&["product_key", "product", "product_id"], "");
             let key = text(&["key", "plugin_key", "code"], "");
-            let basis = format!("{}:{}", product_key, text(&["key", "plugin_key", "code"], ""));
+            let basis = format!(
+                "{}:{}",
+                product_key,
+                text(&["key", "plugin_key", "code"], "")
+            );
             let legacy_id = okr_derive_legacy_id(table, row, &basis);
             let enabled = okr_as_bool_default(pick(row, &["enabled", "active"]), true);
             entity.insert("legacy_id".into(), json!(legacy_id));
@@ -3581,31 +4070,53 @@ fn okr_adapt_row(row: &Map<String, Value>) -> Option<(&'static str, Map<String, 
         }
         "tasks" => {
             let task_key = text(&["task_key", "key", "code"], "");
-            let legacy_id = okr_derive_legacy_id(table, row, &text(&["task_key", "key", "code"], ""));
+            let legacy_id =
+                okr_derive_legacy_id(table, row, &text(&["task_key", "key", "code"], ""));
             entity.insert("legacy_id".into(), json!(legacy_id));
             entity.insert("task_key".into(), json!(task_key));
             entity.insert("title".into(), json!(text(&["title", "name", "task"], "")));
             entity.insert("status".into(), json!(text(&["status", "state"], "open")));
-            entity.insert("owner".into(), json!(text(&["owner", "owner_id", "assignee"], "")));
-            entity.insert("priority".into(), json!(text(&["priority", "prio"], "normal")));
-            entity.insert("due".into(), json!(text(&["due", "due_date", "deadline"], "")));
+            entity.insert(
+                "owner".into(),
+                json!(text(&["owner", "owner_id", "assignee"], "")),
+            );
+            entity.insert(
+                "priority".into(),
+                json!(text(&["priority", "prio"], "normal")),
+            );
+            entity.insert(
+                "due".into(),
+                json!(text(&["due", "due_date", "deadline"], "")),
+            );
         }
         _ => {
-            let legacy_id = okr_derive_legacy_id(
-                table,
-                row,
-                &text(&["item_key", "title", "name"], ""),
-            );
+            let legacy_id =
+                okr_derive_legacy_id(table, row, &text(&["item_key", "title", "name"], ""));
             entity.insert("legacy_id".into(), json!(legacy_id));
-            entity.insert("item_type".into(), json!(text(&["item_type", "issue_type", "type"], "issue")));
+            entity.insert(
+                "item_type".into(),
+                json!(text(&["item_type", "issue_type", "type"], "issue")),
+            );
             entity.insert("title".into(), json!(text(&["title", "name", "item"], "")));
             entity.insert("status".into(), json!(text(&["status", "state"], "open")));
-            entity.insert("owner".into(), json!(text(&["owner", "owner_id", "assignee"], "")));
-            entity.insert("priority".into(), json!(text(&["priority", "prio"], "normal")));
-            entity.insert("due".into(), json!(text(&["due", "due_date", "deadline"], "")));
+            entity.insert(
+                "owner".into(),
+                json!(text(&["owner", "owner_id", "assignee"], "")),
+            );
+            entity.insert(
+                "priority".into(),
+                json!(text(&["priority", "prio"], "normal")),
+            );
+            entity.insert(
+                "due".into(),
+                json!(text(&["due", "due_date", "deadline"], "")),
+            );
         }
     }
-    let legacy_id = entity.get("legacy_id").map(|v| value_text(Some(v))).unwrap_or_default();
+    let legacy_id = entity
+        .get("legacy_id")
+        .map(|v| value_text(Some(v)))
+        .unwrap_or_default();
     if legacy_id.is_empty() {
         return None;
     }
@@ -3704,7 +4215,10 @@ impl OkrStore {
                 if let Some(table_rows) = tables.get(table) {
                     let entry = rows.entry(table.to_string()).or_default();
                     for row in table_rows {
-                        let id = row.get("legacy_id").map(|v| value_py_str(Some(v))).unwrap_or_default();
+                        let id = row
+                            .get("legacy_id")
+                            .map(|v| value_py_str(Some(v)))
+                            .unwrap_or_default();
                         entry.insert(id, row.clone());
                     }
                 }
@@ -3740,12 +4254,18 @@ impl OkrStore {
                 row.insert((*column).to_string(), Value::Null);
             }
         }
-        let id = row.get("legacy_id").map(|v| value_py_str(Some(v))).unwrap_or_default();
+        let id = row
+            .get("legacy_id")
+            .map(|v| value_py_str(Some(v)))
+            .unwrap_or_default();
         let existing = self.rows.get(table).and_then(|rows| rows.get(&id)).cloned();
         let existing = match existing {
             Some(existing) => existing,
             None => {
-                self.rows.entry(table.to_string()).or_default().insert(id, row);
+                self.rows
+                    .entry(table.to_string())
+                    .or_default()
+                    .insert(id, row);
                 return "insert".to_string();
             }
         };
@@ -3761,7 +4281,10 @@ impl OkrStore {
         if same {
             return "skip".to_string();
         }
-        self.rows.entry(table.to_string()).or_default().insert(id, row);
+        self.rows
+            .entry(table.to_string())
+            .or_default()
+            .insert(id, row);
         "update".to_string()
     }
 
@@ -3776,10 +4299,9 @@ impl OkrStore {
     ) -> Result<(), String> {
         if is_current == 1 {
             if let Some(plans) = self.rows.get("business_plans") {
-                if plans
-                    .iter()
-                    .any(|(id, row)| id.as_str() != legacy_id && row.get("is_current").map_or(false, entity_truthy))
-                {
+                if plans.iter().any(|(id, row)| {
+                    id.as_str() != legacy_id && row.get("is_current").map_or(false, entity_truthy)
+                }) {
                     return Err("UNIQUE constraint failed: business_plans.is_current".to_string());
                 }
             }
@@ -3791,7 +4313,10 @@ impl OkrStore {
         row.insert("title".into(), json!(title));
         row.insert("body".into(), json!(body));
         row.insert("is_current".into(), json!(is_current));
-        self.rows.entry("business_plans".to_string()).or_default().insert(legacy_id.to_string(), row);
+        self.rows
+            .entry("business_plans".to_string())
+            .or_default()
+            .insert(legacy_id.to_string(), row);
         Ok(())
     }
 
@@ -3836,9 +4361,17 @@ fn okr_choose_current_plan(plans: &[Map<String, Value>]) -> String {
     for entity in candidates {
         let key_for = |row: &Map<String, Value>| {
             (
-                okr_version_key(&row.get("version").map(|v| value_text(Some(v))).unwrap_or_default()),
-                row.get("language").map(|v| value_text(Some(v))).unwrap_or_default(),
-                row.get("legacy_id").map(|v| value_text(Some(v))).unwrap_or_default(),
+                okr_version_key(
+                    &row.get("version")
+                        .map(|v| value_text(Some(v)))
+                        .unwrap_or_default(),
+                ),
+                row.get("language")
+                    .map(|v| value_text(Some(v)))
+                    .unwrap_or_default(),
+                row.get("legacy_id")
+                    .map(|v| value_text(Some(v)))
+                    .unwrap_or_default(),
             )
         };
         match best {
@@ -3879,7 +4412,9 @@ fn okr_run(
         let adapted = match okr_adapt_row(raw_map) {
             Some(value) => value,
             None => {
-                let kind = pick(raw_map, &["kind", "type"]).cloned().unwrap_or(Value::Null);
+                let kind = pick(raw_map, &["kind", "type"])
+                    .cloned()
+                    .unwrap_or(Value::Null);
                 warnings.push(json!({"code": "unknown_kind", "row": kind}));
                 continue;
             }
@@ -3925,7 +4460,10 @@ fn okr_run(
                 .get("legacy_id")
                 .map(|v| value_text(Some(v)))
                 .unwrap_or_default();
-            entity.insert("is_current".into(), json!(if id == current_id { 1 } else { 0 }));
+            entity.insert(
+                "is_current".into(),
+                json!(if id == current_id { 1 } else { 0 }),
+            );
         }
     }
     store.ensure_single_current(&current_id);
@@ -3973,18 +4511,49 @@ fn okr_run(
 // ── people importer (scripts/xrm/import_people.py) ──────────────────────────
 
 const PEOPLE_COLUMNS: [&str; 12] = [
-    "legacy_id", "full_name", "display_name", "mobile", "email", "status",
-    "location", "employer", "role", "seniority", "linkedin", "source",
+    "legacy_id",
+    "full_name",
+    "display_name",
+    "mobile",
+    "email",
+    "status",
+    "location",
+    "employer",
+    "role",
+    "seniority",
+    "linkedin",
+    "source",
 ];
 const PEOPLE_PRIVATE_COLUMNS: [&str; 9] = [
-    "person_legacy_id", "cpf", "bank", "agency", "account", "account_type", "pix",
-    "birth_date", "address",
+    "person_legacy_id",
+    "cpf",
+    "bank",
+    "agency",
+    "account",
+    "account_type",
+    "pix",
+    "birth_date",
+    "address",
 ];
 const PEOPLE_PRIVATE_FIELDS: [&str; 8] = [
-    "cpf", "bank", "agency", "account", "account_type", "pix", "birth_date", "address",
+    "cpf",
+    "bank",
+    "agency",
+    "account",
+    "account_type",
+    "pix",
+    "birth_date",
+    "address",
 ];
-const PEOPLE_JOB_COLUMNS: [&str; 7] =
-    ["legacy_id", "title", "description", "skills", "wage", "company", "status"];
+const PEOPLE_JOB_COLUMNS: [&str; 7] = [
+    "legacy_id",
+    "title",
+    "description",
+    "skills",
+    "wage",
+    "company",
+    "status",
+];
 const PEOPLE_TABLE_ORDER: [&str; 3] = ["people", "people_private", "jobs"];
 const PEOPLE_DERIVED_PERSON: &str = "derived:person:";
 const PEOPLE_DERIVED_JOB: &str = "derived:job:";
@@ -4066,7 +4635,11 @@ fn people_adapt_person(row: &Map<String, Value>) -> Map<String, Value> {
         full_name = display_name.clone();
     }
     let mut legacy_id = get_text(row, &["legacy_id", "source_id", "uuid", "id"], "");
-    let employer = get_text(row, &["employer", "company", "org_name", "organization"], "");
+    let employer = get_text(
+        row,
+        &["employer", "company", "org_name", "organization"],
+        "",
+    );
     if legacy_id.is_empty() {
         legacy_id = people_derived_person_id(&full_name, &employer);
     }
@@ -4074,15 +4647,43 @@ fn people_adapt_person(row: &Map<String, Value>) -> Map<String, Value> {
     out.insert("legacy_id".into(), json!(legacy_id));
     out.insert("full_name".into(), json!(full_name));
     out.insert("display_name".into(), json!(display_name));
-    out.insert("mobile".into(), json!(get_text(row, &["mobile", "phone", "telephone", "cellphone"], "")));
-    out.insert("email".into(), json!(get_text(row, &["email", "e-mail", "primary_email"], "").to_lowercase()));
-    out.insert("status".into(), json!(get_text(row, &["status", "state"], "active")));
-    out.insert("location".into(), json!(get_text(row, &["location", "city", "office"], "")));
+    out.insert(
+        "mobile".into(),
+        json!(get_text(
+            row,
+            &["mobile", "phone", "telephone", "cellphone"],
+            ""
+        )),
+    );
+    out.insert(
+        "email".into(),
+        json!(get_text(row, &["email", "e-mail", "primary_email"], "").to_lowercase()),
+    );
+    out.insert(
+        "status".into(),
+        json!(get_text(row, &["status", "state"], "active")),
+    );
+    out.insert(
+        "location".into(),
+        json!(get_text(row, &["location", "city", "office"], "")),
+    );
     out.insert("employer".into(), json!(employer));
-    out.insert("role".into(), json!(get_text(row, &["role", "job_title", "position"], "")));
-    out.insert("seniority".into(), json!(get_text(row, &["seniority", "level"], "")));
-    out.insert("linkedin".into(), json!(get_text(row, &["linkedin", "linkedin_url"], "")));
-    out.insert("source".into(), json!(get_text(row, &["source", "source_system"], "legacy-xrm")));
+    out.insert(
+        "role".into(),
+        json!(get_text(row, &["role", "job_title", "position"], "")),
+    );
+    out.insert(
+        "seniority".into(),
+        json!(get_text(row, &["seniority", "level"], "")),
+    );
+    out.insert(
+        "linkedin".into(),
+        json!(get_text(row, &["linkedin", "linkedin_url"], "")),
+    );
+    out.insert(
+        "source".into(),
+        json!(get_text(row, &["source", "source_system"], "legacy-xrm")),
+    );
     out
 }
 
@@ -4119,11 +4720,20 @@ fn people_adapt_job(row: &Map<String, Value>, default_company: &str) -> Map<Stri
     let mut out = Map::new();
     out.insert("legacy_id".into(), json!(legacy_id));
     out.insert("title".into(), json!(title));
-    out.insert("description".into(), json!(get_text(row, &["description", "summary"], "")));
+    out.insert(
+        "description".into(),
+        json!(get_text(row, &["description", "summary"], "")),
+    );
     out.insert("skills".into(), json!(skills));
-    out.insert("wage".into(), json!(get_text(row, &["wage", "salary", "compensation"], "")));
+    out.insert(
+        "wage".into(),
+        json!(get_text(row, &["wage", "salary", "compensation"], "")),
+    );
     out.insert("company".into(), json!(company));
-    out.insert("status".into(), json!(get_text(row, &["status", "state"], "open")));
+    out.insert(
+        "status".into(),
+        json!(get_text(row, &["status", "state"], "open")),
+    );
     out
 }
 
@@ -4146,10 +4756,17 @@ impl PeopleStore {
         };
         if let Some(tables) = load_target_tables(path)? {
             for row in tables.get("people").map(Vec::as_slice).unwrap_or(&[]) {
-                let id = row.get("legacy_id").map(|v| value_py_str(Some(v))).unwrap_or_default();
+                let id = row
+                    .get("legacy_id")
+                    .map(|v| value_py_str(Some(v)))
+                    .unwrap_or_default();
                 store.people.insert(id, row.clone());
             }
-            for row in tables.get("people_private").map(Vec::as_slice).unwrap_or(&[]) {
+            for row in tables
+                .get("people_private")
+                .map(Vec::as_slice)
+                .unwrap_or(&[])
+            {
                 let id = row
                     .get("person_legacy_id")
                     .map(|v| value_py_str(Some(v)))
@@ -4157,7 +4774,10 @@ impl PeopleStore {
                 store.private.insert(id, row.clone());
             }
             for row in tables.get("jobs").map(Vec::as_slice).unwrap_or(&[]) {
-                let id = row.get("legacy_id").map(|v| value_py_str(Some(v))).unwrap_or_default();
+                let id = row
+                    .get("legacy_id")
+                    .map(|v| value_py_str(Some(v)))
+                    .unwrap_or_default();
                 store.jobs.insert(id, row.clone());
             }
         }
@@ -4167,8 +4787,14 @@ impl PeopleStore {
     fn find_by_fallback(&self, full_name: &str, employer: &str) -> Option<Map<String, Value>> {
         let wanted = (normalize_name(full_name), normalize_name(employer));
         for row in self.people.values() {
-            let name = row.get("full_name").map(|v| value_text(Some(v))).unwrap_or_default();
-            let org = row.get("employer").map(|v| value_text(Some(v))).unwrap_or_default();
+            let name = row
+                .get("full_name")
+                .map(|v| value_text(Some(v)))
+                .unwrap_or_default();
+            let org = row
+                .get("employer")
+                .map(|v| value_text(Some(v)))
+                .unwrap_or_default();
             if (normalize_name(&name), normalize_name(&org)) == wanted {
                 return Some(row.clone());
             }
@@ -4178,9 +4804,18 @@ impl PeopleStore {
 
     fn upsert_person(&mut self, incoming: Map<String, Value>) -> (String, Map<String, Value>) {
         let row = incoming;
-        let legacy_id = row.get("legacy_id").map(|v| value_py_str(Some(v))).unwrap_or_default();
-        let full_name = row.get("full_name").map(|v| value_text(Some(v))).unwrap_or_default();
-        let employer = row.get("employer").map(|v| value_text(Some(v))).unwrap_or_default();
+        let legacy_id = row
+            .get("legacy_id")
+            .map(|v| value_py_str(Some(v)))
+            .unwrap_or_default();
+        let full_name = row
+            .get("full_name")
+            .map(|v| value_text(Some(v)))
+            .unwrap_or_default();
+        let employer = row
+            .get("employer")
+            .map(|v| value_text(Some(v)))
+            .unwrap_or_default();
         let mut matched_by = "legacy_id";
         let existing = match self.people.get(&legacy_id).cloned() {
             Some(existing) => Some(existing),
@@ -4233,11 +4868,18 @@ impl PeopleStore {
         ("update".to_string(), merged)
     }
 
-    fn upsert_private(&mut self, person_legacy_id: &str, values: &Map<String, Value>) -> (String, Map<String, Value>) {
+    fn upsert_private(
+        &mut self,
+        person_legacy_id: &str,
+        values: &Map<String, Value>,
+    ) -> (String, Map<String, Value>) {
         let mut row = Map::new();
         row.insert("person_legacy_id".into(), json!(person_legacy_id));
         for field in PEOPLE_PRIVATE_FIELDS {
-            row.insert(field.to_string(), values.get(field).cloned().unwrap_or_else(|| json!("")));
+            row.insert(
+                field.to_string(),
+                values.get(field).cloned().unwrap_or_else(|| json!("")),
+            );
         }
         if let Some(existing) = self.private.get(person_legacy_id).cloned() {
             let mut same = true;
@@ -4250,16 +4892,21 @@ impl PeopleStore {
             if same {
                 return ("skip".to_string(), existing);
             }
-            self.private.insert(person_legacy_id.to_string(), row.clone());
+            self.private
+                .insert(person_legacy_id.to_string(), row.clone());
             return ("update".to_string(), row);
         }
-        self.private.insert(person_legacy_id.to_string(), row.clone());
+        self.private
+            .insert(person_legacy_id.to_string(), row.clone());
         ("insert".to_string(), row)
     }
 
     fn upsert_job(&mut self, incoming: Map<String, Value>) -> (String, Map<String, Value>) {
         let row = incoming;
-        let id = row.get("legacy_id").map(|v| value_py_str(Some(v))).unwrap_or_default();
+        let id = row
+            .get("legacy_id")
+            .map(|v| value_py_str(Some(v)))
+            .unwrap_or_default();
         if let Some(existing) = self.jobs.get(&id).cloned() {
             let mut same = true;
             for column in PEOPLE_JOB_COLUMNS {
@@ -4291,8 +4938,14 @@ impl PeopleStore {
             return Ok(());
         }
         let mut tables = BTreeMap::new();
-        tables.insert("people".to_string(), self.people.values().cloned().collect());
-        tables.insert("people_private".to_string(), self.private.values().cloned().collect());
+        tables.insert(
+            "people".to_string(),
+            self.people.values().cloned().collect(),
+        );
+        tables.insert(
+            "people_private".to_string(),
+            self.private.values().cloned().collect(),
+        );
         tables.insert("jobs".to_string(), self.jobs.values().cloned().collect());
         save_target_tables(&self.path, &tables)
     }
@@ -4469,8 +5122,16 @@ fn parity_shipped_targets(xrm_dir: &Path) -> Result<BTreeMap<String, String>, St
     let mut out = BTreeMap::new();
     for captures in regex.captures_iter(&block) {
         out.insert(
-            captures.get(1).map(|m| m.as_str()).unwrap_or("").to_string(),
-            captures.get(2).map(|m| m.as_str()).unwrap_or("").to_string(),
+            captures
+                .get(1)
+                .map(|m| m.as_str())
+                .unwrap_or("")
+                .to_string(),
+            captures
+                .get(2)
+                .map(|m| m.as_str())
+                .unwrap_or("")
+                .to_string(),
         );
     }
     Ok(out)
@@ -4484,8 +5145,16 @@ fn parity_known_gaps(xrm_dir: &Path) -> Result<BTreeMap<String, String>, String>
     let mut out = BTreeMap::new();
     for captures in regex.captures_iter(&block) {
         out.insert(
-            captures.get(1).map(|m| m.as_str()).unwrap_or("").to_string(),
-            captures.get(2).map(|m| m.as_str()).unwrap_or("").to_string(),
+            captures
+                .get(1)
+                .map(|m| m.as_str())
+                .unwrap_or("")
+                .to_string(),
+            captures
+                .get(2)
+                .map(|m| m.as_str())
+                .unwrap_or("")
+                .to_string(),
         );
     }
     Ok(out)
@@ -4494,8 +5163,8 @@ fn parity_known_gaps(xrm_dir: &Path) -> Result<BTreeMap<String, String>, String>
 fn parity_botxrm_routes(botxrm_dir: &Path) -> Result<BTreeSet<String>, String> {
     let text = read_required(&botxrm_dir.join("compat/capabilities.rs"))?;
     let block = parity_block(&text, "pub const SHIPPED_ROUTES: &[&str] = &[")?;
-    let regex = Regex::new(r#""(/api/[A-Za-z0-9_/{}\.\-]+)""#)
-        .map_err(|error| error.to_string())?;
+    let regex =
+        Regex::new(r#""(/api/[A-Za-z0-9_/{}\.\-]+)""#).map_err(|error| error.to_string())?;
     Ok(regex
         .captures_iter(&block)
         .filter_map(|c| c.get(1).map(|m| m.as_str().to_string()))
@@ -4503,8 +5172,8 @@ fn parity_botxrm_routes(botxrm_dir: &Path) -> Result<BTreeSet<String>, String> {
 }
 
 fn parity_source_route_literals(root: &Path) -> Result<BTreeSet<String>, String> {
-    let regex = Regex::new(r#""(/api/[A-Za-z0-9_/{}\.\-]+)""#)
-        .map_err(|error| error.to_string())?;
+    let regex =
+        Regex::new(r#""(/api/[A-Za-z0-9_/{}\.\-]+)""#).map_err(|error| error.to_string())?;
     let mut files = Vec::new();
     walk_files(&root.join("botserver/src"), "rs", &mut files)?;
     walk_files(&root.join("botserver/crates"), "rs", &mut files)?;
@@ -4521,8 +5190,7 @@ fn parity_source_route_literals(root: &Path) -> Result<BTreeSet<String>, String>
 }
 
 fn parity_registered_route_calls(root: &Path) -> Result<BTreeSet<String>, String> {
-    let regex = Regex::new(r#"\.route\(\s*"(/api/[^"]+)""#)
-        .map_err(|error| error.to_string())?;
+    let regex = Regex::new(r#"\.route\(\s*"(/api/[^"]+)""#).map_err(|error| error.to_string())?;
     let mut files = Vec::new();
     walk_files(&root.join("botserver/src"), "rs", &mut files)?;
     walk_files(&root.join("botserver/crates"), "rs", &mut files)?;
@@ -4543,8 +5211,7 @@ fn parity_registered_route_calls(root: &Path) -> Result<BTreeSet<String>, String
 }
 
 fn parity_inventory_paths(root: &Path) -> Result<BTreeSet<String>, String> {
-    let regex = Regex::new(r#"path:\s*"(/api/[^"]+)""#)
-        .map_err(|error| error.to_string())?;
+    let regex = Regex::new(r#"path:\s*"(/api/[^"]+)""#).map_err(|error| error.to_string())?;
     let mut files = Vec::new();
     walk_files(&root.join("botserver/src/core/bot"), "rs", &mut files)?;
     let mut paths = BTreeSet::new();
@@ -4565,7 +5232,8 @@ fn parity_inventory_paths(root: &Path) -> Result<BTreeSet<String>, String> {
 
 fn parity_apps_toml(root: &Path) -> Result<toml::Value, String> {
     let text = read_required(&root.join("issues/app-contracts/apps.toml"))?;
-    text.parse::<toml::Value>().map_err(|error| error.to_string())
+    text.parse::<toml::Value>()
+        .map_err(|error| error.to_string())
 }
 
 fn parity_checks(root: &Path) -> Result<(), String> {
@@ -4675,10 +5343,19 @@ fn parity_checks(root: &Path) -> Result<(), String> {
         retired.is_empty(),
         "the endpoint inventory must not advertise retired /api/crm paths: {retired:?}"
     );
-    ensure!(inventory.contains("/api/xrm/campaigns"), "missing /api/xrm/campaigns");
-    ensure!(inventory.contains("/api/xrm/lists"), "missing /api/xrm/lists");
+    ensure!(
+        inventory.contains("/api/xrm/campaigns"),
+        "missing /api/xrm/campaigns"
+    );
+    ensure!(
+        inventory.contains("/api/xrm/lists"),
+        "missing /api/xrm/lists"
+    );
     ensure!(inventory.contains("/api/tickets"), "missing /api/tickets");
-    ensure!(!inventory.contains("/api/xrm/tickets"), "/api/xrm/tickets is retired");
+    ensure!(
+        !inventory.contains("/api/xrm/tickets"),
+        "/api/xrm/tickets is retired"
+    );
     let public_routes = read_required(
         &root.join("botserver/crates/botsecurity-auth/src/auth_api/public_routes.rs"),
     )?;
@@ -4757,7 +5434,10 @@ fn migration_fixture_checks(root: &Path) -> Result<(), String> {
         .iter()
         .map(|s| s.to_string())
         .collect();
-    ensure!(names == expected, "fixture tables are {names:?}, expected {expected:?}");
+    ensure!(
+        names == expected,
+        "fixture tables are {names:?}, expected {expected:?}"
+    );
 
     let map_rs = read_required(&xrm.join("map.rs"))?;
     let archive_rest = map_rs
@@ -4893,12 +5573,17 @@ fn migration_fixture_checks(root: &Path) -> Result<(), String> {
     ensure!(counts_rows == 6, "rows count");
     ensure!(unsupported == 3, "unsupported count");
     ensure!(!go, "dry-run gate must not go with duplicates");
-    let ready = |approvers: &[&str]| -> bool {
-        approvers.iter().collect::<BTreeSet<_>>().len() >= 2
-    };
+    let ready =
+        |approvers: &[&str]| -> bool { approvers.iter().collect::<BTreeSet<_>>().len() >= 2 };
     ensure!(!ready(&[]), "no approvers must not be ready");
-    ensure!(!ready(&["admin-a", "admin-a"]), "duplicate approvers must not be ready");
-    ensure!(ready(&["admin-a", "admin-b"]), "two distinct approvers must be ready");
+    ensure!(
+        !ready(&["admin-a", "admin-a"]),
+        "duplicate approvers must not be ready"
+    );
+    ensure!(
+        ready(&["admin-a", "admin-b"]),
+        "two distinct approvers must be ready"
+    );
     // Keep the mutable counters read so the mirror stays explicit.
     let _ = (rejects, unsupported);
     Ok(())
@@ -5023,7 +5708,10 @@ impl RawTarget {
         }
         if let Some(rows) = self.tables.get_mut(actual) {
             for row in rows.iter_mut() {
-                let id = row.get("id").map(|v| value_py_str(Some(v))).unwrap_or_default();
+                let id = row
+                    .get("id")
+                    .map(|v| value_py_str(Some(v)))
+                    .unwrap_or_default();
                 if id == row_id {
                     for (key, value) in &allowed {
                         row.insert(key.clone(), value.clone());
@@ -5047,7 +5735,10 @@ impl RawTarget {
         if allowed.is_empty() {
             return;
         }
-        self.tables.entry(actual.to_string()).or_default().push(allowed);
+        self.tables
+            .entry(actual.to_string())
+            .or_default()
+            .push(allowed);
     }
 
     fn close(&self) -> Result<(), String> {
@@ -5099,7 +5790,13 @@ fn integrity_normalize_tags(value: Option<&Value>) -> String {
         }
         _ => {
             let text = value
-                .map(|v| if entity_truthy(v) { value_py_str(Some(v)) } else { String::new() })
+                .map(|v| {
+                    if entity_truthy(v) {
+                        value_py_str(Some(v))
+                    } else {
+                        String::new()
+                    }
+                })
                 .unwrap_or_default();
             let text = text.trim().to_string();
             if text.starts_with('[') {
@@ -5135,7 +5832,9 @@ fn integrity_display(table: &str, row: &Map<String, Value>) -> String {
         "contacts" => "full_name",
         _ => "title",
     };
-    row.get(field).map(|v| value_text(Some(v))).unwrap_or_default()
+    row.get(field)
+        .map(|v| value_text(Some(v)))
+        .unwrap_or_default()
 }
 
 fn integrity_expected_category(table: &str, row: &Map<String, Value>) -> String {
@@ -5226,9 +5925,7 @@ fn integrity_portfolio_categories() -> [&'static str; 4] {
     ["investor_fund", "investor_angel", "partner", "customer"]
 }
 
-fn integrity_portfolio_counts(
-    rows_by_table: &BTreeMap<String, Vec<Map<String, Value>>>,
-) -> Value {
+fn integrity_portfolio_counts(rows_by_table: &BTreeMap<String, Vec<Map<String, Value>>>) -> Value {
     let mut out: BTreeMap<String, Map<String, Value>> = BTreeMap::new();
     for slug in canonical_categories() {
         let mut entry = Map::new();
@@ -5258,9 +5955,7 @@ fn integrity_portfolio_counts(
     )
 }
 
-fn integrity_portfolio_summary(
-    rows_by_table: &BTreeMap<String, Vec<Map<String, Value>>>,
-) -> Value {
+fn integrity_portfolio_summary(rows_by_table: &BTreeMap<String, Vec<Map<String, Value>>>) -> Value {
     let portfolios = integrity_portfolio_categories();
     let mut summary = Map::new();
     let mut total_rows = 0usize;
@@ -5330,7 +6025,13 @@ fn integrity_portfolio_report(target: &mut RawTarget, dry_run: bool) -> Value {
             let (values, codes) = integrity_plan_row(table, row);
             let row_id = row
                 .get("id")
-                .map(|v| if entity_truthy(v) { value_py_str(Some(v)) } else { String::new() })
+                .map(|v| {
+                    if entity_truthy(v) {
+                        value_py_str(Some(v))
+                    } else {
+                        String::new()
+                    }
+                })
                 .unwrap_or_default();
             if row_id.is_empty() {
                 issues.push(json!({
@@ -5357,7 +6058,13 @@ fn integrity_portfolio_report(target: &mut RawTarget, dry_run: bool) -> Value {
             rows.iter()
                 .map(|row| {
                     row.get("id")
-                        .map(|v| if entity_truthy(v) { value_py_str(Some(v)) } else { String::new() })
+                        .map(|v| {
+                            if entity_truthy(v) {
+                                value_py_str(Some(v))
+                            } else {
+                                String::new()
+                            }
+                        })
                         .unwrap_or_default()
                 })
                 .filter(|id| !id.is_empty())
@@ -5365,7 +6072,10 @@ fn integrity_portfolio_report(target: &mut RawTarget, dry_run: bool) -> Value {
         })
         .unwrap_or_default();
     issues.extend(integrity_unrepaired_links(
-        rows_by_table.get("contacts").map(Vec::as_slice).unwrap_or(&[]),
+        rows_by_table
+            .get("contacts")
+            .map(Vec::as_slice)
+            .unwrap_or(&[]),
         &account_ids,
     ));
     if !dry_run {
@@ -5409,86 +6119,207 @@ struct Phase {
 }
 
 fn phase(key: &'static str, label: &'static str, probability: i64) -> Phase {
-    Phase { key, label, probability, is_won: false, is_lost: false }
+    Phase {
+        key,
+        label,
+        probability,
+        is_won: false,
+        is_lost: false,
+    }
 }
 
 fn won(key: &'static str, label: &'static str) -> Phase {
-    Phase { key, label, probability: 100, is_won: true, is_lost: false }
+    Phase {
+        key,
+        label,
+        probability: 100,
+        is_won: true,
+        is_lost: false,
+    }
 }
 
 fn lost(key: &'static str, label: &'static str) -> Phase {
-    Phase { key, label, probability: 0, is_won: false, is_lost: true }
+    Phase {
+        key,
+        label,
+        probability: 0,
+        is_won: false,
+        is_lost: true,
+    }
 }
 
 fn default_pipelines() -> BTreeMap<&'static str, Vec<Phase>> {
     let mut map = BTreeMap::new();
-    map.insert("investor_fund", vec![
-        phase("researching", "Researching", 10), phase("contacted", "Contacted", 20),
-        phase("intro", "Intro", 30), phase("first_meeting", "First meeting", 45),
-        phase("due_diligence", "Due diligence", 60), phase("term_sheet", "Term sheet", 80),
-        won("committed", "Committed"), lost("passed", "Passed"),
-    ]);
-    map.insert("investor_angel", vec![
-        phase("target", "Target", 10), phase("intro", "Intro", 30),
-        phase("pitch", "Pitch", 50), phase("diligence", "Diligence", 70),
-        won("committed", "Committed"), lost("passed", "Passed"),
-    ]);
-    map.insert("accelerator", vec![
-        phase("target", "Target", 10), phase("applied", "Applied", 25),
-        phase("screening", "Screening", 40), phase("interview", "Interview", 55),
-        phase("offer", "Offer", 80), won("accepted", "Accepted"), lost("rejected", "Rejected"),
-    ]);
-    map.insert("partner", vec![
-        phase("prospect", "Prospect", 10), phase("intro", "Intro", 20),
-        phase("evaluation", "Evaluation", 35), phase("pilot", "Pilot", 50),
-        phase("agreement", "Agreement", 75), won("active", "Active"),
-        phase("paused", "Paused", 50), lost("ended", "Ended"),
-    ]);
-    map.insert("customer", vec![
-        phase("lead", "Lead", 10), phase("qualified", "Qualified", 25),
-        phase("proposal", "Proposal", 50), phase("negotiation", "Negotiation", 75),
-        won("won", "Won"), lost("lost", "Lost"), phase("renewal", "Renewal", 60),
-    ]);
-    map.insert("media", vec![
-        phase("target", "Target", 10), phase("pitch", "Pitch", 35),
-        phase("accepted", "Accepted", 60), phase("interview", "Interview", 80),
-        won("published", "Published"), lost("declined", "Declined"),
-    ]);
-    map.insert("program", vec![
-        phase("target", "Target", 10), phase("eligibility", "Eligibility", 20),
-        phase("applied", "Applied", 35), phase("screening", "Screening", 50),
-        phase("interview", "Interview", 65), won("awarded", "Awarded"),
-        lost("rejected", "Rejected"),
-    ]);
-    map.insert("platform", vec![
-        phase("target", "Target", 10), phase("submitted", "Submitted", 40),
-        won("listed", "Listed"), lost("rejected", "Rejected"), phase("stale", "Stale", 10),
-    ]);
-    map.insert("lead", vec![
-        phase("new", "New", 10), phase("contacted", "Contacted", 30),
-        phase("qualified", "Qualified", 60), won("converted", "Converted"),
-        lost("disqualified", "Disqualified"),
-    ]);
-    map.insert("vendor", vec![
-        phase("prospect", "Prospect", 10), phase("evaluation", "Evaluation", 40),
-        phase("contract", "Contract", 70), won("active", "Active"),
-        lost("terminated", "Terminated"),
-    ]);
-    map.insert("other", vec![
-        phase("new", "New", 10), phase("in_progress", "In progress", 50),
-        won("done", "Done"), lost("archived", "Archived"),
-    ]);
+    map.insert(
+        "investor_fund",
+        vec![
+            phase("researching", "Researching", 10),
+            phase("contacted", "Contacted", 20),
+            phase("intro", "Intro", 30),
+            phase("first_meeting", "First meeting", 45),
+            phase("due_diligence", "Due diligence", 60),
+            phase("term_sheet", "Term sheet", 80),
+            won("committed", "Committed"),
+            lost("passed", "Passed"),
+        ],
+    );
+    map.insert(
+        "investor_angel",
+        vec![
+            phase("target", "Target", 10),
+            phase("intro", "Intro", 30),
+            phase("pitch", "Pitch", 50),
+            phase("diligence", "Diligence", 70),
+            won("committed", "Committed"),
+            lost("passed", "Passed"),
+        ],
+    );
+    map.insert(
+        "accelerator",
+        vec![
+            phase("target", "Target", 10),
+            phase("applied", "Applied", 25),
+            phase("screening", "Screening", 40),
+            phase("interview", "Interview", 55),
+            phase("offer", "Offer", 80),
+            won("accepted", "Accepted"),
+            lost("rejected", "Rejected"),
+        ],
+    );
+    map.insert(
+        "partner",
+        vec![
+            phase("prospect", "Prospect", 10),
+            phase("intro", "Intro", 20),
+            phase("evaluation", "Evaluation", 35),
+            phase("pilot", "Pilot", 50),
+            phase("agreement", "Agreement", 75),
+            won("active", "Active"),
+            phase("paused", "Paused", 50),
+            lost("ended", "Ended"),
+        ],
+    );
+    map.insert(
+        "customer",
+        vec![
+            phase("lead", "Lead", 10),
+            phase("qualified", "Qualified", 25),
+            phase("proposal", "Proposal", 50),
+            phase("negotiation", "Negotiation", 75),
+            won("won", "Won"),
+            lost("lost", "Lost"),
+            phase("renewal", "Renewal", 60),
+        ],
+    );
+    map.insert(
+        "media",
+        vec![
+            phase("target", "Target", 10),
+            phase("pitch", "Pitch", 35),
+            phase("accepted", "Accepted", 60),
+            phase("interview", "Interview", 80),
+            won("published", "Published"),
+            lost("declined", "Declined"),
+        ],
+    );
+    map.insert(
+        "program",
+        vec![
+            phase("target", "Target", 10),
+            phase("eligibility", "Eligibility", 20),
+            phase("applied", "Applied", 35),
+            phase("screening", "Screening", 50),
+            phase("interview", "Interview", 65),
+            won("awarded", "Awarded"),
+            lost("rejected", "Rejected"),
+        ],
+    );
+    map.insert(
+        "platform",
+        vec![
+            phase("target", "Target", 10),
+            phase("submitted", "Submitted", 40),
+            won("listed", "Listed"),
+            lost("rejected", "Rejected"),
+            phase("stale", "Stale", 10),
+        ],
+    );
+    map.insert(
+        "lead",
+        vec![
+            phase("new", "New", 10),
+            phase("contacted", "Contacted", 30),
+            phase("qualified", "Qualified", 60),
+            won("converted", "Converted"),
+            lost("disqualified", "Disqualified"),
+        ],
+    );
+    map.insert(
+        "vendor",
+        vec![
+            phase("prospect", "Prospect", 10),
+            phase("evaluation", "Evaluation", 40),
+            phase("contract", "Contract", 70),
+            won("active", "Active"),
+            lost("terminated", "Terminated"),
+        ],
+    );
+    map.insert(
+        "other",
+        vec![
+            phase("new", "New", 10),
+            phase("in_progress", "In progress", 50),
+            won("done", "Done"),
+            lost("archived", "Archived"),
+        ],
+    );
     map
 }
 
 fn global_stages() -> Vec<Phase> {
     vec![
-        Phase { key: "new", label: "new", probability: 10, is_won: false, is_lost: false },
-        Phase { key: "qualified", label: "qualified", probability: 25, is_won: false, is_lost: false },
-        Phase { key: "proposal", label: "proposal", probability: 50, is_won: false, is_lost: false },
-        Phase { key: "negotiation", label: "negotiation", probability: 75, is_won: false, is_lost: false },
-        Phase { key: "won", label: "won", probability: 100, is_won: true, is_lost: false },
-        Phase { key: "lost", label: "lost", probability: 0, is_won: false, is_lost: true },
+        Phase {
+            key: "new",
+            label: "new",
+            probability: 10,
+            is_won: false,
+            is_lost: false,
+        },
+        Phase {
+            key: "qualified",
+            label: "qualified",
+            probability: 25,
+            is_won: false,
+            is_lost: false,
+        },
+        Phase {
+            key: "proposal",
+            label: "proposal",
+            probability: 50,
+            is_won: false,
+            is_lost: false,
+        },
+        Phase {
+            key: "negotiation",
+            label: "negotiation",
+            probability: 75,
+            is_won: false,
+            is_lost: false,
+        },
+        Phase {
+            key: "won",
+            label: "won",
+            probability: 100,
+            is_won: true,
+            is_lost: false,
+        },
+        Phase {
+            key: "lost",
+            label: "lost",
+            probability: 0,
+            is_won: false,
+            is_lost: true,
+        },
     ]
 }
 
@@ -5522,17 +6353,25 @@ fn pipeline_flag(value: Option<&Value>) -> bool {
 }
 
 fn pipeline_text(row: &Map<String, Value>, key: &str) -> String {
-    row.get(key).map(|v| value_text(Some(v))).unwrap_or_default()
+    row.get(key)
+        .map(|v| value_text(Some(v)))
+        .unwrap_or_default()
 }
 
 fn pipeline_row_str(row: &Map<String, Value>, key: &str) -> String {
-    row.get(key).map(|v| value_py_str(Some(v))).unwrap_or_default()
+    row.get(key)
+        .map(|v| value_py_str(Some(v)))
+        .unwrap_or_default()
 }
 
 fn pipeline_group(stage: &Map<String, Value>) -> (String, Option<String>) {
     let branch = row_str_or_empty(stage, "branch_id");
     let pipeline = pipeline_text(stage, "pipeline_id");
-    let pipeline = if pipeline.is_empty() { None } else { Some(pipeline) };
+    let pipeline = if pipeline.is_empty() {
+        None
+    } else {
+        Some(pipeline)
+    };
     (branch, pipeline)
 }
 
@@ -5563,9 +6402,21 @@ fn pipeline_terminal(category: Option<&str>, won_side: bool) -> Phase {
         }
     }
     if won_side {
-        Phase { key: "won", label: "Won", probability: 100, is_won: true, is_lost: false }
+        Phase {
+            key: "won",
+            label: "Won",
+            probability: 100,
+            is_won: true,
+            is_lost: false,
+        }
     } else {
-        Phase { key: "lost", label: "Lost", probability: 0, is_won: false, is_lost: true }
+        Phase {
+            key: "lost",
+            label: "Lost",
+            probability: 0,
+            is_won: false,
+            is_lost: true,
+        }
     }
 }
 
@@ -5575,7 +6426,11 @@ fn not_bool(value: bool) -> bool {
 
 fn pipeline_unique_key(base: &str, used: &mut BTreeSet<String>) -> String {
     let candidate = slug_categories(base);
-    let candidate = if candidate.is_empty() { "stage".to_string() } else { candidate };
+    let candidate = if candidate.is_empty() {
+        "stage".to_string()
+    } else {
+        candidate
+    };
     if !used.contains(&candidate) {
         used.insert(candidate.clone());
         return candidate;
@@ -5624,7 +6479,11 @@ fn pipeline_plan_pipelines(
         if pipeline_text(&row, "name").is_empty() {
             values.insert(
                 "name".into(),
-                json!(if category.is_empty() { "Pipeline".to_string() } else { category.clone() }),
+                json!(if category.is_empty() {
+                    "Pipeline".to_string()
+                } else {
+                    category.clone()
+                }),
             );
         }
         let branch = row_str_or_empty(&row, "branch_id");
@@ -5710,11 +6569,20 @@ fn pipeline_add_inserts(
         values.insert("label".into(), json!(next_phase.label));
         values.insert("stage_order".into(), json!(index));
         values.insert("probability".into(), json!(next_phase.probability));
-        values.insert("is_won".into(), json!(if next_phase.is_won { 1 } else { 0 }));
-        values.insert("is_lost".into(), json!(if next_phase.is_lost { 1 } else { 0 }));
+        values.insert(
+            "is_won".into(),
+            json!(if next_phase.is_won { 1 } else { 0 }),
+        );
+        values.insert(
+            "is_lost".into(),
+            json!(if next_phase.is_lost { 1 } else { 0 }),
+        );
         values.insert("required_fields".into(), json!("[]"));
         inserts.push((values.clone(), vec!["missing_terminal_stage".to_string()]));
-        groups.entry(group.clone()).or_default().push(values.clone());
+        groups
+            .entry(group.clone())
+            .or_default()
+            .push(values.clone());
         normalized.push(values);
     }
 }
@@ -5737,7 +6605,10 @@ fn pipeline_plan_stages(
     }
     let mut groups: BTreeMap<(String, Option<String>), Vec<Map<String, Value>>> = BTreeMap::new();
     for stage in stages {
-        groups.entry(pipeline_group(stage)).or_default().push(stage.clone());
+        groups
+            .entry(pipeline_group(stage))
+            .or_default()
+            .push(stage.clone());
     }
     let mut updates: Vec<RawTargetRow> = Vec::new();
     let mut inserts: Vec<(Map<String, Value>, Vec<String>)> = Vec::new();
@@ -5855,7 +6726,11 @@ fn pipeline_plan_stages(
             let terminal = pipeline_terminal(category_opt, won_side);
             let wanted: BTreeSet<String> = [
                 terminal.key.to_lowercase(),
-                if won_side { "won".to_string() } else { "lost".to_string() },
+                if won_side {
+                    "won".to_string()
+                } else {
+                    "lost".to_string()
+                },
             ]
             .into_iter()
             .collect();
@@ -5968,7 +6843,10 @@ fn pipeline_plan_deals(
 ) -> (Vec<RawTargetRow>, Vec<Value>) {
     let mut by_group: BTreeMap<(String, Option<String>), Vec<Map<String, Value>>> = BTreeMap::new();
     for stage in stages {
-        by_group.entry(pipeline_group(stage)).or_default().push(stage.clone());
+        by_group
+            .entry(pipeline_group(stage))
+            .or_default()
+            .push(stage.clone());
     }
     for group in by_group.values_mut() {
         group.sort_by_key(pipeline_sort_key);
@@ -6064,7 +6942,11 @@ fn pipeline_plan_deals(
         );
         desired.insert(
             "won".into(),
-            json!(if pipeline_flag(stage.get("is_won")) { 1 } else { 0 }),
+            json!(if pipeline_flag(stage.get("is_won")) {
+                1
+            } else {
+                0
+            }),
         );
         let mut values = Map::new();
         for field in ["stage_id", "stage", "probability", "won"] {
@@ -6159,7 +7041,13 @@ fn pipeline_report(target: &mut RawTarget, dry_run: bool) -> Value {
     for (values, codes) in &stage_inserts {
         let id = values
             .get("id")
-            .map(|v| if entity_truthy(v) { value_py_str(Some(v)) } else { String::new() })
+            .map(|v| {
+                if entity_truthy(v) {
+                    value_py_str(Some(v))
+                } else {
+                    String::new()
+                }
+            })
             .unwrap_or_default();
         repair_rows.push(RawTargetRow {
             table: "pipeline_stages".to_string(),
@@ -6355,7 +7243,11 @@ fn campaign_load_records(path: &Path) -> Result<Vec<Value>, String> {
         let text = fs::read_to_string(path).map_err(|error| error.to_string())?;
         let parsed: Value = serde_json::from_str(&text).map_err(|error| error.to_string())?;
         if let Some(array) = parsed.as_array() {
-            return Ok(array.iter().filter(|item| item.is_object()).cloned().collect());
+            return Ok(array
+                .iter()
+                .filter(|item| item.is_object())
+                .cloned()
+                .collect());
         }
         if let Some(object) = parsed.as_object() {
             let mut records = Vec::new();
@@ -6366,7 +7258,10 @@ fn campaign_load_records(path: &Path) -> Result<Vec<Value>, String> {
             }
             return Ok(records);
         }
-        return Err(format!("{}: JSON must be a list or an object", path.display()));
+        return Err(format!(
+            "{}: JSON must be a list or an object",
+            path.display()
+        ));
     }
     Err(format!("unsupported fixture extension: .{suffix}"))
 }
@@ -6491,7 +7386,9 @@ fn entity_parse_args(args: &[String]) -> Result<EntityArgs, String> {
             "--dry-run" => parsed.dry_run = true,
             "--apply" => parsed.apply = true,
             "--json" => parsed.json = true,
-            "--source" => parsed.source = Some(PathBuf::from(arg_take(args, &mut index, "--source")?)),
+            "--source" => {
+                parsed.source = Some(PathBuf::from(arg_take(args, &mut index, "--source")?))
+            }
             "--source-dsn" => parsed.source_dsn = Some(arg_take(args, &mut index, "--source-dsn")?),
             "--source-table" => parsed.source_table = arg_take(args, &mut index, "--source-table")?,
             "--target" => parsed.target = PathBuf::from(arg_take(args, &mut index, "--target")?),
@@ -6539,7 +7436,10 @@ fn load_entity_source(
             let text = fs::read_to_string(source).map_err(|error| error.to_string())?;
             let mut lines = text.lines();
             let header_line = lines.next().unwrap_or("");
-            let headers: Vec<String> = header_line.split(',').map(|s| s.trim().to_string()).collect();
+            let headers: Vec<String> = header_line
+                .split(',')
+                .map(|s| s.trim().to_string())
+                .collect();
             let mut rows = Vec::new();
             for line in lines {
                 if line.trim().is_empty() {
@@ -6675,7 +7575,8 @@ fn finance_load_source(path: &Path) -> Result<(Vec<Value>, Value), String> {
         return Err(format!("unsupported fixture extension: .{suffix}"));
     }
     let rows = read_jsonl(path)?;
-    let meta = json!({"type": "jsonl", "path": path.to_string_lossy().into_owned(), "rows": rows.len()});
+    let meta =
+        json!({"type": "jsonl", "path": path.to_string_lossy().into_owned(), "rows": rows.len()});
     Ok((rows, meta))
 }
 
@@ -6755,7 +7656,8 @@ fn finance_cli(args: &[String]) -> CliOutcome {
         .and_then(|s| s.get("type"))
         .and_then(Value::as_str)
         .unwrap_or("jsonl");
-    let mut out = format!("xrm-finance-import {mode}: {source_rows} source rows from {source_type}\n");
+    let mut out =
+        format!("xrm-finance-import {mode}: {source_rows} source rows from {source_type}\n");
     for table in FINANCE_TABLES {
         let row = report
             .get("counts")
@@ -6830,7 +7732,8 @@ fn form_cli(args: &[String]) -> CliOutcome {
             "-h" | "--help" => {
                 return CliOutcome {
                     code: 0,
-                    stdout: "usage: forms --source SOURCE [--target TARGET] [--apply] [--json]\n".to_string(),
+                    stdout: "usage: forms --source SOURCE [--target TARGET] [--apply] [--json]\n"
+                        .to_string(),
                     stderr: String::new(),
                 }
             }
@@ -6981,7 +7884,8 @@ fn okr_parse_args(args: &[String]) -> Result<OkrArgs, String> {
     if dry_flag && apply {
         return Err("argument --apply: not allowed with argument --dry-run".to_string());
     }
-    let source = source.ok_or_else(|| "the following arguments are required: --source".to_string())?;
+    let source =
+        source.ok_or_else(|| "the following arguments are required: --source".to_string())?;
     Ok(OkrArgs {
         source,
         target,
@@ -7014,13 +7918,19 @@ fn okr_load_source(path: &Path) -> Result<(Vec<Value>, Value), String> {
         };
         match parsed {
             Value::Array(items) if items.iter().all(Value::is_object) => rows = items,
-            _ => return Err(format!("{}: expected a JSON array of objects", path.display())),
+            _ => {
+                return Err(format!(
+                    "{}: expected a JSON array of objects",
+                    path.display()
+                ))
+            }
         }
         kind = "json";
     } else {
         return Err(format!("unsupported fixture extension: .{suffix}"));
     }
-    let meta = json!({"type": kind, "path": path.to_string_lossy().into_owned(), "rows": rows.len()});
+    let meta =
+        json!({"type": kind, "path": path.to_string_lossy().into_owned(), "rows": rows.len()});
     Ok((rows, meta))
 }
 
@@ -7079,9 +7989,7 @@ fn okr_cli(args: &[String]) -> CliOutcome {
         .and_then(|s| s.get("type"))
         .and_then(Value::as_str)
         .unwrap_or("jsonl");
-    let mut out = format!(
-        "xrm-okr-import {mode}: {source_rows} source rows from {source_type}\n"
-    );
+    let mut out = format!("xrm-okr-import {mode}: {source_rows} source rows from {source_type}\n");
     for table in OKR_TABLES {
         let row = report
             .get("counts")
@@ -7172,7 +8080,8 @@ fn people_parse_args(args: &[String]) -> Result<PeopleArgs, String> {
     if dry_run && apply {
         return Err("argument --apply: not allowed with argument --dry-run".to_string());
     }
-    let source = source.ok_or_else(|| "the following arguments are required: --source".to_string())?;
+    let source =
+        source.ok_or_else(|| "the following arguments are required: --source".to_string())?;
     Ok(PeopleArgs {
         source,
         target,
@@ -7198,18 +8107,31 @@ fn people_load_source(path: &Path) -> Result<(Vec<Value>, Value), String> {
         let parsed: Value = serde_json::from_str(&text).map_err(|error| error.to_string())?;
         match parsed {
             Value::Array(items) if items.iter().all(Value::is_object) => rows = items,
-            _ => return Err(format!("{}: JSON source must be a list of objects", path.display())),
+            _ => {
+                return Err(format!(
+                    "{}: JSON source must be a list of objects",
+                    path.display()
+                ))
+            }
         }
     } else {
         return Err(format!("unsupported fixture extension: .{suffix}"));
     }
-    let kind = if suffix.is_empty() { "jsonl".to_string() } else { suffix };
-    let meta = json!({"type": kind, "path": path.to_string_lossy().into_owned(), "rows": rows.len()});
+    let kind = if suffix.is_empty() {
+        "jsonl".to_string()
+    } else {
+        suffix
+    };
+    let meta =
+        json!({"type": kind, "path": path.to_string_lossy().into_owned(), "rows": rows.len()});
     Ok((rows, meta))
 }
 
 fn people_report_text(report: &Value) -> String {
-    let dry = report.get("dry_run").and_then(Value::as_bool).unwrap_or(false);
+    let dry = report
+        .get("dry_run")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
     let mode = if dry { "DRY RUN" } else { "APPLY" };
     let source_rows = report
         .get("source")
@@ -7221,7 +8143,8 @@ fn people_report_text(report: &Value) -> String {
         .and_then(|s| s.get("type"))
         .and_then(Value::as_str)
         .unwrap_or("jsonl");
-    let mut out = format!("xrm-people-import {mode}: {source_rows} source rows from {source_type}\n");
+    let mut out =
+        format!("xrm-people-import {mode}: {source_rows} source rows from {source_type}\n");
     for table in PEOPLE_TABLE_ORDER {
         let row = report
             .get("counts")
@@ -7360,7 +8283,10 @@ fn validate_parse_args(args: &[String]) -> Result<ValidateArgs, String> {
 }
 
 fn validate_report_text(report: &Value) -> String {
-    let dry = report.get("dry_run").and_then(Value::as_bool).unwrap_or(false);
+    let dry = report
+        .get("dry_run")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
     let mode = if dry { "DRY RUN" } else { "APPLY" };
     let path = report
         .get("target")
@@ -7369,13 +8295,17 @@ fn validate_report_text(report: &Value) -> String {
         .unwrap_or("");
     let mut out = format!("xrm-integrity {mode}: {path}\n");
     let empty = Map::new();
-    let portfolio = report.get("portfolio").and_then(Value::as_object).unwrap_or(&empty);
+    let portfolio = report
+        .get("portfolio")
+        .and_then(Value::as_object)
+        .unwrap_or(&empty);
     let rows = portfolio
         .get("rows")
         .and_then(Value::as_object)
         .cloned()
         .unwrap_or_default();
-    let num = |map: &Map<String, Value>, key: &str| map.get(key).and_then(Value::as_i64).unwrap_or(0);
+    let num =
+        |map: &Map<String, Value>, key: &str| map.get(key).and_then(Value::as_i64).unwrap_or(0);
     out.push_str(&format!(
         "  portfolio  accounts={} contacts={} leads={} portfolios={}\n",
         num(&rows, "accounts"),
@@ -7383,8 +8313,15 @@ fn validate_report_text(report: &Value) -> String {
         num(&rows, "leads"),
         num(&rows, "portfolio_rows")
     ));
-    let pipelines = report.get("pipelines").and_then(Value::as_object).unwrap_or(&empty);
-    if pipelines.get("present").and_then(Value::as_bool).unwrap_or(false) {
+    let pipelines = report
+        .get("pipelines")
+        .and_then(Value::as_object)
+        .unwrap_or(&empty);
+    if pipelines
+        .get("present")
+        .and_then(Value::as_bool)
+        .unwrap_or(false)
+    {
         let prows = pipelines
             .get("rows")
             .and_then(Value::as_object)
@@ -7399,7 +8336,11 @@ fn validate_report_text(report: &Value) -> String {
     } else {
         out.push_str("  pipelines  not present in this target (stage checks skipped)\n");
     }
-    let totals = report.get("totals").and_then(Value::as_object).cloned().unwrap_or_default();
+    let totals = report
+        .get("totals")
+        .and_then(Value::as_object)
+        .cloned()
+        .unwrap_or_default();
     out.push_str(&format!(
         "  totals     violations={} repairs={} unrepairable={}\n",
         num(&totals, "violations"),
@@ -7473,9 +8414,34 @@ fn validate_cli(args: &[String]) -> CliOutcome {
 fn jget<'a>(value: &'a Value, path: &[&str]) -> Option<&'a Value> {
     let mut current = value;
     for key in path {
-        current = current.get(*key)?;
+        current = match current {
+            Value::Object(object) => object.get(*key)?,
+            Value::Array(items) => items.get(key.parse::<usize>().ok()?)?,
+            _ => return None,
+        };
     }
     Some(current)
+}
+
+#[cfg(test)]
+mod json_path_tests {
+    use super::jget;
+    use serde_json::json;
+
+    #[test]
+    fn json_path_reads_array_indices_and_object_keys() {
+        let value = json!({"warnings": [{"code": "identity_conflict"}], "0": "literal key"});
+        assert_eq!(
+            jget(&value, &["warnings", "0", "code"]).and_then(serde_json::Value::as_str),
+            Some("identity_conflict")
+        );
+        assert_eq!(
+            jget(&value, &["0"]).and_then(serde_json::Value::as_str),
+            Some("literal key")
+        );
+        assert!(jget(&value, &["warnings", "1", "code"]).is_none());
+        assert!(jget(&value, &["warnings", "not-an-index"]).is_none());
+    }
 }
 
 fn ji(value: &Value, path: &[&str]) -> i64 {
@@ -7505,7 +8471,9 @@ fn jlen(value: &Value, path: &[&str]) -> usize {
 }
 
 fn ms(row: &Map<String, Value>, key: &str) -> String {
-    row.get(key).map(|v| value_text(Some(v))).unwrap_or_default()
+    row.get(key)
+        .map(|v| value_text(Some(v)))
+        .unwrap_or_default()
 }
 
 fn mi(row: &Map<String, Value>, key: &str) -> i64 {
@@ -7587,13 +8555,34 @@ fn check_campaign_fixture_counts() -> Result<(), String> {
     let records = fixture_records(&root, "sample_campaigns.jsonl")?;
     let report = campaign_run(&records, &db, false)?;
     ensure!(ji(&report, &["source", "rows"]) == 16, "source rows");
-    ensure!(ji(&report, &["source", "campaigns"]) == 10, "source campaigns");
-    ensure!(ji(&report, &["source", "suppressions"]) == 6, "source suppressions");
-    ensure!(ji(&report, &["counts", "campaigns", "insert"]) == 10, "campaigns insert");
-    ensure!(ji(&report, &["counts", "campaign_templates", "insert"]) == 21, "templates insert");
-    ensure!(ji(&report, &["counts", "campaign_targets", "insert"]) == 30, "targets insert");
-    ensure!(ji(&report, &["counts", "campaign_messages", "insert"]) == 20, "messages insert");
-    ensure!(ji(&report, &["counts", "campaign_suppressions", "insert"]) == 6, "suppressions insert");
+    ensure!(
+        ji(&report, &["source", "campaigns"]) == 10,
+        "source campaigns"
+    );
+    ensure!(
+        ji(&report, &["source", "suppressions"]) == 6,
+        "source suppressions"
+    );
+    ensure!(
+        ji(&report, &["counts", "campaigns", "insert"]) == 10,
+        "campaigns insert"
+    );
+    ensure!(
+        ji(&report, &["counts", "campaign_templates", "insert"]) == 21,
+        "templates insert"
+    );
+    ensure!(
+        ji(&report, &["counts", "campaign_targets", "insert"]) == 30,
+        "targets insert"
+    );
+    ensure!(
+        ji(&report, &["counts", "campaign_messages", "insert"]) == 20,
+        "messages insert"
+    );
+    ensure!(
+        ji(&report, &["counts", "campaign_suppressions", "insert"]) == 6,
+        "suppressions insert"
+    );
     ensure!(ji(&report, &["totals", "insert"]) == 87, "total insert");
     for (table, expected) in [
         ("campaigns", 10),
@@ -7602,7 +8591,10 @@ fn check_campaign_fixture_counts() -> Result<(), String> {
         ("campaign_messages", 20),
         ("campaign_suppressions", 6),
     ] {
-        ensure!(ji(&report, &["entities", table]) == expected, "entities {table}");
+        ensure!(
+            ji(&report, &["entities", table]) == expected,
+            "entities {table}"
+        );
     }
     ensure!(ji(&report, &["sends"]) == 0, "sends");
     ensure!(jb(&report, &["approval_required"]), "approval_required");
@@ -7618,7 +8610,10 @@ fn check_campaign_second_run_idempotent() -> Result<(), String> {
     let second = campaign_run(&records, &db, false)?;
     ensure!(ji(&first, &["totals", "insert"]) == 87, "first insert");
     ensure!(ji(&second, &["totals", "insert"]) == 0, "second insert");
-    ensure!(ji(&second, &["totals", "duplicate"]) == 0, "second duplicate");
+    ensure!(
+        ji(&second, &["totals", "duplicate"]) == 0,
+        "second duplicate"
+    );
     ensure!(ji(&second, &["totals", "skip"]) == 87, "second skip");
     ensure!(
         jget(&first, &["entities"]) == jget(&second, &["entities"]),
@@ -7654,7 +8649,10 @@ fn check_campaign_dry_run_writes_nothing() -> Result<(), String> {
     extended.push(Value::Object(extra));
     let dry = campaign_run(&extended, &db, true)?;
     let after = sha256_file(&db)?;
-    ensure!(ji(&dry, &["counts", "campaigns", "insert"]) == 1, "extra campaign insert");
+    ensure!(
+        ji(&dry, &["counts", "campaigns", "insert"]) == 1,
+        "extra campaign insert"
+    );
     ensure!(before == after, "dry run changed target");
     ensure!(table_rows(&db, "campaigns")?.len() == 10, "campaign rows");
     Ok(())
@@ -7674,8 +8672,14 @@ fn check_campaign_apply_no_duplicates() -> Result<(), String> {
         legacy_ids.insert(ms(campaign, "legacy_id"));
     }
     ensure!(legacy_ids.len() == 10, "legacy ids unique");
-    ensure!(table_rows(&db, "campaign_targets")?.len() == 30, "targets count");
-    ensure!(table_rows(&db, "campaign_messages")?.len() == 20, "messages count");
+    ensure!(
+        table_rows(&db, "campaign_targets")?.len() == 30,
+        "targets count"
+    );
+    ensure!(
+        table_rows(&db, "campaign_messages")?.len() == 20,
+        "messages count"
+    );
     Ok(())
 }
 
@@ -7702,7 +8706,10 @@ fn check_campaign_no_resend_status() -> Result<(), String> {
         })
         .cloned()
         .ok_or_else(|| "original target missing".to_string())?;
-    ensure!(ms(&original_target, "status") == "sent", "original target status");
+    ensure!(
+        ms(&original_target, "status") == "sent",
+        "original target status"
+    );
     let mut changed = records.clone();
     if let Some(campaign) = changed.first_mut().and_then(Value::as_object_mut) {
         campaign.insert("status".into(), json!("draft"));
@@ -7731,7 +8738,10 @@ fn check_campaign_no_resend_status() -> Result<(), String> {
         .into_iter()
         .find(|row| ms(row, "legacy_id") == "50000000-0000-4000-8000-000000000001")
         .ok_or_else(|| "campaign missing".to_string())?;
-    ensure!(ms(&stored_campaign, "status") == "sent", "campaign status reverted");
+    ensure!(
+        ms(&stored_campaign, "status") == "sent",
+        "campaign status reverted"
+    );
     let stored_target = table_rows(&db, "campaign_targets")?
         .into_iter()
         .find(|row| {
@@ -7739,7 +8749,10 @@ fn check_campaign_no_resend_status() -> Result<(), String> {
                 && ms(row, "contact_legacy_id") == "30000000-0000-4000-8000-000000000001"
         })
         .ok_or_else(|| "stored target missing".to_string())?;
-    ensure!(ms(&stored_target, "status") == "sent", "target status reverted");
+    ensure!(
+        ms(&stored_target, "status") == "sent",
+        "target status reverted"
+    );
     ensure!(
         ms(&stored_target, "last_sent_at") == ms(&original_target, "last_sent_at"),
         "target last_sent_at changed"
@@ -7748,7 +8761,10 @@ fn check_campaign_no_resend_status() -> Result<(), String> {
         .into_iter()
         .find(|row| ms(row, "legacy_id") == "40000000-0000-4000-8000-000000000001")
         .ok_or_else(|| "stored message missing".to_string())?;
-    ensure!(ms(&stored_message, "status") == "sent", "message status reverted");
+    ensure!(
+        ms(&stored_message, "status") == "sent",
+        "message status reverted"
+    );
     ensure!(
         ms(&stored_message, "sent_at") == ms(&original, "sent_at"),
         "message sent_at changed"
@@ -7787,12 +8803,31 @@ fn check_campaign_suppression_preview() -> Result<(), String> {
     .collect();
     ensure!(emails == expected, "suppression emails mismatch");
     let preview_one = ["recipient_preview", "50000000-0000-4000-8000-000000000001"];
-    ensure!(ji(&report, &[preview_one[0], preview_one[1], "targets"]) == 3, "preview targets");
-    ensure!(ji(&report, &[preview_one[0], preview_one[1], "eligible"]) == 1, "preview eligible");
-    ensure!(ji(&report, &[preview_one[0], preview_one[1], "suppressed"]) == 1, "preview suppressed");
-    ensure!(ji(&report, &[preview_one[0], preview_one[1], "already_sent"]) == 1, "preview sent");
     ensure!(
-        ji(&report, &["recipient_preview", "50000000-0000-4000-8000-000000000002", "do_not_contact"]) == 1,
+        ji(&report, &[preview_one[0], preview_one[1], "targets"]) == 3,
+        "preview targets"
+    );
+    ensure!(
+        ji(&report, &[preview_one[0], preview_one[1], "eligible"]) == 1,
+        "preview eligible"
+    );
+    ensure!(
+        ji(&report, &[preview_one[0], preview_one[1], "suppressed"]) == 1,
+        "preview suppressed"
+    );
+    ensure!(
+        ji(&report, &[preview_one[0], preview_one[1], "already_sent"]) == 1,
+        "preview sent"
+    );
+    ensure!(
+        ji(
+            &report,
+            &[
+                "recipient_preview",
+                "50000000-0000-4000-8000-000000000002",
+                "do_not_contact"
+            ]
+        ) == 1,
         "preview dnc"
     );
     let mut total_targets = 0i64;
@@ -7859,12 +8894,12 @@ fn check_campaign_no_secret_tables() -> Result<(), String> {
     let records = fixture_records(&root, "sample_campaigns.jsonl")?;
     campaign_run(&records, &db, false)?;
     let names = table_names(&db)?;
-    let expected: BTreeSet<String> = CAMPAIGN_TABLE_ORDER
-        .iter()
-        .map(|s| s.to_string())
-        .collect();
+    let expected: BTreeSet<String> = CAMPAIGN_TABLE_ORDER.iter().map(|s| s.to_string()).collect();
     ensure!(names == expected, "target tables {names:?}");
-    ensure!(!names.iter().any(|name| name.starts_with("marketing_")), "marketing_ table");
+    ensure!(
+        !names.iter().any(|name| name.starts_with("marketing_")),
+        "marketing_ table"
+    );
     ensure!(!names.contains("mailing_members"), "mailing_members table");
     let fixture_text = fs::read_to_string(fixture_path(&root, "sample_campaigns.jsonl"))
         .map_err(|error| error.to_string())?;
@@ -7892,7 +8927,10 @@ fn check_campaign_no_secret_tables() -> Result<(), String> {
             .map_err(|error| error.to_string())?
             .to_lowercase();
         ensure!(!source.contains("smtplib"), "importer mentions smtplib");
-        ensure!(!source.contains("marketing_"), "importer mentions marketing_");
+        ensure!(
+            !source.contains("marketing_"),
+            "importer mentions marketing_"
+        );
     }
     Ok(())
 }
@@ -7908,11 +8946,7 @@ fn check_campaign_cli() -> Result<(), String> {
     ensure!(parsed.dry_run, "dry_run flag");
     ensure!(!parsed.apply, "apply flag");
     ensure!(
-        campaign_parse_args(
-            &["--dry-run".to_string(), "--apply".to_string()],
-            &root
-        )
-        .is_err(),
+        campaign_parse_args(&["--dry-run".to_string(), "--apply".to_string()], &root).is_err(),
         "conflicting modes accepted"
     );
     let tmp = TempDir::new("xrm-campaign-cli")?;
@@ -7945,7 +8979,10 @@ fn check_campaign_cli() -> Result<(), String> {
     );
     ensure!(applied.code == 0, "apply CLI exit {}", applied.code);
     ensure!(db.exists(), "apply CLI did not write target");
-    ensure!(table_rows(&db, "campaigns")?.len() == 10, "apply campaign count");
+    ensure!(
+        table_rows(&db, "campaigns")?.len() == 10,
+        "apply campaign count"
+    );
     Ok(())
 }
 
@@ -7955,8 +8992,17 @@ fn check_entity_canonical_taxonomy() -> Result<(), String> {
     ensure!(
         canonical_categories()
             == [
-                "investor_fund", "investor_angel", "accelerator", "partner", "customer",
-                "media", "program", "platform", "lead", "vendor", "other"
+                "investor_fund",
+                "investor_angel",
+                "accelerator",
+                "partner",
+                "customer",
+                "media",
+                "program",
+                "platform",
+                "lead",
+                "vendor",
+                "other"
             ],
         "canonical categories mismatch"
     );
@@ -8019,35 +9065,77 @@ fn check_entity_split_org_person() -> Result<(), String> {
         ("contact_type", json!("fund")),
     ]);
     let report = entity_import_rows(&[row], &db, false)?;
-    ensure!(ji(&report, &["counts", "accounts", "insert"]) == 1, "accounts insert");
-    ensure!(ji(&report, &["counts", "contacts", "insert"]) == 1, "contacts insert");
-    ensure!(ji(&report, &["counts", "leads", "insert"]) == 0, "leads insert");
+    ensure!(
+        ji(&report, &["counts", "accounts", "insert"]) == 1,
+        "accounts insert"
+    );
+    ensure!(
+        ji(&report, &["counts", "contacts", "insert"]) == 1,
+        "contacts insert"
+    );
+    ensure!(
+        ji(&report, &["counts", "leads", "insert"]) == 0,
+        "leads insert"
+    );
     let accounts = table_rows(&db, "accounts")?;
     let contacts = table_rows(&db, "contacts")?;
     let account = accounts.first().ok_or_else(|| "no account".to_string())?;
     let contact = contacts.first().ok_or_else(|| "no contact".to_string())?;
     ensure!(ms(account, "name") == "Example Partner One", "account name");
-    ensure!(ms(account, "category") == "investor_fund", "account category");
-    ensure!(ms(account, "legacy_kind") == "investor", "account legacy_kind");
-    ensure!(ms(account, "legacy_contact_type") == "fund", "account legacy_contact_type");
+    ensure!(
+        ms(account, "category") == "investor_fund",
+        "account category"
+    );
+    ensure!(
+        ms(account, "legacy_kind") == "investor",
+        "account legacy_kind"
+    );
+    ensure!(
+        ms(account, "legacy_contact_type") == "fund",
+        "account legacy_contact_type"
+    );
     ensure!(ms(account, "source") == "legacy-xrm", "account source");
     ensure!(ms(account, "status") == "active", "account status");
     let tags: Value = serde_json::from_str(&ms(account, "tags")).map_err(|e| e.to_string())?;
     ensure!(tags == json!(["seed", "tier1"]), "account tags");
     ensure!(ms(account, "owner") == "owner-one", "account owner");
-    ensure!(ms(account, "domain") == "partner-one.example.com", "account domain");
+    ensure!(
+        ms(account, "domain") == "partner-one.example.com",
+        "account domain"
+    );
     ensure!(mi(account, "do_not_contact") == 1, "account dnc");
-    ensure!(ms(account, "email").is_empty(), "account email should be blank for person row");
+    ensure!(
+        ms(account, "email").is_empty(),
+        "account email should be blank for person row"
+    );
     ensure!(ms(contact, "full_name") == "User One", "contact full_name");
     ensure!(ms(contact, "first_name") == "User", "contact first_name");
     ensure!(ms(contact, "last_name") == "One", "contact last_name");
     ensure!(ms(contact, "role") == "Partner", "contact role");
-    ensure!(ms(contact, "email") == "user.one@example.com", "contact email");
-    ensure!(ms(contact, "account_id") == ms(account, "id"), "contact account link");
-    ensure!(ms(contact, "category") == "investor_fund", "contact category");
-    ensure!(ms(contact, "legacy_kind") == "investor", "contact legacy_kind");
-    ensure!(ms(contact, "legacy_contact_type") == "fund", "contact legacy_contact_type");
-    ensure!(ms(contact, "domain") == "partner-one.example.com", "contact domain");
+    ensure!(
+        ms(contact, "email") == "user.one@example.com",
+        "contact email"
+    );
+    ensure!(
+        ms(contact, "account_id") == ms(account, "id"),
+        "contact account link"
+    );
+    ensure!(
+        ms(contact, "category") == "investor_fund",
+        "contact category"
+    );
+    ensure!(
+        ms(contact, "legacy_kind") == "investor",
+        "contact legacy_kind"
+    );
+    ensure!(
+        ms(contact, "legacy_contact_type") == "fund",
+        "contact legacy_contact_type"
+    );
+    ensure!(
+        ms(contact, "domain") == "partner-one.example.com",
+        "contact domain"
+    );
     ensure!(mi(contact, "do_not_contact") == 1, "contact dnc");
     Ok(())
 }
@@ -8056,21 +9144,30 @@ fn check_entity_legacy_id_primary_key() -> Result<(), String> {
     let tmp = TempDir::new("xrm-entity")?;
     let db = tmp.path().join("xrm_target.db");
     entity_import_rows(&[entity_legacy(&[])], &db, false)?;
-    let changed = entity_legacy(&[
-        ("status", json!("inactive")),
-        ("owner", json!("owner-two")),
-    ]);
+    let changed = entity_legacy(&[("status", json!("inactive")), ("owner", json!("owner-two"))]);
     let report = entity_import_rows(&[changed.clone()], &db, false)?;
-    ensure!(ji(&report, &["counts", "accounts", "insert"]) == 0, "insert");
-    ensure!(ji(&report, &["counts", "accounts", "update"]) == 1, "update");
-    ensure!(ji(&report, &["counts", "accounts", "duplicate"]) == 0, "duplicate");
+    ensure!(
+        ji(&report, &["counts", "accounts", "insert"]) == 0,
+        "insert"
+    );
+    ensure!(
+        ji(&report, &["counts", "accounts", "update"]) == 1,
+        "update"
+    );
+    ensure!(
+        ji(&report, &["counts", "accounts", "duplicate"]) == 0,
+        "duplicate"
+    );
     let rows = table_rows(&db, "accounts")?;
     ensure!(rows.len() == 1, "account rows");
     ensure!(ms(&rows[0], "status") == "inactive", "status update");
     ensure!(ms(&rows[0], "owner") == "owner-two", "owner update");
     let repeat = entity_import_rows(&[changed], &db, false)?;
     ensure!(ji(&repeat, &["counts", "accounts", "skip"]) == 1, "skip");
-    ensure!(ji(&repeat, &["counts", "accounts", "insert"]) == 0, "repeat insert");
+    ensure!(
+        ji(&repeat, &["counts", "accounts", "insert"]) == 0,
+        "repeat insert"
+    );
     Ok(())
 }
 
@@ -8103,9 +9200,19 @@ fn check_entity_name_category_fallback() -> Result<(), String> {
     let (status, _, _) = store.upsert("accounts", seeded_map)?;
     ensure!(status == "insert", "seed insert status {status}");
     store.close()?;
-    let adopted = entity_import_rows(&[entity_legacy(&[("legacy_id", json!("legacy-x"))])], &db, false)?;
-    ensure!(ji(&adopted, &["counts", "accounts", "insert"]) == 0, "adopt insert");
-    ensure!(ji(&adopted, &["counts", "accounts", "update"]) == 1, "adopt update");
+    let adopted = entity_import_rows(
+        &[entity_legacy(&[("legacy_id", json!("legacy-x"))])],
+        &db,
+        false,
+    )?;
+    ensure!(
+        ji(&adopted, &["counts", "accounts", "insert"]) == 0,
+        "adopt insert"
+    );
+    ensure!(
+        ji(&adopted, &["counts", "accounts", "update"]) == 1,
+        "adopt update"
+    );
     let rows = table_rows(&db, "accounts")?;
     ensure!(rows.len() == 1, "adopt rows");
     ensure!(ms(&rows[0], "legacy_id") == "legacy-x", "adopted legacy_id");
@@ -8117,11 +9224,23 @@ fn check_entity_name_category_fallback() -> Result<(), String> {
         &db,
         false,
     )?;
-    ensure!(ji(&conflict, &["counts", "accounts", "insert"]) == 0, "conflict insert");
-    ensure!(ji(&conflict, &["counts", "accounts", "duplicate"]) == 1, "conflict duplicate");
-    ensure!(ji(&conflict, &["totals", "duplicate"]) == 1, "conflict total duplicate");
+    ensure!(
+        ji(&conflict, &["counts", "accounts", "insert"]) == 0,
+        "conflict insert"
+    );
+    ensure!(
+        ji(&conflict, &["counts", "accounts", "duplicate"]) == 1,
+        "conflict duplicate"
+    );
+    ensure!(
+        ji(&conflict, &["totals", "duplicate"]) == 1,
+        "conflict total duplicate"
+    );
     let rows = table_rows(&db, "accounts")?;
-    ensure!(ms(&rows[0], "legacy_id") == "legacy-x", "legacy id overwritten");
+    ensure!(
+        ms(&rows[0], "legacy_id") == "legacy-x",
+        "legacy id overwritten"
+    );
     ensure!(
         js(&conflict, &["warnings", "0", "code"]) == "identity_conflict",
         "conflict warning code"
@@ -8138,7 +9257,10 @@ fn check_entity_second_run_zero_duplicates() -> Result<(), String> {
     let second = entity_import_rows(&rows, &db, false)?;
     ensure!(ji(&first, &["totals", "insert"]) == 145, "first insert");
     ensure!(ji(&second, &["totals", "insert"]) == 0, "second insert");
-    ensure!(ji(&second, &["totals", "duplicate"]) == 0, "second duplicate");
+    ensure!(
+        ji(&second, &["totals", "duplicate"]) == 0,
+        "second duplicate"
+    );
     ensure!(ji(&second, &["totals", "skip"]) == 145, "second skip");
     ensure!(
         jget(&first, &["entities"]) == jget(&second, &["entities"]),
@@ -8173,7 +9295,10 @@ fn check_entity_dry_run_writes_nothing() -> Result<(), String> {
     extended.push(extra);
     let dry = entity_import_rows(&extended, &db, true)?;
     let after = sha256_file(&db)?;
-    ensure!(ji(&dry, &["counts", "leads", "insert"]) == 1, "extra lead insert");
+    ensure!(
+        ji(&dry, &["counts", "leads", "insert"]) == 1,
+        "extra lead insert"
+    );
     ensure!(before == after, "dry changed target");
     ensure!(table_rows(&db, "leads")?.len() == 25, "lead rows");
     Ok(())
@@ -8202,8 +9327,14 @@ fn check_entity_email_alias() -> Result<(), String> {
         ]),
     ];
     let report = entity_import_rows(&rows, &db, false)?;
-    ensure!(ji(&report, &["counts", "accounts", "insert"]) == 2, "account inserts");
-    ensure!(ji(&report, &["counts", "accounts", "duplicate"]) == 0, "account duplicates");
+    ensure!(
+        ji(&report, &["counts", "accounts", "insert"]) == 2,
+        "account inserts"
+    );
+    ensure!(
+        ji(&report, &["counts", "accounts", "duplicate"]) == 0,
+        "account duplicates"
+    );
     let accounts = table_rows(&db, "accounts")?;
     ensure!(accounts.len() == 2, "account rows");
     ensure!(
@@ -8214,18 +9345,21 @@ fn check_entity_email_alias() -> Result<(), String> {
         .and_then(Value::as_array)
         .cloned()
         .unwrap_or_default();
-    let codes: Vec<String> = warnings
-        .iter()
-        .map(|w| js(w, &["code"]))
-        .collect();
-    ensure!(codes == vec!["email_alias_collision".to_string()], "warning codes {codes:?}");
+    let codes: Vec<String> = warnings.iter().map(|w| js(w, &["code"])).collect();
+    ensure!(
+        codes == vec!["email_alias_collision".to_string()],
+        "warning codes {codes:?}"
+    );
     let tables = table_names(&db)?;
     let expected: BTreeSet<String> = ["accounts", "contacts", "leads"]
         .iter()
         .map(|s| s.to_string())
         .collect();
     ensure!(tables == expected, "target tables {tables:?}");
-    ensure!(!tables.iter().any(|name| name.contains("email")), "email table exists");
+    ensure!(
+        !tables.iter().any(|name| name.contains("email")),
+        "email table exists"
+    );
     Ok(())
 }
 
@@ -8236,9 +9370,18 @@ fn check_entity_fixture_counts() -> Result<(), String> {
     let rows = fixture_records(&root, "sample_contacts.jsonl")?;
     let report = entity_import_rows(&rows, &db, false)?;
     ensure!(ji(&report, &["source", "rows"]) == 105, "source rows");
-    ensure!(ji(&report, &["counts", "accounts", "insert"]) == 80, "accounts insert");
-    ensure!(ji(&report, &["counts", "contacts", "insert"]) == 40, "contacts insert");
-    ensure!(ji(&report, &["counts", "leads", "insert"]) == 25, "leads insert");
+    ensure!(
+        ji(&report, &["counts", "accounts", "insert"]) == 80,
+        "accounts insert"
+    );
+    ensure!(
+        ji(&report, &["counts", "contacts", "insert"]) == 40,
+        "contacts insert"
+    );
+    ensure!(
+        ji(&report, &["counts", "leads", "insert"]) == 25,
+        "leads insert"
+    );
     ensure!(
         ji(&report, &["counts", "accounts", "insert"])
             + ji(&report, &["counts", "contacts", "insert"])
@@ -8342,7 +9485,10 @@ fn check_finance_amounts() -> Result<(), String> {
     ];
     for (raw, expected) in cases {
         let actual = parse_amount_value(Some(&json!(raw)))?;
-        ensure!(close_enough(actual, expected), "parse_amount({raw:?}) = {actual}");
+        ensure!(
+            close_enough(actual, expected),
+            "parse_amount({raw:?}) = {actual}"
+        );
     }
     ensure!(
         close_enough(parse_amount_value(Some(&json!(1234.567)))?, 1234.57),
@@ -8377,23 +9523,20 @@ fn check_finance_email_lists() -> Result<(), String> {
     );
     ensure!(
         parse_email_list(Some(&json!("[\"One@Example.com\", \"two@example.com\"]")))
-            == vec![
-                "one@example.com".to_string(),
-                "two@example.com".to_string()
-            ],
+            == vec!["one@example.com".to_string(), "two@example.com".to_string()],
         "json string email list"
     );
     ensure!(
         parse_email_list(Some(&json!(
             "one@example.com; two@example.com,one@example.com"
-        ))) == vec![
-            "one@example.com".to_string(),
-            "two@example.com".to_string()
-        ],
+        ))) == vec!["one@example.com".to_string(), "two@example.com".to_string()],
         "delimited email list"
     );
     ensure!(parse_email_list(None).is_empty(), "none email list");
-    ensure!(parse_email_list(Some(&json!(""))).is_empty(), "empty email list");
+    ensure!(
+        parse_email_list(Some(&json!(""))).is_empty(),
+        "empty email list"
+    );
     Ok(())
 }
 
@@ -8405,7 +9548,10 @@ fn check_finance_tables_columns() -> Result<(), String> {
     finance_import_rows(&rows, &db, false, None)?;
     for table in FINANCE_TABLES {
         let columns = finance_columns(table);
-        ensure!(!columns.is_empty() && columns[0] == "legacy_id", "primary key {table}");
+        ensure!(
+            !columns.is_empty() && columns[0] == "legacy_id",
+            "primary key {table}"
+        );
         let stored = table_rows(&db, table)?;
         for row in &stored {
             for column in columns {
@@ -8427,57 +9573,108 @@ fn check_finance_fixture_counts_totals() -> Result<(), String> {
     let rows = fixture_records(&root, "sample_finance.jsonl")?;
     let report = finance_import_rows(&rows, &db, false, None)?;
     ensure!(ji(&report, &["source", "rows"]) == 14, "source rows");
-    ensure!(ji(&report, &["counts", "customers", "insert"]) == 4, "customers insert");
-    ensure!(ji(&report, &["counts", "finance_ledger", "insert"]) == 10, "ledger insert");
-    ensure!(ji(&report, &["totals", "insert"]) == 14, "total insert");
-    ensure!(ji(&report, &["totals", "duplicate"]) == 0, "total duplicate");
-    ensure!(ji(&report, &["ledger_totals", "rows"]) == 10, "ledger rows");
-    ensure!(ji(&report, &["ledger_totals", "by_currency", "EUR", "count"]) == 3, "EUR count");
     ensure!(
-        close_enough(jf(&report, &["ledger_totals", "by_currency", "EUR", "amount"]), 1409.96),
+        ji(&report, &["counts", "customers", "insert"]) == 4,
+        "customers insert"
+    );
+    ensure!(
+        ji(&report, &["counts", "finance_ledger", "insert"]) == 10,
+        "ledger insert"
+    );
+    ensure!(ji(&report, &["totals", "insert"]) == 14, "total insert");
+    ensure!(
+        ji(&report, &["totals", "duplicate"]) == 0,
+        "total duplicate"
+    );
+    ensure!(ji(&report, &["ledger_totals", "rows"]) == 10, "ledger rows");
+    ensure!(
+        ji(&report, &["ledger_totals", "by_currency", "EUR", "count"]) == 3,
+        "EUR count"
+    );
+    ensure!(
+        close_enough(
+            jf(&report, &["ledger_totals", "by_currency", "EUR", "amount"]),
+            1409.96
+        ),
         "EUR amount"
     );
-    ensure!(ji(&report, &["ledger_totals", "by_currency", "USD", "count"]) == 7, "USD count");
     ensure!(
-        close_enough(jf(&report, &["ledger_totals", "by_currency", "USD", "amount"]), 2918.05),
+        ji(&report, &["ledger_totals", "by_currency", "USD", "count"]) == 7,
+        "USD count"
+    );
+    ensure!(
+        close_enough(
+            jf(&report, &["ledger_totals", "by_currency", "USD", "amount"]),
+            2918.05
+        ),
         "USD amount"
     );
     ensure!(
-        ji(&report, &["ledger_totals", "by_period", "2026-01", "EUR", "count"]) == 1
+        ji(
+            &report,
+            &["ledger_totals", "by_period", "2026-01", "EUR", "count"]
+        ) == 1
             && close_enough(
-                jf(&report, &["ledger_totals", "by_period", "2026-01", "EUR", "amount"]),
+                jf(
+                    &report,
+                    &["ledger_totals", "by_period", "2026-01", "EUR", "amount"]
+                ),
                 99.90
             ),
         "2026-01 EUR"
     );
     ensure!(
-        ji(&report, &["ledger_totals", "by_period", "2026-01", "USD", "count"]) == 3
+        ji(
+            &report,
+            &["ledger_totals", "by_period", "2026-01", "USD", "count"]
+        ) == 3
             && close_enough(
-                jf(&report, &["ledger_totals", "by_period", "2026-01", "USD", "amount"]),
+                jf(
+                    &report,
+                    &["ledger_totals", "by_period", "2026-01", "USD", "amount"]
+                ),
                 1442.06
             ),
         "2026-01 USD"
     );
     ensure!(
-        ji(&report, &["ledger_totals", "by_period", "2026-02", "EUR", "count"]) == 2
+        ji(
+            &report,
+            &["ledger_totals", "by_period", "2026-02", "EUR", "count"]
+        ) == 2
             && close_enough(
-                jf(&report, &["ledger_totals", "by_period", "2026-02", "EUR", "amount"]),
+                jf(
+                    &report,
+                    &["ledger_totals", "by_period", "2026-02", "EUR", "amount"]
+                ),
                 1310.06
             ),
         "2026-02 EUR"
     );
     ensure!(
-        ji(&report, &["ledger_totals", "by_period", "2026-02", "USD", "count"]) == 2
+        ji(
+            &report,
+            &["ledger_totals", "by_period", "2026-02", "USD", "count"]
+        ) == 2
             && close_enough(
-                jf(&report, &["ledger_totals", "by_period", "2026-02", "USD", "amount"]),
+                jf(
+                    &report,
+                    &["ledger_totals", "by_period", "2026-02", "USD", "amount"]
+                ),
                 1500.00
             ),
         "2026-02 USD"
     );
     ensure!(
-        ji(&report, &["ledger_totals", "by_period", "2026-03", "USD", "count"]) == 2
+        ji(
+            &report,
+            &["ledger_totals", "by_period", "2026-03", "USD", "count"]
+        ) == 2
             && close_enough(
-                jf(&report, &["ledger_totals", "by_period", "2026-03", "USD", "amount"]),
+                jf(
+                    &report,
+                    &["ledger_totals", "by_period", "2026-03", "USD", "amount"]
+                ),
                 -24.01
             ),
         "2026-03 USD"
@@ -8493,31 +9690,46 @@ fn check_finance_fixture_counts_totals() -> Result<(), String> {
         .collect();
     ensure!(
         close_enough(
-            amounts.get("40000000-0000-4000-8000-000000000001").copied().unwrap_or(0.0),
+            amounts
+                .get("40000000-0000-4000-8000-000000000001")
+                .copied()
+                .unwrap_or(0.0),
             1234.56
         ),
         "amount 1"
     );
     ensure!(
         close_enough(
-            amounts.get("40000000-0000-4000-8000-000000000004").copied().unwrap_or(0.0),
+            amounts
+                .get("40000000-0000-4000-8000-000000000004")
+                .copied()
+                .unwrap_or(0.0),
             -42.50
         ),
         "amount 4"
     );
     ensure!(
         close_enough(
-            amounts.get("40000000-0000-4000-8000-000000000008").copied().unwrap_or(0.0),
+            amounts
+                .get("40000000-0000-4000-8000-000000000008")
+                .copied()
+                .unwrap_or(0.0),
             1234.56
         ),
         "amount 8"
     );
     ensure!(
-        dates.get("40000000-0000-4000-8000-000000000002").map(String::as_str) == Some("2026-01-06"),
+        dates
+            .get("40000000-0000-4000-8000-000000000002")
+            .map(String::as_str)
+            == Some("2026-01-06"),
         "date 2"
     );
     ensure!(
-        dates.get("40000000-0000-4000-8000-000000000001").map(String::as_str) == Some("2026-01-05"),
+        dates
+            .get("40000000-0000-4000-8000-000000000001")
+            .map(String::as_str)
+            == Some("2026-01-05"),
         "date 1"
     );
     Ok(())
@@ -8532,7 +9744,10 @@ fn check_finance_second_run_idempotent() -> Result<(), String> {
     let second = finance_import_rows(&rows, &db, false, None)?;
     ensure!(ji(&first, &["totals", "insert"]) == 14, "first insert");
     ensure!(ji(&second, &["totals", "insert"]) == 0, "second insert");
-    ensure!(ji(&second, &["totals", "duplicate"]) == 0, "second duplicate");
+    ensure!(
+        ji(&second, &["totals", "duplicate"]) == 0,
+        "second duplicate"
+    );
     ensure!(ji(&second, &["totals", "skip"]) == 14, "second skip");
     ensure!(table_rows(&db, "customers")?.len() == 4, "customers");
     ensure!(table_rows(&db, "finance_ledger")?.len() == 10, "ledger");
@@ -8565,9 +9780,15 @@ fn check_finance_dry_run_writes_nothing() -> Result<(), String> {
     extended.push(extra);
     let dry = finance_import_rows(&extended, &db, true, None)?;
     let after = sha256_file(&db)?;
-    ensure!(ji(&dry, &["counts", "finance_ledger", "insert"]) == 1, "extra ledger insert");
+    ensure!(
+        ji(&dry, &["counts", "finance_ledger", "insert"]) == 1,
+        "extra ledger insert"
+    );
     ensure!(before == after, "dry changed target");
-    ensure!(table_rows(&db, "finance_ledger")?.len() == 10, "ledger rows");
+    ensure!(
+        table_rows(&db, "finance_ledger")?.len() == 10,
+        "ledger rows"
+    );
     Ok(())
 }
 
@@ -8602,7 +9823,10 @@ fn check_finance_customer_email_arrays() -> Result<(), String> {
             == json!(["invoices@example.com", "ap@example.com"]),
         "Labs invoice emails"
     );
-    ensure!(parse_json("Example Labs", "cc_emails")? == json!([]), "Labs cc emails");
+    ensure!(
+        parse_json("Example Labs", "cc_emails")? == json!([]),
+        "Labs cc emails"
+    );
     ensure!(
         parse_json("Example Retail", "invoice_emails")? == json!(["billing@example.com"]),
         "Retail invoice emails"
@@ -8617,11 +9841,22 @@ fn check_finance_customer_email_arrays() -> Result<(), String> {
         "Media invoice emails"
     );
     ensure!(
-        ms(customers.get("Example Media").ok_or_else(|| "Media missing".to_string())?, "status") == "prospect",
+        ms(
+            customers
+                .get("Example Media")
+                .ok_or_else(|| "Media missing".to_string())?,
+            "status"
+        ) == "prospect",
         "Media status"
     );
     ensure!(
-        ms(customers.get("Example Retail").ok_or_else(|| "Retail missing".to_string())?, "mobile").is_empty(),
+        ms(
+            customers
+                .get("Example Retail")
+                .ok_or_else(|| "Retail missing".to_string())?,
+            "mobile"
+        )
+        .is_empty(),
         "Retail mobile"
     );
     Ok(())
@@ -8642,9 +9877,18 @@ fn check_finance_customer_fallback_conflict() -> Result<(), String> {
         "status": "active"
     });
     let report = finance_import_rows(&[nameless.clone()], &db, false, None)?;
-    ensure!(ji(&report, &["counts", "customers", "insert"]) == 0, "fallback insert");
-    ensure!(ji(&report, &["counts", "customers", "skip"]) == 1, "fallback skip");
-    ensure!(ji(&report, &["counts", "customers", "duplicate"]) == 0, "fallback duplicate");
+    ensure!(
+        ji(&report, &["counts", "customers", "insert"]) == 0,
+        "fallback insert"
+    );
+    ensure!(
+        ji(&report, &["counts", "customers", "skip"]) == 1,
+        "fallback skip"
+    );
+    ensure!(
+        ji(&report, &["counts", "customers", "duplicate"]) == 0,
+        "fallback duplicate"
+    );
     ensure!(table_rows(&db, "customers")?.len() == 4, "customers len");
     let mut conflict = nameless
         .as_object()
@@ -8656,13 +9900,22 @@ fn check_finance_customer_fallback_conflict() -> Result<(), String> {
     );
     conflict.insert("status".into(), json!("archived"));
     let report = finance_import_rows(&[Value::Object(conflict)], &db, false, None)?;
-    ensure!(ji(&report, &["counts", "customers", "duplicate"]) == 1, "conflict duplicate");
-    ensure!(ji(&report, &["totals", "duplicate"]) == 1, "conflict total duplicate");
+    ensure!(
+        ji(&report, &["counts", "customers", "duplicate"]) == 1,
+        "conflict duplicate"
+    );
+    ensure!(
+        ji(&report, &["totals", "duplicate"]) == 1,
+        "conflict total duplicate"
+    );
     ensure!(
         js(&report, &["warnings", "0", "code"]) == "customer_identity_conflict",
         "conflict warning"
     );
-    ensure!(table_rows(&db, "customers")?.len() == 4, "conflict customers len");
+    ensure!(
+        table_rows(&db, "customers")?.len() == 4,
+        "conflict customers len"
+    );
     Ok(())
 }
 
@@ -8687,9 +9940,18 @@ fn check_finance_customer_fallback_adopts() -> Result<(), String> {
     let adopted_value = Value::Object(adopted_row);
     let adopted = finance_import_rows(&[adopted_value.clone()], &db, false, None)?;
     let repeat = finance_import_rows(&[adopted_value], &db, false, None)?;
-    ensure!(ji(&first, &["counts", "customers", "insert"]) == 1, "first insert");
-    ensure!(ji(&adopted, &["counts", "customers", "update"]) == 1, "adopt update");
-    ensure!(ji(&repeat, &["counts", "customers", "skip"]) == 1, "repeat skip");
+    ensure!(
+        ji(&first, &["counts", "customers", "insert"]) == 1,
+        "first insert"
+    );
+    ensure!(
+        ji(&adopted, &["counts", "customers", "update"]) == 1,
+        "adopt update"
+    );
+    ensure!(
+        ji(&repeat, &["counts", "customers", "skip"]) == 1,
+        "repeat skip"
+    );
     let customers = table_rows(&db, "customers")?;
     ensure!(
         customers.first().map(|row| ms(row, "legacy_id")) == Some(real_id.to_string()),
@@ -8706,8 +9968,7 @@ fn check_finance_ledger_idempotent() -> Result<(), String> {
     let row = rows
         .iter()
         .find(|item| {
-            js(item, &["record_type"]) == "ledger"
-                && js(item, &["legacy_id"]).ends_with("0001")
+            js(item, &["record_type"]) == "ledger" && js(item, &["legacy_id"]).ends_with("0001")
         })
         .cloned()
         .ok_or_else(|| "fixture ledger row missing".to_string())?;
@@ -8725,11 +9986,20 @@ fn check_finance_ledger_idempotent() -> Result<(), String> {
             && ji(&second, &["counts", "finance_ledger", "update"]) == 1,
         "insert/update"
     );
-    ensure!(ji(&third, &["counts", "finance_ledger", "skip"]) == 1, "third skip");
-    ensure!(ji(&third, &["counts", "finance_ledger", "insert"]) == 0, "third insert");
+    ensure!(
+        ji(&third, &["counts", "finance_ledger", "skip"]) == 1,
+        "third skip"
+    );
+    ensure!(
+        ji(&third, &["counts", "finance_ledger", "insert"]) == 0,
+        "third insert"
+    );
     let ledger = table_rows(&db, "finance_ledger")?;
     ensure!(ledger.len() == 1, "ledger rows");
-    ensure!(close_enough(mf(&ledger[0], "amount"), 2000.0), "updated amount");
+    ensure!(
+        close_enough(mf(&ledger[0], "amount"), 2000.0),
+        "updated amount"
+    );
     Ok(())
 }
 
@@ -8748,12 +10018,25 @@ fn check_finance_ledger_derived_id() -> Result<(), String> {
     });
     let first = finance_import_rows(&[row.clone()], &db, false, None)?;
     let second = finance_import_rows(&[row], &db, false, None)?;
-    ensure!(ji(&first, &["counts", "finance_ledger", "insert"]) == 1, "first insert");
-    ensure!(ji(&second, &["counts", "finance_ledger", "insert"]) == 0, "second insert");
-    ensure!(ji(&second, &["counts", "finance_ledger", "skip"]) == 1, "second skip");
+    ensure!(
+        ji(&first, &["counts", "finance_ledger", "insert"]) == 1,
+        "first insert"
+    );
+    ensure!(
+        ji(&second, &["counts", "finance_ledger", "insert"]) == 0,
+        "second insert"
+    );
+    ensure!(
+        ji(&second, &["counts", "finance_ledger", "skip"]) == 1,
+        "second skip"
+    );
     let ledger = table_rows(&db, "finance_ledger")?;
     ensure!(
-        ms(ledger.first().ok_or_else(|| "ledger missing".to_string())?, "legacy_id").starts_with("ledger:"),
+        ms(
+            ledger.first().ok_or_else(|| "ledger missing".to_string())?,
+            "legacy_id"
+        )
+        .starts_with("ledger:"),
         "derived prefix"
     );
     ensure!(
@@ -8774,11 +10057,17 @@ fn check_finance_filters() -> Result<(), String> {
     ensure!(ji(&eur, &["ledger_totals", "rows"]) == 3, "EUR rows");
     ensure!(
         ji(&eur, &["ledger_totals", "by_currency", "EUR", "count"]) == 3
-            && close_enough(jf(&eur, &["ledger_totals", "by_currency", "EUR", "amount"]), 1409.96),
+            && close_enough(
+                jf(&eur, &["ledger_totals", "by_currency", "EUR", "amount"]),
+                1409.96
+            ),
         "EUR totals"
     );
     ensure!(ji(&eur, &["skipped_by_filter"]) == 7, "EUR skipped");
-    ensure!(ji(&eur, &["counts", "finance_ledger", "insert"]) == 3, "EUR insert");
+    ensure!(
+        ji(&eur, &["counts", "finance_ledger", "insert"]) == 3,
+        "EUR insert"
+    );
     let mut feb_filters = BTreeMap::new();
     feb_filters.insert("from_date".to_string(), "2026-02-01".to_string());
     feb_filters.insert("to_date".to_string(), "2026-02-28".to_string());
@@ -8786,24 +10075,36 @@ fn check_finance_filters() -> Result<(), String> {
     ensure!(ji(&feb, &["ledger_totals", "rows"]) == 4, "Feb rows");
     ensure!(
         ji(&feb, &["ledger_totals", "by_currency", "USD", "count"]) == 2
-            && close_enough(jf(&feb, &["ledger_totals", "by_currency", "USD", "amount"]), 1500.00),
+            && close_enough(
+                jf(&feb, &["ledger_totals", "by_currency", "USD", "amount"]),
+                1500.00
+            ),
         "Feb USD"
     );
     ensure!(
         ji(&feb, &["ledger_totals", "by_currency", "EUR", "count"]) == 2
-            && close_enough(jf(&feb, &["ledger_totals", "by_currency", "EUR", "amount"]), 1310.06),
+            && close_enough(
+                jf(&feb, &["ledger_totals", "by_currency", "EUR", "amount"]),
+                1310.06
+            ),
         "Feb EUR"
     );
     let mut savings_filters = BTreeMap::new();
     savings_filters.insert("account".to_string(), "SAVINGS".to_string());
     let savings = finance_import_rows(&rows, &db, true, Some(&savings_filters))?;
-    ensure!(ji(&savings, &["ledger_totals", "rows"]) == 3, "savings rows");
+    ensure!(
+        ji(&savings, &["ledger_totals", "rows"]) == 3,
+        "savings rows"
+    );
     let mut fees_filters = BTreeMap::new();
     fees_filters.insert("category".to_string(), "fees".to_string());
     let fees = finance_import_rows(&rows, &db, true, Some(&fees_filters))?;
     ensure!(
         ji(&fees, &["ledger_totals", "by_currency", "USD", "count"]) == 3
-            && close_enough(jf(&fees, &["ledger_totals", "by_currency", "USD", "amount"]), -66.51),
+            && close_enough(
+                jf(&fees, &["ledger_totals", "by_currency", "USD", "amount"]),
+                -66.51
+            ),
         "fees USD"
     );
     let mut vendor_filters = BTreeMap::new();
@@ -8811,7 +10112,10 @@ fn check_finance_filters() -> Result<(), String> {
     let vendor = finance_import_rows(&rows, &db, true, Some(&vendor_filters))?;
     ensure!(
         ji(&vendor, &["ledger_totals", "by_currency", "EUR", "count"]) == 2
-            && close_enough(jf(&vendor, &["ledger_totals", "by_currency", "EUR", "amount"]), 175.40),
+            && close_enough(
+                jf(&vendor, &["ledger_totals", "by_currency", "EUR", "amount"]),
+                175.40
+            ),
         "vendor EUR"
     );
     Ok(())
@@ -8831,9 +10135,18 @@ fn check_finance_cli_parse() -> Result<(), String> {
         filters.get("from_date").map(String::as_str) == Some("2026-02-01"),
         "from_date filter"
     );
-    ensure!(filters.get("currency").map(String::as_str) == Some("EUR"), "currency filter");
-    ensure!(finance_parse_args(&["--dry-run".to_string()])?.dry_run, "dry flag");
-    ensure!(finance_parse_args(&["--apply".to_string()])?.apply, "apply flag");
+    ensure!(
+        filters.get("currency").map(String::as_str) == Some("EUR"),
+        "currency filter"
+    );
+    ensure!(
+        finance_parse_args(&["--dry-run".to_string()])?.dry_run,
+        "dry flag"
+    );
+    ensure!(
+        finance_parse_args(&["--apply".to_string()])?.apply,
+        "apply flag"
+    );
     ensure!(
         finance_parse_args(&["--dry-run".to_string(), "--apply".to_string()]).is_err(),
         "conflicting modes accepted"
@@ -8868,8 +10181,15 @@ fn check_finance_fixture_safe() -> Result<(), String> {
     let text = fs::read_to_string(&path).map_err(|error| error.to_string())?;
     let lowered = text.to_lowercase();
     for marker in [
-        "password", "passwd", "secret", "token", "api_key", "apikey", "private key",
-        "authorization:", "bearer ",
+        "password",
+        "passwd",
+        "secret",
+        "token",
+        "api_key",
+        "apikey",
+        "private key",
+        "authorization:",
+        "bearer ",
     ] {
         ensure!(!lowered.contains(marker), "fixture contains {marker}");
     }
@@ -8877,15 +10197,16 @@ fn check_finance_fixture_safe() -> Result<(), String> {
     ensure!(!ip_re.is_match(&text), "fixture contains an IP address");
     let url_re = Regex::new(r"https?://").map_err(|e| e.to_string())?;
     ensure!(!url_re.is_match(&text), "fixture contains a URL");
-    let email_re =
-        Regex::new(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+").map_err(|e| e.to_string())?;
+    let email_re = Regex::new(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+").map_err(|e| e.to_string())?;
     let emails: Vec<String> = email_re
         .find_iter(&text)
         .map(|m| m.as_str().to_string())
         .collect();
     ensure!(!emails.is_empty(), "fixture has no emails");
     ensure!(
-        emails.iter().all(|email| email.to_lowercase().ends_with("@example.com")),
+        emails
+            .iter()
+            .all(|email| email.to_lowercase().ends_with("@example.com")),
         "fixture has non-example email"
     );
     let rows = fixture_records(&root, "sample_finance.jsonl")?;
@@ -8912,8 +10233,14 @@ fn check_forms_dry_run() -> Result<(), String> {
     let report = form_run(&forms_fixture(&root)?, &target, true)?;
     ensure!(jb(&report, &["dry_run"]), "dry_run");
     ensure!(!target.exists(), "dry run created target");
-    ensure!(ji(&report, &["counts", "xrm_form_fill_runs", "insert"]) == 2, "runs insert");
-    ensure!(ji(&report, &["counts", "xrm_prompts", "insert"]) == 2, "prompts insert");
+    ensure!(
+        ji(&report, &["counts", "xrm_form_fill_runs", "insert"]) == 2,
+        "runs insert"
+    );
+    ensure!(
+        ji(&report, &["counts", "xrm_prompts", "insert"]) == 2,
+        "prompts insert"
+    );
     Ok(())
 }
 
@@ -8938,8 +10265,12 @@ fn check_forms_apply() -> Result<(), String> {
         .ok_or_else(|| "run1 missing".to_string())?;
     ensure!(ms(run1, "status") == "handoff", "run1 status");
     ensure!(mi(run1, "submitted") == 0, "run1 submitted");
-    let field_map: Value = serde_json::from_str(&ms(run1, "field_map")).map_err(|e| e.to_string())?;
-    ensure!(js(&field_map, &["submit_selector"]) == "#send", "run1 submit_selector");
+    let field_map: Value =
+        serde_json::from_str(&ms(run1, "field_map")).map_err(|e| e.to_string())?;
+    ensure!(
+        js(&field_map, &["submit_selector"]) == "#send",
+        "run1 submit_selector"
+    );
     let run2 = runs
         .get("legacy-run-0002")
         .ok_or_else(|| "run2 missing".to_string())?;
@@ -8971,7 +10302,10 @@ fn check_forms_second_run() -> Result<(), String> {
     form_run(&records, &target, false)?;
     let report = form_run(&records, &target, false)?;
     ensure!(ji(&report, &["totals", "insert"]) == 0, "second insert");
-    ensure!(ji(&report, &["totals", "duplicate"]) == 0, "second duplicate");
+    ensure!(
+        ji(&report, &["totals", "duplicate"]) == 0,
+        "second duplicate"
+    );
     ensure!(ji(&report, &["totals", "skip"]) == 4, "second skip");
     Ok(())
 }
@@ -9013,7 +10347,9 @@ fn check_forms_contradictory_submitted() -> Result<(), String> {
         "status": "submitted",
         "submitted": false
     });
-    let map = raw.as_object().ok_or_else(|| "raw not object".to_string())?;
+    let map = raw
+        .as_object()
+        .ok_or_else(|| "raw not object".to_string())?;
     let (run, _) = form_adapt_run(map);
     let run = run.ok_or_else(|| "run was skipped".to_string())?;
     ensure!(ms(&run, "status") == "handoff", "contradictory status");
@@ -9027,7 +10363,9 @@ fn check_forms_unknown_status() -> Result<(), String> {
         "url": "https://apply.example.com/y",
         "status": "mystery"
     });
-    let map = raw.as_object().ok_or_else(|| "raw not object".to_string())?;
+    let map = raw
+        .as_object()
+        .ok_or_else(|| "raw not object".to_string())?;
     let (run, _) = form_adapt_run(map);
     let run = run.ok_or_else(|| "run was skipped".to_string())?;
     ensure!(ms(&run, "status") == "blocked", "unknown status fallback");
@@ -9040,7 +10378,9 @@ fn check_forms_missing_url_warning() -> Result<(), String> {
     ensure!(runs.is_empty(), "runs should be empty");
     ensure!(prompts.is_empty(), "prompts should be empty");
     ensure!(
-        warnings.iter().any(|warning| warning.contains("legacy_id/url")),
+        warnings
+            .iter()
+            .any(|warning| warning.contains("legacy_id/url")),
         "missing warning"
     );
     Ok(())
@@ -9095,10 +10435,19 @@ fn check_okr_fixture_all_tables() -> Result<(), String> {
     let expected = okr_expected();
     let total: i64 = expected.iter().map(|(_, count)| *count).sum();
     ensure!(ji(&report, &["totals", "insert"]) == total, "total insert");
-    ensure!(ji(&report, &["totals", "duplicate"]) == 0, "total duplicate");
+    ensure!(
+        ji(&report, &["totals", "duplicate"]) == 0,
+        "total duplicate"
+    );
     for (table, count) in expected {
-        ensure!(ji(&report, &["entities", table]) == count, "entities {table}");
-        ensure!(ji(&report, &["counts", table, "insert"]) == count, "counts {table}");
+        ensure!(
+            ji(&report, &["entities", table]) == count,
+            "entities {table}"
+        );
+        ensure!(
+            ji(&report, &["counts", table, "insert"]) == count,
+            "counts {table}"
+        );
         let stored = table_rows(&db, table)?;
         ensure!(stored.len() == count as usize, "stored rows {table}");
     }
@@ -9114,28 +10463,50 @@ fn check_okr_objectives_key_results() -> Result<(), String> {
     let mut objectives = table_rows(&db, "objectives")?;
     objectives.sort_by_key(|row| ms(row, "code"));
     let codes: Vec<String> = objectives.iter().map(|row| ms(row, "code")).collect();
-    ensure!(codes == vec!["OBJ-1".to_string(), "OBJ-2".to_string()], "objective codes");
-    ensure!(ms(&objectives[0], "title") == "Example Grow Revenue", "objective title");
+    ensure!(
+        codes == vec!["OBJ-1".to_string(), "OBJ-2".to_string()],
+        "objective codes"
+    );
+    ensure!(
+        ms(&objectives[0], "title") == "Example Grow Revenue",
+        "objective title"
+    );
     ensure!(mi(&objectives[0], "year") == 2026, "objective year");
-    ensure!(ms(&objectives[0], "owner") == "Example Owner One", "objective owner");
+    ensure!(
+        ms(&objectives[0], "owner") == "Example Owner One",
+        "objective owner"
+    );
     ensure!(ms(&objectives[0], "status") == "active", "objective status");
     let mut results = table_rows(&db, "key_results")?;
     results.sort_by_key(|row| ms(row, "code"));
     let codes: Vec<String> = results.iter().map(|row| ms(row, "code")).collect();
     ensure!(
-        codes == vec![
-            "KR-1.1".to_string(),
-            "KR-1.2".to_string(),
-            "KR-2.1".to_string()
-        ],
+        codes
+            == vec![
+                "KR-1.1".to_string(),
+                "KR-1.2".to_string(),
+                "KR-2.1".to_string()
+            ],
         "key result codes"
     );
-    ensure!(ms(&results[0], "objective_code") == "OBJ-1", "KR-1.1 objective");
-    ensure!(ms(&results[0], "metric") == "Example revenue", "KR-1.1 metric");
-    ensure!(close_enough(mf(&results[0], "baseline"), 1000.0), "baseline");
+    ensure!(
+        ms(&results[0], "objective_code") == "OBJ-1",
+        "KR-1.1 objective"
+    );
+    ensure!(
+        ms(&results[0], "metric") == "Example revenue",
+        "KR-1.1 metric"
+    );
+    ensure!(
+        close_enough(mf(&results[0], "baseline"), 1000.0),
+        "baseline"
+    );
     ensure!(close_enough(mf(&results[0], "target"), 2000.0), "target");
     ensure!(close_enough(mf(&results[0], "score"), 0.25), "score");
-    ensure!(ms(&results[2], "objective_code") == "OBJ-2", "KR-2.1 objective");
+    ensure!(
+        ms(&results[2], "objective_code") == "OBJ-2",
+        "KR-2.1 objective"
+    );
     ensure!(close_enough(mf(&results[2], "score"), 1.0), "KR-2.1 score");
     Ok(())
 }
@@ -9149,9 +10520,18 @@ fn check_okr_initiatives_risks_gates() -> Result<(), String> {
     let mut initiatives = table_rows(&db, "initiatives")?;
     initiatives.sort_by_key(|row| ms(row, "code"));
     let codes: Vec<String> = initiatives.iter().map(|row| ms(row, "code")).collect();
-    ensure!(codes == vec!["INIT-1".to_string(), "INIT-2".to_string()], "initiative codes");
-    ensure!(ms(&initiatives[0], "status") == "in_progress", "initiative status");
-    ensure!(ms(&initiatives[1], "owner") == "Example Owner Two", "initiative owner");
+    ensure!(
+        codes == vec!["INIT-1".to_string(), "INIT-2".to_string()],
+        "initiative codes"
+    );
+    ensure!(
+        ms(&initiatives[0], "status") == "in_progress",
+        "initiative status"
+    );
+    ensure!(
+        ms(&initiatives[1], "owner") == "Example Owner Two",
+        "initiative owner"
+    );
     let mut risks = table_rows(&db, "risks")?;
     risks.sort_by_key(|row| ms(row, "code"));
     let pairs: Vec<(String, String)> = risks
@@ -9206,10 +10586,16 @@ fn check_okr_business_plans_single_current() -> Result<(), String> {
     );
     ensure!(ms(current[0], "version") == "2", "current version");
     ensure!(ms(current[0], "language") == "en", "current language");
-    ensure!(ms(current[0], "body") == "Example plan body two.", "current body");
+    ensure!(
+        ms(current[0], "body") == "Example plan body two.",
+        "current body"
+    );
     let store = OkrStore::open(&db, true)?;
     ensure!(
-        store.indexes.iter().any(|index| index == "idx_business_plans_current"),
+        store
+            .indexes
+            .iter()
+            .any(|index| index == "idx_business_plans_current"),
         "current index missing"
     );
     let mut store = store;
@@ -9257,14 +10643,18 @@ fn check_okr_knowledge() -> Result<(), String> {
     pages.sort_by_key(|row| ms(row, "source_path"));
     let paths: Vec<String> = pages.iter().map(|row| ms(row, "source_path")).collect();
     ensure!(
-        paths == vec![
-            "knowledge/example-handbook.md".to_string(),
-            "knowledge/example-policy.md".to_string()
-        ],
+        paths
+            == vec![
+                "knowledge/example-handbook.md".to_string(),
+                "knowledge/example-policy.md".to_string()
+            ],
         "knowledge page paths"
     );
     ensure!(ms(&pages[1], "title") == "Example Policy", "policy title");
-    ensure!(ms(&pages[1], "body") == "Example knowledge body one.", "policy body");
+    ensure!(
+        ms(&pages[1], "body") == "Example knowledge body one.",
+        "policy body"
+    );
     let mut entries = table_rows(&db, "knowledge_entries")?;
     entries.sort_by_key(|row| ms(row, "question"));
     ensure!(entries.len() == 2, "knowledge entries len");
@@ -9274,7 +10664,10 @@ fn check_okr_knowledge() -> Result<(), String> {
     );
     let subjects: Value =
         serde_json::from_str(&ms(&entries[0], "subjects")).map_err(|e| e.to_string())?;
-    ensure!(subjects == json!(["Example", "Policy"]), "knowledge subjects");
+    ensure!(
+        subjects == json!(["Example", "Policy"]),
+        "knowledge subjects"
+    );
     Ok(())
 }
 
@@ -9301,8 +10694,14 @@ fn check_okr_products() -> Result<(), String> {
     let mut features = table_rows(&db, "product_features")?;
     features.sort_by_key(|row| ms(row, "key"));
     ensure!(features.len() == 3, "feature count");
-    ensure!(ms(&features[1], "product_key") == "example-addon", "feature 1 product");
-    ensure!(ms(&features[0], "product_key") == "example-product", "feature 0 product");
+    ensure!(
+        ms(&features[1], "product_key") == "example-addon",
+        "feature 1 product"
+    );
+    ensure!(
+        ms(&features[0], "product_key") == "example-product",
+        "feature 0 product"
+    );
     let mut plugins = table_rows(&db, "product_plugins")?;
     plugins.sort_by_key(|row| ms(row, "key"));
     let pairs: Vec<(String, i64)> = plugins
@@ -9329,7 +10728,14 @@ fn check_okr_tasks_items() -> Result<(), String> {
     let mut tasks = table_rows(&db, "tasks")?;
     tasks.sort_by_key(|row| ms(row, "task_key"));
     let keys: Vec<String> = tasks.iter().map(|row| ms(row, "task_key")).collect();
-    ensure!(keys == vec!["TASK-1".to_string(), "TASK-2".to_string(), "TASK-3".to_string()], "task keys");
+    ensure!(
+        keys == vec![
+            "TASK-1".to_string(),
+            "TASK-2".to_string(),
+            "TASK-3".to_string()
+        ],
+        "task keys"
+    );
     ensure!(ms(&tasks[0], "status") == "open", "task status");
     ensure!(ms(&tasks[0], "owner") == "Example Owner One", "task owner");
     ensure!(ms(&tasks[0], "priority") == "high", "task priority");
@@ -9367,20 +10773,33 @@ fn check_okr_legacy_id_pk() -> Result<(), String> {
     changed.insert("status".into(), json!("paused"));
     let changed_value = Value::Object(changed);
     let report = okr_apply(&[changed_value.clone()], &db, false, None)?;
-    ensure!(ji(&report, &["counts", "objectives", "insert"]) == 0, "update insert");
-    ensure!(ji(&report, &["counts", "objectives", "update"]) == 1, "update count");
+    ensure!(
+        ji(&report, &["counts", "objectives", "insert"]) == 0,
+        "update insert"
+    );
+    ensure!(
+        ji(&report, &["counts", "objectives", "update"]) == 1,
+        "update count"
+    );
     ensure!(table_rows(&db, "objectives")?.len() == 2, "objective rows");
     let stored = table_rows(&db, "objectives")?
         .into_iter()
-        .find(|row| {
-            ms(row, "legacy_id") == js(&changed_value, &["legacy_id"])
-        })
+        .find(|row| ms(row, "legacy_id") == js(&changed_value, &["legacy_id"]))
         .ok_or_else(|| "changed objective missing".to_string())?;
-    ensure!(ms(&stored, "title") == "Example Changed Title", "changed title");
+    ensure!(
+        ms(&stored, "title") == "Example Changed Title",
+        "changed title"
+    );
     ensure!(ms(&stored, "status") == "paused", "changed status");
     let repeat = okr_apply(&[changed_value], &db, false, None)?;
-    ensure!(ji(&repeat, &["counts", "objectives", "skip"]) == 1, "repeat skip");
-    ensure!(ji(&repeat, &["counts", "objectives", "insert"]) == 0, "repeat insert");
+    ensure!(
+        ji(&repeat, &["counts", "objectives", "skip"]) == 1,
+        "repeat skip"
+    );
+    ensure!(
+        ji(&repeat, &["counts", "objectives", "insert"]) == 0,
+        "repeat insert"
+    );
     Ok(())
 }
 
@@ -9394,11 +10813,20 @@ fn check_okr_second_run_zero() -> Result<(), String> {
     let second = okr_apply(&rows, &db, false, None)?;
     ensure!(ji(&first, &["totals", "insert"]) == total, "first insert");
     ensure!(ji(&second, &["totals", "insert"]) == 0, "second insert");
-    ensure!(ji(&second, &["totals", "duplicate"]) == 0, "second duplicate");
+    ensure!(
+        ji(&second, &["totals", "duplicate"]) == 0,
+        "second duplicate"
+    );
     ensure!(ji(&second, &["totals", "skip"]) == total, "second skip");
-    ensure!(jget(&first, &["entities"]) == jget(&second, &["entities"]), "entities change");
+    ensure!(
+        jget(&first, &["entities"]) == jget(&second, &["entities"]),
+        "entities change"
+    );
     for (table, count) in okr_expected() {
-        ensure!(ji(&second, &["entities", table]) == count, "entities {table}");
+        ensure!(
+            ji(&second, &["entities", table]) == count,
+            "entities {table}"
+        );
     }
     Ok(())
 }
@@ -9425,7 +10853,10 @@ fn check_okr_dry_run_writes_nothing() -> Result<(), String> {
     extended.push(extra);
     let dry = okr_apply(&extended, &db, true, None)?;
     let after = sha256_file(&db)?;
-    ensure!(ji(&dry, &["counts", "objectives", "insert"]) == 1, "extra objective insert");
+    ensure!(
+        ji(&dry, &["counts", "objectives", "insert"]) == 1,
+        "extra objective insert"
+    );
     ensure!(before == after, "dry changed target");
     ensure!(table_rows(&db, "objectives")?.len() == 2, "objective rows");
     Ok(())
@@ -9437,14 +10868,29 @@ fn check_okr_area_filter() -> Result<(), String> {
     let db = tmp.path().join("xrm_okr.db");
     let rows = fixture_records(&root, "sample_okr.jsonl")?;
     let report = okr_apply(&rows, &db, false, Some("knowledge"))?;
-    ensure!(ji(&report, &["counts", "knowledge_pages", "insert"]) == 2, "pages insert");
-    ensure!(ji(&report, &["counts", "knowledge_entries", "insert"]) == 2, "entries insert");
+    ensure!(
+        ji(&report, &["counts", "knowledge_pages", "insert"]) == 2,
+        "pages insert"
+    );
+    ensure!(
+        ji(&report, &["counts", "knowledge_entries", "insert"]) == 2,
+        "entries insert"
+    );
     ensure!(ji(&report, &["totals", "insert"]) == 4, "area total insert");
     for table in ["objectives", "products", "tasks", "items"] {
-        ensure!(ji(&report, &["counts", table, "insert"]) == 0, "{table} insert");
+        ensure!(
+            ji(&report, &["counts", table, "insert"]) == 0,
+            "{table} insert"
+        );
     }
-    ensure!(ji(&report, &["entities", "objectives"]) == 0, "objectives entities");
-    ensure!(ji(&report, &["entities", "knowledge_pages"]) == 2, "pages entities");
+    ensure!(
+        ji(&report, &["entities", "objectives"]) == 0,
+        "objectives entities"
+    );
+    ensure!(
+        ji(&report, &["entities", "knowledge_pages"]) == 2,
+        "pages entities"
+    );
     Ok(())
 }
 
@@ -9461,8 +10907,14 @@ fn check_okr_duplicate_legacy_id() -> Result<(), String> {
     let mut combined = rows.clone();
     combined.push(Value::Object(conflicting));
     let report = okr_apply(&combined, &db, false, None)?;
-    ensure!(ji(&report, &["counts", "objectives", "duplicate"]) == 1, "duplicate count");
-    ensure!(ji(&report, &["totals", "duplicate"]) == 1, "total duplicate");
+    ensure!(
+        ji(&report, &["counts", "objectives", "duplicate"]) == 1,
+        "duplicate count"
+    );
+    ensure!(
+        ji(&report, &["totals", "duplicate"]) == 1,
+        "total duplicate"
+    );
     ensure!(
         js(&report, &["warnings", "0", "code"]) == "duplicate_legacy_id",
         "duplicate warning"
@@ -9471,7 +10923,10 @@ fn check_okr_duplicate_legacy_id() -> Result<(), String> {
         .into_iter()
         .find(|row| ms(row, "code") == "OBJ-1")
         .ok_or_else(|| "OBJ-1 missing".to_string())?;
-    ensure!(ms(&stored, "title") == "Example Grow Revenue", "first objective overwritten");
+    ensure!(
+        ms(&stored, "title") == "Example Grow Revenue",
+        "first objective overwritten"
+    );
     Ok(())
 }
 
@@ -9532,14 +10987,24 @@ fn check_okr_fixture_safe() -> Result<(), String> {
     let text = fs::read_to_string(&path).map_err(|e| e.to_string())?;
     let lowered = text.to_lowercase();
     for marker in [
-        "password", "secret", "api_key", "apikey", "token", "private key",
-        "-----begin", "akia", "postgresql://",
+        "password",
+        "secret",
+        "api_key",
+        "apikey",
+        "token",
+        "private key",
+        "-----begin",
+        "akia",
+        "postgresql://",
     ] {
         ensure!(!lowered.contains(marker), "fixture contains {marker}");
     }
-    ensure!(lowered.contains("example.com"), "fixture missing example.com");
-    let domain_re = Regex::new(r"\b[a-z0-9.-]+\.(?:com|org|net|io|br)\b")
-        .map_err(|e| e.to_string())?;
+    ensure!(
+        lowered.contains("example.com"),
+        "fixture missing example.com"
+    );
+    let domain_re =
+        Regex::new(r"\b[a-z0-9.-]+\.(?:com|org|net|io|br)\b").map_err(|e| e.to_string())?;
     let domains: BTreeSet<String> = domain_re
         .find_iter(&lowered)
         .map(|m| m.as_str().to_string())
@@ -9562,8 +11027,14 @@ fn check_okr_fixture_safe() -> Result<(), String> {
         let source = fs::read_to_string(&source_path)
             .map_err(|e| e.to_string())?
             .to_lowercase();
-        ensure!(!source.contains("postgresql://"), "import_okr mentions postgres");
-        ensure!(!source.contains("pgpassword"), "import_okr mentions pgpassword");
+        ensure!(
+            !source.contains("postgresql://"),
+            "import_okr mentions postgres"
+        );
+        ensure!(
+            !source.contains("pgpassword"),
+            "import_okr mentions pgpassword"
+        );
     }
     Ok(())
 }
@@ -9613,9 +11084,18 @@ fn check_people_second_run_idempotent() -> Result<(), String> {
     ensure!(first_insert > 0, "first insert");
     ensure!(ji(&second, &["totals", "insert"]) == 0, "second insert");
     ensure!(ji(&second, &["totals", "update"]) == 0, "second update");
-    ensure!(ji(&second, &["totals", "duplicate"]) == 0, "second duplicate");
-    ensure!(ji(&second, &["totals", "skip"]) == first_insert, "second skip");
-    ensure!(jget(&first, &["entities"]) == jget(&second, &["entities"]), "entities change");
+    ensure!(
+        ji(&second, &["totals", "duplicate"]) == 0,
+        "second duplicate"
+    );
+    ensure!(
+        ji(&second, &["totals", "skip"]) == first_insert,
+        "second skip"
+    );
+    ensure!(
+        jget(&first, &["entities"]) == jget(&second, &["entities"]),
+        "entities change"
+    );
     ensure!(
         table_rows(&db, "people")?.len() as i64 == ji(&first, &["entities", "people"]),
         "people rows"
@@ -9634,9 +11114,18 @@ fn check_people_second_run_zero_duplicates() -> Result<(), String> {
     let rows = fixture_records(&root, "sample_people.jsonl")?;
     people_import_rows(&rows, &db, false)?;
     let second = people_import_rows(&rows, &db, false)?;
-    ensure!(ji(&second, &["counts", "people", "duplicate"]) == 0, "people duplicate");
-    ensure!(ji(&second, &["counts", "people_private", "duplicate"]) == 0, "private duplicate");
-    ensure!(ji(&second, &["counts", "jobs", "duplicate"]) == 0, "jobs duplicate");
+    ensure!(
+        ji(&second, &["counts", "people", "duplicate"]) == 0,
+        "people duplicate"
+    );
+    ensure!(
+        ji(&second, &["counts", "people_private", "duplicate"]) == 0,
+        "private duplicate"
+    );
+    ensure!(
+        ji(&second, &["counts", "jobs", "duplicate"]) == 0,
+        "jobs duplicate"
+    );
     Ok(())
 }
 
@@ -9661,7 +11150,10 @@ fn check_people_dry_run_writes_nothing() -> Result<(), String> {
     extended.push(extra);
     let dry = people_import_rows(&extended, &db, true)?;
     let after = sha256_file(&db)?;
-    ensure!(ji(&dry, &["counts", "people", "insert"]) == 1, "extra person insert");
+    ensure!(
+        ji(&dry, &["counts", "people", "insert"]) == 1,
+        "extra person insert"
+    );
     ensure!(before == after, "dry changed target");
     ensure!(
         table_rows(&db, "people")?.len() as i64 == ji(&report, &["entities", "people"]),
@@ -9685,10 +11177,18 @@ fn check_people_private_fields() -> Result<(), String> {
         ("address", json!("1 Example Street")),
     ])];
     let report = people_import_rows(&rows, &db, false)?;
-    ensure!(ji(&report, &["counts", "people_private", "insert"]) == 1, "private insert");
+    ensure!(
+        ji(&report, &["counts", "people_private", "insert"]) == 1,
+        "private insert"
+    );
     let private_rows = table_rows(&db, "people_private")?;
-    let stored = private_rows.first().ok_or_else(|| "private row missing".to_string())?;
-    ensure!(ms(stored, "person_legacy_id") == "50000000-0000-4000-8000-000000000001", "private fk");
+    let stored = private_rows
+        .first()
+        .ok_or_else(|| "private row missing".to_string())?;
+    ensure!(
+        ms(stored, "person_legacy_id") == "50000000-0000-4000-8000-000000000001",
+        "private fk"
+    );
     ensure!(ms(stored, "cpf") == "TEST-CPF-1001", "cpf");
     ensure!(ms(stored, "bank") == "Example Bank", "bank");
     ensure!(ms(stored, "agency") == "0001", "agency");
@@ -9724,25 +11224,43 @@ fn check_people_jobs() -> Result<(), String> {
     let db = tmp.path().join("xrm_people.db");
     let rows = fixture_records(&root, "sample_people.jsonl")?;
     let report = people_import_rows(&rows, &db, false)?;
-    ensure!(ji(&report, &["counts", "jobs", "insert"]) == 4, "jobs insert");
+    ensure!(
+        ji(&report, &["counts", "jobs", "insert"]) == 4,
+        "jobs insert"
+    );
     let mut jobs = table_rows(&db, "jobs")?;
     jobs.sort_by_key(|row| ms(row, "legacy_id"));
     let first = jobs.first().ok_or_else(|| "job missing".to_string())?;
-    ensure!(ms(first, "legacy_id") == "40000000-0000-4000-8000-000000000001", "first job id");
+    ensure!(
+        ms(first, "legacy_id") == "40000000-0000-4000-8000-000000000001",
+        "first job id"
+    );
     ensure!(ms(first, "title") == "Platform Engineer", "first job title");
-    ensure!(ms(first, "description") == "Build the example platform.", "first job description");
+    ensure!(
+        ms(first, "description") == "Build the example platform.",
+        "first job description"
+    );
     let skills: Value = serde_json::from_str(&ms(first, "skills")).map_err(|e| e.to_string())?;
     ensure!(skills == json!(["python", "sql"]), "job skills");
     ensure!(ms(first, "wage") == "5000.00", "job wage");
     ensure!(ms(first, "company") == "Example Corp", "job company");
     ensure!(ms(first, "status") == "open", "job status");
     ensure!(
-        ms(jobs.last().ok_or_else(|| "last job missing".to_string())?, "status") == "draft",
+        ms(
+            jobs.last().ok_or_else(|| "last job missing".to_string())?,
+            "status"
+        ) == "draft",
         "last job status"
     );
     let again = people_import_rows(&rows, &db, false)?;
-    ensure!(ji(&again, &["counts", "jobs", "insert"]) == 0, "again insert");
-    ensure!(ji(&again, &["counts", "jobs", "update"]) == 0, "again update");
+    ensure!(
+        ji(&again, &["counts", "jobs", "insert"]) == 0,
+        "again insert"
+    );
+    ensure!(
+        ji(&again, &["counts", "jobs", "update"]) == 0,
+        "again update"
+    );
     Ok(())
 }
 
@@ -9790,24 +11308,44 @@ fn check_people_fallback_adoption() -> Result<(), String> {
         ("employer", json!("Example Labs")),
     ]);
     let report = people_import_rows(&[fallback.clone()], &db, false)?;
-    ensure!(ji(&report, &["counts", "people", "insert"]) == 1, "fallback insert");
+    ensure!(
+        ji(&report, &["counts", "people", "insert"]) == 1,
+        "fallback insert"
+    );
     let people_rows = table_rows(&db, "people")?;
     ensure!(
-        ms(people_rows.first().ok_or_else(|| "person missing".to_string())?, "legacy_id")
-            .starts_with(PEOPLE_DERIVED_PERSON),
+        ms(
+            people_rows
+                .first()
+                .ok_or_else(|| "person missing".to_string())?,
+            "legacy_id"
+        )
+        .starts_with(PEOPLE_DERIVED_PERSON),
         "derived legacy id"
     );
     let repeat = people_import_rows(&[fallback], &db, false)?;
-    ensure!(ji(&repeat, &["counts", "people", "insert"]) == 0, "repeat insert");
-    ensure!(ji(&repeat, &["counts", "people", "duplicate"]) == 0, "repeat duplicate");
-    ensure!(ji(&repeat, &["counts", "people", "skip"]) == 1, "repeat skip");
+    ensure!(
+        ji(&repeat, &["counts", "people", "insert"]) == 0,
+        "repeat insert"
+    );
+    ensure!(
+        ji(&repeat, &["counts", "people", "duplicate"]) == 0,
+        "repeat duplicate"
+    );
+    ensure!(
+        ji(&repeat, &["counts", "people", "skip"]) == 1,
+        "repeat skip"
+    );
     let adopted = person_row(&[
         ("legacy_id", json!("50000000-0000-4000-8000-000000000044")),
         ("full_name", json!("User Four")),
         ("employer", json!("Example Labs")),
     ]);
     let report = people_import_rows(&[adopted.clone()], &db, false)?;
-    ensure!(ji(&report, &["counts", "people", "update"]) == 1, "adopt update");
+    ensure!(
+        ji(&report, &["counts", "people", "update"]) == 1,
+        "adopt update"
+    );
     let people_rows = table_rows(&db, "people")?;
     ensure!(people_rows.len() == 1, "adopt rows");
     ensure!(
@@ -9820,8 +11358,14 @@ fn check_people_fallback_adoption() -> Result<(), String> {
         ("employer", json!("Example Labs")),
     ]);
     let report = people_import_rows(&[conflict], &db, false)?;
-    ensure!(ji(&report, &["counts", "people", "duplicate"]) == 1, "conflict duplicate");
-    ensure!(js(&report, &["warnings", "0", "code"]) == "identity_conflict", "conflict code");
+    ensure!(
+        ji(&report, &["counts", "people", "duplicate"]) == 1,
+        "conflict duplicate"
+    );
+    ensure!(
+        js(&report, &["warnings", "0", "code"]) == "identity_conflict",
+        "conflict code"
+    );
     Ok(())
 }
 
@@ -9933,7 +11477,13 @@ fn stage_of(category: &str, key: &str) -> Map<String, Value> {
         .unwrap_or_default()
 }
 
-fn pipeline_row(id: &str, category: &str, name: &str, is_default: bool, branch: &str) -> Map<String, Value> {
+fn pipeline_row(
+    id: &str,
+    category: &str,
+    name: &str,
+    is_default: bool,
+    branch: &str,
+) -> Map<String, Value> {
     make_row(&[
         ("id", json!(id)),
         ("category_slug", json!(category)),
@@ -9984,8 +11534,18 @@ fn write_pipeline_target(
     columns.insert(
         "pipeline_stages".to_string(),
         vec![
-            "id", "pipeline_id", "category_slug", "name", "key", "label", "stage_order",
-            "probability", "is_won", "is_lost", "required_fields", "branch_id",
+            "id",
+            "pipeline_id",
+            "category_slug",
+            "name",
+            "key",
+            "label",
+            "stage_order",
+            "probability",
+            "is_won",
+            "is_lost",
+            "required_fields",
+            "branch_id",
         ]
         .into_iter()
         .map(str::to_string)
@@ -9994,7 +11554,13 @@ fn write_pipeline_target(
     columns.insert(
         "deals".to_string(),
         vec![
-            "id", "category_slug", "stage_id", "stage", "probability", "won", "branch_id",
+            "id",
+            "category_slug",
+            "stage_id",
+            "stage",
+            "probability",
+            "won",
+            "branch_id",
         ]
         .into_iter()
         .map(str::to_string)
@@ -10022,12 +11588,18 @@ fn write_custom_target(
 fn check_integrity_catalogue_defaults() -> Result<(), String> {
     let defaults = default_pipelines();
     let keys: BTreeSet<String> = defaults.keys().map(|k| k.to_string()).collect();
-    let canonical: BTreeSet<String> = canonical_categories().iter().map(|s| s.to_string()).collect();
+    let canonical: BTreeSet<String> = canonical_categories()
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
     ensure!(keys == canonical, "default pipeline categories mismatch");
     for (category, phases) in &defaults {
         ensure!(phases.len() >= 4, "{category} has too few phases");
         let phase_keys: BTreeSet<&str> = phases.iter().map(|p| p.key).collect();
-        ensure!(phase_keys.len() == phases.len(), "{category} duplicate phase keys");
+        ensure!(
+            phase_keys.len() == phases.len(),
+            "{category} duplicate phase keys"
+        );
         ensure!(
             phases.iter().filter(|p| p.is_won).count() == 1,
             "{category} needs one won phase"
@@ -10091,7 +11663,8 @@ fn check_integrity_catalogue_portfolios() -> Result<(), String> {
 
 fn check_integrity_catalogue_rust_seeds() -> Result<(), String> {
     let root = find_root();
-    let defaults_rs = read_required(&root.join("botserver/crates/botxrm/src/pipeline_defaults.rs"))?;
+    let defaults_rs =
+        read_required(&root.join("botserver/crates/botxrm/src/pipeline_defaults.rs"))?;
     let defaults = default_pipelines();
     for (category, phases) in &defaults {
         ensure!(
@@ -10101,7 +11674,8 @@ fn check_integrity_catalogue_rust_seeds() -> Result<(), String> {
         for phase in phases {
             ensure!(
                 defaults_rs.contains(&format!("\"{}\"", phase.key)),
-                "pipeline_defaults.rs missing {}", phase.key
+                "pipeline_defaults.rs missing {}",
+                phase.key
             );
         }
     }
@@ -10109,7 +11683,8 @@ fn check_integrity_catalogue_rust_seeds() -> Result<(), String> {
     for phase in global_stages() {
         ensure!(
             stages_rs.contains(&format!("(\"{}\",", phase.key)),
-            "stages.rs missing {}", phase.key
+            "stages.rs missing {}",
+            phase.key
         );
     }
     Ok(())
@@ -10129,9 +11704,18 @@ fn check_integrity_clean_import() -> Result<(), String> {
     let report = validate_run(&db, true)?;
     ensure!(ji(&report, &["totals", "violations"]) == 0, "violations");
     ensure!(ji(&report, &["totals", "repairs"]) == 0, "repairs");
-    ensure!(ji(&report, &["totals", "unrepairable"]) == 0, "unrepairable");
-    ensure!(ji(&report, &["portfolio", "rows", "accounts"]) == 1, "accounts rows");
-    ensure!(ji(&report, &["portfolio", "rows", "leads"]) == 1, "leads rows");
+    ensure!(
+        ji(&report, &["totals", "unrepairable"]) == 0,
+        "unrepairable"
+    );
+    ensure!(
+        ji(&report, &["portfolio", "rows", "accounts"]) == 1,
+        "accounts rows"
+    );
+    ensure!(
+        ji(&report, &["portfolio", "rows", "leads"]) == 1,
+        "leads rows"
+    );
     Ok(())
 }
 
@@ -10139,9 +11723,22 @@ fn check_integrity_repairs_fields() -> Result<(), String> {
     let tmp = TempDir::new("xrm-integrity")?;
     let db = tmp.path().join("xrm_target.db");
     let account_columns = [
-        "id", "legacy_id", "category", "legacy_kind", "legacy_contact_type", "name",
-        "normalized_name", "email", "phone", "website", "domain", "source", "status",
-        "tags", "owner", "do_not_contact",
+        "id",
+        "legacy_id",
+        "category",
+        "legacy_kind",
+        "legacy_contact_type",
+        "name",
+        "normalized_name",
+        "email",
+        "phone",
+        "website",
+        "domain",
+        "source",
+        "status",
+        "tags",
+        "owner",
+        "do_not_contact",
     ];
     let row = make_row(&[
         ("id", json!("a1")),
@@ -10169,13 +11766,24 @@ fn check_integrity_repairs_fields() -> Result<(), String> {
     );
     validate_run(&db, false)?;
     let accounts = table_rows(&db, "accounts")?;
-    let stored = accounts.first().ok_or_else(|| "account missing".to_string())?;
-    ensure!(ms(stored, "category") == "investor_fund", "applied category");
-    ensure!(ms(stored, "normalized_name") == "example fund", "applied normalized_name");
+    let stored = accounts
+        .first()
+        .ok_or_else(|| "account missing".to_string())?;
+    ensure!(
+        ms(stored, "category") == "investor_fund",
+        "applied category"
+    );
+    ensure!(
+        ms(stored, "normalized_name") == "example fund",
+        "applied normalized_name"
+    );
     ensure!(mi(stored, "do_not_contact") == 1, "applied do_not_contact");
     ensure!(ms(stored, "tags") == "[\"not-json\"]", "applied tags");
     let second = validate_run(&db, true)?;
-    ensure!(ji(&second, &["totals", "repairs"]) == 0, "repairs after apply");
+    ensure!(
+        ji(&second, &["totals", "repairs"]) == 0,
+        "repairs after apply"
+    );
     Ok(())
 }
 
@@ -10183,41 +11791,89 @@ fn check_integrity_legacy_lead_parked_other() -> Result<(), String> {
     let tmp = TempDir::new("xrm-integrity")?;
     let db = tmp.path().join("xrm_target.db");
     let accounts_columns = [
-        "id", "legacy_id", "category", "legacy_kind", "legacy_contact_type", "name",
-        "normalized_name", "do_not_contact", "tags", "account_id",
+        "id",
+        "legacy_id",
+        "category",
+        "legacy_kind",
+        "legacy_contact_type",
+        "name",
+        "normalized_name",
+        "do_not_contact",
+        "tags",
+        "account_id",
     ];
     let contacts_columns = [
-        "id", "legacy_id", "category", "legacy_kind", "legacy_contact_type", "full_name",
-        "normalized_name", "do_not_contact", "tags", "account_id",
+        "id",
+        "legacy_id",
+        "category",
+        "legacy_kind",
+        "legacy_contact_type",
+        "full_name",
+        "normalized_name",
+        "do_not_contact",
+        "tags",
+        "account_id",
     ];
     let leads_columns = [
-        "id", "legacy_id", "category", "legacy_kind", "legacy_contact_type", "title",
-        "normalized_name", "do_not_contact", "tags",
+        "id",
+        "legacy_id",
+        "category",
+        "legacy_kind",
+        "legacy_contact_type",
+        "title",
+        "normalized_name",
+        "do_not_contact",
+        "tags",
     ];
     let account = make_row(&[
-        ("id", json!("a1")), ("legacy_id", json!("1")), ("category", json!("lead")),
-        ("legacy_kind", json!("lead")), ("legacy_contact_type", json!("lead")),
-        ("name", json!("Lead One")), ("normalized_name", json!("lead one")),
-        ("do_not_contact", json!(0)), ("tags", json!("[]")), ("account_id", json!("")),
+        ("id", json!("a1")),
+        ("legacy_id", json!("1")),
+        ("category", json!("lead")),
+        ("legacy_kind", json!("lead")),
+        ("legacy_contact_type", json!("lead")),
+        ("name", json!("Lead One")),
+        ("normalized_name", json!("lead one")),
+        ("do_not_contact", json!(0)),
+        ("tags", json!("[]")),
+        ("account_id", json!("")),
     ]);
     let contact = make_row(&[
-        ("id", json!("c1")), ("legacy_id", json!("2")), ("category", json!("lead")),
-        ("legacy_kind", json!("lead")), ("legacy_contact_type", json!("lead")),
-        ("full_name", json!("Lead Two")), ("normalized_name", json!("lead two")),
-        ("do_not_contact", json!(0)), ("tags", json!("[]")), ("account_id", json!("a1")),
+        ("id", json!("c1")),
+        ("legacy_id", json!("2")),
+        ("category", json!("lead")),
+        ("legacy_kind", json!("lead")),
+        ("legacy_contact_type", json!("lead")),
+        ("full_name", json!("Lead Two")),
+        ("normalized_name", json!("lead two")),
+        ("do_not_contact", json!(0)),
+        ("tags", json!("[]")),
+        ("account_id", json!("a1")),
     ]);
-    write_custom_target(&db, vec![
-        ("accounts", vec![account], accounts_columns.to_vec()),
-        ("contacts", vec![contact], contacts_columns.to_vec()),
-        ("leads", Vec::new(), leads_columns.to_vec()),
-    ])?;
+    write_custom_target(
+        &db,
+        vec![
+            ("accounts", vec![account], accounts_columns.to_vec()),
+            ("contacts", vec![contact], contacts_columns.to_vec()),
+            ("leads", Vec::new(), leads_columns.to_vec()),
+        ],
+    )?;
     validate_run(&db, false)?;
     ensure!(
-        ms(table_rows(&db, "accounts")?.first().ok_or_else(|| "account missing".to_string())?, "category") == "other",
+        ms(
+            table_rows(&db, "accounts")?
+                .first()
+                .ok_or_else(|| "account missing".to_string())?,
+            "category"
+        ) == "other",
         "account category"
     );
     ensure!(
-        ms(table_rows(&db, "contacts")?.first().ok_or_else(|| "contact missing".to_string())?, "category") == "other",
+        ms(
+            table_rows(&db, "contacts")?
+                .first()
+                .ok_or_else(|| "contact missing".to_string())?,
+            "category"
+        ) == "other",
         "contact category"
     );
     Ok(())
@@ -10227,21 +11883,35 @@ fn check_integrity_contact_without_account() -> Result<(), String> {
     let tmp = TempDir::new("xrm-integrity")?;
     let db = tmp.path().join("xrm_target.db");
     let contacts_columns = [
-        "id", "account_id", "category", "legacy_kind", "legacy_contact_type",
-        "full_name", "normalized_name", "do_not_contact", "tags",
+        "id",
+        "account_id",
+        "category",
+        "legacy_kind",
+        "legacy_contact_type",
+        "full_name",
+        "normalized_name",
+        "do_not_contact",
+        "tags",
     ];
     let contact = make_row(&[
-        ("id", json!("c1")), ("account_id", json!("missing")),
-        ("category", json!("customer")), ("legacy_kind", json!("customer")),
-        ("legacy_contact_type", json!("customer")), ("full_name", json!("Person One")),
-        ("normalized_name", json!("person one")), ("do_not_contact", json!(0)),
+        ("id", json!("c1")),
+        ("account_id", json!("missing")),
+        ("category", json!("customer")),
+        ("legacy_kind", json!("customer")),
+        ("legacy_contact_type", json!("customer")),
+        ("full_name", json!("Person One")),
+        ("normalized_name", json!("person one")),
+        ("do_not_contact", json!(0)),
         ("tags", json!("[]")),
     ]);
-    write_custom_target(&db, vec![
-        ("accounts", Vec::new(), vec!["id", "name"]),
-        ("contacts", vec![contact], contacts_columns.to_vec()),
-        ("leads", Vec::new(), vec!["id", "category", "title"]),
-    ])?;
+    write_custom_target(
+        &db,
+        vec![
+            ("accounts", Vec::new(), vec!["id", "name"]),
+            ("contacts", vec![contact], contacts_columns.to_vec()),
+            ("leads", Vec::new(), vec!["id", "category", "title"]),
+        ],
+    )?;
     let report = validate_run(&db, false)?;
     ensure!(
         js(&report, &["portfolio", "unrepairable", "0", "code"]) == "contact_without_account",
@@ -10249,7 +11919,12 @@ fn check_integrity_contact_without_account() -> Result<(), String> {
     );
     let contacts = table_rows(&db, "contacts")?;
     ensure!(
-        ms(contacts.first().ok_or_else(|| "contact missing".to_string())?, "account_id") == "missing",
+        ms(
+            contacts
+                .first()
+                .ok_or_else(|| "contact missing".to_string())?,
+            "account_id"
+        ) == "missing",
         "account_id was altered"
     );
     Ok(())
@@ -10258,8 +11933,10 @@ fn check_integrity_contact_without_account() -> Result<(), String> {
 fn check_integrity_dry_run_never_writes() -> Result<(), String> {
     let tmp = TempDir::new("xrm-integrity")?;
     let db = tmp.path().join("xrm_target.db");
-    let rows = vec![json!({"legacy_id": "1", "kind": "partner", "contact_type": "partner",
-        "name": "Example Partner", "org_name": "Example Partner"})];
+    let rows = vec![
+        json!({"legacy_id": "1", "kind": "partner", "contact_type": "partner",
+        "name": "Example Partner", "org_name": "Example Partner"}),
+    ];
     entity_run(&rows, json!({"type": "test", "rows": 1}), &db, false)?;
     let mut tables = load_target_tables(&db)?.unwrap_or_default();
     if let Some(accounts) = tables.get_mut("accounts") {
@@ -10273,7 +11950,10 @@ fn check_integrity_dry_run_never_writes() -> Result<(), String> {
     let before = sha256_file(&db)?;
     let report = validate_run(&db, true)?;
     let after = sha256_file(&db)?;
-    ensure!(ji(&report, &["totals", "repairs"]) > 0, "no repairs planned");
+    ensure!(
+        ji(&report, &["totals", "repairs"]) > 0,
+        "no repairs planned"
+    );
     ensure!(before == after, "dry run modified target");
     Ok(())
 }
@@ -10281,7 +11961,10 @@ fn check_integrity_dry_run_never_writes() -> Result<(), String> {
 fn check_integrity_missing_target() -> Result<(), String> {
     let tmp = TempDir::new("xrm-integrity")?;
     let missing = tmp.path().join("absent.db");
-    ensure!(validate_run(&missing, true).is_err(), "missing target accepted");
+    ensure!(
+        validate_run(&missing, true).is_err(),
+        "missing target accepted"
+    );
     Ok(())
 }
 
@@ -10304,7 +11987,10 @@ fn check_pipeline_default_clean() -> Result<(), String> {
         )],
     )?;
     let report = validate_run(&db, true)?;
-    ensure!(jb(&report, &["pipelines", "present"]), "pipelines not present");
+    ensure!(
+        jb(&report, &["pipelines", "present"]),
+        "pipelines not present"
+    );
     ensure!(
         ji(&report, &["pipelines", "rows", "pipeline_stages"]) == 7,
         "pipeline stages rows"
@@ -10319,22 +12005,46 @@ fn check_pipeline_order_keys_labels() -> Result<(), String> {
     let rows = default_stage_rows("customer", "p1", "b1");
     let broken = vec![
         make_row(&[
-            ("id", json!("s1")), ("pipeline_id", json!("p1")), ("category_slug", json!("customer")),
-            ("name", json!("new")), ("key", json!("new")), ("label", json!("")),
-            ("stage_order", json!(2)), ("probability", json!(150)), ("is_won", json!(0)),
-            ("is_lost", json!(0)), ("required_fields", json!("bad")), ("branch_id", json!("b1")),
+            ("id", json!("s1")),
+            ("pipeline_id", json!("p1")),
+            ("category_slug", json!("customer")),
+            ("name", json!("new")),
+            ("key", json!("new")),
+            ("label", json!("")),
+            ("stage_order", json!(2)),
+            ("probability", json!(150)),
+            ("is_won", json!(0)),
+            ("is_lost", json!(0)),
+            ("required_fields", json!("bad")),
+            ("branch_id", json!("b1")),
         ]),
         make_row(&[
-            ("id", json!("s2")), ("pipeline_id", json!("p1")), ("category_slug", json!("customer")),
-            ("name", json!("qualified")), ("key", json!("qualified")), ("label", json!("Qualified")),
-            ("stage_order", json!(2)), ("probability", json!(25)), ("is_won", json!(1)),
-            ("is_lost", json!(1)), ("required_fields", json!("[]")), ("branch_id", json!("b1")),
+            ("id", json!("s2")),
+            ("pipeline_id", json!("p1")),
+            ("category_slug", json!("customer")),
+            ("name", json!("qualified")),
+            ("key", json!("qualified")),
+            ("label", json!("Qualified")),
+            ("stage_order", json!(2)),
+            ("probability", json!(25)),
+            ("is_won", json!(1)),
+            ("is_lost", json!(1)),
+            ("required_fields", json!("[]")),
+            ("branch_id", json!("b1")),
         ]),
         make_row(&[
-            ("id", json!("s3")), ("pipeline_id", json!("p1")), ("category_slug", json!("customer")),
-            ("name", json!("won")), ("key", json!("won")), ("label", json!("Won")),
-            ("stage_order", json!(3)), ("probability", json!(100)), ("is_won", json!(1)),
-            ("is_lost", json!(0)), ("required_fields", json!("[]")), ("branch_id", json!("b1")),
+            ("id", json!("s3")),
+            ("pipeline_id", json!("p1")),
+            ("category_slug", json!("customer")),
+            ("name", json!("won")),
+            ("key", json!("won")),
+            ("label", json!("Won")),
+            ("stage_order", json!(3)),
+            ("probability", json!(100)),
+            ("is_won", json!(1)),
+            ("is_lost", json!(0)),
+            ("required_fields", json!("[]")),
+            ("branch_id", json!("b1")),
         ]),
     ];
     write_pipeline_target(
@@ -10350,9 +12060,14 @@ fn check_pipeline_order_keys_labels() -> Result<(), String> {
     ensure!(orders == vec![1, 2, 3, 4], "stage orders {orders:?}");
     let keys: BTreeSet<String> = cleaned.iter().map(|row| ms(row, "key")).collect();
     ensure!(keys.len() == cleaned.len(), "duplicate stage keys");
-    ensure!(cleaned.iter().all(|row| !ms(row, "label").is_empty()), "empty label");
     ensure!(
-        cleaned.iter().all(|row| (0..=100).contains(&mi(row, "probability"))),
+        cleaned.iter().all(|row| !ms(row, "label").is_empty()),
+        "empty label"
+    );
+    ensure!(
+        cleaned
+            .iter()
+            .all(|row| (0..=100).contains(&mi(row, "probability"))),
         "probability out of range"
     );
     ensure!(
@@ -10365,7 +12080,10 @@ fn check_pipeline_order_keys_labels() -> Result<(), String> {
     );
     ensure!(rows.len() + 1 > cleaned.len(), "default rows sanity");
     let second = validate_run(&db, true)?;
-    ensure!(ji(&second, &["totals", "repairs"]) == 0, "repairs after apply");
+    ensure!(
+        ji(&second, &["totals", "repairs"]) == 0,
+        "repairs after apply"
+    );
     Ok(())
 }
 
@@ -10394,7 +12112,10 @@ fn check_pipeline_missing_terminals_seeded_once() -> Result<(), String> {
         "terminal keys {terminal_keys:?}"
     );
     let second = validate_run(&db, true)?;
-    ensure!(ji(&second, &["totals", "repairs"]) == 0, "repairs after seeding");
+    ensure!(
+        ji(&second, &["totals", "repairs"]) == 0,
+        "repairs after seeding"
+    );
     Ok(())
 }
 
@@ -10433,7 +12154,15 @@ fn check_pipeline_deal_stage_id() -> Result<(), String> {
         &db,
         vec![pipeline_row("p1", "customer", "Customers", true, "b1")],
         default_stage_rows("customer", "p1", "b1"),
-        vec![deal_row("d1", "customer", &ms(&won, "id"), "stale", 3, 0, "b1")],
+        vec![deal_row(
+            "d1",
+            "customer",
+            &ms(&won, "id"),
+            "stale",
+            3,
+            0,
+            "b1",
+        )],
     )?;
     validate_run(&db, false)?;
     let deals = table_rows(&db, "deals")?;
@@ -10457,12 +12186,23 @@ fn check_pipeline_unknown_deal_stage() -> Result<(), String> {
     let report = validate_run(&db, false)?;
     let codes: Vec<String> = jget(&report, &["pipelines", "repairs", "0", "codes"])
         .and_then(Value::as_array)
-        .map(|items| items.iter().map(|v| v.as_str().unwrap_or("").to_string()).collect())
+        .map(|items| {
+            items
+                .iter()
+                .map(|v| v.as_str().unwrap_or("").to_string())
+                .collect()
+        })
         .unwrap_or_default();
-    ensure!(codes.iter().any(|code| code == "unmapped_deal_stage"), "unmapped_deal_stage missing {codes:?}");
+    ensure!(
+        codes.iter().any(|code| code == "unmapped_deal_stage"),
+        "unmapped_deal_stage missing {codes:?}"
+    );
     let deals = table_rows(&db, "deals")?;
     let row = deals.first().ok_or_else(|| "deal missing".to_string())?;
-    ensure!(ms(row, "stage_id") == "s-customer-lead", "fallback stage_id");
+    ensure!(
+        ms(row, "stage_id") == "s-customer-lead",
+        "fallback stage_id"
+    );
     ensure!(ms(row, "stage") == "lead", "fallback stage");
     ensure!(mi(row, "probability") == 10, "fallback probability");
     ensure!(mi(row, "won") == 0, "fallback won");
@@ -10495,18 +12235,31 @@ fn check_pipeline_unknown_category_global() -> Result<(), String> {
         &db,
         vec![pipeline_row("p1", "customer", "Customers", true, "b1")],
         global_rows,
-        vec![deal_row("d1", "unknown", "g-qualified", "qualified", 25, 0, "b1")],
+        vec![deal_row(
+            "d1",
+            "unknown",
+            "g-qualified",
+            "qualified",
+            25,
+            0,
+            "b1",
+        )],
     )?;
     let report = validate_run(&db, true)?;
-    ensure!(ji(&report, &["totals", "unrepairable"]) == 0, "unrepairable");
+    ensure!(
+        ji(&report, &["totals", "unrepairable"]) == 0,
+        "unrepairable"
+    );
     Ok(())
 }
 
 fn check_pipeline_tables_absent() -> Result<(), String> {
     let tmp = TempDir::new("xrm-pipeline")?;
     let db = tmp.path().join("target.db");
-    let rows = vec![json!({"legacy_id": "1", "kind": "customer", "contact_type": "customer",
-        "name": "Example Customer", "org_name": "Example Customer"})];
+    let rows = vec![
+        json!({"legacy_id": "1", "kind": "customer", "contact_type": "customer",
+        "name": "Example Customer", "org_name": "Example Customer"}),
+    ];
     entity_run(&rows, json!({"type": "test", "rows": 1}), &db, false)?;
     let report = validate_run(&db, true)?;
     ensure!(!jb(&report, &["pipelines", "present"]), "pipelines present");
@@ -10535,7 +12288,9 @@ fn check_pipeline_duplicate_default_manual() -> Result<(), String> {
         .map(|items| items.iter().map(|issue| js(issue, &["code"])).collect())
         .unwrap_or_default();
     ensure!(
-        codes.iter().any(|code| code == "duplicate_default_pipeline"),
+        codes
+            .iter()
+            .any(|code| code == "duplicate_default_pipeline"),
         "duplicate_default_pipeline missing {codes:?}"
     );
     Ok(())
@@ -10555,8 +12310,10 @@ fn check_validate_cli_defaults() -> Result<(), String> {
 fn check_validate_cli_clean_exit_zero() -> Result<(), String> {
     let tmp = TempDir::new("xrm-validate-cli")?;
     let db = tmp.path().join("clean.db");
-    let rows = vec![json!({"legacy_id": "1", "kind": "partner", "contact_type": "partner",
-        "name": "Example Partner", "org_name": "Example Partner"})];
+    let rows = vec![
+        json!({"legacy_id": "1", "kind": "partner", "contact_type": "partner",
+        "name": "Example Partner", "org_name": "Example Partner"}),
+    ];
     entity_run(&rows, json!({"type": "test", "rows": 1}), &db, false)?;
     let outcome = validate_cli(&[
         "--target".to_string(),
@@ -10574,8 +12331,14 @@ fn check_drive_normalise() -> Result<(), String> {
         drive_normalise("pragmatismo.gbai/Proposals/a.pdf") == "Proposals/a.pdf",
         "bucket prefix"
     );
-    ensure!(drive_normalise("/Proposals/a.pdf") == "Proposals/a.pdf", "leading slash");
-    ensure!(drive_normalise("Proposals\\a.pdf") == "Proposals/a.pdf", "backslash");
+    ensure!(
+        drive_normalise("/Proposals/a.pdf") == "Proposals/a.pdf",
+        "leading slash"
+    );
+    ensure!(
+        drive_normalise("Proposals\\a.pdf") == "Proposals/a.pdf",
+        "backslash"
+    );
     Ok(())
 }
 
@@ -10594,7 +12357,10 @@ fn check_drive_compare() -> Result<(), String> {
         result.get("missing_paths") == Some(&json!(["b.docx"])),
         "missing paths"
     );
-    ensure!(result.get("extra_paths") == Some(&json!(["c.xlsx"])), "extra paths");
+    ensure!(
+        result.get("extra_paths") == Some(&json!(["c.xlsx"])),
+        "extra paths"
+    );
     Ok(())
 }
 
@@ -10627,100 +12393,452 @@ macro_rules! ported_checks {
 }
 
 ported_checks![
-    (campaign_fixture_reports_exact_counts, check_campaign_fixture_counts, "campaigns: fixture counts"),
-    (campaign_second_run_is_idempotent, check_campaign_second_run_idempotent, "campaigns: second run idempotent"),
-    (campaign_dry_run_writes_nothing, check_campaign_dry_run_writes_nothing, "campaigns: dry run writes nothing"),
-    (campaign_apply_then_second_run_no_duplicates, check_campaign_apply_no_duplicates, "campaigns: apply then rerun no duplicates"),
-    (campaign_no_resend_status_and_sent_at, check_campaign_no_resend_status, "campaigns: no resend status preserved"),
-    (campaign_suppression_preview, check_campaign_suppression_preview, "campaigns: suppression preview"),
-    (campaign_template_language_key, check_campaign_template_language, "campaigns: template language key"),
-    (campaign_no_secret_or_forbidden_tables, check_campaign_no_secret_tables, "campaigns: no secret/forbidden tables"),
-    (campaign_cli_dry_run_apply_json, check_campaign_cli, "campaigns: CLI dry/apply/json"),
-    (entity_canonical_taxonomy, check_entity_canonical_taxonomy, "entities: canonical taxonomy"),
-    (entity_category_mapping, check_entity_category_mapping, "entities: kind/contact mapping"),
-    (entity_normalized_name_identity, check_entity_normalized_name_identity, "entities: normalized identity"),
-    (entity_split_org_person, check_entity_split_org_person, "entities: split org/person"),
-    (entity_legacy_id_primary_key, check_entity_legacy_id_primary_key, "entities: legacy_id primary key"),
-    (entity_name_category_fallback, check_entity_name_category_fallback, "entities: name/category fallback"),
-    (entity_second_run_zero_duplicates, check_entity_second_run_zero_duplicates, "entities: second run duplicates"),
-    (entity_dry_run_writes_nothing, check_entity_dry_run_writes_nothing, "entities: dry run"),
-    (entity_email_alias_never_identity, check_entity_email_alias, "entities: email alias"),
-    (entity_fixture_exact_counts, check_entity_fixture_counts, "entities: fixture counts"),
-    (entity_do_not_contact_leads, check_entity_dnc_for_leads, "entities: lead dnc"),
-    (entity_cli_dry_run_flag, check_entity_cli_dry_run_flag, "entities: CLI dry-run flag"),
-    (finance_date_formats, check_finance_dates, "finance: date parsing"),
-    (finance_amount_formats, check_finance_amounts, "finance: amount parsing"),
-    (finance_email_lists, check_finance_email_lists, "finance: email lists"),
-    (finance_tables_columns, check_finance_tables_columns, "finance: table columns"),
-    (finance_fixture_counts_totals, check_finance_fixture_counts_totals, "finance: fixture counts/totals"),
-    (finance_second_run_idempotent, check_finance_second_run_idempotent, "finance: second run"),
-    (finance_dry_run_writes_nothing, check_finance_dry_run_writes_nothing, "finance: dry run"),
-    (finance_customer_email_arrays, check_finance_customer_email_arrays, "finance: customer email arrays"),
-    (finance_customer_fallback_conflict, check_finance_customer_fallback_conflict, "finance: customer fallback conflict"),
-    (finance_customer_fallback_adopts, check_finance_customer_fallback_adopts, "finance: customer fallback adopt"),
-    (finance_ledger_idempotent, check_finance_ledger_idempotent, "finance: ledger idempotent"),
-    (finance_ledger_derived_id, check_finance_ledger_derived_id, "finance: ledger derived id"),
+    (
+        campaign_fixture_reports_exact_counts,
+        check_campaign_fixture_counts,
+        "campaigns: fixture counts"
+    ),
+    (
+        campaign_second_run_is_idempotent,
+        check_campaign_second_run_idempotent,
+        "campaigns: second run idempotent"
+    ),
+    (
+        campaign_dry_run_writes_nothing,
+        check_campaign_dry_run_writes_nothing,
+        "campaigns: dry run writes nothing"
+    ),
+    (
+        campaign_apply_then_second_run_no_duplicates,
+        check_campaign_apply_no_duplicates,
+        "campaigns: apply then rerun no duplicates"
+    ),
+    (
+        campaign_no_resend_status_and_sent_at,
+        check_campaign_no_resend_status,
+        "campaigns: no resend status preserved"
+    ),
+    (
+        campaign_suppression_preview,
+        check_campaign_suppression_preview,
+        "campaigns: suppression preview"
+    ),
+    (
+        campaign_template_language_key,
+        check_campaign_template_language,
+        "campaigns: template language key"
+    ),
+    (
+        campaign_no_secret_or_forbidden_tables,
+        check_campaign_no_secret_tables,
+        "campaigns: no secret/forbidden tables"
+    ),
+    (
+        campaign_cli_dry_run_apply_json,
+        check_campaign_cli,
+        "campaigns: CLI dry/apply/json"
+    ),
+    (
+        entity_canonical_taxonomy,
+        check_entity_canonical_taxonomy,
+        "entities: canonical taxonomy"
+    ),
+    (
+        entity_category_mapping,
+        check_entity_category_mapping,
+        "entities: kind/contact mapping"
+    ),
+    (
+        entity_normalized_name_identity,
+        check_entity_normalized_name_identity,
+        "entities: normalized identity"
+    ),
+    (
+        entity_split_org_person,
+        check_entity_split_org_person,
+        "entities: split org/person"
+    ),
+    (
+        entity_legacy_id_primary_key,
+        check_entity_legacy_id_primary_key,
+        "entities: legacy_id primary key"
+    ),
+    (
+        entity_name_category_fallback,
+        check_entity_name_category_fallback,
+        "entities: name/category fallback"
+    ),
+    (
+        entity_second_run_zero_duplicates,
+        check_entity_second_run_zero_duplicates,
+        "entities: second run duplicates"
+    ),
+    (
+        entity_dry_run_writes_nothing,
+        check_entity_dry_run_writes_nothing,
+        "entities: dry run"
+    ),
+    (
+        entity_email_alias_never_identity,
+        check_entity_email_alias,
+        "entities: email alias"
+    ),
+    (
+        entity_fixture_exact_counts,
+        check_entity_fixture_counts,
+        "entities: fixture counts"
+    ),
+    (
+        entity_do_not_contact_leads,
+        check_entity_dnc_for_leads,
+        "entities: lead dnc"
+    ),
+    (
+        entity_cli_dry_run_flag,
+        check_entity_cli_dry_run_flag,
+        "entities: CLI dry-run flag"
+    ),
+    (
+        finance_date_formats,
+        check_finance_dates,
+        "finance: date parsing"
+    ),
+    (
+        finance_amount_formats,
+        check_finance_amounts,
+        "finance: amount parsing"
+    ),
+    (
+        finance_email_lists,
+        check_finance_email_lists,
+        "finance: email lists"
+    ),
+    (
+        finance_tables_columns,
+        check_finance_tables_columns,
+        "finance: table columns"
+    ),
+    (
+        finance_fixture_counts_totals,
+        check_finance_fixture_counts_totals,
+        "finance: fixture counts/totals"
+    ),
+    (
+        finance_second_run_idempotent,
+        check_finance_second_run_idempotent,
+        "finance: second run"
+    ),
+    (
+        finance_dry_run_writes_nothing,
+        check_finance_dry_run_writes_nothing,
+        "finance: dry run"
+    ),
+    (
+        finance_customer_email_arrays,
+        check_finance_customer_email_arrays,
+        "finance: customer email arrays"
+    ),
+    (
+        finance_customer_fallback_conflict,
+        check_finance_customer_fallback_conflict,
+        "finance: customer fallback conflict"
+    ),
+    (
+        finance_customer_fallback_adopts,
+        check_finance_customer_fallback_adopts,
+        "finance: customer fallback adopt"
+    ),
+    (
+        finance_ledger_idempotent,
+        check_finance_ledger_idempotent,
+        "finance: ledger idempotent"
+    ),
+    (
+        finance_ledger_derived_id,
+        check_finance_ledger_derived_id,
+        "finance: ledger derived id"
+    ),
     (finance_filters, check_finance_filters, "finance: filters"),
-    (finance_cli_parse_filters, check_finance_cli_parse, "finance: CLI parse filters"),
-    (finance_cli_apply_json, check_finance_cli_apply_json, "finance: CLI apply json"),
-    (finance_fixture_safe, check_finance_fixture_safe, "finance: fixture safe"),
-    (forms_dry_run_writes_nothing, check_forms_dry_run, "forms: dry run"),
-    (forms_apply_persists, check_forms_apply, "forms: apply persists"),
-    (forms_second_run_idempotent, check_forms_second_run, "forms: second run"),
-    (forms_submission_history, check_forms_submission_history, "forms: submission history"),
-    (forms_contradictory_submitted, check_forms_contradictory_submitted, "forms: contradictory submitted"),
-    (forms_unknown_status_blocked, check_forms_unknown_status, "forms: unknown status"),
-    (forms_missing_url_warning, check_forms_missing_url_warning, "forms: missing url warning"),
-    (okr_fixture_covers_every_table, check_okr_fixture_all_tables, "okr: fixture all tables"),
-    (okr_objectives_key_results, check_okr_objectives_key_results, "okr: objectives/key results"),
-    (okr_initiatives_risks_gates, check_okr_initiatives_risks_gates, "okr: initiatives/risks/gates"),
-    (okr_business_plans_single_current, check_okr_business_plans_single_current, "okr: single current plan"),
-    (okr_plan_current_deterministic, check_okr_plan_current_deterministic, "okr: plan current deterministic"),
-    (okr_knowledge_pages_entries, check_okr_knowledge, "okr: knowledge"),
-    (okr_products_features_plugins, check_okr_products, "okr: products"),
+    (
+        finance_cli_parse_filters,
+        check_finance_cli_parse,
+        "finance: CLI parse filters"
+    ),
+    (
+        finance_cli_apply_json,
+        check_finance_cli_apply_json,
+        "finance: CLI apply json"
+    ),
+    (
+        finance_fixture_safe,
+        check_finance_fixture_safe,
+        "finance: fixture safe"
+    ),
+    (
+        forms_dry_run_writes_nothing,
+        check_forms_dry_run,
+        "forms: dry run"
+    ),
+    (
+        forms_apply_persists,
+        check_forms_apply,
+        "forms: apply persists"
+    ),
+    (
+        forms_second_run_idempotent,
+        check_forms_second_run,
+        "forms: second run"
+    ),
+    (
+        forms_submission_history,
+        check_forms_submission_history,
+        "forms: submission history"
+    ),
+    (
+        forms_contradictory_submitted,
+        check_forms_contradictory_submitted,
+        "forms: contradictory submitted"
+    ),
+    (
+        forms_unknown_status_blocked,
+        check_forms_unknown_status,
+        "forms: unknown status"
+    ),
+    (
+        forms_missing_url_warning,
+        check_forms_missing_url_warning,
+        "forms: missing url warning"
+    ),
+    (
+        okr_fixture_covers_every_table,
+        check_okr_fixture_all_tables,
+        "okr: fixture all tables"
+    ),
+    (
+        okr_objectives_key_results,
+        check_okr_objectives_key_results,
+        "okr: objectives/key results"
+    ),
+    (
+        okr_initiatives_risks_gates,
+        check_okr_initiatives_risks_gates,
+        "okr: initiatives/risks/gates"
+    ),
+    (
+        okr_business_plans_single_current,
+        check_okr_business_plans_single_current,
+        "okr: single current plan"
+    ),
+    (
+        okr_plan_current_deterministic,
+        check_okr_plan_current_deterministic,
+        "okr: plan current deterministic"
+    ),
+    (
+        okr_knowledge_pages_entries,
+        check_okr_knowledge,
+        "okr: knowledge"
+    ),
+    (
+        okr_products_features_plugins,
+        check_okr_products,
+        "okr: products"
+    ),
     (okr_tasks_items, check_okr_tasks_items, "okr: tasks/items"),
-    (okr_legacy_id_primary_key, check_okr_legacy_id_pk, "okr: legacy id pk"),
-    (okr_second_run_zero, check_okr_second_run_zero, "okr: second run"),
-    (okr_dry_run_writes_nothing, check_okr_dry_run_writes_nothing, "okr: dry run"),
+    (
+        okr_legacy_id_primary_key,
+        check_okr_legacy_id_pk,
+        "okr: legacy id pk"
+    ),
+    (
+        okr_second_run_zero,
+        check_okr_second_run_zero,
+        "okr: second run"
+    ),
+    (
+        okr_dry_run_writes_nothing,
+        check_okr_dry_run_writes_nothing,
+        "okr: dry run"
+    ),
     (okr_area_filter, check_okr_area_filter, "okr: area filter"),
-    (okr_duplicate_legacy_id, check_okr_duplicate_legacy_id, "okr: duplicate legacy id"),
+    (
+        okr_duplicate_legacy_id,
+        check_okr_duplicate_legacy_id,
+        "okr: duplicate legacy id"
+    ),
     (okr_cli_flags_json, check_okr_cli, "okr: CLI flags/json"),
-    (okr_fixture_safe, check_okr_fixture_safe, "okr: fixture safe"),
-    (people_second_run_idempotent, check_people_second_run_idempotent, "people: second run idempotent"),
-    (people_second_run_zero_duplicates, check_people_second_run_zero_duplicates, "people: second run duplicates"),
-    (people_dry_run_writes_nothing, check_people_dry_run_writes_nothing, "people: dry run"),
-    (people_private_fields_restricted, check_people_private_fields, "people: private fields restricted"),
-    (people_jobs_json_skills, check_people_jobs, "people: jobs json skills"),
-    (people_privacy_report_cli, check_people_privacy_report_cli, "people: privacy report/CLI"),
-    (people_fallback_adoption, check_people_fallback_adoption, "people: fallback adoption"),
-    (people_cli_flags_json, check_people_cli_flags_json, "people: CLI flags/json"),
-    (people_fixture_synthetic, check_people_fixture_synthetic, "people: fixture synthetic"),
-    (parity_contract, check_parity_contract, "parity: capability contract"),
-    (migration_xrm_fixture, check_migration_fixture, "migration: xrm fixture contract"),
-    (integrity_catalogue_defaults, check_integrity_catalogue_defaults, "integrity: catalogue defaults"),
-    (integrity_catalogue_global, check_integrity_catalogue_global, "integrity: catalogue global stages"),
-    (integrity_catalogue_portfolios, check_integrity_catalogue_portfolios, "integrity: portfolio categories"),
-    (integrity_catalogue_rust_seeds, check_integrity_catalogue_rust_seeds, "integrity: rust seeds"),
-    (integrity_clean_import, check_integrity_clean_import, "integrity: clean import"),
-    (integrity_repairs_fields, check_integrity_repairs_fields, "integrity: repairs fields"),
-    (integrity_legacy_lead_parked, check_integrity_legacy_lead_parked_other, "integrity: legacy lead other"),
-    (integrity_contact_without_account, check_integrity_contact_without_account, "integrity: contact without account"),
-    (integrity_dry_run_never_writes, check_integrity_dry_run_never_writes, "integrity: dry run never writes"),
-    (integrity_missing_target, check_integrity_missing_target, "integrity: missing target error"),
-    (pipeline_default_clean, check_pipeline_default_clean, "pipeline: default clean"),
-    (pipeline_order_keys_labels, check_pipeline_order_keys_labels, "pipeline: order/keys/labels"),
-    (pipeline_missing_terminals_seeded, check_pipeline_missing_terminals_seeded_once, "pipeline: seed terminals once"),
-    (pipeline_empty_seeded, check_pipeline_empty_seeded, "pipeline: empty pipeline seeded"),
-    (pipeline_deal_resolved_stage_id, check_pipeline_deal_stage_id, "pipeline: deal resolved by stage_id"),
-    (pipeline_unknown_deal_stage, check_pipeline_unknown_deal_stage, "pipeline: unknown deal stage"),
-    (pipeline_unknown_category_global, check_pipeline_unknown_category_global, "pipeline: unknown category global"),
-    (pipeline_tables_absent, check_pipeline_tables_absent, "pipeline: tables absent"),
-    (pipeline_duplicate_default_manual, check_pipeline_duplicate_default_manual, "pipeline: duplicate default manual"),
-    (validate_cli_defaults, check_validate_cli_defaults, "validate: CLI defaults"),
-    (validate_cli_clean_exit_zero, check_validate_cli_clean_exit_zero, "validate: clean exit zero"),
+    (
+        okr_fixture_safe,
+        check_okr_fixture_safe,
+        "okr: fixture safe"
+    ),
+    (
+        people_second_run_idempotent,
+        check_people_second_run_idempotent,
+        "people: second run idempotent"
+    ),
+    (
+        people_second_run_zero_duplicates,
+        check_people_second_run_zero_duplicates,
+        "people: second run duplicates"
+    ),
+    (
+        people_dry_run_writes_nothing,
+        check_people_dry_run_writes_nothing,
+        "people: dry run"
+    ),
+    (
+        people_private_fields_restricted,
+        check_people_private_fields,
+        "people: private fields restricted"
+    ),
+    (
+        people_jobs_json_skills,
+        check_people_jobs,
+        "people: jobs json skills"
+    ),
+    (
+        people_privacy_report_cli,
+        check_people_privacy_report_cli,
+        "people: privacy report/CLI"
+    ),
+    (
+        people_fallback_adoption,
+        check_people_fallback_adoption,
+        "people: fallback adoption"
+    ),
+    (
+        people_cli_flags_json,
+        check_people_cli_flags_json,
+        "people: CLI flags/json"
+    ),
+    (
+        people_fixture_synthetic,
+        check_people_fixture_synthetic,
+        "people: fixture synthetic"
+    ),
+    (
+        parity_contract,
+        check_parity_contract,
+        "parity: capability contract"
+    ),
+    (
+        migration_xrm_fixture,
+        check_migration_fixture,
+        "migration: xrm fixture contract"
+    ),
+    (
+        integrity_catalogue_defaults,
+        check_integrity_catalogue_defaults,
+        "integrity: catalogue defaults"
+    ),
+    (
+        integrity_catalogue_global,
+        check_integrity_catalogue_global,
+        "integrity: catalogue global stages"
+    ),
+    (
+        integrity_catalogue_portfolios,
+        check_integrity_catalogue_portfolios,
+        "integrity: portfolio categories"
+    ),
+    (
+        integrity_catalogue_rust_seeds,
+        check_integrity_catalogue_rust_seeds,
+        "integrity: rust seeds"
+    ),
+    (
+        integrity_clean_import,
+        check_integrity_clean_import,
+        "integrity: clean import"
+    ),
+    (
+        integrity_repairs_fields,
+        check_integrity_repairs_fields,
+        "integrity: repairs fields"
+    ),
+    (
+        integrity_legacy_lead_parked,
+        check_integrity_legacy_lead_parked_other,
+        "integrity: legacy lead other"
+    ),
+    (
+        integrity_contact_without_account,
+        check_integrity_contact_without_account,
+        "integrity: contact without account"
+    ),
+    (
+        integrity_dry_run_never_writes,
+        check_integrity_dry_run_never_writes,
+        "integrity: dry run never writes"
+    ),
+    (
+        integrity_missing_target,
+        check_integrity_missing_target,
+        "integrity: missing target error"
+    ),
+    (
+        pipeline_default_clean,
+        check_pipeline_default_clean,
+        "pipeline: default clean"
+    ),
+    (
+        pipeline_order_keys_labels,
+        check_pipeline_order_keys_labels,
+        "pipeline: order/keys/labels"
+    ),
+    (
+        pipeline_missing_terminals_seeded,
+        check_pipeline_missing_terminals_seeded_once,
+        "pipeline: seed terminals once"
+    ),
+    (
+        pipeline_empty_seeded,
+        check_pipeline_empty_seeded,
+        "pipeline: empty pipeline seeded"
+    ),
+    (
+        pipeline_deal_resolved_stage_id,
+        check_pipeline_deal_stage_id,
+        "pipeline: deal resolved by stage_id"
+    ),
+    (
+        pipeline_unknown_deal_stage,
+        check_pipeline_unknown_deal_stage,
+        "pipeline: unknown deal stage"
+    ),
+    (
+        pipeline_unknown_category_global,
+        check_pipeline_unknown_category_global,
+        "pipeline: unknown category global"
+    ),
+    (
+        pipeline_tables_absent,
+        check_pipeline_tables_absent,
+        "pipeline: tables absent"
+    ),
+    (
+        pipeline_duplicate_default_manual,
+        check_pipeline_duplicate_default_manual,
+        "pipeline: duplicate default manual"
+    ),
+    (
+        validate_cli_defaults,
+        check_validate_cli_defaults,
+        "validate: CLI defaults"
+    ),
+    (
+        validate_cli_clean_exit_zero,
+        check_validate_cli_clean_exit_zero,
+        "validate: clean exit zero"
+    ),
     (drive_normalise, check_drive_normalise, "drive: normalise"),
     (drive_compare, check_drive_compare, "drive: compare"),
-    (drive_duplicates_once, check_drive_duplicates_once, "drive: duplicates once"),
+    (
+        drive_duplicates_once,
+        check_drive_duplicates_once,
+        "drive: duplicates once"
+    ),
 ];
 
 fn self_test() -> u8 {
@@ -10739,7 +12857,10 @@ fn self_test() -> u8 {
         println!("xrm-tests self-test: ok ({} checks)", checks.len());
         0
     } else {
-        eprintln!("xrm-tests self-test: {failed} of {} checks failed", checks.len());
+        eprintln!(
+            "xrm-tests self-test: {failed} of {} checks failed",
+            checks.len()
+        );
         1
     }
 }
@@ -10773,11 +12894,19 @@ fn run() -> u8 {
         "self-test" | "--self-test" => self_test(),
         "drive-parity" | "drive" => {
             let (code, stdout, stderr) = drive_parity_cli(rest);
-            emit(CliOutcome { code, stdout, stderr })
+            emit(CliOutcome {
+                code,
+                stdout,
+                stderr,
+            })
         }
         "--legacy" | "--gb" | "--json" => {
             let (code, stdout, stderr) = drive_parity_cli(&args);
-            emit(CliOutcome { code, stdout, stderr })
+            emit(CliOutcome {
+                code,
+                stdout,
+                stderr,
+            })
         }
         "campaigns" | "xrm-campaigns" => emit(campaign_cli(rest, &root)),
         "entities" | "xrm-entities" => emit(entity_cli(rest)),

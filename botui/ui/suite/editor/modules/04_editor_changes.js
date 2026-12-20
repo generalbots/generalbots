@@ -824,9 +824,12 @@
             buffer.pane.remove();
             clearDraft(buffer);
             var identity = identityOf(buffer);
-            if (identity) bufferMap.delete(identityKey(identity.project, identity.path));
+            if (identity) {
+                bufferMap.delete(identityKey(identity.project, identity.path));
+            } else {
+                delete buffers[path];
+            }
             if (activeBufferRef === buffer) activeBufferRef = null;
-            delete buffers[path];
             if (activePath === path) {
                 var next = Object.keys(buffers)[0] || "";
                 activePath = "";

@@ -76,11 +76,29 @@ pub struct VmResult {
 #[derive(Clone)]
 pub struct VmLifecycle {
     pub(crate) pool: DbPool,
+    /// Optional durable storage reference used by distributed host agents to
+    /// attach the same Incus workspace volume across hosts (#4565).
+    pub(crate) storage_reference: Option<String>,
 }
 
 impl VmLifecycle {
     pub fn new(pool: DbPool) -> Self {
-        Self { pool }
+        Self {
+            pool,
+            storage_reference: None,
+        }
+    }
+
+    #[must_use]
+    pub fn with_storage_reference(mut self, storage_reference: impl Into<String>) -> Self {
+        let reference = storage_reference.into();
+        let trimmed = reference.trim();
+        self.storage_reference = if trimmed.is_empty() {
+            None
+        } else {
+            Some(trimmed.to_string())
+        };
+        self
     }
 
     pub fn ensure_schema(&self) -> Result<(), String> {
@@ -286,7 +304,9 @@ impl VmLifecycle {
             }
         }
         self.persist_vm_observation(&inst.id, "stopped", inst.error.as_deref(), confirmed_stop)?;
-        self.lookup_by_id(&inst.id)
+        let stopped = self.lookup_by_id(&inst.id)?;
+        crate::placement_sync::sync_vm_placement(&self.pool, &stopped, "stopped");
+        Ok(stopped)
     }
 
     pub fn list(&self, project_id: Uuid) -> Result<Vec<VmInstance>, String> {
@@ -343,7 +363,16 @@ impl VmLifecycle {
         let mut conn = self.conn()?;
         crate::metering_vm_hours::record_observation(
             &mut conn, *id, status, error, account_running_time, Utc::now(),
-        )
+        )?;
+        drop(conn);
+        self.sync_placement_observation(id, status);
+        Ok(())
+    }
+
+    fn sync_placement_observation(&self, id: &Uuid, status: &str) {
+        if let Ok(inst) = self.lookup_by_id(id) {
+            crate::placement_sync::sync_vm_placement(&self.pool, &inst, status);
+        }
     }
 
     pub(crate) fn lookup(&self, project_id: &Uuid, env: &str) -> Result<VmInstance, String> {

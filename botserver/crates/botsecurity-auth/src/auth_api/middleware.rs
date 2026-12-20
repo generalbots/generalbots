@@ -1,6 +1,6 @@
 use super::{
     auth_api_auth::authenticate_with_extracted_data,
-    auth_api_utils::{authorization_scheme, ExtractedAuthData},
+    auth_api_utils::ExtractedAuthData,
     config::AuthConfig,
     error::AuthError,
     types::{AuthenticatedUser, Permission, PublicPathAllowed, Role},

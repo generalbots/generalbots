@@ -142,7 +142,7 @@ pub fn reverse_payment(
         .bind::<diesel::sql_types::Uuid, _>(ctx.branch_id)
         .get_result(tx)
         .optional()?;
-        if locked.is_none() {
+        if locked.map(|row| row.id) != Some(payment_id) {
             return Err(PostingError::api(
                 StatusCode::NOT_FOUND,
                 "Payment not found",

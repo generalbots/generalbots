@@ -191,21 +191,17 @@ impl<K: Eq + Hash + Clone, V> BoundedMap<K, V> {
         self.entries.remove(key).map(|entry| entry.value)
     }
 
+    #[cfg(test)]
     #[must_use]
     pub fn contains_key(&self, key: &K) -> bool {
         self.entries.contains_key(key)
     }
 
+    #[cfg(test)]
     #[must_use]
     pub fn len(&self) -> usize {
         self.entries.len()
     }
-
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.entries.is_empty()
-    }
-
     fn bump(&mut self) -> u64 {
         self.next_seq = self.next_seq.wrapping_add(1);
         self.next_seq

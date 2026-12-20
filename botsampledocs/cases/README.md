@@ -72,4 +72,4 @@ cargo run --manifest-path scripts/botcheck/Cargo.toml --bin bottest-fidelity -- 
 `combined-controls` reports the exact failing object for each combined fixture
 and emits a per-case `issue_4169_log` entry; the committed log is
 `results/2026-12-17.1/issue_4169_log.json`. The regression coverage lives in
-`scripts/botcheck/tests/office_fidelity_4246.rs`.
+`scripts/botcheck/tests/regressions/office/office_combined_corpus_controls.rs`.

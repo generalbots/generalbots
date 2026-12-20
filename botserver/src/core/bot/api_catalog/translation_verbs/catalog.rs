@@ -5,7 +5,6 @@
 //! path with the parameters the handler reads instead of guessing a schema from
 //! a prompt.
 
-use super::*;
 
 use serde_json::{json, Value};
 

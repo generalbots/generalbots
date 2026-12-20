@@ -249,7 +249,7 @@ pub async fn connect_account_oauth(
         .get_result::<OwnedAccountRow>(&mut conn)
         .optional()
         .map_err(|e| format!("Failed to verify account ownership: {e}"))?
-        .is_some();
+        .is_some_and(|row| row.account_id == account_uuid);
         if !owned {
             return Err("The email account does not exist or is not owned by the caller".to_string());
         }

@@ -1,17 +1,8 @@
 name: Server
 
-# Production server binary — the SaaS/deployment shape, which is the
-# `botserver` default feature set (`all-apps`). Nothing else in the repo builds
-# it: `ci.yml` compiles `--features desktop-local` (an audit profile, no
-# artifact) and `release.yml` ships the desktop edition, so a change to
-# `botserver` had no path to a deployable binary.
-#
-# WHY `workflow_dispatch` ONLY
-#   A push to `main` fans `ci.yml` out to 30 jobs (measured on run 42755006195),
-#   and the free-plan concurrency budget is ~20 slots. A push-triggered server
-#   build would therefore queue behind CI instead of starting, adding ~10 min of
-#   dead time for an identical result. Dispatch keeps it off the queue. Dispatch
-#   also accepts any ref, so a branch can be built before it is merged.
+# Build-only server distribution. A build/server/* branch validates an
+# unpublished candidate without contacting the srv1 deployment environment.
+# Manual dispatch remains available for any branch and either profile.
 #
 # WHY `--profile fast` AND NOT `--release`
 #   `[profile.release]` is tuned for installer size, not for a server:
@@ -19,15 +10,20 @@ name: Server
 #   Measured on the same runner class and feature set (desktop-local):
 #   release = 23 min of compilation, debug = 4 min 11 s.
 #   `[profile.fast]` (inherits release, `lto = false`, `opt-level = 3`,
-#   `codegen-units = 16`, `strip = true`) keeps the optimised, stripped binary
+#   `codegen-units = 256`, `strip = true`) keeps the optimised, stripped binary
 #   the platform actually runs while removing the fat-LTO link phase.
 #
-# WHAT THIS DOES NOT DO
-#   It does not deploy. Deploying is a manual, reversible step on the host
-#   (stop -> push -> chmod -> start -> health), documented in the runbook. No
-#   SSH credentials are stored in this repository.
+# The srv1 workflow can reuse this build with its debug profile.
+# Only its separate deploy job has access to the srv1 environment.
 
 on:
+  workflow_call:
+    inputs:
+      profile:
+        type: string
+        required: true
+  push:
+    branches: ['build/server/**']
   workflow_dispatch:
     inputs:
       profile:
@@ -51,90 +47,327 @@ env:
   # Keep output stable across runners so the cache key and the artifact name
   # never depend on the host toolchain path.
   CARGO_INCREMENTAL: "0"
+  # Each matrix leg gets its own 4-vCPU runner; 32 oversubscribes it.
+  CARGO_BUILD_JOBS: "4"
+  RUSTFLAGS: "-C debuginfo=0 -C link-arg=-fuse-ld=mold"
+  PROFILE: ${{ inputs.profile || 'fast' }}
 
 jobs:
-  build:
-    name: Build botserver (default features)
+  build-role:
+    name: Build ${{ matrix.binary }}
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - binary: botserver
+            package: botserver
+            build_args: "--no-default-features --features server-supervisor --bin botserver"
+          - binary: botgateway
+            package: botgateway
+            build_args: "--bin botgateway"
+          - binary: botrealtime
+            package: botrealtime-role
+            build_args: "--bin botrealtime"
+          - binary: botoffice
+            package: botoffice
+            build_args: "--bin botoffice"
+          - binary: botagents
+            package: botagents
+            build_args: "--bin botagents"
+          - binary: botinference
+            package: botinference
+            build_args: "--bin botinference"
+          - binary: botvibe-control
+            package: botvibe-control
+            build_args: "--bin botvibe-control"
+          - binary: botvibe-host
+            package: botvibe-host
+            build_args: "--bin botvibe-host"
+          - binary: botmail
+            package: botmail
+            build_args: "--bin botmail"
+          - binary: botscheduler
+            package: botscheduler
+            build_args: "--bin botscheduler"
+          - binary: botintegrationworker
+            package: botintegrationworker
+            build_args: "--bin botintegrationworker"
+          - binary: botui
+            package: botui
+            build_args: "--bin botui"
+          - binary: botserver-tools
+            package: botcheck
+            build_args: "--no-default-features --features tools --bin botserver-tools"
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.3.0
 
-      # Same composite action the rest of CI uses: Debian build deps (clang +
-      # mold, so the link is not the bottleneck), the pinned stable toolchain
-      # and the shared Cargo cache. The cache scope is per profile, because a
-      # `fast` target dir and a `release` target dir never share artifacts and
-      # would otherwise evict one another on every run.
       - name: Rust setup
         uses: ./.github/actions/rust-setup
         with:
-          cache-scope: server-${{ inputs.profile }}
+          cache-scope: server-${{ env.PROFILE }}-${{ matrix.binary }}
 
-      - name: Build botserver
-        run: cargo build -p botserver --profile "${{ inputs.profile }}"
-
-      # The UI is a separate binary that serves `botui/ui` from disk; the
-      # standalone build is what the host runs. Built with the same profile so
-      # one `target/<profile>/` holds the whole deployable set.
-      - name: Build botui
-        run: cargo build -p botui --profile "${{ inputs.profile }}"
-
-      - name: Assemble the deployable bundle
+      - name: Build ${{ matrix.binary }} independently
         run: |
           set -euo pipefail
-          profile="${{ inputs.profile }}"
-          out="$RUNNER_TEMP/server-bundle"
-          mkdir -p "$out/ui"
+          profile_args=()
+          case "$PROFILE" in
+            debug) ;;
+            fast|release) profile_args+=(--profile "$PROFILE") ;;
+            *) echo "unknown profile: $PROFILE" >&2; exit 2 ;;
+          esac
+          read -r -a build_args <<< "${{ matrix.build_args }}"
+          if [[ "${{ matrix.binary }}" == "botserver-tools" ]]; then
+            cargo build --locked --manifest-path scripts/botcheck/Cargo.toml \
+              --target-dir "$GITHUB_WORKSPACE/target" \
+              "${profile_args[@]}" "${build_args[@]}"
+          else
+            cargo build --locked "${profile_args[@]}" -p "${{ matrix.package }}" \
+              "${build_args[@]}"
+          fi
 
-          install -m 0755 "target/$profile/botserver" "$out/botserver"
-          install -m 0755 "target/$profile/botui" "$out/botui"
-          cp -a botui/ui/. "$out/ui/"
+      - name: Verify ${{ matrix.binary }} independently
+        run: |
+          set -euo pipefail
+          bin="target/$PROFILE/${{ matrix.binary }}"
+          test -x "$bin"
+          case "${{ matrix.binary }}" in
+            botserver) ;;
+            botui) timeout 15 "$bin" --help | grep -q -- '--surface' ;;
+            botserver-tools) timeout 15 "$bin" --help | grep -q 'usage: botserver-tools' ;;
+            *)
+              timeout 15 "$bin" --print-role-spec |
+                jq -er --arg bin "${{ matrix.binary }}" \
+                  'if .binary == $bin and (.capabilities | length) > 0 then true else error("invalid role spec for " + $bin) end' >/dev/null
+              ;;
+          esac
 
-          # Deployment metadata, so an operator can tell two artifacts apart
-          # without unpacking the binaries.
-          {
-            echo "commit=$(git rev-parse HEAD)"
-            echo "ref=${{ github.ref_name }}"
-            echo "profile=$profile"
-            echo "built=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-          } > "$out/BUILD-INFO"
+      - name: Test ${{ matrix.binary }} standalone
+        run: |
+          set -euo pipefail
+          if [[ "${{ matrix.binary }}" == "botrealtime" ]]; then
+            profile_args=()
+            case "$PROFILE" in
+              debug) ;;
+              fast|release) profile_args+=(--profile "$PROFILE") ;;
+            esac
+            cargo test --locked "${profile_args[@]}" -p botrealtime-role --test process
+          fi
 
-          tar -C "$RUNNER_TEMP" -czf "$RUNNER_TEMP/server-$profile.tar.gz" server-bundle
-          ( cd "$RUNNER_TEMP" && sha256sum "server-$profile.tar.gz" > SHA256SUMS )
+      - name: Upload ${{ matrix.binary }} artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: server-bin-${{ matrix.binary }}
+          path: target/${{ env.PROFILE }}/${{ matrix.binary }}
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
 
-          ls -l "$RUNNER_TEMP/server-$profile.tar.gz" "$out/botserver" "$out/botui"
+  build:
+    name: Assemble, verify and boot the partitioned distribution
+    needs: build-role
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: gb
+          POSTGRES_PASSWORD: gb
+          POSTGRES_DB: botserver
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U gb -d botserver"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 30
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.3.0
+
+      - name: Download partitioned binaries
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          pattern: server-bin-*
+          merge-multiple: true
+          path: target/${{ env.PROFILE }}
+
+      - name: Verify partitioned binaries are present and executable
+        run: |
+          set -euo pipefail
+          while read -r bin; do
+            test -f "target/$PROFILE/$bin" || { echo "Missing partitioned binary: $bin" >&2; exit 1; }
+            chmod 755 "target/$PROFILE/$bin"
+          done < scripts/server-binaries.txt
+
+      - name: Assemble and verify the deployable bundle
+        run: |
+          set -euo pipefail
+          scripts/server-bundle.sh "$PROFILE" "$RUNNER_TEMP"
+          (cd "$RUNNER_TEMP" && sha256sum -c SHA256SUMS && tar -xzf "server-$PROFILE.tar.gz")
+          scripts/verify-server-bundle.sh "$RUNNER_TEMP/server-bundle"
+
+      - name: Boot the unpacked server with a disposable database
+        env:
+          DATABASE_URL: postgres://gb:gb@127.0.0.1:5432/botserver
+          CACHE_URL: redis://127.0.0.1:6379
+          VAULT_ADDR: https://vault.smoke.invalid:8200
+          BOTSERVER_DISABLE_TLS: "1"
+          BOTSERVER_ENV: development
+          BOTSERVER_STACK_PATH: ${{ runner.temp }}/test-stack
+        run: |
+          mkdir -p "$BOTSERVER_STACK_PATH/conf/system" "$BOTSERVER_STACK_PATH/conf/directory"
+          printf '%s' 'ci-smoke-token' > "$BOTSERVER_STACK_PATH/conf/directory/admin-pat.txt"
+          printf '%s\n' '{"base_url":"http://127.0.0.1:8099","saas_base_url":"http://127.0.0.1:8080","service_token":"ci-smoke-token","allow_insecure_http":true,"oc_path":"/tmp/oc"}' > "$BOTSERVER_STACK_PATH/conf/system/directory_config.json"
+          scripts/smoke-server-bundle.sh "$RUNNER_TEMP/server-bundle"
+          GB_SMOKE_CONTAINER=1 scripts/smoke-server-bundle.sh "$RUNNER_TEMP/server-bundle"
 
       - name: Report the artifact contents
         run: |
           set -euo pipefail
-          profile="${{ inputs.profile }}"
+          profile="$PROFILE"
           out="$RUNNER_TEMP/server-bundle"
           {
             echo "### Server bundle (${profile})"
             echo
             echo "| file | size |"
             echo "|---|---|"
-            for f in botserver botui; do
+            while read -r f; do
               printf "| \`%s\` | %s |\n" "$f" "$(stat -c %s "$out/$f") bytes"
-            done
+            done < scripts/server-binaries.txt
             echo
             echo "Archive: $(stat -c %s "$RUNNER_TEMP/server-$profile.tar.gz") bytes"
             echo
-            echo '```'
-            file "$out/botserver"
-            echo '```'
+            echo '\`\`\`'
+            file "$out/botgateway" "$out/botrealtime"
+            echo '\`\`\`'
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload the server bundle
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: server-${{ inputs.profile }}-${{ github.sha }}
+          name: server-${{ env.PROFILE }}-${{ github.sha }}
           path: |
-            ${{ runner.temp }}/server-${{ inputs.profile }}.tar.gz
+            ${{ runner.temp }}/server-${{ env.PROFILE }}.tar.gz
             ${{ runner.temp }}/SHA256SUMS
           if-no-files-found: error
           retention-days: 14
-          # The archive is already deflated; re-compressing it costs minutes and
-          # saves almost nothing.
           compression-level: 0
+
+  incus-install:
+    name: Exercise the component installer on a clean Incus host
+    if: startsWith(github.ref, 'refs/heads/build/server/')
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: server-${{ env.PROFILE }}-${{ github.sha }}
+      - name: Install Vault on a disposable instance
+        run: |
+          set -euo pipefail
+          umask 077
+          sha256sum -c SHA256SUMS
+          tar -xzf "server-$PROFILE.tar.gz"
+          cd server-bundle
+          sha256sum -c --quiet CONTENTS.sha256
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends incus dnsmasq-base libpq5
+          sudo incus admin init --auto
+          stack=$(mktemp -d)
+          trap 'sudo incus delete --force gbci-vault || true' EXIT
+          # The component installer prints connection information. Keep that
+          # output inside the disposable runner and out of the Actions logs.
+          if ! sudo env BOTSERVER_STACK_PATH="$stack" GB_SECRET_DIR="$stack/credentials" \
+            ./botserver install vault --container --tenant gbci > "$stack/install.log" 2>&1; then
+            sudo incus list --format table -c ns
+            sudo incus exec gbci-vault -- systemctl is-active vault || true
+            echo 'Vault component installation failed.' >&2
+            exit 1
+          fi
+          sudo incus list gbci-vault --format json | jq -e 'any(.[]; .name=="gbci-vault" and .status=="Running")'
+          sudo incus exec gbci-vault -- curl -fsS --max-time 10 \
+            --cacert /opt/gbo/conf/system/certificates/ca/ca.crt \
+            https://127.0.0.1:8200/v1/sys/health |
+            jq -e '.initialized == true and .sealed == false'
+          sudo cat "$stack/credentials/vault-token" |
+            sudo incus exec gbci-vault -- bash -c '
+              export VAULT_TOKEN="$(cat)"
+              export VAULT_ADDR=https://127.0.0.1:8200
+              export VAULT_CACERT=/opt/gbo/conf/system/certificates/ca/ca.crt
+              exec /opt/gbo/bin/bao kv get -format=json secret/gbo/tables
+            ' |
+            jq -e '.data.data.username == "gbuser" and (.data.data.password | length > 0)'
+
+      - name: Provision and boot the complete platform on a fresh tenant
+        run: |
+          set -euo pipefail
+          umask 077
+          cd server-bundle
+          stack=$(mktemp -d)
+          # Use a different tenant and stack from the component-level check.
+          sudo env BOTSERVER_STACK_PATH="$stack" GB_SECRET_DIR="$stack/credentials" \
+            BOTSERVER_ENV=development BOTSERVER_HOST=127.0.0.1 GB_REPLICA_ID=ci-incus \
+            ./botserver --container --tenant gbboot > "$stack/startup.log" 2>&1 &
+          pid=$!
+          cleanup() {
+            kill -TERM "$pid" 2>/dev/null || true
+            wait "$pid" 2>/dev/null || true
+            while read -r instance; do
+              if [[ $instance == gbboot-* ]]; then
+                sudo incus delete --force "$instance" || true
+              fi
+            done < <(sudo incus list --format csv -c n)
+          }
+          trap cleanup EXIT
+          ready() {
+            local port
+            for port in 8080 3000 4000 5000; do
+              curl -fs --max-time 5 -o /dev/null "http://127.0.0.1:$port/health" || return 1
+            done
+            curl -fsS --max-time 5 -o /dev/null http://127.0.0.1:3000/suite/desktop.html
+          }
+          for _ in {1..240}; do
+            if ! kill -0 "$pid" 2>/dev/null || ready; then break; fi
+            sleep 10
+          done
+          if ! ready; then
+            sed -nE 's/.*Installing ([a-z0-9_-]+)\.\.\..*/Attempted component installation: \1/p' "$stack/startup.log"
+            sudo incus list --format table -c ns
+            echo 'The fresh Incus platform did not become healthy.' >&2
+            exit 1
+          fi
+          query() {
+            sudo cat "$stack/credentials/vault-token" |
+              sudo incus exec gbboot-vault -- bash -c '
+                export VAULT_TOKEN="$(cat)"
+                export VAULT_ADDR=https://127.0.0.1:8200
+                export VAULT_CACERT=/opt/gbo/conf/system/certificates/ca/ca.crt
+                exec /opt/gbo/bin/bao kv get -field=password secret/gbo/tables
+              ' |
+              sudo incus exec gbboot-tables -- bash -c '
+                export PGPASSWORD="$(cat)"
+                exec /opt/gbo/bin/bin/psql -XAtqw -v ON_ERROR_STOP=1 -h 127.0.0.1 -U gbuser -d botserver -c "$1"
+              ' -- "$1"
+          }
+          local_roles="role IN ('office','agents','inference','vibe','vibe-host','mail','scheduler','integrations')"
+          query "SELECT count(DISTINCT role) FROM scale_workers
+                 WHERE replica_id = 'ci-incus' AND state IN ('ready', 'busy') AND $local_roles
+                   AND last_heartbeat_ms > extract(epoch FROM clock_timestamp())*1000-15000" | grep -Fx 8
+          kill -TERM "$pid"
+          wait "$pid"
+          query "SELECT count(DISTINCT role) FROM scale_workers
+                 WHERE replica_id = 'ci-incus' AND state = 'stopped' AND $local_roles" | grep -Fx 8

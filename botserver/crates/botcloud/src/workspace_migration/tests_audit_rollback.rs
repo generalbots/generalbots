@@ -3,9 +3,7 @@ use super::model::*;
 use chrono::Duration;
 use std::collections::BTreeMap;
 
-#[path = "tests_support.rs"]
-mod support;
-use support::*;
+use super::tests_support::*;
 
 #[test]
 fn completed_checkpoint_cannot_be_failed_and_empty_digests_are_refused() {

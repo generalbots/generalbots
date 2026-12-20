@@ -9,7 +9,7 @@ use uuid::Uuid;
 use crate::ops::VmOps;
 use crate::types::DbPool;
 
-use super::{handler, params, str_arg};
+use super::{params, str_arg};
 
 pub(super) async fn do_backup_snapshot(pool: DbPool, args: Value) -> Result<Value, String> {
     let pid = Uuid::parse_str(&str_arg(&args, "project_id")?)

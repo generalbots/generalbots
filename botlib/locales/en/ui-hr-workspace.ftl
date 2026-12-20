@@ -1,6 +1,5 @@
 hr-net = Net
 hr-days-open = Average days open
-hr-none = No matching records
 hr-open = Open
 hr-draft = Draft
 hr-present = Present
@@ -9,8 +8,6 @@ hr-saved = Saved
 hr-duplicate = This period already exists
 hr-save-failed = Could not save. Check the fields and try again.
 hr-load-failed = Some HR data could not be loaded. Refresh to retry.
-hr-candidates = Candidates
-hr-position = Position
 hr-payroll-draft = Prepare payroll draft
 hr-payroll-note = Save the current month’s active headcount. No pay is calculated or transferred.
 hr-cycle-name = Cycle name

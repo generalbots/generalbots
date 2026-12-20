@@ -371,11 +371,11 @@ pub async fn update_channel(
     }
     let mut conn = pool.get().map_err(internal)?;
     let current = sql_query(
-        "SELECT name, slug FROM meet_channels WHERE id = $1 AND room_id = $2",
+        "SELECT slug FROM meet_channels WHERE id = $1 AND room_id = $2",
     )
     .bind::<DieselUuid, _>(channel_id)
     .bind::<DieselUuid, _>(room_id)
-    .get_result::<NameSlugRow>(&mut conn)
+    .get_result::<SlugRow>(&mut conn)
     .optional()
     .map_err(internal)?
     .ok_or(ConversationError::UnknownChannel)?;
@@ -460,9 +460,7 @@ pub async fn update_channel(
 }
 
 #[derive(diesel::QueryableByName)]
-struct NameSlugRow {
-    #[diesel(sql_type = Text)]
-    name: String,
+struct SlugRow {
     #[diesel(sql_type = Text)]
     slug: String,
 }

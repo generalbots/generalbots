@@ -184,6 +184,7 @@ pub fn extract_if_present() -> Result<Option<PathBuf>> {
 
 /// Whether the argument list is exactly `[exe, "--agent-runtime-remove-silent"]`.
 /// Pure function so the matching rule is testable without side effects.
+#[cfg(any(feature = "desktop-local", test))]
 pub(crate) fn is_agent_runtime_remove_silent(args: &[String]) -> bool {
     args.len() == 2 && args[1] == "--agent-runtime-remove-silent"
 }

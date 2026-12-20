@@ -1,6 +1,5 @@
 //! Session resolution and persistence shared by chart mutations (#4211/#4214).
 
-use crate::auth::SheetUser;
 use crate::state::SheetState;
 use crate::types::Spreadsheet;
 use axum::http::StatusCode;

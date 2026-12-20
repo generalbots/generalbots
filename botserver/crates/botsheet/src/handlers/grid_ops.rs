@@ -220,6 +220,11 @@ pub async fn handle_paste(
     // paste is recorded without awaiting here.
     drop(workbook);
     drop(graphs);
+    let recalc_ms = recalc_started.elapsed().as_secs_f64() * 1000.0;
+    let metrics = Arc::clone(&state.metrics_collector);
+    tokio::spawn(async move {
+        record_office_recalc_optional(Some(metrics.as_ref()), recalc_ms, "sheet").await;
+    });
     sheet.updated_at = Utc::now();
     state.sessions.record(
         &session,

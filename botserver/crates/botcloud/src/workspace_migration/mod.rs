@@ -29,6 +29,8 @@ pub mod store;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
+mod tests_support;
+#[cfg(test)]
 mod tests_audit;
 #[cfg(test)]
 mod tests_audit_rollback;

@@ -59,14 +59,6 @@ pub(crate) fn serve_mime_for(path: &str) -> &'static str {
     }
 }
 
-/// Percent-encode a path for use as a query-parameter value. Keeps only `/` and
-/// unreserved characters readable; encodes `?`, `&`, `=`, `+`, `%` etc. so the
-/// whole original URL (path + query) round-trips through `Query<VmPreviewQuery>`
-/// without being split at the first `&`.
-pub(crate) fn urlencode_path(path: &str) -> String {
-    super::preview_html::urlencode_path(path)
-}
-
 /// Rewrite relative `src`/`href` asset URLs in an HTML document so sub-resources
 /// carry the same `?token=` used for the iframe itself (embedded Browser iframes
 /// cannot set an Authorization header). Absolute, root-relative, scheme-relative,

@@ -176,15 +176,15 @@ pub(super) fn require_bot_admin(
         .map_err(|error| err_db(locale, StatusCode::INTERNAL_SERVER_ERROR, error))?;
     #[derive(QueryableByName)]
     struct Row {
-        #[diesel(sql_type = Text)]
-        id: String,
+        #[diesel(sql_type = diesel::sql_types::Uuid)]
+        id: Uuid,
     }
-    let exists = diesel::sql_query("SELECT id::text AS id FROM bots WHERE id = $1 LIMIT 1")
+    let exists = diesel::sql_query("SELECT id FROM bots WHERE id = $1 LIMIT 1")
         .bind::<diesel::sql_types::Uuid, _>(bot_id)
         .get_result::<Row>(&mut conn)
         .optional()
         .map_err(|error| err_db(locale, StatusCode::INTERNAL_SERVER_ERROR, error))?;
-    if exists.is_none() {
+    if exists.map(|row| row.id) != Some(bot_id) {
         return Err(err(locale, StatusCode::NOT_FOUND, "error-bot-not-found"));
     }
     drop(conn);

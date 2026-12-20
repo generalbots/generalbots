@@ -241,15 +241,27 @@ pub async fn handle_load_from_drive(
     // viewport instead of failing the open or materialising every cell. The
     // response names the truncation and where the next window starts; the full
     // package stays server-side and `/window` streams later rectangles.
+    let budget = crate::handlers::admission::import_budget(WorkClass::SheetsImport);
+    let is_xlsx = matches!(ext.as_str(), "xlsx" | "xlsm");
+    // Large previews retain the compressed package and a bounded viewport.
+    // Price them using the Drive payload limit. Full parsing reserves the
+    // higher Sheets expansion allowance from the same process-wide ledger.
+    let admission_class = if is_xlsx && bytes.len() as u64 > budget.max_bytes {
+        WorkClass::DriveUpload
+    } else {
+        WorkClass::SheetsImport
+    };
+    let _permit = admit(admission_class, bytes.len() as u64, Some(&user_id)).await?;
     let mut preflight_passed = false;
     #[cfg(feature = "xlsx")]
-    if matches!(ext.as_str(), "xlsx" | "xlsm") {
-        let budget = crate::handlers::admission::import_budget(WorkClass::SheetsImport);
+    if is_xlsx {
         if crate::storage::xlsx_first_window::needs_first_window(
             &bytes,
             budget.max_bytes,
             budget.max_rows,
-        ) {
+        )
+        .map_err(|error| (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": error }))))?
+        {
             let range = crate::storage::xlsx_first_window::XlsxWindowRange::first_viewport();
             let (preview, window) = crate::storage::xlsx_first_window::build_preview_sheet(
                 bytes,
@@ -381,7 +393,7 @@ pub async fn handle_load_from_drive(
         // writes a named sibling instead of overwriting the source), and a
         // future format-aware patcher can use it. `csv`/`tsv` have no package.
         source_bytes: if retains_snapshot(&ext) {
-            Some(bytes.clone())
+            Some(bytes)
         } else {
             None
         },

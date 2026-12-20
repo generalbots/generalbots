@@ -12,8 +12,9 @@ automation = []
 tasks = []
 drive = []
 security = []
-llm = []
-vibe = ["dep:botdeployment"]
+# The deployment client is used inside the LLM-only create_site module.
+llm = ["dep:botdeployment"]
+vibe = []
 
 [dependencies]
 botcoresecrets = { workspace = true }

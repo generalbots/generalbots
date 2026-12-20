@@ -4,7 +4,6 @@
 //! within the file-size limit while the recipient-state rules live in one
 //! place.
 
-use diesel::prelude::*;
 use serde_json::{Map, Value};
 use uuid::Uuid;
 

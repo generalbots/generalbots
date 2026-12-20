@@ -254,6 +254,7 @@ fn load_legacy_rows(
              OR branch_id IN (SELECT branch_id FROM scoped_branches) \
           ORDER BY 1, 2",
     )
+    .bind::<diesel::sql_types::Uuid, _>(installation_id)
     .load::<LegacySourceRow>(conn)
     .map_err(|e| db_refusal("reconciliation legacy rows", e))?;
     Ok(rows
@@ -262,7 +263,7 @@ fn load_legacy_rows(
             let kind = RecordKind::parse(&r.kind).unwrap_or(RecordKind::Invoice);
             let candidate_branch_ids = candidate_branches(conn, r.customer_email.as_deref(), r.branch_id);
             let branch_id = r.branch_id.or_else(|| {
-                (candidate_branch_ids.len() == 1).then_some(candidate_branch_ids[0])
+                (candidate_branch_ids.len() == 1).then(|| candidate_branch_ids[0])
             });
             LegacyCommercialRow {
                 source_table: r.source_table,
@@ -323,7 +324,7 @@ fn start_reconciliation_run(
         id: Uuid,
     }
     let run_id = Uuid::new_v4();
-    diesel::sql_query(
+    let inserted = diesel::sql_query(
         "INSERT INTO saas_reconciliation_runs \
          (id, installation_id, status, dry_run, checkpoint, counts, currency_totals, \
           started_by, created_at, updated_at) \
@@ -335,7 +336,7 @@ fn start_reconciliation_run(
     .bind::<diesel::sql_types::Nullable<diesel::sql_types::Uuid>, _>(started_by)
     .get_result::<IdRow>(conn)
     .map_err(|e| db_refusal("reconciliation run start", e))?;
-    Ok(run_id)
+    Ok(inserted.id)
 }
 
 fn persist_assignment(

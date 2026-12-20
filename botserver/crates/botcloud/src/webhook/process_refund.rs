@@ -11,7 +11,6 @@ use super::invoice_repository::{
 };
 use super::processor_mapping::current_processor_identity;
 use bigdecimal::BigDecimal;
-use diesel::Connection;
 use diesel::OptionalExtension;
 use botbilling::api_models::{bd, bd_to_f64, BillingInvoice};
 use botbilling::schema::billing_invoices;

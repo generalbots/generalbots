@@ -22,6 +22,7 @@
 use super::*;
 
 /// The requested level is not one of the four documented ones.
+#[cfg(test)]
 pub(crate) const REASON_UNKNOWN_LEVEL: &str = "unknown_level";
 /// A department/team objective is missing the unit it belongs to.
 pub(crate) const REASON_UNIT_REQUIRED: &str = "unit_required";

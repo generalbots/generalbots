@@ -77,7 +77,6 @@ async fn drain_pages_async(
         let mut pages: Vec<Value> = Vec::new();
         let mut cursor = original_cursor.map(str::to_string);
         let mut previous_cursor: Option<String> = None;
-        let mut restart = false;
         loop {
             if pages.len() >= MAX_PLAID_PAGES {
                 return Err(PlaidError::IncompletePages);
@@ -88,7 +87,6 @@ async fn drain_pages_async(
                     let error = classify_client_error(&detail);
                     if matches!(error, PlaidError::MutationDuringPagination) && restarts_left > 0 {
                         restarts_left -= 1;
-                        restart = true;
                         break;
                     }
                     return Err(error);
@@ -98,7 +96,6 @@ async fn drain_pages_async(
                 let error = classify_plaid_error(400, &code);
                 if matches!(error, PlaidError::MutationDuringPagination) && restarts_left > 0 {
                     restarts_left -= 1;
-                    restart = true;
                     break;
                 }
                 return Err(error);
@@ -124,9 +121,6 @@ async fn drain_pages_async(
             if !has_more {
                 return Ok(pages);
             }
-        }
-        if !restart {
-            return Err(PlaidError::IncompletePages);
         }
     }
 }

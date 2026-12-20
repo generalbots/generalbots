@@ -81,8 +81,6 @@ pub(crate) fn workspace_membership_permits(
 struct RecipientRow {
     #[diesel(sql_type = SqlUuid)]
     id: uuid::Uuid,
-    #[diesel(sql_type = Text)]
-    email: String,
 }
 
 #[derive(QueryableByName)]
@@ -126,7 +124,7 @@ pub(crate) fn resolve_share_recipient(
     caller_org: Option<uuid::Uuid>,
 ) -> Result<RecipientResolution, diesel::result::Error> {
     let found = diesel::sql_query(
-        "SELECT id, email FROM users \
+        "SELECT id FROM users \
          WHERE lower(btrim(email)) = $1 AND is_active = true \
          ORDER BY created_at DESC LIMIT 1",
     )

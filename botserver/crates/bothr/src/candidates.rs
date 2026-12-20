@@ -1,14 +1,19 @@
 //! Candidate queues reconcile People profiles with XRM contacts in the signed
 //! workspace. A review records a decision without modifying either source.
 use axum::{
-    extract::{Json, Path, Query},
+    extract::{Json, Path},
     http::{HeaderMap, StatusCode},
 };
 use botcore::shared::tenant;
 use diesel::{
-    sql_types::{BigInt, Bool, Jsonb, Nullable, Text, Uuid as SqlUuid},
+    sql_types::{Jsonb, Nullable, Text, Uuid as SqlUuid},
     PgConnection, RunQueryDsl,
 };
+#[cfg(test)]
+use axum::extract::Query;
+#[cfg(test)]
+use diesel::sql_types::{BigInt, Bool};
+#[cfg(test)]
 use serde::Deserialize;
 use serde_json::{json, Value};
 use uuid::Uuid;
@@ -29,6 +34,8 @@ async fn with_db(work: impl FnOnce(&mut PgConnection) -> Response + Send + 'stat
     .map_err(|_| (StatusCode::SERVICE_UNAVAILABLE, "HR unavailable".to_owned()))?
 }
 
+// Only the review endpoint is mounted today. Keep the queue contract in the router test.
+#[cfg(test)]
 #[derive(Deserialize)]
 pub(crate) struct Filter {
     review: Option<bool>,
@@ -38,6 +45,7 @@ pub(crate) struct Filter {
     with_reviews: bool,
 }
 
+#[cfg(test)]
 #[derive(diesel::QueryableByName)]
 struct Entry {
     #[diesel(sql_type = SqlUuid)]
@@ -56,11 +64,12 @@ struct Entry {
 
 /// Existing review clients use a bare GET. The queue always supplies its
 /// review flag, search or offset. Only the review panel needs decision data.
+#[cfg(test)]
 pub(crate) async fn list_candidates(headers: HeaderMap, Query(query): Query<Filter>) -> Response {
     if query.review.is_none() && query.q.is_none() && query.offset.is_none() && !query.with_reviews {
         return list_candidate_reviews(headers).await;
     }
-    let branch = resolve_branch(&headers)?;
+    let branch = resolve_branch(&headers);
     let review = query.review.unwrap_or(false);
     let offset = query.offset.unwrap_or(0).clamp(0, 1_000_000);
     let term: String = query.q.unwrap_or_default().trim().chars().take(120).collect();
@@ -204,7 +213,7 @@ pub async fn review_candidate(
     Path(contact_id): Path<Uuid>,
     Json(item): Json<Value>,
 ) -> Response {
-    let branch = resolve_branch(&headers)?;
+    let branch = resolve_branch(&headers);
     let actor = tenant::email_from_claims(&headers)
         .filter(|email| !email.trim().is_empty())
         .or_else(|| tenant::user_id_from_claims(&headers))
@@ -283,7 +292,7 @@ pub async fn review_candidate(
 
 /// GET /api/hr/candidates/reviews lists decisions in the current workspace.
 pub async fn list_candidate_reviews(headers: HeaderMap) -> Response {
-    let branch = resolve_branch(&headers)?;
+    let branch = resolve_branch(&headers);
     with_db(move |conn| {
         let rows = diesel::sql_query(
             "SELECT jsonb_build_object(
@@ -308,6 +317,14 @@ pub async fn list_candidate_reviews(headers: HeaderMap) -> Response {
 #[cfg(test)]
 mod candidate_review_tests {
     use super::*;
+
+    #[test]
+    fn candidate_queue_accepts_hr_access_middleware() {
+        let router = axum::Router::<()>::new()
+            .route("/api/hr/candidates", axum::routing::get(list_candidates))
+            .route_layer(axum::middleware::from_fn(crate::access::require_hr_access));
+        assert!(router.has_routes());
+    }
 
     #[test]
     fn dispositions_accept_case_and_whitespace() {

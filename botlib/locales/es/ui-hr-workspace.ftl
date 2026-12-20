@@ -1,6 +1,5 @@
 hr-net = Neto
 hr-days-open = Media de días abiertos
-hr-none = No hay registros coincidentes
 hr-open = Abierta
 hr-draft = Borrador
 hr-present = Presente
@@ -9,8 +8,6 @@ hr-saved = Guardado
 hr-duplicate = Este período ya existe
 hr-save-failed = No se pudo guardar. Revisa los campos e inténtalo de nuevo.
 hr-load-failed = Faltan datos de RR. HH. Actualiza para volver a intentarlo.
-hr-candidates = Candidatos
-hr-position = Puesto
 hr-payroll-draft = Preparar borrador de nómina
 hr-payroll-note = Guarda el número de empleados activos del mes. No se calculan ni transfieren pagos.
 hr-cycle-name = Nombre del ciclo

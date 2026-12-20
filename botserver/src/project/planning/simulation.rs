@@ -4,7 +4,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use chrono::{NaiveDate, Utc};
+use chrono::NaiveDate;
 use uuid::Uuid;
 
 use crate::project::{DependencyType, ProjectSettings};
@@ -424,7 +424,7 @@ fn serial_bottleneck(
         return None;
     }
     critical.sort_by_key(|e| (e.early_start, e.early_finish, e.wbs.clone()));
-    let first = critical.first()?.clone();
+    let first = *critical.first()?;
     let last = critical.last()?;
     let names: Vec<String> = critical.iter().map(|e| e.name.clone()).collect();
     let gate = tasks

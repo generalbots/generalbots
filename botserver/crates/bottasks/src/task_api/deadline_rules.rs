@@ -37,10 +37,6 @@ pub(crate) const BLOCKED_STATUSES: &[&str] = &[
     "on_hold",
 ];
 
-/// SQL list of terminal states used by counters and list filters.
-pub(crate) const TERMINAL_STATUS_SQL: &str =
-    "'done','complete','completed','resolved','canceled','cancelled'";
-
 /// SQL list of states excluded from at-risk counts and reminders.
 pub(crate) const RISK_EXCLUDED_STATUS_SQL: &str =
     "'done','complete','completed','resolved','canceled','cancelled','paused','on_hold'";

@@ -142,6 +142,32 @@ fn detects_command_surfaces() {
             "node-generated-workflow",
         ),
         (
+            "scripts/generate.rs",
+            "let script = r#\"npm ci\"#;",
+            "node-command",
+        ),
+        (
+            "scripts/generate.rs",
+            "let script = r#\"python3 -m pip install example\"#;",
+            "python-command",
+        ),
+        // Fixture output must not hide an actual command chained onto an
+        // installer error line. The detector's output filter is intentionally
+        // limited to standalone captured output.
+        (
+            "scripts/generate.rs",
+            r##"let script = r#"npm ERR!; npm ci"#;"##,
+            "node-command",
+        ),
+        // A JavaScript variable named `node` can precede a real command in the
+        // same generated script; masking that identifier must preserve the
+        // later shell command.
+        (
+            "scripts/generate.rs",
+            r##"let script = r#"node = document.querySelector('main'); npm ci"#;"##,
+            "node-command",
+        ),
+        (
             ".github/workflows/ci.yml",
             "steps:\n  - uses: actions/setup-node@v4",
             "node-workflow",
@@ -191,6 +217,16 @@ fn ignores_prose_data_and_browser_code() {
         ("scripts/setup.sh", "echo \"python -m tool\"\n# npm ci"),
         ("scripts/build.rs", "//! Example: Command::new(\"node\")\nlet label = \"Python runtime support\";"),
         ("scripts/build.rs", "fn check() { let name = \"node\"; }"),
+        ("scripts/fixture.rs", "let output = \"Python 3.12.0\\n\";"),
+        ("scripts/fixture.rs", "let output = \"pip 24.0\\n\";"),
+        (
+            "scripts/fixture.rs",
+            r##"let javascript = r#"function walk(node) { node.children.forEach(walk); }"#;"##,
+        ),
+        (
+            "scripts/fixture.rs",
+            r##"let output = r#"npm ERR! network request failed\nPython 3.12.0\npip dependency install failed"#;"##,
+        ),
         (".github/workflows/ci.yml", "steps:\n  - name: npm ci\n    run: cargo check"),
     ] {
         assert!(scan_text(path, text).is_empty(), "{path}");

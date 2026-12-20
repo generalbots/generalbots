@@ -9,10 +9,8 @@ use uuid::Uuid;
 
 use crate::deadline::{
     add_business_minutes, parse_timezone, plan_reminder_jobs, ReminderPolicy, ReminderStage,
-    ResolvedDeadline,
 };
 use crate::schema::tasks;
-use crate::state::TasksState;
 use crate::task_api::deadline_rules::{
     is_paused_status, is_terminal_status, needs_owner_followup,
 };
@@ -1140,19 +1138,6 @@ pub(crate) fn policy_draft(
     }
 }
 
-/// Reconciles a task loaded from storage on the shared scheduler pool.
-pub(crate) fn reconcile_task_by_id(
-    state: &TasksState,
-    task_id: Uuid,
-    branch_id: Uuid,
-) -> Result<(), String> {
-    let mut conn = state.pool.get().map_err(|error| format!("Pool error: {error}"))?;
-    if let Some(task) = load_task(&mut conn, task_id, branch_id)? {
-        reconcile_task_reminders(&mut conn, &task)?;
-    }
-    Ok(())
-}
-
 /// True when a task has an incomplete prerequisite in the same branch.
 pub(crate) fn blocked_by_incomplete_dependency(
     conn: &mut PgConnection,
@@ -1221,14 +1206,5 @@ pub(crate) fn stage_requires_owner(stage: &str) -> bool {
             | Some(ReminderStage::Grace)
             | Some(ReminderStage::Followup)
             | Some(ReminderStage::Redistribute)
-    )
-}
-
-pub(crate) fn stored_deadline(task: &Task) -> ResolvedDeadline {
-    ResolvedDeadline::from_stored(
-        task.due_date,
-        task.due_all_day,
-        task.due_timezone.clone(),
-        task.due_date_only,
     )
 }

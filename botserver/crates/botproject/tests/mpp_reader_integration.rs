@@ -334,7 +334,7 @@ fn unreadable_fixtures_are_named_refusals_and_never_create_a_project() {
     ];
     for (bytes, expected) in cases {
         let error = service
-            .import(bytes.as_slice(), mpp_options())
+            .import(bytes, mpp_options())
             .expect_err("unreadable input must be refused");
         assert!(
             error.to_lowercase().contains(&expected.to_lowercase()),
@@ -344,7 +344,7 @@ fn unreadable_fixtures_are_named_refusals_and_never_create_a_project() {
         assert!(error.contains("XML"), "{error}");
     }
     let error = service
-        .import(NOT_COMPOUND.as_slice(), mpp_options())
+        .import(NOT_COMPOUND, mpp_options())
         .expect_err("renamed text is not a compound document");
     assert!(error.contains("not a Microsoft Project"));
     assert!(error.contains("No project was created"));

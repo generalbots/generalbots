@@ -19,7 +19,7 @@ use serde_json::{json, Value};
 use std::sync::Arc;
 use uuid::Uuid;
 
-use crate::campaign_audience::{conflict, resolve, targeted};
+use crate::campaign_audience::{resolve, targeted};
 use crate::campaigns::XrmCampaign;
 use crate::schema::marketing_campaigns;
 use crate::segment::{preview_wire_segment, suppressed_xrm_emails, WireSegment};
@@ -90,18 +90,35 @@ fn note_of(note: Option<&str>) -> Option<String> {
     note.map(|value| value.chars().take(2000).collect())
 }
 
+type ApprovalError = (StatusCode, Json<Value>);
+
+fn approval_conflict(reason: &str) -> ApprovalError {
+    (StatusCode::CONFLICT, Json(json!({"error": "approval_conflict", "reason": reason})))
+}
+
+fn approval_error((status, message): (StatusCode, String)) -> ApprovalError {
+    if status == StatusCode::CONFLICT {
+        return approval_conflict("stale_review");
+    }
+    if status.is_server_error() {
+        log::error!("Campaign approval failed: {message}");
+        return (status, Json(json!({"error": "approval_unavailable"})));
+    }
+    (status, Json(json!({"error": message})))
+}
+
 /// `POST /api/xrm/campaigns/:id/approval` — request, approve or reject a draft.
 pub async fn set_campaign_approval(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
     Path(id): Path<Uuid>,
     Json(req): Json<ApprovalRequest>,
-) -> ApiResult<Json<Value>> {
+) -> Result<Json<Value>, ApprovalError> {
     let mut conn = state
         .conn
         .get()
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?;
-    let campaign = load_campaign(&mut conn, &headers, id)?;
+        .map_err(|e| approval_error((StatusCode::INTERNAL_SERVER_ERROR, e.to_string())))?;
+    let campaign = load_campaign(&mut conn, &headers, id).map_err(approval_error)?;
     // A campaign that is already delivering or delivered can no longer change
     // its review decision; otherwise a late request could overwrite the
     // approval that authorised the send.
@@ -111,7 +128,7 @@ pub async fn set_campaign_approval(
             Some("sending" | "sent" | "completed")
         )
     {
-        return Err(conflict());
+        return Err(approval_conflict("delivery_started"));
     }
     let actor = crate::scope::email_from_jwt(&headers)
         .or_else(|| crate::scope::email_from_session(&headers))
@@ -121,7 +138,7 @@ pub async fn set_campaign_approval(
     if matches!(req.action.as_str(), "approve" | "reject") && actor == "unknown" {
         return Err((
             StatusCode::FORBIDDEN,
-            "a verified reviewer is required".to_string(),
+            Json(json!({"error": "verified_reviewer_required"})),
         ));
     }
     let note = note_of(req.note.as_deref());
@@ -141,22 +158,25 @@ pub async fn set_campaign_approval(
 
     if targeted(&campaign) {
         if campaign.status.as_deref() != Some("draft") || campaign.sent_at.is_some() {
-            return Err(conflict());
+            return Err(approval_conflict("not_draft"));
         }
         if req.action != "reject" {
-            let audience = resolve(&mut conn, &campaign)?;
+            let audience = resolve(&mut conn, &campaign).map_err(approval_error)?;
             let reviewed = metrics.get("approval").and_then(|value| value["fingerprint"].as_str());
-            if audience.contacts.is_empty() || req.fingerprint.as_ref() != Some(&audience.fingerprint)
+            if audience.contacts.is_empty() {
+                return Err(approval_conflict("empty_audience"));
+            }
+            if req.fingerprint.as_ref() != Some(&audience.fingerprint)
                 || (req.action == "approve" && reviewed != Some(audience.fingerprint.as_str()))
                 || ["subject", "body"].iter().any(|key| metrics.get(*key).and_then(Value::as_str).unwrap_or("").trim().is_empty()) {
-                return Err(conflict());
+                return Err(approval_conflict("stale_review"));
             }
         }
     }
     let mut approval = match req.action.as_str() {
         "request" => {
             if previous == "approved" {
-                return Err((StatusCode::CONFLICT, "already approved".to_string()));
+                return Err(approval_conflict("already_approved"));
             }
             json!({
                 "state": "pending",
@@ -167,10 +187,7 @@ pub async fn set_campaign_approval(
         }
         "approve" | "reject" => {
             if previous != "pending" {
-                return Err((
-                    StatusCode::CONFLICT,
-                    "approval not pending".to_string(),
-                ));
+                return Err(approval_conflict("not_pending"));
             }
             let requested_by = metrics
                 .get("approval")
@@ -179,7 +196,7 @@ pub async fn set_campaign_approval(
                 .map(str::trim)
                 .unwrap_or("");
             if requested_by.is_empty() {
-                return Err(conflict());
+                return Err(approval_conflict("stale_review"));
             }
             let state = if req.action == "approve" {
                 "approved"
@@ -195,7 +212,7 @@ pub async fn set_campaign_approval(
                 "note": note,
             })
         }
-        _ => return Err((StatusCode::BAD_REQUEST, "unknown approval action".to_string())),
+        _ => return Err((StatusCode::BAD_REQUEST, Json(json!({"error": "unknown_approval_action"})))),
     };
     if req.action == "approve" {
         // #3614 — bind the decision to the pinned content the reviewer saw.
@@ -216,7 +233,7 @@ pub async fn set_campaign_approval(
                 .fingerprint
                 .clone()
                 .map(Value::String)
-                .or(previous_fingerprint.clone()),
+                .or(previous_fingerprint.clone().map(Value::String)),
             _ => req.fingerprint.clone().map(Value::String),
         };
         approval["fingerprint"] = fingerprint.unwrap_or(Value::Null);
@@ -231,8 +248,8 @@ pub async fn set_campaign_approval(
         marketing_campaigns::updated_at.eq(Some(Utc::now())),
     ))
     .execute(&mut conn)
-    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
-    if changed != 1 { return Err(conflict()); }
+    .map_err(|e| approval_error((StatusCode::INTERNAL_SERVER_ERROR, e.to_string())))?;
+    if changed != 1 { return Err(approval_conflict("concurrent_update")); }
     Ok(Json(json!({ "approval": approval, "previous": previous })))
 }
 

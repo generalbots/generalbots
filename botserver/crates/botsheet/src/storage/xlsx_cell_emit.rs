@@ -96,22 +96,9 @@ pub(super) fn parse_attributes(opening: &str) -> Vec<(&str, &str)> {
     out
 }
 
-/// Reads the value of `name` from an opening tag.
-pub(super) fn attribute<'a>(opening: &'a str, name: &str) -> Option<&'a str> {
-    parse_attributes(opening)
-        .into_iter()
-        .find(|(key, _)| *key == name)
-        .map(|(_, value)| value)
-}
-
 /// Escapes the entities an XML text node/attribute needs.
 pub(super) fn xml_escape(s: &str) -> String {
     super::xlsx_xml::xml_escape(s, true)
-}
-
-/// Decodes named and numeric XML character references.
-pub(super) fn xml_unescape(s: &str) -> String {
-    super::xlsx_xml::xml_unescape(s)
 }
 
 /// Parses a `"row,col"` model key (0-based, the grid's convention).

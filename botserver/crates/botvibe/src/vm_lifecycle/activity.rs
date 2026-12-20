@@ -322,6 +322,13 @@ mod tests {
         // changed the row after it was listed but before reload.
         backend.now_secs = 600;
         backend.seed_idle("activity-just-before-sweep", 599);
+        // A stale listing for a different project must not stop the VM,
+        // even when its version and row id happen to match.
+        let mut stale = backend.row("truly-idle-dev").clone();
+        stale.project = "former-project";
+        let skipped = run_idle_sweep(&mut backend, vec![stale], budget);
+        assert!(skipped.reaped.is_empty());
+        assert!(backend.stops.is_empty());
         let listed = backend.listed();
         backend.restart("late-restart", 599, 595);
         let second = run_idle_sweep(&mut backend, listed, budget);

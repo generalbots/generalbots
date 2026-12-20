@@ -362,7 +362,7 @@ pub async fn send_whatsapp_api(
         log::error!("direct whatsapp could not hydrate suppressions: {error}");
     }
     let (status, subscribed, metadata) =
-        direct_gate_inputs(&mut conn, branch_id, MarketingChannel::Whatsapp, &req.to)
+        direct_gate_inputs(&mut conn, branch_id, &req.to)
             .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
     let decision = evaluate_send_gate(
         branch_id,

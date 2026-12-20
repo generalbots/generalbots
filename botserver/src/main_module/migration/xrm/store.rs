@@ -176,7 +176,7 @@ pub fn save_map(
     job_id: Uuid,
     map: &MigrationMap,
 ) -> QueryResult<MigrationMap> {
-    use diesel::sql_types::{Jsonb, Text, Uuid as DieselUuid};
+    use diesel::sql_types::Uuid as DieselUuid;
 
     let version = map.version + 1;
     let saved_at = Utc::now().to_rfc3339();

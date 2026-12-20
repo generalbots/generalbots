@@ -17,6 +17,7 @@ mod import_once;
 mod mapping;
 mod mapping_rows;
 mod plan;
+#[cfg(test)]
 pub(crate) mod retirement_guard;
 
 #[cfg(test)]

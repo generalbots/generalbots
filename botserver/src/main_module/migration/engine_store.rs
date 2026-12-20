@@ -3,7 +3,7 @@
 use chrono::{DateTime, Utc};
 use uuid::Uuid;
 
-use super::engine::{Checkpoint, Job, JobState, MigrationItem, MigrationReport, Surface};
+use super::engine::{Job, JobState, MigrationReport};
 
 /// Stores job payloads against tenant and branch keys.
 pub struct MigrationStore;
@@ -118,46 +118,6 @@ impl MigrationStore {
             return Err("migration job changed; reload before retrying".into());
         }
         Ok(job)
-    }
-
-    pub fn save_item(
-        conn: &mut diesel::PgConnection,
-        org_id: Uuid,
-        branch_id: Uuid,
-        item: &MigrationItem,
-    ) -> Result<(), String> {
-        use diesel::sql_types::{Jsonb, Text, Uuid as DieselUuid};
-        use diesel::RunQueryDsl;
-        let payload =
-            serde_json::to_value(item).map_err(|error| format!("serialize item: {error}"))?;
-        let result = diesel::sql_query("INSERT INTO migration_items (job_id, surface, source_id, payload) SELECT $1, $2, $3, $4 WHERE EXISTS (SELECT 1 FROM migration_jobs WHERE id=$1 AND org_id=$5 AND branch_id=$6) ON CONFLICT (job_id, surface, source_id) DO UPDATE SET payload=EXCLUDED.payload")
-            .bind::<DieselUuid, _>(item.job_id).bind::<Text, _>(surface_key(item.surface)).bind::<Text, _>(&item.source_id)
-            .bind::<Jsonb, _>(payload).bind::<DieselUuid, _>(org_id).bind::<DieselUuid, _>(branch_id)
-            .execute(conn).map_err(|error| format!("save migration item: {error}"))?;
-        if result == 0 {
-            return Err("migration job not found".into());
-        }
-        Ok(())
-    }
-
-    pub fn save_checkpoint(
-        conn: &mut diesel::PgConnection,
-        org_id: Uuid,
-        branch_id: Uuid,
-        checkpoint: &Checkpoint,
-    ) -> Result<(), String> {
-        use diesel::sql_types::{Jsonb, Text, Uuid as DieselUuid};
-        use diesel::RunQueryDsl;
-        let payload = serde_json::to_value(checkpoint)
-            .map_err(|error| format!("serialize checkpoint: {error}"))?;
-        let rows = diesel::sql_query("INSERT INTO migration_checkpoints (job_id, surface, payload, updated_at) SELECT $1, $2, $3, $4 WHERE EXISTS (SELECT 1 FROM migration_jobs WHERE id=$1 AND org_id=$5 AND branch_id=$6) ON CONFLICT (job_id, surface) DO UPDATE SET payload=EXCLUDED.payload, updated_at=EXCLUDED.updated_at")
-            .bind::<DieselUuid, _>(checkpoint.job_id).bind::<Text, _>(surface_key(checkpoint.surface)).bind::<Jsonb, _>(payload)
-            .bind::<diesel::sql_types::Timestamptz, _>(checkpoint.updated_at).bind::<DieselUuid, _>(org_id).bind::<DieselUuid, _>(branch_id)
-            .execute(conn).map_err(|error| format!("save migration checkpoint: {error}"))?;
-        if rows == 0 {
-            return Err("migration job not found".into());
-        }
-        Ok(())
     }
 
     /// One database snapshot ties the ledger counts and checkpoint timestamps
@@ -295,36 +255,5 @@ impl MigrationStore {
                 .map_err(|error| format!("decode migration report: {error}"))
         })
         .transpose()
-    }
-
-    pub fn save_report(
-        conn: &mut diesel::PgConnection,
-        org_id: Uuid,
-        branch_id: Uuid,
-        report: &MigrationReport,
-    ) -> Result<(), String> {
-        use diesel::sql_types::{Jsonb, Uuid as DieselUuid};
-        use diesel::RunQueryDsl;
-        let payload =
-            serde_json::to_value(report).map_err(|error| format!("serialize report: {error}"))?;
-        let rows = diesel::sql_query("INSERT INTO migration_reports (job_id, payload) SELECT $1, $4 WHERE EXISTS (SELECT 1 FROM migration_jobs WHERE id=$1 AND org_id=$2 AND branch_id=$3) ON CONFLICT (job_id) DO UPDATE SET payload=EXCLUDED.payload, updated_at=now()")
-            .bind::<DieselUuid, _>(report.job_id).bind::<DieselUuid, _>(org_id).bind::<DieselUuid, _>(branch_id).bind::<Jsonb, _>(payload)
-            .execute(conn).map_err(|error| format!("save migration report: {error}"))?;
-        if rows == 0 {
-            return Err("migration job not found".into());
-        }
-        Ok(())
-    }
-}
-
-fn surface_key(surface: Surface) -> &'static str {
-    match surface {
-        Surface::Identity => "identity",
-        Surface::Mail => "mail",
-        Surface::File => "file",
-        Surface::Calendar => "calendar",
-        Surface::Contact => "contact",
-        Surface::KnowledgeBase => "kb",
-        Surface::Settings => "settings",
     }
 }

@@ -15,6 +15,60 @@ use std::io::{Cursor, Write};
 use std::sync::{Arc, Mutex};
 use tower::ServiceExt;
 
+/// Test-only hostile-file gate inspection used by the offline corpus tests.
+/// `validate_upload` applies this gate centrally to every import, so the
+/// request path does not scan a package twice (#2927).
+fn audit_hostile_upload(
+    bytes: &[u8],
+    filename: &str,
+    headers: &axum::http::HeaderMap,
+    context: &str,
+    policy: &upload_policy::HostileFilePolicy,
+) -> Result<(), (StatusCode, Json<serde_json::Value>)> {
+    let is_package = filename
+        .rsplit('.')
+        .next()
+        .and_then(upload_policy::mime_for_extension)
+        .is_some_and(upload_policy::is_zip_container);
+    if !is_package {
+        return Ok(());
+    }
+    audit_hostile_upload_with_scanner(bytes, filename, headers, context, policy, None)
+}
+
+/// Explicit scanner seam keeps fail-closed tests independent of process hooks.
+fn audit_hostile_upload_with_scanner(
+    bytes: &[u8],
+    filename: &str,
+    headers: &axum::http::HeaderMap,
+    context: &str,
+    policy: &upload_policy::HostileFilePolicy,
+    scanner: Option<&botsecurity_core::upload_hostile::MalwareScanner>,
+) -> Result<(), (StatusCode, Json<serde_json::Value>)> {
+    let report = botsecurity_core::upload_hostile::inspect_hostile_upload_with_scanner(
+        bytes, filename, policy, scanner,
+    )
+    .map_err(|error| {
+        log::warn!(
+            "{context}: hostile-file gate refused upload: {}",
+            error.log_detail()
+        );
+        upload_policy::rejection_json(&error, headers)
+    })?;
+    if report.malware_scan == upload_policy::MalwareScanDecision::NotConfigured {
+        log::warn!("{context}: no malware scanner configured — scan result is NotConfigured, not clean");
+    }
+    log::info!(
+        "{context}: hostile-file gate: entries={}, compressed={}, uncompressed={}, ratio={}, malware={:?}",
+        report.entry_count,
+        report.compressed_bytes,
+        report.uncompressed_bytes,
+        report.compression_ratio,
+        report.malware_scan,
+    );
+    Ok(())
+}
+
 fn zip_with(entries: &[(&str, Vec<u8>)]) -> Vec<u8> {
     let mut writer = zip::ZipWriter::new(Cursor::new(Vec::new()));
     for (name, body) in entries {

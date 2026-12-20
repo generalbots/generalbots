@@ -1,6 +1,7 @@
 pub mod assets;
 pub mod cloud;
 pub mod constants;
+mod csp_reports;
 pub mod html_login_url;
 pub mod js_escape;
 pub mod local_static;
@@ -8,6 +9,7 @@ pub mod login;
 pub mod proxy;
 pub mod safe_path;
 pub mod security_headers;
+pub mod shared_assets;
 pub mod suite;
 pub mod suite_ops;
 pub mod tls_policy;
@@ -66,8 +68,8 @@ pub use self::assets::{
 pub use self::cloud::*;
 pub use self::constants::get_ui_root;
 pub use self::login::{
-    serve_login_cloud, serve_login_images, serve_login_index, serve_login_js, serve_login_signup,
-    serve_login_suite,
+    serve_login_cloud, serve_login_images, serve_login_index, serve_login_js, serve_login_post,
+    serve_login_signup, serve_login_suite, serve_signup_post,
 };
 pub use self::proxy::*;
 pub use self::suite::*;
@@ -110,6 +112,7 @@ use crate::ui_server::html_login_url::with_login_url;
 /// BotUI middleware is outermost so it can post-process the shared layer's
 /// output (report-only CSP, TLS-gated HSTS).
 fn harden(router: Router) -> Router {
+    let router = router.route("/csp-report", axum::routing::post(csp_reports::receive));
     with_security_headers(router, security_headers::ui_security_headers_config())
         // #2777 — cap bodies before any extractor runs (the default axum cap
         // is only 2 MiB). `proxy_api` reads the body itself with a path-aware
@@ -288,6 +291,8 @@ pub fn configure_router() -> Router {
 
     let mut router = Router::new()
         .route("/health", get(health))
+        .route("/ready", get(shared_assets::suite_ready))
+        .route("/shared/*path", get(shared_assets::serve_shared_asset))
         .route("/favicon.ico", get(serve_favicon))
         .nest("/api", create_api_router())
         .nest("/ui", create_ui_router())
@@ -382,6 +387,8 @@ pub fn configure_cloud_router() -> Router {
     harden(
         Router::new()
             .route("/health", get(health))
+            .route("/ready", get(shared_assets::cloud_ready))
+            .route("/shared/*path", get(shared_assets::serve_shared_asset))
             // Root → store (no landing page)
             .route("/", get(redirect_to_store))
             // Legacy /cloud/* paths for static assets
@@ -426,11 +433,13 @@ pub fn configure_login_router() -> Router {
     harden(
         Router::new()
             .route("/health", get(health))
-            .route("/", get(serve_login_index))
-            .route("/login", get(serve_login_index))
-            .route("/login/", get(serve_login_index))
-            .route("/signup", get(serve_login_signup))
-            .route("/signup/", get(serve_login_signup))
+            .route("/ready", get(shared_assets::login_ready))
+            .route("/shared/*path", get(shared_assets::serve_shared_asset))
+            .route("/", get(serve_login_index).post(serve_login_post))
+            .route("/login", get(serve_login_index).post(serve_login_post))
+            .route("/login/", get(serve_login_index).post(serve_login_post))
+            .route("/signup", get(serve_login_signup).post(serve_signup_post))
+            .route("/signup/", get(serve_login_signup).post(serve_signup_post))
             .route("/js/*path", get(serve_login_js))
             .route("/images/*path", get(serve_login_images))
             // #4241 — allowlisted public/signup/protected fragments are proxied

@@ -2,14 +2,7 @@ use botcore::{ImportSize, WorkClass};
 use botsheet_core::engine::from_xlsx_formula;
 use botsheet_core::engine::value::CellValue;
 use std::collections::HashMap;
-use std::io::Read;
-
-/// #2530 — hard cap on the number of cells materialised per worksheet during
-/// import. Each cell allocates a heap `String` key plus a typed `CellData`;
-/// uncapped imports of dense large workbooks grew botserver RSS past the
-/// 1200 MB ceiling and timed out. Exceeding the cap fails closed with an
-/// actionable message instead of exhausting process memory.
-const MAX_IMPORT_CELLS_PER_SHEET: usize = 250_000;
+use super::super::xlsx_first_window::{check_full_grid, MAX_IMPORT_CELLS_PER_SHEET};
 
 /// Fail closed once a worksheet reaches the materialisation cap (#2530).
 /// Pure helper so the boundary is unit-testable without building a huge workbook.
@@ -21,93 +14,6 @@ fn ensure_within_cell_cap(retained: usize, sheet_name: &str) -> Result<(), Strin
         ));
     }
     Ok(())
-}
-
-/// Counts `marker` occurrences across a chunked byte stream using only a
-/// `marker.len() - 1` byte carry. A marker split across two reads is still
-/// counted; memory is constant regardless of the part size (#2530 streaming).
-///
-/// Tag-name markers (`<row`, `<c`) require an XML name boundary after the name
-/// so `<row>`, `<row/>`, `<c>`, `<c/>` and attributed forms all count while
-/// `<cols>` or `<cfRule>` do not.
-fn count_marker_in_chunk(chunk: &[u8], marker: &[u8], carry: &mut Vec<u8>) -> u64 {
-    let boundary_required = marker
-        .last()
-        .is_some_and(|byte| byte.is_ascii_alphanumeric() || *byte == b'_' || *byte == b'-' || *byte == b':');
-    let mut combined = Vec::with_capacity(carry.len().saturating_add(chunk.len()));
-    combined.extend_from_slice(carry);
-    combined.extend_from_slice(chunk);
-
-    let mut count = 0u64;
-    let mut index = 0usize;
-    let mut pending_start = None;
-    while index + marker.len() <= combined.len() {
-        if &combined[index..index + marker.len()] == marker {
-            if boundary_required {
-                let next = index + marker.len();
-                if next == combined.len() {
-                    pending_start = Some(index);
-                    break;
-                }
-                if !matches!(combined[next], b' ' | b'\t' | b'\r' | b'\n' | b'>' | b'/') {
-                    index += 1;
-                    continue;
-                }
-            }
-            count = count.saturating_add(1);
-            index += marker.len();
-        } else {
-            index += 1;
-        }
-    }
-
-    carry.clear();
-    if let Some(start) = pending_start {
-        carry.extend_from_slice(&combined[start..]);
-    } else {
-        let keep = marker.len().saturating_sub(1).min(combined.len());
-        let start = combined.len() - keep;
-        carry.extend_from_slice(&combined[start..]);
-    }
-    count
-}
-
-/// Streaming pre-parse row count for an OOXML package: reads only the
-/// `xl/worksheets/*.xml` parts in 8 KiB chunks and stops as soon as the budget
-/// is exceeded. Returns `0` for packages the zip reader cannot open; the real
-/// parser below then reports the format error as before.
-fn count_rows_streaming(bytes: &[u8], limit: u64) -> u64 {
-    let Ok(mut archive) = zip::ZipArchive::new(std::io::Cursor::new(bytes)) else {
-        return 0;
-    };
-    let mut total = 0u64;
-    for index in 0..archive.len() {
-        let Ok(mut entry) = archive.by_index(index) else {
-            continue;
-        };
-        let name = match entry.name() {
-            Ok(name) => name.into_owned(),
-            Err(_) => continue,
-        };
-        if !name.starts_with("xl/worksheets/") || !name.ends_with(".xml") {
-            continue;
-        }
-        let mut buffer = [0u8; 8192];
-        let mut carry = Vec::new();
-        loop {
-            let read = match entry.read(&mut buffer) {
-                Ok(0) => break,
-                Ok(size) => size,
-                Err(_) => break,
-            };
-            total =
-                total.saturating_add(count_marker_in_chunk(&buffer[..read], b"<row", &mut carry));
-            if total > limit {
-                return total;
-            }
-        }
-    }
-    total
 }
 
 pub fn parse_xlsx_to_worksheets(
@@ -140,20 +46,17 @@ fn parse_xlsx_to_worksheets_inner(
     }
 
     if ext == "xlsx" || ext == "xlsm" || ext == "xls" {
-        // #2530 — reject oversized workbooks *before* umya builds the whole
-        // workbook DOM. The row count comes from a bounded streaming scan of
-        // the worksheet parts, so the check costs kilobytes, not the hundreds
-        // of megabytes the parse would allocate.
+        // Check the upload and grid dimensions before normalising the package
+        // or building its workbook DOM.
         let budget = crate::handlers::admission::import_budget(WorkClass::SheetsImport);
         if !preflight_done {
-            let rows = count_rows_streaming(bytes, budget.max_rows);
             if let Err(error) = budget.check(ImportSize {
                 bytes: bytes.len() as u64,
-                rows,
                 ..ImportSize::default()
             }) {
                 return Err(error.message());
             }
+            check_full_grid(bytes, budget.max_rows)?;
         }
 
         // Repair the OOXML forms the reader cannot parse (self-closing
@@ -454,57 +357,27 @@ mod orientation_tests {
     }
 
     #[test]
+    fn direct_import_rejects_a_dense_namespaced_worksheet_before_parsing() {
+        use std::io::{Cursor, Write};
+
+        let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        zip.start_file("xl/worksheets/sheet1.xml", zip::write::SimpleFileOptions::default())
+            .expect("worksheet part");
+        zip.write_all(b"<m:worksheet><m:row>").expect("row start");
+        let cells = "<m:c/>".repeat(super::MAX_IMPORT_CELLS_PER_SHEET + 1);
+        zip.write_all(cells.as_bytes()).expect("dense grid");
+        zip.write_all(b"</m:row></m:worksheet>").expect("row end");
+        let bytes = zip.finish().expect("workbook fixture").into_inner();
+        let outcome = crate::storage::import::import_spreadsheet_bytes(&bytes, "dense.xlsx", "fixture");
+        assert!(matches!(outcome, Err(message) if message.contains("250000 cell-per-worksheet")));
+    }
+
+    #[test]
     fn reads_merged_ranges_without_panicking() {
         // rust_xlsxwriter emits self-closing `<mergeCell/>`; the reader used to
         // panic on it before the package normalisation step (#2152).
         let worksheets = parse_xlsx_to_worksheets(&sample_workbook(), "xlsx").expect("parse");
         assert!(!worksheets.is_empty());
         assert!(worksheets[0].data.contains_key("0,0"));
-    }
-}
-
-#[cfg(test)]
-mod budget_streaming_tests {
-    use super::count_marker_in_chunk;
-
-    #[test]
-    fn counts_markers_within_a_single_chunk() {
-        let mut carry = Vec::new();
-        let count = count_marker_in_chunk(b"<row r=\"1\"><row r=\"2\">", b"<row ", &mut carry);
-        assert_eq!(count, 2);
-    }
-
-    #[test]
-    fn counts_a_marker_split_across_two_chunks() {
-        let mut carry = Vec::new();
-        assert_eq!(count_marker_in_chunk(b"<ro", b"<row ", &mut carry), 0);
-        assert_eq!(carry.as_slice(), b"<ro".as_slice());
-        assert_eq!(
-            count_marker_in_chunk(b"w r=\"1\">", b"<row ", &mut carry),
-            1
-        );
-    }
-
-    #[test]
-    fn counts_a_run_of_markers_across_chunk_boundaries() {
-        let mut carry = Vec::new();
-        let mut total = 0u64;
-        for chunk in [b"x<ro".as_slice(), b"w >y<row ".as_slice(), b"z".as_slice()] {
-            total += count_marker_in_chunk(chunk, b"<row ", &mut carry);
-        }
-        assert_eq!(total, 2);
-    }
-
-    #[test]
-    fn counts_attribute_free_and_self_closing_rows_across_chunks() {
-        let text = b"<worksheet><rows><row><row/><row r=\"3\"></rows></worksheet>";
-        for size in [1usize, 2, 3, 5] {
-            let mut carry = Vec::new();
-            let mut total = 0u64;
-            for chunk in text.chunks(size) {
-                total += count_marker_in_chunk(chunk, b"<row", &mut carry);
-            }
-            assert_eq!(total, 3, "chunk size {size}");
-        }
     }
 }

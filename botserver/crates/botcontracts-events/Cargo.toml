@@ -1,0 +1,13 @@
+[package]
+name = "botcontracts-events"
+version.workspace = true
+edition = "2021"
+license = "MIT"
+authors = ["General Bots"]
+
+[dependencies]
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+
+[lints]
+workspace = true

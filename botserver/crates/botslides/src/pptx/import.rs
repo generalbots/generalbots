@@ -526,7 +526,11 @@ fn parse_slide_xml(
     let notes = slide_notes(archive, rels);
     let background = resolved
         .as_ref()
-        .map(|resolved| resolved.background.to_slide_background())
+        .map(|resolved| {
+            let mut background = resolved.background.to_slide_background();
+            background.inherited_elements = resolved.inherited_elements.clone();
+            background
+        })
         .unwrap_or_else(|| inherited_slide_background(xml, archive, rels, theme));
     Slide {
         id: slide_id,

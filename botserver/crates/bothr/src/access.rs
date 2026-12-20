@@ -77,7 +77,7 @@ mod tests {
             authorize(Some(&guest), &Method::GET, "/api/hr/employees"),
             Err(StatusCode::UNAUTHORIZED)
         );
-        assert!(crate::handlers::resolve_branch(&HeaderMap::new()).is_err());
+        assert_eq!(crate::handlers::resolve_branch(&HeaderMap::new()), Uuid::nil());
     }
 
     #[test]

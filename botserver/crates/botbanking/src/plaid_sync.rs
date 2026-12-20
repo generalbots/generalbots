@@ -50,7 +50,6 @@ where
         let mut pages: Vec<Value> = Vec::new();
         let mut cursor = original_cursor.map(str::to_string);
         let mut previous_cursor: Option<String> = None;
-        let mut restart = false;
         loop {
             if pages.len() >= MAX_SYNC_PAGES {
                 return Err(PlaidError::IncompletePages);
@@ -59,7 +58,6 @@ where
                 Ok(page) => page,
                 Err(PlaidError::MutationDuringPagination) if restarts_left > 0 => {
                     restarts_left -= 1;
-                    restart = true;
                     break;
                 }
                 Err(error) => return Err(error),
@@ -67,7 +65,6 @@ where
             if let Some(error) = page_failure(&page) {
                 if matches!(error, PlaidError::MutationDuringPagination) && restarts_left > 0 {
                     restarts_left -= 1;
-                    restart = true;
                     break;
                 }
                 return Err(error);
@@ -89,9 +86,6 @@ where
                 return Ok(pages);
             }
             cursor = next_cursor;
-        }
-        if restart {
-            continue;
         }
     }
 }

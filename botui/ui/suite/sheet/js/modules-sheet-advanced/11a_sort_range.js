@@ -6,15 +6,7 @@
     return window.SheetVirtualGrid || null;
   }
 
-  function wsIndex() {
-    if (window.SheetCore && window.SheetCore.wsIndex) return window.SheetCore.wsIndex();
-    try {
-      const v = parseInt(sessionStorage.getItem("sheet_active_index") || "0", 10);
-      return isNaN(v) || v < 0 ? 0 : v;
-    } catch (_) {
-      return 0;
-    }
-  }
+  const wsIndex = window.SheetCore.wsIndex;
 
   function worksheet() {
     const sheet = window.__LOADED_SHEET;
@@ -27,16 +19,7 @@
     return adv && adv.getSelection ? adv.getSelection() : null;
   }
 
-  function colName(idx) {
-    let n = idx + 1;
-    let s = "";
-    while (n > 0) {
-      const r = (n - 1) % 26;
-      s = String.fromCharCode(65 + r) + s;
-      n = Math.floor((n - 1) / 26);
-    }
-    return s;
-  }
+  const colName = window.SheetCore.colName;
 
   function colIdx(name) {
     let n = 0;

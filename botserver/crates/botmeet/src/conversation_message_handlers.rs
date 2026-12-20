@@ -68,7 +68,6 @@ async fn membership(
 /// the channel administration routes, never by message reads.
 async fn channel_access(
     state: &Arc<AppState>,
-    user: &AuthenticatedUser,
     membership: &RoomMembership,
     requested: Option<Uuid>,
     manage: bool,
@@ -87,7 +86,6 @@ async fn channel_access(
 
 async fn message_channel_access(
     state: &Arc<AppState>,
-    user: &AuthenticatedUser,
     membership: &RoomMembership,
     message_id: Uuid,
 ) -> Result<crate::channel_store::ChannelAccess, ApiError> {
@@ -98,7 +96,7 @@ async fn message_channel_access(
     )
     .await
     .map_err(|error| error_response(&error))?;
-    channel_access(state, user, membership, channel, false).await
+    channel_access(state, membership, channel, false).await
 }
 
 fn contains_link(text: &str) -> bool {
@@ -175,7 +173,7 @@ pub async fn get_messages(
     Query(query): Query<MessageListQuery>,
 ) -> Result<Json<Vec<MessageResponse>>, ApiError> {
     let member = membership(&state, &user, conversation_id).await?;
-    let channel = channel_access(&state, &user, &member, query.channel_id, false).await?;
+    let channel = channel_access(&state, &member, query.channel_id, false).await?;
     let result = match query.thread_root_id {
         Some(root_id) => {
             conversation_message_reads::list_thread_messages(&state.conn, conversation_id, root_id)
@@ -203,7 +201,7 @@ pub async fn send_message(
     if !member.allows(RoomAction::Post) {
         return Err(error_response(&ConversationError::NotAllowed));
     }
-    let channel = channel_access(&state, &user, &member, req.channel_id, false).await?;
+    let channel = channel_access(&state, &member, req.channel_id, false).await?;
     if !channel.can_post(member.role) {
         return Err(error_response(&ConversationError::NotAllowed));
     }
@@ -300,7 +298,7 @@ pub async fn edit_message(
     Json(req): Json<EditMessageRequest>,
 ) -> Result<Json<MessageResponse>, ApiError> {
     let member = membership(&state, &user, conversation_id).await?;
-    let _channel = message_channel_access(&state, &user, &member, message_id).await?;
+    message_channel_access(&state, &member, message_id).await?;
     conversation_messages::edit_message(
         &state.conn,
         conversation_id,
@@ -326,7 +324,7 @@ pub async fn delete_message(
     body: Option<Json<DeleteMessageRequest>>,
 ) -> Result<Json<DeleteMessageResponse>, ApiError> {
     let member = membership(&state, &user, conversation_id).await?;
-    let _channel = message_channel_access(&state, &user, &member, message_id).await?;
+    message_channel_access(&state, &member, message_id).await?;
     conversation_messages::delete_message(
         &state.conn,
         conversation_id,
@@ -372,7 +370,7 @@ pub async fn react_to_message(
     Json(req): Json<ReactToMessageRequest>,
 ) -> Result<Json<Vec<ReactionSummary>>, ApiError> {
     let member = membership(&state, &user, conversation_id).await?;
-    let _channel = message_channel_access(&state, &user, &member, message_id).await?;
+    message_channel_access(&state, &member, message_id).await?;
     conversation_message_reactions::toggle_reaction(
         &state.conn,
         conversation_id,
@@ -394,7 +392,7 @@ pub async fn pin_message(
     if !member.allows(RoomAction::Moderate) {
         return Err(error_response(&ConversationError::NotAllowed));
     }
-    let _channel = message_channel_access(&state, &user, &member, message_id).await?;
+    message_channel_access(&state, &member, message_id).await?;
     conversation_message_files::pin_message(&state.conn, conversation_id, message_id)
         .await
         .map(|_| {
@@ -413,7 +411,7 @@ pub async fn attach_files(
     Json(req): Json<AttachFilesRequest>,
 ) -> Result<Json<MessageResponse>, ApiError> {
     let member = membership(&state, &user, conversation_id).await?;
-    let _channel = message_channel_access(&state, &user, &member, message_id).await?;
+    message_channel_access(&state, &member, message_id).await?;
     if !crate::governance_store::upload_allowed(conversation_id, member.user_id) {
         return Err(error_response(&ConversationError::SlowMode));
     }
@@ -436,7 +434,7 @@ pub async fn search_messages(
     Query(params): Query<SearchMessagesQuery>,
 ) -> Result<Json<Vec<MessageResponse>>, ApiError> {
     let member = membership(&state, &user, conversation_id).await?;
-    let channel = channel_access(&state, &user, &member, params.channel_id, false).await?;
+    let channel = channel_access(&state, &member, params.channel_id, false).await?;
     let from = conversation_reads::parse_optional_at(params.from_date.as_deref())
         .map_err(|error| error_response(&error))?;
     let to = conversation_reads::parse_optional_at(params.to_date.as_deref())

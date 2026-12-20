@@ -41,6 +41,10 @@ pub fn plan_slide(
         report.warn(PptxPatchWarning::ElementAdded { slide: index, kind });
         return None;
     }
+    if let Some(kind) = removed_kind(source, model) {
+        report.warn(PptxPatchWarning::ElementRemoved { slide: index, kind });
+        return None;
+    }
     if model.other.len() > source.graphic_frames {
         if let Some(kind) = model.other.first() {
             report.warn(PptxPatchWarning::ElementAdded {
@@ -179,6 +183,20 @@ fn added_kind(source: &SourceSlide, model: &ModelSlide) -> Option<String> {
     checks
         .iter()
         .find(|(added, _)| *added)
+        .map(|(_, kind)| (*kind).to_string())
+}
+
+/// The preserve path has no safe deletion operation for native media. Keep
+/// the source package untouched instead of reporting a successful patch while
+/// the deleted object remains in the original PPTX.
+fn removed_kind(source: &SourceSlide, model: &ModelSlide) -> Option<String> {
+    let checks = [
+        (model.pictures < source.pictures, "picture"),
+        (model.charts < source.charts, "chart"),
+    ];
+    checks
+        .iter()
+        .find(|(removed, _)| *removed)
         .map(|(_, kind)| (*kind).to_string())
 }
 

@@ -330,7 +330,7 @@ fn finance_workbook_rename_save_reopen_second_save_rename_back_and_source_edit()
 }
 
 #[test]
-fn stale_chart_reference_with_cached_points_aborts_save_after_rename() {
+fn stale_chart_reference_with_cached_points_aborts_save_after_rename() -> Result<(), &'static str> {
     let original = fs::read(fixture_path()).expect("finance fixture");
     let mut poisoned_entries = entries(&original);
     let chart1 = entry_text(&poisoned_entries, "xl/charts/chart1.xml");
@@ -358,7 +358,9 @@ fn stale_chart_reference_with_cached_points_aborts_save_after_rename() {
         .position(|worksheet| worksheet.name == "Pivot Mensal")
         .expect("Pivot Mensal tab");
     rename_worksheet_model(&mut sheet, pivot_index, "Monthly Totals");
-    let error = produce_xlsx(&sheet).expect_err("stale chart reference must abort the save");
+    let error = produce_xlsx(&sheet)
+        .err()
+        .ok_or("stale chart reference must abort the save")?;
     assert!(error.contains("xl/charts/chart1.xml"), "{error}");
     assert!(error.contains("Gone"), "{error}");
     assert!(error.contains("does not exist"), "{error}");
@@ -367,5 +369,6 @@ fn stale_chart_reference_with_cached_points_aborts_save_after_rename() {
         Some(poisoned.as_slice()),
         "the source package is left untouched when the save aborts"
     );
+    Ok(())
 }
 

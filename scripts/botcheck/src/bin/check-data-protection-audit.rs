@@ -14,7 +14,7 @@ use std::fs;
 use std::path::{Component, Path, PathBuf};
 use std::process::ExitCode;
 
-const WEBTEST: &str = "scripts/botcheck/src/bin/ui-tests-batch-92.rs";
+const WEBTEST: &str = "scripts/botcheck/tests/regressions/apps-ui/batch_92/folder_root.rs";
 const SETTINGS_JS: &str = "botui/ui/suite/settings/settings-os-appliance.js";
 const RESTORE: &str =
     "desktop/os/data-protection/extra/usr/local/libexec/gb-data/restore.sh";

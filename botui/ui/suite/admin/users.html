@@ -140,7 +140,7 @@
                 </svg>
             </button>
         </div>
-        <form hx-post="/api/directory/users/create"
+        <form method="post" hx-post="/api/directory/users/create"
               hx-target="#users-table-body"
               hx-swap="innerHTML"
               hx-on::after-request="if(event.detail.successful) { document.getElementById('create-user-modal').close(); showToast('User created successfully'); }">

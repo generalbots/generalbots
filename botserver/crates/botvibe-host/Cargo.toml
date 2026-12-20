@@ -1,0 +1,20 @@
+[package]
+name = "botvibe-host"
+version.workspace = true
+edition = "2021"
+license = "MIT"
+authors = ["General Bots"]
+description = "General Bots Vibe host agent executable"
+
+[[bin]]
+name = "botvibe-host"
+path = "src/main.rs"
+
+[dependencies]
+botcontracts = { workspace = true }
+botscale = { workspace = true }
+botscale-pg = { workspace = true }
+botvibe = { workspace = true }
+
+[lints]
+workspace = true

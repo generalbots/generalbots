@@ -1,0 +1,20 @@
+[package]
+name = "botgateway"
+version.workspace = true
+edition = "2021"
+license = "MIT"
+authors = ["General Bots"]
+description = "General Bots gateway role executable"
+
+[[bin]]
+name = "botgateway"
+path = "src/main.rs"
+
+[dependencies]
+bothttp_runtime = { package = "botserver", path = "../.." }
+botcontracts = { workspace = true }
+botscale = { workspace = true }
+botscale-pg = { workspace = true }
+
+[lints]
+workspace = true

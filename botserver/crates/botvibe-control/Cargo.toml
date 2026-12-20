@@ -1,0 +1,19 @@
+[package]
+name = "botvibe-control"
+version.workspace = true
+edition = "2021"
+license = "MIT"
+authors = ["General Bots"]
+description = "General Bots Vibe control-plane executable"
+
+[[bin]]
+name = "botvibe-control"
+path = "src/main.rs"
+
+[dependencies]
+botcontracts = { workspace = true }
+botscale = { workspace = true }
+botscale-pg = { workspace = true }
+
+[lints]
+workspace = true

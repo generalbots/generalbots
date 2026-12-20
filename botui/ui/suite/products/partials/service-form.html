@@ -199,7 +199,7 @@
         }
     }
 
-    window.updatePricingFields = function(trigger) {
+    function updatePricingFields(trigger) {
         var form = findServiceForm(trigger);
         if (!form) return;
         var typeSelect = field(form, "billing_type");
@@ -237,7 +237,8 @@
                 delete priceInput.dataset.rateField;
             }
         }
-    };
+    }
+    window.updatePricingFields = updatePricingFields;
 
     window.productsPrepareServiceRequest = function(event) {
         var detail = event && event.detail;

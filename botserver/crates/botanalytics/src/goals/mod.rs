@@ -346,7 +346,7 @@ pub use milestone_types::*;
 pub use objective_write::*;
 pub use objective_write_update::*;
 pub use org_unit_handlers::*;
-pub(crate) use org_unit_rules::{objective_visible_in_scope, ActorScope, OrgUnitIndex};
+pub(crate) use org_unit_rules::{objective_visible_in_scope, ActorScope};
 pub use org_unit_types::*;
 // #3250 — only the HTTP handlers are wire API; the resolver, store and roll
 // plan stay crate-visible.

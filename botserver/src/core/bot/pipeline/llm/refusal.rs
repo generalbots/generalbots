@@ -73,6 +73,7 @@ pub const AGENT_MODEL_UNAVAILABLE: &str = "agent_model_unavailable";
 pub const AGENT_MODEL_OFF: &str = "agent_model_off";
 pub const AGENT_WORKSPACE_FAILED: &str = "agent_workspace_failed";
 pub const ACCOUNT_MODEL_OFF: &str = "account_model_off";
+#[cfg(any(feature = "gblite", test))]
 pub const FREE_MODEL_UNAVAILABLE: &str = "free_model_unavailable";
 pub const AGENT_LIMIT_REACHED: &str = "agent_limit_reached";
 /// The installed agent CLI acted without asking in the approval self-check;

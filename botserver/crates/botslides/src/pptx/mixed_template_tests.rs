@@ -53,10 +53,11 @@ pub(super) fn assert_untouched_non_slide_parts(original: &[u8], edited: &[u8]) {
         "ppt/media/backgroundB.png".to_string(),
     ];
     for layout in all_layout_parts() {
-        parts.push(layout);
-        if has_part(original, &format!("{layout}.rels")) {
-            parts.push(format!("{layout}.rels"));
+        let rels = format!("{}.rels", layout.replace("/slideLayouts/", "/slideLayouts/_rels/"));
+        if has_part(original, &rels) {
+            parts.push(rels);
         }
+        parts.push(layout);
     }
     for name in parts {
         assert_eq!(

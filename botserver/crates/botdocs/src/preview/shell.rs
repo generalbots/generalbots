@@ -14,6 +14,7 @@ use std::io::{Cursor, Read};
 ///
 /// Kept as the unclassified entry point for callers that have already refused
 /// the artifact. The Drive route uses [`preview_html_with_classification`].
+#[cfg(test)]
 pub fn preview_html(file_name: &str, extension: &str, bytes: &[u8]) -> Result<String, String> {
     preview_html_with_classification(file_name, extension, bytes, None)
 }

@@ -236,7 +236,7 @@ async fn the_external_share_rule_denies_an_email_only_grantee() {
     assert_eq!(code(&error.1), "policy_external_share_denied");
 
     // A resolved account is internal, so the same rule allows it.
-    handle_share_sheet(
+    let Json(reply) = handle_share_sheet(
         State(state),
         Some(Extension(alice())),
         Json(ShareRequest {
@@ -248,6 +248,7 @@ async fn the_external_share_rule_denies_an_email_only_grantee() {
     )
     .await
     .expect("internal grant allowed");
+    assert_eq!(reply["success"], true);
 }
 
 #[test]
