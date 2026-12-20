@@ -208,7 +208,7 @@ fn same_named_layout_redirect_fails_threshold_one_with_identical_slide_text() {
         }),
         "relationship edges should expose the layout targets: {edges:?}"
     );
-    let diffs = file["owner_relationship_target_diff"]
+    let diffs = file["relationship_diff"]
         .as_array()
         .expect("relationship target diff");
     assert!(

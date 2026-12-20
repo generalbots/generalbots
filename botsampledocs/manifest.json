@@ -1671,13 +1671,13 @@
         "no_edit": {
           "path": "botsampledocs/cases/controls/XLSX-CLOSE-01.no-edit.xlsx",
           "sha256": "40e956380fb1208a6d34d54d115482ec4f863df4564850fc960acfdd82c3ab94",
-          "bytes": 35110,
+          "bytes": 36199,
           "source": "pinned control copy"
         },
         "edited": {
           "path": "botsampledocs/cases/controls/XLSX-CLOSE-01.edited.xlsx",
           "sha256": "a2707f06c0c7874118945649484101864f6ad70acd471bc7bcb787a7e0be6e28",
-          "bytes": 35110,
+          "bytes": 36199,
           "source": "pinned control copy"
         },
         "renders": {

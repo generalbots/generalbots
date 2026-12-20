@@ -374,9 +374,10 @@ fn combined_controls_report_green_and_failing_mutation_per_combined_case() {
     ]);
     assert!(
         output.status.success(),
-        "combined-controls failed: stdout={} stderr={}",
+        "combined-controls failed: stdout={} stderr={} report={}",
         String::from_utf8_lossy(&output.stdout),
-        String::from_utf8_lossy(&output.stderr)
+        String::from_utf8_lossy(&output.stderr),
+        fs::read_to_string(&out_json).unwrap_or_default()
     );
     let report = read_json(&out_json);
     assert_eq!(report["ok"], Value::Bool(true));

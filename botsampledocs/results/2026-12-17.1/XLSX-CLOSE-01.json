@@ -60,7 +60,7 @@
   "source": {
     "path": "botsampledocs/cases/XLSX-CLOSE-01.xlsx",
     "sha256": "40e956380fb1208a6d34d54d115482ec4f863df4564850fc960acfdd82c3ab94",
-    "bytes": 35110
+    "bytes": 36199
   },
   "edit": {
     "applied": true,
@@ -83,7 +83,7 @@
     "input_sha256": "40e956380fb1208a6d34d54d115482ec4f863df4564850fc960acfdd82c3ab94",
     "output_path": "botsampledocs/results/2026-12-17.1/unmodified/XLSX-CLOSE-01.xlsx",
     "output_sha256": "40e956380fb1208a6d34d54d115482ec4f863df4564850fc960acfdd82c3ab94",
-    "output_bytes": 35110,
+    "output_bytes": 36199,
     "semantic_compare": {
       "status": "pass",
       "comparison": "bittest-fidelity semantic package compare original vs no-edit copy",
@@ -142,8 +142,8 @@
     "input_path": "botsampledocs/cases/XLSX-CLOSE-01.xlsx",
     "input_sha256": "40e956380fb1208a6d34d54d115482ec4f863df4564850fc960acfdd82c3ab94",
     "output_path": "botsampledocs/results/2026-12-17.1/edited/XLSX-CLOSE-01.xlsx",
-    "output_sha256": "daabc682b5f9104614b23edbe7a917cd5663fd3d3e48e4f5b5c7b6a5aa8cf6c8",
-    "output_bytes": 35110,
+    "output_sha256": "a2707f06c0c7874118945649484101864f6ad70acd471bc7bcb787a7e0be6e28",
+    "output_bytes": 36199,
     "semantic_compare": {
       "status": "pass",
       "comparison": "allowed_delta applied to pristine clone before semantic compare",

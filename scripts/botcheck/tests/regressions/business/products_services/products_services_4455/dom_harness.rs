@@ -9,9 +9,9 @@ var sessionStorage = {
   removeItem: function (key) { delete __storage[key]; }
 };
 var localStorage = sessionStorage;
-setInterval = function () { return 1; };
-clearInterval = function () {};
-setTimeout = function () { return 1; };
+globalThis.setInterval = function () { return 1; };
+globalThis.clearInterval = function () {};
+globalThis.setTimeout = function () { return 1; };
 function CustomEvent(type, init) { this.type = type; this.detail = init && init.detail; }
 function __esc(value) {
   return String(value == null ? "" : value)

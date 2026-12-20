@@ -14,10 +14,10 @@ var currentProjectId = null;
 var currentProject = "";
 var vibeBotId = "default";
 var vibeBotName = "default";
-setInterval = function () { return 1; };
-clearInterval = function () {};
-setTimeout = function () { return 1; };
-clearTimeout = function () {};
+globalThis.setInterval = function () { return 1; };
+globalThis.clearInterval = function () {};
+globalThis.setTimeout = function () { return 1; };
+globalThis.clearTimeout = function () {};
 function CustomEvent(type, init) { this.type = type; this.detail = init && init.detail; }
 function __esc(value) {
   return String(value == null ? "" : value)

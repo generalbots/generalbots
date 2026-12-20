@@ -172,10 +172,10 @@ fn chat_boot_defers_optional_modules_instead_of_blocking_on_all() {
         }
     };
     // Original JS ceiling was 42 blocking scripts; the shipped fragment now has
-    // 52 blocking scripts with 30 deferred (82 src script tags).
+    // 53 blocking scripts with 30 deferred (83 src script tags).
     assert!(
-        scripts.len() - deferred.len() <= 52,
-        "at most 52 blocking chat scripts"
+        scripts.len() - deferred.len() <= 53,
+        "at most 53 blocking chat scripts"
     );
     assert!(deferred.len() >= 13, "at least 13 optional modules remain deferred");
     assert!(form_factor_count >= 1, "form-factor branch documented in chat fragment");

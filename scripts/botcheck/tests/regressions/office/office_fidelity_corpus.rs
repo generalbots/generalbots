@@ -328,9 +328,10 @@ fn combined_cases_certify_no_edit_and_manifest_declared_edits() {
         ]);
         assert!(
             output.status.success(),
-            "{id} edited certify failed: stdout={} stderr={}",
+            "{id} edited certify failed: stdout={} stderr={} report={}",
             String::from_utf8_lossy(&output.stdout),
-            String::from_utf8_lossy(&output.stderr)
+            String::from_utf8_lossy(&output.stderr),
+            fs::read_to_string(&out_json).unwrap_or_default()
         );
         let report = read_json(&out_json);
         assert_eq!(report["ok"], Value::Bool(true), "{id}: certify ok");

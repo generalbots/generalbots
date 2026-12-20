@@ -183,7 +183,7 @@ fn selecting_a_cell_exposes_page_region_confidence_and_original_value() {
     for token in [
         "detailLine(panel, \"sheet-ingest-cell-header\", \"Cell\", label);",
         "detailLine(panel, \"sheet-ingest-source-page\", \"Source page\", cellValue.page);",
-        "t(\"sheet-ingest-region\", \"x { $x }, y { $y }, { $w } x { $h }\", {",
+        "C.t(\"sheet-ingest-region\", \"x { $x }, y { $y }, { $w } x { $h }\", {",
         "detailLine(panel, \"sheet-ingest-source-confidence\", \"Confidence\", Number(cellValue.confidence).toFixed(2));",
         "panel.appendChild(C.element(\"p\", \"ss-ingest-warning\",",
     ] {
@@ -204,7 +204,7 @@ fn a_low_confidence_value_stays_blocked_until_its_confirm_button_is_used() {
     );
     require_text(
         &source,
-        "ctx.setStatus(t(\"sheet-ingest-confirmed-status\", \"Cell confirmed for formula use.\"), false);",
+        "ctx.setStatus(C.t(\"sheet-ingest-confirmed-status\", \"Cell confirmed for formula use.\"), false);",
         "confirm button updates status",
     );
     require_text(
@@ -247,7 +247,7 @@ fn an_unreadable_cell_renders_empty_with_no_invented_value() {
     let source = read(PREVIEW);
     require_text(
         &source,
-        "t(\"sheet-ingest-source-empty\", \"No value read (left empty)\")",
+        "C.t(\"sheet-ingest-source-empty\", \"No value read (left empty)\")",
         "unreadable original value message",
     );
 }
@@ -264,7 +264,7 @@ fn clearing_the_selection_restores_the_provenance_hint() {
     let source = read(PREVIEW);
     for token in [
         "host.textContent = \"\";",
-        "t(\"sheet-ingest-provenance-hint\", \"Select a cell to see its source details.\")",
+        "C.t(\"sheet-ingest-provenance-hint\", \"Select a cell to see its source details.\")",
         "if (!selected || !parse || selected.fileId !== current.activeFileId) {",
         "function clear() { selected = null; }",
         "selected: function () { return selected; },",
@@ -289,7 +289,7 @@ fn map_render_offers_every_target_type_with_the_detected_default_selected() {
         "C.TYPES.forEach(function (type) {",
         "option.value = type;",
         "if (types[index] === type) option.selected = true;",
-        "select.setAttribute(\"aria-label\", t(\"sheet-ingest-map-target\", \"Target type\") +",
+        "select.setAttribute(\"aria-label\", C.t(\"sheet-ingest-map-target\", \"Target type\") +",
     ] {
         require_text(&source, token, "map select contract");
     }
@@ -320,7 +320,7 @@ fn saving_a_mapping_persists_the_user_choices_and_updates_status() {
         "var chosen = Array.prototype.slice.call(section.querySelectorAll(\"select\")).map(function (node) {",
         "return C.oneOf(node.value, C.TYPES, \"text\");",
         "C.mutate(function (target) { target.mappings[fileId] = chosen; });",
-        "t(\"sheet-ingest-map-saved\", \"Column mapping saved to the local preview.\")",
+        "C.t(\"sheet-ingest-map-saved\", \"Column mapping saved to the local preview.\")",
     ] {
         require_text(&source, token, "mapping save contract");
     }
@@ -375,9 +375,9 @@ fn profile_and_balance_sections_report_detection_and_blocked_rows() {
     assert_eq!(result.mismatch, 0);
     let source = read(MAP);
     for token in [
-        "t(\"sheet-ingest-profile-bank\", \"Bank statement detected: date, description, debit, credit and balance columns.\")",
-        "t(\"sheet-ingest-balance-blocked\", \"{ $count } row(s) blocked by unconfirmed low-confidence cells.\",",
-        "t(\"sheet-ingest-balance-blocked-row\", \"Row { $row }: blocked by an unconfirmed low-confidence cell.\",",
+        "C.t(\"sheet-ingest-profile-bank\", \"Bank statement detected: date, description, debit, credit and balance columns.\")",
+        "C.t(\"sheet-ingest-balance-blocked\", \"{ $count } row(s) blocked by unconfirmed low-confidence cells.\",",
+        "C.t(\"sheet-ingest-balance-blocked-row\", \"Row { $row }: blocked by an unconfirmed low-confidence cell.\",",
         "if (result.mismatch) {",
     ] {
         require_text(&source, token, "profile and balance contract");

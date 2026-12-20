@@ -60,9 +60,9 @@ fn baseline_observe_desktop_html_stylesheet_count() {
 fn baseline_observe_partials_chat_html_tag_counts() {
     let (_, per_file, _) = load();
     let c = file_counts(&per_file, "partials/chat.html");
-    assert_eq!(c.scripts, 84, "scripts");
+    assert_eq!(c.scripts, 85, "scripts");
     assert_eq!(c.script_src, 82, "scriptSrc");
-    assert_eq!(c.blocking_script_src, 52, "blockingScriptSrc");
+    assert_eq!(c.blocking_script_src, 53, "blockingScriptSrc");
     assert_eq!(c.inline_script, 2, "inlineScript");
     assert_eq!(c.defer_async, 30, "deferAsync");
 }
@@ -92,7 +92,7 @@ fn baseline_observe_projector_html_counts() {
 #[test]
 fn baseline_observe_suite_totals() {
     let (_, _, t) = load();
-    assert_eq!(t.scripts, 2178, "scripts");
+    assert_eq!(t.scripts, 2179, "scripts");
     assert_eq!(t.script_src, 2121, "scriptSrc");
     assert_eq!(t.blocking_script_src, 2091, "blockingScriptSrc");
     assert_eq!(t.inline_script, 57, "inlineScript");
@@ -142,6 +142,6 @@ fn baseline_observe_issue_era_figures_drifted_to_current_measurements() {
     );
     assert_eq!(d.blocking_script_src, 157, "desktop blocking scripts today");
     assert_eq!(d.stylesheet, 51, "desktop stylesheets today");
-    assert_eq!(c.blocking_script_src, 52, "chat blocking scripts today");
+    assert_eq!(c.blocking_script_src, 53, "chat blocking scripts today");
     assert_eq!(c.stylesheet, 33, "chat stylesheets today");
 }

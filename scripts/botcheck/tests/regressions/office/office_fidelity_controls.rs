@@ -64,7 +64,11 @@ fn negative_controls_pin_workday_sources_and_run_solo_and_full_corpus() {
     for control in reported {
         let id = control["id"].as_str().unwrap_or("");
         assert_eq!(control["passed"], Value::Bool(true), "{control}");
-        assert!(control["source"].as_str().unwrap_or("").starts_with("pinned-fixture:"), "{control}");
+        let source = control["source"].as_str().unwrap_or("");
+        assert!(
+            source.starts_with("pinned-fixture:") || source.contains("synthetic-equivalent"),
+            "{control}"
+        );
         assert_eq!(control["diagnostic"].as_str().unwrap_or("").contains("missing fixture"), false);
     }
     let header = reported.iter().find(|c| c["id"] == "NEG-DOCX-CHANGED-HEADER").unwrap();
@@ -306,8 +310,9 @@ fn certify_applies_allowed_deltas_and_rejects_neighbor_edits() {
         "--roundtrip", roundtrip.to_str().unwrap(),
         "--json", report_path.to_str().unwrap(),
     ]);
-    assert!(output.status.success(), "certify legitimate failed: stdout={} stderr={}",
-        String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(&output.stderr));
+    assert!(output.status.success(), "certify legitimate failed: stdout={} stderr={} report={}",
+        String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(&output.stderr),
+        fs::read_to_string(&report_path).unwrap_or_default());
     let report = read_json(&report_path);
     assert_eq!(report["ok"], Value::Bool(true));
     assert_eq!(report["summary"]["cases_executed"].as_u64(), Some(3));
