@@ -5,6 +5,7 @@ set -e
 api=botgateway
 api_args=(--noconsole --local-services)
 ui=botrealtime
+role_bins=(botgateway botrealtime botoffice botagents botinference botvibe-control botvibe-host botmail botscheduler botintegrationworker)
 if [[ "${GB_SERVER_ROLE:-}" == all ]]; then
   api=botserver
   api_args=(--noconsole --role all)
@@ -30,7 +31,7 @@ if [ "${1:-}" = "--user" ]; then
   if [ -n "${GB_BOTSERVER_FEATURES:-}" ]; then
     features=(--features "$GB_BOTSERVER_FEATURES")
   fi
-  build_packages=(-p botgateway -p botui)
+  build_packages=(-p botgateway -p botrealtime -p botoffice -p botagents -p botinference -p botvibe-control -p botvibe-host -p botmail -p botscheduler -p botintegrationworker -p botui)
   if [[ "${GB_SERVER_ROLE:-}" == all ]]; then
     build_packages=(-p botserver -p botui)
   fi
@@ -86,7 +87,7 @@ fi
 
 echo "=== Fast Restart: $api + $ui + botmodels ==="
 
-killall -9 botserver botui botgateway botrealtime uvicorn 2>/dev/null || true
+killall -9 botserver botui "${role_bins[@]}" uvicorn 2>/dev/null || true
 pkill -x botserver || true
 pkill -x botui || true
 pkill -f "target/debug/botserver" || true
@@ -100,7 +101,7 @@ FEATURES_ARG=""
 if [ -n "${GB_BOTSERVER_FEATURES:-}" ]; then
   FEATURES_ARG="--features ${GB_BOTSERVER_FEATURES}"
 fi
-build_packages=(-p botgateway -p botui)
+build_packages=(-p botgateway -p botrealtime -p botoffice -p botagents -p botinference -p botvibe-control -p botvibe-host -p botmail -p botscheduler -p botintegrationworker -p botui)
 if [[ "${GB_SERVER_ROLE:-}" == all ]]; then
   build_packages=(-p botserver -p botui)
 fi
@@ -167,5 +168,10 @@ sleep 2
 nohup "./target/debug/$ui" > botui.log 2>&1 &
 ui_pid=$!
 echo "  $ui PID: $ui_pid"
+
+for worker in botoffice botagents botinference botvibe-control botvibe-host botmail botscheduler botintegrationworker; do
+  nohup "./target/debug/$worker" --noconsole > "$worker.log" 2>&1 &
+  echo "  $worker PID: $!"
+done
 
 echo "Done. $api=$server_pid $ui=$ui_pid botmodels=$(pgrep -f botmodels)"
