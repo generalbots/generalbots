@@ -45,5 +45,9 @@
         get('hrReportComp').textContent = t('label-active','Active') + ' · ' + data.active + ' / ' +
             t('hr-status-on-leave','On leave') + ' · ' + data.on_leave;
     }
-    Object.assign(app, {loadPayroll, loadBenefits, loadTraining, reports});
+    async function loadReports() {
+        const data = await fetchApi('/reports');
+        reports(data);
+    }
+    Object.assign(app, {loadPayroll, loadBenefits, loadTraining, reports, loadReports});
 })(window.__gbHr);

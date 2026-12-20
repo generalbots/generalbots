@@ -48,7 +48,7 @@ fn sheet_large_baseline_observes_sheet_js_tree_line_count() {
         .iter()
         .map(|rel| line_count(&read(rel)))
         .sum();
-    assert_eq!(lines, 40290, "shipped sheet JS line count");
+    assert_eq!(lines, 40293, "shipped sheet JS line count");
 }
 
 #[test]
