@@ -548,7 +548,7 @@ inherits = "release"
 lto = false
 opt-level = 3
 strip = true
-codegen-units = 16
+codegen-units = 256
 
 [profile.ci]
 inherits = "release"

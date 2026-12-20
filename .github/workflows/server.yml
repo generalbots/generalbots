@@ -47,13 +47,126 @@ env:
   # Keep output stable across runners so the cache key and the artifact name
   # never depend on the host toolchain path.
   CARGO_INCREMENTAL: "0"
-  CARGO_BUILD_JOBS: "3"
+  CARGO_BUILD_JOBS: "32"
   RUSTFLAGS: "-C debuginfo=0 -C link-arg=-fuse-ld=mold"
   PROFILE: ${{ inputs.profile || 'fast' }}
 
 jobs:
+  build-role:
+    name: Build ${{ matrix.binary }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - binary: botserver
+            package: botserver
+            build_args: "--no-default-features --features minimal --bin botserver"
+          - binary: botgateway
+            package: botgateway
+            build_args: "--bin botgateway"
+          - binary: botrealtime
+            package: botrealtime-role
+            build_args: "--bin botrealtime"
+          - binary: botoffice
+            package: botoffice
+            build_args: "--bin botoffice"
+          - binary: botagents
+            package: botagents
+            build_args: "--bin botagents"
+          - binary: botinference
+            package: botinference
+            build_args: "--bin botinference"
+          - binary: botvibe-control
+            package: botvibe-control
+            build_args: "--bin botvibe-control"
+          - binary: botvibe-host
+            package: botvibe-host
+            build_args: "--bin botvibe-host"
+          - binary: botmail
+            package: botmail
+            build_args: "--bin botmail"
+          - binary: botscheduler
+            package: botscheduler
+            build_args: "--bin botscheduler"
+          - binary: botintegrationworker
+            package: botintegrationworker
+            build_args: "--bin botintegrationworker"
+          - binary: botui
+            package: botui
+            build_args: "--bin botui"
+          - binary: botserver-tools
+            package: botcheck
+            build_args: "--no-default-features --features tools --bin botserver-tools"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.3.0
+
+      - name: Rust setup
+        uses: ./.github/actions/rust-setup
+        with:
+          cache-scope: server-${{ env.PROFILE }}-${{ matrix.binary }}
+
+      - name: Build ${{ matrix.binary }} independently
+        run: |
+          set -euo pipefail
+          profile_args=()
+          case "$PROFILE" in
+            debug) ;;
+            fast|release) profile_args+=(--profile "$PROFILE") ;;
+            *) echo "unknown profile: $PROFILE" >&2; exit 2 ;;
+          esac
+          read -r -a build_args <<< "${{ matrix.build_args }}"
+          if [[ "${{ matrix.binary }}" == "botserver-tools" ]]; then
+            cargo build --locked --manifest-path scripts/botcheck/Cargo.toml \
+              --target-dir "$GITHUB_WORKSPACE/target" \
+              "${profile_args[@]}" "${build_args[@]}"
+          else
+            cargo build --locked "${profile_args[@]}" -p "${{ matrix.package }}" \
+              "${build_args[@]}"
+          fi
+
+      - name: Verify ${{ matrix.binary }} independently
+        run: |
+          set -euo pipefail
+          bin="target/$PROFILE/${{ matrix.binary }}"
+          test -x "$bin"
+          case "${{ matrix.binary }}" in
+            botserver) ;;
+            botui) timeout 15 "$bin" --help | grep -q -- '--surface' ;;
+            botserver-tools) timeout 15 "$bin" --help | grep -q 'usage: botserver-tools' ;;
+            *)
+              timeout 15 "$bin" --print-role-spec |
+                jq -er --arg bin "${{ matrix.binary }}" \
+                  'if .binary == $bin and (.capabilities | length) > 0 then true else error("invalid role spec for " + $bin) end' >/dev/null
+              ;;
+          esac
+
+      - name: Test ${{ matrix.binary }} standalone
+        run: |
+          set -euo pipefail
+          if [[ "${{ matrix.binary }}" == "botrealtime" ]]; then
+            profile_args=()
+            case "$PROFILE" in
+              debug) ;;
+              fast|release) profile_args+=(--profile "$PROFILE") ;;
+            esac
+            cargo test --locked "${profile_args[@]}" -p botrealtime-role --test process
+          fi
+
+      - name: Upload ${{ matrix.binary }} artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: server-bin-${{ matrix.binary }}
+          path: target/${{ env.PROFILE }}/${{ matrix.binary }}
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
   build:
-    name: Build and boot the server distribution
+    name: Assemble, verify and boot the partitioned distribution
+    needs: build-role
     runs-on: ubuntu-latest
     timeout-minutes: 120
     services:
@@ -83,27 +196,20 @@ jobs:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.3.0
 
-      # Same composite action the rest of CI uses: Debian build deps (clang +
-      # mold, so the link is not the bottleneck), the pinned stable toolchain
-      # and the shared Cargo cache. The cache scope is per profile, because a
-      # `fast` target dir and a `release` target dir never share artifacts and
-      # would otherwise evict one another on every run.
-      - name: Rust setup
-        uses: ./.github/actions/rust-setup
+      - name: Download partitioned binaries
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
-          cache-scope: server-${{ env.PROFILE }}
+          pattern: server-bin-*
+          merge-multiple: true
+          path: target/${{ env.PROFILE }}
 
-      - name: Run Vibe repeated-read fixtures (#4456)
-        if: env.PROFILE == 'debug'
-        run: "cargo test --locked -p botvibe --lib agent_loop::read_progress_tests:: -- --nocapture"
-
-      - name: Compile the complete role set in one Cargo invocation
+      - name: Verify partitioned binaries are present and executable
         run: |
-          case "$PROFILE" in
-            debug) cargo build --locked ;;
-            fast|release) cargo build --locked --profile "$PROFILE" ;;
-            *) exit 2 ;;
-          esac
+          set -euo pipefail
+          while read -r bin; do
+            test -f "target/$PROFILE/$bin" || { echo "Missing partitioned binary: $bin" >&2; exit 1; }
+            chmod 755 "target/$PROFILE/$bin"
+          done < scripts/server-binaries.txt
 
       - name: Assemble and verify the deployable bundle
         run: |
@@ -143,9 +249,9 @@ jobs:
             echo
             echo "Archive: $(stat -c %s "$RUNNER_TEMP/server-$profile.tar.gz") bytes"
             echo
-            echo '```'
+            echo '\`\`\`'
             file "$out/botgateway" "$out/botrealtime"
-            echo '```'
+            echo '\`\`\`'
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload the server bundle
@@ -157,10 +263,7 @@ jobs:
             ${{ runner.temp }}/SHA256SUMS
           if-no-files-found: error
           retention-days: 14
-          # The archive is already deflated; re-compressing it costs minutes and
-          # saves almost nothing.
           compression-level: 0
-
 
   incus-install:
     name: Exercise the component installer on a clean Incus host

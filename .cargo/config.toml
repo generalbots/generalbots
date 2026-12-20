@@ -1,6 +1,6 @@
 [build]
-# Shared development default: use all configured build slots on this host.
-jobs = 10
+# Maximum parallel codegen/link slots for partitioned builds (CI pins the same).
+jobs = 32
 
 [target.x86_64-unknown-linux-gnu]
 # Fast debug iteration: line-level debug info and parallel code generation.

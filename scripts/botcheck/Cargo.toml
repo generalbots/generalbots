@@ -677,3 +677,10 @@ required-features = ["tools"]
 name = "generate-icons"
 path = "src/bin/generate-icons.rs"
 required-features = ["icons"]
+
+[profile.fast]
+inherits = "release"
+lto = false
+opt-level = 3
+strip = true
+codegen-units = 256
