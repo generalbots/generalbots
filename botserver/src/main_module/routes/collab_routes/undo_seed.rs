@@ -146,7 +146,7 @@ pub async fn seed_undo_batch(
 mod tests {
     use super::super::undo::undo_plan_for;
     use super::*;
-    use crate::core::bot::consent_gate::undo::{InMemoryUndoStore, consume_latest};
+    use crate::core::bot::consent_gate::undo::{InMemoryUndoStore, UndoScope, consume_latest};
     use serde_json::json;
     use uuid::Uuid;
 

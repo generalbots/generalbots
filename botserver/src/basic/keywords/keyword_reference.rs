@@ -10,7 +10,7 @@
 //! realistically uses; anything not listed must not be emitted.
 
 #[cfg(test)]
-use super::get_all_keywords;
+use super::{get_all_keywords, get_unavailable_keywords};
 
 /// `(keyword, signature)` for the keywords worth generating. Kept short on
 /// purpose: a long, wrong list is worse than a short, right one, and the
