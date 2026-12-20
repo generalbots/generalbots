@@ -60,6 +60,23 @@ pub async fn ui_header_policy(request: Request, next: Next) -> Response {
         .is_some_and(policy_carries_sandbox);
     if !enforcing_isolation {
         if let Some(csp) = headers.remove(header::CONTENT_SECURITY_POLICY) {
+            // Relative endpoints keep reports on the current origin even
+            // behind TLS termination. Never interpolate a client Host header.
+            let csp = csp
+                .to_str()
+                .ok()
+                .and_then(|policy| {
+                    HeaderValue::from_str(&format!(
+                        "{}; report-uri /csp-report; report-to gb-csp",
+                        policy.trim_end_matches(';')
+                    ))
+                    .ok()
+                })
+                .unwrap_or(csp);
+            headers.append(
+                HeaderName::from_static("reporting-endpoints"),
+                HeaderValue::from_static("gb-csp=\"/csp-report\""),
+            );
             headers.insert(
                 HeaderName::from_static("content-security-policy-report-only"),
                 csp,

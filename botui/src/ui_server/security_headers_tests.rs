@@ -204,6 +204,13 @@ async fn csp_is_report_only_never_enforced() {
             header(&headers, "content-security-policy-report-only").contains("default-src 'self'"),
             "report-only CSP must carry the shared policy"
         );
+        let policy = header(&headers, "content-security-policy-report-only");
+        assert!(policy.contains("report-uri /csp-report"));
+        assert!(policy.contains("report-to gb-csp"));
+        assert_eq!(
+            header(&headers, "reporting-endpoints"),
+            "gb-csp=\"/csp-report\""
+        );
         assert!(
             header(&headers, "content-security-policy").is_empty(),
             "an enforcing CSP would blank the inline-handler suite"
@@ -262,4 +269,84 @@ fn hsts_can_be_turned_off_for_plain_http_local_dev() {
     } else {
         assert!(config.strict_transport_security.is_none());
     }
+}
+
+async fn post_report(router: &Router, mime: &str, body: &str, peer: u8) -> StatusCode {
+    let request = Request::post("/csp-report")
+        .header("content-type", mime)
+        .extension(axum::extract::ConnectInfo(std::net::SocketAddr::from((
+            [192, 0, 2, peer],
+            1234,
+        ))))
+        .body(axum::body::Body::from(body.to_owned()))
+        .expect("well-formed report");
+    router
+        .clone()
+        .oneshot(request)
+        .await
+        .expect("report route")
+        .status()
+}
+
+#[tokio::test]
+async fn csp_ingestion_is_local_to_all_surfaces_and_bounded() {
+    let legacy = "application/csp-report";
+    let modern = "application/reports+json; charset=utf-8";
+    for router in [
+        configure_router(),
+        configure_cloud_router(),
+        configure_login_router(),
+    ] {
+        assert_eq!(
+            post_report(
+                &router,
+                legacy,
+                r#"{"csp-report":{"effective-directive":"script-src"}}"#,
+                1
+            )
+            .await,
+            StatusCode::NO_CONTENT
+        );
+        assert_eq!(
+            post_report(
+                &router,
+                modern,
+                r#"[{"type":"csp-violation","body":{"effectiveDirective":"img-src"}}]"#,
+                1
+            )
+            .await,
+            StatusCode::NO_CONTENT
+        );
+        assert_eq!(
+            post_report(&router, "text/plain", "{}", 1).await,
+            StatusCode::UNSUPPORTED_MEDIA_TYPE
+        );
+        assert_eq!(
+            post_report(&router, modern, "[]", 1).await,
+            StatusCode::BAD_REQUEST
+        );
+        assert_eq!(
+            post_report(&router, legacy, &"x".repeat(32769), 1).await,
+            StatusCode::PAYLOAD_TOO_LARGE
+        );
+    }
+}
+
+#[tokio::test]
+async fn csp_ingestion_limits_bad_requests_per_peer() {
+    let router = error_shapes();
+    let mut limited = false;
+    for _ in 0..150 {
+        let status = post_report(&router, "application/csp-report", "{", 2).await;
+        if status == StatusCode::TOO_MANY_REQUESTS {
+            limited = true;
+            break;
+        }
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+    }
+    assert!(limited);
+    assert_eq!(
+        post_report(&router, "application/csp-report", "{", 3).await,
+        StatusCode::BAD_REQUEST
+    );
 }

@@ -4026,6 +4026,7 @@ dependencies = [
  "botscale",
  "botsecurity-core",
  "futures-util",
+ "governor",
  "http",
  "log",
  "mime_guess",

@@ -65,6 +65,7 @@ axum = { workspace = true }
 botcontracts = { workspace = true }
 botscale = { workspace = true }
 futures-util = { workspace = true }
+governor = { workspace = true }
 http = { workspace = true }
 log = { workspace = true }
 mime_guess.workspace = true

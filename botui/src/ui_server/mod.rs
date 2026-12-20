@@ -1,6 +1,7 @@
 pub mod assets;
 pub mod cloud;
 pub mod constants;
+mod csp_reports;
 pub mod html_login_url;
 pub mod js_escape;
 pub mod local_static;
@@ -111,6 +112,7 @@ use crate::ui_server::html_login_url::with_login_url;
 /// BotUI middleware is outermost so it can post-process the shared layer's
 /// output (report-only CSP, TLS-gated HSTS).
 fn harden(router: Router) -> Router {
+    let router = router.route("/csp-report", axum::routing::post(csp_reports::receive));
     with_security_headers(router, security_headers::ui_security_headers_config())
         // #2777 — cap bodies before any extractor runs (the default axum cap
         // is only 2 MiB). `proxy_api` reads the body itself with a path-aware

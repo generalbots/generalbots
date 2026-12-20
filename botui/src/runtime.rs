@@ -55,7 +55,10 @@ pub async fn run(args: &[String]) -> anyhow::Result<()> {
     let bindings = botscale::surfaces::plan_bindings(&selection).map_err(anyhow::Error::msg)?;
 
     let version = env!("CARGO_PKG_VERSION");
-    info!("BotUI {version} starting (surface={})...", selection.surface);
+    info!(
+        "BotUI {version} starting (surface={})...",
+        selection.surface
+    );
 
     let mut handles: Vec<tokio::task::JoinHandle<anyhow::Result<()>>> = Vec::new();
     for binding in bindings {
@@ -73,10 +76,13 @@ pub async fn run(args: &[String]) -> anyhow::Result<()> {
             binding.env_var
         );
         handles.push(tokio::spawn(async move {
-            axum::serve(listener, app)
-                .with_graceful_shutdown(shutdown_signal())
-                .await
-                .map_err(anyhow::Error::from)
+            axum::serve(
+                listener,
+                app.into_make_service_with_connect_info::<SocketAddr>(),
+            )
+            .with_graceful_shutdown(shutdown_signal())
+            .await
+            .map_err(anyhow::Error::from)
         }));
     }
 
