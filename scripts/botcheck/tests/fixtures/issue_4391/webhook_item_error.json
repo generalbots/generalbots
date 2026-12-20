@@ -1,0 +1,10 @@
+{
+  "webhook_type": "ITEM",
+  "webhook_code": "ERROR",
+  "item_id": "item-us-1",
+  "environment": "sandbox",
+  "error": {
+    "error_code": "ITEM_LOGIN_REQUIRED"
+  },
+  "webhook_id": "wh-item-1"
+}

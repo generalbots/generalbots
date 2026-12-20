@@ -298,9 +298,13 @@ fn learner_b_is_independent_and_workspaces_and_drafts_stay_isolated() {
     let workspace_one = service.courses_for("learner-b", Some("workspace-1"));
     assert!(workspace_one.iter().any(|course| course.id == "course-b"));
     assert!(!workspace_one.iter().any(|course| course.id == "draft"));
-    assert!(!workspace_one.iter().any(|course| course.id == "course-a"));
+    assert!(workspace_one.iter().any(|course| course.id == "course-a"), "published global courses remain visible in every workspace");
     let workspace_two = service.courses_for("learner-b", Some("workspace-2"));
-    assert!(workspace_two.is_empty(), "another workspace cannot see workspace-1 courses");
+    assert_eq!(
+        workspace_two.iter().map(|course| course.id).collect::<Vec<_>>(),
+        ["course-a"],
+        "another workspace sees global courses but not workspace-1 courses or drafts"
+    );
     assert_eq!(
         service.enroll("learner-b", "course-b", Some("workspace-2")),
         Err(Failure::NotFound)

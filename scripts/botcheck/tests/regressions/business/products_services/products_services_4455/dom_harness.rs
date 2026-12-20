@@ -78,4 +78,5 @@ window.gbLogError = function () {};
 window.gbFormatTime = function () { return ""; };
 window.sessionStorage = sessionStorage;
 window.localStorage = localStorage;
+void 0;
 "####;

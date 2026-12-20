@@ -85,7 +85,11 @@ impl Service {
         }
     }
 
-    pub fn courses_for(&mut self, user: &'static str, workspace: Option<&'static str>) -> Vec<Course> {
+    pub fn courses_for(
+        &mut self,
+        user: &'static str,
+        workspace: Option<&'static str>,
+    ) -> Vec<Course> {
         self.cache.clear();
         let visible: Vec<Course> = self
             .store
@@ -173,11 +177,10 @@ impl Service {
         let order = *order;
         self.now += 1;
         let now = self.now;
-        let existing_index = self
-            .store
-            .progress
-            .iter()
-            .position(|row| row.user == user && row.course == course_id && row.lesson == lesson_id);
+        let existing_index =
+            self.store.progress.iter().position(|row| {
+                row.user == user && row.course == course_id && row.lesson == lesson_id
+            });
         match existing_index {
             Some(index) => {
                 let row = &mut self.store.progress[index];
@@ -194,7 +197,11 @@ impl Service {
                 user,
                 course: course_id,
                 lesson: lesson_id,
-                status: if completed { "completed" } else { "in_progress" },
+                status: if completed {
+                    "completed"
+                } else {
+                    "in_progress"
+                },
                 completed_at: if completed { Some(now) } else { None },
                 last_accessed_at: now,
             }),
@@ -222,11 +229,12 @@ impl Service {
             Some(lesson_id)
         };
         if let Some(target) = target {
-            let unchanged_completed = self
-                .store
-                .progress
-                .iter()
-                .any(|row| row.user == user && row.course == course_id && row.lesson == target && row.status == "completed");
+            let unchanged_completed = self.store.progress.iter().any(|row| {
+                row.user == user
+                    && row.course == course_id
+                    && row.lesson == target
+                    && row.status == "completed"
+            });
             if target != lesson_id || !completed {
                 if !unchanged_completed {
                     let target_index = self.store.progress.iter().position(|row| {
@@ -285,7 +293,12 @@ impl Service {
     }
 
     pub fn progress_for(&self, user: &'static str, course_id: &'static str) -> ProgressView {
-        let course = match self.store.courses.iter().find(|course| course.id == course_id) {
+        let course = match self
+            .store
+            .courses
+            .iter()
+            .find(|course| course.id == course_id)
+        {
             Some(course) => course,
             None => {
                 return ProgressView {

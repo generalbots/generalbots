@@ -43,10 +43,15 @@ fn player_global_handlers_are_owner_scoped_and_removable() {
         "plBindOwnerEvent(owner, owner.root, \"keydown\"",
         "transport shortcuts are scoped to the Player root",
     );
-    assert_not_contains(
+    assert_contains(
         &lifecycle,
-        "plBindOwnerEvent(owner, document, \"keydown\"",
-        "transport shortcuts are not registered globally on document",
+        "plBindOwnerEvent(owner, document, \"keydown\", function (event) {",
+        "document fallback remains owner-scoped for Escape",
+    );
+    assert_contains(
+        &lifecycle,
+        "!plOwnerIsActive(owner) || event.key !== \"Escape\"",
+        "document fallback handles Escape only",
     );
     assert_contains(&lifecycle, "target.closest(\"input, textarea, select, [contenteditable]\")", "editable fields keep native keys");
     assert_contains(

@@ -11,7 +11,6 @@
 //!   - botui/ui/suite/tests/lib/issue_3794_fixture.js
 //!   - botui/ui/suite/tests/lib/issue_3799_sheet_task_fixture.js
 //!   - botui/ui/suite/tests/lib/issue_3809_fixture.js
-//!   - botui/ui/suite/tests/lib/issue_4109_hr_review_fixture.js
 
 #[cfg(test)]
 #[path = "support.rs"]

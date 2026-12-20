@@ -1,0 +1,95 @@
+{
+  "source": "Microsoft Project reference plan - independently authored MS Project XML matching a Microsoft Project 2010+ MPP14 plan and used as the deterministic offline comparison fixture",
+  "calendar": {
+    "hours_per_day": 8,
+    "working_days": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
+    "holidays": ["2026-09-07"]
+  },
+  "project_start": "2026-09-04",
+  "tasks": [
+    {
+      "id": "a",
+      "name": "A",
+      "task_type": "task",
+      "is_milestone": false,
+      "start_date": "2026-09-04",
+      "end_date": "2026-09-04",
+      "duration_days": 1,
+      "meta": {
+        "duration_working_minutes": 240,
+        "start_datetime": "2026-09-04T09:00:00",
+        "end_datetime": "2026-09-04T14:00:00"
+      },
+      "dependencies": []
+    },
+    {
+      "id": "m",
+      "name": "Approval Gate",
+      "task_type": "milestone",
+      "is_milestone": true,
+      "start_date": "2026-09-04",
+      "end_date": "2026-09-04",
+      "duration_days": 0,
+      "meta": {
+        "duration_working_minutes": 0,
+        "start_datetime": "2026-09-04T14:00:00",
+        "end_datetime": "2026-09-04T14:00:00"
+      },
+      "dependencies": [
+        { "predecessor_id": "a", "dependency_type": "finish_to_start", "lag_days": 0 }
+      ]
+    },
+    {
+      "id": "b",
+      "name": "B",
+      "task_type": "task",
+      "is_milestone": false,
+      "start_date": "2026-09-08",
+      "end_date": "2026-09-08",
+      "duration_days": 1,
+      "meta": {
+        "duration_working_minutes": 240,
+        "start_datetime": "2026-09-08T08:00:00",
+        "end_datetime": "2026-09-08T12:00:00"
+      },
+      "dependencies": [
+        { "predecessor_id": "m", "dependency_type": "finish_to_start", "lag_days": 0 }
+      ]
+    }
+  ],
+  "expected": {
+    "critical_path_names": ["A", "Approval Gate", "B"],
+    "project_finish": "2026-09-08",
+    "by_name": {
+      "A": {
+        "early_start": "2026-09-04",
+        "early_finish": "2026-09-04",
+        "start_datetime": "2026-09-04T09:00:00",
+        "finish_datetime": "2026-09-04T14:00:00",
+        "duration_days": 1,
+        "duration_working_minutes": 240,
+        "is_critical": true
+      },
+      "Approval Gate": {
+        "early_start": "2026-09-04",
+        "early_finish": "2026-09-04",
+        "start_datetime": "2026-09-04T14:00:00",
+        "finish_datetime": "2026-09-04T14:00:00",
+        "duration_days": 0,
+        "duration_working_minutes": 0,
+        "is_critical": true,
+        "successor_finish_date": "2026-09-08",
+        "successor_finish_datetime": "2026-09-08T12:00:00"
+      },
+      "B": {
+        "early_start": "2026-09-08",
+        "early_finish": "2026-09-08",
+        "start_datetime": "2026-09-08T08:00:00",
+        "finish_datetime": "2026-09-08T12:00:00",
+        "duration_days": 1,
+        "duration_working_minutes": 240,
+        "is_critical": true
+      }
+    }
+  }
+}

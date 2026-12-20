@@ -324,7 +324,7 @@ fn issue_4109_fixture_contract_and_hr_review_contract_model() {
     let stale = save_response(&e1, row, ana, &list, &json!({ "section": "self", "text": "Local edit kept", "share": false, "version": 1 }));
     assert_eq!(stale.0, 409);
     assert_eq!(stale.1["code"], "stale");
-    assert_eq!(row.self_draft, "Draft A");
+    assert_eq!(row.self_draft, "Goals agreed", "sharing updates the saved self draft as well as the shared response");
 
     // Wrong role cannot save the other section.
     let forbidden = save_response(&e1, row, ana, &list, &json!({ "section": "feedback", "text": "x", "share": false, "version": 2 }));

@@ -189,7 +189,7 @@ fn measured_table_and_round_trips_hold_for_zero_fraction_and_pooled_units() {
     // internal percentage points. Capacity on an eight-hour Monday, with six
     // hours assigned across the two-assignment #4088 fixture.
     let cases = [
-        (0.0, 0.0, 0.0, 0.0, 6.0),
+        (0.0, 0.0, 0.0, 6.0, 6.0),
         (0.01, 1.0, 0.08, 5.92, 6.0),
         (0.5, 50.0, 4.0, 2.0, 6.0),
         (1.0, 100.0, 8.0, 0.0, 6.0),

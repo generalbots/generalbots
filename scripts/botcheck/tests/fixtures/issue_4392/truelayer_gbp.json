@@ -1,0 +1,114 @@
+{
+  "fixture_version": 1,
+  "description": "Controlled synthetic TrueLayer GBP business account fixture for #4392",
+  "deployment_country": "GB",
+  "provider_enabled": true,
+  "business_requested": true,
+  "institution": {
+    "institution_id": "uk-monzo-business",
+    "institution_name": "Monzo Business",
+    "country": "GB",
+    "countries": ["GB"],
+    "business_accounts": true,
+    "account_types": ["business_checking", "business_savings"]
+  },
+  "accounts": [
+    {
+      "account_id": "acc-gb-business-1",
+      "account_number": { "number": "12345678" },
+      "display_name": "Acme UK Ltd 12345678",
+      "currency": "GBP",
+      "country": "GB",
+      "account_type": "business_checking",
+      "institution_id": "uk-monzo-business",
+      "institution_name": "Monzo Business",
+      "provider": {
+        "provider_id": "uk-monzo-business",
+        "display_name": "Monzo Business"
+      }
+    },
+    {
+      "account_id": "acc-gb-wrong-currency",
+      "account_number": { "number": "87654321" },
+      "display_name": "Currency mismatch 87654321",
+      "currency": "EUR",
+      "country": "GB",
+      "account_type": "business_checking",
+      "institution_id": "uk-monzo-business",
+      "institution_name": "Monzo Business"
+    },
+    {
+      "account_id": "acc-gb-card",
+      "account_number": { "number": "55551234" },
+      "display_name": "Unsupported card 55551234",
+      "currency": "GBP",
+      "country": "GB",
+      "account_type": "credit_card",
+      "institution_id": "uk-monzo-business",
+      "institution_name": "Monzo Business"
+    }
+  ],
+  "granted_accounts": [
+    "acc-gb-business-1",
+    "acc-gb-wrong-currency",
+    "acc-gb-card"
+  ],
+  "scopes": ["accounts", "balance", "transactions", "offline_access"],
+  "transactions": [
+    {
+      "transaction_id": "gb-tx-boundary-1",
+      "timestamp": "2026-03-29T23:30:00Z",
+      "amount": 25.0,
+      "currency": "GBP",
+      "transaction_type": "CREDIT",
+      "description": "Invoice payment 100012345678",
+      "reference": "REF 9988776655",
+      "status": "settled",
+      "revision": 1
+    },
+    {
+      "transaction_id": "gb-tx-boundary-2",
+      "timestamp": "2026-03-29T22:30:00Z",
+      "amount": 25.0,
+      "currency": "GBP",
+      "transaction_type": "CREDIT",
+      "description": "Second invoice payment 100012345678",
+      "reference": "REF 9988776656",
+      "status": "settled",
+      "revision": 1
+    },
+    {
+      "transaction_id": "gb-tx-pending-1",
+      "timestamp": "2026-03-30T09:00:00Z",
+      "amount": 12.5,
+      "currency": "GBP",
+      "transaction_type": "DEBIT",
+      "description": "Pending supplier 555500001111",
+      "reference": "REF 1111222233",
+      "is_pending": true,
+      "revision": 1
+    },
+    {
+      "transaction_id": "gb-tx-posted-1",
+      "timestamp": "2026-03-30T09:05:00Z",
+      "amount": 12.5,
+      "currency": "GBP",
+      "transaction_type": "DEBIT",
+      "description": "Settled supplier 555500001111",
+      "reference": "REF 1111222234",
+      "status": "settled",
+      "revision": 1
+    },
+    {
+      "transaction_id": "shared-id",
+      "timestamp": "2026-03-30T10:00:00Z",
+      "amount": 50.0,
+      "currency": "GBP",
+      "transaction_type": "CREDIT",
+      "description": "Shared value GBP",
+      "reference": "REF 7777666655",
+      "status": "settled",
+      "revision": 1
+    }
+  ]
+}

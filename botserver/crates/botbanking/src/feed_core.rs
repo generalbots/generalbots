@@ -288,7 +288,8 @@ fn apply_one(
     let existing = &ledger.transactions[index];
     let current = &existing.transaction;
     if current == &incoming {
-        ledger.transactions[index].last_import_run = run_id.to_string();
+        // A replay that adds no new transaction evidence must not mutate the
+        // stored row. Keep the original import run as part of that evidence.
         return ApplyResult::Skipped;
     }
 

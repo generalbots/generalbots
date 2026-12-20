@@ -223,15 +223,28 @@ fn transition(deal: &mut Deal, target: &'static str, now: i64, stages: &[StageDe
         .and_then(|def| def.terminal)
         .or_else(|| if target == "won" { Some(Terminal::Won) } else if target == "lost" { Some(Terminal::Lost) } else { None });
     let (stage, probability, won, actual_close, closed_at, lost_reason) = match terminal {
-        Some(Terminal::Won) => (target, 100, Some(true), Some(now), Some(now), None),
-        Some(Terminal::Lost) => (
-            target,
-            0,
-            Some(false),
-            Some(now),
-            Some(now),
-            if deal.stage == "lost" { deal.lost_reason } else { None },
-        ),
+        Some(Terminal::Won) => {
+            let already_won = deal.stage == target && deal.won == Some(true) && deal.closed_at.is_some();
+            (
+                target,
+                100,
+                Some(true),
+                if already_won { deal.actual_close.or(Some(now)) } else { Some(now) },
+                if already_won { deal.closed_at.or(Some(now)) } else { Some(now) },
+                None,
+            )
+        },
+        Some(Terminal::Lost) => {
+            let already_lost = deal.stage == target && deal.won == Some(false) && deal.closed_at.is_some();
+            (
+                target,
+                0,
+                Some(false),
+                if already_lost { deal.actual_close.or(Some(now)) } else { Some(now) },
+                if already_lost { deal.closed_at.or(Some(now)) } else { Some(now) },
+                if already_lost { deal.lost_reason } else { None },
+            )
+        },
         None => (
             target,
             probability_for(stages, deal.pipeline, target),

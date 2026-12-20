@@ -143,7 +143,10 @@ fn both_mpp_suites_are_normal_ci_release_blockers() {
     let guard = "botui/ui/suite/tests/issue_3698_project_mpp_guard_offline.js";
     let reader = "botui/ui/suite/tests/issue_3699_project_mpp_reader_offline.js";
 
-    assert!(ci.contains("ui-tests-batch-*.rs") && ci.contains("cargo test"));
+    // The migration folds the old numbered UI test binaries into the normal
+    // `business` integration suite. Keep this a CI blocker check without
+    // relying on the removed `ui-tests-batch-*.rs` target naming.
+    assert!(ci.contains("--test business") && ci.contains("cargo test"));
     assert!(!package.contains("issue_3698_project_mpp_guard_offline.js"));
     assert!(!package.contains("issue_3699_project_mpp_reader_offline.js"));
     assert!(!package.contains("node tests/"));

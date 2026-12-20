@@ -122,11 +122,11 @@ var document = {
   },
   querySelectorAll: function () { return []; }
 };
+var window = globalThis;
 window.__resetElements = function () {
   Object.keys(__elements).forEach(function (key) { delete __elements[key]; });
 };
 var console = { error: function () {}, warn: function () {}, log: function () {} };
-var window = globalThis;
 window.console = console;
 window.document = document;
 window.location = { origin: "http://localhost:3000", hostname: "localhost", href: "http://localhost:3000/suite/desktop.html" };
@@ -152,4 +152,5 @@ window.__currentProject = function (id, name) {
   window.currentProjectId = currentProjectId;
   window.currentProject = currentProject;
 };
+void 0;
 "####;

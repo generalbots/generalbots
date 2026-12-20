@@ -77,11 +77,14 @@ fn issue_4316_tickets_queue_refresh_and_selection_contract() {
     );
 
     let change = read("botserver/crates/bottickets/src/change_status.rs");
+    let reply_policy = read("botserver/crates/bottickets/src/reply_policy.rs");
     check(
         change.contains("let public_reply = !comment.is_internal;")
-            && change.contains("(counts_as_response && !comment.is_internal)")
             && change.contains("scoped_ticket(id, branch_id).for_update()")
-            && change.contains("support_tickets::first_response_at.eq(first_response)"),
+            && change.contains("ticket_timestamps_for_comment(")
+            && change.contains("support_tickets::first_response_at.eq(first_response)")
+            && reply_policy
+                .contains("(counts_as_response && !is_internal).then_some(comment_created_at)"),
         "internal notes stay internal and replies scope to their ticket",
     );
 

@@ -97,12 +97,22 @@ fn worker_is_durable_background_and_uses_explicit_clock_and_key() {
     );
     contains(
         &delivery,
-        "if inserted == 0 {",
-        "a replay verifies the existing notification instead of assuming success",
+        "if inserted > 0 {\n            return Ok(true);\n        }\n        let exists: BoolRow = diesel::sql_query(",
+        "the sink verifies an existing notification when no new row was inserted",
     );
     contains(
         &delivery,
-        "return mark_delivered(conn, job, now, true);",
+        "WHERE user_id = $1 AND kind = $2 AND resource_type = $3 AND resource_id = $4) AS found",
+        "replay verification matches the full notification key",
+    );
+    contains(
+        &delivery,
+        "if !exists.found {\n            return Err(\"notification_not_confirmed\".to_string());",
+        "a replay without a visible notification is not marked delivered",
+    );
+    contains(
+        &delivery,
+        "mark_delivered(conn, job, now, !inserted)",
         "a replayed notice is recorded as duplicate suppression, not a second send",
     );
 
@@ -165,7 +175,7 @@ fn dispatch_rechecks_owner_state_policy_preferences_and_routes_exceptions() {
         "task.assignee_id.is_none()",
         "policy.is_active_at(now)",
         "policy.escalation_lead_id != Some(job.recipient_id)",
-        "latest_response_after(conn, task.id, job.created_at)?",
+        "response_since(conn, task.id, job.created_at, job.stage != \"followup\")?",
         "blocked_by_incomplete_dependency(conn, &task)?",
     ] {
         contains(&delivery, needle, "pre-dispatch recheck");
