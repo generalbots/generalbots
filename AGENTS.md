@@ -117,13 +117,13 @@ while migrations are failing.
 
 ```
 1. Pick the next OPEN issue(s)                          → gh issue list --state open
-2. Start any build in the background (never block)       → nohup cargo build -p botserver > ~/.cache/vibe/opencode/build.log 2>&1 &
+2. Start the gateway build in the background (never block) → nohup env CARGO_BUILD_JOBS=10 cargo build -p botgateway -p botui > ~/.cache/vibe/opencode/build.log 2>&1 &
 3. Fan out up to 8 agents, ONE ISSUE EACH                → subagent(background=true)
 4. While they run: continue with non-overlapping work    → never poll, never sleep
 5. Agent result arrives → driver checks the evidence
 6. Evidence good → gh issue close --reason completed
    Evidence bad  → comment the FAIL table, leave OPEN
-7. Restart botserver with the new binary, re-run the UAT that the fix targets
+7. Restart the gateway/realtime pair with the new binaries, re-run the UAT that the fix targets
 8. Repeat from 1 until `gh issue list --state open` is empty
 ```
 
@@ -141,8 +141,8 @@ while migrations are failing.
 | **Overlap** | Agents must own **disjoint files**. Two agents may never edit the same crate/UI app |
 | **Code agents** | Read the issue + comments, fix in the working tree, **no commit / no push** — the driver commits |
 | **UAT agents** | Browser-only: run the dialog, screenshot, comment PASS/FAIL; no code changes |
-| **Compilation** | ❌ NEVER run `cargo` while another build is running — check `ps aux \| grep -E "[c]argo\|[r]ustc"` first; otherwise validate with `rustfmt --emit stdout <file> >/dev/null` and `node --check` |
-| **Server** | ❌ Agents never restart, rebuild or kill `botserver` — only the driver does, after a build completes |
+| **Compilation** | ❌ NEVER run `cargo` while another build is running — check `ps aux \| grep -E "[c]argo\|[r]ustc"` first. The driver builds the ten-way gateway batch with `CARGO_BUILD_JOBS=10 cargo build -p botgateway -p botui` in the background; agents use syntax checks while it runs |
+| **Server** | ❌ Agents never restart, rebuild or kill gateway/realtime services — only the driver does, after a build completes |
 | **Browser** | Chrome or Firefox driven by Python over CDP. At most **4 tabs** open at once (4–6 windows max), one per active issue; recycle a finished issue's tab immediately. ❌ No Playwright/Puppeteer/Selenium. Never navigate or close a tab another **active** agent owns; close the browser only on explicit request |
 | **Shared worktree** | A colleague commits to the same `dev2` worktree. ❌ Never `git add -A` or stage a whole directory; stage **explicit file paths** from the lane report only. Check `git log -3` and `git diff --cached --name-only` before each commit, `git pull --rebase --autostash` before each push, never force-push, and never touch files outside your issue (vibe, store, notepad, monitoring, clock, recycle) |
 | **Screenshots** | `~/.cache/vibe/opencode/uat<issue>_<case>.png` — never in the repo |
@@ -821,11 +821,10 @@ Compilation is allowed while fixing issues. Never block on a build.
 
 - **Always stop all services before compiling** to free RAM; restart with
   `./restart.sh` before browser testing.
-- **Default:** `cargo build`, launched in the background with output to
-  `~/.cache/vibe/tmp/`; keep working on other issues while it runs and read the log later.
-  Parallelism comes from the single source of truth, `.cargo/config.toml`
-  (`jobs = 3`); do not override it with `-j` or `CARGO_BUILD_JOBS` unless the
-  host cannot fit it.
+- **Default:** build the current runtime binaries in the background with output to
+  `~/.cache/vibe/opencode/`; keep working on other issues while it runs and read the log later.
+  The supported ten-way batch is `CARGO_BUILD_JOBS=10 cargo build -p botgateway -p botui`.
+  Run only one such build at a time, and verify no existing `cargo`/`rustc` process before starting it.
 - One build at a time; scoped `cargo check`/`cargo test` are permitted.
   `scripts/verify-rust-syntax.sh [base-ref]` is a quick syntax gate.
 - CI on push to `main` (or `release.yml`) remains the authoritative type gate.
