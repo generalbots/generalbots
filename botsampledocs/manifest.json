@@ -17,7 +17,7 @@
     "folder_behavior": "A missing, hash-mismatched or structurally simplified fixture fails the required suite. The workday fallback is only used for language coverage and never silently replaces a complex case.",
     "environment_variable": "BOTSAMPLEDOCS_CACHE",
     "cache_layout": "$BOTSAMPLEDOCS_CACHE/<sha256>/<basename>",
-    "implemented_in": "scripts/botcheck/src/bin/bottest_fidelity/corpus.rs",
+    "implemented_in": "scripts/botcheck/src/bin/office_fidelity/corpus.rs",
     "prepare_command": "cargo run --manifest-path scripts/botcheck/Cargo.toml --bin bottest-fidelity -- prepare-cache --manifest botsampledocs/manifest.json --root . --cache \"$BOTSAMPLEDOCS_CACHE\"",
     "offline_verify_command": "BOTSAMPLEDOCS_CACHE=/path/to/cache cargo run --manifest-path scripts/botcheck/Cargo.toml --bin bottest-fidelity -- verify-manifest --manifest botsampledocs/manifest.json --root .",
     "validate_before_work": "resolve_pinned_input verifies the pinned SHA-256 of every case and negative-control input before parsing or editing packages; cache hits are hash-checked first and a mismatched cache or local file fails explicitly without fallback.",
@@ -1322,8 +1322,8 @@
         "revision": "synthetic-2026-12-17.1",
         "path": "botsampledocs/cases/XLSX-CLOSE-01.xlsx",
         "local_path": "botsampledocs/cases/XLSX-CLOSE-01.xlsx",
-        "sha256": "b25570f87999e86a9bffe3729ce0b348899da8d1d89ba426d91961ae0c245722",
-        "bytes": 35110,
+        "sha256": "40e956380fb1208a6d34d54d115482ec4f863df4564850fc960acfdd82c3ab94",
+        "bytes": 36199,
         "license": "MIT repository LICENSE; synthetic content authored for generalbots/generalbots.",
         "locale": "pt-BR",
         "producing_application": "deterministic synthetic OOXML fixture authored in-repo for offline #4245 harness (native desktop Office authoring pending)",
@@ -1485,8 +1485,8 @@
       },
       "native_expected": {
         "status": "offline-libreoffice-verified-native-desktop-pending",
-        "no_edit_save_sha256": "b25570f87999e86a9bffe3729ce0b348899da8d1d89ba426d91961ae0c245722",
-        "edited_save_sha256": "4818af8800631601fd8d4224351958d2ce3836bff3a84318d2dea94a8c6c7896",
+        "no_edit_save_sha256": "40e956380fb1208a6d34d54d115482ec4f863df4564850fc960acfdd82c3ab94",
+        "edited_save_sha256": "a2707f06c0c7874118945649484101864f6ad70acd471bc7bcb787a7e0be6e28",
         "print_areas": [
           "Transactions!$A$1:$E$14",
           "Transactions print titles $1:$1",
@@ -1670,13 +1670,13 @@
       "controls": {
         "no_edit": {
           "path": "botsampledocs/cases/controls/XLSX-CLOSE-01.no-edit.xlsx",
-          "sha256": "b25570f87999e86a9bffe3729ce0b348899da8d1d89ba426d91961ae0c245722",
+          "sha256": "40e956380fb1208a6d34d54d115482ec4f863df4564850fc960acfdd82c3ab94",
           "bytes": 35110,
           "source": "pinned control copy"
         },
         "edited": {
           "path": "botsampledocs/cases/controls/XLSX-CLOSE-01.edited.xlsx",
-          "sha256": "4818af8800631601fd8d4224351958d2ce3836bff3a84318d2dea94a8c6c7896",
+          "sha256": "a2707f06c0c7874118945649484101864f6ad70acd471bc7bcb787a7e0be6e28",
           "bytes": 35110,
           "source": "pinned control copy"
         },

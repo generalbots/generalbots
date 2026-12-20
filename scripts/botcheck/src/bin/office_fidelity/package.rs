@@ -82,7 +82,10 @@ impl RelationshipEdge {
     pub fn to_value(&self) -> Value {
         let mut map = Map::new();
         map.insert("owner".to_string(), Value::String(self.owner.clone()));
-        map.insert("relationship_id".to_string(), Value::String(self.id.clone()));
+        map.insert(
+            "relationship_id".to_string(),
+            Value::String(self.id.clone()),
+        );
         map.insert("type".to_string(), Value::String(self.rel_type.clone()));
         map.insert("external".to_string(), Value::Bool(self.external));
         map.insert(
@@ -220,8 +223,8 @@ pub fn load_package_bytes(data: &[u8], kind: &str) -> Result<Package, String> {
         if entries.contains_key(&entry.name) {
             return Err(format!("duplicate-entry:{}", entry.name));
         }
-        let bytes = zip_read_entry(data, &entry)
-            .map_err(|_| format!("bad-zip-entry:{}", entry.name))?;
+        let bytes =
+            zip_read_entry(data, &entry).map_err(|_| format!("bad-zip-entry:{}", entry.name))?;
         hashes.insert(entry.name.clone(), sha256_hex(&bytes));
         entries.insert(entry.name.clone(), bytes);
     }
@@ -274,10 +277,7 @@ pub fn load_package_bytes(data: &[u8], kind: &str) -> Result<Package, String> {
                 }
                 let target = resolve_target(&owner, &raw_target)?;
                 if !entries.contains_key(&target) {
-                    return Err(format!(
-                        "dangling-relationship:{}:{}:{}",
-                        owner, id, target
-                    ));
+                    return Err(format!("dangling-relationship:{}:{}:{}", owner, id, target));
                 }
                 Some(target)
             };
@@ -429,10 +429,7 @@ fn canonical_node(
     for (name, raw_value) in &node.attrs {
         let value = if is_relationship_name(name) {
             let rel = pkg.relationship(owner, raw_value).ok_or_else(|| {
-                format!(
-                    "dangling-relationship-reference:{}:{}",
-                    owner, raw_value
-                )
+                format!("dangling-relationship-reference:{}:{}", owner, raw_value)
             })?;
             if rel.external {
                 format!("@external:{}:{}", rel.rel_type, rel.raw_target)
@@ -476,7 +473,10 @@ fn canonical_parts(pkg: &Package) -> Result<BTreeMap<String, String>, String> {
         if name.ends_with(".rels") {
             continue;
         }
-        let node = pkg.xml.get(name).ok_or_else(|| "internal-xml".to_string())?;
+        let node = pkg
+            .xml
+            .get(name)
+            .ok_or_else(|| "internal-xml".to_string())?;
         let mut canon = String::new();
         canonical_node(node, name, pkg, &mut canon)?;
         out.insert(name.clone(), canon);
@@ -958,9 +958,9 @@ fn pptx_picture_map(pkg: &Package) -> Result<BTreeMap<String, PictureInfo>, Stri
             if rel_id.is_empty() {
                 continue;
             }
-            let rel = pkg.relationship(name, rel_id).ok_or_else(|| {
-                format!("dangling-picture-relationship:{}:{}", name, rel_id)
-            })?;
+            let rel = pkg
+                .relationship(name, rel_id)
+                .ok_or_else(|| format!("dangling-picture-relationship:{}:{}", name, rel_id))?;
             let (target, target_hash) = if rel.external {
                 (
                     format!("external:{}", rel.raw_target),
@@ -975,10 +975,7 @@ fn pptx_picture_map(pkg: &Package) -> Result<BTreeMap<String, PictureInfo>, Stri
                     .unwrap_or_else(|| "<missing>".to_string());
                 (target, hash)
             };
-            let key = format!(
-                "{}#slide-shape:{}:{}:{}",
-                name, shape_id, shape_name, index
-            );
+            let key = format!("{}#slide-shape:{}:{}:{}", name, shape_id, shape_name, index);
             out.insert(
                 key,
                 PictureInfo {
@@ -1011,13 +1008,7 @@ fn compare_text_maps(
         .filter(|name| story_part(name))
         .cloned()
         .collect();
-    parts.extend(
-        after
-            .xml
-            .keys()
-            .filter(|name| story_part(name))
-            .cloned(),
-    );
+    parts.extend(after.xml.keys().filter(|name| story_part(name)).cloned());
     for part in parts {
         if part.ends_with(".rels") {
             continue;
@@ -1095,7 +1086,10 @@ fn compare_formulas(
             (Some(b), Some(a)) => {
                 if b.formula != a.formula || b.formula_meta != a.formula_meta {
                     let stale = if b.cached == a.cached && b.has_cached {
-                        format!("; cached value unchanged ({}) - stale cache", cached_display(a))
+                        format!(
+                            "; cached value unchanged ({}) - stale cache",
+                            cached_display(a)
+                        )
                     } else {
                         String::new()
                     };
@@ -1113,7 +1107,10 @@ fn compare_formulas(
                     delta.before = formula_display(b);
                     delta.after = formula_display(a);
                     deltas.push(delta);
-                } else if b.cached != a.cached || b.cell_type != a.cell_type || b.has_cached != a.has_cached {
+                } else if b.cached != a.cached
+                    || b.cell_type != a.cell_type
+                    || b.has_cached != a.has_cached
+                {
                     let message = format!(
                         "cell {} cached/value changed {} -> {} (type {} -> {})",
                         key,
@@ -1129,19 +1126,11 @@ fn compare_formulas(
                 }
             }
             (Some(b), None) => {
-                let message = format!(
-                    "formula cell {} removed (was {})",
-                    key,
-                    formula_display(b)
-                );
+                let message = format!("formula cell {} removed (was {})", key, formula_display(b));
                 deltas.push(Delta::new("formula_removed", &key, message));
             }
             (None, Some(a)) => {
-                let message = format!(
-                    "formula cell {} added (now {})",
-                    key,
-                    formula_display(a)
-                );
+                let message = format!("formula cell {} added (now {})", key, formula_display(a));
                 deltas.push(Delta::new("formula_added", &key, message));
             }
             (None, None) => {}
@@ -1211,8 +1200,7 @@ fn compare_pictures(
     Ok(())
 }
 
-const OFFICE_REL_NS: &str =
-    "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+const OFFICE_REL_NS: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 
 fn plain_attr<'a>(node: &'a XNode, local: &str) -> Option<&'a str> {
     node.attrs
@@ -1276,8 +1264,8 @@ fn pptx_comment_owner(pkg: &Package, part: &str, authors: &BTreeMap<String, Stri
     comments.join("; ")
 }
 
-/// Ownership bindings that must follow each slide across a round trip: visible
-/// text, notes/comments (with authors), media, hyperlinks, persistent
+/// Ownership bindings that must follow each slide across a round trip:
+/// notes/comments (with authors), media, hyperlinks, persistent
 /// presentation ids and custom-show references. Layout/master/theme bindings
 /// are compared by the relationship graph instead.
 fn pptx_ownership_bindings(pkg: &Package) -> BTreeMap<String, Vec<String>> {
@@ -1287,7 +1275,10 @@ fn pptx_ownership_bindings(pkg: &Package) -> BTreeMap<String, Vec<String>> {
         if !(name.starts_with("ppt/slides/slide") && name.ends_with(".xml")) {
             continue;
         }
-        let mut bindings = vec![format!("visible={}", xml_part_text(pkg, name))];
+        // Text and XML structure are already compared as semantic XML parts.
+        // Repeating visible text here would report an ordinary title edit as
+        // both an XML delta and an ownership delta.
+        let mut bindings = Vec::new();
         if let Some(rels) = pkg.rels.get(name) {
             for rel in rels.values() {
                 let kind = rel
@@ -1346,10 +1337,7 @@ fn pptx_ownership_bindings(pkg: &Package) -> BTreeMap<String, Vec<String>> {
                     targets.push(target);
                 }
                 targets.sort();
-                bindings.push(format!(
-                    "cust-show {id} {name} -> [{}]",
-                    targets.join(", ")
-                ));
+                bindings.push(format!("cust-show {id} {name} -> [{}]", targets.join(", ")));
             }
         }
         bindings.sort();
@@ -1358,11 +1346,7 @@ fn pptx_ownership_bindings(pkg: &Package) -> BTreeMap<String, Vec<String>> {
     out
 }
 
-fn compare_pptx_ownership(
-    before: &Package,
-    after: &Package,
-    deltas: &mut Vec<Delta>,
-) {
+fn compare_pptx_ownership(before: &Package, after: &Package, deltas: &mut Vec<Delta>) {
     if before.kind != "pptx" {
         return;
     }
@@ -1387,22 +1371,19 @@ fn compare_pptx_ownership(
     }
 }
 
-pub fn compare_packages(
-    before: &Package,
-    after: &Package,
-) -> Result<SemanticComparison, String> {
+pub fn compare_packages(before: &Package, after: &Package) -> Result<SemanticComparison, String> {
     if before.kind != after.kind {
-        return Err(format!(
-            "kind-mismatch:{}:{}",
-            before.kind, after.kind
-        ));
+        return Err(format!("kind-mismatch:{}:{}", before.kind, after.kind));
     }
     let mut deltas: Vec<Delta> = Vec::new();
 
     let mut names: BTreeSet<String> = before.entries.keys().cloned().collect();
     names.extend(after.entries.keys().cloned());
     for name in &names {
-        match (before.entries.contains_key(name), after.entries.contains_key(name)) {
+        match (
+            before.entries.contains_key(name),
+            after.entries.contains_key(name),
+        ) {
             (true, false) => deltas.push(Delta::new(
                 "part_missing",
                 name,
@@ -1470,7 +1451,11 @@ pub fn compare_packages(
         let b = before_rel.get(&owner).cloned().unwrap_or_default();
         let a = after_rel.get(&owner).cloned().unwrap_or_default();
         if b != a {
-            let owner_label = if owner.is_empty() { "<package>" } else { &owner };
+            let owner_label = if owner.is_empty() {
+                "<package>"
+            } else {
+                &owner
+            };
             let message = format!(
                 "relationship graph changed for {}: before=[{}] after=[{}]",
                 owner_label,
@@ -1525,10 +1510,10 @@ pub fn compare_paths_loaded(
     if kind_before != kind_after {
         return Err(format!("kind-mismatch:{}:{}", kind_before, kind_after));
     }
-    let before = load_package_path(before_path, kind_before)
-        .map_err(|e| format!("original:{}", e))?;
-    let after = load_package_path(after_path, kind_after)
-        .map_err(|e| format!("roundtrip:{}", e))?;
+    let before =
+        load_package_path(before_path, kind_before).map_err(|e| format!("original:{}", e))?;
+    let after =
+        load_package_path(after_path, kind_after).map_err(|e| format!("roundtrip:{}", e))?;
     let comparison = compare_packages(&before, &after)?;
     Ok(ComparedPackagePair {
         before,
@@ -1544,10 +1529,7 @@ pub fn compare_files(before: &Path, after: &Path) -> Result<SemanticComparison, 
 /// Apply manifest-declared deterministic edits to a clone of the original XML
 /// tree before semantic comparison. This permits only the recorded change and
 /// rejects neighboring cells, shapes or stories.
-pub fn apply_allowed_deltas(
-    before: &Package,
-    allowance: &Value,
-) -> Result<Package, String> {
+pub fn apply_allowed_deltas(before: &Package, allowance: &Value) -> Result<Package, String> {
     let edits = match allowance.get("allowed_deltas").and_then(|v| v.as_array()) {
         Some(v) => v,
         None => return Ok(before.clone()),
@@ -1569,10 +1551,8 @@ pub fn apply_allowed_deltas(
                     .get("to")
                     .and_then(|v| v.as_str())
                     .ok_or_else(|| "allowance-missing-to".to_string())?;
-                let expected_count = edit
-                    .get("count")
-                    .and_then(|v| v.as_u64())
-                    .unwrap_or(1) as usize;
+                let expected_count =
+                    edit.get("count").and_then(|v| v.as_u64()).unwrap_or(1) as usize;
                 let tree = patched
                     .xml
                     .get_mut(part)
@@ -1586,10 +1566,7 @@ pub fn apply_allowed_deltas(
                 }
             }
             "xlsx_value_change" => {
-                let sheet = edit
-                    .get("sheet")
-                    .and_then(|v| v.as_str())
-                    .unwrap_or("");
+                let sheet = edit.get("sheet").and_then(|v| v.as_str()).unwrap_or("");
                 let cell = edit
                     .get("cell")
                     .and_then(|v| v.as_str())
@@ -1623,10 +1600,7 @@ pub fn apply_allowed_deltas(
                 }
             }
             "xlsx_formula_cache_update" => {
-                let sheet = edit
-                    .get("sheet")
-                    .and_then(|v| v.as_str())
-                    .unwrap_or("");
+                let sheet = edit.get("sheet").and_then(|v| v.as_str()).unwrap_or("");
                 let cell = edit
                     .get("cell")
                     .and_then(|v| v.as_str())
@@ -1668,7 +1642,285 @@ pub fn apply_allowed_deltas(
             }
         }
     }
+    if let Some(native_expected) = allowance.get("native_expected") {
+        apply_native_expected(&mut patched, before, native_expected)?;
+    }
     Ok(patched)
+}
+
+fn apply_native_expected(
+    patched: &mut Package,
+    before: &Package,
+    expected: &Value,
+) -> Result<(), String> {
+    if let Some(values) = expected
+        .get("recalculated_values")
+        .and_then(Value::as_object)
+    {
+        for (qualified_cell, spec) in values {
+            let (sheet, cell) = qualified_cell
+                .split_once('!')
+                .ok_or_else(|| format!("native-expected-invalid-cell:{}", qualified_cell))?;
+            let after = spec
+                .get("after")
+                .ok_or_else(|| format!("native-expected-missing-after:{}", qualified_cell))?;
+            let after = json_scalar_text(after)
+                .ok_or_else(|| format!("native-expected-invalid-after:{}", qualified_cell))?;
+            let path = resolve_sheet_path(patched, sheet)
+                .ok_or_else(|| format!("native-expected-sheet-missing:{}", sheet))?;
+            let old = before
+                .xml
+                .get(&path)
+                .and_then(|tree| cell_value(tree, cell))
+                .ok_or_else(|| format!("native-expected-cell-missing:{}", qualified_cell))?;
+            let tree = patched
+                .xml
+                .get_mut(&path)
+                .ok_or_else(|| format!("native-expected-sheet-missing:{}", sheet))?;
+            if !set_cell_value(tree, cell, &after)? {
+                return Err(format!("native-expected-cell-missing:{}", qualified_cell));
+            }
+            patch_pivot_cache_records(patched, sheet, cell, &old, &after)?;
+        }
+    }
+    if let Some(series) = expected.get("chart_series").and_then(Value::as_object) {
+        for item in series.values() {
+            let reference = item
+                .get("ref")
+                .and_then(Value::as_str)
+                .ok_or_else(|| "native-expected-chart-series-missing-ref".to_string())?;
+            let values = item
+                .get("after")
+                .and_then(Value::as_array)
+                .ok_or_else(|| "native-expected-chart-series-missing-after".to_string())?;
+            let values: Vec<String> = values
+                .iter()
+                .map(|value| {
+                    json_scalar_text(value)
+                        .ok_or_else(|| "native-expected-invalid-chart-value".to_string())
+                })
+                .collect::<Result<_, _>>()?;
+            let mut found = 0usize;
+            for (path, tree) in patched.xml.iter_mut() {
+                if !path.starts_with("xl/charts/") || !path.ends_with(".xml") {
+                    continue;
+                }
+                found += usize::from(patch_chart_series(tree, reference, &values));
+            }
+            if found != 1 {
+                return Err(format!(
+                    "native-expected-chart-series-not-found:{}",
+                    reference
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
+fn json_scalar_text(value: &Value) -> Option<String> {
+    match value {
+        Value::String(value) => Some(value.clone()),
+        Value::Number(value) => Some(value.to_string()),
+        _ => None,
+    }
+}
+
+fn cell_value(tree: &XNode, address: &str) -> Option<String> {
+    if tree.local() == "c" && tree.attr("r") == Some(address) {
+        return tree.find_descendant("v").map(|value| value.text.clone());
+    }
+    tree.children
+        .iter()
+        .find_map(|child| cell_value(child, address))
+}
+
+fn set_cell_value(tree: &mut XNode, address: &str, value: &str) -> Result<bool, String> {
+    let cell = match find_cell_mut(tree, address) {
+        Some(cell) => cell,
+        None => return Ok(false),
+    };
+    let value_node = cell
+        .find_descendant_mut("v")
+        .ok_or_else(|| format!("native-expected-cell-has-no-value:{}", address))?;
+    value_node.text = value.to_string();
+    Ok(true)
+}
+
+fn column_index(address: &str) -> Option<usize> {
+    let mut value = 0usize;
+    let mut found = false;
+    for byte in address.bytes() {
+        if !byte.is_ascii_alphabetic() {
+            break;
+        }
+        found = true;
+        value = value
+            .checked_mul(26)?
+            .checked_add((byte.to_ascii_uppercase() - b'A' + 1) as usize)?;
+    }
+    found.then_some(value)
+}
+
+fn patch_pivot_cache_records(
+    pkg: &mut Package,
+    sheet: &str,
+    cell: &str,
+    old_value: &str,
+    new_value: &str,
+) -> Result<(), String> {
+    if old_value == new_value {
+        return Ok(());
+    }
+    let Some(cell_column) = column_index(cell) else {
+        return Err(format!("native-expected-invalid-cell:{}", cell));
+    };
+    let mut offsets = Vec::new();
+    for (path, tree) in &pkg.xml {
+        if !path.starts_with("xl/pivotCache/pivotCacheDefinition") || !path.ends_with(".xml") {
+            continue;
+        }
+        for node in tree.descendants() {
+            if node.local() != "worksheetSource" || node.attr("sheet") != Some(sheet) {
+                continue;
+            }
+            let Some(range) = node.attr("ref") else {
+                continue;
+            };
+            let start = range.split(':').next().unwrap_or("");
+            let Some(start_column) = column_index(start) else {
+                continue;
+            };
+            let Some(start_row) = row_index(start) else {
+                continue;
+            };
+            let Some(cell_row) = row_index(cell) else {
+                continue;
+            };
+            if cell_column < start_column || cell_row <= start_row {
+                continue;
+            }
+            offsets.push((
+                cell_row - start_row - 1,
+                cell_column - start_column,
+                path.clone(),
+            ));
+        }
+    }
+    for (record_offset, field_offset, definition_path) in offsets {
+        let records_path = pkg
+            .rels
+            .get(&definition_path)
+            .and_then(|rels| {
+                rels.values()
+                    .find(|rel| rel.rel_type.ends_with("/pivotCacheRecords"))
+            })
+            .and_then(|rel| rel.resolved.clone());
+        let Some(records_path) = records_path else {
+            continue;
+        };
+        let Some(records) = pkg.xml.get_mut(&records_path) else {
+            continue;
+        };
+        let rows: Vec<_> = records
+            .children
+            .iter_mut()
+            .filter(|child| child.local() == "r")
+            .collect();
+        let row = rows
+            .get_mut(record_offset)
+            .ok_or_else(|| format!("native-expected-pivot-record-missing:{}!{}", sheet, cell))?;
+        let field = row
+            .children
+            .get_mut(field_offset)
+            .ok_or_else(|| format!("native-expected-pivot-field-missing:{}!{}", sheet, cell))?;
+        if field.local() != "n" || field.attr("v") != Some(old_value) {
+            return Err(format!(
+                "native-expected-pivot-source-mismatch:{}!{}",
+                sheet, cell
+            ));
+        }
+        let value_attr = field
+            .attrs
+            .iter_mut()
+            .find(|(name, _)| name == "v")
+            .ok_or_else(|| {
+                format!(
+                    "native-expected-pivot-field-value-missing:{}!{}",
+                    sheet, cell
+                )
+            })?;
+        value_attr.1 = new_value.to_string();
+    }
+    Ok(())
+}
+
+fn row_index(address: &str) -> Option<usize> {
+    let row = address
+        .bytes()
+        .skip_while(u8::is_ascii_alphabetic)
+        .collect::<Vec<_>>();
+    if row.is_empty() || !row.iter().all(u8::is_ascii_digit) {
+        return None;
+    }
+    std::str::from_utf8(&row).ok()?.parse().ok()
+}
+
+fn patch_chart_series(tree: &mut XNode, reference: &str, values: &[String]) -> bool {
+    if tree.local() == "ser" {
+        let Some(num_ref) = find_num_ref_mut(tree, reference) else {
+            return false;
+        };
+        let Some(cache) = num_ref
+            .children
+            .iter_mut()
+            .find(|child| child.local() == "numCache")
+        else {
+            return false;
+        };
+        let points: Vec<_> = cache
+            .children
+            .iter_mut()
+            .filter(|child| child.local() == "pt")
+            .collect();
+        if points.len() != values.len() {
+            return false;
+        }
+        for point in points {
+            let Some(index) = point
+                .attr("idx")
+                .and_then(|value| value.parse::<usize>().ok())
+            else {
+                return false;
+            };
+            let Some(value) = values.get(index) else {
+                return false;
+            };
+            let Some(value_node) = point.children.iter_mut().find(|child| child.local() == "v")
+            else {
+                return false;
+            };
+            value_node.text = value.clone();
+        }
+        return true;
+    }
+    tree.children
+        .iter_mut()
+        .any(|child| patch_chart_series(child, reference, values))
+}
+
+fn find_num_ref_mut<'a>(node: &'a mut XNode, reference: &str) -> Option<&'a mut XNode> {
+    if node.local() == "numRef"
+        && node
+            .children
+            .iter()
+            .any(|child| child.local() == "f" && child.text.trim() == reference)
+    {
+        return Some(node);
+    }
+    node.children
+        .iter_mut()
+        .find_map(|child| find_num_ref_mut(child, reference))
 }
 
 fn replace_text_in_tree(node: &mut XNode, from: &str, to: &str) -> usize {
@@ -1728,11 +1980,7 @@ fn patch_formula_cache(tree: &mut XNode, address: &str, expected: &str) -> Resul
         Some(c) => c,
         None => return Ok(false),
     };
-    if !cell
-        .children
-        .iter()
-        .any(|child| child.local() == "f")
-    {
+    if !cell.children.iter().any(|child| child.local() == "f") {
         return Err(format!("allowance-cell-has-no-formula:{}", address));
     }
     let value_node = match cell.find_descendant_mut("v") {
@@ -1885,11 +2133,7 @@ pub fn structural_counts(pkg: &Package, kind: &str) -> BTreeMap<String, i64> {
     out
 }
 
-pub fn validate_expected_structure(
-    pkg: &Package,
-    kind: &str,
-    expected: &Value,
-) -> Vec<String> {
+pub fn validate_expected_structure(pkg: &Package, kind: &str, expected: &Value) -> Vec<String> {
     let mut errors: Vec<String> = Vec::new();
     if let Some(parts) = expected.get("required_parts").and_then(|v| v.as_array()) {
         for part in parts {
@@ -1916,8 +2160,7 @@ pub fn validate_expected_structure(
                 .get(owner)
                 .map(|map| {
                     map.values().any(|rel| {
-                        rel.rel_type.ends_with(suffix)
-                            && rel.resolved.as_deref() == Some(target)
+                        rel.rel_type.ends_with(suffix) && rel.resolved.as_deref() == Some(target)
                     })
                 })
                 .unwrap_or(false);
@@ -1946,4 +2189,3 @@ pub fn validate_expected_structure(
     }
     errors
 }
-

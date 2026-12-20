@@ -863,7 +863,12 @@ fn run_certify(opts: &CliOpts) -> i32 {
                     .unwrap_or_default(),
             ),
         );
-        let edit = case.get("edit").cloned().unwrap_or(Value::Null);
+        let mut edit = case.get("edit").cloned().unwrap_or(Value::Null);
+        if let (Some(edit), Some(native_expected)) =
+            (edit.as_object_mut(), case.get("native_expected"))
+        {
+            edit.insert("native_expected".to_string(), native_expected.clone());
+        }
         let applied = edit
             .get("applied")
             .and_then(|v| v.as_bool())

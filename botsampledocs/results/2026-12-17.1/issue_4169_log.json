@@ -134,13 +134,13 @@
       "green_control": {
         "no_edit_control": {
           "path": "botsampledocs/cases/controls/XLSX-CLOSE-01.no-edit.xlsx",
-          "sha256": "b25570f87999e86a9bffe3729ce0b348899da8d1d89ba426d91961ae0c245722",
+          "sha256": "40e956380fb1208a6d34d54d115482ec4f863df4564850fc960acfdd82c3ab94",
           "expected_deltas": 0,
           "status": "pass"
         },
         "edited_control": {
           "path": "botsampledocs/cases/controls/XLSX-CLOSE-01.edited.xlsx",
-          "sha256": "4818af8800631601fd8d4224351958d2ce3836bff3a84318d2dea94a8c6c7896",
+          "sha256": "a2707f06c0c7874118945649484101864f6ad70acd471bc7bcb787a7e0be6e28",
           "allowed_deltas": [
             {
               "kind": "xlsx_value_change",

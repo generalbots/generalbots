@@ -205,7 +205,12 @@ fn run_combined_case(
     let no_edit_passed = no_edit_comparison.passed();
     let (edited_path, edited_bytes, edited_pkg) =
         load_control_package(root, case, "edited", &format)?;
-    let edit = case.get("edit").cloned().unwrap_or(Value::Null);
+    let mut edit = case.get("edit").cloned().unwrap_or(Value::Null);
+    if let (Some(edit), Some(native_expected)) =
+        (edit.as_object_mut(), case.get("native_expected"))
+    {
+        edit.insert("native_expected".to_string(), native_expected.clone());
+    }
     let patched = apply_allowed_deltas(&original_pkg, &edit)?;
     let edited_comparison = compare_packages(&patched, &edited_pkg)?;
     let edited_passed = edited_comparison.passed();

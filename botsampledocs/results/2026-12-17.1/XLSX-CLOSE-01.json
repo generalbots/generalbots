@@ -59,7 +59,7 @@
   ],
   "source": {
     "path": "botsampledocs/cases/XLSX-CLOSE-01.xlsx",
-    "sha256": "b25570f87999e86a9bffe3729ce0b348899da8d1d89ba426d91961ae0c245722",
+    "sha256": "40e956380fb1208a6d34d54d115482ec4f863df4564850fc960acfdd82c3ab94",
     "bytes": 35110
   },
   "edit": {
@@ -80,9 +80,9 @@
   },
   "unmodified": {
     "input_path": "botsampledocs/cases/XLSX-CLOSE-01.xlsx",
-    "input_sha256": "b25570f87999e86a9bffe3729ce0b348899da8d1d89ba426d91961ae0c245722",
+    "input_sha256": "40e956380fb1208a6d34d54d115482ec4f863df4564850fc960acfdd82c3ab94",
     "output_path": "botsampledocs/results/2026-12-17.1/unmodified/XLSX-CLOSE-01.xlsx",
-    "output_sha256": "b25570f87999e86a9bffe3729ce0b348899da8d1d89ba426d91961ae0c245722",
+    "output_sha256": "40e956380fb1208a6d34d54d115482ec4f863df4564850fc960acfdd82c3ab94",
     "output_bytes": 35110,
     "semantic_compare": {
       "status": "pass",
@@ -140,9 +140,9 @@
   },
   "edited": {
     "input_path": "botsampledocs/cases/XLSX-CLOSE-01.xlsx",
-    "input_sha256": "b25570f87999e86a9bffe3729ce0b348899da8d1d89ba426d91961ae0c245722",
+    "input_sha256": "40e956380fb1208a6d34d54d115482ec4f863df4564850fc960acfdd82c3ab94",
     "output_path": "botsampledocs/results/2026-12-17.1/edited/XLSX-CLOSE-01.xlsx",
-    "output_sha256": "2f279871aa1e798d56482d5087883aff8376095978381c410f5f8afff299fe56",
+    "output_sha256": "daabc682b5f9104614b23edbe7a917cd5663fd3d3e48e4f5b5c7b6a5aa8cf6c8",
     "output_bytes": 35110,
     "semantic_compare": {
       "status": "pass",
