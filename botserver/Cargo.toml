@@ -214,6 +214,9 @@ providers = ["dep:botproviders", "botcore/providers"]
 
 # ===== BUNDLES (Optional - for convenience) =====
 minimal = ["chat"]
+# Compatibility supervisor executable: only the base server runtime needed by
+# the local gateway/realtime/worker launchers (no application feature bundle).
+server-supervisor = ["chat", "security", "drive", "llm", "agent-vm", "consent", "mail"]
 minimal-chat = ["chat", "automation", "cache"]  # No security at all
 lightweight = ["chat", "tasks", "people"]
 full = ["chat", "people", "mail", "tasks", "calendar", "drive", "docs", "llm", "cache", "compliance", "tax"]

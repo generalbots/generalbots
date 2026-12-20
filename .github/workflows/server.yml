@@ -63,7 +63,7 @@ jobs:
         include:
           - binary: botserver
             package: botserver
-            build_args: "--no-default-features --features minimal --bin botserver"
+            build_args: "--no-default-features --features server-supervisor --bin botserver"
           - binary: botgateway
             package: botgateway
             build_args: "--bin botgateway"

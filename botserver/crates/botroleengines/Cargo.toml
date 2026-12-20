@@ -9,7 +9,7 @@ description = "Concrete application-engine adapters assembled by distributed rol
 [features]
 default = []
 office = ["dep:base64", "dep:botdocs", "dep:sha2"]
-inference = ["dep:botllm", "dep:sha2"]
+inference = ["dep:botllm", "dep:sha2", "dep:tokio"]
 mail = ["dep:botemail", "dep:tokio"]
 agents = ["dep:botautomation", "dep:tokio", "dep:uuid"]
 integrations = ["dep:botcoresecrets", "dep:botintegrations", "dep:sha2", "dep:tokio", "dep:uuid"]
