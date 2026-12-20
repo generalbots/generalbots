@@ -1,5 +1,4 @@
 import time
-import torch
 from pathlib import Path
 from typing import Optional, Dict, Any
 
@@ -21,6 +20,7 @@ class RealtimeAudioService:
         
         logger.info("Loading Real-time Audio model")
         try:
+            import torch
             from transformers import AutoModelForSpeechSeq2Seq, AutoProcessor
 
             # Default to PersonaPlex but naming is generic
@@ -67,6 +67,7 @@ class RealtimeAudioService:
         start_time = time.time()
         
         try:
+            import torch
             import numpy as np
             import librosa
             import io

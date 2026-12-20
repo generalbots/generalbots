@@ -27,4 +27,9 @@
                 minute: "2-digit",
             });
         if (dateEl) dateEl.textContent = gbFormatDate(now);
+        const clockBtn = document.getElementById("taskbarClock");
+        if (clockBtn && timeEl && dateEl) {
+            const base = (window.gbT && window.gbT("taskbar-open-calendar", "Open calendar")) || "Open calendar";
+            clockBtn.setAttribute("aria-label", base + " " + timeEl.textContent + " " + dateEl.textContent);
+        }
     }, 1000);

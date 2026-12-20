@@ -17,14 +17,14 @@ issue = 4162
 workflow = ".github/workflows/ci.yml"
 
 [expected]
-members = 124
-members_with_test_markers = 119
-full_library = 33
-full_binary = 1
+members = 142
+members_with_test_markers = 137
+full_library = 34
+full_binary = 0
 filtered = 4
 platform_specific = 1
-integration_only = 1
-deferred = 84
+integration_only = 2
+deferred = 101
 exclusions = 8
 
 # Deterministic offline fixture selections. These are verified against the
@@ -61,7 +61,7 @@ job = "botevents-fixture-tests"
 crate = "botevents"
 target = "lib"
 features = []
-selector = "office::runtime_tenant_tests::"
+selector = "office::runtime::runtime_tenant_tests::"
 required_tests = [
   "scope_ownership_is_exact_and_fails_closed",
   "two_tenants_cannot_list_or_replay_each_others_dead_letters",
@@ -117,6 +117,7 @@ owner = "workspace-test maintainers"
 reason = "Library has source test attributes but is not in the workspace-tests matrix yet; no full-library selector is claimed."
 follow_up = "#4162 follow-up: add to workspace-tests after the per-crate memory budget check"
 crates = [
+  "botagents",
   "botattendance",
   "botattendant",
   "botautomation",
@@ -141,6 +142,11 @@ crates = [
   "botcompliance",
   "botconnectors",
   "botconsent",
+  "botcontracts",
+  "botcontracts-ai",
+  "botcontracts-auth",
+  "botcontracts-events",
+  "botcontracts-storage",
   "botcorebot",
   "botcoredirectory",
   "botcoreoauth",
@@ -154,15 +160,19 @@ crates = [
   "botdomains",
   "boteditor",
   "botfraud",
+  "botgateway",
   "botgit",
   "botgl",
   "bothr",
+  "botinference",
+  "botintegrationworker",
   "botinventory",
   "botkyc",
   "botlearn",
   "botlegal",
   "botllm",
   "botm365",
+  "botmail",
   "botmaintenance",
   "botmarketing",
   "botmarketplace",
@@ -172,6 +182,7 @@ crates = [
   "botmodelsbridge",
   "botmonitoring",
   "botmultimodal",
+  "botoffice",
   "botpeople",
   "botplan",
   "botplayer",
@@ -180,7 +191,11 @@ crates = [
   "botqdrant",
   "botresearch",
   "botretail",
+  "botroleengines",
   "botsampledata",
+  "botscale",
+  "botscale-pg",
+  "botscheduler",
   "botsearch",
   "botsecurity",
   "botsecurity-crypto",
@@ -192,6 +207,8 @@ crates = [
   "bottimeclock",
   "bottimeseries",
   "botuifragments",
+  "botvibe-control",
+  "botvibe-host",
   "botvideo",
   "botweba",
   "botworkspaces",

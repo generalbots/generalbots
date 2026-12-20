@@ -91,8 +91,8 @@ jobs:
         # can honour them; expired entries fail closed.
         run: |
           set -euo pipefail
-          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-security-exceptions --self-test
-          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-security-exceptions --report /tmp/security-exceptions.json --require-decisions
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-security-exceptions -- --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-security-exceptions -- --report /tmp/security-exceptions.json --require-decisions
       - name: Install osv-scanner 2.7.0 (checksum verified)
         run: |
           set -euo pipefail
@@ -236,7 +236,7 @@ jobs:
       - name: Component checksums are pinned
         run: cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-component-checksums
       - name: Vendored JavaScript assets are hash-pinned (#2742)
-        run: cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-component-checksums --js-manifest botui/ui/suite/js/vendor/vendored-js.toml
+        run: cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-component-checksums -- --js-manifest botui/ui/suite/js/vendor/vendored-js.toml
       - name: Every bundled component has a license entry
         run: cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-third-party-licenses
       - name: Every workflow download is verified

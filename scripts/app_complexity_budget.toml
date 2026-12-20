@@ -15,241 +15,241 @@ loc = 32762
 
 [apps."about"]
 routes = 0
-js_modules = 2
-loc = 821
+js_modules = 5
+loc = 2026
 
 [apps."analytics"]
-routes = 33
-js_modules = 11
-loc = 4210
+routes = 34
+js_modules = 21
+loc = 7592
 
 [apps."approvals"]
 routes = 0
-js_modules = 5
-loc = 785
+js_modules = 12
+loc = 3091
 
 [apps."attendant"]
 routes = 17
-js_modules = 7
-loc = 3550
+js_modules = 11
+loc = 4518
 
 [apps."automations"]
 routes = 9
-js_modules = 2
-loc = 1163
+js_modules = 3
+loc = 2158
 
 [apps."banking"]
-routes = 9
-js_modules = 5
-loc = 977
+routes = 10
+js_modules = 6
+loc = 2332
 
 [apps."billing"]
-routes = 27
-js_modules = 1
-loc = 1787
+routes = 35
+js_modules = 8
+loc = 4192
 
 [apps."browser"]
 routes = 17
-js_modules = 3
-loc = 1160
+js_modules = 9
+loc = 3017
 
 [apps."calculator"]
 routes = 0
 js_modules = 4
-loc = 910
+loc = 1630
 
 [apps."calendar"]
-routes = 7
-js_modules = 7
-loc = 3959
+routes = 8
+js_modules = 20
+loc = 7921
 
 [apps."campaigns"]
 routes = 2
-js_modules = 1
-loc = 1107
+js_modules = 3
+loc = 2407
 
 [apps."canvas"]
 routes = 14
-js_modules = 10
-loc = 3367
+js_modules = 18
+loc = 5887
 
 [apps."chat"]
 routes = 30
-js_modules = 104
-loc = 32762
+js_modules = 125
+loc = 39080
 
 [apps."clock"]
 routes = 0
-js_modules = 1
-loc = 722
+js_modules = 4
+loc = 1807
 
 [apps."xrm"]
-routes = 54
-js_modules = 10
-loc = 4680
+routes = 75
+js_modules = 32
+loc = 12233
 
 [apps."database"]
 routes = 11
-js_modules = 6
-loc = 1457
+js_modules = 9
+loc = 2674
 
 [apps."designer"]
 routes = 0
-js_modules = 21
-loc = 4940
+js_modules = 26
+loc = 5916
 
 [apps."desktop"]
 routes = 6
-js_modules = 62
-loc = 28141
+js_modules = 67
+loc = 30157
 
 [apps."docs"]
 routes = 0
-js_modules = 110
-loc = 21344
+js_modules = 146
+loc = 35130
 
 [apps."drive"]
-routes = 26
+routes = 27
 # #3291 added modules/97_file_actions.js (393) + styles/file-actions.css:
 # one dialog shared by the version-history and share-link actions, replacing
 # the string-built modal in 98_actions_versions.js.
-js_modules = 38
-loc = 11357
+js_modules = 42
+loc = 13854
 
 [apps."editor"]
 routes = 0
-js_modules = 5
-loc = 982
+js_modules = 13
+loc = 4629
 
 [apps."events"]
 routes = 0
-js_modules = 6
-loc = 842
+js_modules = 7
+loc = 1939
 
 [apps."fraud"]
 routes = 8
-js_modules = 1
-loc = 966
+js_modules = 4
+loc = 1946
 
 [apps."goals"]
-routes = 11
-js_modules = 7
-loc = 1961
+routes = 13
+js_modules = 45
+loc = 15010
 
 [apps."handoff"]
 routes = 5
-js_modules = 5
-loc = 823
+js_modules = 9
+loc = 2704
 
 [apps."hr"]
-routes = 4
-js_modules = 6
-loc = 1299
+routes = 7
+js_modules = 16
+loc = 5589
 
 [apps."integrations"]
-routes = 7
-js_modules = 23
-loc = 7056
+routes = 9
+js_modules = 55
+loc = 18951
 
 [apps."jukebox"]
 routes = 6
-js_modules = 1
-loc = 604
+js_modules = 5
+loc = 1792
 
 [apps."kyc"]
-routes = 5
-js_modules = 1
-loc = 419
+routes = 10
+js_modules = 6
+loc = 2208
 
 [apps."learn"]
 routes = 12
-js_modules = 1
-loc = 1644
+js_modules = 6
+loc = 3095
 
 [apps."lists"]
 routes = 0
-js_modules = 10
-loc = 2149
+js_modules = 15
+loc = 4139
 
 [apps."mail"]
-routes = 36
-js_modules = 9
-loc = 5857
+routes = 37
+js_modules = 46
+loc = 21541
 
 [apps."meet"]
 routes = 13
-js_modules = 10
-loc = 2635
+js_modules = 32
+loc = 11333
 
 [apps."memory"]
 routes = 0
-js_modules = 2
-loc = 721
+js_modules = 3
+loc = 1779
 
 [apps."migration"]
 routes = 0
-js_modules = 34
-loc = 8665
+js_modules = 41
+loc = 10988
 
 [apps."minutes"]
 routes = 1
-js_modules = 2
-loc = 367
+js_modules = 3
+loc = 1124
 
 [apps."monitoring"]
 routes = 0
-js_modules = 7
-loc = 8304
+js_modules = 10
+loc = 9969
 
 [apps."notepad"]
 routes = 0
-js_modules = 2
-loc = 189
+js_modules = 7
+loc = 2363
 
 [apps."notes"]
 routes = 0
-js_modules = 2
-loc = 548
+js_modules = 16
+loc = 4232
 
 [apps."o365"]
-routes = 10
-js_modules = 1
-loc = 479
+routes = 11
+js_modules = 2
+loc = 869
 
 [apps."paper"]
 routes = 0
-js_modules = 6
-loc = 4078
+js_modules = 8
+loc = 5301
 
 [apps."people"]
 routes = 1
-js_modules = 4
-loc = 1962
+js_modules = 12
+loc = 5447
 
 [apps."photos"]
 routes = 0
-js_modules = 2
-loc = 905
+js_modules = 13
+loc = 4092
 
 [apps."plan"]
 routes = 0
-js_modules = 4
-loc = 1037
+js_modules = 9
+loc = 2906
 
 [apps."player"]
 routes = 0
-js_modules = 3
-loc = 1984
+js_modules = 9
+loc = 4198
 
 [apps."plugins"]
 routes = 0
-js_modules = 0
-loc = 176
+js_modules = 2
+loc = 702
 
 [apps."pos"]
 routes = 0
-js_modules = 1
-loc = 372
+js_modules = 6
+loc = 2056
 
 [apps."preview"]
 routes = 0
@@ -257,66 +257,66 @@ js_modules = 0
 loc = 0
 
 [apps."products"]
-routes = 19
-js_modules = 0
-loc = 1619
+routes = 20
+js_modules = 7
+loc = 4760
 
 [apps."project"]
 routes = 0
-js_modules = 4
-loc = 2374
+js_modules = 31
+loc = 17633
 
 [apps."recycle"]
 routes = 0
-js_modules = 1
-loc = 250
+js_modules = 2
+loc = 720
 
 [apps."research"]
 routes = 0
-js_modules = 2
-loc = 2623
+js_modules = 3
+loc = 4301
 
 [apps."retail"]
 routes = 0
-js_modules = 1
-loc = 561
+js_modules = 9
+loc = 1970
 
 [apps."settings"]
-routes = 52
-js_modules = 44
-loc = 15721
+routes = 75
+js_modules = 58
+loc = 23164
 
 [apps."sheet"]
 routes = 0
-js_modules = 117
-loc = 28513
+js_modules = 154
+loc = 45913
 
 [apps."slides"]
 routes = 0
-js_modules = 99
-loc = 22190
+js_modules = 124
+loc = 39098
 
 [apps."social"]
 routes = 6
-js_modules = 1
-loc = 1353
+js_modules = 3
+loc = 2277
 
 [apps."store"]
 routes = 35
-js_modules = 1
-loc = 425
+js_modules = 5
+loc = 1522
 
 [apps."tasks"]
 routes = 0
 # #4305 added tasks-reminders.js (395 lines) and the inspector render hook
 # (3 lines) for reminder policy, next action and per-state delivery feedback.
-js_modules = 27
-loc = 12217
+js_modules = 50
+loc = 18520
 
 [apps."tax"]
 routes = 5
-js_modules = 1
-loc = 926
+js_modules = 2
+loc = 1418
 
 [apps."templates"]
 routes = 1
@@ -325,50 +325,50 @@ loc = 525
 
 [apps."terminal"]
 routes = 0
-js_modules = 2
-loc = 695
+js_modules = 3
+loc = 955
 
 [apps."tickets"]
 routes = 5
-js_modules = 1
-loc = 1728
+js_modules = 6
+loc = 3744
 
 [apps."timeclock"]
-routes = 19
-js_modules = 1
-loc = 368
+routes = 20
+js_modules = 2
+loc = 712
 
 [apps."timer"]
 routes = 0
-js_modules = 1
-loc = 365
+js_modules = 2
+loc = 1148
 
 [apps."translation"]
 routes = 0
-js_modules = 7
-loc = 1747
+js_modules = 8
+loc = 2313
 
 [apps."vibe"]
-routes = 31
-js_modules = 64
-loc = 14603
+routes = 32
+js_modules = 68
+loc = 18946
 
 [apps."video"]
 routes = 34
-js_modules = 2
-loc = 886
+js_modules = 3
+loc = 1519
 
 [apps."vision"]
 routes = 6
-js_modules = 1
-loc = 535
+js_modules = 26
+loc = 10384
 
 [apps."weather"]
 routes = 0
-js_modules = 2
-loc = 620
+js_modules = 4
+loc = 1390
 
 [apps."workspace"]
 routes = 7
-js_modules = 1
-loc = 563
+js_modules = 4
+loc = 2194

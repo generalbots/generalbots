@@ -7,6 +7,11 @@
                 function paintClock(formatted) {
                     if (timeEl) timeEl.textContent = formatted.time;
                     if (dateEl) dateEl.textContent = formatted.date;
+                    var clockBtn = document.getElementById("taskbarClock");
+                    if (clockBtn) {
+                        var base = (window.gbT && window.gbT("taskbar-open-calendar", "Open calendar")) || "Open calendar";
+                        clockBtn.setAttribute("aria-label", base + " " + formatted.time + " " + formatted.date);
+                    }
                 }
                 function renderClock() {
                     if (document.hidden) return;

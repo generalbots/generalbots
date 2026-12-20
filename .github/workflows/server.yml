@@ -250,9 +250,9 @@ jobs:
             echo
             echo "Archive: $(stat -c %s "$RUNNER_TEMP/server-$profile.tar.gz") bytes"
             echo
-            echo '\`\`\`'
+            echo "\`\`\`"
             file "$out/botgateway" "$out/botrealtime"
-            echo '\`\`\`'
+            echo "\`\`\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload the server bundle
@@ -292,7 +292,7 @@ jobs:
           # The component installer prints connection information. Keep that
           # output inside the disposable runner and out of the Actions logs.
           if ! sudo env BOTSERVER_STACK_PATH="$stack" GB_SECRET_DIR="$stack/credentials" \
-            ./botserver install vault --container --tenant gbci > "$stack/install.log" 2>&1; then
+            bash -c './botserver install vault --container --tenant gbci > "$1" 2>&1' _ "$stack/install.log"; then
             sudo incus list --format table -c ns
             sudo incus exec gbci-vault -- systemctl is-active vault || true
             echo 'Vault component installation failed.' >&2
@@ -321,7 +321,7 @@ jobs:
           # Use a different tenant and stack from the component-level check.
           sudo env BOTSERVER_STACK_PATH="$stack" GB_SECRET_DIR="$stack/credentials" \
             BOTSERVER_ENV=development BOTSERVER_HOST=127.0.0.1 GB_REPLICA_ID=ci-incus \
-            ./botserver --container --tenant gbboot > "$stack/startup.log" 2>&1 &
+            bash -c 'exec ./botserver --container --tenant gbboot > "$1" 2>&1' _ "$stack/startup.log" &
           pid=$!
           cleanup() {
             kill -TERM "$pid" 2>/dev/null || true

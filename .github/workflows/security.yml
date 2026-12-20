@@ -105,8 +105,8 @@ jobs:
         # can honour them; expired entries fail closed.
         run: |
           set -euo pipefail
-          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-security-exceptions --self-test
-          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-security-exceptions --report /tmp/security-exceptions.json --require-decisions
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-security-exceptions -- --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-security-exceptions -- --report /tmp/security-exceptions.json --require-decisions
       - name: Install osv-scanner 2.7.0 (checksum verified)
         run: |
           set -euo pipefail
@@ -340,7 +340,7 @@ jobs:
         # Copied .min.js bundles are served locally and never went through a
         # registry integrity check. The manifest pins version + source URL +
         # SHA-256; the gate fails on a changed file or an unlisted new bundle.
-        run: cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-component-checksums --js-manifest botui/ui/suite/js/vendor/vendored-js.toml
+        run: cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-component-checksums -- --js-manifest botui/ui/suite/js/vendor/vendored-js.toml
       - name: Every bundled component has a license entry
         # #2480 — the appliance image distributes third-party binaries, several
         # of them AGPL or BUSL. LICENSES-desktop.md must name every component in
