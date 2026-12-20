@@ -44,8 +44,8 @@ pub const MAX_WINDOW_COLS: u32 = 256;
 const MAX_SCAN_CELLS: u32 = 250_000;
 /// Per-cell text ceiling for a preview cell.
 const MAX_CELL_TEXT: usize = 64 * 1024;
-/// The import materialisation cap this mirror protects (#2530).
-const FULL_CELL_CAP: u64 = 250_000;
+/// Maximum cells materialised per worksheet by the full parser (#2530).
+pub(crate) const MAX_IMPORT_CELLS_PER_SHEET: usize = 250_000;
 /// Marker stored only on the in-memory preview session, never in a response.
 pub const PREVIEW_ACL_KEY: &str = "__gb_first_viewport_preview";
 
@@ -153,12 +153,21 @@ impl XlsxFirstWindow {
 ///
 /// The decision is content-free: compressed bytes, a bounded row/cell scan and
 /// the import caps. Valid packages below every cap keep the old full import.
-#[must_use]
-pub fn needs_first_window(bytes: &[u8], max_bytes: u64, max_rows: u64) -> bool {
+pub fn needs_first_window(bytes: &[u8], max_bytes: u64, max_rows: u64) -> Result<bool, String> {
     if bytes.len() as u64 > max_bytes {
-        return true;
+        return Ok(true);
     }
-    book::exceeds_row_or_cell_cap(bytes, max_rows).unwrap_or(false)
+    book::exceeds_row_or_cell_cap(bytes, max_rows)
+}
+
+/// The full import uses the same streaming row and per-sheet cell guard as Drive open.
+pub(crate) fn check_full_grid(bytes: &[u8], max_rows: u64) -> Result<(), String> {
+    if book::exceeds_row_or_cell_cap(bytes, max_rows)? {
+        return Err(format!(
+            "workbook exceeds the {max_rows} row or {MAX_IMPORT_CELLS_PER_SHEET} cell-per-worksheet import limit. Split the workbook or export a smaller range"
+        ));
+    }
+    Ok(())
 }
 
 /// Reads only the requested rectangle from an XLSX/XLSM package.

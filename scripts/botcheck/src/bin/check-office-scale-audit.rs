@@ -19,6 +19,9 @@ use std::time::{Duration, Instant};
 
 const REL_WINDOW: &str = "botserver/crates/botsheet/src/handlers/window.rs";
 const REL_XLSX: &str = "botserver/crates/botsheet/src/storage/import/xlsx.rs";
+const REL_XLSX_WINDOW: &str = "botserver/crates/botsheet/src/storage/xlsx_first_window.rs";
+const REL_XLSX_BOOK: &str = "botserver/crates/botsheet/src/storage/xlsx_first_window_book.rs";
+const REL_DRIVE_OPEN: &str = "botserver/crates/botsheet/src/handlers/crud.rs";
 const REL_IMPORT_MOD: &str = "botserver/crates/botsheet/src/storage/import/mod.rs";
 const REL_BUDGET: &str = "botserver/crates/botsheet/src/scale/budget.rs";
 const REL_PLANNER: &str = "botserver/crates/botsheet/src/scale/planner.rs";
@@ -40,9 +43,12 @@ const MOBILE_RUST_MODULES: [&str; 5] = [
 const REL_SLO: &str = "ops/office-slo.yaml";
 const REL_CI: &str = ".github/workflows/ci.yml";
 
-const SOURCES: [&str; 14] = [
+const SOURCES: [&str; 17] = [
     REL_WINDOW,
     REL_XLSX,
+    REL_XLSX_WINDOW,
+    REL_XLSX_BOOK,
+    REL_DRIVE_OPEN,
     REL_IMPORT_MOD,
     REL_BUDGET,
     REL_PLANNER,
@@ -313,6 +319,9 @@ fn audit(root: &Path) -> Result<Vec<Check>, String> {
     }
     let window = source(&sources, REL_WINDOW)?;
     let xlsx = source(&sources, REL_XLSX)?;
+    let xlsx_window = source(&sources, REL_XLSX_WINDOW)?;
+    let xlsx_book = source(&sources, REL_XLSX_BOOK)?;
+    let drive_open = source(&sources, REL_DRIVE_OPEN)?;
     let import_mod = source(&sources, REL_IMPORT_MOD)?;
     let budget_src = source(&sources, REL_BUDGET)?;
     let planner = source(&sources, REL_PLANNER)?;
@@ -365,45 +374,44 @@ fn audit(root: &Path) -> Result<Vec<Check>, String> {
     ));
 
     // 2. Streaming import: no whole-workbook DOM before the budget check.
-    let scan_body = body(xlsx, "fn count_rows_streaming")?;
+    let scan_body = body(xlsx_book, "fn scan_part_caps")?;
+    let archive_scan = body(xlsx_book, "fn exceeds_archive_caps")?;
     checks.push(Check::new(
-        "streaming.count_rows_streaming_exists",
-        scan_body.contains("ZipArchive::new")
-            && scan_body.contains("[0u8; 8192]")
-            && scan_body.contains("entry.read(&mut buffer)")
-            && scan_body.contains("b\"<row \""),
+        "streaming.bounded_grid_scan_exists",
+        archive_scan.contains("scan_part_caps(entry, &mut total_rows, max_rows, max_cells, 8192)")
+            && scan_body.contains("reader.read(&mut buffer)")
+            && scan_body.contains("MarkerCounter::new(b\"row\")")
+            && scan_body.contains("MarkerCounter::new(b\"c\")"),
         format!(
-            "{} bounded 8 KiB chunked row scan",
-            locator(REL_XLSX, xlsx, "fn count_rows_streaming")
+            "{} bounded 8 KiB chunked row and cell scan",
+            locator(REL_XLSX_BOOK, xlsx_book, "fn scan_part_caps")
         ),
     ));
-    let scan_line = line_of(xlsx, "let rows = count_rows_streaming(bytes, budget.max_rows);");
-    let check_line = line_of(xlsx, "if let Err(error) = budget.check(ImportSize {");
-    let dom_line = line_of(xlsx, "umya_spreadsheet::reader::xlsx::read_reader(");
-    let scan_before_dom = match (scan_line, check_line, dom_line) {
-        (Some(scan), Some(check), Some(dom)) => scan < check && check < dom,
+    let parser = body(xlsx, "fn parse_xlsx_to_worksheets_inner(")?;
+    let scan_line = line_of(&parser, "check_full_grid(bytes, budget.max_rows)?;");
+    let check_line = line_of(&parser, "budget.check(ImportSize {");
+    let normalize_line = line_of(&parser, "normalise_spreadsheetml_namespaces(");
+    let dom_line = line_of(&parser, "umya_spreadsheet::reader::xlsx::read_reader(");
+    let scan_before_dom = match (check_line, scan_line, normalize_line, dom_line) {
+        (Some(check), Some(scan), Some(normalize), Some(dom)) => check < scan && scan < normalize && normalize < dom,
         _ => false,
     };
     checks.push(Check::new(
         "streaming.scan_precedes_dom",
         scan_before_dom,
         format!(
-            "{} streaming scan -> {} budget check -> {} DOM read",
-            locator(
-                REL_XLSX,
-                xlsx,
-                "let rows = count_rows_streaming"
-            ),
+            "{} byte budget check -> {} streaming grid check -> {} DOM read",
             locator(REL_XLSX, xlsx, "if let Err(error) = budget.check"),
+            locator(REL_XLSX, xlsx, "check_full_grid(bytes"),
             locator(REL_XLSX, xlsx, "read_reader(")
         ),
     ));
-    let cap_line = line_of(xlsx, "ensure_within_cell_cap(data.len(), sheet.name())?;");
-    let insert_line = line_of(xlsx, "data.insert(");
+    let cap_line = line_of(&parser, "ensure_within_cell_cap(data.len(), sheet.name())?;");
+    let insert_line = line_of(&parser, "data.insert(");
     let cap_regex = Regex::new(r"MAX_IMPORT_CELLS_PER_SHEET:\s*usize\s*=\s*([\d_]+)")
         .map_err(|error| format!("invalid regex: {error}"))?;
     let cap_value = cap_regex
-        .captures(xlsx)
+        .captures(xlsx_window)
         .and_then(|captures| parse_number_capture(&captures, 1));
     let cap_before_insert = match (cap_line, insert_line) {
         (Some(cap), Some(insert)) => cap < insert,
@@ -411,16 +419,21 @@ fn audit(root: &Path) -> Result<Vec<Check>, String> {
     };
     checks.push(Check::new(
         "streaming.per_sheet_cell_cap",
-        cap_value == Some(250_000) && cap_before_insert,
+        cap_value == Some(250_000) && cap_before_insert
+            && xlsx_book.contains("exceeds_archive_caps(&mut archive, max_rows, MAX_IMPORT_CELLS_PER_SHEET as u64)")
+            && scan_body.contains("cell_counter.total() > max_cells"),
         format!(
             "{} cap={} before {} cell insert",
-            locator(REL_XLSX, xlsx, "MAX_IMPORT_CELLS_PER_SHEET"),
+            locator(REL_XLSX_WINDOW, xlsx_window, "MAX_IMPORT_CELLS_PER_SHEET"),
             opt_i64(cap_value),
             locator(REL_XLSX, xlsx, "ensure_within_cell_cap(data.len()")
         ),
     ));
     let import_entry = body(import_mod, "pub fn import_spreadsheet_bytes(")?;
     let import_fn = body(import_mod, "pub fn import_spreadsheet_bytes_with_report(")?;
+    let xlsx_entry = body(xlsx, "pub fn parse_xlsx_to_worksheets(")?;
+    let preflight = body(xlsx_window, "fn check_full_grid(")?;
+    let drive_entry = body(drive_open, "pub async fn handle_load_from_drive(")?;
     let import_budget = import_fn.find("budget.check(ImportSize {");
     let xlsx_dispatch = import_fn.find("parse_xlsx_to_worksheets(bytes, \"xlsx\")?");
     let budget_before_dispatch = match (import_budget, xlsx_dispatch) {
@@ -430,12 +443,24 @@ fn audit(root: &Path) -> Result<Vec<Check>, String> {
     checks.push(Check::new(
         "streaming.reachable_from_import_path",
         import_entry.contains("import_spreadsheet_bytes_with_report(bytes, filename, owner_id)")
-            && import_mod.contains("pub use xlsx::parse_xlsx_to_worksheets;")
+            && xlsx_entry.contains("parse_xlsx_to_worksheets_inner(bytes, ext, false)")
+            && preflight.contains("book::exceeds_row_or_cell_cap(bytes, max_rows)?")
             && budget_before_dispatch,
         format!(
             "{} import path dispatches to the streaming XLSX parser",
             locator(REL_IMPORT_MOD, import_mod, "pub fn import_spreadsheet_bytes")
         ),
+    ));
+    let permit = drive_entry.find("admit(admission_class, bytes.len() as u64, Some(&user_id)).await?");
+    let drive_scan = drive_entry.find("needs_first_window(");
+    let preflight_result = drive_entry.find("preflight_passed = true");
+    let drive_parse = drive_entry.find("parse_xlsx_to_worksheets_after_preflight(&bytes, &ext)");
+    checks.push(Check::new(
+        "streaming.drive_admits_before_shared_preflight",
+        matches!((permit, drive_scan, preflight_result, drive_parse),
+            (Some(permit), Some(scan), Some(result), Some(parse)) if permit < scan && scan < result && result < parse),
+        format!("{} reserves memory before deciding between a first window and full parser",
+            locator(REL_DRIVE_OPEN, drive_open, "needs_first_window(")),
     ));
 
     // 3. Scale planner: rows/cols/formulas priced, over-budget refused.
@@ -679,17 +704,17 @@ fn audit(root: &Path) -> Result<Vec<Check>, String> {
             "{REL_OFFICE_MEMORY} -> rc={memory_rc} count={count}/22; {last_line}"
         ),
     ));
+    let mobile_entry = read(root, "scripts/botcheck/tests/regressions/apps-ui/batch_138/folder_root.rs")?;
     let mobile_modules_ok = MOBILE_RUST_MODULES.iter().all(|module| {
         let path = root.join(REL_MOBILE_RUST_DIR).join(*module);
         fs::metadata(&path).map(|meta| meta.len() > 0).unwrap_or(false)
+            && mobile_entry.contains(&format!("#[path = \"{module}\"]"))
     });
-    let mobile_entry_ok = read(root, "scripts/botcheck/tests/regressions/apps-ui/batch_137/folder_root.rs").is_ok()
-        && read(root, "scripts/botcheck/tests/regressions/apps-ui/batch_138/folder_root.rs").is_ok();
     checks.push(Check::new(
         "ci.mobile_office_source_intact",
-        mobile_modules_ok && mobile_entry_ok,
+        mobile_modules_ok && ci.contains("--test apps-ui"),
         format!(
-            "{REL_MOBILE_RUST_DIR} ships the five mobile-office runtime Rust modules and both batch entries"
+            "{REL_MOBILE_RUST_DIR} registers the five mobile-office Rust modules in the apps-ui test target"
         ),
     ));
     Ok(checks)
