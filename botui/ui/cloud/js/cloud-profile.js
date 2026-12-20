@@ -1,52 +1,86 @@
-const API_BASE = '/api/cloud';
+(function () {
+  "use strict";
+  var API_BASE = "/api/cloud";
 
-document.addEventListener('DOMContentLoaded', async () => {
-  const token = requireAuth();
-  document.getElementById('user-email').textContent = localStorage.getItem('management_email') || '';
-  await loadProfile(token);
-});
-
-async function loadProfile(token) {
-  try {
-    const res = await fetch(`${API_BASE}/profile`, {
-      headers: { 'Authorization': `Bearer ${token}` },
-    });
-    if (!res.ok) return;
-    const data = await res.json();
-    document.getElementById('profile-name').value = data.name || '';
-    document.getElementById('profile-email').value = data.email || '';
-    document.getElementById('profile-company').value = data.company || '';
-  } catch (_) { window.gbLogError ? gbLogError(_, "loadProfile") : console.error("loadProfile", _); }
-}
-
-document.getElementById('profile-form').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const token = requireAuth();
-  const name = document.getElementById('profile-name').value;
-  const email = document.getElementById('profile-email').value;
-  const company = document.getElementById('profile-company').value;
-
-  try {
-    const res = await fetch(`${API_BASE}/profile`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-      body: JSON.stringify({ name, email, company }),
-    });
-    if (!res.ok) { const err = await res.json(); await gbAlert(err.detail || 'Save failed'); return; }
-    await gbAlert(gbT('cloud-profile-saved', 'Profile saved!'));
-  } catch (err) {
-    await gbAlert(gbT('cloud-error-prefix', 'Error:') + ' ' + err.message);
+  function token() {
+    return typeof getToken === "function" ? getToken() :
+      localStorage.getItem("management_token");
   }
-});
 
-function requireAuth() {
-  const token = localStorage.getItem('management_token');
-  if (!token) window.location.href = (window.GB_LOGIN_URL || '/login');
-  return token;
-}
+  function authHeaders(extra) {
+    var headers = Object.assign({}, extra || {});
+    var t = token();
+    if (t) headers.Authorization = "Bearer " + t;
+    return headers;
+  }
 
-function doLogout() {
-  localStorage.removeItem('management_token');
-  localStorage.removeItem('management_email');
-  window.location.href = '/';
-}
+  async function loadProfile() {
+    var nameEl = document.getElementById("prof-name");
+    var emailEl = document.getElementById("prof-email");
+    var orgEl = document.getElementById("prof-org");
+    if (emailEl && !emailEl.value) {
+      emailEl.value = localStorage.getItem("management_email") || "";
+    }
+    try {
+      var res = await fetch(API_BASE + "/profile", {
+        headers: authHeaders(),
+        credentials: "same-origin"
+      });
+      if (res.ok) {
+        var data = await res.json();
+        if (nameEl) nameEl.value = data.name || "";
+        if (emailEl && data.email) emailEl.value = data.email;
+        if (orgEl) orgEl.value = data.company || data.organization || "";
+      } else if (emailEl && !emailEl.value) {
+        var me = await fetch("/api/auth/me", { credentials: "same-origin" });
+        if (me.ok) {
+          var identity = await me.json();
+          if (emailEl && identity.email) emailEl.value = identity.email;
+        }
+      }
+    } catch (_) { /* keep the form usable even if profile API is unavailable */ }
+  }
+
+  window.saveProfile = async function () {
+    var name = (document.getElementById("prof-name") || {}).value || "";
+    var email = (document.getElementById("prof-email") || {}).value || "";
+    var org = (document.getElementById("prof-org") || {}).value || "";
+    try {
+      var res = await fetch(API_BASE + "/profile", {
+        method: "PUT",
+        credentials: "same-origin",
+        headers: authHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ name: name, email: email, company: org })
+      });
+      if (!res.ok) {
+        var err = await res.json().catch(function () { return {}; });
+        if (window.gbAlert) await window.gbAlert(err.detail || err.error || "Save failed");
+        return;
+      }
+      if (window.gbAlert) await window.gbAlert(gbT("cloud-profile-saved", "Profile saved!"));
+    } catch (err) {
+      if (window.gbAlert) await window.gbAlert((gbT("cloud-error-prefix", "Error:") || "Error:") + " " + err.message);
+    }
+  };
+
+  window.changePassword = async function () {
+    var current = (document.getElementById("pw-current") || {}).value || "";
+    var next = (document.getElementById("pw-new") || {}).value || "";
+    var confirm = (document.getElementById("pw-confirm") || {}).value || "";
+    if (!current || !next) {
+      if (window.gbAlert) await window.gbAlert(gbT("cloud-profile-password-required", "Enter your current and new password."));
+      return;
+    }
+    if (next !== confirm) {
+      if (window.gbAlert) await window.gbAlert(gbT("cloud-profile-password-mismatch", "The new passwords do not match."));
+      return;
+    }
+    if (window.gbAlert) await window.gbAlert(gbT("cloud-profile-password-portal", "Password changes are managed on the central login portal."));
+  };
+
+  window.confirmDelete = async function () {
+    if (window.gbAlert) await window.gbAlert(gbT("cloud-profile-delete-manual", "Account deletion requires confirmation from the platform administrator."));
+  };
+
+  document.addEventListener("DOMContentLoaded", loadProfile);
+})();

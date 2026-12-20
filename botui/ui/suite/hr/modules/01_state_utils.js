@@ -6,6 +6,7 @@ const API_BASE = '/api/hr';
 
 async function fetchApi(url, options) {
 const opts = options || {};
+const path = String(url || '').startsWith('/') ? String(url) : '/' + String(url || '');
 let headers = Object.assign({}, opts.headers || {});
 if (window.GBSecurity && typeof window.GBSecurity.buildAuthHeaders === 'function') {
   headers = window.GBSecurity.buildAuthHeaders(headers);
@@ -19,10 +20,10 @@ if (window.GBSecurity && typeof window.GBSecurity.buildAuthHeaders === 'function
   }
 }
 const request = Object.assign({}, opts, { headers, credentials: 'same-origin' });
-const res = url === '/dashboard' && window.GBSession
-  ? await window.GBSession.fetch(API_BASE + url, request)
-  : await fetch(API_BASE + url, request);
-if (res.status === 401 && url !== '/dashboard') {
+const res = path === '/dashboard' && window.GBSession
+  ? await window.GBSession.fetch(API_BASE + path, request)
+  : await fetch(API_BASE + path, request);
+if (res.status === 401 && path !== '/dashboard') {
 let authenticated = false;
 try {
   authenticated = !!(
@@ -64,6 +65,35 @@ document.getElementById(id).classList.add('open');
 
 function closeModal(id) {
 document.getElementById(id).classList.remove('open');
+}
+
+function get(id) {
+  return document.getElementById(id);
+}
+
+function t(key, fallback, params) {
+  let text = typeof window.gbT === 'function' ? window.gbT(key, fallback, params) : fallback;
+  if (!params) return text;
+  return Object.keys(params).reduce(
+    (value, name) => value.split('{' + name + '}').join(String(params[name])),
+    text
+  );
+}
+
+function empty() {
+  return t('status-empty', 'No data');
+}
+
+function list(value) {
+  return Array.isArray(value) ? value : [];
+}
+
+function live() {
+  return true;
+}
+
+function badge(text, cls) {
+  return '<span class="badge ' + escAttr(cls || String(text || '')) + '">' + esc(text) + '</span>';
 }
 
 function esc(str) {
@@ -222,6 +252,7 @@ function reviewCycleStartFailedMessage() {
 
 Object.assign(app, {
   fetchApi, nameParts, showFeedback, openModal, closeModal, esc, escAttr,
+  get, t, empty, list, live, badge,
   reviewCycleDraft, reviewCyclePromptLabel, reviewCycleStartedMessage, reviewCycleStartFailedMessage,
 });
 })(window.__gbHr = window.__gbHr || {});

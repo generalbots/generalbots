@@ -154,6 +154,7 @@ diesel::allow_tables_to_appear_in_same_query!(
     marketing_lists,
     marketing_templates,
     marketing_contacts,
+    marketing_list_contacts,
     email_tracking,
     marketing_recipients,
     advisor_recommendations,

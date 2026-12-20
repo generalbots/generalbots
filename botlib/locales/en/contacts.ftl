@@ -321,6 +321,8 @@ people-company = Company
 people-job-title = Title
 people-notes = Notes
 people-empty-title = No contacts yet
+people-no-recent-contacts = No recent contacts
+people-recent-unavailable = Unable to load recent contacts
 people-empty-desc = Add your first contact to get started
 
 # semantic i18n key (#2542)
