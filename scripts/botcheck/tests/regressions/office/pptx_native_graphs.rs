@@ -32,7 +32,7 @@ fn preserve_path_snapshots_and_verifies_native_graphs() {
     );
     has(
         &preserve,
-        "graphs.verify(&bytes)",
+        "graphs.verify_with_chart_updates(&bytes, &chart_updates)",
         "preserve verifies graph parts and frame XML after patching",
     );
     has(

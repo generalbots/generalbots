@@ -345,7 +345,7 @@ fn slides_workspace_shell_markup_and_responsive_commands() {
     assert!(base_css.contains("var(--id-focus)") && sidebar_css.contains("var(--id-focus)"), "shell and filmstrip expose focus rings");
 
     for needle in [
-        "roots: \".slides-toolbar-row, .slides-toolbar .toolbar-center\"",
+        "roots: \".slides-toolbar-row\"",
         "moreKey: \"slides-overflow-more\"",
         "window.slidesInitToolbarOverflow = init",
         "typeof document.getElementById === \"function\"",
@@ -359,6 +359,11 @@ fn slides_workspace_shell_markup_and_responsive_commands() {
     ] {
         require_text(&adapter, needle, &format!("adapter carries {needle}"));
     }
+    forbid_text(
+        &adapter,
+        "roots: \".slides-toolbar-row, .slides-toolbar .toolbar-center\"",
+        "nested toolbar center is not initialized as a duplicate overflow root",
+    );
     assert!(
         shared_overflow.contains("case \"Escape\"")
             && shared_overflow.contains("closeMenu(menu, true)")

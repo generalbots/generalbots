@@ -255,13 +255,13 @@ fn issue_2354_model_output_is_sanitized_before_any_bubble_innerhtml() {
 
 #[test]
 fn size_touched_chat_and_pipeline_files_stay_under_the_450_line_limit() {
-    // Current tree splits the legacy monoliths. `exec/mod.rs` is currently
-    // above the budget (512 lines), reported as a gap; legacy `exec.rs` and
-    // `system_prompt.rs` paths were replaced by module folders.
+    // Keep the current chat and pipeline modules small enough to review without
+    // changing the source-line budget as files move between modules.
     let files = [
         "botui/ui/suite/chat/chat-init_a.js",
         "botui/ui/suite/chat/chat-init_b.js",
         "botui/ui/suite/chat/chat-send_a.js",
+        "botui/ui/suite/chat/chat-send_context.js",
         "botui/ui/suite/chat/chat-send_b.js",
         "botui/ui/suite/chat/chat-session.js",
         "botui/ui/suite/chat/chat-render.js",

@@ -229,7 +229,7 @@
     async function createSession(app, tab, container, generation, context) {
         if (!isLive(generation, tab, app)) return;
         if (context && !sameContext(currentContext(app), context)) {
-            if (generation === tab.generation) connect(app, tab);
+            if (generation === tab.generation) return connect(app, tab);
             return;
         }
         tab.state = "connecting";
@@ -247,8 +247,7 @@
         }
         if (context && !sameContext(currentContext(app), context)) {
             if (data && data.id) releaseSessionId(data.id);
-            connect(app, tab);
-            return;
+            return connect(app, tab);
         }
         if (!response.ok || !data || !data.id) {
             failTab(tab, app, "error", t("terminal-session-failed", "Terminal session failed — {error}", {
@@ -394,14 +393,14 @@
                     }
                 });
                 if (generation !== tab.generation || tab.disposed || app.disposed) return;
-                if (result.state === "stale" || !sameContext(currentContext(app), snapshot)) { connect(app, tab); return; }
+                if (result.state === "stale" || !sameContext(currentContext(app), snapshot)) return connect(app, tab);
                 if (!result.ok) { failTab(tab, app, "unavailable", contextFailureMessage(result)); return; }
                 await createSession(app, tab, result.container, generation, snapshot);
                 return;
             }
             var container = await resolveStandaloneContainer();
             if (generation !== tab.generation || tab.disposed || app.disposed) return;
-            if (currentContext(app)) { connect(app, tab); return; }
+            if (currentContext(app)) return connect(app, tab);
             if (!container) {
                 failTab(tab, app, "unavailable",
                     t("terminal-no-vm", "No workspace VM") + " — " +

@@ -101,9 +101,7 @@
         var nodes = state.root.querySelectorAll("[data-telemetry-tile], [data-telemetry-bar], [data-service]");
         Array.prototype.forEach.call(nodes, function (node) {
             if (!tileIdOf(node)) return;
-            node.setAttribute("data-drillable", "1");
-            node.setAttribute("tabindex", "0");
-            node.setAttribute("role", "button");
+            node.setAttribute("data-drillable", "1"); node.setAttribute("tabindex", "0"); node.setAttribute("role", "button");
             if (!node.getAttribute("aria-label")) node.setAttribute("aria-label", t("monitoring-tile-open", "Open reading history"));
         });
     }
@@ -115,8 +113,7 @@
     }
     function appendRow(list, time, detail, badgeText, badgeStatus) {
         if (!list) return;
-        var row = document.createElement("li");
-        var timeNode = document.createElement("span");
+        var row = document.createElement("li"); var timeNode = document.createElement("span");
         timeNode.className = "drilldown-time"; timeNode.textContent = time;
         var detailNode = document.createElement("span");
         detailNode.className = "drilldown-detail"; detailNode.textContent = detail;
@@ -148,8 +145,7 @@
         }
         rows.push([t("monitoring-tile-window", "Window"), Math.round(summary.window_seconds || 0) + "s"]);
         rows.forEach(function (pair) {
-            var term = document.createElement("dt"); term.textContent = pair[0];
-            var value = document.createElement("dd"); value.textContent = pair[1];
+            var term = document.createElement("dt"); term.textContent = pair[0]; var value = document.createElement("dd"); value.textContent = pair[1];
             list.appendChild(term); list.appendChild(value);
         });
     }
@@ -273,8 +269,7 @@
                 if (state.current === id) renderFailure(state);
             })
             .finally(function () {
-                if (state.timeoutId === timeout) { clearTimeout(timeout); state.timeoutId = null; }
-                if (state.controller === controller && state.requestId === requestId) state.controller = null;
+                if (state.timeoutId === timeout) { clearTimeout(timeout); state.timeoutId = null; } if (state.controller === controller && state.requestId === requestId) state.controller = null;
             });
     }
     function openSelected(state, id, node) {

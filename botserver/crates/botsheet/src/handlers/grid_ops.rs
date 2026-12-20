@@ -8,6 +8,7 @@ use axum::{
     http::StatusCode,
     Json,
 };
+use botcore::shared::analytics::record_office_recalc_optional;
 use botsheet_core::{dependency_graph::DepGraph, limits::max_recalc_cells};
 use chrono::Utc;
 use std::sync::Arc;
@@ -148,7 +149,7 @@ pub async fn handle_paste(
     // rejected recalculation cannot leave written-but-stale formulas behind.
     // The session's cached graph prices the batch; it is not rebuilt here
     // (#3704).
-    let _recalc_started = std::time::Instant::now();
+    let recalc_started = std::time::Instant::now();
     let mut graphs = match session.dep_graphs.lock() {
         Ok(guard) => guard,
         Err(poisoned) => poisoned.into_inner(),
@@ -219,6 +220,11 @@ pub async fn handle_paste(
     // paste is recorded without awaiting here.
     drop(workbook);
     drop(graphs);
+    let recalc_ms = recalc_started.elapsed().as_secs_f64() * 1000.0;
+    let metrics = Arc::clone(&state.metrics_collector);
+    tokio::spawn(async move {
+        record_office_recalc_optional(Some(metrics.as_ref()), recalc_ms, "sheet").await;
+    });
     sheet.updated_at = Utc::now();
     state.sessions.record(
         &session,

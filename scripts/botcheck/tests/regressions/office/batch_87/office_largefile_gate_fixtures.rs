@@ -72,7 +72,7 @@ fn edge_3700_office_largefile_generated_fixture_contracts() {
             for i in 0..64 {
                 let s1 = e.rotate_right(6) ^ e.rotate_right(11) ^ e.rotate_right(25);
                 let ch = (e & f) ^ ((!e) & g);
-                let temp1 = a
+                let temp1 = hh
                     .wrapping_add(s1)
                     .wrapping_add(ch)
                     .wrapping_add(K[i])

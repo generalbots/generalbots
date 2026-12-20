@@ -71,9 +71,10 @@ fn epic_backend_contracts_keep_axis_totals_and_persistence_hooks() {
     );
 
     let passthrough = repo_file("botserver/crates/botsheet/src/storage/xlsx_passthrough.rs");
+    assert_contains(&passthrough, "let renames = resolution.renames();", "chart edits use the workbook rename resolution");
     assert_contains(
         &passthrough,
-        "super::xlsx_chart_patch::patch_chart_entries(&mut entries, sheet, &resolution.renames())?;",
+        "super::xlsx_chart_patch::patch_chart_entries(&mut entries, sheet, &renames)?;",
         "chart edits patch existing packages",
     );
     assert_contains(

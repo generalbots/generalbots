@@ -204,9 +204,6 @@ fn successful_recalcs_record_measured_pii_safe_duration_with_refusal_and_budget_
         "edit measured duration is recorded with app=\"sheet\"",
     );
 
-    // GAP: the original JS also required the same measurement + recorder in
-    // handle_paste. Current grid_ops.rs still starts recalc_started but no
-    // longer emits record_office_recalc_optional before sheet.updated_at.
     let paste = between(
         &grid_ops,
         "pub async fn handle_paste(",
@@ -217,6 +214,16 @@ fn successful_recalcs_record_measured_pii_safe_duration_with_refusal_and_budget_
         paste,
         "let recalc_started = std::time::Instant::now();",
         "paste clock remains measured",
+    );
+    require_text(
+        paste,
+        "let recalc_ms = recalc_started.elapsed().as_secs_f64() * 1000.0;",
+        "paste duration is measured from the real cascade clock",
+    );
+    require_text(
+        paste,
+        "record_office_recalc_optional(Some(metrics.as_ref()), recalc_ms, \"sheet\").await;",
+        "paste emits the same measured Sheet recalc metric",
     );
 
     require_text(

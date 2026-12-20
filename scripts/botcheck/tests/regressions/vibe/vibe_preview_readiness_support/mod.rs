@@ -23,6 +23,7 @@ pub(crate) struct FakeVm {
     pub(crate) checks: LaunchChecks,
     pub(crate) calls: Vec<String>,
     pub(crate) pushed: BTreeMap<String, String>,
+    pub(crate) workspace: BTreeMap<String, BTreeMap<String, String>>,
     pub(crate) revisions: BTreeMap<String, BTreeMap<String, String>>,
     pub(crate) active_revision: Option<String>,
     pub(crate) managed_running: bool,
@@ -60,6 +61,7 @@ impl FakeVm {
                 snapshot.insert(path.to_string(), content);
             }
         }
+        self.workspace.insert(revision.to_string(), snapshot.clone());
         self.revisions.insert(revision.to_string(), snapshot);
         self.active_revision = Some(revision.to_string());
         self.checks.entry_present = true;

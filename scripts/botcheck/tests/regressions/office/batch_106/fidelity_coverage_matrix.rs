@@ -184,7 +184,7 @@ fn fidelity_comparator_and_coverage_matrix_ship_offline() {
     );
     contains(
         HARNESS,
-        "#[path = \"ui_tests_batch_104/coverage.rs\"]",
+        "#[path = \"coverage.rs\"]",
         "coverage port is wired into the batch",
     );
     contains(HARNESS, "mod coverage;", "coverage module is declared");

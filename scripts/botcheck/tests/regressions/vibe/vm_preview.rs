@@ -93,7 +93,7 @@ fn static_attributes_resolve_against_root_and_nested_documents() {
     assert!(root.contains(
         "href=\"/api/vibe/projects/other/vm-preview?port=1&amp;path=%2F\""
     ));
-    assert!(root.contains("window.__early = '<link href=\"literal.css\">';"));
+    assert!(root.contains("window.__early = '<link href=\\\"literal.css\\\">';"));
     assert!(root.contains("<p>src=\"not-an-attribute.png\"</p>"));
     assert!(root.contains("<!-- <img src=\"commented.png\"> -->"));
 

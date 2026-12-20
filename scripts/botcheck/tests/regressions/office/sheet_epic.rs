@@ -45,9 +45,10 @@ fn chart_picker_localizes_parameters_and_places_new_charts_off_selection() {
     let picker = suite_file("37_charting_picker.js");
     assert_contains(
         &picker,
-        "function label(key, fallback, params) { return t(key, fallback, params); }",
+        "function label(key, fallback, params) {\n    let text = t(key, fallback, params);",
         "picker label forwards placeholder parameters",
     );
+    assert_contains(&picker, "text.split(\"{\" + name + \"}\").join(String(params[name]))", "fallback labels interpolate placeholders too");
     assert_contains(&picker, "function defaultPosition(rangeText)", "picker derives placement");
     assert_contains(&picker, "col = parsed.end.col + 2;", "chart sits right of selected range");
     assert_contains(&picker, "row = parsed.end.row + 2;", "chart wraps below wide ranges");

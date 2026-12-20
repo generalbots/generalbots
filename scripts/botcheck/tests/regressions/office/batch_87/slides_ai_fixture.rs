@@ -63,7 +63,7 @@ fn edge_3862_slides_ai_fixture_dom_and_keyboard_scope() {
         r#"data-slides-ai-close"#,
         r#"aria-label="Fechar assistente""#,
         r#"Criar com IA"#,
-        r#"Carregando formulário…#"#,
+        r#"Carregando formulário…"#,
         r#"id="ai-modal-body"[^>]*data-ai-form-url="#,
     ] {
         require_match(&modals, pattern, "AI modal fragment markup");

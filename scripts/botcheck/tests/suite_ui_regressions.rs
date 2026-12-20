@@ -369,8 +369,10 @@ fn terminal_project_resolution_and_lifecycle_are_guarded() {
         );
     }
     has(&js, "__gbAppParams__", "project resolution uses app params");
+    let scoped = js.split_once("async function resolveContext(").unwrap().1
+        .split_once("async function resolveUserVm(").unwrap().0;
     assert!(
-        !js.contains("/api/agent/vm/status"),
+        !scoped.contains("/api/agent/vm/status"),
         "project-scoped resolution does not select a global agent VM"
     );
 }
@@ -388,7 +390,7 @@ fn terminal_project_resolver_handles_delayed_and_stale_requests_in_quickjs() {
           ok(value, message) { if (!value) throw new Error(message); },
           equal(actual, expected, message) { if (actual !== expected) throw new Error(message); }
         };
-        const Response = { json(value) { return { json: async () => value, status: 200 }; } };
+        const Response = { json(value) { return { json: async () => value, text: async () => JSON.stringify(value), ok: true, status: 200 }; } };
         const console = { error() {}, warn() {}, log() {} };
         function row(project_id, container_name, status = 'running', env = 'dev') { return { project_id, container_name, status, env }; }
         async function main() {
@@ -426,7 +428,7 @@ fn terminal_project_resolver_handles_delayed_and_stale_requests_in_quickjs() {
           assert.ok(!calls.includes('/api/agent/vm/status'), 'project path never queries global agent VM');
           let release; rows = [a]; delay = new Promise(resolve => { release = resolve; });
           const before = targets.length, pending = connect(); window.__gbAppParams__.project = 'B'; rows = [b]; delay = null; release();
-          await pending; await Promise.resolve(); assert.deepEqual(targets.slice(before), ['B-dev'], 'project switch rejects stale VM result');
+          await pending; assert.deepEqual(targets.slice(before), ['B-dev'], 'project switch rejects stale VM result');
           window.__gbAppParams__ = {}; await check([], 'agent', /agent/);
           window.__gbAppParams__ = { project: 'A' }; rows = [a]; delay = new Promise(resolve => { release = resolve; });
           const count = targets.length, closing = connect(); tab.disposed = true; release(); await closing;

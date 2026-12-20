@@ -122,7 +122,7 @@ fn provider_double_matrix_reproduces_all_five_readiness_cases() {
         .err()
         .unwrap_or_else(|| panic!("python failure must not return a URL"));
     assert_eq!(failed, ("readiness", HTTP_DEADLINE_REASON));
-    assert_eq!(python_fail.revisions["rev-py-fail"]["app.py"], "print('user app')");
+    assert_eq!(python_fail.workspace["rev-py-fail"]["app.py"], "print('user app')");
     assert!(python_fail.url.is_none());
 
     // 5. Static app probe fails: the generated static server is staged

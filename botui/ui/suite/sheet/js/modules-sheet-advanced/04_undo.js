@@ -122,11 +122,7 @@
     const anchors = window.SheetAnchors;
     if (!anchors || typeof anchors.ensure !== "function") return false;
     const changed = anchors.ensure();
-    const defaults = window.SheetDefaults || {};
-    const id = typeof defaults.currentSheetId === "function"
-      ? defaults.currentSheetId()
-      : (window.__LOADED_SHEET && window.__LOADED_SHEET.id) || window.__SHEET_INITIAL_ID || "current";
-    const documentKey = String(id || "current");
+    const documentKey = String(anchors.docId() || "current");
     // `undo()` and `redo()` call this guard before every action. Rebinding the
     // same workbook must not erase the stack that the button is about to use.
     if (!changed && boundDocument === documentKey) return true;

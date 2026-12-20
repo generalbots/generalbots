@@ -21,6 +21,7 @@ const ENTITY_CHAT_JS: &str = include_str!("../../../../../botui/ui/suite/js/enti
 const CHAT_ASK_NOTES_JS: &str = include_str!("../../../../../botui/ui/suite/chat/chat-ask-notes.js");
 const CHAT_ASK_ABOUT_JS: &str = include_str!("../../../../../botui/ui/suite/chat/chat-ask-about.js");
 const VIBE_RUN_REVIEW_JS: &str = include_str!("../../../../../botui/ui/suite/vibe/vibe-run-review.js");
+const CHAT_SEND_CONTEXT_JS: &str = include_str!("../../../../../botui/ui/suite/chat/chat-send_context.js");
 const CHAT_SEND_A_JS: &str = include_str!("../../../../../botui/ui/suite/chat/chat-send_a.js");
 const CONSENT_VIBE_JS: &str = include_str!("../../../../../botui/ui/suite/chat/modules/41_consent_cards_vibe.js");
 
@@ -67,6 +68,7 @@ fn current_chat_sources() -> Vec<(String, String)> {
         ("chat-ask-notes.js", CHAT_ASK_NOTES_JS),
         ("chat-ask-about.js", CHAT_ASK_ABOUT_JS),
         ("vibe-run-review.js", VIBE_RUN_REVIEW_JS),
+        ("chat-send_context.js", CHAT_SEND_CONTEXT_JS),
         ("chat-send_a.js", CHAT_SEND_A_JS),
         ("41_consent_cards_vibe.js", CONSENT_VIBE_JS),
     ]
@@ -276,9 +278,10 @@ fn source_contracts_keep_handoff_metadata_recheck_attachment_and_consent() {
         "chat-ask-notes.js must expose the recheck callback in the draft snapshot"
     );
 
+    let send_context = read("botui/ui/suite/chat/chat-send_context.js");
+    assert!(send_context.contains("function gbChatAskContextLine(draft)"), "chat send context module must format Ask context");
     let send = read("botui/ui/suite/chat/chat-send_a.js");
     for needle in [
-        "function gbChatAskContextLine(draft)",
         "var explicitProjectSend = !!(extra && extra.project_context &&",
         "if (askDraft && typeof askDraft.recheck === \"function\")",
         "chat-attachment-read-failed",
