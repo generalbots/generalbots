@@ -220,7 +220,7 @@ fn mcp_handler_failures_are_tool_errors_while_protocol_errors_stay_distinct() {
     let call = between(
         &mcp,
         "let response = match dispatch {",
-        "Some(response)",
+        "Some(rpc_result(id.clone(), response))",
     );
     assert_contains(&call, "Err(error) => {", "dispatch failure is a tool result, not method error");
     assert_contains(&call, "dispatch_failure_kind(&error)", "MCP dispatch failure class");
@@ -246,6 +246,7 @@ fn mcp_handler_failures_are_tool_errors_while_protocol_errors_stay_distinct() {
     assert_contains(&mcp, "\"refused\"", "MCP approval refusal is a tool error");
 
     let support = repo_file("botserver/crates/botvibe/src/api/mcp_support.rs");
+    assert_contains(&support, "\"id\": id, \"result\": result", "MCP tool response preserves the request id in the JSON-RPC envelope");
     assert_contains(&support, "\"isError\": false", "MCP success result");
     assert_contains(&support, "\"isError\": true", "MCP handler failure result");
     assert_contains(&support, "\"failure_kind\": failure_kind", "MCP error keeps failure class");

@@ -374,12 +374,15 @@ async fn call_tool(
         mode,
     );
     if needs_approval {
-        return Some(tool_error_result(
-            &original_name,
-            "tool requires interactive approval; it is not available through this MCP surface",
-            "refused",
-            None,
-            0,
+        return Some(rpc_result(
+            id.clone(),
+            tool_error_result(
+                &original_name,
+                "tool requires interactive approval; it is not available through this MCP surface",
+                "refused",
+                None,
+                0,
+            ),
         ));
     }
     crate::tool_executor::stamp_acting_user(&original_name, &mut arguments, user.user_id);
@@ -444,6 +447,6 @@ async fn call_tool(
             }
         }
     };
-    Some(response)
+    Some(rpc_result(id.clone(), response))
 }
 
