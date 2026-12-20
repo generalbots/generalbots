@@ -168,7 +168,7 @@
       gbLog.debug("[GBSecurity] Security bootstrap initialized");
       gbLog.debug(
         "[GBSecurity] Token in memory:",
-        S._accessToken ? S._accessToken.substring(0, 20) + "..." : "NONE",
+        !!S._accessToken,
       );
 
       window.dispatchEvent(new CustomEvent("gb:security:ready"));
@@ -206,25 +206,9 @@
         var token = self.getToken();
         var sessionId = self.getSessionId();
 
-        gbLog.debug(
-          "[GBSecurity] htmx:configRequest for:",
-          event.detail.path,
-          "token:",
-          token ? token.substring(0, 20) + "..." : "NONE",
-        );
-
         var sameOrigin = self.isSameOrigin(event.detail.path);
-        if (!token) {
-          console.warn(
-            "[GBSecurity] NO TOKEN - request will be unauthenticated",
-          );
-        } else if (!sameOrigin) {
-          gbLog.debug("[GBSecurity] Authorization header skipped for cross-origin request");
-        } else if (!event.detail.headers["Authorization"]) {
+        if (token && sameOrigin && !event.detail.headers["Authorization"]) {
           event.detail.headers["Authorization"] = "Bearer " + token;
-          gbLog.debug("[GBSecurity] Authorization header added");
-        } else {
-          gbLog.debug("[GBSecurity] Authorization header already present");
         }
         if (sessionId && sameOrigin) {
           event.detail.headers["X-Session-ID"] = sessionId;

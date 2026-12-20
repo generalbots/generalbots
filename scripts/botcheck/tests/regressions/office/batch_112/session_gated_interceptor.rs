@@ -12,6 +12,50 @@ const TASKS_STATS_A: &str = "botui/ui/suite/tasks/tasks-scoped-filters.js";
 const TASKS_STATS_B: &str = "botui/ui/suite/tasks/tasks-toasts_b.js";
 const CHAT_HISTORY: &str = "botui/ui/suite/chat/modules/21_tabs_events.js";
 const CHAT_MODELS: &str = "botui/ui/suite/chat/chat-model-picker.js";
+
+#[test]
+fn htmx_cookie_requests_stay_quiet_and_signed_out_requests_still_send() -> rquickjs::Result<()> {
+    let runtime = rquickjs::Runtime::new()?;
+    let context = rquickjs::Context::full(&runtime)?;
+    context.with(|ctx| {
+        ctx.eval::<(), _>(r#"
+            var window = globalThis, htmx = {}, handlers = {};
+            var warnings = 0, prompts = 0, cookie = true, bearer = "";
+            var console = { warn() { warnings++; } }, gbLog = { debug() {}, warn: console.warn };
+            var location = { href: "http://localhost/" };
+            function CustomEvent(type) { this.type = type; }
+            function dispatchEvent(e) { if (e.type === "gb:security:not-signed-in") prompts++; }
+            var GBSession = { isAuthenticated: () => cookie };
+            var GBSecurity = {
+                getToken: () => bearer, getSessionId: () => null, getCsrfToken: () => "csrf",
+                isSameOrigin: () => true, isPublicEndpoint: () => false
+            };
+            var document = {
+                __gb_mod_security_bootstrap: { GBSecurity },
+                addEventListener(type, fn) { handlers[type] = fn; }
+            };
+            function request() {
+                const detail = { path: "/api/tasks", headers: {} };
+                handlers["htmx:configRequest"]({ detail, preventDefault() { throw Error("cancelled"); } });
+                return detail.headers;
+            }
+        "#)?;
+        ctx.eval::<(), _>(read(INTERCEPTOR))?;
+        ctx.eval::<(), _>("GBSecurity.initHTMXInterceptor()")?;
+        assert!(ctx.eval::<bool, _>(r#"
+            Array.from({length: 25}, request).every(h => !h.Authorization && h["X-CSRF-Token"] === "csrf")
+                && warnings === 0 && prompts === 0
+        "#)?);
+        assert!(ctx.eval::<bool, _>(
+            "cookie = false; request(); request(); prompts === 1 && warnings === 0"
+        )?);
+        assert!(ctx.eval::<bool, _>(
+            "bearer = 'example'; request().Authorization === 'Bearer example' && prompts === 1"
+        )?);
+        Ok(())
+    })
+}
+
 #[test]
 fn client_never_fabricates_response_when_page_has_no_session_token() {
     let src = read(INTERCEPTOR);
