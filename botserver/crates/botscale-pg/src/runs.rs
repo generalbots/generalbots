@@ -358,8 +358,8 @@ impl PgRunStore {
     ) -> Result<TerminalChunk, String> {
         let mut conn = pool_get(&self.pool)?;
         diesel::sql_query(
-            "INSERT INTO scale_terminal_chunks (session_id, offset, data, created_at_ms) \
-             VALUES ($1, $2, $3, $4) ON CONFLICT (session_id, offset) DO NOTHING",
+            "INSERT INTO scale_terminal_chunks (session_id, \"offset\", data, created_at_ms) \
+             VALUES ($1, $2, $3, $4) ON CONFLICT (session_id, \"offset\") DO NOTHING",
         )
         .bind::<Text, _>(session_id)
         .bind::<BigInt, _>(i64::try_from(offset).unwrap_or(i64::MAX))
@@ -382,8 +382,8 @@ impl PgRunStore {
     ) -> Result<TerminalResume, String> {
         let mut conn = pool_get(&self.pool)?;
         let rows = diesel::sql_query(
-            "SELECT session_id, offset, data, created_at_ms FROM scale_terminal_chunks \
-             WHERE session_id = $1 AND offset >= $2 ORDER BY offset ASC",
+            "SELECT session_id, \"offset\", data, created_at_ms FROM scale_terminal_chunks \
+             WHERE session_id = $1 AND \"offset\" >= $2 ORDER BY \"offset\" ASC",
         )
         .bind::<Text, _>(session_id)
         .bind::<BigInt, _>(i64::try_from(requested_offset).unwrap_or(i64::MAX))

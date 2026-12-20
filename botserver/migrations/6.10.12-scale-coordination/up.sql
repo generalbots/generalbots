@@ -176,10 +176,10 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_scale_run_events_sequence
 
 CREATE TABLE IF NOT EXISTS scale_terminal_chunks (
     session_id TEXT NOT NULL,
-    offset BIGINT NOT NULL,
+    "offset" BIGINT NOT NULL,
     data TEXT NOT NULL,
     created_at_ms BIGINT NOT NULL,
-    PRIMARY KEY (session_id, offset)
+    PRIMARY KEY (session_id, "offset")
 );
 
 CREATE TABLE IF NOT EXISTS scale_machines (
