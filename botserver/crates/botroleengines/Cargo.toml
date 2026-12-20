@@ -6,21 +6,30 @@ license = "MIT"
 authors = ["General Bots"]
 description = "Concrete application-engine adapters assembled by distributed role executables"
 
+[features]
+default = []
+office = ["dep:base64", "dep:botdocs", "dep:sha2"]
+inference = ["dep:botllm", "dep:sha2"]
+mail = ["dep:botemail", "dep:tokio"]
+agents = ["dep:botautomation", "dep:tokio", "dep:uuid"]
+integrations = ["dep:botcoresecrets", "dep:botintegrations", "dep:sha2", "dep:tokio", "dep:uuid"]
+all = ["office", "inference", "mail", "agents", "integrations"]
+
 [dependencies]
-base64 = { workspace = true }
-botautomation = { workspace = true }
+base64 = { workspace = true, optional = true }
+botautomation = { workspace = true, optional = true }
 botcontracts = { workspace = true }
-botcoresecrets = { workspace = true }
-botdocs = { workspace = true }
-botemail = { workspace = true, features = ["mail"] }
-botintegrations = { workspace = true }
-botllm = { workspace = true }
+botcoresecrets = { workspace = true, optional = true }
+botdocs = { workspace = true, optional = true }
+botemail = { workspace = true, features = ["mail"], optional = true }
+botintegrations = { workspace = true, optional = true }
+botllm = { workspace = true, optional = true }
 botscale-pg = { workspace = true }
 hex = { workspace = true }
 serde_json = { workspace = true }
-sha2 = { workspace = true }
-tokio = { workspace = true, features = ["rt", "time", "net"] }
-uuid = { workspace = true }
+sha2 = { workspace = true, optional = true }
+tokio = { workspace = true, features = ["rt", "time", "net"], optional = true }
+uuid = { workspace = true, optional = true }
 
 [lints]
 workspace = true

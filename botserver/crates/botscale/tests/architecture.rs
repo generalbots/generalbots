@@ -112,21 +112,37 @@ fn new_scale_crates_are_workspace_members() {
 #[test]
 fn role_engine_adapters_isolate_heavy_application_dependencies() {
     let manifest = crate_manifest("botroleengines");
-    for required in [
-        "botdocs = { workspace = true }",
-        "botllm = { workspace = true }",
-        "botemail = { workspace = true",
-        "botautomation = { workspace = true }",
-        "botintegrations = { workspace = true }",
+    for (dependency, feature) in [
+        ("botdocs", "office"),
+        ("botllm", "inference"),
+        ("botemail", "mail"),
+        ("botautomation", "agents"),
+        ("botintegrations", "integrations"),
     ] {
         assert!(
-            manifest.contains(required),
-            "botroleengines must assemble the real engine {required}"
+            manifest.contains(&format!("{dependency} = {{ workspace = true, features = [\"mail\"], optional = true }}"))
+                || manifest.contains(&format!("{dependency} = {{ workspace = true, optional = true }}")),
+            "botroleengines must keep {dependency} optional for the {feature} feature"
+        );
+        assert!(
+            manifest.contains(&format!("{feature} = [")),
+            "botroleengines must define the {feature} feature"
         );
     }
-    for crate_dir in ["botoffice", "botinference", "botmail", "botagents", "botintegrationworker"] {
+    for (crate_dir, feature) in [
+        ("botoffice", "office"),
+        ("botinference", "inference"),
+        ("botmail", "mail"),
+        ("botagents", "agents"),
+        ("botintegrationworker", "integrations"),
+    ] {
         let role = crate_manifest(crate_dir);
-        assert!(role.contains("botroleengines = { workspace = true }"));
+        assert!(
+            role.contains(&format!(
+                "botroleengines = {{ workspace = true, features = [\"{feature}\"] }}"
+            )),
+            "{crate_dir} must enable only its own role engine feature"
+        );
         for forbidden in ["botdocs =", "botcore =", "diesel", "axum"] {
             assert!(!role.contains(forbidden), "{crate_dir} must keep {forbidden} out");
         }

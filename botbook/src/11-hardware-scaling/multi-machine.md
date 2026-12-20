@@ -26,8 +26,22 @@ with `botui --surface all` on ports 8080/3000/4000/5000.
 | `botintegrationworker` | `integrations` | external API/import jobs | no |
 
 Each role executable is a separate small crate under `botserver/crates/` so
-`cargo check -p botoffice` does not compile gateway, Vibe or Office engines of
-unrelated roles. `botserver --role all` remains the single-machine reference.
+`cargo check -p botoffice` does not compile gateway, Vibe or unrelated engines.
+`botroleengines` now gates each concrete engine behind a Cargo feature
+(`office`, `inference`, `mail`, `agents`, `integrations`); each role crate
+enables only its own feature:
+`cargo build --locked -p botoffice` pulls `botdocs`, while
+`cargo build --locked -p botinference` pulls `botllm`, and so on.
+`botserver --role all` remains the single-machine compatibility reference and
+still compiles the complete monolith when it is the gateway/UI process.
+
+Standalone role binaries are currently fenced job workers (they connect to a
+local or shared PostgreSQL authority and process their role's queue). You can
+co-locate them on one machine against local PostgreSQL for development, but
+they do not yet embed the full HTTP/WebSocket/UI runtime: ports 8080/3000/4000/
+5000 are served by `botserver` (including `botserver --role gateway`). Full
+single-machine executable parity for `botgateway`/`botrealtime` requires
+extracting that runtime out of the `botserver` binary.
 
 `--workers N` is validated against the role's bounded maximum; zero or
 excessive values fail before any side effect. `--role` defaults to `all`.

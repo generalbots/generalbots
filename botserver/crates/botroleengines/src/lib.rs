@@ -6,16 +6,31 @@
 //! the botemail mailbox engine for Mail, the botautomation executor for
 //! Agents and the botintegrations provider plane for Integrations. Unknown
 //! roles keep the compatibility validation fallback.
+//!
+//! Each concrete engine is behind a Cargo feature (`office`, `inference`,
+//! `mail`, `agents`, `integrations`) so a role executable only compiles its own
+//! engine and unrelated heavy crates stay out of that build (`all` enables the
+//! complete dispatcher for tests/compatibility).
 
+#[cfg(any(
+    feature = "inference",
+    feature = "mail",
+    feature = "agents",
+    feature = "integrations"
+))]
 use std::future::Future;
+#[cfg(feature = "agents")]
 use std::sync::Arc;
 
+#[cfg(feature = "office")]
 use base64::Engine as _;
 use botcontracts::jobs::JobRecord;
 use botcontracts::roles::ExecutionRole;
 use serde_json::Value;
+#[cfg(any(feature = "office", feature = "inference", feature = "integrations"))]
 use sha2::{Digest, Sha256};
 
+#[cfg(any(feature = "office", feature = "inference", feature = "integrations"))]
 fn sha256_hex(bytes: &[u8]) -> String {
     Sha256::digest(bytes)
         .iter()
@@ -23,6 +38,12 @@ fn sha256_hex(bytes: &[u8]) -> String {
         .collect()
 }
 
+#[cfg(any(
+    feature = "inference",
+    feature = "mail",
+    feature = "agents",
+    feature = "integrations"
+))]
 fn block_on<F: Future>(future: F) -> Result<F::Output, String> {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
@@ -31,6 +52,7 @@ fn block_on<F: Future>(future: F) -> Result<F::Output, String> {
     Ok(runtime.block_on(future))
 }
 
+#[cfg(any(feature = "office", feature = "agents", feature = "integrations"))]
 fn required_str<'a>(payload: &'a Value, key: &str) -> Result<&'a str, String> {
     payload
         .get(key)
@@ -40,6 +62,7 @@ fn required_str<'a>(payload: &'a Value, key: &str) -> Result<&'a str, String> {
         .ok_or_else(|| format!("{key} is required"))
 }
 
+#[cfg(feature = "office")]
 fn office(job: &JobRecord, payload: &Value) -> Result<String, String> {
     let title = payload
         .get("title")
@@ -110,6 +133,7 @@ fn office(job: &JobRecord, payload: &Value) -> Result<String, String> {
     }
 }
 
+#[cfg(feature = "inference")]
 fn inference(job: &JobRecord, payload: &Value) -> Result<String, String> {
     let prompt = payload
         .get("prompt")
@@ -192,6 +216,7 @@ fn inference(job: &JobRecord, payload: &Value) -> Result<String, String> {
     ))
 }
 
+#[cfg(feature = "mail")]
 fn mail(job: &JobRecord, _payload: &Value, pool: &botscale_pg::PgPool) -> Result<String, String> {
     block_on(botemail::poller::sync_accounts_once(pool))
         .map_err(|error| format!("mail runtime: {error}"))?
@@ -199,6 +224,7 @@ fn mail(job: &JobRecord, _payload: &Value, pool: &botscale_pg::PgPool) -> Result
     Ok(format!("mail://sync/{}/{}", job.tenant_id, job.job_id))
 }
 
+#[cfg(feature = "agents")]
 fn agents(job: &JobRecord, payload: &Value, pool: &botscale_pg::PgPool) -> Result<String, String> {
     let run_id = uuid::Uuid::parse_str(required_str(payload, "run_id")?)
         .map_err(|error| format!("agents invalid run_id: {error}"))?;
@@ -208,6 +234,7 @@ fn agents(job: &JobRecord, payload: &Value, pool: &botscale_pg::PgPool) -> Resul
     Ok(format!("agent-run://{}/run/{}", job.tenant_id, run_id))
 }
 
+#[cfg(feature = "integrations")]
 fn integrations(
     job: &JobRecord,
     payload: &Value,
@@ -261,10 +288,15 @@ pub fn execute(
     pool: &botscale_pg::PgPool,
 ) -> Result<String, String> {
     match role {
+        #[cfg(feature = "office")]
         ExecutionRole::Office => office(job, payload),
+        #[cfg(feature = "inference")]
         ExecutionRole::Inference => inference(job, payload),
+        #[cfg(feature = "mail")]
         ExecutionRole::Mail => mail(job, payload, pool),
+        #[cfg(feature = "agents")]
         ExecutionRole::Agents => agents(job, payload, pool),
+        #[cfg(feature = "integrations")]
         ExecutionRole::Integrations => integrations(job, payload, pool),
         _ => botscale_pg::worker::execute_job(role, job, payload),
     }
