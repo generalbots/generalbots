@@ -2,7 +2,7 @@
 //!
 //! Each test creates a disposable Git repository under the OS temp directory
 //! and drives the same `commit_request` entry point used by the HTTP handler.
-//! No remote, server, cargo build or browser is needed.
+//! The push boundary test uses a disposable local bare repository.
 
 use std::cell::Cell;
 use std::fs;
@@ -87,6 +87,20 @@ fn make_repo() -> TempRepo {
             "initial",
         ],
     );
+    TempRepo { path }
+}
+
+fn make_bare_remote() -> TempRepo {
+    let unique = format!(
+        "botgit-4503-remote-{}-{}",
+        std::process::id(),
+        COUNTER.fetch_add(1, Ordering::Relaxed)
+    );
+    let path = std::env::temp_dir().join(unique);
+    if let Err(error) = fs::create_dir_all(&path) {
+        panic!("could not create bare remote: {error}");
+    }
+    git(&path, &["init", "--bare", "-q"]);
     TempRepo { path }
 }
 
@@ -310,6 +324,54 @@ fn injected_stage_failure_returns_actual_error_without_commit_or_push() {
     assert_eq!(head(&repo), before, "branch tip must not move");
     assert_eq!(staged_paths(&repo), vec!["excluded.txt"]);
     assert_eq!(index_content(&repo, "excluded.txt"), "staged\n");
+}
+
+#[test]
+fn failed_selected_commit_does_not_push_to_disposable_bare_remote() {
+    let repo = make_repo();
+    let remote = make_bare_remote();
+    let remote_text = match remote.path.to_str() {
+        Some(text) => text,
+        None => panic!("bare remote path is not valid UTF-8"),
+    };
+    git(&repo.path, &["remote", "add", "origin", remote_text]);
+    git(&repo.path, &["push", "-u", "origin", "HEAD:refs/heads/main"]);
+    let remote_head = git(&remote.path, &["rev-parse", "refs/heads/main"]);
+    let local_head = git(&repo.path, &["rev-parse", "HEAD"]);
+
+    write_file(&repo.path, "selected.txt", "selected update\n");
+    let repo_text = match repo.path.to_str() {
+        Some(text) => text,
+        None => panic!("test repo path is not valid UTF-8"),
+    };
+    let push_called = AtomicBool::new(false);
+    let runner = |repo: &str, args: &[&str], env: Option<(&str, &str)>| {
+        if args.first() == Some(&"add") {
+            return Err("simulated stage failure".to_string());
+        }
+        if args.first() == Some(&"push") {
+            push_called.store(true, Ordering::Relaxed);
+        }
+        run_git_command(repo, args, env)
+    };
+    let body = match commit_request(
+        repo_text,
+        "must not push",
+        &files(&["selected.txt"]),
+        &runner,
+    ) {
+        Ok(body) => body,
+        Err(error) => panic!("valid path should reach the stage step: {error:?}"),
+    };
+
+    assert_eq!(response_text(&body, "status"), "failure", "{body:?}");
+    assert_eq!(git(&repo.path, &["rev-parse", "HEAD"]), local_head);
+    assert!(!push_called.load(Ordering::Relaxed), "push must not run after stage failure");
+    assert_eq!(
+        git(&remote.path, &["rev-parse", "refs/heads/main"]),
+        remote_head,
+        "remote branch must remain at the initial tip"
+    );
 }
 
 #[test]
