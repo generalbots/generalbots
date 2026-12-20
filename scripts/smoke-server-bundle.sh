@@ -12,7 +12,7 @@ if [[ -n ${2:-} ]]; then
 else
   export GB_REPLICA_ID="bundle-test-$$"
   log="${RUNNER_TEMP:-$PWD}/platform-smoke.log"
-  args=(--noconsole)
+  args=()
   if [[ ${GB_SMOKE_CONTAINER:-0} == 1 ]]; then args+=(--container); fi
   ./botserver "${args[@]}" >"$log" 2>&1 &
   pid=$!
@@ -21,6 +21,16 @@ else
     trap - EXIT
     kill -TERM "$pid" 2>/dev/null || true
     wait "$pid" || rc=1
+    if ((rc == 0)); then
+      local stopped
+      if ! stopped=$(psql "$DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 -c "
+        SELECT count(DISTINCT role) FROM scale_workers
+        WHERE replica_id = '$GB_REPLICA_ID' AND state = 'stopped'
+          AND role IN ('office','agents','inference','vibe','vibe-host','mail','scheduler','integrations')") || [[ $stopped != 8 ]]; then
+        echo 'Expected all eight worker roles to stop cleanly.' >&2
+        rc=1
+      fi
+    fi
     if ((rc)); then echo "Startup failed. See $log" >&2; fi
     exit "$rc"
   }

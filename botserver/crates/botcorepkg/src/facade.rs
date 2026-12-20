@@ -298,18 +298,7 @@ impl PackageManager {
             }
             InstallMode::Container => {
                 let container_name = format!("{}-{}", self.tenant, component_name);
-                let output = match safe_incus(&["list", &container_name, "--format=json"]) {
-                    Some(o) => o,
-                    None => {
-                        log::warn!("Failed to check container status");
-                        return false;
-                    }
-                };
-                if !output.status.success() {
-                    return false;
-                }
-                let output_str = String::from_utf8_lossy(&output.stdout);
-                !output_str.contains("\"name\":\"") || output_str.contains("\"status\":\"Stopped\"")
+                crate::facade_container::container_exists(&container_name)
             }
         }
     }

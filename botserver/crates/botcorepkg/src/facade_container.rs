@@ -19,6 +19,10 @@ pub(crate) fn safe_incus(args: &[&str]) -> Option<std::process::Output> {
         .and_then(|cmd| cmd.execute().ok())
 }
 
+pub fn container_exists(name: &str) -> bool {
+    safe_incus(&["info", name]).is_some_and(|output| output.status.success())
+}
+
 pub(crate) fn safe_incus_admin(args: &[&str]) -> Option<std::process::Output> {
     let mut all = vec!["admin"];
     all.extend_from_slice(args);
@@ -48,6 +52,10 @@ pub fn install_container(
 ) -> Result<InstallResult> {
     let container_name = format!("{}-{}", tenant, component.name);
     drop(safe_incus_admin(&["init", "--auto"]));
+    anyhow::ensure!(
+        !container_exists(&container_name),
+        "Incus instance {container_name} already exists"
+    );
     let images = [
         "ubuntu:24.04",
         "ubuntu:22.04",
@@ -72,7 +80,9 @@ pub fn install_container(
         }
         last_error = String::from_utf8_lossy(&output.stderr).to_string();
         warn!("Failed to create container with {}: {}", image, last_error);
-        drop(safe_incus(&["delete", &container_name, "--force"]));
+        if container_exists(&container_name) {
+            break;
+        }
     }
     if !success {
         return Err(anyhow::anyhow!(
@@ -82,6 +92,8 @@ pub fn install_container(
     std::thread::sleep(std::time::Duration::from_secs(15));
     let exec = crate::facade_download::exec_in_container;
     exec(&container_name, "mkdir -p /opt/gbo/bin /opt/gbo/data /opt/gbo/conf /opt/gbo/logs")?;
+    // Attach the persistent paths before installers populate them.
+    mount_container_directories(&container_name, &component.name, tenant)?;
     exec(&container_name, "echo 'nameserver 8.8.8.8' > /etc/resolv.conf")?;
     exec(&container_name, "echo 'nameserver 8.8.4.4' >> /etc/resolv.conf")?;
     exec(&container_name, "apt-get update -qq")?;
@@ -158,9 +170,13 @@ pub fn install_container(
     )?;
     exec(&container_name,
         "useradd --system --no-create-home --shell /bin/false gbuser")?;
-    mount_container_directories(&container_name, &component.name, tenant)?;
-    if !component.exec_cmd.is_empty() {
-        create_container_service(&container_name, &component.name, &component.exec_cmd, &component.env_vars)?;
+    let exec_cmd = if component.name == "vault" {
+        crate::installer_vault::container_env::SERVICE_COMMAND
+    } else {
+        &component.exec_cmd
+    };
+    if !exec_cmd.is_empty() {
+        create_container_service(&container_name, &component.name, exec_cmd, &component.env_vars)?;
     }
     setup_port_forwarding(&container_name, &component.ports)?;
     let container_ip = get_container_ip(&container_name)?;
@@ -268,16 +284,13 @@ pub fn mount_container_directories(container: &str, component: &str, tenant: &st
         let output = safe_incus(&[
             "config", "device", "add", container, &device_name, "disk",
             &source_arg, &path_arg,
-        ]);
-        let output = match output {
-            Some(o) => o,
-            None => {
-                warn!("Failed to execute incus mount command for {}", dir);
-                continue;
-            }
-        };
+        ])
+        .ok_or_else(|| anyhow::anyhow!("Could not attach {dir} in container {container}"))?;
         if !output.status.success() {
-            warn!("Failed to mount {} in container {}", dir, container);
+            anyhow::bail!(
+                "Could not attach {dir} in container {container}: {}",
+                String::from_utf8_lossy(&output.stderr).trim()
+            );
         }
         trace!("Mounted {} to {} in container {}", host_path, container_path, container);
     }

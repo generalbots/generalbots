@@ -6,10 +6,25 @@
 
 use crate::facade_container::{get_container_ip, safe_incus};
 use crate::installer_vault::secret_store as secrets;
+use crate::secrets_engine::Engine;
 use anyhow::{Context, Result};
 use botlib::security::SafeCommand;
 use log::{info, warn};
 use std::path::{Path, PathBuf};
+
+pub const SERVICE_COMMAND: &str =
+    "{{BIN_PATH}}/{{SECRETS_CLI}} server -config={{CONF_PATH}}/vault/config.hcl";
+
+fn write_stack_env(vault_addr: &str, ca_cert: Option<&Path>) -> Result<()> {
+    secrets::write_env_file(Path::new(".env"), vault_addr, ca_cert)?;
+    let stack = std::env::var_os("BOTSERVER_STACK_PATH")
+        .filter(|path| !path.is_empty())
+        .or_else(|| std::env::var_os("GBO_STACK_PATH").filter(|path| !path.is_empty()));
+    if let Some(stack) = stack {
+        secrets::write_env_file(&PathBuf::from(stack).join(".env"), vault_addr, ca_cert)?;
+    }
+    Ok(())
+}
 
 /// Run a shell script inside a container. The script is passed as a single
 /// trusted `-c` argument (URLs and Vault flags contain characters rejected by
@@ -24,7 +39,15 @@ fn incus_exec(container_name: &str, script: &str) -> Result<std::process::Output
         .context("Cannot execute command in container")
 }
 
-fn host_ca_cert() -> Option<PathBuf> {
+fn host_ca_cert(container_name: &str) -> Option<PathBuf> {
+    if let Some(tenant) = container_name.strip_suffix("-vault") {
+        let cert = Path::new("/opt/gbo/tenants")
+            .join(tenant)
+            .join("vault/conf/system/certificates/ca/ca.crt");
+        if cert.is_file() {
+            return Some(cert);
+        }
+    }
     let base = std::env::var("BOTSERVER_STACK_PATH")
         .map(PathBuf::from)
         .unwrap_or_else(|_| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
@@ -50,9 +73,9 @@ fn vault_listener(container_name: &str, ip: &str) -> (String, String, Option<Pat
 
     if tls {
         (
-            format!("https://{ip}:8200"),
             "https://127.0.0.1:8200".to_string(),
-            host_ca_cert(),
+            "https://127.0.0.1:8200".to_string(),
+            host_ca_cert(container_name),
         )
     } else {
         warn!(
@@ -74,18 +97,22 @@ fn vault_in_container(
     token: Option<&str>,
     args: &[&str],
 ) -> Result<std::process::Output> {
-    let mut script = String::new();
-    if let Some(token) = token {
-        script.push_str(&format!(
-            "VAULT_ADDR={local_addr} VAULT_TOKEN={token} "
-        ));
-    } else {
-        script.push_str(&format!("VAULT_ADDR={local_addr} "));
+    let bao = Engine::OpenBao.binary_name();
+    let vault = Engine::LegacyVault.binary_name();
+    let mut script = format!(
+        "cli=/opt/gbo/bin/{bao}\n[ -x \"$cli\" ] || cli=/opt/gbo/bin/{vault}\nVAULT_ADDR={local_addr} "
+    );
+    if local_addr.starts_with("https://") {
+        script.push_str("VAULT_CACERT=/opt/gbo/conf/system/certificates/ca/ca.crt ");
     }
-    script.push_str("/opt/gbo/bin/vault");
+    if let Some(token) = token {
+        script.push_str(&format!("VAULT_TOKEN={token} "));
+    }
+    script.push_str("\"$cli\"");
     for arg in args.iter().filter(|arg| !arg.is_empty()) {
-        script.push(' ');
-        script.push_str(arg);
+        script.push_str(" '");
+        script.push_str(&arg.replace('\'', "'\\''"));
+        script.push('\'');
     }
     incus_exec(container_name, &script)
 }
@@ -94,7 +121,6 @@ fn scoped_token(
     container_name: &str,
     local_addr: &str,
     root_token: &str,
-    ca_cert: Option<&Path>,
 ) -> Result<String> {
     let temp = secrets::private_temp_dir()?;
     let policy = temp.path().join("gb-vault-policy.hcl");
@@ -111,8 +137,9 @@ fn scoped_token(
         local_addr,
         Some(root_token),
         &["policy", "write", secrets::SIDECAR_POLICY, "/tmp/gb-sidecar-policy.hcl"],
-    )?;
+    );
     delete_in_container(container_name, "/tmp/gb-sidecar-policy.hcl");
+    let write = write?;
     if !write.status.success() {
         return Err(anyhow::anyhow!(
             "Cannot install scoped Vault policy: {}",
@@ -120,25 +147,9 @@ fn scoped_token(
         ));
     }
 
-    let tls_flag = if ca_cert.is_some() {
-        "-ca-cert=/opt/gbo/conf/system/certificates/ca/ca.crt"
-    } else {
-        "-tls-skip-verify"
-    };
-    let output = vault_in_container(
-        container_name,
-        local_addr,
-        Some(root_token),
-        &[
-            "token",
-            "create",
-            &format!("-policy={}", secrets::SIDECAR_POLICY),
-            "-ttl=720h",
-            "-renewable=true",
-            "-format=json",
-            tls_flag,
-        ],
-    )?;
+    let args = super::vault_policy::scoped_token_args();
+    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    let output = vault_in_container(container_name, local_addr, Some(root_token), &args)?;
     if !output.status.success() {
         return Err(anyhow::anyhow!(
             "Cannot create scoped Vault token: {}",
@@ -155,7 +166,7 @@ fn scoped_token(
 
 fn push_transient_file(container_name: &str, source: &Path, destination: &str) -> Result<()> {
     let source_arg = source.to_string_lossy().to_string();
-    let target = format!("{container_name}:{destination}");
+    let target = format!("{container_name}{destination}");
     let output = safe_incus(&["file", "push", &source_arg, &target])
         .context("Cannot copy transient policy into container")?;
     if !output.status.success() {
@@ -178,11 +189,6 @@ pub fn initialize_vault(container_name: &str, ip: &str) -> Result<()> {
     std::thread::sleep(std::time::Duration::from_secs(5));
 
     let (vault_addr, local_addr, ca_cert) = vault_listener(container_name, ip);
-    let tls_flag = if ca_cert.is_some() {
-        "-ca-cert=/opt/gbo/conf/system/certificates/ca/ca.crt"
-    } else {
-        "-tls-skip-verify"
-    };
     let output = vault_in_container(
         container_name,
         &local_addr,
@@ -193,7 +199,6 @@ pub fn initialize_vault(container_name: &str, ip: &str) -> Result<()> {
             "-key-shares=5",
             "-key-threshold=3",
             "-format=json",
-            tls_flag,
         ],
     )?;
     if !output.status.success() {
@@ -217,8 +222,6 @@ pub fn initialize_vault(container_name: &str, ip: &str) -> Result<()> {
         .as_str()
         .context("No root token in output")?;
 
-    let token = scoped_token(container_name, &local_addr, root_token, ca_cert.as_deref())?;
-    secrets::write(secrets::VAULT_TOKEN_SECRET, &token)?;
     secrets::write(secrets::UNSEAL_KEYS_SECRET, &unseal_keys.join("\n"))?;
 
     for (index, key) in unseal_keys.iter().take(3).enumerate() {
@@ -226,11 +229,34 @@ pub fn initialize_vault(container_name: &str, ip: &str) -> Result<()> {
             container_name,
             &local_addr,
             None,
-            &["operator", "unseal", tls_flag, key],
+            &["operator", "unseal", key],
         )?;
         if !output.status.success() {
-            warn!("Unseal step {} may have failed", index + 1);
+            anyhow::bail!("Vault unseal step {} failed", index + 1);
         }
+    }
+    let token = scoped_token(container_name, &local_addr, root_token)?;
+    secrets::write(secrets::VAULT_TOKEN_SECRET, &token)?;
+
+    let mount = vault_in_container(
+        container_name,
+        &local_addr,
+        Some(root_token),
+        &["secrets", "enable", "-path=secret", "kv-v2"],
+    )?;
+    anyhow::ensure!(
+        mount.status.success(),
+        "Could not enable the Vault KV engine"
+    );
+    for (path, fields) in super::seed_defaults::vault_defaults() {
+        let fields: Vec<String> = fields
+            .into_iter()
+            .map(|(key, value)| format!("{key}={value}"))
+            .collect();
+        let mut args = vec!["kv", "put", path];
+        args.extend(fields.iter().map(String::as_str));
+        let seeded = vault_in_container(container_name, &local_addr, Some(root_token), &args)?;
+        anyhow::ensure!(seeded.status.success(), "Could not seed Vault defaults at {path}");
     }
 
     // Migration: earlier releases left unseal keys in the user-owned stack.
@@ -240,7 +266,12 @@ pub fn initialize_vault(container_name: &str, ip: &str) -> Result<()> {
             log::warn!("Failed to remove legacy keys {}: {e}", legacy_keys.display());
         }
     }
-    secrets::write_env_file(&PathBuf::from(".env"), &vault_addr, ca_cert.as_deref())?;
+    write_stack_env(&vault_addr, ca_cert.as_deref())?;
+    std::env::set_var("VAULT_ADDR", &vault_addr);
+    if let Some(ca_cert) = &ca_cert {
+        std::env::set_var("VAULT_CACERT", ca_cert);
+    }
+    secrets::load_token_into_env()?;
 
     info!("Vault initialized; scoped token stored outside the stack");
     Ok(())
@@ -253,17 +284,7 @@ pub fn generate_env_from_vault(container_name: &str) -> Result<String> {
     let (vault_addr, local_addr, ca_cert) = vault_listener(container_name, &container_ip);
     info!("Generating .env from vault at {vault_addr}");
 
-    let tls_flag = if ca_cert.is_some() {
-        "-ca-cert=/opt/gbo/conf/system/certificates/ca/ca.crt"
-    } else {
-        "-tls-skip-verify"
-    };
-    let status = vault_in_container(
-        container_name,
-        &local_addr,
-        None,
-        &["status", "-format=json", tls_flag],
-    )?;
+    let status = vault_in_container(container_name, &local_addr, None, &["status", "-format=json"])?;
     if !status.status.success() {
         return Err(anyhow::anyhow!(
             "Vault in container {container_name} is not reachable or still sealed"
@@ -279,7 +300,7 @@ pub fn generate_env_from_vault(container_name: &str) -> Result<String> {
         ));
     }
 
-    secrets::write_env_file(&PathBuf::from(".env"), &vault_addr, ca_cert.as_deref())?;
+    write_stack_env(&vault_addr, ca_cert.as_deref())?;
     info!("Generated .env with a reference to the scoped Vault token");
     secrets::env_lines(&vault_addr, ca_cert.as_deref())
 }

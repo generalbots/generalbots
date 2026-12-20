@@ -300,43 +300,7 @@ impl PackageManager {
         Ok(())
     }
     pub fn mount_container_directories(&self, container: &str, component: &str) -> Result<()> {
-        let host_base = format!("/opt/gbo/tenants/{}/{}", self.tenant, component);
-        for dir in &["data", "conf", "logs"] {
-            let host_path = format!("{}/{}", host_base, dir);
-            std::fs::create_dir_all(&host_path)?;
-            let device_name = format!("{}-{}", component, dir);
-            let container_path = format!("/opt/gbo/{}", dir);
-            drop(safe_incus(&["config", "device", "remove", container, &device_name]));
-            let source_arg = format!("source={}", host_path);
-            let path_arg = format!("path={}", container_path);
-            let output = safe_incus(&[
-                "config",
-                "device",
-                "add",
-                container,
-                &device_name,
-                "disk",
-                &source_arg,
-                &path_arg,
-            ]);
-            let output = match output {
-                Some(o) => o,
-                None => {
-                    warn!("Failed to execute lxc mount command for {}", dir);
-                    continue;
-                }
-            };
-            if !output.status.success() {
-                warn!("Failed to mount {} in container {}", dir, container);
-            }
-            trace!(
-                "Mounted {} to {} in container {}",
-                host_path,
-                container_path,
-                container
-            );
-        }
-        Ok(())
+        botcorepkg::facade_container::mount_container_directories(container, component, &self.tenant)
     }
     pub fn create_container_service(
         &self,

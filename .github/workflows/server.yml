@@ -167,7 +167,7 @@ jobs:
     if: startsWith(github.ref, 'refs/heads/build/server/')
     needs: build
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 55
     steps:
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
@@ -190,4 +190,68 @@ jobs:
           sudo env BOTSERVER_STACK_PATH="$stack" GB_SECRET_DIR="$stack/credentials" \
             ./botserver install vault --container --tenant gbci > "$stack/install.log" 2>&1
           sudo incus list gbci-vault --format json | jq -e 'any(.[]; .name=="gbci-vault" and .status=="Running")'
-          sudo incus exec gbci-vault -- bash -c 'test -d /opt/gbo/conf && exec 3<>/dev/tcp/127.0.0.1/8200'
+          sudo incus exec gbci-vault -- curl -fsS --max-time 10 \
+            --cacert /opt/gbo/conf/system/certificates/ca/ca.crt \
+            https://127.0.0.1:8200/v1/sys/health |
+            jq -e '.initialized == true and .sealed == false'
+          sudo cat "$stack/credentials/vault-token" |
+            sudo incus exec gbci-vault -- bash -c '
+              export VAULT_TOKEN="$(cat)"
+              export VAULT_ADDR=https://127.0.0.1:8200
+              export VAULT_CACERT=/opt/gbo/conf/system/certificates/ca/ca.crt
+              exec /opt/gbo/bin/bao kv get -format=json secret/gbo/tables
+            ' |
+            jq -e '.data.data.username == "gbuser" and (.data.data.password | length > 0)'
+
+      - name: Provision and boot the complete platform on a fresh tenant
+        run: |
+          set -euo pipefail
+          umask 077
+          cd server-bundle
+          stack=$(mktemp -d)
+          # Use a different tenant and stack from the component-level check.
+          sudo env BOTSERVER_STACK_PATH="$stack" GB_SECRET_DIR="$stack/credentials" \
+            BOTSERVER_ENV=development BOTSERVER_HOST=127.0.0.1 GB_REPLICA_ID=ci-incus \
+            ./botserver --container --tenant gbboot > "$stack/startup.log" 2>&1 &
+          pid=$!
+          cleanup() {
+            kill -TERM "$pid" 2>/dev/null || true
+            wait "$pid" 2>/dev/null || true
+            while read -r instance; do
+              if [[ $instance == gbboot-* ]]; then
+                sudo incus delete --force "$instance" || true
+              fi
+            done < <(sudo incus list --format csv -c n)
+          }
+          trap cleanup EXIT
+          ready() {
+            local port
+            for port in 8080 3000 4000 5000; do
+              curl -fs --max-time 5 -o /dev/null "http://127.0.0.1:$port/health" || return 1
+            done
+            curl -fsS --max-time 5 -o /dev/null http://127.0.0.1:3000/suite/desktop.html
+          }
+          for _ in {1..240}; do
+            if ! kill -0 "$pid" 2>/dev/null || ready; then break; fi
+            sleep 10
+          done
+          if ! ready; then
+            sudo incus list --format table -c ns
+            echo 'The fresh Incus platform did not become healthy.' >&2
+            exit 1
+          fi
+          sudo cat "$stack/credentials/vault-token" |
+            sudo incus exec gbboot-vault -- bash -c '
+              export VAULT_TOKEN="$(cat)"
+              export VAULT_ADDR=https://127.0.0.1:8200
+              export VAULT_CACERT=/opt/gbo/conf/system/certificates/ca/ca.crt
+              exec /opt/gbo/bin/bao kv get -field=password secret/gbo/tables
+            ' |
+            sudo incus exec gbboot-tables -- bash -c '
+              export PGPASSWORD="$(cat)"
+              exec /opt/gbo/bin/bin/psql -XAtqw -v ON_ERROR_STOP=1 -h 127.0.0.1 -U gbuser -d botserver -c "$1"
+            ' -- "SELECT count(DISTINCT role) FROM scale_workers
+                  WHERE replica_id = 'ci-incus' AND state IN ('ready', 'busy')
+                    AND last_heartbeat_ms > extract(epoch FROM clock_timestamp())*1000-15000
+                    AND role IN ('office','agents','inference','vibe','vibe-host','mail','scheduler','integrations')" |
+            grep -Fx 8

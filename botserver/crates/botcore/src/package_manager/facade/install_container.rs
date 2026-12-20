@@ -11,6 +11,10 @@ impl PackageManager {
         let launch_config = settings.incus_launch_config();
 
         drop(safe_incus_admin(&["init", "--auto"]));
+        anyhow::ensure!(
+            !botcorepkg::facade_container::container_exists(container_name),
+            "Incus instance {container_name} already exists"
+        );
 
         let images = [
             "ubuntu:24.04",
@@ -49,12 +53,14 @@ impl PackageManager {
             last_error = String::from_utf8_lossy(&output.stderr).to_string();
             warn!("Failed to create container with {}: {}", image, last_error);
 
-            drop(safe_incus(&["delete", container_name, "--force"]));
+            if botcorepkg::facade_container::container_exists(container_name) {
+                break;
+            }
         }
 
         if !success {
             return Err(anyhow::anyhow!(
-                "LXC container creation failed with all images. Last error: {}",
+                "Could not launch Incus instance {container_name}: {}",
                 last_error
             ));
         }
@@ -99,6 +105,8 @@ impl PackageManager {
                 root = botcorepkg::container::DEFAULT_CONTAINER_ROOT
             ),
         )?;
+        // Attach the persistent paths before installers populate them.
+        self.mount_container_directories(&container_name, &component.name)?;
 
         // The resolver list comes from the network contract; an empty list
         // leaves the image's own `/etc/resolv.conf` untouched.
@@ -202,12 +210,16 @@ impl PackageManager {
                 settings.user
             ),
         )?;
-        self.mount_container_directories(&container_name, &component.name)?;
-        if !component.exec_cmd.is_empty() {
+        let exec_cmd = if component.name == "vault" {
+            botcorepkg::installer_vault::container_env::SERVICE_COMMAND
+        } else {
+            &component.exec_cmd
+        };
+        if !exec_cmd.is_empty() {
             self.create_container_service(
                 &container_name,
                 &component.name,
-                &component.exec_cmd,
+                exec_cmd,
                 &component.env_vars,
             )?;
         }
