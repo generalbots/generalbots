@@ -94,6 +94,7 @@
     // tab's cell at the same row/column; switching tabs reloads that scope.
     var active = activeWorksheet(grid);
     if (active !== null && cell.worksheet !== null && cell.worksheet !== active) {
+      if (!cell.seq || cell.seq > cursor(docId)) window.SheetDefaults?.notifyChartDataChanged?.(docId);
       observe(docId, cell.seq);
       return false;
     }
@@ -113,6 +114,7 @@
     if (cell.seq) markApplied(docId, key, cell.seq);
     observe(docId, cell.seq);
     paint(grid, cell.row, cell.col, cell.value);
+    window.SheetDefaults?.notifyChartDataChanged?.(docId);
     if (window.GBUndoEngine && typeof window.GBUndoEngine.observeRemote === "function") {
       // #3210 — the register is keyed by cell anchor, so a peer's win must land
       // under the same key the local undo entry was recorded with. A cell this
