@@ -6,6 +6,10 @@ pub mod sidebars;
 pub mod themes;
 pub mod toolbar;
 
+#[cfg(test)]
+#[path = "../owner_isolation_tests.rs"]
+mod owner_isolation_tests;
+
 use axum::{
     extract::{Query, State},
     response::Html,

@@ -252,7 +252,6 @@ pub fn percent_encode_path_segment(raw: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::str::FromStr;
 
     const ORG: &str = "11111111-1111-4111-8111-111111111111";
     const BRANCH: &str = "22222222-2222-4222-8222-222222222222";

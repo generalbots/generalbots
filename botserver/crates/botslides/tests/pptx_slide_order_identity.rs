@@ -9,7 +9,7 @@ use botslides::pptx::{
     SourceTexts,
 };
 
-#[path = "pptx_slide_order_support/mod.rs"]
+#[path = "pptx_slide_order_support/package.rs"]
 mod support;
 
 use support::{

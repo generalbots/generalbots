@@ -37,7 +37,6 @@ chrono = { workspace = true }
 cron = { workspace = true }
 dirs = { workspace = true }
 diesel = { workspace = true, features = ["postgres", "r2d2", "chrono", "serde_json", "uuid"] }
-diesel_migrations = { workspace = true }
 governor = { workspace = true }
 indicatif = { workspace = true, optional = true }
 jsonwebtoken = { workspace = true }

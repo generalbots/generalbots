@@ -28,7 +28,6 @@ base64 = { workspace = true }
 flate2 = { workspace = true }
 diesel = { workspace = true, features = ["r2d2", "postgres"] }
 zip = { workspace = true }
-botzip = { workspace = true }
 
 [dev-dependencies]
 tower = { workspace = true, features = ["util"] }

@@ -405,7 +405,6 @@ mod unpinned_checksum_tests {
 #[cfg(test)]
 mod preserve_source_tests {
     use super::*;
-    use std::path::PathBuf;
 
     /// Helper: construct a minimal `PackageManager` for unit tests.
     fn test_pm(base: &std::path::Path) -> PackageManager {

@@ -104,6 +104,7 @@ fn run_locale_timeline(locale_code: &str) {
         assert_eq!(task.replies.len(), 1);
         assert_eq!(task.due_date, Some(due));
         assert_eq!(task.original_due_date, Some(due));
+        assert_eq!(task.replies[0].at, reply_at);
         assert_eq!(task.replies[0].decision, "pending");
     }
     let escalation = world.job(task_id, "escalation").expect("escalation job");

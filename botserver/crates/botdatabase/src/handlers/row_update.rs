@@ -30,6 +30,7 @@ struct MatchRow {
     matches: bool,
 }
 
+#[derive(Debug)]
 enum RowUpdateError {
     BadRequest(&'static str, String),
     Conflict(&'static str, String),

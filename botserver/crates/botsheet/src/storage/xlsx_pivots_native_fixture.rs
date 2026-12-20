@@ -115,6 +115,8 @@ fn pivot_xml(
             r#"<pivotTableStyleInfo name="PivotStyleLight16" showRowHeaders="1"/>"#,
             r#"</pivotTableDefinition>"#
         ),
+        name = name,
+        cache_id = cache_id,
         rows = axis_fields("rowFields", rows),
         cols = axis_fields("colFields", cols),
         pages = page_fields,
@@ -146,7 +148,8 @@ fn cache_xml(fields: &[(&str, bool)]) -> Vec<u8> {
             r#"<cacheFields count="{}">{body}</cacheFields>"#,
             r#"</pivotCacheDefinition>"#
         ),
-        fields.len()
+        fields.len(),
+        body = body
     )
     .into_bytes()
 }

@@ -89,7 +89,7 @@ async fn a_non_admin_cannot_change_the_policy() {
     let drive = Arc::new(MemDrive::default());
     let state = state_with(drive);
     let sheet_id = new_workbook(&state).await;
-    handle_share_sheet(
+    let Json(reply) = handle_share_sheet(
         State(state.clone()),
         Some(Extension(alice())),
         Json(ShareRequest {
@@ -101,6 +101,7 @@ async fn a_non_admin_cannot_change_the_policy() {
     )
     .await
     .expect("alice shares with bob");
+    assert_eq!(reply["success"], true);
 
     let error = put_policy(
         &state,
@@ -225,13 +226,14 @@ async fn a_protected_range_blocks_single_bulk_and_format_writes() {
     assert_eq!(code(&error.1), "policy_range_protected");
 
     // Outside the protected rectangle the same user can still write.
-    handle_update_cell(
+    let Json(reply) = handle_update_cell(
         State(state),
         Some(Extension(alice())),
         Json(cell_request(&sheet_id, 30, 8)),
     )
     .await
     .expect("outside is writable");
+    assert!(reply.success);
 }
 
 #[tokio::test]
@@ -239,7 +241,7 @@ async fn a_second_author_cannot_overwrite_a_protected_range() {
     let drive = Arc::new(MemDrive::default());
     let state = state_with(drive);
     let sheet_id = new_workbook(&state).await;
-    handle_share_sheet(
+    let Json(reply) = handle_share_sheet(
         State(state.clone()),
         Some(Extension(alice())),
         Json(ShareRequest {
@@ -251,6 +253,7 @@ async fn a_second_author_cannot_overwrite_a_protected_range() {
     )
     .await
     .expect("shared as editor");
+    assert_eq!(reply["success"], true);
     put_policy(
         &state,
         &sheet_id,
@@ -282,7 +285,7 @@ async fn a_bulk_write_respects_the_worksheet_protection_it_used_to_skip() {
     let drive = Arc::new(MemDrive::default());
     let state = state_with(drive);
     let sheet_id = new_workbook(&state).await;
-    handle_protect_sheet(
+    let Json(reply) = handle_protect_sheet(
         State(state.clone()),
         Some(Extension(alice())),
         Json(ProtectSheetRequest {
@@ -297,6 +300,7 @@ async fn a_bulk_write_respects_the_worksheet_protection_it_used_to_skip() {
     )
     .await
     .expect("sheet protected");
+    assert!(reply.success);
 
     let error = handle_set_cells(
         State(state),
@@ -323,7 +327,7 @@ async fn a_range_access_rule_refuses_the_hidden_role_and_lets_the_owner_through(
     let drive = Arc::new(MemDrive::default());
     let state = state_with(drive);
     let sheet_id = new_workbook(&state).await;
-    handle_share_sheet(
+    let Json(reply) = handle_share_sheet(
         State(state.clone()),
         Some(Extension(alice())),
         Json(ShareRequest {
@@ -335,6 +339,7 @@ async fn a_range_access_rule_refuses_the_hidden_role_and_lets_the_owner_through(
     )
     .await
     .expect("shared as editor");
+    assert_eq!(reply["success"], true);
     put_policy(
         &state,
         &sheet_id,
@@ -382,22 +387,24 @@ async fn a_range_access_rule_refuses_the_hidden_role_and_lets_the_owner_through(
     assert_eq!(code(&error.1), "policy_range_role_denied");
 
     // Outside the rule the editor still writes…
-    handle_update_cell(
+    let Json(reply) = handle_update_cell(
         State(state.clone()),
         Some(Extension(bob())),
         Json(cell_request(&sheet_id, 30, 8)),
     )
     .await
     .expect("outside the rule is writable");
+    assert!(reply.success);
 
     // …and the owner administers the policy, so the rule does not bind the owner.
-    handle_update_cell(
+    let Json(reply) = handle_update_cell(
         State(state),
         Some(Extension(alice())),
         Json(cell_request(&sheet_id, 1, 1)),
     )
     .await
     .expect("the owner keeps writing the range it protects");
+    assert!(reply.success);
 }
 
 #[tokio::test]

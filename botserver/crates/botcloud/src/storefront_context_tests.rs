@@ -732,9 +732,7 @@ fn revalidation_recomputes_public_offer_fields_and_rejects_unsafe_stored_state()
         offer_handle: Some("standard-monthly".into()),
         offer_revision: Some(2),
         locale: "en".into(),
-        currency: "EUR".into(),
         term: "yearly".into(),
-        price_basis: "EUR/yearly".into(),
         approved_destination:
             "/signup?provider=beta&offer=old&token=secret&template=demo".into(),
         flow_hash: "flow".into(),

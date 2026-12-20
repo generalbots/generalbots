@@ -7,9 +7,7 @@ use serde_json::json;
 use std::collections::BTreeMap;
 use uuid::Uuid;
 
-#[path = "tests_support.rs"]
-mod support;
-use support::*;
+use super::tests_support::*;
 
 #[path = "tests_lifecycle.rs"]
 mod lifecycle;

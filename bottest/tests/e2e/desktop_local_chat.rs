@@ -74,7 +74,6 @@
 use super::{should_run_e2e_tests, E2ETestContext};
 use anyhow::{bail, Context, Result};
 use bottest::mocks::MockLLM;
-use bottest::web::Locator;
 use bottest::{BotServerInstance, DesktopLocalStartOptions};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -86,12 +85,12 @@ pub use bottest::desktop::suite_chat::{
     build_desktop_local_start_profile as build_desktop_local_start_profile_shared,
     build_desktop_local_start_profile_with_urls as build_desktop_local_start_profile_with_urls_shared,
     desktop_local_botserver_env as desktop_local_botserver_env_shared,
-    desktop_local_botserver_env_with_urls, ensure_desktop_local_product as ensure_desktop_local_product_shared,
-    load_suite_chat as load_suite_chat_shared, send_chat_message_and_wait, send_hi_and_wait as send_hi_and_wait_shared,
+    ensure_desktop_local_product as ensure_desktop_local_product_shared,
+    load_suite_chat as load_suite_chat_shared, send_hi_and_wait as send_hi_and_wait_shared,
     suite_chat_urls, wire_mock_llm as wire_mock_llm_shared, DESKTOP_LOCAL_CHAT_MOCK_MODEL,
     DESKTOP_LOCAL_CHAT_MOCK_PROVIDER, DESKTOP_LOCAL_CHAT_MOCK_REPLY, SUITE_CHAT_AUTH_PATH,
     SUITE_CHAT_BOT_PUBLIC_PATH, SUITE_CHAT_BOT_RESPONSE_SELECTOR, SUITE_CHAT_HTTP_SMOKE_PATH,
-    SUITE_CHAT_INPUT_SELECTOR, SUITE_CHAT_SEND_SELECTOR, SUITE_CHAT_TRANSCRIPT_SELECTOR,
+    SUITE_CHAT_INPUT_SELECTOR, SUITE_CHAT_SEND_SELECTOR,
     SUITE_CHAT_WS_PATH,
 };
 

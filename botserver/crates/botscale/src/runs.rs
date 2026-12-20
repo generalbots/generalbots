@@ -274,6 +274,7 @@ impl Default for RunCoordinator {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use botcontracts::run::RunState;
 
     fn run(id: &str) -> DurableRun {
         DurableRun {

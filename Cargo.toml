@@ -245,7 +245,6 @@ botchannelbindings = { path = "botserver/crates/botchannelbindings" }
 botconnectors = { path = "botserver/crates/botconnectors" }
 botconsent = { path = "botserver/crates/botconsent" }
 botdocs = { path = "botserver/crates/botdocs" }
-botzip = { path = "botserver/crates/botzip" }
 botemail = { path = "botserver/crates/botemail" }
 botlearn = { path = "botserver/crates/botlearn" }
 botlegal = { path = "botserver/crates/botlegal" }
@@ -350,7 +349,6 @@ color-eyre = "0.6.5"
 
 # ─── ASYNC RUNTIME ───
 tokio = { version = "1.41", default-features = false }
-tokio-stream = "0.1"
 tokio-rustls = "0.26"
 tokio-tungstenite = { version = "0.24", default-features = false }
 async-trait = "0.1"

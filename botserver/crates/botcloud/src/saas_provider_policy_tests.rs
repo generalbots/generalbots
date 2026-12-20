@@ -184,7 +184,7 @@ fn compute_and_llm_providers_cannot_act_as_seller() {
             .code,
         CommercialRefusalCode::UpstreamProviderCannotSell
     );
-    let mut snap2 = snapshot(installation);
+    let snap2 = snapshot(installation);
     let input2 = register_input(&snap2, 1, "digitalocean", ProviderStatus::Draft);
     assert_eq!(
         validate_registration(&input2, &snap2)

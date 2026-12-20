@@ -308,7 +308,7 @@ mod tests {
         store.register_host(host("host-b", 100)).unwrap_or_else(|e| panic!("{e}"));
         let workload = WorkloadId::project("p1", "prod");
         let decision = store
-            .place(&workload, Some("host-a"), &["incus".into()], "gbdrive://ws/p1", "v1", 100)
+            .place(workload.clone(), Some("host-a"), &["incus".into()], "gbdrive://ws/p1", "v1", 100)
             .unwrap_or_else(|e| panic!("{e}"));
         assert_eq!(decision.host_id, "host-a");
         assert!(store.authorize_command(&workload, "host-a", 1, 200).is_ok());
@@ -330,10 +330,10 @@ mod tests {
         store.register_host(host("host-b", 10)).unwrap_or_else(|e| panic!("{e}"));
         let workload = WorkloadId::agent_home("user-1");
         assert!(store
-            .place(&workload, None, &["incus".into()], "", "v1", 10)
+            .place(workload.clone(), None, &["incus".into()], "", "v1", 10)
             .is_err());
         store
-            .place(&workload, Some("host-a"), &["incus".into()], "gbdrive://ws/u1", "v1", 10)
+            .place(workload.clone(), Some("host-a"), &["incus".into()], "gbdrive://ws/u1", "v1", 10)
             .unwrap_or_else(|e| panic!("{e}"));
         let moved = store.recover_expired_hosts(500);
         assert_eq!(moved, 1);

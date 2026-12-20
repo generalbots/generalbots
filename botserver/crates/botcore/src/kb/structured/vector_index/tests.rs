@@ -91,7 +91,7 @@ fn search_ranks_by_cosine_and_honours_limit() {
     let mut index = InMemoryKbIndex::new();
     let close = point(TENANT_A, "close", "close", USER_A, [1.0, 0.1, 0.0, 0.0]);
     let far = point(TENANT_A, "far", "far", USER_A, [0.2, 1.0, 0.0, 0.0]);
-    index.insert(vec![close, far]);
+    assert_eq!(index.insert(vec![close, far]), Ok(2));
 
     let hits = index.search(&QUERY, &user(TENANT_A, USER_A), 1);
     assert_eq!(hits.len(), 1);
@@ -117,7 +117,7 @@ fn remove_drops_matching_prefix_without_touching_other_tenants() {
     let alpha = point(TENANT_A, "alpha", "alpha", USER_A, QUERY);
     let beta = point(TENANT_B, "beta", "beta", USER_B, QUERY);
     let id_beta = beta.id.clone();
-    index.insert(vec![alpha, beta]);
+    assert_eq!(index.insert(vec![alpha, beta]), Ok(2));
 
     let prefix = format!("alpha-{TENANT_A}");
     assert_eq!(index.remove(&prefix), 1);

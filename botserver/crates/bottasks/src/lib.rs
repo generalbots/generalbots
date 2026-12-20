@@ -114,6 +114,6 @@ mod tests {
     /// beside the `/api/tasks/:id` family without a matchit conflict.
     #[test]
     fn the_stats_route_is_registered_alongside_the_id_family() {
-        super::configure_tasks_routes();
+        assert!(super::configure_tasks_routes().has_routes());
     }
 }

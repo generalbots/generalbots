@@ -1,7 +1,5 @@
 use super::*;
 
-use super::*;
-
 #[test]
 fn activity_serialises_with_snake_case_kind() {
     let a = Activity::started(

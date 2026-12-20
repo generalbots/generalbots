@@ -113,8 +113,6 @@ fn test_parse_trusted_proxies_ignores_invalid_entries() {
 }
 
 // #2810 — auth/signup quota bucket classification.
-use super::*;
-
 #[test]
 fn auth_routes_are_classified_outside_the_general_bucket() {
     // #2810 — auth paths must not fall back to the global 100 req/s quota.

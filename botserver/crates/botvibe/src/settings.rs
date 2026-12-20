@@ -44,11 +44,9 @@ pub const BACKUPS_DIR: &str = "backups";
 /// Internal Vibe API endpoint when the tenant secret names none.
 pub const API_URL_FALLBACK: &str = "http://localhost:8080";
 
-/// Test-only in-process override. A thread-local rather than an environment
-/// variable: it cannot leak into a production process, it cannot cross-test
-/// interfere, and a test restores the previous value when it finishes.
 #[cfg(test)]
 thread_local! {
+    /// Per-thread workspace override so parallel tests never share a root.
     static WORKSPACE_OVERRIDE: std::cell::RefCell<Option<PathBuf>> =
         std::cell::RefCell::new(None);
 }

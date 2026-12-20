@@ -20,7 +20,6 @@ botbilling = { workspace = true }
 botsecurity-core = { workspace = true }
 csv = { workspace = true }
 diesel = { workspace = true, features = ["postgres", "r2d2", "chrono", "serde_json", "uuid"] }
-diesel_migrations = { workspace = true }
 axum = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }

@@ -98,7 +98,7 @@ impl TestSnapshotStore {
     /// `ProjectService::write_org_rows`: serialization and minor validation
     /// happen before commit, every row is staged, and an older revision can
     /// never replace a newer stored snapshot.
-    pub(crate) fn write_org_rows(
+    pub(super) fn write_org_rows(
         &self,
         grouped: HashMap<Uuid, (u64, OrgSnapshot)>,
     ) -> Result<(), ProjectStoreError> {
@@ -121,7 +121,7 @@ impl TestSnapshotStore {
         let mut state = self.lock();
         state.write_attempts += 1;
         let failure = state.failures.first().copied();
-        if let Some(failure) = failure {
+        if failure.is_some() {
             state.failures.remove(0);
         }
         match failure {

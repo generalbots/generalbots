@@ -162,6 +162,7 @@ async fn a_save_without_drive_is_refused_instead_of_acknowledged() {
             slides: None,
             theme: None,
             revision: None,
+            new_blank: None,
         }),
     )
     .await;
@@ -187,6 +188,7 @@ async fn a_new_deck_save_reports_the_json_object_it_created() {
             slides: None,
             theme: None,
             revision: None,
+            new_blank: Some(true),
         }),
     )
     .await;
@@ -234,6 +236,7 @@ async fn a_stale_model_revision_save_is_refused_without_overwriting() {
             slides: None,
             theme: None,
             revision: Some(current_revision.saturating_sub(1)),
+            new_blank: None,
         }),
     )
     .await;
@@ -279,6 +282,7 @@ async fn a_matching_revision_save_is_applied_and_publishes_the_new_revision() {
             slides: None,
             theme: None,
             revision: Some(current_revision),
+            new_blank: None,
         }),
     )
     .await

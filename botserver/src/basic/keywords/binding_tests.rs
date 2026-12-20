@@ -127,7 +127,7 @@ fn every_advertised_fixture_reaches_its_adapter() {
         let ast = engine
             .compile(&source)
             .unwrap_or_else(|error| panic!("{}: does not compile: {error}\n{source}", binding.name));
-        engine
+        let _ = engine
             .eval_ast::<Dynamic>(&ast)
             .unwrap_or_else(|error| panic!("{}: does not dispatch: {error}\n{source}", binding.name));
         assert!(

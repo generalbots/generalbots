@@ -1,6 +1,6 @@
-use super::super::engine::WorkspaceMigrationJob;
-use super::super::inventory::build_manifest;
-use super::super::model::*;
+use super::engine::WorkspaceMigrationJob;
+use super::inventory::build_manifest;
+use super::model::*;
 use chrono::{DateTime, Duration, TimeZone, Utc};
 use serde_json::json;
 use std::collections::BTreeMap;

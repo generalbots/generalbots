@@ -1,7 +1,7 @@
 //! Reading tests: the PDF text layer, image headers, classification and
 //! rotation (#3091).
 
-use super::{encrypted_pdf, minimal_pdf, page, png_header, scanned_pdf, word};
+use super::{encrypted_pdf, minimal_pdf, png_header, scanned_pdf};
 use crate::layout::errors::LayoutError;
 use crate::layout::geometry;
 use crate::layout::images;

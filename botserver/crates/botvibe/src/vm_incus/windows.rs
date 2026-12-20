@@ -15,7 +15,7 @@ pub(crate) fn driver_cwd() -> std::path::PathBuf {
     }
 }
 
-#[cfg(any(target_os = "windows", test))]
+#[cfg(target_os = "windows")]
 pub(crate) fn wsl_distro() -> String {
     std::env::var("GBO_WSL_DISTRO")
         .ok()

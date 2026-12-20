@@ -68,6 +68,7 @@ pub struct VibeRunStore {
     test_runs: crate::run_store_test_memory::RunStoreTestMemory,
 }
 
+#[cfg(not(test))]
 fn scale_run_state(state: VibeRunState) -> botcontracts::run::RunState {
     match state {
         VibeRunState::Pending => botcontracts::run::RunState::Pending,
@@ -82,6 +83,7 @@ fn scale_run_state(state: VibeRunState) -> botcontracts::run::RunState {
 /// Additive durable projection into `scale_runs`/`scale_run_events` (#4566).
 /// The legacy `vibe_runs` row remains the source for existing code paths; this
 /// gives other replicas ordered run events and terminal states.
+#[cfg(not(test))]
 fn sync_scale_run(pool: &DbPool, run: &VibeRun) -> Result<(), String> {
     let now_ms = run.updated_at.timestamp_millis();
     let durable = botcontracts::run::DurableRun {

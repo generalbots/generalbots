@@ -314,6 +314,5 @@ mod tests {
             .find(|entry| entry.mode == "desktop-local")
             .cloned();
         assert!(desktop.and_then(|entry| entry.skipped_reason).is_some());
-        let _ = Value::Null;
     }
 }

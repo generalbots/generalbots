@@ -1,5 +1,5 @@
 use super::super::model::*;
-use super::support::*;
+use super::super::tests_support::*;
 use chrono::Duration;
 use uuid::Uuid;
 

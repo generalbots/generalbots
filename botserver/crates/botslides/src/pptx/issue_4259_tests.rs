@@ -28,7 +28,7 @@ fn xml_and_rels(bytes: &[u8]) -> Vec<(String, String)> {
     let mut out = Vec::new();
     for index in 0..archive.len() {
         let mut file = archive.by_index(index).expect("entry");
-        let name = file.name().map(str::to_string).unwrap_or_default();
+        let name = file.name().map(std::borrow::Cow::into_owned).unwrap_or_default();
         if !(name.ends_with(".xml") || name.ends_with(".rels")) {
             continue;
         }

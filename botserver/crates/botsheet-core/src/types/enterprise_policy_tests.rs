@@ -10,22 +10,6 @@ fn now() -> DateTime<Utc> {
         .unwrap_or_else(Utc::now)
 }
 
-fn days_ago(days: i64) -> DateTime<Utc> {
-    now() - chrono::Duration::days(days)
-}
-
-fn protected_range(target: &str) -> EnterprisePolicy {
-    EnterprisePolicy {
-        protection: ProtectionPolicy {
-            scope: ProtectionScope::Range,
-            target: target.to_string(),
-            locked: true,
-            ..ProtectionPolicy::default()
-        },
-        ..EnterprisePolicy::default()
-    }
-}
-
 #[test]
 fn defaults_are_permissive_so_existing_workbooks_keep_working() {
     let policy = EnterprisePolicy::default();

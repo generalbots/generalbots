@@ -278,7 +278,7 @@ fn cached_graph_reports_when_the_worksheet_set_changed() {
     sheets[1].name = "Renamed".to_string();
     assert!(!graph.covers(&sheets), "a rename must invalidate the cache");
 
-    let mut graph = WorkbookDepGraph::build(&sheets);
+    let graph = WorkbookDepGraph::build(&sheets);
     sheets.push(ws("Sheet3", &[]));
     assert!(!graph.covers(&sheets), "an inserted sheet must invalidate it");
 

@@ -420,7 +420,7 @@ mod tests {
 
     #[test]
     fn router_builds_without_panics() {
-        router();
+        assert!(router().has_routes());
     }
 
     #[test]

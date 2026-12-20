@@ -60,11 +60,11 @@ pub fn is_local_suite_asset(method: &Method, path: &str) -> bool {
     // and the top-level /suite/<partials|fragments|modals|forms>/<file> nest
     // (e.g. /suite/partials/chat.html). In the latter the first segment is the
     // kind, not a suite directory. Accept both, never a bare directory path.
-    let kind = match (first, second) {
-        (_, Some(segment)) if LOCAL_SEGMENTS.contains(&segment) => segment,
-        (Some(segment), _) if LOCAL_SEGMENTS.contains(&segment) => segment,
+    match (first, second) {
+        (_, Some(segment)) if LOCAL_SEGMENTS.contains(&segment) => {}
+        (Some(segment), _) if LOCAL_SEGMENTS.contains(&segment) => {}
         _ => return false,
-    };
+    }
     if !is_safe_relative_path(rest) {
         return false;
     }

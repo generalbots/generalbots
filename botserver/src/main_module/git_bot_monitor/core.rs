@@ -245,8 +245,6 @@ fn provision_repo(pool: &DbPool, project: &MonitoredBot, org: &str) -> Result<()
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-
     /// #2861: the clone URL that reaches git argv must never carry the ALM
     /// token, and the auth environment values must not carry it verbatim
     /// either (only the encoded `x-access-token` credential may).

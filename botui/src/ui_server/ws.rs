@@ -9,8 +9,7 @@ use futures_util::{SinkExt, StreamExt};
 use log::{debug, error, info, warn};
 use serde::Deserialize;
 use tokio_tungstenite::{
-    connect_async_tls_with_config, tungstenite,
-    tungstenite::protocol::Message as TungsteniteMessage,
+    connect_async_tls_with_config, tungstenite::protocol::Message as TungsteniteMessage,
 };
 
 use crate::shared::AppState;

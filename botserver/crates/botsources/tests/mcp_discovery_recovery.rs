@@ -69,6 +69,7 @@ async fn previous_discovery_becomes_stale_then_recovers() {
     let first = probe_and_record(&bot, &server).await;
     assert_eq!(first.health, "connected");
     assert_eq!(first.tools_count, Some(2));
+    let first_probe_requests = fixture.requests().len();
 
     *mode.lock().expect("mode lock") = Mode::Fail;
     let stale = probe_and_record(&bot, &server).await;
@@ -88,6 +89,9 @@ async fn previous_discovery_becomes_stale_then_recovers() {
     assert!(recovered.tools_active);
     assert_eq!(recovered.tools_count, Some(0));
     assert!(recovered.error.is_none());
+    assert!(fixture.requests().iter().skip(first_probe_requests).any(|request| {
+        request.get("method").and_then(Value::as_str) == Some("tools/list")
+    }), "recovery must fetch a fresh tool list");
 
     *mode.lock().expect("mode lock") = Mode::Fail;
     let stale_zero = probe_and_record(&bot, &server).await;
