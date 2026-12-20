@@ -4,6 +4,18 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Sign In — General Bots</title>
+  <script>
+  /* Never keep credentials in the login URL/history; strip them immediately. */
+  (function () {
+    try {
+      var url = new URL(window.location.href), changed = false;
+      ['email', 'password', 'passwd', 'pwd', 'pass', 'token', 'access_token', 'refresh_token', 'id_token'].forEach(function (key) {
+        if (url.searchParams.has(key)) { url.searchParams.delete(key); changed = true; }
+      });
+      if (changed) window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+    } catch (_) {}
+  })();
+  </script>
   <link rel="stylesheet" href="/suite/css/identity-tokens.css" />
   <link rel="stylesheet" href="/suite/identity/fonts.css" />
   <link rel="stylesheet" href="/cloud/css/cloud-fragments.css?v=1" />
@@ -163,7 +175,7 @@
     <div id="login-error" class="error-box" role="status" aria-live="polite"></div>
     <div id="login-live" class="sr-only" role="status" aria-live="polite"></div>
 
-    <form id="login-form" onsubmit="onLoginSubmit(event)" novalidate style="width:100%">
+    <form id="login-form" method="post" action="/login" onsubmit="return onLoginSubmit(event)" novalidate style="width:100%">
       <div class="form-row">
         <div class="form-group">
           <label class="form-label" for="login-email" data-i18n="login-label-email">Email</label>
@@ -226,7 +238,12 @@ body:JSON.stringify({email:e||'admin@localhost',password:'dev'})});
 if(r.ok){var h=GB_SSO_HANDOFF.create({_host:location.hostname,_secure:location.protocol==='https:'});
 var d=new URL('/dashboard',window.CLOUD_CONFIG.baseUrl||location.origin);
 window.location.href=GB_SSO_HANDOFF.destination(d,{token:t,email:e||'admin@localhost',name:''},h,location.origin)}}catch(_){}}else if(e){document.getElementById('login-email').value=e}})();
-function onLoginSubmit(e){sessionStorage.removeItem('gb-signed-out');handleLogin(e)}
+function onLoginSubmit(e){
+  if(e){e.preventDefault();e.stopPropagation();}
+  sessionStorage.removeItem('gb-signed-out');
+  try{handleLogin(e);}catch(_){}
+  return false;
+}
 </script>
 </body>
 </html>

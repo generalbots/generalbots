@@ -1,6 +1,6 @@
 use axum::{
-    http::StatusCode,
-    response::{IntoResponse, Response},
+    http::{StatusCode, Uri},
+    response::{IntoResponse, Redirect, Response},
 };
 
 use crate::ui_server::constants::get_ui_root;
@@ -162,14 +162,74 @@ fn inject_script_into_html(bytes: &[u8], script: &str) -> Vec<u8> {
     bytes.to_vec()
 }
 
-pub async fn serve_login_index() -> Response {
+/// Query keys that must never survive on an auth page URL.
+const CREDENTIAL_QUERY_KEYS: &[&str] = &[
+    "email",
+    "password",
+    "passwd",
+    "pwd",
+    "pass",
+    "token",
+    "access_token",
+    "refresh_token",
+    "id_token",
+];
+
+/// A default GET form submission would put credentials in the URL query.
+/// If such a URL reaches the auth host, strip those keys and redirect cleanly
+/// before rendering the page.
+fn credential_query_redirect_target(uri: &Uri) -> Option<String> {
+    let query = uri.query()?;
+    let mut cleaned = url::form_urlencoded::Serializer::new(String::new());
+    let mut stripped = false;
+    for (key, value) in url::form_urlencoded::parse(query.as_bytes()) {
+        if CREDENTIAL_QUERY_KEYS
+            .iter()
+            .any(|sensitive| key.eq_ignore_ascii_case(sensitive))
+        {
+            stripped = true;
+            continue;
+        }
+        cleaned.append_pair(&key, &value);
+    }
+    if !stripped {
+        return None;
+    }
+    let query = cleaned.finish();
+    let path = uri.path();
+    let path = if path.starts_with('/') { path } else { "/login" };
+    Some(if query.is_empty() {
+        path.to_string()
+    } else {
+        format!("{path}?{query}")
+    })
+}
+
+pub async fn serve_login_index(uri: Uri) -> Response {
+    if let Some(target) = credential_query_redirect_target(&uri) {
+        return Redirect::to(&target).into_response();
+    }
     let login_root = get_ui_root().join("login");
     serve_login_file(login_root.join("index.html")).await
 }
 
-pub async fn serve_login_signup() -> Response {
+pub async fn serve_login_signup(uri: Uri) -> Response {
+    if let Some(target) = credential_query_redirect_target(&uri) {
+        return Redirect::to(&target).into_response();
+    }
     let login_root = get_ui_root().join("login");
     serve_login_file(login_root.join("signup.html")).await
+}
+
+/// A no-JS login form POST must never leave credentials in a URL. Redirect to
+/// the clean login page with a body-less GET instead of reflecting the body.
+pub async fn serve_login_post() -> Response {
+    Redirect::to("/login").into_response()
+}
+
+/// Same safe fallback for the signup form.
+pub async fn serve_signup_post() -> Response {
+    Redirect::to("/signup").into_response()
 }
 
 pub async fn serve_login_js(axum::extract::Path(path): axum::extract::Path<String>) -> Response {
@@ -373,6 +433,73 @@ mod tests {
         assert!(!String::from_utf8_lossy(&body).contains("TOP SECRET"));
 
         std::fs::remove_dir_all(&base).ok();
+    }
+
+    #[test]
+    fn credential_query_redirects_are_clean() {
+        let leaked: Uri = "/?email=user%40example.com&password=secret&redirect=%2Fdashboard"
+            .parse()
+            .expect("uri");
+        assert_eq!(
+            credential_query_redirect_target(&leaked).as_deref(),
+            Some("/?redirect=%2Fdashboard")
+        );
+        let only_creds: Uri = "/login?email=user%40example.com&password=secret"
+            .parse()
+            .expect("uri");
+        assert_eq!(
+            credential_query_redirect_target(&only_creds).as_deref(),
+            Some("/login")
+        );
+        let clean: Uri = "/login?redirect=%2Fdashboard&provider=acme"
+            .parse()
+            .expect("uri");
+        assert_eq!(credential_query_redirect_target(&clean), None);
+    }
+
+    #[test]
+    fn auth_forms_submit_post_and_cancel_default_get() {
+        let login = include_str!("../../ui/login/index.html");
+        let signup = include_str!("../../ui/login/signup.html");
+        let suite_login = include_str!("../../ui/suite/login.html");
+        let suite_login_js = include_str!("../../ui/suite/login-page.js");
+        let lock_screen_js = include_str!("../../ui/suite/js/lock-screen.js");
+        for html in [login, signup] {
+            assert!(html.contains("method=\"post\""), "auth form must use POST");
+            assert!(
+                html.contains("onsubmit=\"return on"),
+                "auth form must cancel default submission"
+            );
+            assert!(
+                html.contains("scrubCredentialQuery") || html.contains("Never keep credentials"),
+                "auth page must scrub credential query parameters"
+            );
+        }
+        assert!(suite_login.contains("method=\"post\""));
+        assert!(suite_login.contains("onsubmit=\"return false\""));
+        assert!(suite_login.contains("Never keep credentials"));
+        assert!(suite_login_js.contains("scrubCredentialQuery"));
+        assert!(suite_login_js.contains("form.setAttribute(\"method\", \"post\")"));
+        assert!(suite_login_js.contains("box.method = \"post\""));
+        assert!(suite_login_js.contains("safeLoginTarget"));
+        assert!(lock_screen_js.contains("method=\"post\""));
+        assert!(lock_screen_js.contains("onsubmit=\"return false\""));
+    }
+
+    #[tokio::test]
+    async fn leaked_credential_query_redirects_before_serving_html() {
+        let uri: Uri = "/?email=user%40example.com&password=secret"
+            .parse()
+            .expect("uri");
+        let response = serve_login_index(uri).await;
+        assert_eq!(response.status(), StatusCode::SEE_OTHER);
+        assert_eq!(
+            response
+                .headers()
+                .get(axum::http::header::LOCATION)
+                .and_then(|value| value.to_str().ok()),
+            Some("/")
+        );
     }
 
     #[test]

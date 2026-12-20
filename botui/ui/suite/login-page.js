@@ -1,4 +1,17 @@
 "use strict";
+/* Never keep credentials in the address bar or browser history. */
+(function scrubCredentialQuery() {
+    if (typeof window === 'undefined') return;
+    try {
+        var url = new URL(window.location.href), changed = false;
+        ['email', 'password', 'passwd', 'pwd', 'pass', 'token', 'access_token', 'refresh_token', 'id_token'].forEach(function (key) {
+            if (url.searchParams.has(key)) { url.searchParams.delete(key); changed = true; }
+        });
+        if (changed && window.history && typeof window.history.replaceState === 'function') {
+            window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+        }
+    } catch (_) {}
+})();
 (function () {
     var lang = "pt";
     try {
@@ -70,9 +83,25 @@
         }
     } catch (e) {   }
 
+    function safeLoginTarget(raw) {
+        if (!raw || typeof raw !== "string") return "";
+        var value = raw.trim();
+        if (!value || value.length > 2048) return "";
+        if (/[\u0000-\u001f\u007f\\]/.test(value)) return "";
+        try {
+            var parsed = new URL(value, window.location.origin);
+            if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return "";
+            if (parsed.origin !== window.location.origin) return "";
+            if (parsed.username || parsed.password) return "";
+            if (/(^|\/)(login|signup)(\/|\.html|$)/i.test(parsed.pathname)) return "";
+            return parsed.pathname + parsed.search + parsed.hash;
+        } catch (_) {
+            return "";
+        }
+    }
+
     var params = new URLSearchParams(window.location.search);
-    var explicitTarget = params.get("return_to") || params.get("redirect") || "";
-    if (/\/(login|signup)(\?|$)/.test(explicitTarget)) { explicitTarget = ""; }
+    var explicitTarget = safeLoginTarget(params.get("return_to") || params.get("redirect") || "");
     var target = explicitTarget || "/suite/desktop.html";
 
     (function loadAccent() {
@@ -117,6 +146,7 @@
             }));
             sessionStorage.removeItem("gb-signed-out");
         } catch (e) {   }
+        var destination = safeLoginTarget(target) || "/suite/desktop.html";
         if (hopToken) {
             /* Desktop password recovery returns its session through Tauri IPC,
              * not a Set-Cookie. The documented same-origin SSO hop sets the
@@ -124,11 +154,11 @@
              * history; the raw token is never stored client-side. */
             window.location.replace(
                 "/api/auth/suite-sso?token=" + encodeURIComponent(hopToken) +
-                "&redirect=" + encodeURIComponent(target)
+                "&redirect=" + encodeURIComponent(destination)
             );
             return;
         }
-        window.location.replace(target);
+        window.location.replace(destination);
     }
 
     /* A cookie session needs no readable token: ask the server who the caller
@@ -174,6 +204,13 @@
     var form = document.getElementById("login-form");
     var btn = document.getElementById("login-btn");
     var emailInput = document.getElementById("login-email");
+    if (form) {
+        /* Defense in depth for cached/old markup: never let the form fall
+         * back to a native GET that places the password in the URL. */
+        form.setAttribute("method", "post");
+        if (!form.getAttribute("action")) form.setAttribute("action", "/suite/login.html");
+        form.setAttribute("onsubmit", "return false");
+    }
 
     /* #4145 — a phone can suspend the request when the keyboard dismisses or
      * the app is backgrounded. Without a deadline the button stayed disabled
@@ -348,6 +385,9 @@
     form.appendChild(forgot);
     var box = document.createElement("form");
     box.className = "gb-login-recovery";
+    box.method = "post";
+    box.action = "/suite/login.html";
+    box.onsubmit = function () { return false; };
     box.noValidate = true;
     box.hidden = true;
     box.innerHTML = '<p class="gb-login-recovery-title">' + esc(r.title) + '</p>' +

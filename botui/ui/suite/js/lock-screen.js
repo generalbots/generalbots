@@ -162,7 +162,7 @@
     overlay.setAttribute("aria-label", t("taskbar-lock", "Lock screen"));
     overlay.innerHTML =
       '<div class="gb-lock-widget"><div class="gb-lock-time" id="gbLockTime">--:--</div>' + '<div class="gb-lock-date" id="gbLockDate"></div>' +
-      '<div class="gb-lock-reason" id="gbLockReason">' + esc(reasonText(reason)) + '</div>' + '<form class="gb-lock-form" id="gbLockForm" autocomplete="off">' +
+      '<div class="gb-lock-reason" id="gbLockReason">' + esc(reasonText(reason)) + '</div>' + '<form class="gb-lock-form" id="gbLockForm" autocomplete="off" method="post" action="/suite/login.html" onsubmit="return false">' +
       '<label class="gb-lock-field"><span class="gb-lock-label" id="gbLockEmailLabel">' + esc(t("auth-login-email", "Email Address")) + '</span>' +
       '<input id="gbLockEmail" type="email" name="email" autocomplete="username" required value="' + esc(identityEmail()) + '" /></label>' +
       '<label class="gb-lock-field"><span class="gb-lock-label" id="gbLockPasswordLabel">' + esc(t("auth-login-password", "Password")) + '</span>' +

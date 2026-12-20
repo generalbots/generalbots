@@ -127,7 +127,7 @@
                     <h2 data-i18n="settings-change-password">Change Password</h2>
                     <p data-i18n="settings-change-password-desc">Update your password regularly for better security</p>
                 </div>
-                <form hx-post="/api/user/password" hx-swap="none"
+                <form method="post" hx-post="/api/user/password" hx-swap="none"
                     hx-on::after-request="window.gbSettingsPasswordResult && window.gbSettingsPasswordResult(event)">
                     <div class="form-grid">
                         <div class="form-group full-width">

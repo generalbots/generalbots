@@ -4,6 +4,18 @@
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <title>Entrar — General Bots</title>
+        <script>
+        /* Never keep credentials in the login URL/history; strip them immediately. */
+        (function () {
+            try {
+                var url = new URL(window.location.href), changed = false;
+                ['email', 'password', 'passwd', 'pwd', 'pass', 'token', 'access_token', 'refresh_token', 'id_token'].forEach(function (key) {
+                    if (url.searchParams.has(key)) { url.searchParams.delete(key); changed = true; }
+                });
+                if (changed) window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+            } catch (_) {}
+        })();
+        </script>
         <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/identity/fonts.css" />
         <link rel="stylesheet" href="/suite/identity/tokens.css?v=2" />
@@ -22,7 +34,7 @@
                     General Bots<span class="gb-login-dot">.</span>
                 </div>
                 <p class="gb-login-subtitle" id="loginSubtitle"></p>
-                <form id="login-form" autocomplete="on" novalidate>
+                <form id="login-form" method="post" action="/suite/login.html" autocomplete="on" onsubmit="return false" novalidate>
                     <div class="gb-login-field">
                         <label for="login-email" id="labelEmail"></label>
                         <input id="login-email" name="email" type="email"

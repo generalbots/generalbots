@@ -67,8 +67,8 @@ pub use self::assets::{
 pub use self::cloud::*;
 pub use self::constants::get_ui_root;
 pub use self::login::{
-    serve_login_cloud, serve_login_images, serve_login_index, serve_login_js, serve_login_signup,
-    serve_login_suite,
+    serve_login_cloud, serve_login_images, serve_login_index, serve_login_js, serve_login_post,
+    serve_login_signup, serve_login_suite, serve_signup_post,
 };
 pub use self::proxy::*;
 pub use self::suite::*;
@@ -433,11 +433,11 @@ pub fn configure_login_router() -> Router {
             .route("/health", get(health))
             .route("/ready", get(shared_assets::login_ready))
             .route("/shared/*path", get(shared_assets::serve_shared_asset))
-            .route("/", get(serve_login_index))
-            .route("/login", get(serve_login_index))
-            .route("/login/", get(serve_login_index))
-            .route("/signup", get(serve_login_signup))
-            .route("/signup/", get(serve_login_signup))
+            .route("/", get(serve_login_index).post(serve_login_post))
+            .route("/login", get(serve_login_index).post(serve_login_post))
+            .route("/login/", get(serve_login_index).post(serve_login_post))
+            .route("/signup", get(serve_login_signup).post(serve_signup_post))
+            .route("/signup/", get(serve_login_signup).post(serve_signup_post))
             .route("/js/*path", get(serve_login_js))
             .route("/images/*path", get(serve_login_images))
             // #4241 — allowlisted public/signup/protected fragments are proxied

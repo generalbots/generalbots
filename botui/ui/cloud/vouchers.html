@@ -106,6 +106,12 @@
 <script src="/cloud/js/gb-shared.js"></script>
 <script src="/cloud/js/cloud.js"></script>
 <script>
+function voucherEsc(value) {
+  return String(value == null ? "" : value).replace(/[&<>"']/g, function (ch) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch];
+  });
+}
+
 (async function() {
   const token = await requireAuth();
 
@@ -131,13 +137,13 @@
           const expires = v.expires_at ? fmtDate(v.expires_at) : gbT('cloud-vouchers-never', 'Never');
           const created = fmtDate(v.created_at);
           return `<tr>
-            <td><span class="code-badge">${v.code}</span></td>
-            <td>${v.plan}</td>
-            <td>${gbT('cloud-vouchers-days', '{count} days', { count: v.trial_days })}</td>
-            <td>${v.uses_count} / ${v.max_uses}</td>
-            <td style="font-size:.75rem;color:var(--muted)">${v.created_by || gbT('cloud-vouchers-system', 'System')}</td>
-            <td>${expires}</td>
-            <td>${created}</td>
+            <td><span class="code-badge">${voucherEsc(v.code)}</span></td>
+            <td>${voucherEsc(v.plan)}</td>
+            <td>${voucherEsc(gbT('cloud-vouchers-days', '{count} days', { count: v.trial_days }))}</td>
+            <td>${voucherEsc(v.uses_count)} / ${voucherEsc(v.max_uses)}</td>
+            <td style="font-size:.75rem;color:var(--muted)">${voucherEsc(v.created_by || gbT('cloud-vouchers-system', 'System'))}</td>
+            <td>${voucherEsc(expires)}</td>
+            <td>${voucherEsc(created)}</td>
           </tr>`;
         }).join('');
       } else {
@@ -173,7 +179,7 @@
       const data = await res.json();
       if (res.ok) {
         msg.style.color = 'var(--palette-34d399)';
-        msg.innerHTML = gbT('cloud-vouchers-created', 'Voucher generated successfully:') + ` <span class="code-badge">${data.code}</span>`;
+        msg.innerHTML = voucherEsc(gbT('cloud-vouchers-created', 'Voucher generated successfully:')) + ` <span class="code-badge">${voucherEsc(data.code)}</span>`;
         showToast(gbT('cloud-vouchers-created-toast', 'Voucher created!'), 'success');
         document.getElementById('create-voucher-form').reset();
         await loadVouchers();

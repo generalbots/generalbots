@@ -13,7 +13,7 @@
         </div>
         <!-- #2307 — JS-driven (main/06_users_groups.js) so validation errors
              render in the dialog instead of firing an unhandled request. -->
-        <form id="add-user-form">
+        <form id="add-user-form" method="post">
             <div class="form-group">
                 <label data-i18n="dashboards-username">Username</label>
                 <input type="text" name="username" required data-i18n-placeholder="admin-placeholder-username" autocomplete="username">

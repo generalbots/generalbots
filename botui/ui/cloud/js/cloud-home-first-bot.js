@@ -243,14 +243,14 @@
     var rawSlug = text(bot.slug).trim();
     if (!rawSlug) return "";
     var slug = encodeURIComponent(rawSlug);
-    var token = opts.token ? String(opts.token) : "";
-    var query = token ? "?token=" + encodeURIComponent(token) : "";
+    // The HttpOnly session cookie authenticates the workspace; keep session
+    // credentials out of links, clipboard copies and browser history.
     var platform = opts.platformDomain
       ? String(opts.platformDomain).replace(/^https?:\/\//i, "").replace(/\/+$/, "").trim()
       : "";
-    if (platform) return "https://" + slug + "." + platform + query;
+    if (platform) return "https://" + slug + "." + platform;
     var base = opts.chatBase ? String(opts.chatBase).replace(/\/+$/, "") : "http://localhost:3000";
-    return base + "/" + slug + query;
+    return base + "/" + slug;
   }
 
   function standardInvitation(plan) {
@@ -296,12 +296,7 @@
 
   function resolveUrlOptions(options) {
     var opts = options || {};
-    var token = opts.token;
-    if (!token && rootScope && typeof rootScope.getToken === "function") {
-      try { token = rootScope.getToken(); } catch (_) { token = ""; }
-    }
     return {
-      token: token ? String(token) : "",
       platformDomain: opts.platformDomain !== undefined
         ? opts.platformDomain
         : (rootScope && rootScope.GB_PLATFORM_DOMAIN) || "",
@@ -601,7 +596,6 @@
       identity: identity,
       plan: plan,
       newBotHref: state.options.newBotHref,
-      token: state.urlOptions.token,
       platformDomain: state.urlOptions.platformDomain,
       chatBase: state.urlOptions.chatBase
     });

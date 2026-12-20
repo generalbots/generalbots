@@ -143,7 +143,7 @@
   inject("mailTplSlot2", composeForm);
 
   var addAccountForm = [
-    '<form id="account-form" class="account-form">',
+    '<form id="account-form" class="account-form" method="post">',
     '  <p class="account-hint" data-i18n="mail-account-setup-hint">Use the mailbox address and the incoming/outgoing server names from your provider. Nothing is saved until the connection is tested.</p>',
     '  <div class="form-group">',
     '    <label>Display name</label>',
