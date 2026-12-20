@@ -3,7 +3,6 @@
 (function () {
   var C = window.SheetIngestCore;
 
-  function t(key, fallback, params) { return C.t(key, fallback, params); }
 
   function typeLabel(type) {
     var map = {
@@ -13,7 +12,7 @@
       currency: ["sheet-ingest-type-currency", "Currency"],
     };
     var entry = map[type] || map.text;
-    return t(entry[0], entry[1]);
+    return C.t(entry[0], entry[1]);
   }
 
   function renderMapping(host, ctx) {
@@ -22,21 +21,21 @@
     var parse = current.parses[fileId];
     if (!parse) {
       host.appendChild(C.element("p", "ss-ingest-muted",
-        t("sheet-ingest-batch-empty", "No files in the batch.")));
+        C.t("sheet-ingest-batch-empty", "No files in the batch.")));
       return;
     }
     var types = C.columnTypes(current, fileId);
     var section = C.element("section", "ss-ingest-section");
     section.appendChild(C.element("h3", "ss-ingest-section-title",
-      t("sheet-ingest-map-title", "Map detected columns")));
+      C.t("sheet-ingest-map-title", "Map detected columns")));
     section.appendChild(C.element("p", "ss-ingest-note",
-      t("sheet-ingest-map-note", "Choose a target type for each detected column.")));
+      C.t("sheet-ingest-map-note", "Choose a target type for each detected column.")));
     var head = C.element("div", "ss-ingest-map-row ss-ingest-map-head");
     [["sheet-ingest-map-column", "Column"],
       ["sheet-ingest-map-detected", "Detected header"],
       ["sheet-ingest-map-sample", "Sample"],
       ["sheet-ingest-map-target", "Target type"]].forEach(function (pair) {
-      head.appendChild(C.element("span", "", t(pair[0], pair[1])));
+      head.appendChild(C.element("span", "", C.t(pair[0], pair[1])));
     });
     section.appendChild(head);
     parse.columns.forEach(function (column, index) {
@@ -46,7 +45,7 @@
       row.appendChild(C.element("span", "ss-ingest-muted", column.sample));
       var select = C.element("select", "ss-ingest-select");
       select.dataset.index = String(index);
-      select.setAttribute("aria-label", t("sheet-ingest-map-target", "Target type") +
+      select.setAttribute("aria-label", C.t("sheet-ingest-map-target", "Target type") +
         " " + C.colName(index));
       C.TYPES.forEach(function (type) {
         var option = C.element("option", "", typeLabel(type));
@@ -57,14 +56,14 @@
       row.appendChild(select);
       section.appendChild(row);
     });
-    var save = C.element("button", "ss-ingest-btn", t("sheet-ingest-map-save", "Save mapping"));
+    var save = C.element("button", "ss-ingest-btn", C.t("sheet-ingest-map-save", "Save mapping"));
     save.type = "button";
     save.addEventListener("click", function () {
       var chosen = Array.prototype.slice.call(section.querySelectorAll("select")).map(function (node) {
         return C.oneOf(node.value, C.TYPES, "text");
       });
       C.mutate(function (target) { target.mappings[fileId] = chosen; });
-      ctx.setStatus(t("sheet-ingest-map-saved", "Column mapping saved to the local preview."), false);
+      ctx.setStatus(C.t("sheet-ingest-map-saved", "Column mapping saved to the local preview."), false);
       ctx.rerender();
     });
     section.appendChild(save);
@@ -78,7 +77,7 @@
     var profile = C.detectProfile(parse);
     var section = C.element("section", "ss-ingest-section");
     section.appendChild(C.element("h3", "ss-ingest-section-title",
-      t("sheet-ingest-profile-title", "Bank statement profile")));
+      C.t("sheet-ingest-profile-title", "Bank statement profile")));
     var cols = profile.columns;
     var labels = {
       date: C.colName(cols.date),
@@ -89,14 +88,14 @@
     };
     if (profile.kind === "bank") {
       section.appendChild(C.element("p", "ss-ingest-badge-ok",
-        t("sheet-ingest-profile-bank", "Bank statement detected: date, description, debit, credit and balance columns.")));
+        C.t("sheet-ingest-profile-bank", "Bank statement detected: date, description, debit, credit and balance columns.")));
       section.appendChild(C.element("p", "ss-ingest-muted",
-        t("sheet-ingest-profile-columns",
+        C.t("sheet-ingest-profile-columns",
           "Date { $date }, description { $description }, debit { $debit }, credit { $credit }, balance { $balance }",
           labels)));
     } else {
       section.appendChild(C.element("p", "ss-ingest-muted",
-        t("sheet-ingest-profile-generic", "No bank-statement column pattern detected.")));
+        C.t("sheet-ingest-profile-generic", "No bank-statement column pattern detected.")));
     }
     host.appendChild(section);
   }
@@ -108,35 +107,35 @@
     var result = C.runningBalance(current, fileId);
     var section = C.element("section", "ss-ingest-section");
     section.appendChild(C.element("h3", "ss-ingest-section-title",
-      t("sheet-ingest-balance-title", "Running-balance check")));
+      C.t("sheet-ingest-balance-title", "Running-balance check")));
     if (result.kind !== "bank") {
       section.appendChild(C.element("p", "ss-ingest-muted",
-        t("sheet-ingest-balance-empty", "No rows available for the check.")));
+        C.t("sheet-ingest-balance-empty", "No rows available for the check.")));
       host.appendChild(section);
       return;
     }
     if (result.blocked) {
       section.appendChild(C.element("p", "ss-ingest-warning",
-        t("sheet-ingest-balance-blocked", "{ $count } row(s) blocked by unconfirmed low-confidence cells.",
+        C.t("sheet-ingest-balance-blocked", "{ $count } row(s) blocked by unconfirmed low-confidence cells.",
           { count: result.blocked })));
     }
     if (result.mismatch) {
       section.appendChild(C.element("p", "ss-ingest-mismatch",
-        t("sheet-ingest-balance-mismatch", "{ $count } row(s) with a balance mismatch.",
+        C.t("sheet-ingest-balance-mismatch", "{ $count } row(s) with a balance mismatch.",
           { count: result.mismatch })));
     } else if (!result.blocked) {
       section.appendChild(C.element("p", "ss-ingest-badge-ok",
-        t("sheet-ingest-balance-ok", "Running balance matches on all readable rows.")));
+        C.t("sheet-ingest-balance-ok", "Running balance matches on all readable rows.")));
     }
     if (!result.available) {
       section.appendChild(C.element("p", "ss-ingest-muted",
-        t("sheet-ingest-balance-empty", "No rows available for the check.")));
+        C.t("sheet-ingest-balance-empty", "No rows available for the check.")));
     }
     result.rows.forEach(function (item) {
       var text = item.blocked
-        ? t("sheet-ingest-balance-blocked-row", "Row { $row }: blocked by an unconfirmed low-confidence cell.",
+        ? C.t("sheet-ingest-balance-blocked-row", "Row { $row }: blocked by an unconfirmed low-confidence cell.",
           { row: item.row + 1 })
-        : t("sheet-ingest-balance-row", "Row { $row }: expected { $expected }, statement { $stated }", {
+        : C.t("sheet-ingest-balance-row", "Row { $row }: expected { $expected }, statement { $stated }", {
           row: item.row + 1,
           expected: item.expected.toFixed(2),
           stated: item.stated == null ? "" : item.stated.toFixed(2),

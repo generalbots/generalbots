@@ -13,26 +13,9 @@
     return window.__SHEET_INITIAL_ID || "current";
   }
 
-  function wsIndex() {
-    if (window.SheetCore && window.SheetCore.wsIndex) return window.SheetCore.wsIndex();
-    try {
-      const v = parseInt(sessionStorage.getItem("sheet_active_index") || "0", 10);
-      return isNaN(v) || v < 0 ? 0 : v;
-    } catch (_) {
-      return 0;
-    }
-  }
+  const wsIndex = window.SheetCore.wsIndex;
 
-  function colName(idx) {
-    let n = idx + 1;
-    let s = "";
-    while (n > 0) {
-      const r = (n - 1) % 26;
-      s = String.fromCharCode(65 + r) + s;
-      n = Math.floor((n - 1) / 26);
-    }
-    return s;
-  }
+  const colName = window.SheetCore.colName;
 
   function t(key, fallback, params) {
     if (window.SheetI18n && window.SheetI18n.t) return window.SheetI18n.t(key, fallback, params);

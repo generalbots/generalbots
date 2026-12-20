@@ -84,7 +84,7 @@ fn preview_render_builds_a_grid_structure_list_and_provenance_panel() {
         "var table = C.element(\"table\", \"ss-ingest-grid\");",
         "var box = C.element(\"div\", \"ss-ingest-structures\");",
         "var panel = C.element(\"aside\", \"ss-ingest-provenance\");",
-        "panel.setAttribute(\"aria-label\", t(\"sheet-ingest-provenance-title\", \"Cell provenance\"));",
+        "panel.setAttribute(\"aria-label\", C.t(\"sheet-ingest-provenance-title\", \"Cell provenance\"));",
     ] {
         require_text(&source, token, "preview render structure");
     }
