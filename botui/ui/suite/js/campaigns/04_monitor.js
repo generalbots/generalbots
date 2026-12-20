@@ -182,7 +182,7 @@ window.CampStudio.monitor = {
         '<td><span class="campaign-approval ' + escapeHtml(r.approval) + '">' + escapeHtml(label("campaigns-approval-" + r.approval, r.approval)) + "</span></td>" +
         '<td class="studio-m-recipients" data-campaign-id="' + encodeURIComponent(r.id) + '">…</td>' +
         '<td class="studio-m-actions">' +
-        (r.approval === "none" ? monitorActionButton("request") : "") +
+        (r.approval === "none" || r.approval === "rejected" ? monitorActionButton("request") : "") +
         (r.approval === "pending" ? monitorActionButton("approve") + monitorActionButton("reject") : "") +
         monitorActionButton("publish") + monitorActionButton("edit") + monitorActionButton("remove") +
         "</td></tr>";
@@ -192,6 +192,15 @@ window.CampStudio.monitor = {
       var cell = tbody.querySelector('.studio-m-recipients[data-campaign-id="' + encodeURIComponent(r.id) + '"]');
       if (!cell) return;
       window.CampStudio.api.recipients(r.id).then(function (data) {
+        // Pin the fingerprint to the displayed preview, never a silent refetch on click.
+        if (data.fingerprint) {
+          cell.dataset.fingerprint = data.fingerprint;
+          if (r.approval === "pending" && data.approval &&
+              data.approval.fingerprint !== data.fingerprint) {
+            var approve = cell.closest("tr").querySelector('[data-monitor-action="approve"]');
+            if (approve) approve.outerHTML = monitorActionButton("request");
+          }
+        }
         cell.textContent = data.recipients + " / " + (data.recipients + data.excluded);
         cell.setAttribute("title", data.recipients + " eligible, " + data.excluded + " excluded by consent");
       }).catch(function () { cell.textContent = "—"; });
