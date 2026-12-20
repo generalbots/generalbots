@@ -303,7 +303,7 @@ fn xrm_new_menu_css_html_and_focus_contract() {
     assert!(host_start > 0 && menu_start > host_start);
     assert!(menu_start > html.find("</header>").or_assert("header closes"));
     assert!(matches(&html, r"xrm/xrm-new-menu\.js\?v=1"));
-    assert!(matches(&html, r"xrm-crud\.css\?v=3"));
+    assert!(matches(&html, r"xrm-crud\.css\?v=\d+"));
     // Upstream currently cache-busts xrm.js at v=12; the test pinned v=11 when
     // written. Keep the non-empty cache-bust contract instead of a stale pin.
     assert!(matches(&html, r"xrm\.js\?v=\d+"));

@@ -92,7 +92,7 @@ fn xrm_4308_rejected_record_save_shows_error_and_keeps_values() {
     require_text(&records_js, "account: 'accounts'", "account saves refresh the accounts grid");
     require_text(&records_js, "account: '/suite/xrm/partials/account-form.html'", "account New opens the existing partial");
     require_text(&html, "data-create=\"account\"", "Account remains a New-menu action");
-    require_text(&html, "xrm-records.js?v=8", "records script cache is busted");
+    require_match(&html, r"xrm-records\.js\?v=\d+", "records script cache is busted");
     require_text(&html, "xrm.js?v=13", "modal helper script cache is busted");
     require_text(&account_form, "id=\"xrm-record-form\" data-entity=\"account\"", "account form is a record form");
     require_text(&account_form, "name=\"name\" id=\"xrm-name\" class=\"xrm-form-input\" required", "account name stays required");

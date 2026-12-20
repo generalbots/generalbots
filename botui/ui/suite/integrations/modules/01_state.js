@@ -93,10 +93,6 @@
                 if (live) return live;
             }
         } catch (ignore) {   }
-        try {
-            var match = String(document.cookie || "").match(/(?:^|;\s*)csrf_token=([^;]+)/);
-            if (match) return decodeURIComponent(match[1]);
-        } catch (ignore) {   }
         return "";
     };
 
