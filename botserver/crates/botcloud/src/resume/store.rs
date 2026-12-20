@@ -288,14 +288,20 @@ pub(crate) fn expire_attempt_and_release(
 pub(crate) fn mark_directory_identity_owned(
     conn: &mut PgConnection,
     attempt_id: Uuid,
+    directory_user_id: &str,
 ) -> Result<(), String> {
-    diesel::sql_query(
-        "UPDATE signup_attempts SET directory_identity_owned = true, updated_at = NOW() \
-         WHERE id = $1",
+    let affected = diesel::sql_query(
+        "UPDATE signup_attempts SET directory_user_id = $2, directory_identity_owned = true, updated_at = NOW() \
+         WHERE id = $1 AND (directory_user_id IS NULL OR directory_user_id = $2) \
+         AND status NOT IN ('cancelled', 'expired', 'ready', 'quote_requested')",
     )
     .bind::<SqlUuid, _>(attempt_id)
+    .bind::<SqlText, _>(directory_user_id)
     .execute(conn)
     .map_err(|e| format!("signup identity ownership: {e}"))?;
+    if affected != 1 {
+        return Err("signup identity ownership conflict".to_string());
+    }
     Ok(())
 }
 
