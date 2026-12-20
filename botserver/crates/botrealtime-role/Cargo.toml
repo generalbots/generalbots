@@ -11,6 +11,7 @@ name = "botrealtime"
 path = "src/main.rs"
 
 [dependencies]
+botui = { path = "../../../botui" }
 botcontracts = { workspace = true }
 botscale = { workspace = true }
 botscale-pg = { workspace = true }

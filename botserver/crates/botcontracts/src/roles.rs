@@ -55,7 +55,8 @@ impl ExecutionRole {
     #[must_use]
     pub fn default_binary(self) -> &'static str {
         match self {
-            Self::All | Self::Gateway => "botserver",
+            Self::All => "botserver",
+            Self::Gateway => "botgateway",
             Self::Realtime => "botrealtime",
             Self::Office => "botoffice",
             Self::Agents => "botagents",

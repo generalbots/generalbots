@@ -1,17 +1,8 @@
 name: Server
 
-# Production server binary — the SaaS/deployment shape, which is the
-# `botserver` default feature set (`all-apps`). Nothing else in the repo builds
-# it: `ci.yml` compiles `--features desktop-local` (an audit profile, no
-# artifact) and `release.yml` ships the desktop edition, so a change to
-# `botserver` had no path to a deployable binary.
-#
-# WHY `workflow_dispatch` ONLY
-#   A push to `main` fans `ci.yml` out to 30 jobs (measured on run 42755006195),
-#   and the free-plan concurrency budget is ~20 slots. A push-triggered server
-#   build would therefore queue behind CI instead of starting, adding ~10 min of
-#   dead time for an identical result. Dispatch keeps it off the queue. Dispatch
-#   also accepts any ref, so a branch can be built before it is merged.
+# Build-only server distribution. A build/server/* branch validates an
+# unpublished candidate without contacting the srv1 deployment environment.
+# Manual dispatch remains available for any branch and either profile.
 #
 # WHY `--profile fast` AND NOT `--release`
 #   `[profile.release]` is tuned for installer size, not for a server:
@@ -22,12 +13,17 @@ name: Server
 #   `codegen-units = 16`, `strip = true`) keeps the optimised, stripped binary
 #   the platform actually runs while removing the fat-LTO link phase.
 #
-# WHAT THIS DOES NOT DO
-#   It does not deploy. Deploying is a manual, reversible step on the host
-#   (stop -> push -> chmod -> start -> health), documented in the runbook. No
-#   SSH credentials are stored in this repository.
+# The srv1 workflow can reuse this build with its debug profile.
+# Only its separate deploy job has access to the srv1 environment.
 
 on:
+  workflow_call:
+    inputs:
+      profile:
+        type: string
+        required: true
+  push:
+    branches: ['build/server/**']
   workflow_dispatch:
     inputs:
       profile:
@@ -51,12 +47,38 @@ env:
   # Keep output stable across runners so the cache key and the artifact name
   # never depend on the host toolchain path.
   CARGO_INCREMENTAL: "0"
+  CARGO_BUILD_JOBS: "3"
+  RUSTFLAGS: "-C debuginfo=0 -C link-arg=-fuse-ld=mold"
+  PROFILE: ${{ inputs.profile || 'fast' }}
 
 jobs:
   build:
-    name: Build botserver (default features)
+    name: Build and boot the server distribution
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: gb
+          POSTGRES_PASSWORD: gb
+          POSTGRES_DB: botserver
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U gb -d botserver"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 30
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 30
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.3.0
@@ -69,72 +91,103 @@ jobs:
       - name: Rust setup
         uses: ./.github/actions/rust-setup
         with:
-          cache-scope: server-${{ inputs.profile }}
+          cache-scope: server-${{ env.PROFILE }}
 
-      - name: Build botserver
-        run: cargo build -p botserver --profile "${{ inputs.profile }}"
+      - name: Run Vibe repeated-read fixtures (#4456)
+        if: env.PROFILE == 'debug'
+        run: "cargo test --locked -p botvibe --lib agent_loop::read_progress_tests:: -- --nocapture"
 
-      # The UI is a separate binary that serves `botui/ui` from disk; the
-      # standalone build is what the host runs. Built with the same profile so
-      # one `target/<profile>/` holds the whole deployable set.
-      - name: Build botui
-        run: cargo build -p botui --profile "${{ inputs.profile }}"
+      - name: Compile the complete role set in one Cargo invocation
+        run: |
+          case "$PROFILE" in
+            debug) cargo build --locked ;;
+            fast|release) cargo build --locked --profile "$PROFILE" ;;
+            *) exit 2 ;;
+          esac
 
-      - name: Assemble the deployable bundle
+      - name: Assemble and verify the deployable bundle
         run: |
           set -euo pipefail
-          profile="${{ inputs.profile }}"
-          out="$RUNNER_TEMP/server-bundle"
-          mkdir -p "$out/ui"
+          scripts/server-bundle.sh "$PROFILE" "$RUNNER_TEMP"
+          (cd "$RUNNER_TEMP" && sha256sum -c SHA256SUMS && tar -xzf "server-$PROFILE.tar.gz")
+          scripts/verify-server-bundle.sh "$RUNNER_TEMP/server-bundle"
 
-          install -m 0755 "target/$profile/botserver" "$out/botserver"
-          install -m 0755 "target/$profile/botui" "$out/botui"
-          cp -a botui/ui/. "$out/ui/"
-
-          # Deployment metadata, so an operator can tell two artifacts apart
-          # without unpacking the binaries.
-          {
-            echo "commit=$(git rev-parse HEAD)"
-            echo "ref=${{ github.ref_name }}"
-            echo "profile=$profile"
-            echo "built=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-          } > "$out/BUILD-INFO"
-
-          tar -C "$RUNNER_TEMP" -czf "$RUNNER_TEMP/server-$profile.tar.gz" server-bundle
-          ( cd "$RUNNER_TEMP" && sha256sum "server-$profile.tar.gz" > SHA256SUMS )
-
-          ls -l "$RUNNER_TEMP/server-$profile.tar.gz" "$out/botserver" "$out/botui"
+      - name: Boot the unpacked server with a disposable database
+        env:
+          DATABASE_URL: postgres://gb:gb@127.0.0.1:5432/botserver
+          CACHE_URL: redis://127.0.0.1:6379
+          VAULT_ADDR: https://vault.smoke.invalid:8200
+          BOTSERVER_DISABLE_TLS: "1"
+          BOTSERVER_ENV: development
+          BOTSERVER_STACK_PATH: ${{ runner.temp }}/test-stack
+        run: |
+          mkdir -p "$BOTSERVER_STACK_PATH/conf/system" "$BOTSERVER_STACK_PATH/conf/directory"
+          printf '%s' 'ci-smoke-token' > "$BOTSERVER_STACK_PATH/conf/directory/admin-pat.txt"
+          printf '%s\n' '{"base_url":"http://127.0.0.1:8099","saas_base_url":"http://127.0.0.1:8080","service_token":"ci-smoke-token","allow_insecure_http":true,"oc_path":"/tmp/oc"}' > "$BOTSERVER_STACK_PATH/conf/system/directory_config.json"
+          scripts/smoke-server-bundle.sh "$RUNNER_TEMP/server-bundle"
+          GB_SMOKE_CONTAINER=1 scripts/smoke-server-bundle.sh "$RUNNER_TEMP/server-bundle"
 
       - name: Report the artifact contents
         run: |
           set -euo pipefail
-          profile="${{ inputs.profile }}"
+          profile="$PROFILE"
           out="$RUNNER_TEMP/server-bundle"
           {
             echo "### Server bundle (${profile})"
             echo
             echo "| file | size |"
             echo "|---|---|"
-            for f in botserver botui; do
+            while read -r f; do
               printf "| \`%s\` | %s |\n" "$f" "$(stat -c %s "$out/$f") bytes"
-            done
+            done < scripts/server-binaries.txt
             echo
             echo "Archive: $(stat -c %s "$RUNNER_TEMP/server-$profile.tar.gz") bytes"
             echo
             echo '```'
-            file "$out/botserver"
+            file "$out/botgateway" "$out/botrealtime"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload the server bundle
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: server-${{ inputs.profile }}-${{ github.sha }}
+          name: server-${{ env.PROFILE }}-${{ github.sha }}
           path: |
-            ${{ runner.temp }}/server-${{ inputs.profile }}.tar.gz
+            ${{ runner.temp }}/server-${{ env.PROFILE }}.tar.gz
             ${{ runner.temp }}/SHA256SUMS
           if-no-files-found: error
           retention-days: 14
           # The archive is already deflated; re-compressing it costs minutes and
           # saves almost nothing.
           compression-level: 0
+
+
+  incus-install:
+    name: Exercise the component installer on a clean Incus host
+    if: startsWith(github.ref, 'refs/heads/build/server/')
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: server-${{ env.PROFILE }}-${{ github.sha }}
+      - name: Install Vault on a disposable instance
+        run: |
+          set -euo pipefail
+          umask 077
+          sha256sum -c SHA256SUMS
+          tar -xzf "server-$PROFILE.tar.gz"
+          cd server-bundle
+          sha256sum -c --quiet CONTENTS.sha256
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends incus dnsmasq-base libpq5
+          sudo incus admin init --auto
+          stack=$(mktemp -d)
+          trap 'sudo incus delete --force gbci-vault || true' EXIT
+          # The component installer prints connection information. Keep that
+          # output inside the disposable runner and out of the Actions logs.
+          sudo env BOTSERVER_STACK_PATH="$stack" GB_SECRET_DIR="$stack/credentials" \
+            ./botserver install vault --container --tenant gbci > "$stack/install.log" 2>&1
+          sudo incus list gbci-vault --format json | jq -e 'any(.[]; .name=="gbci-vault" and .status=="Running")'
+          sudo incus exec gbci-vault -- bash -c 'test -d /opt/gbo/conf && exec 3<>/dev/tcp/127.0.0.1/8200'

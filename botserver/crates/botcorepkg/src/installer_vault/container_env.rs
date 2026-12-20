@@ -96,11 +96,9 @@ fn scoped_token(
     root_token: &str,
     ca_cert: Option<&Path>,
 ) -> Result<String> {
-    let policy = std::env::temp_dir().join(format!(
-        "gb-vault-policy-{}.hcl",
-        std::process::id()
-    ));
-    std::fs::write(&policy, secrets::SIDECAR_POLICY_TEXT)?;
+    let temp = secrets::private_temp_dir()?;
+    let policy = temp.path().join("gb-vault-policy.hcl");
+    secrets::write_private(&policy, secrets::SIDECAR_POLICY_TEXT)?;
     // `vault policy write` needs a file inside the container; stream it with
     // `incus file push` through the helper below, then remove it immediately.
     push_transient_file(container_name, &policy, "/tmp/gb-sidecar-policy.hcl")?;

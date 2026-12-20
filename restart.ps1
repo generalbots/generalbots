@@ -1,6 +1,14 @@
 $ErrorActionPreference = "Continue"
 
-Write-Host "=== Fast Restart: botserver + botui + botmodels ==="
+$api = "botgateway"
+$ui = "botrealtime"
+$apiArgs = @("--noconsole", "--local-services")
+if ($env:GB_SERVER_ROLE -eq "all") {
+    $api = "botserver"
+    $ui = "botui"
+    $apiArgs = @("--noconsole", "--role", "all")
+}
+Write-Host "=== Fast Restart: $api + $ui + botmodels ==="
 $processPath = [Environment]::GetEnvironmentVariable("Path", "Process")
 if (-not $processPath) {
     $processPath = [Environment]::GetEnvironmentVariable("PATH", "Process")
@@ -61,7 +69,7 @@ function Reset-SaturatedLocalPostgres {
 
 Write-Host "Stopping..."
 Stop-Process -Name "botserver" -Force -ErrorAction SilentlyContinue
-Stop-Process -Name "botui" -Force -ErrorAction SilentlyContinue
+Stop-Process -Name "botui","botgateway","botrealtime" -Force -ErrorAction SilentlyContinue
 # botserver launches llama.cpp as detached child processes. Stop them during
 # a Windows development restart so newly built context/model settings replace
 # stale children instead of silently reusing them.
@@ -77,11 +85,8 @@ Write-Host "Cleaning..."
 Remove-Item -Path "botserver.log", "botui.log", "botmodels.log" -Force -ErrorAction SilentlyContinue
 
 Write-Host "Building..."
-cargo build -p botserver
-if ($LASTEXITCODE -ne 0) { Write-Host "Failed to build botserver"; exit 1 }
-
-cargo build -p botui
-if ($LASTEXITCODE -ne 0) { Write-Host "Failed to build botui"; exit 1 }
+cargo build
+if ($LASTEXITCODE -ne 0) { Write-Host "Failed to build server executables"; exit 1 }
 
 $botmodelsReady = Test-LocalPort -Port 8085
 if ($botmodelsReady) {
@@ -186,7 +191,7 @@ if ($databaseName -and $databaseUser -and $databasePort) {
     $env:DATABASE_URL = "postgres://${encodedUser}:${encodedPassword}@127.0.0.1:$($databasePort.Trim())/$($databaseName.Trim())"
 }
 
-Write-Host "Starting botserver..."
+Write-Host "Starting $api..."
 $env:PORT = "8080"
 $env:RUST_LOG = "info"
 $env:OTTERIO_ACCESS_KEY = $otterioAccessKey
@@ -198,21 +203,21 @@ $env:BOTMODELS_HOST = "http://localhost:8085"
 $env:BOTMODELS_API_KEY = "starter"
 $processPath = [Environment]::GetEnvironmentVariable("Path", "Process")
 [Environment]::SetEnvironmentVariable("Path", "$processPath;C:\pgsql\pgsql\bin;C:\pgsql\pgsql\lib", "Process")
-$botserverProcess = Start-Process -PassThru -NoNewWindow -FilePath ".\target\debug\botserver.exe" -ArgumentList @("--noconsole", "--stack-path", $stackRoot) -WorkingDirectory "botserver" -RedirectStandardOutput "botserver.log" -RedirectStandardError "botserver-err.log"
+$botserverProcess = Start-Process -PassThru -NoNewWindow -FilePath ".\target\debug\$api.exe" -ArgumentList ($apiArgs + @("--stack-path", $stackRoot)) -WorkingDirectory "botserver" -RedirectStandardOutput "botserver.log" -RedirectStandardError "botserver-err.log"
 Write-Host "  PID: $($botserverProcess.Id)"
 
 Start-Sleep -Seconds 2
 
-Write-Host "Starting botui..."
+Write-Host "Starting $ui..."
 $env:BOTSERVER_URL = "http://localhost:8080"
 $env:PORT = "3000"
-$botuiProcess = Start-Process -PassThru -NoNewWindow -FilePath ".\target\debug\botui.exe" -RedirectStandardOutput "botui.log" -RedirectStandardError "botui-err.log"
+$botuiProcess = Start-Process -PassThru -NoNewWindow -FilePath ".\target\debug\$ui.exe" -RedirectStandardOutput "botui.log" -RedirectStandardError "botui-err.log"
 Write-Host "  PID: $($botuiProcess.Id)"
 
 $botserverReady = $false
 for ($i = 1; $i -le 180; $i++) {
     if ($botserverProcess.HasExited) {
-        Write-Host "Failed to start botserver (exit code $($botserverProcess.ExitCode))"
+        Write-Host "Failed to start $api (exit code $($botserverProcess.ExitCode))"
         exit 1
     }
     if (Test-LocalPort -Port 8080) {
@@ -222,10 +227,10 @@ for ($i = 1; $i -le 180; $i++) {
     Start-Sleep -Seconds 1
 }
 if (-not $botserverReady) {
-    Write-Host "Failed to start botserver: port 8080 was not ready within 180s"
+    Write-Host "Failed to start ${api}: port 8080 was not ready within 180s"
     exit 1
 }
 
-Write-Host "Done. botserver=$($botserverProcess.Id) botui=$($botuiProcess.Id) botmodels=$($botmodelsProcess.Id)"
+Write-Host "Done. $api=$($botserverProcess.Id) $ui=$($botuiProcess.Id) botmodels=$($botmodelsProcess.Id)"
 Write-Host "Logs: botserver.log, botui.log, botmodels.log"
 Write-Host "To view logs, you can use: Get-Content botserver.log -Wait"

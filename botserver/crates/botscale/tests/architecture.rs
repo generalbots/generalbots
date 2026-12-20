@@ -2,7 +2,7 @@
 //!
 //! Contract crates stay dependency-light and never depend on the botserver
 //! monolith or database/document engines. Role executables depend only on
-//! contracts/runtime and have no reverse edge into botserver.
+//! contracts and runtime libraries. Only the HTTP gateway links bothttp_runtime.
 
 use std::fs;
 use std::path::PathBuf;
@@ -68,6 +68,12 @@ fn role_executables_depend_only_on_contracts_and_runtime() {
             manifest.contains("botscale = { workspace = true }"),
             "{crate_dir} must use botscale"
         );
+        assert_eq!(
+            manifest.contains("package = \"botserver\""),
+            bin == "botgateway",
+            "only the gateway should link the botserver HTTP library"
+        );
+        assert_eq!(manifest.contains("botui ="), bin == "botrealtime");
         for forbidden in ["botserver =", "botcore =", "botdocs =", "diesel", "axum"] {
             assert!(
                 !manifest.contains(forbidden),

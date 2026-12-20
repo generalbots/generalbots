@@ -1,0 +1,13 @@
+botserver
+botserver-tools
+botui
+botgateway
+botrealtime
+botoffice
+botagents
+botinference
+botvibe-control
+botvibe-host
+botmail
+botscheduler
+botintegrationworker

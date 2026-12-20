@@ -1,6 +1,6 @@
 //! Process role selection and drain state for the compatibility executable.
 //!
-//! `botserver` with no role flag remains `--role all`. Distributed deployments
+//! The compatibility runtime defaults to `all` after launcher selection. Deployments
 //! can pass `--role gateway|realtime|office|agents|inference|vibe|vibe-host|
 //! mail|scheduler|integrations` and `--workers N`; role-specific executables
 //! live in their own small crates under `botserver/crates`.

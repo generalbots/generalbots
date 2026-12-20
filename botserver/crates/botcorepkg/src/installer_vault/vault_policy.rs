@@ -88,10 +88,8 @@ pub fn create_scoped_token(
     ca_cert: &Path,
     vault_bin: &Path,
 ) -> Result<String> {
-    let policy_path = std::env::temp_dir().join(format!(
-        "gb-vault-policy-{}-{SIDECAR_POLICY}.hcl",
-        std::process::id()
-    ));
+    let temp = secret_store::private_temp_dir()?;
+    let policy_path = temp.path().join(format!("{SIDECAR_POLICY}.hcl"));
     secret_store::write_private(&policy_path, SIDECAR_POLICY_TEXT)?;
     let policy_arg = policy_path.to_string_lossy().to_string();
 

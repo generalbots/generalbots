@@ -11,6 +11,7 @@ name = "botgateway"
 path = "src/main.rs"
 
 [dependencies]
+bothttp_runtime = { package = "botserver", path = "../.." }
 botcontracts = { workspace = true }
 botscale = { workspace = true }
 botscale-pg = { workspace = true }

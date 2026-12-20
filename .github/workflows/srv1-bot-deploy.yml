@@ -1,24 +1,8 @@
 name: srv1 bot deploy (fast)
 
-# Path-scoped deploy lane:
-#   - Static UI only (`botui/ui/**`): no Rust build; tar + sync `/opt/gbo/bin/ui`.
-#   - `botui/**` (non-UI): build debug botui without embed-ui; serves static ui/ tree.
-#   - `botserver/**`: build debug botserver only.
-#   - Shared crates / Cargo files: build both.
-#   - Docs/botbook/scripts/workflow-only changes: no binary rebuild.
-#
-#   botserver  -> target/debug/botserver          (DEBUG, never release)
-#   botui      -> target/debug/botui              (DEBUG, no embed-ui)
-#   static ui  -> botui/ui/** -> bot:/opt/gbo/bin/ui (no restart)
-#
-# The deploy mirrors the manual runbook documented in ~/.prod:
-#   1. gzip | ssh -> /opt/gbo/bin/{botserver,botui}.new (only when rebuilt)
-#   2. static UI tar -> host /opt/gbo/bin/ui.tar.gz
-#   3. stop only services being replaced; keep .old for rollback
-#   4. incus file push binaries / ui tree into the bot container
-#   5. chmod +x, start replaced services (none for static-only)
-#   6. health: 5858/health, 5859/health, 5859/suite/desktop.html
-#   7. restore the previous binaries/UI automatically on a failed gate
+# Static UI changes retain the no-restart route. Rust changes deploy a
+# single tested release set, with all workers and both public services.
+# The original systemd units retain their environment and port configuration.
 #
 # Required repository secrets (Settings -> Secrets and variables -> Actions):
 #   SRV1_HOST          hostname or IP of srv1
@@ -76,9 +60,6 @@ env:
   CARGO_NET_RETRY: "10"
 
 jobs:
-  # Decide which build/deploy paths a push actually needs. A push that only
-  # touches botui/ui/** skips both Rust builds and syncs static UI directly;
-  # a botui-only change skips botserver; a botserver-only change skips botui.
   changes:
     name: Detect changed paths
     runs-on: ubuntu-latest
@@ -116,6 +97,7 @@ jobs:
                 [ -z "$path" ] && continue
                 case "$path" in
                   botui/ui/*) ui=true ;;
+                  scripts/*server-bundle.sh|scripts/server-binaries.txt|.github/workflows/server.yml|.github/workflows/srv1-bot-deploy.yml) classify_all ;;
                   botui/*) botui=true ;;
                   botserver/*) botserver=true ;;
                   botbook/*|docs/*|issues/*|botapp/*|desktop/*|scripts/*|tests/*|.github/*|*.md) ;;
@@ -140,7 +122,7 @@ jobs:
   # ci.yml's `guard` job. The fast lane used to run none of them, so the tree
   # shipped red product profiles / catalogues / BotBook for several commits
   # while only the full CI fan-out (which does not watch `dev2`) noticed.
-  # Pure Python, no cargo, network, server or database; the `deploy` job needs
+  # These Rust checks run independently of the platform build. Deployment needs
   # this job, so a failing guard blocks the deploy instead of only colouring the
   # run red after the binaries were already pushed.
   guards:
@@ -168,87 +150,24 @@ jobs:
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin botbook-tools -- botbook_guards --check
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin suite-tools -- suite_html_guard
 
-  botserver:
-    name: Build botserver (debug)
+  platform:
     needs: changes
-    if: needs.changes.outputs.botserver == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    steps:
-      - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.3.0
-
-      - name: Rust setup
-        uses: ./.github/actions/rust-setup
-        with:
-          cache-scope: srv1-botserver-dev
-
-      - name: Run Vibe repeated-read fixtures (#4456)
-        run: "cargo test --locked -p botvibe --lib 'agent_loop::read_progress_tests::' -- --nocapture"
-
-      - name: Build botserver
-        run: cargo build --locked -p botserver
-
-      - name: Package botserver
-        run: |
-          set -euo pipefail
-          # The unoptimized debug binary ships a large symbol table but no
-          # debug info. Stripping it removes the symbols, cutting the transfer
-          # and the srv1 disk footprint without changing behaviour (#3336).
-          strip --strip-unneeded target/debug/botserver
-          gzip -6 -c target/debug/botserver > "$RUNNER_TEMP/botserver.gz"
-          ls -lh target/debug/botserver "$RUNNER_TEMP/botserver.gz"
-
-      - name: Upload botserver
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: srv1-botserver
-          path: ${{ runner.temp }}/botserver.gz
-          retention-days: 1
-          # Already gzipped; do not make GitHub compress it again.
-          compression-level: 0
-          if-no-files-found: error
-
-  botui:
-    name: Build botui (debug, no embed-ui)
-    needs: changes
-    if: needs.changes.outputs.botui == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
-    steps:
-      - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.3.0
-
-      - name: Rust setup
-        uses: ./.github/actions/rust-setup
-        with:
-          cache-scope: srv1-botui-debug
-
-      # Debug build without embed-ui: faster than release/LTO, and serves the
-      # open UI tree from /opt/gbo/bin/ui (synced separately as a static tree).
-      - name: Build botui
-        run: cargo build --locked -p botui
-
-      - name: Package botui
-        run: |
-          set -euo pipefail
-          gzip -6 -c target/debug/botui > "$RUNNER_TEMP/botui.gz"
-          ls -lh target/debug/botui "$RUNNER_TEMP/botui.gz"
-
-      - name: Upload botui
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: srv1-botui
-          path: ${{ runner.temp }}/botui.gz
-          retention-days: 1
-          compression-level: 0
-          if-no-files-found: error
+    if: needs.changes.outputs.botserver == 'true' || needs.changes.outputs.botui == 'true'
+    uses: ./.github/workflows/server.yml
+    with:
+      profile: debug
 
   deploy:
-    name: Deploy to srv1 bot container
-    needs: [changes, guards, botserver, botui]
-    if: always() && (github.event_name != 'workflow_dispatch' || inputs.deploy == true) && needs.changes.result == 'success' && needs.guards.result == 'success' && (needs.botserver.result == 'success' || needs.botserver.result == 'skipped') && (needs.botui.result == 'success' || needs.botui.result == 'skipped') && (needs.changes.outputs.botserver == 'true' || needs.changes.outputs.botui == 'true' || needs.changes.outputs.ui == 'true')
     runs-on: ubuntu-latest
+    name: Deploy to srv1 bot container
+    needs: [changes, guards, platform]
+    if: >-
+      always() && !cancelled() &&
+      (github.event_name != 'workflow_dispatch' || inputs.deploy == true) &&
+      needs.changes.result == 'success' && needs.guards.result == 'success' &&
+      (needs.platform.result == 'success' ||
+       (needs.platform.result == 'skipped' && needs.changes.outputs.ui == 'true' &&
+        needs.changes.outputs.botserver == 'false' && needs.changes.outputs.botui == 'false'))
     timeout-minutes: 20
     # Optional protection (required reviewers / branch rules) can be configured
     # on this environment in the repository settings.
@@ -264,25 +183,15 @@ jobs:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.3.0
 
-      - name: Download botserver
-        if: needs.changes.outputs.botserver == 'true'
+      - name: Download tested server bundle
+        if: needs.platform.result == 'success'
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
-          name: srv1-botserver
-          path: dist
-      - name: Download botui
-        if: needs.changes.outputs.botui == 'true'
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
-        with:
-          name: srv1-botui
+          name: server-debug-${{ github.sha }}
           path: dist
       - name: Package static UI tree
-        if: needs.changes.outputs.ui == 'true'
-        run: |
-          set -euo pipefail
-          tar -C botui/ui -czf "$RUNNER_TEMP/ui.tar.gz" .
-          ls -lh "$RUNNER_TEMP/ui.tar.gz"
-
+        if: needs.platform.result == 'skipped'
+        run: tar -C botui/ui -czf "$RUNNER_TEMP/ui.tar.gz" .
       - name: Install SSH tooling
         run: |
           set -euo pipefail
@@ -314,7 +223,7 @@ jobs:
           fi
           chmod 600 ~/.ssh/known_hosts
 
-      - name: Upload binaries to srv1
+      - name: Install, restart and verify the complete distribution
         run: |
           set -euo pipefail
           SSH=(ssh -p "${SRV1_PORT:-22}" -o StrictHostKeyChecking=yes -o ConnectTimeout=20 -o ServerAliveInterval=15)
@@ -326,194 +235,33 @@ jobs:
           fi
           TARGET="$SRV1_USER@$SRV1_HOST"
 
-          DEPLOY_SERVER="${{ needs.changes.outputs.botserver }}"
-          DEPLOY_BOTUI="${{ needs.changes.outputs.botui }}"
-          DEPLOY_UI="${{ needs.changes.outputs.ui }}"
-
-          if [ "$DEPLOY_SERVER" = "true" ]; then
-            gzip -t dist/botserver.gz
-            cat dist/botserver.gz | "${SSH[@]}" "$TARGET" 'gunzip > /opt/gbo/bin/botserver.new'
-          fi
-          if [ "$DEPLOY_BOTUI" = "true" ]; then
-            gzip -t dist/botui.gz
-            cat dist/botui.gz | "${SSH[@]}" "$TARGET" 'gunzip > /opt/gbo/bin/botui.new'
-          fi
-          if [ "$DEPLOY_UI" = "true" ]; then
-            gzip -t "$RUNNER_TEMP/ui.tar.gz"
-            cat "$RUNNER_TEMP/ui.tar.gz" | "${SSH[@]}" "$TARGET" 'cat > /opt/gbo/bin/ui.tar.gz'
-          fi
-
-          "${SSH[@]}" "$TARGET" 'ls -lh /opt/gbo/bin/botserver.new /opt/gbo/bin/botui.new /opt/gbo/bin/ui.tar.gz 2>/dev/null || true'
-
-      - name: Install, restart and verify
-        run: |
-          set -euo pipefail
-          SSH=(ssh -p "${SRV1_PORT:-22}" -o StrictHostKeyChecking=yes -o ConnectTimeout=20 -o ServerAliveInterval=15)
-          if [ "${SRV1_AUTH:-password}" = "key" ]; then
-            SSH+=(-i ~/.ssh/srv1_deploy -o IdentitiesOnly=yes)
+          if [[ "${{ needs.platform.result }}" == success ]]; then
+            (cd dist && sha256sum -c SHA256SUMS)
+            archive=dist/server-debug.tar.gz
+            mode=server
           else
-            export SSHPASS="$SRV1_PASS"
-            SSH=(sshpass -e "${SSH[@]}")
+            archive="$RUNNER_TEMP/ui.tar.gz"
+            mode=ui
           fi
-          TARGET="$SRV1_USER@$SRV1_HOST"
-
-          # Write the deploy script to a file on srv1 instead of feeding it to
-          # `bash -s` on stdin. `incus exec` otherwise inherits the script as
-          # stdin, consumes the remaining lines while stopping the services,
-          # and the remote shell exits 0 with nothing installed.
-          "${SSH[@]}" "$TARGET" 'cat > /tmp/srv1-bot-deploy.sh' <<'REMOTE'
+          digest=$(sha256sum "$archive" | cut -d' ' -f1)
+          remote=$("${SSH[@]}" "$TARGET" 'mktemp -d /tmp/gb-deploy.XXXXXXXX')
+          [[ $remote =~ ^/tmp/gb-deploy\.[A-Za-z0-9]+$ ]]
+          trap '"${SSH[@]}" "$TARGET" "rm -rf -- $remote"' EXIT
+          "${SSH[@]}" "$TARGET" "cat > $remote/release.tar.gz" < "$archive"
+          "${SSH[@]}" "$TARGET" "cat > $remote/install.sh" < scripts/install-server-bundle.sh
+          "${SSH[@]}" "$TARGET" "bash -s -- '$remote' '$digest' '$mode'" <<'REMOTE'
           set -euo pipefail
-
-          COMMIT="${1:-unknown}"
-          DEPLOY_SERVER="${2:-true}"
-          DEPLOY_BOTUI="${3:-true}"
-          DEPLOY_UI="${4:-true}"
-          BOT="bot"
-          BIN="/opt/gbo/bin"
-
-          if [ "$(id -u)" -eq 0 ]; then
-            SUDO=()
-          else
-            SUDO=(sudo)
-          fi
-
-          # Never let a child command consume the script from stdin.
-          incus_exec() { "${SUDO[@]}" incus exec "$BOT" -- "$@" </dev/null; }
-          health() {
-            incus_exec systemctl is-active --quiet botserver &&
-              incus_exec systemctl is-active --quiet botui &&
-              (incus_exec test -x "$BIN/oc" || incus_exec test -x "$BIN/mc") &&
-              incus_exec curl -fsS -o /dev/null http://localhost:5858/health &&
-              incus_exec curl -fsS -o /dev/null http://localhost:5859/health &&
-              incus_exec curl -fsS -o /dev/null http://localhost:5859/suite/desktop.html
-          }
-          rollback() {
-            echo "::warning::deploy failed; restoring previous binaries/UI"
-            if [ "$DEPLOY_SERVER" = "true" ] || [ "$DEPLOY_BOTUI" = "true" ]; then
-              if [ "$DEPLOY_SERVER" = "true" ]; then incus_exec systemctl stop botserver || true; fi
-              if [ "$DEPLOY_BOTUI" = "true" ]; then incus_exec systemctl stop botui || true; fi
-              if [ "$DEPLOY_SERVER" = "true" ]; then incus_exec sh -c "if [ -f $BIN/botserver.old ]; then cp -f $BIN/botserver.old $BIN/botserver; fi" || true; fi
-              if [ "$DEPLOY_BOTUI" = "true" ]; then incus_exec sh -c "if [ -f $BIN/botui.old ]; then cp -f $BIN/botui.old $BIN/botui; fi" || true; fi
-              incus_exec systemctl start botserver botui || true
-            fi
-            if [ "$DEPLOY_UI" = "true" ] && incus_exec test -d "$BIN/ui.old"; then
-              incus_exec sh -c "rm -rf $BIN/ui && mv $BIN/ui.old $BIN/ui" || true
-            fi
-          }
-          on_error() {
-            status=$?
-            trap - ERR
-            echo "::error::deploy failed (exit $status)"
-            rollback
-            exit "$status"
-          }
-          verify_binary() {
-            local src="$1" dst="$2" want got
-            want=$(sha256sum "$src" | awk '{print $1}')
-            got=$(incus_exec sha256sum "$dst" | awk '{print $1}')
-            [ "$want" = "$got" ] || { echo "::error::checksum mismatch for $dst"; return 1; }
-            echo "verified $dst ($want)"
-          }
-
-          echo "Deploying commit $COMMIT to $BOT (server=$DEPLOY_SERVER botui=$DEPLOY_BOTUI ui=$DEPLOY_UI)"
-          printf 'commit=%s\ndeployed=%s\n' "$COMMIT" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$BIN/BUILD-INFO"
-
-          trap on_error ERR
-
-          if [ "$DEPLOY_SERVER" = "true" ] || [ "$DEPLOY_BOTUI" = "true" ]; then
-            if [ "$DEPLOY_SERVER" = "true" ] && [ "$DEPLOY_BOTUI" = "true" ]; then
-              incus_exec systemctl stop botserver botui || true
-            elif [ "$DEPLOY_SERVER" = "true" ]; then
-              incus_exec systemctl stop botserver || true
-            else
-              incus_exec systemctl stop botui || true
-            fi
-
-            # Wait for the units being replaced to report inactive.
-            for _ in $(seq 1 30); do
-              stopped=true
-              if [ "$DEPLOY_SERVER" = "true" ] && incus_exec systemctl is-active --quiet botserver; then stopped=false; fi
-              if [ "$DEPLOY_BOTUI" = "true" ] && incus_exec systemctl is-active --quiet botui; then stopped=false; fi
-              if [ "$stopped" = "true" ]; then break; fi
-              sleep 2
-            done
-            if [ "$DEPLOY_SERVER" = "true" ] && incus_exec systemctl is-active --quiet botserver; then
-              echo "::error::botserver did not stop; aborting before touching binaries"
-              exit 1
-            fi
-            if [ "$DEPLOY_BOTUI" = "true" ] && incus_exec systemctl is-active --quiet botui; then
-              echo "::error::botui did not stop; aborting before touching binaries"
-              exit 1
-            fi
-
-            if [ "$DEPLOY_SERVER" = "true" ]; then
-              incus_exec cp -f "$BIN/botserver" "$BIN/botserver.old"
-              "${SUDO[@]}" incus file push "$BIN/botserver.new" "$BOT$BIN/botserver" </dev/null
-              incus_exec chmod +x "$BIN/botserver"
-              verify_binary "$BIN/botserver.new" "$BIN/botserver"
-              rm -f "$BIN/botserver.new"
-            fi
-            if [ "$DEPLOY_BOTUI" = "true" ]; then
-              incus_exec cp -f "$BIN/botui" "$BIN/botui.old"
-              "${SUDO[@]}" incus file push "$BIN/botui.new" "$BOT$BIN/botui" </dev/null
-              incus_exec chmod +x "$BIN/botui"
-              verify_binary "$BIN/botui.new" "$BIN/botui"
-              rm -f "$BIN/botui.new"
-            fi
-          fi
-
-          # #4537 — cloud bot provisioning invokes the OC client. Some images
-          # ship only the mc-compatible binary; ensure the documented path.
-          if incus_exec test -x "$BIN/mc" && ! incus_exec test -e "$BIN/oc"; then
-            incus_exec ln -sf "$BIN/mc" "$BIN/oc"
-          fi
-
-          if [ "$DEPLOY_UI" = "true" ]; then
-            "${SUDO[@]}" incus file push "$BIN/ui.tar.gz" "$BOT/tmp/ui.tar.gz" </dev/null
-            incus_exec sh -c "rm -rf $BIN/ui.new && mkdir -p $BIN/ui.new && tar -xzf /tmp/ui.tar.gz -C $BIN/ui.new && rm -rf $BIN/ui.old && if [ -d $BIN/ui ]; then cp -a $BIN/ui $BIN/ui.old; fi && rm -rf $BIN/ui && mv $BIN/ui.new $BIN/ui && rm -f /tmp/ui.tar.gz"
-            rm -f "$BIN/ui.tar.gz"
-            echo "static UI synced to $BIN/ui"
-          fi
-
-          if [ "$DEPLOY_SERVER" = "true" ] || [ "$DEPLOY_BOTUI" = "true" ]; then
-            incus_exec systemctl start botserver botui
-          fi
-
-          for attempt in $(seq 1 60); do
-            if health; then
-              # Stability window: the first health check can still hit a
-              # shutting-down old process. Require the new pair to stay up.
-              sleep 10
-              if health; then
-                "${SUDO[@]}" incus file push "$BIN/BUILD-INFO" "$BOT$BIN/BUILD-INFO" </dev/null || true
-                echo "healthy and stable after ${attempt} check(s)"
-                exit 0
-              fi
-            fi
-            sleep 5
+          path=$1
+          digest=$2
+          mode=$3
+          if [[ $(id -u) == 0 ]]; then SUDO=(); else SUDO=(sudo); fi
+          run() { "${SUDO[@]}" incus exec bot -- "$@" </dev/null; }
+          run mkdir -m 700 "$path"
+          trap 'run rm -rf -- "$path"' EXIT
+          for file in release.tar.gz install.sh; do
+            "${SUDO[@]}" incus file push "$path/$file" "bot$path/$file" </dev/null
           done
-
-          echo "::error::srv1 post-deploy health check failed"
-          incus_exec journalctl -u botserver -n 80 --no-pager || true
-          incus_exec journalctl -u botui -n 40 --no-pager || true
-          rollback
-          exit 1
+          [[ $(run sha256sum "$path/release.tar.gz" | cut -d' ' -f1) == "$digest" ]]
+          run bash "$path/install.sh" "$path/release.tar.gz" "$mode"
           REMOTE
-
-          DEPLOY_SERVER="${{ needs.changes.outputs.botserver }}"
-          DEPLOY_BOTUI="${{ needs.changes.outputs.botui }}"
-          DEPLOY_UI="${{ needs.changes.outputs.ui }}"
-          "${SSH[@]}" "$TARGET" "bash /tmp/srv1-bot-deploy.sh '${{ github.sha }}' '$DEPLOY_SERVER' '$DEPLOY_BOTUI' '$DEPLOY_UI'"
-
-      - name: Summary
-        run: |
-          {
-            echo "### srv1 bot deploy"
-            echo
-            echo "- commit: \`${{ github.sha }}\`"
-            echo "- botserver: debug (built: \`${{ needs.changes.outputs.botserver }}\`)"
-            echo "- botui: debug no-embed-ui (built: \`${{ needs.changes.outputs.botui }}\`)"
-            echo "- static UI synced: \`${{ needs.changes.outputs.ui }}\`"
-            echo "- health: 5858/health, 5859/health, 5859/suite/desktop.html"
-            echo "- rollback: \`.old\` binaries/UI restored automatically on a failed gate"
-          } >> "$GITHUB_STEP_SUMMARY"
+          echo "Verified $mode deployment of $GITHUB_SHA on srv1" >> "$GITHUB_STEP_SUMMARY"

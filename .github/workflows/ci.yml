@@ -1985,10 +1985,12 @@ jobs:
         with:
           cache-scope: suite-console-smoke
           packages: build-essential clang mold pkg-config zstd libpq-dev libssl-dev liblzma-dev zlib1g-dev
-      - name: Build botserver and botui
+      - name: Build and verify the complete server distribution
         run: |
-          cargo build -p botserver
-          cargo build -p botui
+          cargo build --locked
+          scripts/server-bundle.sh debug "$RUNNER_TEMP"
+          (cd "$RUNNER_TEMP" && sha256sum -c SHA256SUMS && tar -xzf server-debug.tar.gz)
+          scripts/verify-server-bundle.sh "$RUNNER_TEMP/server-bundle"
       # CI-ONLY TEST DOUBLE. The runner has no Incus; `botagent` shells out to
       # `incus`, so a tiny shim is installed on PATH before botserver starts.
       # It is never copied into an artifact, image or package.
@@ -2036,22 +2038,11 @@ jobs:
           {"base_url":"http://127.0.0.1:8099","saas_base_url":"http://127.0.0.1:8080","service_token":"ci-smoke-token","allow_insecure_http":true,"oc_path":"/tmp/oc"}
           JSON
           printf '%s' 'ci-smoke-token' > "$BOTSERVER_STACK_PATH/conf/directory/admin-pat.txt"
-          nohup ./target/debug/botserver --noconsole > /tmp/botserver-smoke.log 2>&1 &
+          cd "$RUNNER_TEMP/server-bundle"
+          export GB_REPLICA_ID=ci-suite
+          nohup ./botserver --noconsole > /tmp/botserver-smoke.log 2>&1 &
           echo $! > /tmp/botserver-smoke.pid
-          for _ in $(seq 1 300); do
-            if curl -sf -o /dev/null http://127.0.0.1:8080/health; then break; fi
-            sleep 2
-          done
-          curl -sf -o /dev/null http://127.0.0.1:8080/health
-      - name: Start botui (suite on port 3000)
-        run: |
-          nohup ./target/debug/botui > /tmp/botui-smoke.log 2>&1 &
-          echo $! > /tmp/botui-smoke.pid
-          for _ in $(seq 1 60); do
-            if curl -sf -o /dev/null http://127.0.0.1:3000/; then break; fi
-            sleep 1
-          done
-          curl -sf -o /dev/null http://127.0.0.1:3000/
+          "$GITHUB_WORKSPACE/scripts/smoke-server-bundle.sh" "$PWD" "$(cat /tmp/botserver-smoke.pid)"
       - name: Start headless Chrome with CDP
         run: |
           nohup google-chrome --headless=new --no-sandbox --disable-gpu \
@@ -2102,7 +2093,6 @@ jobs:
             /tmp/opencode/chat-vm-pdf-uat-report.json
             /tmp/opencode/uat-vm-pdf-*.png
             /tmp/botserver-smoke.log
-            /tmp/botui-smoke.log
             /tmp/mock-llm.log
             /tmp/mock-llm-requests.log
             /tmp/chrome-smoke.log
@@ -2111,7 +2101,7 @@ jobs:
       - name: Stop CI processes
         if: always()
         run: |
-          for pid_file in /tmp/mock-zitadel.pid /tmp/botserver-smoke.pid /tmp/botui-smoke.pid /tmp/chrome-smoke.pid; do
+          for pid_file in /tmp/mock-zitadel.pid /tmp/botserver-smoke.pid /tmp/chrome-smoke.pid; do
             if [ -f "$pid_file" ]; then
               kill "$(cat "$pid_file")" 2>/dev/null || true
             fi
@@ -2216,10 +2206,8 @@ jobs:
             --api-key "$KEY" \
             --model "$MODEL"
 
-  # #1512 — botserver is a BINARY crate: its unit tests only build with
-  # `--bin botserver`. `cargo test -p botserver --lib` fails with "no library
-  # targets found" and silently tests nothing, which is how four stale
-  # expectations accumulated unnoticed. This job is the regression guard.
+  # The runtime tests live in the shared library. Exercise the launcher and
+  # the fixed-role process contracts as well.
   unit-tests:
     if: ${{ github.server_url == 'https://github.com' }}
     runs-on: ubuntu-latest
@@ -2233,10 +2221,12 @@ jobs:
           cache-scope: unit-tests
 
       - name: Run botserver route contract tests (#2546)
-        run: cargo test -p botserver --bin botserver route_contract
+        run: cargo test -p botserver --lib route_contract
 
       - name: Run botserver unit tests
-        run: cargo test -p botserver --bin botserver
+        run: cargo test -p botserver --bin botserver --lib
+      - name: Verify role executable contracts
+        run: cargo test --locked -p botgateway -p botrealtime-role --test process
 
   # #4162 — reconcile declared Cargo workspace members with CI Rust test
   # selection. Offline source/config checks only; the checker never invokes
@@ -2272,7 +2262,7 @@ jobs:
           path: /tmp/workspace-test-matrix.json
           if-no-files-found: warn
 
-  # #2074 — the binary job above only runs botserver's tests. Every other
+  # #2074 — the unit job above only runs botserver's tests. Every other
   # crate's unit tests were never invoked, so a regression in a library shipped
   # green. This matrix runs the crates that have offline tests; `bottest` runs
   # the cross-crate unit module.

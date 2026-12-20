@@ -167,7 +167,7 @@ impl PgSchedulerStore {
         begin(&mut conn)?;
         let lease_until = now_ms.saturating_add(lease_ms.max(1));
         let row = diesel::sql_query(format!(
-            "WITH candidate AS ( \
+            "WITH candidate(candidate_id) AS ( \
                  SELECT job_id FROM scale_jobs \
                  WHERE role = $2 AND state IN ('queued', 'failed') \
                    AND COALESCE(payload->>'coordinator_only', 'false') <> 'true' \
@@ -178,7 +178,7 @@ impl PgSchedulerStore {
              UPDATE scale_jobs j \
              SET state = 'running', generation = j.generation + 1, attempts = j.attempts + 1, \
                  lease_owner = $1, lease_expires_at_ms = $4, updated_at = NOW() \
-             FROM candidate WHERE j.job_id = candidate.job_id \
+             FROM candidate WHERE j.job_id = candidate.candidate_id \
              RETURNING {JOB_COLUMNS}"
         ))
         .bind::<Text, _>(owner)
@@ -236,7 +236,7 @@ impl PgSchedulerStore {
         begin(&mut conn)?;
         let lease_until = now_ms.saturating_add(lease_ms.max(1));
         let row = diesel::sql_query(format!(
-            "WITH candidate AS ( \
+            "WITH candidate(candidate_id) AS ( \
                  SELECT job_id FROM scale_jobs \
                  WHERE role = $2 AND state IN ('queued', 'failed') \
                    AND payload->>'host_id' = $3 \
@@ -247,7 +247,7 @@ impl PgSchedulerStore {
              UPDATE scale_jobs j \
              SET state = 'running', generation = j.generation + 1, attempts = j.attempts + 1, \
                  lease_owner = $1, lease_expires_at_ms = $5, updated_at = NOW() \
-             FROM candidate WHERE j.job_id = candidate.job_id \
+             FROM candidate WHERE j.job_id = candidate.candidate_id \
              RETURNING {JOB_COLUMNS}"
         ))
         .bind::<Text, _>(owner)
@@ -308,7 +308,7 @@ impl PgSchedulerStore {
         begin(&mut conn)?;
         let lease_until = now_ms.saturating_add(lease_ms.max(1));
         let row = diesel::sql_query(format!(
-            "WITH candidate AS ( \
+            "WITH candidate(candidate_id) AS ( \
                  SELECT job_id FROM scale_jobs \
                  WHERE occurrence_key = $2 AND role = $3 \
                    AND state IN ('queued', 'failed') \
@@ -318,7 +318,7 @@ impl PgSchedulerStore {
              UPDATE scale_jobs j \
              SET state = 'running', generation = j.generation + 1, attempts = j.attempts + 1, \
                  lease_owner = $1, lease_expires_at_ms = $5, updated_at = NOW() \
-             FROM candidate WHERE j.job_id = candidate.job_id \
+             FROM candidate WHERE j.job_id = candidate.candidate_id \
              RETURNING {JOB_COLUMNS}"
         ))
         .bind::<Text, _>(owner)

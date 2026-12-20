@@ -1,7 +1,20 @@
 
 [workspace]
 resolver = "2"
-default-members = ["botserver", "botui", "botlib", "botschema"]
+# Let Cargo schedule independent role binaries in the same build graph.
+default-members = [
+  "botserver", "botui", "botlib", "botschema",
+  "botserver/crates/botgateway",
+  "botserver/crates/botrealtime-role",
+  "botserver/crates/botoffice",
+  "botserver/crates/botagents",
+  "botserver/crates/botinference",
+  "botserver/crates/botvibe-control",
+  "botserver/crates/botvibe-host",
+  "botserver/crates/botmail",
+  "botserver/crates/botscheduler",
+  "botserver/crates/botintegrationworker",
+]
 # Vendored office-document crates kept out of the workspace on purpose: they
 # are third-party code (MIT) with a minimal zip-9 patch, not workspace members.
 # See `3rdparty/*/Cargo.toml` for the change log and the removal condition.

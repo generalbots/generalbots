@@ -5,17 +5,69 @@ This runbook implements the installation path for the scale architecture in
 design (#4617) see [`hyperscale-cells.md`](./hyperscale-cells.md): it adds
 cell directories, partitioned outbox streams, per-cell revocation epochs,
 connection-tier sizing and the per-cell × region capacity model.
- Single-machine installations remain
-unchanged: `./restart.sh` or the desktop launcher runs `botserver --role all`
-with `botui --surface all` on ports 8080/3000/4000/5000.
+
+## Single machine
+
+Run `cargo build` at the workspace root to build the compatibility binaries
+and all role executables in one Cargo invocation. Cargo schedules independent
+work in parallel within its job limit. Run `./restart.sh` as before, or
+`./restart.sh --user` for the rootless stack. Both start these services:
+
+- `botgateway --noconsole --local-services` boots the shared HTTP runtime,
+  including auth, APIs and backend WebSocket handlers on `PORT` (8080 by
+  default, 3080 for the rootless script). The flag keeps background services
+  and scheduled automation in this single boot. Omit it for distributed gateways.
+- `botrealtime` serves the suite, cloud and login on 3000, 4000 and 5000
+  and handles browser WebSocket upgrades. It uses the same HTTP and WebSocket
+  routes as `botui`, forwarding to `BOTSERVER_URL`. Do not start a second
+  `botui` on these ports.
+
+For an installed bundle run `./botserver` with no arguments. It supervises
+both public services. The gateway starts the eight workers in the table below
+after migrations and credential resolution. A missing executable fails the
+launch. A failed worker takes down the group so the service manager can
+restart a complete set. Sending SIGTERM drains the group. The same startup
+accepts `--noconsole`, `--container` and `--tenant NAME`. Commands like
+`botserver install vault --container` still run the installer alone on the
+Incus host. Running with external services assumes those services already
+exist and are reachable from the application.
+
+For the compatibility layout, use `GB_SERVER_ROLE=all ./restart.sh` or start
+`botserver --role all` and `botui --surface all` separately. A standalone
+server with no adjacent role binaries or manifest keeps its previous
+behavior. The desktop shell starts its verified sidecar and supplies its
+own WebView.
+
+### Build and inspect a Linux distribution
+
+```sh
+cargo build --locked
+scripts/server-bundle.sh debug /tmp/gb-dist
+(cd /tmp/gb-dist && sha256sum -c SHA256SUMS && tar -xzf server-debug.tar.gz)
+scripts/verify-server-bundle.sh /tmp/gb-dist/server-bundle
+```
+
+The manifest in `scripts/server-binaries.txt` lists all 13 executables.
+Keep the manifest, UI tree and binaries together. The archive does not
+include component installation media or credentials. For a new rootless
+machine use `./DEV-installer.sh --user` to provision the stack first.
+
+Pushing a candidate to `build/server/**` runs the build and boot tests
+without deploying. The server job checks all four HTTP listeners and
+recent PostgreSQL heartbeats for all eight workers. The srv1 workflow
+uses the tested archive for a Rust change, retains the two systemd unit
+names and runs the gateway and realtime binaries on the existing ports
+5858 and 5859. The installer backs up the previous files and service
+overrides before restart and restores them on a failed health check.
+Database migrations are separate from this file rollback.
 
 ## Roles and executables
 
 | Executable | Role flag | Responsibility | Public HTTP |
 |---|---|---|---|
-| `botserver` | `all` (default), `gateway`, `realtime` | compatibility aggregator / HTTP / WebSocket edge | yes |
+| `botserver` | `all`, `gateway`, `realtime` | compatibility aggregator / HTTP / WebSocket edge | yes |
 | `botgateway` | `gateway` | HTTP, auth, HTMX, proxy | yes |
-| `botrealtime` | `realtime` | WebSocket/SSE live delivery | yes |
+| `botrealtime` | `realtime` | Browser WebSockets, suite, cloud and login | yes |
 | `botoffice` | `office` | DOCX/XLSX/PPTX/PDF work | no |
 | `botagents` | `agents` | BASIC, automation, workflows | no |
 | `botinference` | `inference` | LLM, embeddings, RAG | no |
@@ -32,16 +84,12 @@ Each role executable is a separate small crate under `botserver/crates/` so
 enables only its own feature:
 `cargo build --locked -p botoffice` pulls `botdocs`, while
 `cargo build --locked -p botinference` pulls `botllm`, and so on.
-`botserver --role all` remains the single-machine compatibility reference and
-still compiles the complete monolith when it is the gateway/UI process.
 
-Standalone role binaries are currently fenced job workers (they connect to a
-local or shared PostgreSQL authority and process their role's queue). You can
-co-locate them on one machine against local PostgreSQL for development, but
-they do not yet embed the full HTTP/WebSocket/UI runtime: ports 8080/3000/4000/
-5000 are served by `botserver` (including `botserver --role gateway`). Full
-single-machine executable parity for `botgateway`/`botrealtime` requires
-extracting that runtime out of the `botserver` binary.
+The gateway links the `bothttp_runtime` library and realtime links the
+`botui` library. Neither starts a compatibility executable. For the previous
+PostgreSQL queue consumer mode, use `botgateway --queue-worker` or
+`botrealtime --queue-worker` with `DATABASE_URL`. Other workers retain their
+existing queue startup.
 
 `--workers N` is validated against the role's bounded maximum; zero or
 excessive values fail before any side effect. `--role` defaults to `all`.

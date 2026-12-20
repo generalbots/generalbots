@@ -1,7 +1,7 @@
 use super::*;
 
 #[tokio::main]
-pub(super) async fn main() -> std::io::Result<()> {
+pub(super) async fn boot(args: Vec<String>) -> std::io::Result<()> {
     use main_module::{
         init_database, init_logging_and_i18n, load_config, parse_cli_args, run_axum_server,
         run_bootstrap, start_background_services, BootstrapProgress,
@@ -16,7 +16,6 @@ pub(super) async fn main() -> std::io::Result<()> {
         warn!("rustls provider install failed: {e:?}");
     }
 
-    let args: Vec<String> = std::env::args().collect();
     if let Err(error) = crate::scale_runtime::init_from_args(&args) {
         eprintln!("botserver: {error}");
         return Err(std::io::Error::other(error));
@@ -514,7 +513,11 @@ pub(super) async fn main() -> std::io::Result<()> {
         });
     }
 
-    if crate::scale_runtime::role().runs_background_loops() {
+    // On one machine the gateway also owns the original in-process jobs.
+    // Distributed gateways leave these to the dedicated workers.
+    let local_services = crate::scale_runtime::role() == botcontracts::roles::ExecutionRole::Gateway
+        && args.iter().any(|arg| arg == "--local-services");
+    if local_services || crate::scale_runtime::role().runs_background_loops() {
         start_background_services(app_state.clone(), &app_state.conn).await;
     }
     if crate::scale_runtime::role().runs_background_loops()
@@ -523,7 +526,7 @@ pub(super) async fn main() -> std::io::Result<()> {
         crate::scale_wiring::spawn_outbox_relay(app_state.clone());
     }
 
-    if crate::scale_runtime::role().runs_schedulers() {
+    if local_services || crate::scale_runtime::role().runs_schedulers() {
         crate::main_module::start_automation_service(app_state.clone());
     }
 
@@ -576,9 +579,11 @@ pub(super) async fn main() -> std::io::Result<()> {
     }
 
     info!("Server started on port {}", config.server.port);
-    if let Err(e) = run_axum_server(app_state, config.server.port, worker_count).await {
-        error!("Failed to start HTTP server: {}", e);
-        std::process::exit(1);
+    let http = run_axum_server(app_state, config.server.port, worker_count);
+    if local_services {
+        crate::local_workers::serve(http).await?;
+    } else {
+        http.await?;
     }
     trace!("run_axum_server returned (should not happen normally)");
 

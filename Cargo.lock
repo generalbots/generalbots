@@ -2470,6 +2470,7 @@ dependencies = [
  "botcontracts",
  "botscale",
  "botscale-pg",
+ "botserver",
 ]
 
 [[package]]
@@ -3206,6 +3207,7 @@ dependencies = [
  "botcontracts",
  "botscale",
  "botscale-pg",
+ "botui",
 ]
 
 [[package]]

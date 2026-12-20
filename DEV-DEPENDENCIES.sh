@@ -233,6 +233,12 @@ setup_cargo_config() {
   else
     CARGO_DIR="$SCRIPT_DIR/.cargo"
   fi
+  # A caller with an external toolchain and explicit flags owns its config.
+  # Replacing it changes every build fingerprint and can overwrite user settings.
+  if [ "$USER_MODE" = 1 ] && [ "$CARGO_DIR" != "$LOCAL_PREFIX/cargo" ] && [ -n "${RUSTFLAGS:-}" ]; then
+    echo "Keeping the caller's Cargo configuration."
+    return 0
+  fi
   mkdir -p "$CARGO_DIR"
   # Keep the checked-in project defaults aligned with AGENTS.md. Machine-local
   # linker paths belong only in the user Cargo config below.

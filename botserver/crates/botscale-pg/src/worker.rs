@@ -434,6 +434,7 @@ fn worker_loop(
     let mut polls = 0_u64;
     loop {
         if stop.load(Ordering::Relaxed) {
+            let _ = heartbeat(&pool, &owner, role, &config.replica_id, 0, "stopped");
             return Ok(());
         }
         if let Some((placement_store, host)) = &placement {
@@ -521,6 +522,26 @@ pub fn connect(database_url: &str, max_size: u32) -> Result<PgPool, String> {
         .map_err(|error| format!("scale worker database pool: {error}"))
 }
 
+/// Validate a fixed HTTP role before any boot side effects. Preserve the
+/// original inspection commands and explicit PostgreSQL worker operation.
+pub fn run_http_role(
+    role: ExecutionRole,
+    args: &[String],
+    serve: impl FnOnce() -> Result<(), String>,
+) -> Result<(), String> {
+    parse_role_args(role, args)?;
+    if args.iter().any(|arg| {
+        matches!(
+            arg.as_str(),
+            "--help" | "-h" | "--version" | "-v" | "--print-role-spec"
+                | "--once" | "--queue-worker" | "--max-polls"
+        ) || arg.starts_with("--max-polls=")
+    }) {
+        return run_role_process(role, args);
+    }
+    serve()
+}
+
 /// Run a role executable against PostgreSQL. `--help`, `--version`,
 /// `--print-role-spec`, `--once` and invalid argument validation match the
 /// compatibility launcher; a real run requires DATABASE_URL /
@@ -553,6 +574,18 @@ pub fn run_role_process(role: ExecutionRole, args: &[String]) -> Result<(), Stri
     let pool = connect(&database_url, config.workers.min(16).max(1))?;
     println!("{spec}");
     let stop = Arc::new(AtomicBool::new(false));
+    if std::env::var_os("GB_WORKER_PARENT_PIPE").is_some() {
+        // Only a supervised worker has a private stdin pipe. EOF means the
+        // gateway stopped or died. Finish the current claim and leave the loop.
+        let stopping = stop.clone();
+        std::thread::Builder::new()
+            .name("gateway-watch".to_owned())
+            .spawn(move || {
+                let _ = std::io::copy(&mut std::io::stdin().lock(), &mut std::io::sink());
+                stopping.store(true, Ordering::Relaxed);
+            })
+            .map_err(|error| format!("gateway watch: {error}"))?;
+    }
     let max_polls = parse_max_polls(args);
     let mut handles = Vec::new();
     for worker_index in 0..config.workers {
