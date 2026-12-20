@@ -47,6 +47,7 @@ install_desktop_headers() (
   cache="$(mktemp -d "$LOCAL_PREFIX/desktop.XXXXXX")"
   trap 'rm -rf -- "$cache"' EXIT
   cd "$cache"
+  mkdir -p lists/partial
   mkdir -p lists/partial "$LOCAL_PREFIX/native/root"
   local options=(-o "Dir::State::lists=$cache/lists")
   apt-get "${options[@]}" -o APT::Update::Error-Mode=any update

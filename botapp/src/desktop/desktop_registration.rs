@@ -203,7 +203,7 @@ fn mime_types_for(app_id: &str) -> String {
             continue;
         }
         let mime = parts[1];
-        if !seen.iter().any(|value| value == mime) {
+        if !seen.contains(&mime) {
             seen.push(mime);
         }
     }
