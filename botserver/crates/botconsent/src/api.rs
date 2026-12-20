@@ -40,8 +40,31 @@ fn user_id_from_verified(claims: &VerifiedJwt) -> Option<Uuid> {
 /// Verified caller id of the request, or `None` for an absent, unsigned,
 /// tampered, foreign-key or expired token.
 fn verified_jwt_user_id(headers: &HeaderMap) -> Option<Uuid> {
-    let claims = verify_saas_jwt(bearer_token(headers)?).ok()?;
+    verified_token_user_id(bearer_token(headers)?)
+}
+
+fn verified_token_user_id(token: &str) -> Option<Uuid> {
+    let claims = verify_saas_jwt(token).ok()?;
     user_id_from_verified(&claims)
+}
+
+/// `gb-access-token` from the request Cookie header, the documented
+/// browser-session transport. Returns `None` when absent or blank.
+fn cookie_access_token(headers: &HeaderMap) -> Option<&str> {
+    headers
+        .get(axum::http::header::COOKIE)?
+        .to_str()
+        .ok()?
+        .split(';')
+        .find_map(|cookie| {
+            let (name, value) = cookie.trim().split_once('=')?;
+            if name == "gb-access-token" {
+                let value = value.trim();
+                if value.is_empty() { None } else { Some(value) }
+            } else {
+                None
+            }
+        })
 }
 
 /// Resolves the owner of a suite `gb_<uuid>_<ts>` token from the persisted
@@ -88,6 +111,14 @@ pub(crate) fn require_consent_user(
         return Ok(user_id);
     }
     if let Some(token) = bearer_token(headers) {
+        if let Some(user_id) = opaque_session_user_id(pool, token) {
+            return Ok(user_id);
+        }
+    }
+    if let Some(token) = cookie_access_token(headers) {
+        if let Some(user_id) = verified_token_user_id(token) {
+            return Ok(user_id);
+        }
         if let Some(user_id) = opaque_session_user_id(pool, token) {
             return Ok(user_id);
         }
@@ -394,5 +425,23 @@ mod tests {
     #[test]
     fn missing_token_never_yields_a_caller() {
         assert!(verified_jwt_user_id(&HeaderMap::new()).is_none());
+    }
+
+    #[test]
+    fn access_token_cookie_is_extracted_for_cookie_only_sessions() {
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            axum::http::header::COOKIE,
+            axum::http::HeaderValue::from_static(
+                "theme=dark; gb-access-token=abc.def.ghi; csrf_token=x",
+            ),
+        );
+        assert_eq!(cookie_access_token(&headers), Some("abc.def.ghi"));
+        let mut blank = HeaderMap::new();
+        blank.insert(
+            axum::http::header::COOKIE,
+            axum::http::HeaderValue::from_static("gb-access-token=; other=1"),
+        );
+        assert_eq!(cookie_access_token(&blank), None);
     }
 }

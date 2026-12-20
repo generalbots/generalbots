@@ -260,10 +260,18 @@ async function openBilling(orgId) {
 function showNewOrgModal() { const m = document.getElementById('new-org-modal'); if (m) m.style.display = 'flex'; }
 function hideNewOrgModal() { const m = document.getElementById('new-org-modal'); if (m) m.style.display = 'none'; }
 function doLogout() {
-  localStorage.removeItem('management_token');
-  localStorage.removeItem('management_email');
-  sessionStorage.setItem('gb-signed-out', 'true');
-  window.location.href = '/';
+  try {
+    localStorage.removeItem('management_token');
+    localStorage.removeItem('management_email');
+    localStorage.removeItem('management_name');
+    localStorage.removeItem('management_is_admin');
+    sessionStorage.setItem('gb-signed-out', 'true');
+  } catch (_) {}
+  var leave = function () { window.location.href = '/'; };
+  try {
+    fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' })
+      .catch(function () {}).then(leave);
+  } catch (_) { leave(); }
 }
 function getToken() { return localStorage.getItem('management_token'); }
 function isAuthenticated() {

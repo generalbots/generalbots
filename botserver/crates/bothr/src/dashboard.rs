@@ -2,7 +2,7 @@ use axum::{
     http::{header, HeaderMap, StatusCode},
     Json,
 };
-use botcore::shared::tenant::{branch_from_claims, org_from_claims};
+use botcore::shared::tenant::{branch_from_request, org_from_request};
 use chrono::{DateTime, Utc};
 use diesel::{
     sql_types::{BigInt, Jsonb, Nullable, Timestamptz},
@@ -29,18 +29,20 @@ type DashboardResponse = ([(header::HeaderName, &'static str); 1], Json<Value>);
 
 pub(crate) async fn load(headers: HeaderMap) -> Result<DashboardResponse, (StatusCode, String)> {
     let denied = || (StatusCode::FORBIDDEN, "Authorized HR branch required".to_string());
-    let branch = branch_from_claims(&headers)
-        .filter(|id| !id.is_nil())
-        .ok_or_else(denied)?;
-    let org = org_from_claims(&headers)
-        .filter(|id| !id.is_nil())
-        .ok_or_else(denied)?;
     ensure_schema_sync()?;
     let pool = db::pool()?;
     let mut conn = pool.get().map_err(|error| {
         log::error!("HR summary database connection failed: {error}");
         (StatusCode::INTERNAL_SERVER_ERROR, "HR summary unavailable".to_string())
     })?;
+    // Cookie/opaque suite sessions carry no JWT branch claim; resolve their
+    // organization and first active branch through the shared tenant helpers.
+    let org = org_from_request(&headers)
+        .filter(|id| !id.is_nil())
+        .ok_or_else(denied)?;
+    let branch = branch_from_request(&headers, &mut conn)
+        .filter(|id| !id.is_nil())
+        .ok_or_else(denied)?;
 
     // Headcount and vacancies are current branch-wide counts. Review counts
     // belong to the active cycle covering the current date (latest start wins).

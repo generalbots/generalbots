@@ -78,6 +78,28 @@ const SOURCES: &[EntitySource] = &[
         org_column: Some("org_id"),
     },
     EntitySource {
+        app: "mail",
+        entity_type: "message",
+        table: "email_messages",
+        id_column: "id",
+        searchable_columns: &["subject", "body_text", "from_address"],
+        subtitle_columns: &["from_address"],
+        url: "/suite/mail/mail.html",
+        filter: None,
+        org_column: None,
+    },
+    EntitySource {
+        app: "chat",
+        entity_type: "message",
+        table: "conversation_messages",
+        id_column: "id",
+        searchable_columns: &["content"],
+        subtitle_columns: &["role"],
+        url: "/suite/assistant/assistant.html",
+        filter: None,
+        org_column: None,
+    },
+    EntitySource {
         app: "tickets",
         entity_type: "ticket",
         table: "support_tickets",
@@ -265,9 +287,15 @@ pub async fn handle_unified_search(
             // Column is a hardcoded constant; the value is a Uuid parsed by
             // the trusted auth layer — no user-controlled SQL reaches here.
             let org_clause = match (source.table, source.org_column, org_id) {
-                // Drive/KB rows carry `bot_id`; join to the tenant owner.
-                ("drive_files" | "kb_documents", _, Some(id)) => Some(format!(
-                    "bot_id IN (SELECT id FROM bots WHERE org_id = '{id}')"
+                // Drive/KB/chat rows carry `bot_id`; join to the tenant owner.
+                ("drive_files" | "kb_documents" | "conversation_messages", _, Some(id)) => {
+                    Some(format!(
+                        "bot_id IN (SELECT id FROM bots WHERE org_id = '{id}')"
+                    ))
+                }
+                // Mail rows hang off the caller's mailbox account.
+                ("email_messages", _, Some(id)) => Some(format!(
+                    "account_id IN (SELECT a.id FROM user_email_accounts a                      JOIN user_organizations uo ON uo.user_id = a.user_id                      WHERE uo.org_id = '{id}')"
                 )),
                 (_, Some(col), Some(id)) => Some(format!("{col} = '{id}'")),
                 _ => None,

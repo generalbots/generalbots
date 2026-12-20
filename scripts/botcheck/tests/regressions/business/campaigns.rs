@@ -84,7 +84,7 @@ fn monitor_row_commands_resolve_to_campaign_actions() {
     let actions = repo_file("botui/ui/suite/js/campaigns/05_actions.js");
     let table_start = index_of(&monitor, "var MONITOR_ACTIONS = {", "monitor actions");
     let table = monitor[table_start..].split("};").next().unwrap_or_default();
-    let template = monitor.split("tbody.addEventListener").next().unwrap_or(&monitor);
+    let template = monitor.split("visible.forEach").next().unwrap_or(&monitor);
     let rendered: Vec<_> = template.split("monitorActionButton(\"").skip(1)
         .filter_map(|call| call.split('"').next()).collect();
     assert_eq!(rendered, ["request", "approve", "reject", "publish", "edit", "remove"]);

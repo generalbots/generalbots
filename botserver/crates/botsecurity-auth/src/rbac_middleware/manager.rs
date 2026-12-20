@@ -52,6 +52,13 @@ impl RbacManager {
 
         let routes = self.route_permissions.read().await;
         let method_upper = method.to_uppercase();
+        // HTTP HEAD is GET without a response body; keep route permissions
+        // and export handlers consistent for clients that probe with HEAD.
+        let method_upper = if method_upper == "HEAD" {
+            "GET".to_string()
+        } else {
+            method_upper
+        };
 
         for route in routes.iter() {
             if route.method.to_uppercase() != method_upper && route.method != "*" {

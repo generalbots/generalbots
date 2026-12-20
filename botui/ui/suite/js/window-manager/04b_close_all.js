@@ -111,7 +111,9 @@
       }
       return allowed.then(function (result) {
         if (result === false || self.getWindow(id) !== original) return false;
-        if (hasEditorGuard(id)) return self._prepareEditorClose(id);
+        // Editor gbBeforeClose hooks run in close() before _requestClose(), so
+        // reaching the shared guard means the editor already approved (or has
+        // no hook). There is no separate editor preparation step.
         if (opts && opts.confirmed) return true;
         if (!self.isWindowDirty(id)) return true;
         return self._confirmClose([id]);

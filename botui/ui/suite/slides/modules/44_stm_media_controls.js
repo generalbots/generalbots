@@ -4,6 +4,12 @@
   STM.slideMedia = [];
 
   STM.loadSlideMedia = function () {
+    var deck = STM.deck();
+    if (!deck || deck === "current" ||
+        (typeof window.gbSlidesDeckIsLocal === "function" && window.gbSlidesDeckIsLocal())) {
+      STM.slideMedia = [];
+      return Promise.resolve(STM.slideMedia);
+    }
     return STM.getJson("/api/slides/media/list?presentation_id=" +
       encodeURIComponent(STM.deck()) + "&slide_index=" + encodeURIComponent(STM.slide()))
       .then(function (data) {

@@ -268,7 +268,7 @@ fn i18n_switches_in_place_and_persists_the_resolved_locale() {
 
     let init_persist = slice_between(
         &i18n,
-        "gbLog.debug(`i18n: Detected locale: ${locale}`);",
+        "debugLog(`i18n: Detected locale: ${locale}`);",
         "const lang = currentLocale.split(\"-\")[0];",
         "init locale persistence",
     );

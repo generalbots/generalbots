@@ -10,7 +10,7 @@
 //! upgrade is refused and no writable guest session is created. No test depends
 //! on the process working directory or on a provisioned `botserver-stack`.
 
-use super::{canonical_user_id, extract_user_from_token, TEST_JWT_SECRET};
+use super::{access_token_cookie, canonical_user_id, extract_user_from_token, TEST_JWT_SECRET};
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
 use botsecurity_core::verified_jwt::JwtVerifyError;
 use hmac::{Hmac, Mac};
@@ -184,6 +184,22 @@ fn malformed_tokens_are_rejected() {
             "{token:?}"
         );
     }
+}
+
+#[test]
+fn cookie_session_token_is_read_for_websocket_upgrade() {
+    let mut headers = axum::http::HeaderMap::new();
+    headers.insert(
+        axum::http::header::COOKIE,
+        axum::http::HeaderValue::from_static("theme=dark; gb-access-token=a.b.c; x=1"),
+    );
+    assert_eq!(access_token_cookie(&headers), Some("a.b.c".to_string()));
+    let mut blank = axum::http::HeaderMap::new();
+    blank.insert(
+        axum::http::header::COOKIE,
+        axum::http::HeaderValue::from_static("gb-access-token=; x=1"),
+    );
+    assert_eq!(access_token_cookie(&blank), None);
 }
 
 #[test]

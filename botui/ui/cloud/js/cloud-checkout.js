@@ -1,15 +1,20 @@
+function checkoutCard() {
+  return document.querySelector('.saas-auth-card, .mgmt-auth-card') ||
+    document.getElementById('order-summary') || document.body;
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   const params = new URLSearchParams(window.location.search);
   const raw = params.get('payload');
   if (!raw) {
-    document.querySelector('.saas-auth-card').innerHTML = '<h1>' + escapeHtml(gbT('cloud-checkout-invalid-title', 'Invalid Checkout')) + '</h1><p>' + escapeHtml(gbT('cloud-checkout-invalid-desc', 'No plan data found. Please go back and choose a plan.')) + '</p><a href="/plans" class="btn-primary">' + escapeHtml(gbT('cloud-checkout-back', 'Back to Plans')) + '</a>';
+    checkoutCard().innerHTML = '<h1>' + escapeHtml(gbT('cloud-checkout-invalid-title', 'Invalid Checkout')) + '</h1><p>' + escapeHtml(gbT('cloud-checkout-invalid-desc', 'No plan data found. Please go back and choose a plan.')) + '</p><a href="/plans" class="btn-primary">' + escapeHtml(gbT('cloud-checkout-back', 'Back to Plans')) + '</a>';
     return;
   }
   try {
     const payload = JSON.parse(decodeURIComponent(raw));
     renderSummary(payload);
   } catch (e) {
-    document.querySelector('.saas-auth-card').innerHTML = '<h1>' + escapeHtml(gbT('cloud-checkout-bad-data-title', 'Invalid Data')) + '</h1><p>' + escapeHtml(gbT('cloud-checkout-bad-data-desc', 'Could not parse plan data.')) + '</p>';
+    checkoutCard().innerHTML = '<h1>' + escapeHtml(gbT('cloud-checkout-bad-data-title', 'Invalid Data')) + '</h1><p>' + escapeHtml(gbT('cloud-checkout-bad-data-desc', 'Could not parse plan data.')) + '</p>';
   }
 });
 

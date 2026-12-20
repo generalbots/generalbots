@@ -54,8 +54,18 @@ fn cloud_router_registers_palette_identity_and_manifest_as_literal_routes() {
     );
     assert_eq!(
         count_matches(&body, "get(serve_cloud_shared_asset)"),
-        3,
-        "exactly three shared-asset routes may be registered on the cloud origin"
+        5,
+        "five shared-asset routes may be registered on the cloud origin"
+    );
+    require_text(
+        &body,
+        ".route(\"/suite/css/palette-tokens-part2.css\",get(serve_cloud_shared_asset)",
+        "palette part2 CSS must be a literal cloud route",
+    );
+    require_text(
+        &body,
+        ".route(\"/suite/js/gb-open.js\",get(serve_cloud_shared_asset)",
+        "gb-open helper must be a literal cloud route",
     );
 
     require_text(
@@ -101,8 +111,8 @@ fn cloud_router_registers_palette_identity_and_manifest_as_literal_routes() {
     );
     assert_eq!(
         count_matches(&body, ".route(\"/suite/css/"),
-        2,
-        "only the two pinned token CSS paths may be /suite/ routes on port 4000"
+        3,
+        "only the three pinned token CSS paths may be /suite/css/ routes on port 4000"
     );
 }
 
