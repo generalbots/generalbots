@@ -2323,7 +2323,7 @@
             "from": "name=\"Cropped photo\"",
             "to": "name=\"Deleted cropped photo\"",
             "expected_diagnostic": {
-              "category": "picture",
+              "category": "picture_removed",
               "parts": [
                 "ppt/slides/slide2.xml"
               ],

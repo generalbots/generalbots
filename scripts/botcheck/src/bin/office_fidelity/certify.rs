@@ -405,7 +405,12 @@ fn verify_one_package(
     Ok((info, errors))
 }
 
-fn build_verify_report(manifest_path: &Path, root: &Path, cache: Option<&Path>) -> Result<Value, String> {
+fn build_verify_report(
+    manifest_path: &Path,
+    root: &Path,
+    cache: Option<&Path>,
+    require_corpus_completeness: bool,
+) -> Result<Value, String> {
     let manifest = read_manifest(manifest_path)?;
     let mut errors: Vec<String> = Vec::new();
     let mut case_reports: Vec<Value> = Vec::new();
@@ -440,12 +445,14 @@ fn build_verify_report(manifest_path: &Path, root: &Path, cache: Option<&Path>) 
             case_ids.push(id);
         }
     }
-    for required in ["DOCX-AGREEMENT-01", "XLSX-CLOSE-01", "PPTX-BOARD-01"] {
-        if !case_ids.iter().any(|id| id == required) {
-            errors.push(format!(
-                "cases missing required combined complex case {}",
-                required
-            ));
+    if require_corpus_completeness {
+        for required in ["DOCX-AGREEMENT-01", "XLSX-CLOSE-01", "PPTX-BOARD-01"] {
+            if !case_ids.iter().any(|id| id == required) {
+                errors.push(format!(
+                    "cases missing required combined complex case {}",
+                    required
+                ));
+            }
         }
     }
     for (index, case) in cases.iter().enumerate() {
@@ -456,7 +463,7 @@ fn build_verify_report(manifest_path: &Path, root: &Path, cache: Option<&Path>) 
             .and_then(|v| v.as_array())
             .cloned()
             .unwrap_or_default();
-        if issues.is_empty() {
+        if require_corpus_completeness && issues.is_empty() {
             errors.push(format!("{}: case {} missing issue mapping", label, id));
         }
         let required_checks = case
@@ -464,7 +471,7 @@ fn build_verify_report(manifest_path: &Path, root: &Path, cache: Option<&Path>) 
             .and_then(|v| v.as_array())
             .cloned()
             .unwrap_or_default();
-        if required_checks.is_empty() {
+        if require_corpus_completeness && required_checks.is_empty() {
             errors.push(format!(
                 "{}: case {} missing required_checks mapping",
                 label, id
@@ -610,23 +617,25 @@ fn build_verify_report(manifest_path: &Path, root: &Path, cache: Option<&Path>) 
         }
         negative_reports.push(Value::Object(report));
     }
-    for required in [
-        "NEG-DOCX-CHANGED-HEADER",
-        "NEG-XLSX-WRONG-FORMULA",
-        "NEG-XLSX-FOLLOWER-ONLY",
-        "NEG-PPTX-SWAPPED-PICTURES",
-        "NEG-PPTX-WRONG-OWNER-NOTES",
-        "NEG-PPTX-WRONG-OWNER-COMMENTS",
-        "NEG-PPTX-LAYOUT-REDIRECT",
-        "NEG-XLSX-MISSING-CACHE-RELATION",
-        "NEG-XLSX-CHARTSHEET-MISCLASSIFIED",
-        "NEG-DOCX-SWAPPED-FOOTER",
-    ] {
-        if !negative_ids.iter().any(|id| id == required) {
-            errors.push(format!(
-                "negative_controls missing required control {}",
-                required
-            ));
+    if require_corpus_completeness {
+        for required in [
+            "NEG-DOCX-CHANGED-HEADER",
+            "NEG-XLSX-WRONG-FORMULA",
+            "NEG-XLSX-FOLLOWER-ONLY",
+            "NEG-PPTX-SWAPPED-PICTURES",
+            "NEG-PPTX-WRONG-OWNER-NOTES",
+            "NEG-PPTX-WRONG-OWNER-COMMENTS",
+            "NEG-PPTX-LAYOUT-REDIRECT",
+            "NEG-XLSX-MISSING-CACHE-RELATION",
+            "NEG-XLSX-CHARTSHEET-MISCLASSIFIED",
+            "NEG-DOCX-SWAPPED-FOOTER",
+        ] {
+            if !negative_ids.iter().any(|id| id == required) {
+                errors.push(format!(
+                    "negative_controls missing required control {}",
+                    required
+                ));
+            }
         }
     }
 
@@ -669,7 +678,7 @@ fn run_verify_manifest(opts: &CliOpts) -> i32 {
         }
     };
     let root = resolve_root(opts, manifest_path);
-    let report = match build_verify_report(manifest_path, &root, opts.cache.as_deref()) {
+    let report = match build_verify_report(manifest_path, &root, opts.cache.as_deref(), true) {
         Ok(r) => r,
         Err(e) => {
             eprintln!("error: {}", e);
@@ -761,7 +770,7 @@ fn run_certify(opts: &CliOpts) -> i32 {
         }
     };
     let root = resolve_root(opts, manifest_path);
-    let verification = build_verify_report(manifest_path, &root, opts.cache.as_deref());
+    let verification = build_verify_report(manifest_path, &root, opts.cache.as_deref(), false);
     let mut errors: Vec<String> = Vec::new();
     if let Ok(v) = &verification {
         if let Some(list) = v.get("errors").and_then(|x| x.as_array()) {

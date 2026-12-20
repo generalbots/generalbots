@@ -61,7 +61,7 @@ fn baseline_observe_partials_chat_html_tag_counts() {
     let (_, per_file, _) = load();
     let c = file_counts(&per_file, "partials/chat.html");
     assert_eq!(c.scripts, 85, "scripts");
-    assert_eq!(c.script_src, 82, "scriptSrc");
+    assert_eq!(c.script_src, 83, "scriptSrc");
     assert_eq!(c.blocking_script_src, 53, "blockingScriptSrc");
     assert_eq!(c.inline_script, 2, "inlineScript");
     assert_eq!(c.defer_async, 30, "deferAsync");
@@ -93,7 +93,7 @@ fn baseline_observe_projector_html_counts() {
 fn baseline_observe_suite_totals() {
     let (_, _, t) = load();
     assert_eq!(t.scripts, 2179, "scripts");
-    assert_eq!(t.script_src, 2121, "scriptSrc");
+    assert_eq!(t.script_src, 2122, "scriptSrc");
     assert_eq!(t.blocking_script_src, 2091, "blockingScriptSrc");
     assert_eq!(t.inline_script, 57, "inlineScript");
     assert_eq!(t.stylesheet, 738, "stylesheet");

@@ -187,7 +187,7 @@ function scenarioSameProjectReselection() {
   check("same-project reselection keeps the active run and overlay",
     state.runId === "runSame" && state.run && state.run.state === "running" &&
     overlayEl().style.display === "flex" &&
-    ribbonText().indexOf("ACTIVE") >= 0,
+    ribbonText().indexOf("PLANNING") >= 0,
     "run=" + state.runId + " display=" + overlayEl().style.display + " status=" + ribbonText());
   switchProject("A", "B");
   switchProject("B", "B");

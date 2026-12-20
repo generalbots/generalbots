@@ -1359,9 +1359,11 @@ fn compare_pptx_ownership(before: &Package, after: &Package, deltas: &mut Vec<De
         let a = after_map.get(&key).cloned().unwrap_or_default();
         if b != a {
             let message = format!(
-                "slide ownership changed for {key}: before=[{}] after=[{}]",
+                "slide ownership changed for {key}: before=[{}] after=[{}]; visible text before=[{}] after=[{}]",
                 b.join("; "),
-                a.join("; ")
+                a.join("; "),
+                xml_part_text(before, &key),
+                xml_part_text(after, &key)
             );
             let mut delta = Delta::new("ownership", &key, message);
             delta.before = b.join("; ");
@@ -1685,6 +1687,10 @@ fn apply_native_expected(
     }
     if let Some(series) = expected.get("chart_series").and_then(Value::as_object) {
         for item in series.values() {
+            let item = match item.as_object() {
+                Some(item) => item,
+                None => continue,
+            };
             let reference = item
                 .get("ref")
                 .and_then(Value::as_str)
