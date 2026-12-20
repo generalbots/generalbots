@@ -217,5 +217,17 @@ fn financial_control_fixture_is_pinned_for_this_regression() {
         "39e3e650a0fd430cb76424c947acb028344a2d0d402df499d548923b6192a33b",
         "fixture hash pin",
     );
-    assert_contains(&manifest, "\"issues\": [4245, 4246, 4247, 4249, 4251, 4252", "issue mapping");
+    let manifest: serde_json::Value =
+        serde_json::from_str(&manifest).expect("valid botsampledocs manifest");
+    let issues = manifest["cases"]
+        .as_array()
+        .and_then(|cases| cases.iter().find(|case| case["id"] == "XLSX-PAINEL-01"))
+        .and_then(|case| case["issues"].as_array())
+        .expect("financial fixture issue mapping");
+    for required in [4245, 4246, 4247, 4249, 4251, 4252] {
+        assert!(
+            issues.iter().any(|issue| issue.as_i64() == Some(required)),
+            "financial fixture issue mapping omits #{required}"
+        );
+    }
 }

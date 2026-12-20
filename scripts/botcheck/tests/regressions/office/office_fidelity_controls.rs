@@ -10,6 +10,7 @@ mod issue_4247_controls;
 
 use issue_4247_controls::*;
 use serde_json::{json, Value};
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 use support::{sha256_hex, unique_temp_dir, zip_entries, zip_read_entry};
@@ -19,7 +20,7 @@ fn negative_controls_pin_workday_sources_and_run_solo_and_full_corpus() {
     let root = repo_root();
     let manifest = read_json(&root.join("botsampledocs/manifest.json"));
     let controls = manifest["negative_controls"].as_array().expect("negative controls");
-    assert_eq!(controls.len(), 3);
+    assert!(controls.len() >= 10, "expanded manifest controls must all be exercised");
     for (id, expected_sha, expected_path) in [
         ("NEG-DOCX-CHANGED-HEADER", "9c3fe74a88f3e699e087ff08958c0099f7eee7b232e41a972d9f9052694190fa", FIN_DOCX),
         ("NEG-XLSX-WRONG-FORMULA", "ae68d63653ee2b02f5f37281b97446e4f5641f55715b957429e5cfc61e84a9d7", FIN_XLSX),
@@ -49,7 +50,17 @@ fn negative_controls_pin_workday_sources_and_run_solo_and_full_corpus() {
     let report = read_json(&full_json);
     assert_eq!(report["ok"], Value::Bool(true));
     let reported = report["controls"].as_array().expect("controls");
-    assert_eq!(reported.len(), 3);
+    let manifest_ids: BTreeSet<String> = controls
+        .iter()
+        .map(|control| control["id"].as_str().expect("manifest control id").to_string())
+        .collect();
+    let reported_ids: BTreeSet<String> = reported
+        .iter()
+        .map(|control| control["id"].as_str().expect("reported control id").to_string())
+        .collect();
+    assert_eq!(manifest_ids.len(), controls.len(), "manifest control ids are unique");
+    assert_eq!(reported_ids.len(), reported.len(), "reported control ids are unique");
+    assert_eq!(reported_ids, manifest_ids, "the full approved manifest must be exercised");
     for control in reported {
         let id = control["id"].as_str().unwrap_or("");
         assert_eq!(control["passed"], Value::Bool(true), "{control}");

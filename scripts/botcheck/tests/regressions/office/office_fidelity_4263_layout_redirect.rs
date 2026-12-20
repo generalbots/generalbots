@@ -179,7 +179,9 @@ fn same_named_layout_redirect_fails_threshold_one_with_identical_slide_text() {
     let file = &files[0];
     assert_eq!(file["semantic_ok"], Value::Bool(false));
     assert_eq!(file["passed"], Value::Bool(false));
-    assert_eq!(file["status"], "failed");
+    // `status` names the file-discovery result; semantic failure is reported
+    // by the explicit fields below and at the report summary.
+    assert_eq!(file["status"], "matched");
     assert!(file["score"].as_f64().unwrap_or(1.0) < 1.0);
     let deltas = file["deltas"].as_array().expect("deltas");
     let relationship_delta = deltas

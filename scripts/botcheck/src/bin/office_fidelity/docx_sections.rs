@@ -153,7 +153,10 @@ pub fn compare_header_footer_bindings(
         let left = before_map.get(&key);
         let right = after_map.get(&key);
         let (old, new) = match (left, right) {
-            (Some(old), Some(new)) if old.rel_id == new.rel_id && old.target == new.target => {
+            // Relationship IDs are package-local handles. A renumbered ID is
+            // harmless when the effective section binding resolves to the
+            // same part; compare the owner, type and resolved target instead.
+            (Some(old), Some(new)) if old.target == new.target => {
                 continue;
             }
             (Some(old), Some(new)) => (Some(old), Some(new)),
