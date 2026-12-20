@@ -1,6 +1,6 @@
 use axum::extract::Json;
 use axum::http::{HeaderMap, StatusCode};
-use diesel::{OptionalExtension, RunQueryDsl};
+use diesel::RunQueryDsl;
 
 use super::{api_error, queue_conn, AgentRow};
 use crate::auth::require_actor;
@@ -88,14 +88,13 @@ pub async fn create_agent(
     let mut conn = queue_conn()?;
     if !email.is_empty() {
         let duplicate = diesel::sql_query(
-            "SELECT id FROM handoff_agents WHERE branch_id = $1 AND lower(email) = lower($2) LIMIT 1",
+            "SELECT EXISTS (SELECT 1 FROM handoff_agents WHERE branch_id = $1 AND lower(email) = lower($2)) AS present",
         )
         .bind::<diesel::sql_types::Uuid, _>(actor.branch_id)
         .bind::<diesel::sql_types::Text, _>(&email)
-        .get_result::<IdRow>(&mut conn)
-        .optional()
+        .get_result::<DuplicateRow>(&mut conn)
         .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, format!("check agent: {e}")))?;
-        if duplicate.is_some() {
+        if duplicate.present {
             return Err(api_error(
                 StatusCode::CONFLICT,
                 format!("an agent with {email} already exists in this workspace"),
@@ -123,7 +122,7 @@ pub async fn create_agent(
 }
 
 #[derive(diesel::QueryableByName)]
-struct IdRow {
-    #[diesel(sql_type = diesel::sql_types::Uuid)]
-    id: uuid::Uuid,
+struct DuplicateRow {
+    #[diesel(sql_type = diesel::sql_types::Bool)]
+    present: bool,
 }

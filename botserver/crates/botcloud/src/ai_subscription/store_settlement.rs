@@ -5,7 +5,7 @@ use crate::ai_subscription::store_ledger::{
 };
 use crate::ai_subscription::types::{AiLedgerState, LedgerEntryView};
 use diesel::prelude::*;
-use diesel::sql_types::{BigInt, Text, Uuid as SqlUuid};
+use diesel::sql_types::{BigInt, Uuid as SqlUuid};
 use serde::Deserialize;
 use uuid::Uuid;
 

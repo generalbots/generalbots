@@ -18,7 +18,7 @@ use super::storage::{
     save_document_to_drive,
 };
 use super::utils::{
-    format_document_content, format_document_content_with_id, format_document_list_item,
+    format_document_content_with_id, format_document_list_item,
     format_error, format_relative_time,
     html_escape,
 };

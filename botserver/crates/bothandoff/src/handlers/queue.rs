@@ -16,7 +16,7 @@ use diesel::RunQueryDsl;
 /// `GET /api/handoff/queue` — open handoffs only, newest wait first within
 /// priority. Completed rows are kept as history (the transcript tab), never
 /// listed as pending work.
-pub async fn list_queue(
+pub(crate) async fn list_queue(
     headers: HeaderMap,
 ) -> Result<Json<Vec<QueueEntry>>, (StatusCode, String)> {
     let actor = require_actor(&headers)?;
@@ -87,7 +87,7 @@ pub async fn claim_item(
         .get_result::<IdRow>(&mut conn)
         .optional()
         .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, format!("claim handoff: {e}")))?;
-    if won.is_none() {
+    if won.map(|row| row.id) != Some(id) {
         return Err(claim_conflict(&mut conn, actor.branch_id, id));
     }
 

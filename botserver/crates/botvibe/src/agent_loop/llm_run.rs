@@ -328,7 +328,6 @@ impl AgentLoop {
                         "{} Workspace unchanged since the previous review; stopped repeating the same work.",
                         review_failure.clone().unwrap_or_default()
                     );
-                    review_failure = Some(reason.clone());
                     self.finish_truthfully(run, "Agent finished", Some(&reason)).await;
                     return;
                 }

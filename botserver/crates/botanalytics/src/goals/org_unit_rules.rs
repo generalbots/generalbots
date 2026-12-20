@@ -91,6 +91,7 @@ impl OrgUnitIndex {
     }
 
     /// Every unit at or below `root`, including the root itself.
+    #[cfg(test)]
     pub(crate) fn subtree_of(&self, root: Uuid) -> Vec<Uuid> {
         let mut units: Vec<Uuid> = self
             .parents

@@ -28,7 +28,7 @@ use super::xlsx_cell_dimension::expand_dimension;
 use super::xlsx_cell_emit::parse_cell_key;
 use super::xlsx_cell_match::{matches_source, source_parts};
 use super::xlsx_cell_scan::{
-    parse_reference, scan_sheet, ScannedCell, ScannedRow, ScannedSheet,
+    scan_sheet, ScannedCell, ScannedRow, ScannedSheet,
 };
 use super::xlsx_cell_shared::{shared_derived_formulas, shared_rewrites, SharedRewrite};
 use super::xlsx_formula::formulas_equivalent;

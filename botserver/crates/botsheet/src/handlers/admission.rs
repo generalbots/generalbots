@@ -7,13 +7,16 @@
 
 use axum::{http::StatusCode, Json};
 use botcore::{
-    AdmissionError, AdmissionPermit, AdmissionSnapshot, CgroupMemory, CgroupSource, ImportBudget,
-    MemoryAdmission, MemoryPolicy, WorkClass,
+    AdmissionError, AdmissionPermit, AdmissionSnapshot, ImportBudget,
+    MemoryAdmission, WorkClass,
 };
 use botsheet_core::types::Spreadsheet;
 
 pub use botcore::WorkClass as SheetWorkClass;
 
+#[cfg(test)]
+use botcore::{CgroupMemory, CgroupSource, MemoryPolicy};
+#[cfg(test)]
 const MIB: u64 = 1024 * 1024;
 
 /// The process-wide gate (#3717). Sheets shares the budget and the tenant

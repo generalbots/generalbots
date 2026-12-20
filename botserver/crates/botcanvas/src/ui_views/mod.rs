@@ -4,7 +4,6 @@ mod elements;
 mod forms;
 
 pub use elements::canvas_elements_svg;
-pub(crate) use elements::render_element_svg;
 pub use forms::{canvas_settings, new_canvas_form};
 
 pub async fn canvas_detail(

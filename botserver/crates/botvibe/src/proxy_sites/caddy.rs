@@ -413,5 +413,5 @@ pub(crate) fn site_block_with_mode(slug: &str, python: bool, tls_internal: bool)
         SiteEnv::Production,
         &crate::publish::published_domain(),
     );
-    site_block_for_target(&target, slug, python, tls_internal)
+    super::caddy_config::site_block_for_target(&target, slug, python, tls_internal)
 }

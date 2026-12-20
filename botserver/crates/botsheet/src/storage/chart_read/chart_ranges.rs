@@ -50,17 +50,7 @@ pub(crate) struct ResolvedChartData {
     pub(crate) series: Vec<ResolvedChartSeries>,
 }
 
-/// Resolves a chart range reference against the matching worksheet and
-/// returns the cell strings in row-major order.
-pub(crate) fn resolve_range_values(
-    range: &str,
-    default_ws: usize,
-    worksheets: &[Worksheet],
-) -> Vec<f64> {
-    resolve_values_checked(range, default_ws, worksheets).0
-}
-
-/// Like [`resolve_range_values`], also reporting why a reference is empty.
+/// Resolve numeric cells in row-major order and report why a reference is empty.
 pub(crate) fn resolve_values_checked(
     range: &str,
     default_ws: usize,

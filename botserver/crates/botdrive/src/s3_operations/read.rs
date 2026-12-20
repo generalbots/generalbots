@@ -1,13 +1,10 @@
 use anyhow::{Context, Result};
 use botlib::traits::{DriveChildrenPage, DriveListEntry};
-use hmac::{Hmac, Mac};
 use log::{debug, info, warn};
 use s3::Bucket;
-use sha2::{Digest, Sha256};
 use std::sync::Arc;
 
 use crate::s3_repository::S3Repository;
-use crate::s3_shims::{ObjectMetadata, S3ObjectInfo};
 
 impl S3Repository {
     pub async fn put_object_direct(

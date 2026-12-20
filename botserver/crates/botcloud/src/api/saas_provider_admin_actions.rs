@@ -32,7 +32,7 @@ pub(crate) async fn upsert_saas_provider_domain(
     }
     let host = validate_domain_claim(&snapshot, provider_id, &body.host, verify)
         .map_err(api_error)?;
-    let result = diesel::sql_query(
+    diesel::sql_query(
         "INSERT INTO saas_provider_domains \
          (provider_id, normalized_host, verified_at, revoked_at, created_at) \
          VALUES ($1, $2, CASE WHEN $3 THEN NOW() ELSE NULL END, \

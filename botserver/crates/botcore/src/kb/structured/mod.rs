@@ -24,4 +24,6 @@ pub use index_types::{
     BackfillEntry, BackfillReport, DocumentRecord, IndexDocument, IndexStatus, RetrievedChunk,
 };
 pub use upsert::{UpsertPoint, VectorSlot, DEFAULT_VECTOR_DIMENSION};
+// Storage backends implement this contract outside botcore, alongside the in-memory index.
+pub use vector_index::adapter::{validate_points, KbVectorStore, QdrantPayload, QdrantPoint, StoreError};
 pub use vector_index::{InMemoryKbIndex, IndexError, SearchHit};

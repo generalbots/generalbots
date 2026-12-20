@@ -771,7 +771,8 @@ async fn os_firmware_status(
 #[derive(serde::Deserialize)]
 struct FirmwareActionRequest {
     action: String,
-    device: Option<String>,
+    #[serde(rename = "device")]
+    _device: Option<String>,
 }
 
 async fn os_firmware_action(

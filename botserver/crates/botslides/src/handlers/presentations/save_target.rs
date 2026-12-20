@@ -87,7 +87,6 @@ pub fn stale_revision_rejection(
 #[derive(Debug, Clone)]
 pub struct SourceWriteOutcome {
     pub target: SaveTargetInfo,
-    pub version: SourceVersion,
     pub in_place: bool,
     /// True when the opened object could not be conditionally replaced and a
     /// unique safe copy was written instead.
@@ -239,7 +238,6 @@ pub async fn write_source_back<D: DriveOps>(
                             path: destination.key,
                             in_place: true,
                         },
-                        version,
                         in_place: true,
                         used_unique_copy: false,
                     });
@@ -307,7 +305,6 @@ pub async fn write_source_back<D: DriveOps>(
                     path: destination.key,
                     in_place: false,
                 },
-                version,
                 in_place: false,
                 used_unique_copy: false,
             })
@@ -367,7 +364,6 @@ async fn write_unique_copy<D: DriveOps>(
             path: key,
             in_place: false,
         },
-        version,
         in_place: false,
         used_unique_copy: true,
     })

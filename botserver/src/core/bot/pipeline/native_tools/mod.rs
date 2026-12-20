@@ -6,9 +6,8 @@
 //!
 //! Split by tool family: `vm_exec` (program execution and its repair/render
 //! helpers), `terminal` (live PTY runs), `web_fetch` (one public page),
-//! `web_search` (a web search), `web_steps` (every search and read as a step),
-//! `web_prefetch` (named pages read ahead for engines without tools) and
-//! this module (capture buffer, chat send/persist and the dispatch table).
+//! `web_search` (a web search), `web_steps` (each search and read as a step)
+//! and this module (capture buffer, chat send/persist and the dispatch table).
 
 use super::types::SessionIdentity;
 use std::collections::HashMap;
@@ -35,7 +34,8 @@ mod vm_trace;
 #[cfg(feature = "agent-vm")]
 pub mod vm_turn_engine;
 pub(super) mod web_fetch;
-pub(super) mod web_prefetch;
+#[cfg(test)]
+mod web_prefetch;
 #[cfg(any(feature = "research", feature = "web-search"))]
 pub(super) mod web_search;
 pub mod web_steps;

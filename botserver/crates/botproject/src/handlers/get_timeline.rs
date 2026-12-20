@@ -1,5 +1,4 @@
 use super::*;
-use crate::import::ImportResult;
 use botsecurity_core::upload_policy::{self, UploadClass};
 
 pub async fn get_timeline(

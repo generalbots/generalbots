@@ -1,7 +1,6 @@
 use std::sync::Arc;
 
 use axum::extract::ws::{Message, WebSocket};
-use futures_util::SinkExt;
 
 use crate::security::auth_api::types::AuthenticatedUser;
 use botcore::shared::utils::DbPool;

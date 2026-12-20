@@ -7,7 +7,7 @@
 
 use std::collections::HashMap;
 
-use super::{ModelMode, FREE_ENDPOINT, FREE_MODEL, FREE_PROVIDER};
+use super::{FREE_ENDPOINT, FREE_MODEL, FREE_PROVIDER};
 
 /// Local chat-completions endpoint bound by the on-device engine.
 const LOCAL_ENGINE_URL: &str = "http://localhost:8081/v1/chat/completions";
@@ -26,16 +26,6 @@ pub enum Target {
         key: Option<String>,
         provider: Option<String>,
     },
-}
-
-impl Target {
-    pub fn mode(&self) -> ModelMode {
-        match self {
-            Self::Free => ModelMode::Free,
-            Self::Local { .. } => ModelMode::Local,
-            Self::OwnKey { .. } => ModelMode::OwnKey,
-        }
-    }
 }
 
 /// The last four characters of a stored key, for a masked field; nothing

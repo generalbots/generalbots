@@ -14,9 +14,9 @@
 //!    [`InMemoryKbIndex::insert`], so id emptiness, finite non-empty vectors,
 //!    dimension consistency, required payload fields, `stable_id` agreement and
 //!    tenant/ACL agreement behave **exactly** as in the in-process consumer.
-//!    The only adapter-specific precondition is [`VectorSlot::is_ready`]: the
+//!    The only adapter-specific precondition is [`VectorSlot::is_ready`](super::super::VectorSlot::is_ready): the
 //!    runtime must replace the reserved slot with a real embedding first.
-//! 2. Replace the reserved [`VectorSlot`] with an embedding produced outside
+//! 2. Replace the reserved [`VectorSlot`](super::super::VectorSlot) with an embedding produced outside
 //!    `botcore` (e.g. `botqdrant::embedding::EmbeddingGenerator::
 //!    generate_text_embedding`, fed with the chunk's `content` from the
 //!    source document). The embedding is the only place text crosses the

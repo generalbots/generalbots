@@ -48,8 +48,6 @@ pub(super) struct Attempt<'a> {
     pub style_css: &'a str,
     pub budget: &'a mut RunBudget,
     pub attempt: usize,
-    pub engine_type: Option<&'a str>,
-    pub engine_provider: Option<&'a str>,
 }
 
 /// Aborts a spawned task when dropped, ensuring the LLM HTTP request and the
@@ -82,7 +80,6 @@ pub(super) async fn stream_attempt(request: Attempt<'_>) -> AttemptOutcome {
         style_css,
         budget,
         attempt,
-        ..
     } = request;
 
     let mut full_response = String::new();

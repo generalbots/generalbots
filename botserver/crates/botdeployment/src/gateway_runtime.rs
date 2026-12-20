@@ -67,6 +67,7 @@ pub fn validate_overrides(overrides: &RuntimeOverrides) -> Result<(), String> {
 /// `[A-Za-z0-9+/=]` alphabet) and decoded by the shell while the unit file is
 /// created, so a newline or heredoc terminator in the request cannot add
 /// commands or systemd directives to the root shell script/unit.
+#[cfg(test)]
 fn bootstrap_script(database_url: Option<&str>) -> Result<String, String> {
     bootstrap_script_with_overrides(database_url, &RuntimeOverrides::default())
 }

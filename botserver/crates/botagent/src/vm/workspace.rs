@@ -46,23 +46,20 @@ pub async fn ensure_conversation_folder(
         return Ok(row.folder_path);
     }
 
-    exec_in_vm(
-        state,
-        &session.vm_name,
-        &["mkdir".into(), "-p".into(), folder_path.clone()],
-    )
-    .await?;
-    for sub in ["output", "program", "data"] {
-        let sub_path = format!("{folder_path}/{sub}");
-        if let Err(e) = exec_in_vm(
+    let (created, _, _) = exec_in_vm(state, &session.vm_name, &folder_command(&folder_path)).await?;
+    if !created {
+        // mkdir attempts each path. A subfolder failure is recoverable, but
+        // never persist a conversation folder unless its root is available.
+        let (root_created, _, _) = exec_in_vm(
             state,
             &session.vm_name,
-            &["mkdir".into(), "-p".into(), sub_path.clone()],
+            &["mkdir".into(), "-p".into(), folder_path.clone()],
         )
-        .await
-        {
-            tracing::warn!("failed to create conversation subfolder {sub_path}: {e:?}");
+        .await?;
+        if !root_created {
+            return Err(internal("failed to create conversation folder".to_string()));
         }
+        tracing::warn!("failed to create all conversation subfolders");
     }
 
     let mut conn = state

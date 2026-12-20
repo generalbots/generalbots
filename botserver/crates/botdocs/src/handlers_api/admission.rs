@@ -8,12 +8,15 @@
 
 use axum::{http::StatusCode, Json};
 use botcore::{
-    AdmissionError, AdmissionPermit, AdmissionSnapshot, CgroupMemory, CgroupSource, ImportBudget,
-    MemoryAdmission, MemoryPolicy, WorkClass,
+    AdmissionError, AdmissionPermit, AdmissionSnapshot, ImportBudget,
+    MemoryAdmission, WorkClass,
 };
 
 pub use botcore::WorkClass as DocsWorkClass;
 
+#[cfg(test)]
+use botcore::{CgroupMemory, CgroupSource, MemoryPolicy};
+#[cfg(test)]
 const MIB: u64 = 1024 * 1024;
 
 /// Process-wide gate (#3717). Docs shares one budget and one tenant share with

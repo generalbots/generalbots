@@ -242,6 +242,7 @@ impl VerificationReport {
         )
     }
 
+    #[cfg(test)]
     pub(crate) fn badge(&self) -> &'static str {
         if self.verified() {
             "verified"

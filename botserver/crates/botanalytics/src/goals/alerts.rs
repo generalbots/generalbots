@@ -358,6 +358,7 @@ pub(crate) fn within_window(created_at: DateTime<Utc>, now: DateTime<Utc>, days:
 
 /// Severity tally used by the weekly digest. Kept pure so the counts the
 /// endpoint reports can be asserted without a database.
+#[cfg(test)]
 pub(crate) fn count_by_severity<'a, I>(severities: I) -> std::collections::BTreeMap<String, i64>
 where
     I: IntoIterator<Item = &'a str>,

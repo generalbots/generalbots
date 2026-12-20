@@ -201,6 +201,7 @@ async fn lookup_original_docx(
 
 /// The stored package for a document: the process cache first, then the Drive
 /// copy written beside the HTML. The Drive copy is what survives a restart.
+#[cfg(test)]
 async fn original_docx(
     store: &dyn DocxSourceStore,
     user_identifier: &str,

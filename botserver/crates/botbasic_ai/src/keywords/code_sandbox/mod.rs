@@ -168,7 +168,9 @@ mod success;
 
 pub use execute_file::*;
 pub use generate_python_lxc_config::*;
-pub(crate) use path_validation::{validate_sandbox_file_path, SandboxPathError};
+pub(crate) use path_validation::validate_sandbox_file_path;
+#[cfg(all(test, unix))]
+use path_validation::SandboxPathError;
 pub use preview_store::{
     classify, shared, PreviewEntry, PreviewStatus, PreviewStore, DEFAULT_CAPACITY, DEFAULT_TTL_MS,
 };

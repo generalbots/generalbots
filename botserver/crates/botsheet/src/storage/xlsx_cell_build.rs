@@ -12,7 +12,7 @@ use botsheet_core::types::{PassthroughWarning, PassthroughWarningCode};
 use super::xlsx_cell_cache::FormulaCache;
 use super::xlsx_cell_emit::parse_attributes;
 use super::xlsx_shared_strings::SharedStrings;
-use super::xlsx_xml::{is_spreadsheet_ns, xml_escape as escape_xml, xml_unescape as unescape_xml, XmlScanner};
+use super::xlsx_xml::{is_spreadsheet_ns, xml_escape as escape_xml, XmlScanner};
 
 /// What the model asks a cell to store.
 pub(super) enum Desired {
@@ -65,10 +65,6 @@ pub(super) fn desired_cell(cell: &CellData) -> Desired {
 
 fn xml_escape(s: &str) -> String {
     escape_xml(s, true)
-}
-
-fn xml_unescape(s: &str) -> String {
-    unescape_xml(s)
 }
 
 /// Opens a `<c>` element with the source's qualified name and attributes, or

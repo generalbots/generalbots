@@ -7,6 +7,7 @@ use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
 
 /// #2791 — an unpredictable, non-world-writable remote staging directory.
+#[cfg(test)]
 fn remote_cert_staging_dir(container: &str) -> String {
     format!("/tmp/gb-certs-{}-{}", container, uuid::Uuid::new_v4())
 }

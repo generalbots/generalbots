@@ -20,14 +20,12 @@ pub(crate) const LEDGER_JSON: &str = "jsonb_build_object(\
     'customer_org_id', l.customer_org_id, 'customer_branch_id', l.customer_branch_id, \
     'seller_org_id', l.seller_org_id, 'subscription_id', l.subscription_id, \
     'bot_id', l.bot_id, 'model_id', l.model_id, 'model_class', l.model_class, \
-    'offer_id', l.offer_id, 'offer_revision_id', l.offer_revision_id, \
     'billable_source_type', l.billable_source_type, \
     'billable_source_id', l.billable_source_id, \
     'source_timestamp', l.source_timestamp, 'reserved_units', l.reserved_units, \
     'accepted_units', l.accepted_units, 'state', l.state, \
     'period_start', l.period_start, 'period_end', l.period_end, \
     'currency', l.currency, \
-    'overage_rate_micros_per_unit', l.overage_rate_micros_per_unit, \
     'platform_fee_micros_per_unit', l.platform_fee_micros_per_unit, \
     'charge_micros', l.charge_micros, 'platform_fee_micros', l.platform_fee_micros) AS body";
 
@@ -43,8 +41,6 @@ pub(crate) struct LedgerRecord {
     pub bot_id: Uuid,
     pub model_id: String,
     pub model_class: String,
-    pub offer_id: Option<Uuid>,
-    pub offer_revision_id: Option<Uuid>,
     pub billable_source_type: String,
     pub billable_source_id: String,
     pub source_timestamp: DateTime<Utc>,
@@ -54,7 +50,6 @@ pub(crate) struct LedgerRecord {
     pub period_start: DateTime<Utc>,
     pub period_end: DateTime<Utc>,
     pub currency: String,
-    pub overage_rate_micros_per_unit: i64,
     pub platform_fee_micros_per_unit: i64,
     pub charge_micros: i64,
     pub platform_fee_micros: i64,

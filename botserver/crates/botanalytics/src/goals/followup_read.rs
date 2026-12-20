@@ -30,8 +30,6 @@ pub(super) struct ContextRow {
     #[diesel(sql_type = Text)]
     pub(super) period: String,
     #[diesel(sql_type = Text)]
-    pub(super) objective_status: String,
-    #[diesel(sql_type = Text)]
     pub(super) kr_status: String,
     #[diesel(sql_type = SqlUuid)]
     pub(super) key_result_owner: Uuid,
@@ -163,7 +161,7 @@ pub(super) fn load_context(
 ) -> Result<Option<ContextRow>, GoalsError> {
     diesel::sql_query(
         "SELECT k.id AS key_result_id, k.title AS key_result_title, o.id AS objective_id, \
-                o.title AS objective_title, o.period, o.status AS objective_status, \
+                o.title AS objective_title, o.period, \
                 k.status AS kr_status, k.owner_id AS key_result_owner, \
                 o.owner_id AS objective_owner, COALESCE(NULLIF(u.username, ''), u.email) AS owner_name, \
                 o.visibility, o.department_id, o.team_id, o.archived_at, k.unit, \

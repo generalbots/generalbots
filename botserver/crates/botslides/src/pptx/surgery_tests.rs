@@ -10,6 +10,15 @@ use zip::{CompressionMethod, ZipArchive};
 const SLIDE1: &str = "ppt/slides/slide1.xml";
 const SLIDE2: &str = "ppt/slides/slide2.xml";
 
+#[test]
+fn adding_the_first_slide_expands_the_empty_list_and_keeps_its_attributes() {
+    let empty = presentation("").replace("<p:sldIdLst></p:sldIdLst>", r#"<p:sldIdLst custom="yes"/>"#);
+    let tag = r#"<p:sldId id="256" r:id="rId2"/>"#;
+    let updated = super::replace_slide_ids(&empty, &[tag.to_string()]);
+    let expected = presentation(tag).replace("<p:sldIdLst>", r#"<p:sldIdLst custom="yes">"#);
+    assert_eq!(updated, Ok(expected));
+}
+
 fn presentation(slide_ids: &str) -> String {
     format!(
         "<p:presentation xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" \

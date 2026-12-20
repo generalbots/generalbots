@@ -25,7 +25,6 @@ pub(crate) struct TableInfo {
     pub start_row: u32,
     pub start_col: u32,
     pub end_row: u32,
-    pub end_col: u32,
     pub columns: Vec<String>,
 }
 
@@ -194,7 +193,6 @@ fn parse_table(xml: &str, sheet_index: usize) -> Option<TableInfo> {
         start_row: data_start,
         start_col: first.1.min(second.1),
         end_row: data_end.max(data_start),
-        end_col: first.1.max(second.1),
         columns,
     })
 }

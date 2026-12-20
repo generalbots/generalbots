@@ -135,7 +135,7 @@ pub(crate) fn load_credit_row(
         .get_result(conn)
         .optional()
         .map_err(|error| db_err(error, "billing credit review lock credit"))?;
-        if found.is_none() {
+        if found.map(|row| row.id) != Some(credit_id) {
             return Ok(None);
         }
     }

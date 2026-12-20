@@ -174,7 +174,6 @@ pub async fn preview_growth_plan_initiatives(
             existing_projects,
             period_start: draft.revenue.target_window_start,
             period_end: draft.revenue.target_window_end,
-            target_period: draft.period.clone(),
             currency: draft.currency.clone(),
             rerun_unit_id: request.rerun_unit_id,
             pinned_item_keys: request.pinned_item_keys.clone(),
@@ -206,7 +205,7 @@ pub async fn preview_growth_plan_initiatives(
                     map
                 }),
         };
-        let mut initiatives = propose_initiatives(&context)?;
+        let initiatives = propose_initiatives(&context)?;
         draft.revision = draft.revision.saturating_add(1);
         let mut work_items = decompose_work_items(&context, &initiatives);
         let assignment = assign_work(&AssignmentRequest {

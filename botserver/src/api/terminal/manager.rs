@@ -45,7 +45,7 @@ impl TerminalManager {
     /// Create a PTY bound to the authenticated owner. Both the scope and the
     /// capability are stored on the session so later list/kill/WS operations
     /// can be checked against them.
-    pub fn create_scoped_session(
+    pub(crate) fn create_scoped_session(
         &self,
         shell: String,
         cwd: String,
@@ -76,7 +76,7 @@ impl TerminalManager {
     /// WS handshake gate: resolve a session only if the caller presents its
     /// unguessable capability and (when the auth middleware supplied one)
     /// matches the exact user + tenant that created it.
-    pub fn get_session_scoped(
+    pub(crate) fn get_session_scoped(
         &self,
         id: &str,
         user: Option<&AuthenticatedUser>,
@@ -90,7 +90,7 @@ impl TerminalManager {
 
     /// List ONLY the caller's sessions. There is deliberately no unscoped
     /// variant: process-wide enumeration is what exposed every user's PTY id.
-    pub fn list_sessions_for(&self, scope: &SessionScope) -> Vec<serde_json::Value> {
+    pub(crate) fn list_sessions_for(&self, scope: &SessionScope) -> Vec<serde_json::Value> {
         let sessions = self
             .sessions
             .lock()
@@ -120,7 +120,7 @@ impl TerminalManager {
     /// Kill a session only for its exact owner. Cross-user / cross-tenant
     /// requests (and unknown ids) all fail with the same error so the endpoint
     /// cannot be used to probe which sessions exist.
-    pub async fn kill_session_scoped(
+    pub(crate) async fn kill_session_scoped(
         &self,
         id: &str,
         user: &AuthenticatedUser,

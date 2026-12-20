@@ -2,8 +2,6 @@
 
 use super::*;
 
-pub(crate) const DEFAULT_TIMEOUT_SECS: u64 = 600;
-
 pub(crate) const MAX_TOOL_RESULT_CHARS: usize = 4000;
 
 pub(crate) const MAX_TOOL_RETRIES: u32 = 2;

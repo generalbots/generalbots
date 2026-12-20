@@ -105,6 +105,7 @@ fn render_endpoint(endpoint: &LayoutEndpoint) -> Value {
 }
 
 /// The layout routes, each with its parameters and returned JSON shape.
+#[cfg(test)]
 pub(super) fn layout_catalog() -> Vec<Value> {
     LAYOUT_ENDPOINTS.iter().map(render_endpoint).collect()
 }

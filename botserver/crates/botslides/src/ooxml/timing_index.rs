@@ -104,6 +104,7 @@ pub(crate) fn parse_u32_attr(element: &Element, name: &str) -> Option<u32> {
 }
 
 /// Shape ids in document order (`p:sp` only, matching `scan_shapes`).
+#[cfg(test)]
 pub(crate) fn scan_shape_ids(xml: &str) -> Vec<Option<u32>> {
     let Ok(document) = Document::parse(xml) else {
         return Vec::new();

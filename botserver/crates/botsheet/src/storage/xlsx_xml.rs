@@ -39,12 +39,6 @@ pub(crate) struct XmlTag {
     pub closing: bool,
 }
 
-impl XmlTag {
-    pub(crate) fn prefix_sep(&self) -> &'static str {
-        if self.prefix.is_empty() { "" } else { ":" }
-    }
-}
-
 pub(crate) struct XmlScanner<'a> {
     xml: &'a str,
     cursor: usize,

@@ -107,6 +107,7 @@ fn options(list: &[CliModel]) -> Vec<am::ModelOption> {
 }
 
 /// The enabled ids: what was stored, else only the CLI default.
+#[cfg(test)]
 fn effective_enabled(stored: Option<Vec<String>>) -> Vec<String> {
     am::effective(stored, DEFAULT_ID)
 }

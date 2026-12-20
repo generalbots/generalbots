@@ -261,7 +261,7 @@ fn folder_row(
 
 /// Renders the rail rows. `current` is the folder the list is showing, so the
 /// reader always sees which mailbox is open.
-pub fn folder_nav_html(
+fn folder_nav_html(
     counts: &HashMap<String, FolderCount>,
     custom: &[String],
     current: &str,

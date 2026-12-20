@@ -10,7 +10,7 @@
 use super::timing_index::{build_shape_index, first_cnvpr_id, owning_shape, parse_u32_attr};
 use super::xml::{attr_any_local, attr_unprefixed, Document, Element};
 
-pub(crate) use super::timing_index::{count_non_table_graphic_frames, scan_shape_ids};
+pub(crate) use super::timing_index::count_non_table_graphic_frames;
 use super::timing_model::{
     BuildEntry, ConnectorLink, DependencySummary, EffectTarget, TransitionInfo, TriggerInfo,
 };

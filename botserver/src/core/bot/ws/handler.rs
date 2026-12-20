@@ -67,6 +67,7 @@ pub struct WsQuery {
 }
 
 /// Treats empty or whitespace-only strings as absent.
+#[cfg(test)]
 fn non_blank(value: Option<String>) -> Option<String> {
     value.filter(|s| !s.trim().is_empty())
 }

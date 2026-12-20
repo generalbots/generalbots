@@ -1,7 +1,7 @@
 //! Authoritative sale-line validation for POS checkout (#4439).
 
 use diesel::prelude::*;
-use diesel::sql_types::{Text, Uuid as SqlUuid};
+use diesel::sql_types::Uuid as SqlUuid;
 use rust_decimal::Decimal;
 use serde_json::json;
 use uuid::Uuid;

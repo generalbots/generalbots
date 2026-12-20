@@ -73,10 +73,9 @@ pub fn read_request(stream: &mut TcpStream) -> Result<Option<Request>, String> {
             headers.push((key.trim().to_ascii_lowercase(), value.trim().to_string()));
         }
     }
-    let content_length = headers
-        .iter()
-        .find(|(key, _)| key == "content-length")
-        .and_then(|(_, value)| value.trim().parse::<usize>().ok())
+    let mut request = Request { method, path, headers, body: Vec::new() };
+    let content_length = request.header("content-length")
+        .and_then(|value| value.trim().parse::<usize>().ok())
         .unwrap_or(0);
     let mut body: Vec<u8> = buffer[header_end + 4..].to_vec();
     while body.len() < content_length {
@@ -89,12 +88,8 @@ pub fn read_request(stream: &mut TcpStream) -> Result<Option<Request>, String> {
         body.extend_from_slice(&chunk[..read]);
     }
     body.truncate(content_length);
-    Ok(Some(Request {
-        method,
-        path,
-        headers,
-        body,
-    }))
+    request.body = body;
+    Ok(Some(request))
 }
 
 pub fn write_head(

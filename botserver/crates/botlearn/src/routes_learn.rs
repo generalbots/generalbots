@@ -191,7 +191,7 @@ async fn unenroll_course_handler(
     Path(course_id): Path<Uuid>,
 ) -> Result<StatusCode, (StatusCode, String)> {
     let user_id = require_user(&headers, &user)?;
-    if durable_routes::unenroll(&headers, user_id, course_id).await? {
+    if durable_routes::unenroll(user_id, course_id).await? {
         return Ok(StatusCode::NO_CONTENT);
     }
     content_store::unenroll_user(user_id, course_id);

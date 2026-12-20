@@ -42,7 +42,7 @@ pub(crate) struct CreateAttemptInput {
 pub(crate) enum CreateAttemptOutcome {
     Created(AttemptRow),
     Existing(AttemptRow),
-    ReviewRequired(AttemptRow),
+    ReviewRequired,
     AddressUnavailable,
 }
 
@@ -203,7 +203,7 @@ fn replay_outcome(existing: AttemptRow, fingerprint: &str) -> CreateAttemptOutco
     if existing.request_fingerprint == fingerprint {
         CreateAttemptOutcome::Existing(existing)
     } else {
-        CreateAttemptOutcome::ReviewRequired(existing)
+        CreateAttemptOutcome::ReviewRequired
     }
 }
 

@@ -67,7 +67,6 @@ pub async fn enroll(
 }
 
 pub async fn unenroll(
-    headers: &HeaderMap,
     user_id: Uuid,
     course_id: Uuid,
 ) -> Result<bool, (StatusCode, String)> {

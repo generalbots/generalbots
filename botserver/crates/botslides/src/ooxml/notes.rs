@@ -12,7 +12,7 @@
 
 use super::paragraphs::plan_shape;
 use super::plan::ShapePatch;
-use super::scan::{find_open, scan_shapes, Shape};
+use super::scan::{scan_shapes, Shape};
 
 /// Placeholder types that carry no speaker text.
 const NON_TEXT_PLACEHOLDERS: [&str; 5] = ["sldNum", "sldImg", "hdr", "ftr", "dt"];

@@ -1,8 +1,7 @@
 use super::parse::{classify_status, percent_encode, truncate};
 use crate::external::types::SyncError;
-use chrono::{DateTime, Duration, Utc};
+use chrono::{DateTime, Utc};
 use serde::Deserialize;
-use serde_json::Value;
 
 /// OAuth endpoints.
 const AUTH_URL: &str = "https://accounts.google.com/o/oauth2/v2/auth";

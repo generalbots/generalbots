@@ -71,12 +71,9 @@ struct CountRow {
 
 #[derive(QueryableByName)]
 #[diesel(check_for_backend(diesel::pg::Pg))]
-#[allow(dead_code)]
 struct RateRow {
     #[diesel(sql_type = Integer)]
     counter: i32,
-    #[diesel(sql_type = BigInt)]
-    expires_at_ms: i64,
 }
 
 #[derive(Clone)]
@@ -438,7 +435,7 @@ impl PgAuthStore {
                 .execute(&mut conn)
                 .map_err(|error| format!("scale rate lock failed: {error}"))?;
             let existing = diesel::sql_query(
-                "SELECT counter, expires_at_ms FROM scale_rate_limits \
+                "SELECT counter FROM scale_rate_limits \
                  WHERE tenant_id = $1 AND identity = $2 AND route = $3 AND window_start_ms = $4",
             )
             .bind::<Text, _>(&request.tenant_id)

@@ -84,7 +84,7 @@ async fn stream_llm_response_inner(
     // Classify engine type once for per-engine usage grouping. Kept here,
     // before the provider match, so every retry and every persisted turn uses
     // the same classification as the attempt that produced the answer.
-    let (engine_type, engine_provider) = {
+    let engine_type = {
         let cfg = botcore::config::ConfigManager::new(state.conn.clone());
         let config_value = |key: &str| -> String {
             match cfg.get_config(&bot_uuid, key, Some("")) {
@@ -99,7 +99,7 @@ async fn stream_llm_response_inner(
         let eu = config_value("llm-url");
         let em = config_value("llm-model");
         let cls = botsettings::usage_engine::classify_preference(model_preference, &bp, &eu, &em);
-        (cls.as_ref().map(|(e, _)| *e), cls.map(|(_, p)| p))
+        cls.map(|(engine, _)| engine)
     };
 
     // #3243 — the global provider fallback answers with the model and key
@@ -172,8 +172,6 @@ async fn stream_llm_response_inner(
                     style_css: &style_css,
                     budget: &mut budget,
                     attempt,
-                    engine_type,
-                    engine_provider: engine_provider.as_deref(),
                 })
                 .await;
                 let (full_response, mut content_buffer, reasoning_accumulated) = match outcome {

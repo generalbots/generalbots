@@ -1,6 +1,5 @@
 use crate::{BillingError, LimitValue, PlanConfig, PlanPrice, UsageMetric};
 use std::collections::HashMap;
-use uuid::Uuid;
 
 pub struct PlanManager {
     plans: HashMap<String, PlanConfig>,

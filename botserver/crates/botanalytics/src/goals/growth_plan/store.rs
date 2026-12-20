@@ -131,33 +131,6 @@ pub(crate) fn load_draft(
     }
 }
 
-pub(crate) fn find_draft_by_intent(
-    conn: &mut PgConnection,
-    org_id: Uuid,
-    branch_id: Uuid,
-    intent_key: &str,
-) -> Result<Option<Uuid>, GoalsError> {
-    let sql = "SELECT metadata FROM okr_activity_log \
-         WHERE org_id = $1 AND branch_id = $2 AND activity_type = $3 \
-           AND metadata->>'intent_key' = $4 \
-         ORDER BY created_at DESC, id DESC LIMIT 1";
-    diesel::sql_query(sql)
-        .bind::<SqlUuid, _>(org_id)
-        .bind::<SqlUuid, _>(branch_id)
-        .bind::<Text, _>(GROWTH_PLAN_DRAFT_ACTIVITY)
-        .bind::<Text, _>(intent_key)
-        .get_result::<MetadataRow>(conn)
-        .optional()
-        .map(|row| {
-            row.and_then(|row| {
-                row.metadata["draft_id"]
-                    .as_str()
-                    .and_then(|value| value.parse::<Uuid>().ok())
-            })
-        })
-        .map_err(|error| GoalsError::Database(error.to_string()))
-}
-
 pub(crate) fn save_publication(
     conn: &mut PgConnection,
     context: ActivityContext,
@@ -178,11 +151,12 @@ pub(crate) fn save_publication(
     Ok(())
 }
 
-pub(crate) fn load_publication(
+pub(crate) fn load_publication_by_key(
     conn: &mut PgConnection,
     org_id: Uuid,
     branch_id: Uuid,
     draft_id: Uuid,
+    idempotency_key: &str,
 ) -> Result<Option<PublicationRecord>, GoalsError> {
     let metadata = latest_metadata(
         conn,
@@ -195,40 +169,12 @@ pub(crate) fn load_publication(
         return Ok(None);
     };
     match serde_json::from_value::<PublicationRecord>(metadata["publication"].clone()) {
-        Ok(record) => Ok(Some(record)),
+        Ok(record) => Ok((record.idempotency_key == idempotency_key).then_some(record)),
         Err(error) => {
             log::warn!("growth plan publication {draft_id} metadata is unreadable: {error}");
             Ok(None)
         }
     }
-}
-
-pub(crate) fn load_publication_by_key(
-    conn: &mut PgConnection,
-    org_id: Uuid,
-    branch_id: Uuid,
-    idempotency_key: &str,
-) -> Result<Option<PublicationRecord>, GoalsError> {
-    let sql = "SELECT metadata FROM okr_activity_log \
-         WHERE org_id = $1 AND branch_id = $2 AND activity_type = $3 \
-           AND metadata->>'idempotency_key' = $4 \
-         ORDER BY created_at DESC, id DESC LIMIT 1";
-    let metadata = diesel::sql_query(sql)
-        .bind::<SqlUuid, _>(org_id)
-        .bind::<SqlUuid, _>(branch_id)
-        .bind::<Text, _>(GROWTH_PLAN_PUBLICATION_ACTIVITY)
-        .bind::<Text, _>(idempotency_key)
-        .get_result::<MetadataRow>(conn)
-        .optional()
-        .map_err(|error| GoalsError::Database(error.to_string()))?
-        .map(|row| row.metadata);
-    let Some(metadata) = metadata else {
-        return Ok(None);
-    };
-    Ok(serde_json::from_value::<PublicationRecord>(
-        metadata["publication"].clone(),
-    )
-    .ok())
 }
 
 pub(crate) fn save_consent(

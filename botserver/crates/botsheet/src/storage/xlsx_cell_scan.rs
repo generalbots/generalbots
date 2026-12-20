@@ -26,19 +26,18 @@ pub(crate) struct ScannedCell {
     pub start: usize,
     pub end: usize,
     pub prefix: String,
-    pub qname: String,
     pub formula: Option<ScannedFormula>,
 }
 
 #[derive(Debug, Clone)]
 pub(crate) struct ScannedRow {
-    pub row: u32,
     pub prefix: String,
     pub qname: String,
     pub start: usize,
     pub open_end: usize,
     pub content_start: usize,
     pub content_end: usize,
+    #[cfg(test)]
     pub close_end: usize,
     pub self_closing: bool,
 }
@@ -71,7 +70,6 @@ struct PendingFormula {
 struct PendingCell {
     start: usize,
     prefix: String,
-    qname: String,
     reference: Option<String>,
     formula: Option<ScannedFormula>,
     pending_formula: Option<PendingFormula>,
@@ -137,7 +135,6 @@ pub(crate) fn scan_sheet(xml: &str) -> Result<ScannedSheet, String> {
                                 start: pending.start,
                                 end: tag.end,
                                 prefix: pending.prefix,
-                                qname: pending.qname,
                                 formula: pending.formula,
                             });
                         }
@@ -151,13 +148,13 @@ pub(crate) fn scan_sheet(xml: &str) -> Result<ScannedSheet, String> {
                         rows.insert(
                             row_number,
                             ScannedRow {
-                                row: row_number,
                                 prefix: pending.prefix,
                                 qname: pending.qname,
                                 start: pending.start,
                                 open_end: pending.open_end,
                                 content_start: pending.open_end,
                                 content_end: tag.start,
+                                #[cfg(test)]
                                 close_end: tag.end,
                                 self_closing: false,
                             },
@@ -201,7 +198,6 @@ pub(crate) fn scan_sheet(xml: &str) -> Result<ScannedSheet, String> {
         }
         if tag.local == "c" {
             let prefix = tag.prefix.clone();
-            let qname = tag.qname.clone();
             if tag.self_closing {
                 if let Some(reference) = plain(&tag, "r") {
                     if let Some((row, col)) = parse_reference(&reference) {
@@ -212,7 +208,6 @@ pub(crate) fn scan_sheet(xml: &str) -> Result<ScannedSheet, String> {
                             start: tag.start,
                             end: tag.end,
                             prefix,
-                            qname,
                             formula: None,
                         });
                     }
@@ -221,7 +216,6 @@ pub(crate) fn scan_sheet(xml: &str) -> Result<ScannedSheet, String> {
                 cell = Some(PendingCell {
                     start: tag.start,
                     prefix,
-                    qname,
                     reference: plain(&tag, "r"),
                     formula: None,
                     pending_formula: None,
@@ -236,13 +230,13 @@ pub(crate) fn scan_sheet(xml: &str) -> Result<ScannedSheet, String> {
                     rows.insert(
                         row_number,
                         ScannedRow {
-                            row: row_number,
                             prefix: tag.prefix.clone(),
                             qname: tag.qname.clone(),
                             start: tag.start,
                             open_end: tag.end,
                             content_start: tag.end,
                             content_end: tag.end,
+                            #[cfg(test)]
                             close_end: tag.end,
                             self_closing: true,
                         },

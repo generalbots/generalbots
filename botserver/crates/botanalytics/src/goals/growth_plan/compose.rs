@@ -211,7 +211,6 @@ pub fn compose_draft(input: ComposeInput<'_>) -> GrowthPlanDraft {
         existing_projects: input.request.existing_projects.clone(),
         period_start: target_start.or(revenue.target_window_start),
         period_end: target_end.or(revenue.target_window_end),
-        target_period: period.clone(),
         currency: revenue.currency.clone(),
         rerun_unit_id: None,
         pinned_item_keys: Vec::new(),
@@ -248,7 +247,6 @@ pub fn compose_draft(input: ComposeInput<'_>) -> GrowthPlanDraft {
     let notifications = build_notifications(
         input.draft_id,
         input.revision,
-        None,
         &[],
         &std::collections::BTreeMap::new(),
         None,

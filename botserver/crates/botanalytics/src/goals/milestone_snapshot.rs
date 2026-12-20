@@ -10,8 +10,6 @@ use super::milestone_store::{self as store, KrScope, MilestoneEventRecord, Miles
 use super::*;
 use std::collections::{HashMap, HashSet};
 
-pub(crate) const CHECKIN_SOURCE: &str = "milestone";
-
 pub(crate) fn load_project_map(
     conn: &mut PgConnection,
     org_id: Uuid,

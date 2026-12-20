@@ -179,11 +179,12 @@ impl GraphicGraphs {
 
     /// Verifies the patched package still carries every original graph frame
     /// and every graph part byte for byte.
+    #[cfg(test)]
     pub(crate) fn verify(&self, patched: &[u8]) -> Result<(), GraphFailure> {
         self.verify_with_chart_updates(patched, &BTreeMap::new())
     }
 
-    /// Like [`Self::verify`], but permits the named chart XML parts to hold the
+    /// Verify preservation, permitting the named chart XML parts to hold the
     /// exact bytes planned by the chart cache patcher (#4188). Every other graph
     /// part, frame and relationship still has to be byte-identical.
     pub(crate) fn verify_with_chart_updates(

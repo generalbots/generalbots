@@ -91,14 +91,6 @@ pub fn file_index_path(
         .key_for(&file_path(source_key, fingerprint, file_name))
 }
 
-/// Deterministic id of one `drive_files` row.
-pub fn file_index_id(scope: &TenantScope, source_key: &str) -> Uuid {
-    Uuid::new_v5(
-        &Uuid::NAMESPACE_DNS,
-        format!("{IMPORT_NAMESPACE}:file:{}:{}", scope.branch_id, source_key).as_bytes(),
-    )
-}
-
 /// Reduces a declared identifier to a bounded, path-safe token.
 fn bounded(value: &str, max: usize) -> String {
     let mut out = String::new();

@@ -176,8 +176,6 @@ fn cluster_rows(words: &[NormalizedWord]) -> Vec<Vec<usize>> {
             })
     });
 
-    let heights: Vec<f32> = words.iter().map(|word| word.bbox.height).collect();
-    let median_height = geometry::median(&heights).max(0.004);
     let mut rows: Vec<Vec<usize>> = Vec::new();
     let mut band: Option<BoundingBox> = None;
     for index in order {

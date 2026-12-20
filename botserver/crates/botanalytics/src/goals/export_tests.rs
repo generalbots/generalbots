@@ -11,6 +11,7 @@ use super::export_test_fixtures::*;
 use super::export_types::{ExportScope, ExportScopeInfo};
 use super::import_parse::parse_document;
 use super::import_types::ImportFormat;
+use super::org_unit_rules::OrgUnitIndex;
 use super::*;
 use std::collections::HashMap;
 

@@ -94,7 +94,7 @@ pub async fn health_check(
 }
 
 #[derive(serde::Deserialize)]
-pub(crate) struct HealthQuery {
+pub struct HealthQuery {
     deep: Option<u8>,
 }
 

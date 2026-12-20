@@ -51,6 +51,9 @@
 //! * `handlers` — the HTTP surface.
 
 mod apply;
+// Source metadata fixtures for the migration contract tests. The live
+// worker consumes bundles and does not use provider metadata directly.
+#[cfg(test)]
 mod adapters;
 mod audit;
 mod bundle;

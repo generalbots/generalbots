@@ -5,7 +5,7 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use super::{api_error, queue_conn, ApiError};
+use super::{api_error, queue_conn};
 use crate::auth::require_actor;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

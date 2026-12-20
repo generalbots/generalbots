@@ -168,18 +168,6 @@ pub(super) async fn handle_products_services(
     let result = tokio::task::spawn_blocking(move || {
         let mut conn = pool.get().ok()?;
 
-        let cat_map: std::collections::HashMap<String, String> = product_categories::table
-            .filter(product_categories::branch_id.eq(branch_id))
-            .select((product_categories::id, product_categories::name))
-            .load::<(Uuid, String)>(&mut conn)
-            .unwrap_or_else(|err| {
-                log::warn!("failed to load product categories: {err}");
-                Vec::new()
-            })
-            .into_iter()
-            .map(|(id, name)| (id.to_string(), name))
-            .collect();
-
         let mut db_query = services::table
             .filter(services::branch_id.eq(branch_id))
             .into_boxed();
@@ -210,16 +198,14 @@ pub(super) async fn handle_products_services(
                 services::id,
                 services::name,
                 services::description,
-                services::category,
                 services::service_type,
                 services::hourly_rate,
                 services::fixed_price,
                 services::currency,
-                services::duration_minutes,
                 services::is_active,
                 services::attributes,
             ))
-            .load::<(Uuid, String, Option<String>, Option<String>, String, Option<BigDecimal>, Option<BigDecimal>, String, Option<i32>, bool, serde_json::Value)>(&mut conn)
+            .load::<(Uuid, String, Option<String>, String, Option<BigDecimal>, Option<BigDecimal>, String, bool, serde_json::Value)>(&mut conn)
             .ok()?;
 
         if items.is_empty() {
@@ -227,11 +213,7 @@ pub(super) async fn handle_products_services(
         }
 
         let mut html = String::new();
-        for (id, name, desc, category, svc_type, hourly, fixed, currency, duration, is_active, attributes) in items {
-            let cat_id = category.unwrap_or_else(String::new);
-            let cat_str = cat_map.get(&cat_id).cloned().unwrap_or_else(|| {
-                if cat_id.is_empty() { "General".to_string() } else { cat_id }
-            });
+        for (id, name, desc, svc_type, hourly, fixed, currency, is_active, attributes) in items {
             let desc_str = desc.unwrap_or_default();
             let type_str = match svc_type.as_str() {
                 "hourly" => botlib::i18n::get(&locale, "products-type-hourly"),
@@ -283,7 +265,6 @@ pub(super) async fn handle_products_services(
                 "unit" => botlib::i18n::get(&locale, "products-unit-unit"),
                 _ => raw_unit,
             };
-            let duration_str = duration.map(|d| format!("{} min", d)).unwrap_or_else(|| "-".to_string());
             let active = is_active;
             let status_class = if active { "status-active" } else { "status-inactive" };
             let status_text = if active {

@@ -18,7 +18,7 @@ pub(super) struct AiAssistRequest {
 
 /// POST /api/learn/ai-assist — returns a concrete, template-based suggestion
 /// derived from the provided title/description (no fabricated "mock" text).
-pub async fn ai_assist_handler(
+pub(crate) async fn ai_assist_handler(
     Json(payload): Json<AiAssistRequest>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     let title = match payload.title {
@@ -46,7 +46,7 @@ pub(super) struct IssueCertPayload {
     score: Option<i32>,
 }
 
-pub async fn issue_certificate_handler(
+pub(crate) async fn issue_certificate_handler(
     Json(payload): Json<IssueCertPayload>,
 ) -> Result<Json<CertificationResponse>, (StatusCode, String)> {
     let score = match payload.score {
@@ -80,7 +80,7 @@ pub(super) struct AwardBadgePayload {
     badge_type: String,
 }
 
-pub async fn award_badge_handler(
+pub(crate) async fn award_badge_handler(
     mut state: State<Arc<GamificationService>>,
     Json(payload): Json<AwardBadgePayload>,
 ) -> Result<Json<AchievementResponse>, (StatusCode, String)> {
@@ -105,7 +105,7 @@ pub(super) struct LeaderboardQuery {
     limit: Option<usize>,
 }
 
-pub async fn get_leaderboard_handler(
+pub(crate) async fn get_leaderboard_handler(
     mut state: State<Arc<GamificationService>>,
     Query(query): Query<LeaderboardQuery>,
 ) -> Result<Json<Vec<LeaderboardEntry>>, (StatusCode, String)> {

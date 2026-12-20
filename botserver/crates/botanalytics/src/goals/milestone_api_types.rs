@@ -83,7 +83,6 @@ impl From<diesel::result::Error> for MilestoneError {
 
 impl axum::response::IntoResponse for MilestoneError {
     fn into_response(self) -> axum::response::Response {
-        use axum::response::IntoResponse;
         match self {
             Self::Goals(error) => error.into_response(),
             Self::Refusal { status, code, extra } => {

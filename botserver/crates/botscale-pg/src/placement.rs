@@ -45,12 +45,9 @@ struct HostRow {
 
 #[derive(QueryableByName)]
 #[diesel(check_for_backend(diesel::pg::Pg))]
-#[allow(dead_code)]
 struct PlacementRow {
     #[diesel(sql_type = Text)]
     vm_id: String,
-    #[diesel(sql_type = Text)]
-    workload_key: String,
     #[diesel(sql_type = Text)]
     workload_kind: String,
     #[diesel(sql_type = Text)]
@@ -90,14 +87,6 @@ struct FenceRow {
 struct AuthHashRow {
     #[diesel(sql_type = Text)]
     auth_token_hash: String,
-}
-
-#[derive(QueryableByName)]
-#[diesel(check_for_backend(diesel::pg::Pg))]
-#[allow(dead_code)]
-struct TokenRow {
-    #[diesel(sql_type = Text)]
-    token_hash: String,
 }
 
 fn parse_host_state(value: &str) -> HostState {
@@ -290,16 +279,16 @@ impl PgPlacementStore {
         begin(&mut conn)?;
         let consumed = diesel::sql_query(
             "UPDATE scale_enrollment_tokens SET used_at_ms = $2              WHERE token_hash = $1 AND used_at_ms IS NULL AND revoked = FALSE \
-               AND expires_at_ms > $2              RETURNING token_hash",
+               AND expires_at_ms > $2",
         )
         .bind::<Text, _>(enrollment_hash)
         .bind::<BigInt, _>(now_ms)
-        .get_result::<TokenRow>(&mut conn);
+        .execute(&mut conn);
         match consumed {
-            Ok(_) => {
+            Ok(1) => {
                 commit(&mut conn)?;
             }
-            Err(diesel::result::Error::NotFound) => {
+            Ok(_) => {
                 rollback(&mut conn);
                 return Err("forbidden: invalid, used or expired enrollment token".to_string());
             }
@@ -505,7 +494,7 @@ impl PgPlacementStore {
     pub fn placements_in_cell(&self, cell_id: &str) -> Result<Vec<VmPlacement>, String> {
         let mut conn = pool_get(&self.pool)?;
         let rows = diesel::sql_query(
-            "SELECT vm_id, workload_key, workload_kind, owner_id, environment, host_id, \
+            "SELECT vm_id, workload_kind, owner_id, environment, host_id, \
                     desired_state, observed_state, placement_generation, lease_owner, \
                     lease_expiration_ms, storage_reference, image_version, last_heartbeat_ms \
              FROM scale_vm_placements WHERE cell_id = $1 ORDER BY workload_key",
@@ -575,7 +564,7 @@ impl PgPlacementStore {
     pub fn placements(&self) -> Result<Vec<VmPlacement>, String> {
         let mut conn = pool_get(&self.pool)?;
         let rows = diesel::sql_query(
-            "SELECT vm_id, workload_key, workload_kind, owner_id, environment, host_id, \
+            "SELECT vm_id, workload_kind, owner_id, environment, host_id, \
                     desired_state, observed_state, placement_generation, lease_owner, \
                     lease_expiration_ms, storage_reference, image_version, last_heartbeat_ms \
              FROM scale_vm_placements ORDER BY workload_key",
@@ -588,7 +577,7 @@ impl PgPlacementStore {
     pub fn placement_by_key(&self, workload_key: &str) -> Result<Option<VmPlacement>, String> {
         let mut conn = pool_get(&self.pool)?;
         let row = diesel::sql_query(
-            "SELECT vm_id, workload_key, workload_kind, owner_id, environment, host_id, \
+            "SELECT vm_id, workload_kind, owner_id, environment, host_id, \
                     desired_state, observed_state, placement_generation, lease_owner, \
                     lease_expiration_ms, storage_reference, image_version, last_heartbeat_ms \
              FROM scale_vm_placements WHERE workload_key = $1",

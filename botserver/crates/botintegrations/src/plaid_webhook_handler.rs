@@ -8,7 +8,6 @@
 use std::sync::Arc;
 
 use axum::body::Bytes;
-use axum::extract::State;
 use axum::http::HeaderMap;
 use axum::Json;
 use diesel::prelude::*;

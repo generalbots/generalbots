@@ -4,7 +4,7 @@ use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{Query, State};
 use axum::response::IntoResponse;
 use axum::{Extension, Json};
-use futures_util::{SinkExt, StreamExt};
+use futures_util::StreamExt;
 
 use crate::security::auth_api::types::AuthenticatedUser;
 

@@ -1,5 +1,4 @@
 use botsecurity_core::audit::{AuditActor, AuditEventType, AuditOutcome, SecurityDecision};
-use uuid::Uuid;
 
 pub use super::types::PipelineFn;
 use super::types::{PipelineResult, SessionIdentity};
@@ -42,54 +41,7 @@ pub async fn process_message_internal(
         pending.remove(&session_id.to_string());
     }
 
-    // Agent-mode control frame (legacy toggle, #1167). Always-on since #1580
-    // but kept for backward compat — the frame is consumed so it never
-    // reaches the LLM.
-    #[cfg(feature = "agent-vm")]
-    if parsed.get("type").and_then(|v| v.as_str()) == Some("agent_mode") {
-        if let Some(status) =
-            crate::core::bot::agent_vm_hook::handle_frame(&parsed, session_id, user_id, bot_uuid)
-                .await
-        {
-            let resp = botlib::models::BotResponse::new(
-                bot_uuid.to_string(),
-                session_id.to_string(),
-                user_id.to_string(),
-                &status,
-                sink.channel_type(),
-            );
-            if let Err(e) = sink.send_bot_response(&resp).await {
-                log::warn!("exec: response frame not delivered: {e}");
-            }
-            return Ok(());
-        }
-    }
-
-    // #1644 — the client reports what happened for the action it executed.
-    // This is the frame the old build sent with no server handler.
-    if matches!(
-        parsed.get("type").and_then(|v| v.as_str()),
-        Some("browser_result") | Some("terminal_result")
-    ) || matches!(
-        parsed.get("message_type").and_then(|v| v.as_str()),
-        Some("browser_result") | Some("terminal_result")
-    ) {
-        let action_id = parsed
-            .get("action_id")
-            .and_then(|v| v.as_str())
-            .and_then(|value| Uuid::parse_str(value).ok());
-        if let Some(id) = action_id {
-            let result = parsed
-                .get("result")
-                .cloned()
-                .map_or_else(Default::default, |v| v);
-            if crate::core::computer_use::complete(id, user_id, result)
-                .await
-                .is_none()
-            {
-                log::debug!("computer-use action returned no result");
-            }
-        }
+    if frames::consume_control_frame(identity, &parsed).await {
         return Ok(());
     }
 
@@ -247,113 +199,11 @@ pub async fn process_message_internal(
         ..*identity
     };
 
-    // Early run context for activity events that fire before the LLM call.
-    let early_run = super::event_sink::RunContext::new(&session_id.to_string(), "chat")
-        .with_scope(bot_uuid, user_id, None)
-        .with_state(state.clone());
-
-    // #1641 — store the attachment and turn it into prompt content.
-    // #2562 — emit attachment_read activities around the ingestion.
-    let has_file = parsed.get("file").is_some()
-        || parsed
-            .get("files")
-            .and_then(|v| v.as_array())
-            .is_some_and(|a| !a.is_empty());
-    let file_name = parsed
-        .get("file")
-        .and_then(|f| f.get("name"))
-        .and_then(|n| n.as_str())
-        .unwrap_or("")
-        .to_string();
-    let file_size = parsed
-        .get("file")
-        .and_then(|f| f.get("content_base64"))
-        .and_then(|b| b.as_str())
-        .map(|b| {
-            (b.len() * 3 / 4).saturating_sub(b.bytes().rev().take_while(|&c| c == b'=').count())
-        })
-        .unwrap_or(0);
-    let attach_activity = if has_file {
-        let summary = super::activity::attachment_summary(&file_name, "", file_size, 0, false, "");
-        let act = super::activity::Activity::started(
-            super::activity::ActivityKind::AttachmentRead,
-            summary,
-        )
-        .with_run_id(&early_run.run_id);
-        super::activity::emit_activity(sink, &early_run, &act).await;
-        Some(act)
-    } else {
-        None
-    };
-
-    let vision = has_file && {
-        let url = super::enriched_llm::turn_llm_url(state, bot_uuid, &model_preference).await;
-        botllm::media_parts::sees_images(&url)
-    };
-    let attachment = super::turn_hooks::ingest_attachment(
-        state, bot_uuid, bot_name, user_id, &parsed, user_text, vision,
-    )
-    .await;
-    let user_text = attachment.user_text;
-    let mut attachment_note = attachment.note;
-    let attachment_media = attachment.media;
-    // #2561 — a stored file whose media could not be read still has to be
-    // reported as a failed attachment instead of a successful one.
-    let media_fail_reason = attachment.media_fail_reason;
-
-    // Emit the completed/failed attachment activity.
-    if let Some(act) = attach_activity {
-        let drive_path = format!("inbox/{file_name}");
-        // Count only the actual extracted text (delimited by the BEGIN/END
-        // ATTACHMENT markers), not the wrapper instructions sent to the model.
-        // Without this, unsupported formats report chars_read = wrapper length
-        // and the step card does not show the "format not readable" warning.
-        let excerpt_chars = attachment_note
-            .as_ref()
-            .and_then(|n| {
-                let marker = format!("--- BEGIN ATTACHMENT {file_name} ---\n");
-                n.find(&marker).map(|start| {
-                    let content_start = start + marker.len();
-                    let end_marker = format!("\n--- END ATTACHMENT {file_name} ---");
-                    let end = n[content_start..]
-                        .find(&end_marker)
-                        .map(|e| content_start + e)
-                        .unwrap_or(n.len());
-                    n[content_start..end].chars().count().min(12000)
-                })
-            })
-            .unwrap_or(0);
-        let truncated = attachment_note
-            .as_ref()
-            .is_some_and(|n| n.contains("excerpt truncated"));
-        let mime = super::activity::mime_from_name(&file_name);
-        if let Some(reason) = media_fail_reason {
-            // #2561 — the file was stored but its media content could not be
-            // read (e.g. no image reader installed). Emit as failed with the
-            // reason code so the interface can show it.
-            let fail = act.failed(reason);
-            super::activity::emit_activity(sink, &early_run, &fail).await;
-        } else if attachment_note.is_some() || user_text.contains(&format!("inbox/{file_name}")) {
-            let summary = super::activity::attachment_summary(
-                &file_name,
-                &mime,
-                file_size,
-                excerpt_chars,
-                truncated,
-                &drive_path,
-            );
-            let done = act.completed(summary);
-            super::activity::emit_activity(sink, &early_run, &done).await;
-        } else {
-            let reason = if file_size > 50 * 1024 * 1024 {
-                "File exceeds the 50 MB limit"
-            } else {
-                "Could not store or read the file"
-            };
-            let fail = act.failed(reason);
-            super::activity::emit_activity(sink, &early_run, &fail).await;
-        }
-    }
+    let attachment::TurnAttachment {
+        user_text,
+        note: mut attachment_note,
+        media: attachment_media,
+    } = attachment::read(identity, &parsed, user_text, &model_preference).await;
     // #1642 — a "remember …" turn (or a lasting preference) is stored for the
     // person; #1790 — a forget turn answers with the real outcome instead of
     // letting the model claim it removed something. The newer user-memory API
@@ -405,46 +255,7 @@ pub async fn process_message_internal(
         return Ok(());
     }
 
-    if user_text.starts_with("__TOOL__:") {
-        let tool_name = user_text.trim_start_matches("__TOOL__:").trim().to_string();
-        if !tool_name.is_empty() {
-            let resp = botlib::models::BotResponse::new(
-                bot_uuid.to_string(),
-                session_id.to_string(),
-                user_id.to_string(),
-                format!("Tool '{tool_name}' not implemented via legacy path"),
-                "web",
-            );
-            if let Err(e) = sink.send_bot_response(&resp).await {
-                log::warn!("exec: response frame not delivered: {e}");
-            }
-        }
-        return Ok(());
-    }
-
-    if msg_type == 6 {
-        let raw_tool_name = user_text.trim().to_string();
-        let tool_name = match crate::core::bot::ws::handler::validate_bot_name(&raw_tool_name) {
-            Ok(n) => n,
-            Err(e) => {
-                log::warn!("TOOL_EXEC: invalid tool name '{}': {}", raw_tool_name, e);
-                let resp = botlib::models::BotResponse::new(
-                    bot_uuid.to_string(),
-                    session_id.to_string(),
-                    user_id.to_string(),
-                    format!("<p>Invalid tool name: {raw_tool_name}</p>"),
-                    "web",
-                );
-                if let Err(e) = sink.send_bot_response(&resp).await {
-                    log::warn!("exec: tool error frame not delivered: {e}");
-                }
-                return Ok(());
-            }
-        };
-
-        if !tool_name.is_empty() {
-            super::tool_exec::run_tool_exec(identity, &tool_name).await;
-        }
+    if frames::consume_tool_frame(identity, msg_type, &user_text).await {
         return Ok(());
     }
 

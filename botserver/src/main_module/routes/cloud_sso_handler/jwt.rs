@@ -42,14 +42,3 @@ pub(super) fn base64_url_decode(input: &str) -> Result<Vec<u8>, &'static str> {
         .decode(&raw)
         .map_err(|_| "base64 decode failed")
 }
-
-/// Extract the `org_id` claim from a decoded cloud JWT so suite sessions
-/// carry the caller's organization scope (fix #1268). Returns `None` for
-/// tokens minted without an org claim.
-pub(super) fn claims_org(claims: &serde_json::Value) -> Option<String> {
-    claims
-        .get("org_id")
-        .and_then(|v| v.as_str())
-        .filter(|s| !s.is_empty())
-        .map(|s| s.to_string())
-}

@@ -227,7 +227,6 @@ async fn handle_save_presentation_with_policy<D: DriveOps>(
     let mut conflict: Option<SourceConflict> = None;
     // #3268 — what the PPTX patch preserved, re-emitted or refused.
     let mut patch: Option<PptxPatchReport> = None;
-    let mut model_identity: Option<SaveTargetInfo> = None;
     if let Err(e) = save_presentation_to_drive(drive, &storage_owner, &presentation).await {
         return Err((
             StatusCode::INTERNAL_SERVER_ERROR,
@@ -236,7 +235,7 @@ async fn handle_save_presentation_with_policy<D: DriveOps>(
             ),
         ));
     }
-    model_identity = Some(SaveTargetInfo {
+    let model_identity = SaveTargetInfo {
         bucket: "gbo".to_string(),
         path: format!(
             "{}/{}.json",
@@ -246,7 +245,7 @@ async fn handle_save_presentation_with_policy<D: DriveOps>(
         // The deck model is the durable object itself, not a copy of an
         // opened file: the identity above is what the client must show.
         in_place: true,
-    });
+    };
     // Save-back (#1710, #3268): preserved patches write back in place, rebuilt
     // packages go to the `.gbslides.pptx` sibling; the destination is
     // re-authorised against the tenant's buckets and the opened source version.
@@ -419,19 +418,7 @@ async fn handle_save_presentation_with_policy<D: DriveOps>(
             )
         }
         (None, None) => {
-            let Some(target) = model_identity else {
-                // Defensive: a save that wrote nothing must never be reported
-                // as success (#4140). This arm is unreachable while the Drive
-                // check above is in place.
-                return Err((
-                    StatusCode::SERVICE_UNAVAILABLE,
-                    Json(serde_json::json!({
-                        "error": "The presentation was not saved; no durable object was written — try again.",
-                        "code": "slides_save_unavailable",
-                        "retryable": true
-                    })),
-                ));
-            };
+            let target = model_identity;
             let path = target.path.clone();
             PresentationSaveResponse::model_saved(
                 presentation_id,

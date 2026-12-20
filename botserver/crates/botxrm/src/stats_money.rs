@@ -163,13 +163,12 @@ fn decimal_weight(value: f64) -> BigDecimal {
     BigDecimal::from_str(&value.to_string()).unwrap_or_else(|_| BigDecimal::from(0))
 }
 
-struct PreparedRow<'a> {
+struct PreparedRow {
     currency: String,
     amount: BigDecimal,
-    stage: Option<&'a str>,
 }
 
-fn prepare_rows(rows: &[DealMoneyRow]) -> (bool, Vec<PreparedRow<'_>>) {
+fn prepare_rows(rows: &[DealMoneyRow]) -> (bool, Vec<PreparedRow>) {
     let mut incomplete = false;
     let mut prepared = Vec::with_capacity(rows.len());
     for row in rows {
@@ -179,7 +178,6 @@ fn prepare_rows(rows: &[DealMoneyRow]) -> (bool, Vec<PreparedRow<'_>>) {
             (Some(currency), Some(amount)) => prepared.push(PreparedRow {
                 currency,
                 amount,
-                stage: row.stage.as_deref(),
             }),
             _ => incomplete = true,
         }

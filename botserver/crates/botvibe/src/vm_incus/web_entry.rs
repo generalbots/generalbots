@@ -23,9 +23,8 @@ mod rust_manifest;
 mod resolve;
 
 pub(crate) use run_config_rules::{
-    normalize_rel_dir, start_command_exec_line, validate_run_config, validate_start_command,
+    normalize_rel_dir, start_command_exec_line, validate_run_config,
 };
-pub(crate) use rust_entry::resolve_rust_plan;
 
 pub(crate) struct WebEntry {
     pub(crate) entry: String,
@@ -198,6 +197,7 @@ fn manifest_entries(manifest: &serde_json::Value) -> Vec<String> {
 /// Fail-closed gate called before a VM is provisioned (#2655): a single unsafe
 /// `main` / `node <file>` entry aborts the deployment instead of being written
 /// into `vibe-app.service`.
+#[cfg(test)]
 pub(crate) fn validate_manifest_entries(files: &[serde_json::Value]) -> Result<(), String> {
     validate_manifest_entries_for(files, &RunConfig::default())
 }

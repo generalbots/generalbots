@@ -53,6 +53,7 @@ pub struct TaskEngine {
 ///
 /// Kept pure so the "create with an assignee persists the assignee" contract
 /// is a unit test even though the insert itself needs a database.
+#[cfg(test)]
 fn new_task_row(
     task_id: Uuid,
     task_branch_id: Uuid,
@@ -68,7 +69,6 @@ fn new_task_row(
         task_description,
         task_assignee_id,
         task_estimated_hours,
-        None,
         &ResolvedDeadline::empty(),
     )
 }
@@ -80,7 +80,6 @@ fn new_task_row_with_deadline(
     task_description: Option<&str>,
     task_assignee_id: Option<Uuid>,
     task_estimated_hours: Option<f64>,
-    task_project_id: Option<Uuid>,
     deadline: &ResolvedDeadline,
 ) -> NewTask {
     NewTask {
@@ -158,7 +157,6 @@ impl TaskEngine {
             task_description,
             task_assignee_id,
             task_estimated_hours,
-            task_project_id,
             deadline,
         );
 

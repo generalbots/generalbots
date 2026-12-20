@@ -24,7 +24,6 @@ use crate::banking::{
 use crate::banking_core::{action_allowed_for_feed, BankingError};
 use crate::error::IntegrationError;
 use crate::handlers_connections::record_outcome;
-use crate::providers::ProviderAdapter;
 use crate::repository;
 use crate::request::{parse_bot_id, parse_connection_id};
 use crate::scope::resolve_scope;
@@ -100,7 +99,7 @@ pub async fn sync_statements(
             );
             return Ok(Json(capability_disabled_view(existing_consent.as_ref(), now)));
         }
-        let Some(mut consent) = existing_consent else {
+        let Some(consent) = existing_consent else {
             return persist_failure(
                 &state,
                 &scope,

@@ -403,6 +403,7 @@ fn insert_optional<T: serde::Serialize>(
 
 /// Legacy entry point kept for existing tests/import paths without a source
 /// binding.
+#[cfg(test)]
 pub(super) async fn persist_import<D: DriveOps>(
     drive: Option<&D>,
     user_id: &str,

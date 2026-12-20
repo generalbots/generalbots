@@ -45,6 +45,7 @@ pub(crate) fn active_model(state: &std::sync::Arc<botcore::shared::state::AppSta
 
 /// True for the endpoints the on-device engine binds to. A hosted provider
 /// URL must not be replaced by activating a local model.
+#[cfg(test)]
 pub(crate) fn is_loopback(url: &str) -> bool {
     let lowered = url.to_ascii_lowercase();
     lowered.contains("localhost") || lowered.contains("127.0.0.1") || lowered.contains("[::1]")

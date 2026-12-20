@@ -209,10 +209,8 @@ pub struct TierDeliveryReport {
     pub resync_required: Vec<String>,
 }
 
-#[allow(dead_code)]
 struct LocalConnection {
     tenant_id: String,
-    user_id: String,
     thread_id: String,
     generation: u64,
     sender: SyncSender<Value>,
@@ -352,7 +350,7 @@ impl ConnectionGateway {
         {
             return Err("connection, tenant, user and thread are required".to_string());
         }
-        let _ = (now_ms, &user_id);
+        let _ = now_ms;
         let shard_count = {
             let state = lock(&self.state);
             state.shard_count
@@ -401,7 +399,6 @@ impl ConnectionGateway {
                 connection_id.to_string(),
                 LocalConnection {
                     tenant_id: tenant_id.to_string(),
-                    user_id: user_id.to_string(),
                     thread_id: thread_id.to_string(),
                     generation,
                     sender,

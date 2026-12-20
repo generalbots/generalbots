@@ -6,7 +6,6 @@ use super::invoice_repository::{
 use super::processor_mapping::current_processor_identity;
 use botbilling::api_models::{bd, bd_to_f64};
 use botbilling::schema::{billing_invoices, billing_recurring};
-use diesel::Connection;
 
 /// Processes `invoice.paid` — recurring charge paid successfully. The
 /// subscription is resolved only through the verified customer mapping and

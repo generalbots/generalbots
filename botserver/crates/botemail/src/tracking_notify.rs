@@ -181,21 +181,15 @@ fn owner(conn: &mut PgConnection, tracking_id: Uuid) -> Result<OwnerRow, String>
 /// Marks the message notified before inserting the feed row, so two pixel
 /// requests that arrive together cannot create two notifications.
 fn claim_notification(conn: &mut PgConnection, tracking_id: Uuid, now: DateTime<Utc>) -> Result<bool, String> {
-    #[derive(QueryableByName)]
-    struct Row {
-        #[diesel(sql_type = diesel::sql_types::Uuid)]
-        id: Uuid,
-    }
-    let updated: Vec<Row> = diesel::sql_query(
+    let updated = diesel::sql_query(
         "UPDATE sent_email_tracking SET notified_at = $2 \
-         WHERE tracking_id = $1 AND notified_at IS NULL AND revoked_at IS NULL \
-         RETURNING id",
+         WHERE tracking_id = $1 AND notified_at IS NULL AND revoked_at IS NULL",
     )
     .bind::<diesel::sql_types::Uuid, _>(tracking_id)
     .bind::<diesel::sql_types::Timestamptz, _>(now)
-    .load(conn)
+    .execute(conn)
     .map_err(|error| format!("notification claim failed: {error}"))?;
-    Ok(!updated.is_empty())
+    Ok(updated > 0)
 }
 
 fn insert_feed_row(

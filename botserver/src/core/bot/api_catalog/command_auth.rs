@@ -154,7 +154,7 @@ impl TenantRole {
     }
 
     pub(super) fn is_admin(&self) -> bool {
-        self.role == ROLE_ADMIN
+        self.gate_role() == Some(ROLE_ADMIN)
     }
 
     /// The role handed to [`authorize_admin_command`]: `None` (deny) when the

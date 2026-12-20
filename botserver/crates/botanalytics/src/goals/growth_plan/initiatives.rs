@@ -173,7 +173,6 @@ pub struct InitiativeContext {
     pub existing_projects: Vec<ExistingProjectRef>,
     pub period_start: Option<NaiveDate>,
     pub period_end: Option<NaiveDate>,
-    pub target_period: String,
     pub currency: String,
     pub rerun_unit_id: Option<Uuid>,
     pub pinned_item_keys: Vec<String>,

@@ -13,22 +13,20 @@ use super::model::{
     SetupStage, SignupStatus, SignupStatusSnapshot, StageStatus, VerificationState,
 };
 
-pub(crate) const ATTEMPT_COLUMNS: &str = "id, idempotency_key, resume_token_hash, request_fingerprint, \
-email, display_name, bot_name, bot_slug, bot_host, provider, offer, plan, template, locale, \
+pub(crate) const ATTEMPT_COLUMNS: &str = "id, resume_token_hash, request_fingerprint, \
+email, display_name, bot_name, bot_slug, bot_host, plan, template, locale, \
 request_summary, status, verification_state, setup_stage, last_safe_error, support_reference, \
 tenant_id, org_id, branch_id, bot_id, contact_id, subscription_id, invoice_id, workspace_id, \
 directory_user_id, directory_identity_owned, org_slug, bucket, provider_id, provider_slug, customer_account_id, \
 first_bot_ready, ready_at, verified_at, notification_count, \
 last_notification_at, resend_window_started_at, resend_count_in_window, refresh_count, retry_count, \
-created_at, updated_at, expires_at, completed_at";
+updated_at, expires_at, completed_at";
 
 #[derive(Debug, Clone, QueryableByName)]
 #[diesel(check_for_backend(diesel::pg::Pg))]
 pub struct AttemptRow {
     #[diesel(sql_type = SqlUuid)]
     pub id: Uuid,
-    #[diesel(sql_type = SqlText)]
-    pub idempotency_key: String,
     #[diesel(sql_type = SqlText)]
     pub resume_token_hash: String,
     #[diesel(sql_type = SqlText)]
@@ -43,10 +41,6 @@ pub struct AttemptRow {
     pub bot_slug: String,
     #[diesel(sql_type = SqlText)]
     pub bot_host: String,
-    #[diesel(sql_type = Nullable<SqlText>)]
-    pub provider: Option<String>,
-    #[diesel(sql_type = Nullable<SqlText>)]
-    pub offer: Option<String>,
     #[diesel(sql_type = SqlText)]
     pub plan: String,
     #[diesel(sql_type = Nullable<SqlText>)]
@@ -113,8 +107,6 @@ pub struct AttemptRow {
     pub refresh_count: i32,
     #[diesel(sql_type = Int4)]
     pub retry_count: i32,
-    #[diesel(sql_type = Timestamptz)]
-    pub created_at: DateTime<Utc>,
     #[diesel(sql_type = Timestamptz)]
     pub updated_at: DateTime<Utc>,
     #[diesel(sql_type = Timestamptz)]

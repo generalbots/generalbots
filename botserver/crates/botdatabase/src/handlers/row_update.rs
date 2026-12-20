@@ -239,7 +239,7 @@ fn apply_row_update(
         .bind::<diesel::sql_types::Text, _>(pk_value)
         .get_result(conn)
         .optional()?;
-    if locked.is_none() {
+    if !locked.is_some_and(|row| row.locked) {
         return Err(RowUpdateError::Conflict(
             "row_missing",
             "This row no longer exists. Refresh the table and try again.".to_string(),

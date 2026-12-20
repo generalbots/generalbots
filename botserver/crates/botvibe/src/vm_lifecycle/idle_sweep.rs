@@ -9,8 +9,8 @@ use std::time::Duration;
 use super::lifecycle_model::{idle_reap_action, IdleReapAction, ProviderState};
 
 pub(crate) trait ReapRow: Clone {
-    type Project;
-    type Id;
+    type Project: PartialEq;
+    type Id: PartialEq;
     type Version: Clone + PartialEq;
 
     fn id(&self) -> &Self::Id;
@@ -97,6 +97,8 @@ where
     // A late restart or status change updates the row; recheck immediately
     // before reserving an idle stop.
     if current.status() != "running"
+        || current.id() != listed.id()
+        || current.project() != listed.project()
         || current.env() == "production"
         || current.version() != listed.version()
     {

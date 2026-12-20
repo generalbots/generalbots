@@ -68,6 +68,11 @@ mod sanitize_cell_text;
 mod search;
 mod user_id;
 
+/// Register a trusted current-ACL check for Drive vector results at startup.
+/// The first registration wins. Later calls return the unused verifier.
+#[cfg(feature = "vectordb")]
+pub use user_id::set_drive_access_verifier;
+
 // The extractors only exist with one of these features; without them the glob
 // re-export is empty and unused.
 #[cfg(any(feature = "drive", feature = "sheet"))]

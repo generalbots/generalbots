@@ -10,10 +10,6 @@ use uuid::Uuid;
 use crate::branch_scope::resolve_branch;
 use crate::db;
 use crate::handlers::{parse_decimal, NewProduct, Product};
-use crate::product_map::{
-    effective_products, find_product_by_id, find_products_by_sku, load_products_for_branch,
-    relation_exists,
-};
 use crate::storage::ensure_schema_sync;
 
 pub async fn list_products(headers: HeaderMap) -> Result<Json<Vec<Product>>, (StatusCode, String)> {

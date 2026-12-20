@@ -1,4 +1,5 @@
 use super::*;
+#[cfg(test)]
 use botlib::traits::DriveObjectInfo;
 
 /// Fast quota input: the drive monitor's indexed size column, never an S3 walk.
@@ -266,6 +267,7 @@ pub(super) fn is_platform_admin(state: &AppState, user: &AuthenticatedUser) -> b
 }
 /// Bytes the person sees as used. Deleted files wait under `.trash/` until the
 /// retention purge removes them; they no longer count as the person's files.
+#[cfg(test)]
 pub(super) fn visible_used_bytes(objects: &[DriveObjectInfo]) -> u64 {
     objects
         .iter()

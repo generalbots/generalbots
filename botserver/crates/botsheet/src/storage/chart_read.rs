@@ -22,7 +22,6 @@ use self::chart_parse::parse_chart;
 // The chart API resolves a freshly created chart's range with the same
 // reader the imported charts use, so the panel never shows an empty series.
 pub(crate) use self::chart_ranges::{
-    resolve_range_labels as resolve_chart_labels, resolve_range_values as resolve_chart_values,
     ResolvedChartData, ResolvedChartSeries,
 };
 pub(crate) use self::chart_table::resolve_chart_data;

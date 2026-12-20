@@ -73,7 +73,7 @@ mod undo;
 mod undo_seed;
 mod versions;
 
-pub use access::*;
+pub(crate) use access::*;
 pub use comments::*;
 pub use dto::*;
 pub use engagement::*;

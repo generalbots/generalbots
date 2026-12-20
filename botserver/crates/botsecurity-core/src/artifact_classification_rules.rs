@@ -212,12 +212,6 @@ impl ArtifactDenial {
             alternative: None,
         }
     }
-
-    #[allow(dead_code)]
-    fn with_alternative(mut self, alternative: impl Into<String>) -> Self {
-        self.alternative = Some(alternative.into());
-        self
-    }
 }
 
 /// Result of applying the source policy to one artifact class.

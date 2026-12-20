@@ -16,7 +16,6 @@ pub use super::instance::{check_single_instance, release_instance_lock};
 pub use super::vault::{get_db_password_from_vault, has_installed_stack, reset_vault_only};
 pub(crate) use crate::config::AppConfig;
 pub(crate) use crate::shared::utils::get_stack_path;
-pub(crate) use botlib::security::command_guard::SafeCommand;
 pub(crate) use std::path::PathBuf;
 
 mod lifecycle;

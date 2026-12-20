@@ -16,7 +16,9 @@ use super::flow::Layouter;
 use super::model::{Line, Rule, Segment, Tag};
 pub use super::table_cells::{CellBlock, CellBlockKind};
 use super::table_cells::{CellLine, TABLE_LEADING, TABLE_SIZE};
-pub(crate) use super::table_cells::{wrap_cell, wrap_cell_blocks, ROW_PADDING};
+pub(crate) use super::table_cells::{wrap_cell_blocks, ROW_PADDING};
+#[cfg(test)]
+pub(crate) use super::table_cells::wrap_cell;
 use super::table_grid::{grid, PlacedCell, MAX_SPAN};
 pub(crate) use super::table_grid::column_widths;
 

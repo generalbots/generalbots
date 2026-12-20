@@ -32,7 +32,6 @@ mod inventory;
 mod types;
 
 pub use enforcer::RetentionEnforcer;
-pub(crate) use inventory::asset_for;
 pub use inventory::{inventory, validate_inventory, InventoryDefect};
 pub use types::*;
 

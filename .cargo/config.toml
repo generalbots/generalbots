@@ -3,9 +3,8 @@
 jobs = 10
 
 [target.x86_64-unknown-linux-gnu]
-# #4573 — fast debug iteration: line-level debug info only. The old global
-# codegen-units=256 override fought the per-profile codegen-units settings and
-# invalidated more units on warm edits; profiles now own their value.
+# Fast debug iteration: line-level debug info and parallel code generation.
+rustflags = ["-C", "debuginfo=1", "-C", "codegen-units=256"]
 
 [target.x86_64-pc-windows-msvc]
 rustflags = ["-C", "link-arg=/LIBPATH:C:\\pgsql\\pgsql\\lib"]

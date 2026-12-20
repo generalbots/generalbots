@@ -63,14 +63,6 @@ const EVENT_COLUMNS: &str = "event_id, event_type, schema_version, tenant_id, st
 
 #[derive(QueryableByName)]
 #[diesel(check_for_backend(diesel::pg::Pg))]
-#[allow(dead_code)]
-struct IdRow {
-    #[diesel(sql_type = Text)]
-    event_id: String,
-}
-
-#[derive(QueryableByName)]
-#[diesel(check_for_backend(diesel::pg::Pg))]
 struct SeqRow {
     #[diesel(sql_type = BigInt)]
     next_seq: i64,
@@ -377,7 +369,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn id_row_and_event_conversion_are_typed() {
+    fn event_conversion_preserves_sequence() {
         let row = EventRow {
             event_id: "e1".to_string(),
             event_type: "chat.done".to_string(),
@@ -393,9 +385,5 @@ mod tests {
         };
         let event = row.into_event().unwrap_or_else(|error| panic!("{error}"));
         assert_eq!(event.sequence, 2);
-        let _id = IdRow {
-            event_id: "e1".to_string(),
-        };
-        let _oldest = OldestRow { oldest: 0 };
     }
 }

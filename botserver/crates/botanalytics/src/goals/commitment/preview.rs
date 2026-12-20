@@ -6,7 +6,6 @@
 //! reads, so a pending revision never moves the active score.
 
 use super::model::*;
-use super::store::*;
 use super::types::*;
 use super::super::*;
 use diesel::sql_types::{Text, Uuid as SqlUuid};

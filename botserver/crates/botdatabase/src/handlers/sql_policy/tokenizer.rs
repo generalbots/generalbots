@@ -25,7 +25,7 @@ pub(super) enum Token {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum LexError {
+pub(in crate::handlers) enum LexError {
     UnterminatedString,
     UnterminatedIdentifier,
     UnterminatedComment,

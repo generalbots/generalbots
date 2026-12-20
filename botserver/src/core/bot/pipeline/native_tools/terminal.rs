@@ -21,7 +21,7 @@ const OUTPUT_LIMIT: usize = 8_000;
 pub(super) async fn run_terminal_run(
     identity: &SessionIdentity<'_>,
     args: &str,
-    _ticket: crate::core::bot::pipeline::vm_consent::VmConsent,
+    ticket: crate::core::bot::pipeline::vm_consent::VmConsent,
 ) -> VmOutcome {
     let parsed = match super::super::native_args::parse_args(args) {
         Ok(value) => value,
@@ -55,122 +55,136 @@ pub(super) async fn run_terminal_run(
         user_id,
         ..
     } = *identity;
-    let Some(vm_name) = crate::core::bot::agent_vm_hook::user_vm_name(user_id).await else {
-        super::send(
-            identity,
-            "No running workspace VM. Open the workspace first.",
-        )
-        .await;
+    if !ticket.covers(session_id) {
         return VmOutcome {
             reason: Some(reason::WORKSPACE_UNAVAILABLE),
             ..VmOutcome::default()
         };
-    };
-    let thread_id = session_id.to_string();
-    let run_id = crate::core::bot::runs::bus::bus()
-        .current_run_id(&thread_id)
-        .map_or_else(Default::default, |v| v);
-    let vm_for_task = vm_name.clone();
-    let command_for_task = command.clone();
-    let thread_for_task = thread_id.clone();
-    let run_for_task = run_id.clone();
+    }
 
-    let result = tokio::task::spawn_blocking(move || -> Result<(String, Option<i32>), String> {
-        let pty_system = portable_pty::native_pty_system();
-        let pair = pty_system
-            .openpty(portable_pty::PtySize {
-                rows: 24,
-                cols: 120,
-                pixel_width: 0,
-                pixel_height: 0,
-            })
-            .map_err(|error| format!("openpty: {error}"))?;
-        let mut builder = portable_pty::CommandBuilder::new("incus");
-        builder.args([
-            "exec",
-            &vm_for_task,
-            "--",
-            "timeout",
-            &format!("{timeout_secs}s"),
-            "bash",
-            "-lc",
-            &command_for_task,
-        ]);
-        let mut child = pair
-            .slave
-            .spawn_command(builder)
-            .map_err(|error| format!("spawn: {error}"))?;
-        drop(pair.slave);
-        let mut reader = pair
-            .master
-            .try_clone_reader()
-            .map_err(|error| format!("reader: {error}"))?;
-        let bus = crate::core::bot::runs::bus::bus();
-        let mut output = String::new();
-        let mut buffer = [0u8; 2048];
-        loop {
-            let read = match reader.read(&mut buffer) {
-                Ok(0) => break,
-                Ok(read) => read,
-                Err(_) => break,
+    // Windows routes Incus through the configured WSL wrapper.
+    #[cfg(windows)]
+    let result = crate::core::bot::agent_vm_hook::run_in_terminal(
+        ticket,
+        user_id,
+        session_id,
+        command.clone(),
+        timeout_secs,
+    )
+    .await
+    .map(|run| (run.output, run.exit_code));
+
+    #[cfg(not(windows))]
+    let result = {
+        let Some(vm_name) = crate::core::bot::agent_vm_hook::user_vm_name(user_id).await else {
+            super::send(
+                identity,
+                "No running workspace VM. Open the workspace first.",
+            )
+            .await;
+            return VmOutcome {
+                reason: Some(reason::WORKSPACE_UNAVAILABLE),
+                ..VmOutcome::default()
             };
-            let chunk = String::from_utf8_lossy(&buffer[..read]).to_string();
-            output.push_str(&chunk);
-            for line in chunk.lines() {
-                let line = line.trim_end();
-                if line.is_empty() {
-                    continue;
-                }
-                if !run_for_task.is_empty() {
+        };
+        let thread_id = session_id.to_string();
+        let run_id = crate::core::bot::runs::bus::bus()
+            .current_run_id(&thread_id)
+            .map_or_else(Default::default, |v| v);
+        let vm_for_task = vm_name.clone();
+        let command_for_task = command.clone();
+        let thread_for_task = thread_id.clone();
+        let run_for_task = run_id.clone();
+
+        tokio::task::spawn_blocking(move || -> Result<(String, Option<i32>), String> {
+            let pty_system = portable_pty::native_pty_system();
+            let pair = pty_system
+                .openpty(portable_pty::PtySize {
+                    rows: 24,
+                    cols: 120,
+                    pixel_width: 0,
+                    pixel_height: 0,
+                })
+                .map_err(|error| format!("openpty: {error}"))?;
+            let mut builder = portable_pty::CommandBuilder::new("incus");
+            builder.args([
+                "exec",
+                &vm_for_task,
+                "--",
+                "timeout",
+                &format!("{timeout_secs}s"),
+                "bash",
+                "-lc",
+                &command_for_task,
+            ]);
+            let mut child = pair
+                .slave
+                .spawn_command(builder)
+                .map_err(|error| format!("spawn: {error}"))?;
+            drop(pair.slave);
+            let mut reader = pair
+                .master
+                .try_clone_reader()
+                .map_err(|error| format!("reader: {error}"))?;
+            let bus = crate::core::bot::runs::bus::bus();
+            let mut output = String::new();
+            let mut buffer = [0u8; 2048];
+            loop {
+                let read = match reader.read(&mut buffer) {
+                    Ok(0) => break,
+                    Ok(read) => read,
+                    Err(_) => break,
+                };
+                let chunk = String::from_utf8_lossy(&buffer[..read]).to_string();
+                output.push_str(&chunk);
+                for line in chunk.lines() {
+                    let line = line.trim_end();
+                    if line.is_empty() {
+                        continue;
+                    }
+                    if !run_for_task.is_empty() {
+                        bus.publish(
+                            &thread_for_task,
+                            serde_json::json!({
+                                "type": "terminal_output",
+                                "run_id": run_for_task,
+                                "data": { "line": line },
+                            }),
+                        );
+                    }
                     bus.publish(
                         &thread_for_task,
                         serde_json::json!({
-                            "type": "terminal_output",
+                            "type": "CUSTOM",
                             "run_id": run_for_task,
-                            "data": { "line": line },
+                            "data": {
+                                "name": "gb.command_output",
+                                "payload": { "line": line, "stream": "stdout" },
+                            },
                         }),
                     );
                 }
-                bus.publish(
-                    &thread_for_task,
-                    serde_json::json!({
-                        "type": "CUSTOM",
-                        "run_id": run_for_task,
-                        "data": {
-                            "name": "gb.command_output",
-                            "payload": { "line": line, "stream": "stdout" },
-                        },
-                    }),
-                );
             }
-        }
-        let wait = child.wait();
-        let exit_code = match wait.as_ref() {
-            Ok(status) if status.signal().is_none() => Some(status.exit_code() as i32),
-            _ => None,
-        };
-        if let Err(e) = wait {
-            log::warn!("terminal: child wait failed: {e}");
-        }
-        Ok((output, exit_code))
-    })
-    .await;
+            let wait = child.wait();
+            let exit_code = match wait.as_ref() {
+                Ok(status) if status.signal().is_none() => Some(status.exit_code() as i32),
+                _ => None,
+            };
+            if let Err(e) = wait {
+                log::warn!("terminal: child wait failed: {e}");
+            }
+            Ok((output, exit_code))
+        })
+        .await
+        .map_err(|error| error.to_string())
+        .and_then(|output| output)
+    };
     let outcome = match result {
-        Ok(Ok((output, exit_code))) => finished(&output, exit_code),
-        Ok(Err(error)) => {
-            tell_model(
-                identity.session_id,
-                &format!("terminal_run failed: {error}"),
-            );
-            VmOutcome {
-                reason: Some(reason::WORKSPACE_UNAVAILABLE),
-                ..VmOutcome::default()
-            }
-        }
+        Ok((output, exit_code)) => finished(&output, exit_code),
         Err(error) => {
             tell_model(
                 identity.session_id,
-                &format!("terminal task failed: {error}"),
+                &format!("terminal_run failed: {error}"),
             );
             VmOutcome {
                 reason: Some(reason::WORKSPACE_UNAVAILABLE),

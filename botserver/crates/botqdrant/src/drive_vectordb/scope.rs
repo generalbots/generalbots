@@ -8,7 +8,6 @@
 //! a *current* ACL verdict before returning any embedded text.
 
 use serde_json::{Map, Value};
-use std::sync::Arc;
 use uuid::Uuid;
 
 pub const SCOPE_BOT_ID: &str = "scope_bot_id";

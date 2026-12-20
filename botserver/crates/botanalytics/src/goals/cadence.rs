@@ -70,6 +70,7 @@ impl CadenceEvaluation {
         !self.categories.is_empty()
     }
 
+    #[cfg(test)]
     pub(crate) fn has(&self, category: &str) -> bool {
         self.categories.iter().any(|entry| *entry == category)
     }

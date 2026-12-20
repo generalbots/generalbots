@@ -29,8 +29,8 @@ mod reverse;
 mod scope;
 mod types;
 
-pub use apply::{apply_autotask_outcome, ApplyBody};
-pub use reverse::{reverse_autotask_outcome, ReverseBody};
+pub use apply::apply_autotask_outcome;
+pub use reverse::reverse_autotask_outcome;
 
 use super::*;
 use scope as outcome_scope;

@@ -16,10 +16,6 @@ use crate::receipt_core::{
 pub(crate) struct CreditRow {
     #[diesel(sql_type = diesel::sql_types::Uuid)]
     pub id: Uuid,
-    #[diesel(sql_type = diesel::sql_types::Uuid)]
-    pub account_id: Uuid,
-    #[diesel(sql_type = diesel::sql_types::Text)]
-    pub kind: String,
     #[diesel(sql_type = diesel::sql_types::Numeric)]
     pub amount: BigDecimal,
     #[diesel(sql_type = diesel::sql_types::Text)]
@@ -55,8 +51,6 @@ pub(crate) struct AllocationRow {
     #[diesel(sql_type = diesel::sql_types::Uuid)]
     pub payment_id: Uuid,
     #[diesel(sql_type = diesel::sql_types::Text)]
-    pub allocation_identity: String,
-    #[diesel(sql_type = diesel::sql_types::Text)]
     pub source_type: String,
     #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
     pub source_transaction_id: Option<String>,
@@ -86,8 +80,6 @@ pub(crate) struct AllocationRow {
 pub(crate) struct ReviewRow {
     #[diesel(sql_type = diesel::sql_types::Uuid)]
     pub id: Uuid,
-    #[diesel(sql_type = diesel::sql_types::Uuid)]
-    pub invoice_id: Uuid,
     #[diesel(sql_type = diesel::sql_types::Uuid)]
     pub credit_id: Uuid,
     #[diesel(sql_type = diesel::sql_types::Text)]

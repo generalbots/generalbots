@@ -153,22 +153,21 @@ pub async fn create_conversation(
     // Name uniqueness per org. Archived rooms do not reserve their name.
     #[derive(diesel::QueryableByName)]
     struct DuplicateRow {
-        #[diesel(sql_type = DieselUuid)]
-        id: Uuid,
+        #[diesel(sql_type = Bool)]
+        found: bool,
     }
     let duplicate = sql_query(
-        "SELECT id FROM meet_conversations
+        "SELECT EXISTS (SELECT 1 FROM meet_conversations
          WHERE archived_at IS NULL AND lower(name) = lower($1)
            AND COALESCE(org_id, '00000000-0000-0000-0000-000000000000'::uuid)
                = COALESCE($2, '00000000-0000-0000-0000-000000000000'::uuid)
-         LIMIT 1",
+         ) AS found",
     )
     .bind::<Text, _>(name)
     .bind::<Nullable<DieselUuid>, _>(org_id)
     .get_result::<DuplicateRow>(&mut conn)
-    .optional()
     .map_err(db_conv_error)?;
-    if duplicate.is_some() {
+    if duplicate.found {
         return Err(ConversationError::RoomNameTaken);
     }
 

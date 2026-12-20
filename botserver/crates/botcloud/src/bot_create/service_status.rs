@@ -184,8 +184,6 @@ mod tests {
             id: Uuid::new_v4(),
             org_id: Uuid::new_v4(),
             branch_id: Uuid::new_v4(),
-            subscription_id: None,
-            requested_by: None,
             bot_id: Uuid::new_v4(),
             bot_name: "zephyr".to_string(),
             bot_slug: "zephyr".to_string(),
@@ -195,11 +193,8 @@ mod tests {
             status: STATUS_FAILED.to_string(),
             error_code: Some("storage_failed".to_string()),
             reserved_slot: false,
-            attempts: 1,
-            last_attempt_at: Some(now),
             ready_at: None,
             created_at: now,
-            updated_at: now,
         };
         let creation = job_to_creation(&job, Some("Workspace".to_string()), None);
         assert!(creation.retryable);

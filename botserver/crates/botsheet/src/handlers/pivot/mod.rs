@@ -423,7 +423,6 @@ mod tests {
             worksheet_name: "Sheet1".to_string(),
             source_range: "A1:D4".to_string(),
             bounds: (0, 0, 3, 3),
-            headers: Vec::new(),
             row_cols: Vec::new(),
             col_cols: Vec::new(),
             value_specs: Vec::new(),

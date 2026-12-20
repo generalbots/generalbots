@@ -101,21 +101,6 @@ pub(crate) fn usage_from_payload(payload: &serde_json::Value) -> Option<LlmUsage
     })
 }
 
-/// USD cost estimate for a model from a small built-in price table (per 1M
-/// tokens). Unknown models fall back to the caller-supplied
-/// `fallback_per_1m` — the project's `vibe_limits.llm_cost_per_1m_tokens`, the
-/// branch policy, or [`LLM_COST_PER_1M_TOKENS`](crate::settings::LLM_COST_PER_1M_TOKENS)
-/// (#3246) — rather than fabricating a price, so a budget is never
-/// under-charged.
-pub(crate) fn estimate_llm_cost(
-    model: &str,
-    prompt_tokens: u32,
-    completion_tokens: u32,
-    fallback_per_1m: f64,
-) -> f64 {
-    super::metering::estimate_cost_usd(model, prompt_tokens, completion_tokens, fallback_per_1m)
-}
-
 /// #1276 — provider-agnostic tool-name encoding for the LLM boundary.
 ///
 /// Internal Vibe tool names use `/` (`file/write`, `backup/list`, …), which

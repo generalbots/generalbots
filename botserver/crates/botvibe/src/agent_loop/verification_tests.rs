@@ -1,5 +1,6 @@
 //! #4467 verification verdict and evidence tests.
 
+use super::verification::{evaluate_verification, CheckOutcome, VerificationCheck};
 use super::*;
 
 #[test]

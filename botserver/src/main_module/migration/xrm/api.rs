@@ -239,7 +239,7 @@ pub async fn get_inventory(
     }
 }
 
-pub async fn post_inventory(
+pub(super) async fn post_inventory(
     State(state): State<Arc<AppState>>,
     Extension(user): Extension<AuthenticatedUser>,
     Path(job_id): Path<Uuid>,
@@ -396,7 +396,7 @@ fn validate_target(target: &str) -> Result<(), ApiError> {
     Ok(())
 }
 
-pub async fn post_dry_run(
+pub(super) async fn post_dry_run(
     State(state): State<Arc<AppState>>,
     Extension(user): Extension<AuthenticatedUser>,
     Path(job_id): Path<Uuid>,
