@@ -8,8 +8,11 @@ impl BootstrapManager {
     /// Run the bootstrap process
     pub async fn bootstrap(&mut self) -> anyhow::Result<()> {
         info!("Starting bootstrap process...");
-        // Kill any existing processes
-        self.kill_stack_processes().await?;
+        // Incus owns its processes. Never signal unrelated host services when
+        // installing or restarting a container-backed stack.
+        if matches!(self.install_mode, InstallMode::Local) {
+            self.kill_stack_processes().await?;
+        }
 
         // Install all required components
         self.install_all().await?;
@@ -56,6 +59,13 @@ impl BootstrapManager {
 
         for component in &plan {
             if pm.is_installed(component) {
+                if matches!(self.install_mode, InstallMode::Container) {
+                    let instance = format!("{}-{component}", pm.tenant);
+                    ensure_container_running(&instance)?;
+                    if *component == "vault" {
+                        botcorepkg::installer_vault::container_env::resume_vault(&instance)?;
+                    }
+                }
                 info!("{} already installed; skipping", component);
             } else {
                 info!("Installing {}...", component);
@@ -81,6 +91,26 @@ impl BootstrapManager {
 
         Ok(())
     }
+}
+
+fn ensure_container_running(instance: &str) -> anyhow::Result<()> {
+    use botlib::security::SafeCommand;
+
+    let listed = SafeCommand::new("incus")?
+        .args(&["list", instance, "--format", "json"])?
+        .execute()?;
+    anyhow::ensure!(listed.status.success(), "Could not inspect Incus instance {instance}");
+    let instances: Vec<serde_json::Value> = serde_json::from_slice(&listed.stdout)?;
+    let state = instances
+        .iter()
+        .find(|entry| entry["name"].as_str() == Some(instance))
+        .and_then(|entry| entry["status"].as_str())
+        .with_context(|| format!("Missing state for Incus instance {instance}"))?;
+    if state != "Running" {
+        let started = SafeCommand::new("incus")?.args(&["start", instance])?.execute()?;
+        anyhow::ensure!(started.status.success(), "Could not start Incus instance {instance}");
+    }
+    Ok(())
 }
 
 #[cfg(test)]

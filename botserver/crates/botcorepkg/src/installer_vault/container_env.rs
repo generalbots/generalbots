@@ -182,6 +182,54 @@ fn delete_in_container(container_name: &str, path: &str) {
     }
 }
 
+fn unseal_vault(container_name: &str, local_addr: &str, keys: &[&str]) -> Result<()> {
+    anyhow::ensure!(keys.len() >= 3, "Fewer than three Vault unseal keys are available");
+    for (index, key) in keys.iter().take(3).enumerate() {
+        let output = vault_in_container(
+            container_name,
+            local_addr,
+            None,
+            &["operator", "unseal", key],
+        )?;
+        anyhow::ensure!(output.status.success(), "Vault unseal step {} failed", index + 1);
+    }
+    let status = vault_in_container(container_name, local_addr, None, &["status", "-format=json"])?;
+    anyhow::ensure!(status.status.success(), "Vault remains sealed after unseal");
+    Ok(())
+}
+
+fn configure_host_vault(vault_addr: &str, ca_cert: Option<&Path>) -> Result<()> {
+    write_stack_env(vault_addr, ca_cert)?;
+    std::env::set_var("VAULT_ADDR", vault_addr);
+    if let Some(ca_cert) = ca_cert {
+        std::env::set_var("VAULT_CACERT", ca_cert);
+    }
+    secrets::load_token_into_env()?;
+    Ok(())
+}
+
+/// Reconnect to the existing tenant Vault after its Incus instance starts.
+pub fn resume_vault(container_name: &str) -> Result<()> {
+    let ip = get_container_ip(container_name)?;
+    let (vault_addr, local_addr, ca_cert) = vault_listener(container_name, &ip);
+    for _ in 0..30 {
+        let status = vault_in_container(container_name, &local_addr, None, &["status", "-format=json"])?;
+        if status.status.success() {
+            return configure_host_vault(&vault_addr, ca_cert.as_deref());
+        }
+        if status.status.code() == Some(2) {
+            let state: serde_json::Value = serde_json::from_slice(&status.stdout)?;
+            anyhow::ensure!(state["initialized"] == true, "Tenant Vault is not initialized");
+            let keys = secrets::read(secrets::UNSEAL_KEYS_SECRET)?;
+            let keys: Vec<&str> = keys.lines().filter(|line| !line.is_empty()).collect();
+            unseal_vault(container_name, &local_addr, &keys)?;
+            return configure_host_vault(&vault_addr, ca_cert.as_deref());
+        }
+        std::thread::sleep(std::time::Duration::from_secs(1));
+    }
+    anyhow::bail!("Tenant Vault did not become reachable");
+}
+
 /// Initialize a container-hosted Vault, unseal it, and persist only a scoped
 /// token plus the unseal keys in the private credential store.
 pub fn initialize_vault(container_name: &str, ip: &str) -> Result<()> {
@@ -224,17 +272,8 @@ pub fn initialize_vault(container_name: &str, ip: &str) -> Result<()> {
 
     secrets::write(secrets::UNSEAL_KEYS_SECRET, &unseal_keys.join("\n"))?;
 
-    for (index, key) in unseal_keys.iter().take(3).enumerate() {
-        let output = vault_in_container(
-            container_name,
-            &local_addr,
-            None,
-            &["operator", "unseal", key],
-        )?;
-        if !output.status.success() {
-            anyhow::bail!("Vault unseal step {} failed", index + 1);
-        }
-    }
+    let keys: Vec<&str> = unseal_keys.iter().map(String::as_str).collect();
+    unseal_vault(container_name, &local_addr, &keys)?;
     let token = scoped_token(container_name, &local_addr, root_token)?;
     secrets::write(secrets::VAULT_TOKEN_SECRET, &token)?;
 
@@ -266,12 +305,7 @@ pub fn initialize_vault(container_name: &str, ip: &str) -> Result<()> {
             log::warn!("Failed to remove legacy keys {}: {e}", legacy_keys.display());
         }
     }
-    write_stack_env(&vault_addr, ca_cert.as_deref())?;
-    std::env::set_var("VAULT_ADDR", &vault_addr);
-    if let Some(ca_cert) = &ca_cert {
-        std::env::set_var("VAULT_CACERT", ca_cert);
-    }
-    secrets::load_token_into_env()?;
+    configure_host_vault(&vault_addr, ca_cert.as_deref())?;
 
     info!("Vault initialized; scoped token stored outside the stack");
     Ok(())

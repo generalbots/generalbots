@@ -88,8 +88,10 @@ pub async fn run_bootstrap(
             && !vault_addr.contains("localhost")
             && !vault_addr.contains("127.0.0.1");
 
-        let bootstrap_completed =
-            is_remote_vault || ((env_exists || stack_env_exists) && vault_init_exists);
+        let bootstrap_completed = is_remote_vault
+            || (matches!(install_mode, InstallMode::Local)
+                && (env_exists || stack_env_exists)
+                && vault_init_exists);
 
         info!(
             "Bootstrap check: .env exists={}, stack/.env exists={}, init.json exists={}, remote_vault={}, bootstrap_completed={}",
