@@ -10,7 +10,7 @@ name: Server
 #   Measured on the same runner class and feature set (desktop-local):
 #   release = 23 min of compilation, debug = 4 min 11 s.
 #   `[profile.fast]` (inherits release, `lto = false`, `opt-level = 3`,
-#   `codegen-units = 16`, `strip = true`) keeps the optimised, stripped binary
+#   `codegen-units = 256`, `strip = true`) keeps the optimised, stripped binary
 #   the platform actually runs while removing the fat-LTO link phase.
 #
 # The srv1 workflow can reuse this build with its debug profile.
@@ -47,7 +47,8 @@ env:
   # Keep output stable across runners so the cache key and the artifact name
   # never depend on the host toolchain path.
   CARGO_INCREMENTAL: "0"
-  CARGO_BUILD_JOBS: "32"
+  # Each matrix leg gets its own 4-vCPU runner; 32 oversubscribes it.
+  CARGO_BUILD_JOBS: "4"
   RUSTFLAGS: "-C debuginfo=0 -C link-arg=-fuse-ld=mold"
   PROFILE: ${{ inputs.profile || 'fast' }}
 
