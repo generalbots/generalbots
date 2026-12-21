@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /**
- * bird-search.mjs - Vendored Bird CLI search wrapper for /last30days.
+ * bird-search.js - Vendored Bird CLI search wrapper for /last30days.
  * Subset of @steipete/bird v0.8.0 (MIT License, Peter Steinberger).
  *
  * Usage:
- *   node bird-search.mjs <query> [--count N] [--json]
- *   node bird-search.mjs --whoami
- *   node bird-search.mjs --check
+ *   node bird-search.js <query> [--count N] [--json]
+ *   node bird-search.js --whoami
+ *   node bird-search.js --check
  */
 
 import { resolveCredentials } from './lib/cookies.js';
@@ -79,7 +79,7 @@ async function main() {
   }
 
   if (!query) {
-    writeStderr('Usage: node bird-search.mjs <query> [--count N] [--json]\n');
+    writeStderr('Usage: node bird-search.js <query> [--count N] [--json]\n');
     return 1;
   }
 

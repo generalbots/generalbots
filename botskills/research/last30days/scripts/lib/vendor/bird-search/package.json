@@ -3,7 +3,7 @@
   "version": "0.8.0",
   "description": "Vendored Bird CLI search subset for /last30days",
   "type": "module",
-  "main": "bird-search.mjs",
+  "main": "bird-search.js",
   "private": true,
   "engines": {
     "node": ">=22"

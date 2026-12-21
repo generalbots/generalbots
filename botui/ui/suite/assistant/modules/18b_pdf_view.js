@@ -12,8 +12,8 @@
 
     function load() {
         if (!lib) {
-            lib = import(BASE + "pdf.min.mjs").then(function (m) {
-                m.GlobalWorkerOptions.workerSrc = BASE + "pdf.worker.min.mjs";
+            lib = import(BASE + "pdf.min.js").then(function (m) {
+                m.GlobalWorkerOptions.workerSrc = BASE + "pdf.worker.min.js";
                 return m;
             });
             lib.catch(function () { lib = null; });

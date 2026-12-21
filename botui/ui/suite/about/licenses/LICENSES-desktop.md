@@ -389,7 +389,7 @@ From the earlier draft; not re-read on 2026-11-26.
 
 | Component | Licence | Location | Obligations |
 |---|---|---|---|
-| pdf.js 6.5.438 | Apache-2.0 | `botui/ui/suite/vendor/pdfjs` (`LICENSE`) | Keep the licence |
+| pdf.js 6.5.438 | Apache-2.0 | `botui/ui/suite/vendor/pdfjs` (`LICENSE`; local `pdf.min.js` + `pdf.worker.min.js`, no `.mjs`) | Keep the licence |
 | pdf.js WASM decoders | JBIG2 (PDFium) BSD-3-Clause; OpenJPEG BSD-2-Clause; qcms MIT | `vendor/pdfjs/wasm/LICENSE_*` | Keep the licence files |
 | pdf.js standard fonts | Foxit (BSD-style); Liberation 1.x GPL-2.0 with font exception | `vendor/pdfjs/standard_fonts/LICENSE_*` | Keep the licence files |
 | Fira Sans, Inter, Geist, Geist Mono, Open Sans | OFL-1.1 | `botui/ui/suite/identity/fonts/*-LICENSE.txt`, `*-OFL.txt` | Keep the OFL texts; do not sell the fonts on their own |

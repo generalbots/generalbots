@@ -7,7 +7,4 @@ export const soundAssets = {
   hover: '/assets/sounds/hover.mp3',
   success: '/assets/sounds/success.mp3',
   error: '/assets/sounds/error.mp3'
-} as const;
-
-// Type for sound names
-export type SoundName = keyof typeof soundAssets;
+};

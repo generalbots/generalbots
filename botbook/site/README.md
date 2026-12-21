@@ -38,7 +38,7 @@ and `botbook/src/SUMMARY.md` for the recovered reference:
 - Generated content is gitignored. Never edit `src/content/`, `src/data/` or
   `public/assets/`; edit the TOC/SUMMARY and run `npm run content`.
 
-Book names, headlines and landing copy live in `src/lib/books.ts`.
+Book names, headlines and landing copy live in `src/lib/books.js`.
 
 ## URLs
 
@@ -51,7 +51,7 @@ Book names, headlines and landing copy live in `src/lib/books.ts`.
 /01-getting-started/overview.html      # an old address, unchanged
 ```
 
-`astro.config.mjs` sets `build.format: "file"`. The Rust `fix-routes` command
+`astro.config.js` sets `build.format: "file"`. The Rust `fix-routes` command
 moves the generated landing pages and redirects to `/<path>/index.html`
 before Pagefind indexes them.
 

@@ -3273,10 +3273,10 @@ pub fn bird_mjs_path() -> PathBuf {
     let exe = env::current_exe().ok();
     match exe {
         Some(p) => p.parent().map_or_else(
-            || PathBuf::from("vendor/bird-search/bird-search.mjs"),
-            |d| d.join("vendor").join("bird-search").join("bird-search.mjs"),
+            || PathBuf::from("vendor/bird-search/bird-search.js"),
+            |d| d.join("vendor").join("bird-search").join("bird-search.js"),
         ),
-        None => PathBuf::from("vendor/bird-search/bird-search.mjs"),
+        None => PathBuf::from("vendor/bird-search/bird-search.js"),
     }
 }
 
@@ -3329,7 +3329,7 @@ pub fn install_bird() -> (bool, String) {
     if which_bin("node").is_none() {
         return (false, "Node.js 22+ is required for X search. Install Node.js first.".to_string());
     }
-    (false, format!("Vendored bird-search.mjs not found at {}", bird_mjs_path().display()))
+    (false, format!("Vendored bird-search.js not found at {}", bird_mjs_path().display()))
 }
 
 pub fn get_bird_status() -> Value {

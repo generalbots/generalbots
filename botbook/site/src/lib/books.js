@@ -1,19 +1,8 @@
-export type BookId = "lite" | "standard" | "ops" | "dev";
+/** @typedef {"lite" | "standard" | "ops" | "dev"} BookId */
+/** @typedef {{ id: BookId, number: string, name: string, short: string, headline: string, accent: string, lede: string, description: string, cta: string, audience: string }} BookMeta */
 
-export type BookMeta = {
-  id: BookId;
-  number: string;
-  name: string;
-  short: string;
-  headline: string;
-  accent: string;
-  lede: string;
-  description: string;
-  cta: string;
-  audience: string;
-};
-
-export const books: BookMeta[] = [
+/** @type {BookMeta[]} */
+export const books = [
   {
     id: "lite",
     number: "01",
@@ -70,6 +59,6 @@ export const books: BookMeta[] = [
 
 export const bookIds = books.map((book) => book.id);
 
-export function bookMeta(id: string): BookMeta | undefined {
+export function bookMeta(id) {
   return books.find((book) => book.id === id);
 }

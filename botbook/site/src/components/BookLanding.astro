@@ -1,9 +1,8 @@
 ---
-import { bookMeta, type BookId } from "../lib/books";
+import { bookMeta } from "../lib/books";
 import { bookNav, flatPagesFor, shortPart } from "../lib/nav";
 
 interface Props {
-  book: BookId;
 }
 const { book } = Astro.props;
 const meta = bookMeta(book)!;
@@ -18,7 +17,7 @@ const middle = nav.parts[Math.floor(nav.parts.length / 2)];
 const support =
   nav.parts.find((part) => /help|troubleshoot|support|appendices|reference/i.test(part.title)) ??
   nav.parts[nav.parts.length - 1];
-const screens: Record<BookId, string> = {
+const screens = {
   lite: "lite-assistant-chat.svg",
   standard: "standard-suite.svg",
   ops: "ops-services.svg",

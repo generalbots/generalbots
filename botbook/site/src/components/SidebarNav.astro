@@ -1,9 +1,8 @@
 ---
-import { bookMeta, type BookId } from "../lib/books";
+import { bookMeta } from "../lib/books";
 import { bookNav, flatPagesFor, shortPart } from "../lib/nav";
 
 interface Props {
-  book: BookId;
   current?: string;
 }
 const { book, current } = Astro.props;
