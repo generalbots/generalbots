@@ -85,8 +85,14 @@ pub async fn get_accounts_email(State(state): State<Arc<AppState>>) -> Html<Stri
 </div>"##
     ))
 }
+fn is_smtp_secret_key(key: &str) -> bool {
+    let lower = key.to_ascii_lowercase();
+    lower.contains("password") || lower == "pass" || lower == "passwd" || lower.contains("secret")
+}
+
 pub async fn save_smtp_account(
     State(state): State<Arc<AppState>>,
+    headers: axum::http::HeaderMap,
     Json(config): Json<serde_json::Value>,
 ) -> Json<serde_json::Value> {
     let mut conn = match crate::settings_api::get_conn(&state) {
@@ -98,19 +104,60 @@ pub async fn save_smtp_account(
             }));
         }
     };
-    let Some(user_id) = crate::settings_api::first_user(&mut conn) else {
+    let user_id = match crate::settings_api::resolve_user_id(&state, &headers) {
+        Ok(id) => id,
+        Err(_) => {
+            return Json(serde_json::json!({
+                "success": false,
+                "error": "Authentication required"
+            }));
+        }
+    };
+    let Some(source) = config.as_object() else {
         return Json(serde_json::json!({
             "success": false,
-            "error": "No user found"
+            "error": "SMTP configuration must be a JSON object"
         }));
     };
-
-    crate::settings_api::write_pref(&mut conn, user_id, "smtp_account", &config);
-
+    let master = botsecurity::encryption::load_master_encryption_key();
+    let key = botsecurity::encryption::derive_scope_key(&master, "settings-smtp", &user_id);
+    let mut stored = serde_json::Map::new();
+    let mut sanitized = serde_json::Map::new();
+    for (name, value) in source {
+        if is_smtp_secret_key(name) {
+            let plaintext = value.as_str().unwrap_or_default();
+            if plaintext.is_empty() {
+                stored.insert(name.clone(), serde_json::Value::String(String::new()));
+            } else {
+                match botsecurity::encryption::encrypt_field(plaintext, &key) {
+                    Ok(sealed) => {
+                        stored.insert(name.clone(), serde_json::Value::String(sealed));
+                    }
+                    Err(err) => {
+                        log::error!("SMTP secret could not be encrypted: {err}");
+                        return Json(serde_json::json!({
+                            "success": false,
+                            "error": "SMTP secret could not be stored securely"
+                        }));
+                    }
+                }
+            }
+            sanitized.insert(name.clone(), serde_json::Value::Bool(true));
+        } else {
+            stored.insert(name.clone(), value.clone());
+            sanitized.insert(name.clone(), value.clone());
+        }
+    }
+    crate::settings_api::write_pref(
+        &mut conn,
+        user_id,
+        "smtp_account",
+        &serde_json::Value::Object(stored),
+    );
     Json(serde_json::json!({
         "success": true,
         "message": "SMTP configuration saved",
-        "config": config
+        "config": sanitized
     }))
 }
 pub async fn get_storage_info(State(state): State<Arc<AppState>>) -> Html<String> {

@@ -24,6 +24,7 @@ xrm-kyc-reason-pending-documents = Dokumente warten auf Prüfung
 xrm-kyc-reason-under-review = Fall in Prüfung
 xrm-kyc-reason-previous-rejection = Ein früherer Fall wurde abgelehnt
 xrm-kyc-reason-stored-score = Gespeicherte Bewertung hat die Punktzahl erhöht
+xrm-kyc-reason-stored-risk-score = Gespeicherte Bewertung hat die Punktzahl erhöht
 xrm-kyc-reason-unknown = Risikosignal
 
 # -----------------------------------------------------------------------------

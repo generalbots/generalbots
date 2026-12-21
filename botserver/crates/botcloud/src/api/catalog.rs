@@ -278,28 +278,126 @@ pub(crate) async fn list_store_items(
 // Profile
 // ─────────────────────────────────────────────────────────────────────────────
 
+#[derive(QueryableByName, Debug)]
+struct CloudProfileRow {
+    #[diesel(sql_type = diesel::sql_types::Uuid)]
+    user_id: Uuid,
+    #[diesel(sql_type = diesel::sql_types::Text)]
+    email: String,
+    #[diesel(sql_type = diesel::sql_types::Text)]
+    username: String,
+}
+
+fn resolve_cloud_profile_user(
+    headers: &HeaderMap,
+    conn: &mut diesel::PgConnection,
+) -> Result<Option<CloudProfileRow>, (StatusCode, String)> {
+    let email = botsecurity_auth::platform_admin::email_from_bearer(headers);
+    let subject = crate::branch_scope::subject_from_headers(headers);
+    if email.is_none() && subject.is_none() {
+        return Ok(None);
+    }
+    let row = diesel::sql_query(
+        "SELECT id AS user_id, email, username FROM users \
+         WHERE ($1::uuid IS NOT NULL AND id = $1::uuid) \
+            OR ($2::text IS NOT NULL AND lower(email) = lower($2::text)) \
+         ORDER BY CASE WHEN $1::uuid IS NOT NULL AND id = $1::uuid THEN 0 ELSE 1 END \
+         LIMIT 1",
+    )
+    .bind::<diesel::sql_types::Nullable<diesel::sql_types::Uuid>, _>(subject)
+    .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(email)
+    .get_result::<CloudProfileRow>(conn)
+    .optional()
+    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Profile lookup: {e}")))?;
+    Ok(row)
+}
+
+fn read_cloud_pref(conn: &mut diesel::PgConnection, user_id: Uuid, key: &str) -> String {
+    #[derive(QueryableByName)]
+    struct PrefRow {
+        #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+        value: Option<String>,
+    }
+    diesel::sql_query(
+        "SELECT preference_value #>> '{}' AS value FROM user_preferences \
+         WHERE user_id = $1 AND preference_key = $2 LIMIT 1",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(user_id)
+    .bind::<diesel::sql_types::Text, _>(key)
+    .get_result::<PrefRow>(conn)
+    .ok()
+    .and_then(|r| r.value)
+    .unwrap_or_default()
+}
+
+fn write_cloud_pref(conn: &mut diesel::PgConnection, user_id: Uuid, key: &str, value: &str) {
+    let json = serde_json::json!(value).to_string();
+    if let Err(err) = diesel::sql_query(
+        "INSERT INTO user_preferences (id, user_id, preference_key, preference_value, created_at, updated_at) \
+         VALUES ($1, $2, $3, $4::jsonb, NOW(), NOW()) \
+         ON CONFLICT (user_id, preference_key) \
+         DO UPDATE SET preference_value = EXCLUDED.preference_value, updated_at = NOW()",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(Uuid::new_v4())
+    .bind::<diesel::sql_types::Uuid, _>(user_id)
+    .bind::<diesel::sql_types::Text, _>(key)
+    .bind::<diesel::sql_types::Text, _>(&json)
+    .execute(conn)
+    {
+        log::warn!("cloud profile pref {key} write failed: {err}");
+    }
+}
+
 /// `GET /api/cloud/profile`
 pub(crate) async fn get_profile(
-    State(_service): State<Arc<SaasService>>,
+    State(service): State<Arc<SaasService>>,
+    headers: HeaderMap,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
-    // In production: decode JWT from Authorization header and fetch profile
+    let mut conn = service.pool().get()
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB: {e}")))?;
+    let Some(user) = resolve_cloud_profile_user(&headers, &mut conn)? else {
+        let email = botsecurity_auth::platform_admin::email_from_bearer(&headers)
+            .unwrap_or_default();
+        if email.is_empty() {
+            return Err((StatusCode::UNAUTHORIZED, "Authentication required".to_string()));
+        }
+        return Ok(Json(serde_json::json!({
+            "name": email.split('@').next().unwrap_or("User"),
+            "email": email,
+            "organization": "",
+        })));
+    };
+    let name = read_cloud_pref(&mut conn, user.user_id, "display_name");
+    let organization = read_cloud_pref(&mut conn, user.user_id, "organization");
     Ok(Json(serde_json::json!({
-        "name": "",
-        "email": "",
-        "organization": "",
+        "name": if name.is_empty() { user.username } else { name },
+        "email": user.email,
+        "organization": organization,
+        "company": organization,
     })))
 }
 
-/// `POST /api/cloud/profile`
+/// `POST/PUT /api/cloud/profile`
 pub(crate) async fn update_profile(
-    State(_service): State<Arc<SaasService>>,
+    State(service): State<Arc<SaasService>>,
+    headers: HeaderMap,
     Json(body): Json<ProfileUpdateBody>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
-    // Stub: update name/org in DB associated with the authenticated user's JWT
+    let mut conn = service.pool().get()
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB: {e}")))?;
+    let Some(user) = resolve_cloud_profile_user(&headers, &mut conn)? else {
+        return Err((StatusCode::UNAUTHORIZED, "Authentication required".to_string()));
+    };
+    let name = body.name.unwrap_or_default().trim().chars().take(120).collect::<String>();
+    let organization = body.organization.unwrap_or_default().trim().chars().take(160).collect::<String>();
+    write_cloud_pref(&mut conn, user.user_id, "display_name", &name);
+    write_cloud_pref(&mut conn, user.user_id, "organization", &organization);
     Ok(Json(serde_json::json!({
         "status": "ok",
-        "name": body.name.unwrap_or_else(String::new),
-        "organization": body.organization.unwrap_or_else(String::new),
+        "name": if name.is_empty() { user.username } else { name },
+        "email": user.email,
+        "organization": organization,
+        "company": organization,
     })))
 }
 

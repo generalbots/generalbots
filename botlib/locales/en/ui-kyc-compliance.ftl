@@ -24,6 +24,7 @@ xrm-kyc-reason-pending-documents = Documents awaiting verification
 xrm-kyc-reason-under-review = Case is under review
 xrm-kyc-reason-previous-rejection = A previous case was rejected
 xrm-kyc-reason-stored-score = Stored assessment raised the score
+xrm-kyc-reason-stored-risk-score = Stored assessment raised the score
 xrm-kyc-reason-unknown = Risk signal
 
 # -----------------------------------------------------------------------------

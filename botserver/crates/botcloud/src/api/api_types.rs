@@ -94,7 +94,10 @@ pub struct OrgResponse {
 #[derive(Debug, Deserialize)]
 pub struct ProfileUpdateBody {
     pub name: Option<String>,
+    #[serde(alias = "company")]
     pub organization: Option<String>,
+    #[serde(default)]
+    pub email: Option<String>,
 }
 
 #[cfg(test)]
