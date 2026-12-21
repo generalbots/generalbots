@@ -146,10 +146,18 @@ const settlement = Q.classifyConfirmError(409, {
 assert.strictEqual(settlement.code, "settlement_profile_missing");
 assert.strictEqual(settlement.reloadQuote, false);
 assert.match(settlement.messageKey, /settlement-missing/);
+const rustSettlement = Q.classifyConfirmError(409, {
+  message: "checkout refused: Refused(QuoteService(MissingSettlementProfile))"
+});
+assert.strictEqual(rustSettlement.code, "settlement_profile_missing");
 const priceMissing = Q.classifyConfirmError(409, {
   message: "checkout refused: processor price missing"
 });
 assert.strictEqual(priceMissing.code, "processor_price_missing");
+const rustPrice = Q.classifyConfirmError(409, {
+  message: "checkout refused: Refused(ProcessorPriceMissing)"
+});
+assert.strictEqual(rustPrice.code, "processor_price_missing");
 const stale = Q.classifyConfirmError(409, {
   message: "checkout refused: QuoteRevisionMismatch { expected: 1, actual: 2 }"
 });

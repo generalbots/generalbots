@@ -247,7 +247,8 @@
     };
     if (
       lower.indexOf("settlement profile missing") >= 0 ||
-      lower.indexOf("settlement_profile_missing") >= 0
+      lower.indexOf("settlement_profile_missing") >= 0 ||
+      lower.indexOf("missingsettlementprofile") >= 0
     ) {
       result.code = "settlement_profile_missing";
       result.messageKey = "cloud-checkout-settlement-missing";
@@ -255,7 +256,8 @@
         "Payment is unavailable because this seller has no verified settlement profile.";
     } else if (
       lower.indexOf("processor price missing") >= 0 ||
-      lower.indexOf("processor_price_missing") >= 0
+      lower.indexOf("processor_price_missing") >= 0 ||
+      lower.indexOf("processorprice") >= 0
     ) {
       result.code = "processor_price_missing";
       result.messageKey = "cloud-checkout-processor-price-missing";
@@ -290,7 +292,7 @@
       result.messageKey = "cloud-quote-already-confirmed";
       result.fallback = "This order was already confirmed.";
       result.reloadQuote = true;
-    } else if (lower.indexOf("another account") >= 0 || status === 403) {
+    } else if (lower.indexOf("another account") >= 0 || lower.indexOf("accountmismatch") >= 0 || status === 403) {
       result.code = "forbidden";
       result.messageKey = "cloud-checkout-forbidden";
       result.fallback = "You do not have permission to complete this purchase.";
