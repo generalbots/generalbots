@@ -326,6 +326,7 @@ pub async fn handle_chat_models(
     };
 
     let cfg = botcore::config::ConfigManager::new(state.conn.clone());
+    let fallback_settings = cfg.platform_model_settings(&bot_uuid);
     let mut default_model = cfg
         .get_config(&bot_uuid, "llm-model", Some(""))
         .map_or_else(
@@ -336,12 +337,12 @@ pub async fn handle_chat_models(
             |v| v,
         );
     if default_model.is_empty() {
-        // #3243 — Settings → Model (`gbo/llm.model`), never `LLM_MODEL`.
-        default_model = botcore::config::llm_model();
+        // #3243/#4648 — scoped Settings → Model fallback, never `LLM_MODEL`.
+        default_model = fallback_settings.model.clone();
     }
 
     // The endpoint the turn will use: the bot's configuration, then the
-    // deployment default from Settings → Model.
+    // scoped deployment default from Settings → Model.
     let endpoint = {
         let configured = cfg.get_config(&bot_uuid, "llm-url", Some("")).map_or_else(
             |_| {
@@ -351,7 +352,7 @@ pub async fn handle_chat_models(
             |v| v,
         );
         if configured.trim().is_empty() {
-            botcore::config::llm_url()
+            fallback_settings.url.clone()
         } else {
             configured
         }
@@ -387,8 +388,27 @@ pub async fn handle_chat_models(
         })
     };
 
-    // Models switched on in Settings > Modelo, grouped by provider account.
-    let accounts = botsettings::model_config::accounts::chat_groups().await;
+    // Models switched on in Settings > Modelo are platform/operator accounts;
+    // unentitled tenants never see or resolve them (#4648).
+    let show_platform_accounts = if bot_uuid.is_nil() {
+        let user = extensions
+            .get::<crate::security::auth_api::types::AuthenticatedUser>();
+        user.is_some_and(|u| {
+            u.metadata.contains_key("desktop_local")
+                || u.is_super_admin()
+                || (u.is_admin()
+                    && u.organization_id
+                        .map(|org| cfg.platform_llm_entitled_org(&org))
+                        .unwrap_or(true))
+        })
+    } else {
+        cfg.platform_llm_entitled(&bot_uuid)
+    };
+    let accounts = if show_platform_accounts {
+        botsettings::model_config::accounts::chat_groups().await
+    } else {
+        Vec::new()
+    };
     // Linked subscription agents with the models switched on for the menu.
     #[cfg(all(feature = "agent-vm", feature = "security"))]
     let subscriptions = crate::core::ai_accounts::models::chat_subscriptions(

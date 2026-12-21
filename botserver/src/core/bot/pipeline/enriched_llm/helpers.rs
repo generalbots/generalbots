@@ -13,12 +13,15 @@ pub(crate) async fn turn_llm_url(
     bot_uuid: Uuid,
     model_preference: &str,
 ) -> String {
-    if let Some(choice) =
-        botsettings::model_config::accounts::resolve_choice(model_preference).await
-    {
-        return choice.url;
+    let cfg = botcore::config::ConfigManager::new(state.conn.clone());
+    if cfg.platform_llm_entitled(&bot_uuid) {
+        if let Some(choice) =
+            botsettings::model_config::accounts::resolve_choice(model_preference).await
+        {
+            return choice.url;
+        }
     }
-    let from_vault = botcore::config::ConfigManager::new(state.conn.clone())
+    let from_vault = cfg
         .get_config(&bot_uuid, "llm-url", Some(""))
         .unwrap_or_else(|e| {
             log::warn!(
@@ -51,6 +54,7 @@ pub(crate) async fn resolve_bot_llm_provider(
     use super::super::llm::refusal::{self, RefusalError};
     use botcore::config::ConfigManager;
     let cfg = ConfigManager::new(state.conn.clone());
+    let platform_entitled = cfg.platform_llm_entitled(&bot_uuid);
     let llm_url = cfg.get_config(&bot_uuid, "llm-url", Some("")).map_or_else(
         |_| {
             log::warn!("defaulting after error at {}:{}", file!(), line!());
@@ -143,10 +147,11 @@ pub(crate) async fn resolve_bot_llm_provider(
     // Part B: when the preference is `acct:<provider>/<model>` but the account
     // is missing or the model is not switched on, refuse with a stable code
     // instead of falling through to the bot's default model.
-    if let Some((acct_id, acct_model)) =
-        botsettings::model_config::accounts::parse_preference(model_preference)
-    {
-        match botsettings::model_config::accounts::resolve_choice(model_preference).await {
+    if platform_entitled {
+        if let Some((acct_id, acct_model)) =
+            botsettings::model_config::accounts::parse_preference(model_preference)
+        {
+            match botsettings::model_config::accounts::resolve_choice(model_preference).await {
             Some(choice) => {
                 let host = url::Url::parse(&choice.url)
                     .ok()
@@ -184,6 +189,7 @@ pub(crate) async fn resolve_bot_llm_provider(
                 .param("provider", acct_id)
                 .param("label", label)
                 .param("model", acct_model));
+            }
             }
         }
     }
