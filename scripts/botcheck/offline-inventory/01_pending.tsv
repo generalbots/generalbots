@@ -12,3 +12,4 @@ botui/ui/suite/tests/issue_4553_botplugin_keyless_defaults_offline.js	pending-re
 botui/ui/suite/tests/issue_4557_store_vibeapp_install_launch_offline.js	pending-review	suite-offline	none	-	reviewed-rust-botcheck-only
 botui/ui/suite/tests/issue_4592_login_shell_offline.js	pending-review	suite-offline	none	-	reviewed-rust-botcheck-only
 botui/ui/suite/tests/issue_4640_campaign_long_running_offline.js	pending-review	suite-offline	none	-	reviewed-rust-botcheck-only
+botui/ui/suite/tests/issue_4538_starter_prompt_skills_offline.js	pending-review	suite-offline	none	-	reviewed-rust-botcheck-only

@@ -1,5 +1,6 @@
 //! Additional-bot creation inside an existing Cloud workspace (#4232).
 
+pub(crate) mod default_skills;
 pub mod name;
 pub mod placement;
 pub mod provision;
