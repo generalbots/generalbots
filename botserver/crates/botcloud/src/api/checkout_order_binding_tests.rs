@@ -18,6 +18,7 @@ fn metadata() -> HashMap<String, String> {
         ("quote_revision".to_string(), "2".to_string()),
         ("offer_revision".to_string(), "5".to_string()),
         ("seller_branch_id".to_string(), id(1).to_string()),
+        ("order_id".to_string(), id(30).to_string()),
     ])
 }
 
@@ -126,6 +127,12 @@ fn metadata_and_session_mismatches_are_typed() {
     assert_eq!(
         verify_order_checkout(&binding),
         Err(OrderBindingRefusal::SessionIdMismatch)
+    );
+    let mut wrong_order = base_meta.clone();
+    wrong_order.insert("order_id".into(), id(99).to_string());
+    assert_eq!(
+        verify_order_checkout(&valid(&wrong_order)),
+        Err(OrderBindingRefusal::OrderMetadataMismatch)
     );
     let mut binding = valid(&base_meta);
     binding.session_mode = "setup";

@@ -25,6 +25,9 @@ pub(crate) enum OrderBindingRefusal {
     MalformedOfferRevisionMetadata,
     OfferRevisionMetadataMismatch,
     MissingSellerMetadata,
+    MissingOrderMetadata,
+    MalformedOrderMetadata,
+    OrderMetadataMismatch,
     MalformedSellerMetadata,
     SellerMetadataMismatch,
     SessionCustomerUnmapped,
@@ -199,6 +202,13 @@ pub(crate) fn verify_order_checkout(
         .map_err(|_| OrderBindingRefusal::MalformedSellerMetadata)?;
     if seller != binding.quote_seller_branch_id {
         return Err(OrderBindingRefusal::SellerMetadataMismatch);
+    }
+    let raw_order = metadata_value(binding.metadata, "order_id")
+        .ok_or(OrderBindingRefusal::MissingOrderMetadata)?;
+    let metadata_order = Uuid::parse_str(raw_order)
+        .map_err(|_| OrderBindingRefusal::MalformedOrderMetadata)?;
+    if metadata_order != binding.order_id {
+        return Err(OrderBindingRefusal::OrderMetadataMismatch);
     }
 
     match (binding.session_customer, binding.mapped_customer) {
