@@ -117,6 +117,11 @@
         updateButton();
         if (state.consentChecked) {
           setStatus(t("cloud-review-ready", "Review the server-calculated order before payment."), "info");
+        } else if (state.pendingConsent) {
+          setStatus(
+            t("cloud-review-consent-required", "Review and accept the updated quote before paying."),
+            "error"
+          );
         }
       });
     }
@@ -204,6 +209,11 @@
           "The quote changed before confirmation. Review the new revision and accept it to continue."
         ),
         "error"
+      );
+    } else if (quoteClosed(quote)) {
+      setStatus(
+        t("cloud-quote-already-confirmed", "This order was already confirmed."),
+        "success"
       );
     } else if (!quoteClosed(quote)) {
       setStatus(

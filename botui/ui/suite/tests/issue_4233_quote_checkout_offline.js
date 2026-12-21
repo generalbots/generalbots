@@ -179,6 +179,11 @@ assert.match(checkoutJs, /Q\.renderReviewHtml\(quote/);
 assert.match(checkoutJs, /requiresRenewedConsent/);
 assert.match(checkoutJs, /X-CSRF-Token/);
 assert.match(checkoutJs, /csrf_token=/);
+assert.match(
+  checkoutJs,
+  /quoteClosed\(quote\)[\s\S]*?cloud-quote-already-confirmed/,
+  "reloading an accepted quote must show the confirmed state, not a loading message"
+);
 assert.ok(!/params\.get\('payload'\)/.test(checkoutJs), "checkout must not parse the legacy payload");
 assert.ok(!/payload\.total/.test(checkoutJs), "checkout must not render client totals");
 assert.match(plansJs, /publishedOffers/);
