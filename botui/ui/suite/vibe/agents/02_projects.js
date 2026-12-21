@@ -85,9 +85,7 @@ function applyProjectSelection(p, persist, opts) {
     if (typeof currentProjectId !== "undefined") currentProjectId = id;
     window.currentProjectKind = kind;
     window.currentProjectKindProjectId = idText;
-    if (Object.prototype.hasOwnProperty.call(p, "framework")) {
-        window.currentProjectFramework = p.framework == null ? "" : String(p.framework);
-    }
+    window.currentProjectFramework = p.framework == null ? "" : String(p.framework);
     var projectBotId = p.bot_id || (p.payload && (p.payload.bot_id || p.payload.botId)) || "";
     window.currentProject = name;
     window.currentProjectId = id;
@@ -102,8 +100,10 @@ function applyProjectSelection(p, persist, opts) {
             localStorage.setItem("gb-vibe-project-id", idText);
             localStorage.setItem("gb-vibe-project-name", String(name));
             localStorage.setItem("gb-vibe-project-kind", declaredType || kind);
+            localStorage.removeItem("gb-vibe-project-bot-id");
             sessionStorage.setItem("gb-vibe-project-id", idText);
             sessionStorage.setItem("gb-vibe-project-name", String(name));
+            sessionStorage.setItem("gb-vibe-project-kind", declaredType || kind);
             if (projectBotId) sessionStorage.setItem("gb-vibe-project-bot-id", String(projectBotId));
             else sessionStorage.removeItem("gb-vibe-project-bot-id");
         } catch (e) { /* private mode */ }
