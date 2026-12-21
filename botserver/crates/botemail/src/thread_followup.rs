@@ -241,6 +241,7 @@ pub async fn prepare_follow_up(
             &key,
             &payload,
         )?;
+        let destination = action.destination(thread_uuid, &title, &start);
         Ok(PreparedAction {
             id,
             action,
@@ -248,7 +249,7 @@ pub async fn prepare_follow_up(
             thread_id: thread_uuid,
             title,
             start,
-            destination: action.destination(thread_uuid, &title, &start),
+            destination,
             permissions: action.permissions().to_string(),
             preview_at: chrono::Utc::now().to_rfc3339(),
             attached,
