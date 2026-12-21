@@ -33,6 +33,8 @@ const rbac = read("botserver/crates/botsecurity-auth/src/rbac_middleware/routes_
 const billingApi = read("botserver/crates/botcloud/src/api/billing_api.rs");
 const seed = read("botserver/crates/botproducts/src/cloud_offers_seed.rs");
 const orgs = read("botserver/crates/botcloud/src/api/orgs.rs");
+const quoteApi = read("botserver/crates/botcloud/src/api/quote_api.rs");
+const quoteCheckout = read("botserver/crates/botcloud/src/api/quote_checkout.rs");
 
 // Server offer projection binds the seller branch and only published revisions.
 const offer = {
@@ -175,6 +177,8 @@ assert.match(checkoutJs, /Q\.buildConfirmBody\(quote, key\)/);
 assert.match(checkoutJs, /Q\.ensureIdempotencyKey\(window\.sessionStorage, quote\)/);
 assert.match(checkoutJs, /Q\.renderReviewHtml\(quote/);
 assert.match(checkoutJs, /requiresRenewedConsent/);
+assert.match(checkoutJs, /X-CSRF-Token/);
+assert.match(checkoutJs, /csrf_token=/);
 assert.ok(!/params\.get\('payload'\)/.test(checkoutJs), "checkout must not parse the legacy payload");
 assert.ok(!/payload\.total/.test(checkoutJs), "checkout must not render client totals");
 assert.match(plansJs, /publishedOffers/);
@@ -209,6 +213,18 @@ assert.match(
 assert.match(rbac, /RoutePermission::new\("\/api\/cloud\/checkout", "POST", ""\)/);
 assert.match(rbac, /RoutePermission::new\("\/api\/cloud\/checkout\/success", "GET", ""\)/);
 assert.match(rbac, /RoutePermission::new\("\/api\/cloud\/provider\/offers", "GET", ""\)/);
+
+// The public confirm endpoint must run the full order/invoice/session path,
+// not a second divergent confirmation that leaves the order without invoice.
+assert.match(quoteApi, /super::quote_checkout::handle_quote_checkout/);
+assert.match(quoteApi, /quote_revision: Some\(body\.quote_revision\)/);
+assert.match(quoteApi, /idempotency_key: Some\(body\.idempotency_key\)/);
+assert.match(quoteCheckout, /quote_id,/);
+assert.match(quoteCheckout, /voucher_remaining_uses: opaque\.voucher_remaining_uses/);
+assert.ok(
+  !/service\.confirm_quote\(ConfirmQuoteRequest/.test(quoteApi),
+  "confirm endpoint must not bypass the durable invoice/session flow"
+);
 
 // Public offer projection carries seller_branch_id for quote creation.
 assert.match(seed, /pub fn all_public_offers_with_seller/);

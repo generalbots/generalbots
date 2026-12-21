@@ -5,11 +5,7 @@
 
 use super::*;
 use crate::offer_projection::quote_cache_control;
-use crate::quote_service::{
-    global_quote_service, ConfirmQuoteRequest, OrderIntent, QuoteServiceError,
-    CURRENT_TERMS_VERSION,
-};
-use crate::settlement::global_settlement_registry;
+use crate::quote_service::{global_quote_service, QuoteServiceError};
 use botbilling::commerce::{
     compute_quote, BillingPeriod, OfferResolutionRequest, QuoteAddon, QuoteInput, ResolvedOffer,
     TaxStatus,
@@ -257,68 +253,29 @@ pub(crate) async fn confirm_quote(
     axum::extract::Path(quote_id): axum::extract::Path<Uuid>,
     Json(body): Json<ConfirmQuoteBody>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
-    let mut conn = service
-        .pool()
-        .get()
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB: {e}")))?;
-    let account_branch = get_branch_id_from_jwt(&headers, &mut conn)
-        .map_err(|e| (StatusCode::UNAUTHORIZED, e))?
-        .ok_or_else(|| (StatusCode::FORBIDDEN, "no verified tenant scope".to_string()))?;
-    let account_org = customer_org(&mut conn, account_branch)?;
-    let snapshot = {
-        let service = global_quote_service().lock().map_err(|_| {
-            (StatusCode::INTERNAL_SERVER_ERROR, "quote service unavailable".to_string())
-        })?;
-        service
-            .get_quote(quote_id)
-            .cloned()
-            .ok_or_else(|| (StatusCode::NOT_FOUND, "quote not found".to_string()))?
+    // #4233 — confirmation is the single durable transition: one order under
+    // the accepted quote revision, one draft invoice under the seller/issuer
+    // and (for paid quotes) one processor session bound to the settlement
+    // account. Delegate to the shared opaque-quote checkout handler so the
+    // browser POST /api/cloud/quotes/:id/confirm and the legacy opaque
+    // /api/cloud/checkout path cannot diverge.
+    let email = botbilling::scope::email_from_jwt(&headers).unwrap_or_default();
+    let checkout_body = CheckoutBody {
+        payload: String::new(),
+        email,
+        organization_name: None,
+        return_url: Some(format!(
+            "{}/cloud/checkout/success?quote={}",
+            service.config.base_url, quote_id
+        )),
+        locale: None,
     };
-    let (profile, price) = {
-        let registry = global_settlement_registry().lock().map_err(|_| {
-            (StatusCode::INTERNAL_SERVER_ERROR, "settlement registry unavailable".to_string())
-        })?;
-        let profile = registry.profile_for(snapshot.seller_branch_id).cloned();
-        let price = profile.as_ref().and_then(|profile| {
-            registry
-                .processor_price_for(
-                    snapshot.seller_branch_id,
-                    &profile.account_reference,
-                    profile.environment,
-                    snapshot.offer_id,
-                    snapshot.offer_revision,
-                    &snapshot.currency,
-                    snapshot.period.as_str(),
-                )
-                .cloned()
-        });
-        (profile, price)
+    let opaque = super::quote_checkout::OpaqueQuotePayload {
+        quote_id: Some(quote_id),
+        quote_revision: Some(body.quote_revision),
+        idempotency_key: Some(body.idempotency_key),
+        expected_offer_revision: body.expected_offer_revision,
+        voucher_remaining_uses: body.voucher_remaining_uses,
     };
-    let confirmation = {
-        let mut service = global_quote_service().lock().map_err(|_| {
-            (StatusCode::INTERNAL_SERVER_ERROR, "quote service unavailable".to_string())
-        })?;
-        service.confirm_quote(ConfirmQuoteRequest {
-            quote_id,
-            quote_revision: body.quote_revision,
-            expected_offer_revision: body.expected_offer_revision,
-            account_branch_id: account_branch,
-            account_org_id: account_org,
-            idempotency_key: &body.idempotency_key,
-            current_terms_version: CURRENT_TERMS_VERSION,
-            voucher_remaining_uses: body.voucher_remaining_uses,
-            settlement_profile: profile.as_ref(),
-            processor_price: price.as_ref(),
-            now: Utc::now(),
-        })
-    }
-    .map_err(quote_service_error)?;
-    let order: OrderIntent = confirmation.order.clone();
-    let existing = confirmation.existing;
-    Ok(Json(serde_json::json!({
-        "quote": confirmation.quote,
-        "order": order,
-        "existing": existing,
-        "cache_control": quote_cache_control(),
-    })))
+    super::quote_checkout::handle_quote_checkout(service, headers, checkout_body, opaque).await
 }

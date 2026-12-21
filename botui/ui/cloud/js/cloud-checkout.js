@@ -53,8 +53,22 @@
     el.classList.toggle("order-review-success", kind === "success");
   }
 
-  function authHeaders(extra) {
+  function csrfToken() {
+    if (window.GBSecurity && typeof window.GBSecurity.csrfToken === "function") {
+      var live = window.GBSecurity.csrfToken();
+      if (live) return live;
+    }
+    try {
+      var match = String(document.cookie || "").match(/(?:^|;\s*)csrf_token=([^;]+)/);
+      return match ? decodeURIComponent(match[1]) : "";
+    } catch (_) {
+      return "";
+    }
+  }
+
+  function authHeaders(extra, method) {
     var headers = Object.assign({ Accept: "application/json" }, extra || {});
+    var verb = String(method || "GET").toUpperCase();
     var token = "";
     try {
       token = typeof window.getToken === "function" ? window.getToken() : "";
@@ -62,12 +76,16 @@
       token = "";
     }
     if (token) headers.Authorization = "Bearer " + token;
+    if (verb !== "GET" && verb !== "HEAD" && verb !== "OPTIONS") {
+      var csrf = csrfToken();
+      if (csrf) headers["X-CSRF-Token"] = csrf;
+    }
     return headers;
   }
 
   async function requestJson(path, options) {
     var opts = Object.assign({ credentials: "same-origin" }, options || {});
-    opts.headers = authHeaders(opts.headers);
+    opts.headers = authHeaders(opts.headers, opts.method || "GET");
     var res = await fetch(API_BASE + path, opts);
     var data = null;
     var text = "";
@@ -413,11 +431,12 @@
         window.location.href = data.checkout_url;
         return true;
       }
+      var wasExisting = data.existing === true || data.status === "existing";
       state.submitting = false;
       state.quote = data.quote || quote;
       state.pendingConsent = false;
       renderQuote();
-      var message = data.existing
+      var message = wasExisting
         ? t("cloud-quote-already-confirmed", "This order was already confirmed.")
         : t("cloud-quote-invoice-issued", "Your order was confirmed.");
       setStatus(message, "success");

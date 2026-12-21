@@ -21,6 +21,8 @@ pub(crate) struct OpaqueQuotePayload {
     pub idempotency_key: Option<String>,
     #[serde(default)]
     pub expected_offer_revision: Option<u64>,
+    #[serde(default)]
+    pub voucher_remaining_uses: Option<u32>,
 }
 
 #[derive(QueryableByName)]
@@ -124,7 +126,7 @@ pub(crate) async fn handle_quote_checkout(
                 account_org_id: account_org,
                 idempotency_key: &idempotency_key,
                 current_terms_version: CURRENT_TERMS_VERSION,
-                voucher_remaining_uses: None,
+                voucher_remaining_uses: opaque.voucher_remaining_uses,
                 settlement_profile: profile.as_ref(),
                 processor_price: processor_price.as_ref(),
                 now: Utc::now(),
