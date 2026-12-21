@@ -171,6 +171,7 @@ status-online = Online
 status-offline = Offline
 status-available = Available
 status-unavailable = Unavailable
+status-empty = No data
 status-busy = Busy
 status-away = Away
 
