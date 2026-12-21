@@ -18,7 +18,11 @@ pub async fn handle_add_media<D: DriveOps>(
     user: SlidesUser,
     Json(req): Json<AddMediaRequest>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
-    let user_id = user.owner_id().to_string();
+    let scope = crate::access::resolve_deck_scope_with_own(&state, &req.presentation_id, &user).await;
+    if !scope.can_write() {
+        return Err(crate::handlers::slides_acl_denied());
+    }
+    let user_id = scope.storage_owner;
 
     let drive = state.drive.as_ref().ok_or_else(|| {
         (
@@ -108,7 +112,11 @@ pub async fn handle_update_media<D: DriveOps>(
     user: SlidesUser,
     Json(req): Json<UpdateMediaRequest>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
-    let user_id = user.owner_id().to_string();
+    let scope = crate::access::resolve_deck_scope_with_own(&state, &req.presentation_id, &user).await;
+    if !scope.can_write() {
+        return Err(crate::handlers::slides_acl_denied());
+    }
+    let user_id = scope.storage_owner;
 
     let drive = state.drive.as_ref().ok_or_else(|| {
         (
@@ -182,7 +190,11 @@ pub async fn handle_delete_media<D: DriveOps>(
     user: SlidesUser,
     Json(req): Json<DeleteMediaRequest>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
-    let user_id = user.owner_id().to_string();
+    let scope = crate::access::resolve_deck_scope_with_own(&state, &req.presentation_id, &user).await;
+    if !scope.can_write() {
+        return Err(crate::handlers::slides_acl_denied());
+    }
+    let user_id = scope.storage_owner;
 
     let drive = state.drive.as_ref().ok_or_else(|| {
         (
@@ -245,7 +257,11 @@ pub async fn handle_list_media<D: DriveOps>(
         .get("slide_index")
         .and_then(|s| s.parse().ok())
         .unwrap_or(0);
-    let user_id = user.owner_id().to_string();
+    let scope = crate::access::resolve_deck_scope_with_own(&state, &presentation_id, &user).await;
+    if !scope.can_read() {
+        return Err(crate::handlers::slides_acl_denied());
+    }
+    let user_id = scope.storage_owner;
 
     let drive = state.drive.as_ref().ok_or_else(|| {
         (

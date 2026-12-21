@@ -34,7 +34,7 @@ pub(crate) async fn get_server_capacity(
             "capacity_health": capacity.capacity_health,
             "pressure_index": (capacity.pressure_index * 100.0).round() / 100.0,
         },
-    }))
+    })))
 }
 
 /// #2669 — the only source of persisted checkout amounts: the server catalog.
