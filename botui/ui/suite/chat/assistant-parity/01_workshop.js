@@ -27,6 +27,16 @@
         .catch(function (error) { return { error: (error && error.message) || String(error) }; });
     } catch (error) { return Promise.resolve({ error: (error && error.message) || String(error) }); }
   }
+  function postJson(path, body) {
+    try {
+      var headers = Object.assign({ "Content-Type": "application/json" }, authHeaders());
+      return fetch(path, { method: "POST", credentials: "same-origin", headers: headers,
+        body: JSON.stringify(body || {}) })
+        .then(function (response) { return response.ok
+          ? response.json().then(function (data) { return { data: data }; }) : { status: response.status }; })
+        .catch(function (error) { return { error: (error && error.message) || String(error) }; });
+    } catch (error) { return Promise.resolve({ error: (error && error.message) || String(error) }); }
+  }
   function findMode(modes, id) {
     var list = Array.isArray(modes) ? modes : [];
     for (var i = 0; i < list.length; i++) { if (list[i] && list[i].id === id) return list[i]; }
@@ -34,14 +44,32 @@
   }
   function load() {
     return Promise.all([
-      getJson("/api/llm/config"), getJson("/api/llm/config/modes"), getJson("/api/llm/runtime/status")
+      getJson("/api/llm/config"), getJson("/api/llm/config/modes"), getJson("/api/llm/runtime/status"),
+      postJson("/api/ai-accounts/free/status", {}), getJson("/api/ai-accounts/free/models")
     ]).then(function (res) {
       var cfg = res[0].data || {};
       var modes = (res[1].data && (res[1].data.modes || res[1].data)) || [];
       var rt = res[2].data || {};
       var hw = findMode(modes, "local").hardware || rt.hardware || {};
       var failed = res[0].status || res[0].error || "";
-      var data = { cfg: cfg, modes: modes, rt: rt, hw: hw, error: failed ? String(failed) : "" };
+      var freeStatus = res[3].data || {};
+      var freeModels = res[4].data || {};
+      var rows = Array.isArray(freeModels.models) ? freeModels.models.filter(function (row) {
+        return row && row.enabled !== false && row.id;
+      }) : [];
+      var online = freeStatus.online === true ||
+        !!(freeStatus.account && freeStatus.account.status === "linked");
+      var browserError = res[3].error || res[3].status || res[4].error || res[4].status || "";
+      var data = {
+        cfg: cfg, modes: modes, rt: rt, hw: hw,
+        error: failed ? String(failed) : "",
+        browser: {
+          online: online,
+          models: rows,
+          error: browserError ? String(browserError) : "",
+          account: freeStatus.account || {}
+        }
+      };
       data.verdict = verdict(data);
       return data;
     });
@@ -63,16 +91,19 @@
     own_key: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
     acp: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 8V4M8 4h8M9 14h.01M15 14h.01"/></svg>',
     free: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>',
+    browser_plugin: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 14h8M12 12v4"/></svg>',
     lock: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
     globe: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></svg>',
     server: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><path d="M6 6.5h.01M6 17.5h.01"/></svg>',
     none: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/></svg>'
   };
-  var MODES = ["acp", "local", "own_key", "free"];
+  var MODES = ["acp", "local", "own_key", "free", "browser_plugin"];
   var MODE_TEXT = { acp: ["chat-parity-where-acp", "Agent (ACP)"], local: ["chat-parity-where-local", "On this computer"],
-    own_key: ["chat-parity-where-own", "Own server or key"], free: ["chat-parity-where-free", "Free model"] };
+    own_key: ["chat-parity-where-own", "Own server or key"], free: ["chat-parity-where-free", "Free model"],
+    browser_plugin: ["chat-parity-where-browser", "Browser Plugin · Free AI"] };
   var MODE_SUB = { acp: ["chat-parity-sub-acp", "Your agent subscription"], local: ["chat-parity-sub-local", "Private and offline"],
-    own_key: ["chat-parity-sub-own", "Your organization’s"], free: ["chat-parity-sub-free", "Ready to use"] };
+    own_key: ["chat-parity-sub-own", "Your organization’s"], free: ["chat-parity-sub-free", "Ready to use"],
+    browser_plugin: ["chat-parity-sub-browser", "Paired browser extension"] };
   var ROWS = [["privacy", "chat-parity-row-privacy", "Your text"], ["offline", "chat-parity-row-offline", "Without internet"],
     ["cost", "chat-parity-row-cost", "Cost"], ["docs", "chat-parity-row-docs", "PDF, Word and text"],
     ["ocr", "chat-parity-row-ocr", "Text in images and scans"], ["web", "chat-parity-row-web", "Web search"],
@@ -165,6 +196,13 @@
         ocr: agent, web: cell("yes", "chat-parity-agent-does", "The agent does it"), photos: agent,
         needs: cell("part", "chat-parity-need-acp", "Install the agent and sign in to your account") };
     }
+    if (mode === "browser_plugin") {
+      return { privacy: cell("part", "chat-parity-go-browser", "Goes to the provider enabled in your browser extension"),
+        offline: cell("no", "chat-parity-no-work", "Does not work"),
+        cost: cell("yes", "chat-parity-cost-free", "Free"), docs: cell("yes", "chat-parity-reads", "Reads"),
+        ocr: ocr, web: web, photos: photo,
+        needs: cell("yes", "chat-parity-need-browser", "The paired General Bots browser extension with an enabled provider") };
+    }
     return { privacy: cell("no", "chat-parity-go-ext", "Goes to an external provider"), offline: cell("no", "chat-parity-no-work", "Does not work"),
       cost: cell("yes", "chat-parity-cost-free-limit", "Free, with usage limits"), docs: cell("yes", "chat-parity-reads", "Reads"),
       ocr: ocr, web: web, photos: photo, needs: cell("yes", "chat-parity-need-free", "Nothing") };
@@ -195,7 +233,7 @@
     var active = (data.cfg && data.cfg.mode) || "", all = {};
     MODES.forEach(function (mode) { all[mode] = facts(mode, data); });
     var html = '<h3 class="gb-parity-section-title">' + esc(T("chat-parity-where", "Choose the engine")) + '</h3><p class="gb-parity-hint">' +
-      esc(T("chat-parity-where-sub", "Compare the four ways to use the assistant. Select one to see what it needs.")) +
+      esc(T("chat-parity-where-sub", "Compare the five ways to use the assistant. Select one to see what it needs.")) +
       '</p><div class="gb-parity-compare"><div class="gb-parity-grid" role="table"><div class="gb-parity-corner" role="columnheader"></div>';
     MODES.forEach(function (mode) {
       var available = findMode(data.modes, mode).available !== false;
@@ -344,9 +382,9 @@
       '.gb-parity-dash-main{display:flex;align-items:end;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-bottom:10px;margin-bottom:8px;border-bottom:1px solid var(--id-line-soft)}.gb-parity-engine{margin-top:2px;font-size:var(--id-text-2xl);font-weight:600;overflow-wrap:anywhere}.gb-parity-where{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius: var(--id-radius-pill);background:var(--id-accent-soft);font-size:var(--id-text-sm)}.gb-parity-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:6px 0;font-size:var(--id-text-sm)}.gb-parity-label{min-width:110px;font-weight:500;color:var(--id-muted)}.gb-parity-text{flex:1 1 260px}',
       '.gb-parity-gauge{display:inline-flex;gap:3px;flex:none}.gb-parity-gauge i{width:14px;height:8px;border-radius:2px;background:var(--id-line)}.gb-parity-gauge i.gb-parity-on{background:var(--id-accent)}.gb-parity-level-1 i.gb-parity-on,.gb-parity-level-2 i.gb-parity-on{background:var(--id-warn)}.gb-parity-level-4 i.gb-parity-on,.gb-parity-level-5 i.gb-parity-on{background:var(--id-success)}.gb-parity-mark{flex:none;display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;font-size: var(--id-text-xs);font-weight:700}.gb-parity-mark-yes{background:var(--id-success-soft);color:var(--id-success-text)}.gb-parity-mark-yes::before{content:"\\2713"}',
       '.gb-parity-mark-part{background:var(--id-warn-soft);color:var(--id-warn-text)}.gb-parity-mark-part::before{content:"~"}.gb-parity-mark-no{background:var(--id-fill);color:var(--id-muted)}.gb-parity-mark-no::before{content:"\\2013"}.gb-parity-chips,.gb-parity-badges{display:flex;flex-wrap:wrap;gap:6px}.gb-parity-chip{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border:1px solid var(--id-line);border-radius: var(--id-radius-pill);font-size:var(--id-text-xs);color:var(--id-muted)}.gb-parity-chip.gb-parity-on{color:var(--id-ink);background:var(--id-surface-solid)}',
-      '.gb-parity-badge{padding:1px 7px;border:1px solid var(--id-line);border-radius: var(--id-radius-pill);font-size:var(--id-text-xs)}.gb-parity-badge-inuse{background:var(--id-accent-soft)}.gb-parity-badge-sugg{display:none;background:var(--id-success-soft);color:var(--id-success-text)}.gb-parity-badge-soon{color:var(--id-muted)}.gb-parity-compare{overflow:auto;border:1px solid var(--id-line);border-radius: var(--id-radius-sm);background:var(--id-surface-solid)}.gb-parity-grid{display:grid;grid-template-columns:minmax(110px,.9fr) repeat(4,minmax(130px,1fr));min-width:720px}.gb-parity-corner{border-bottom:1px solid var(--id-line-soft)}',
+      '.gb-parity-badge{padding:1px 7px;border:1px solid var(--id-line);border-radius: var(--id-radius-pill);font-size:var(--id-text-xs)}.gb-parity-badge-inuse{background:var(--id-accent-soft)}.gb-parity-badge-sugg{display:none;background:var(--id-success-soft);color:var(--id-success-text)}.gb-parity-badge-soon{color:var(--id-muted)}.gb-parity-compare{overflow:auto;border:1px solid var(--id-line);border-radius: var(--id-radius-sm);background:var(--id-surface-solid)}.gb-parity-grid{display:grid;grid-template-columns:minmax(110px,.9fr) repeat(5,minmax(130px,1fr));min-width:900px}.gb-parity-corner{border-bottom:1px solid var(--id-line-soft)}',
       '.gb-parity-head{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0;margin:10px 6px;padding:10px;border:1px solid var(--id-line);border-radius: var(--id-radius-sm);background:var(--id-surface-solid);color:inherit;text-align:left;cursor:pointer;font:inherit}.gb-parity-head:hover:not(:disabled){border-color:var(--id-accent)}.gb-parity-head:disabled{cursor:not-allowed;opacity:.55}.gb-parity-head svg{color:var(--id-accent)}.gb-parity-head-label{font-weight:600}.gb-parity-head-sub{font-size:var(--id-text-xs);color:var(--id-muted)}.gb-parity-head:hover .gb-parity-head-sub{color:inherit}',
-      '.gb-parity-grid[data-view="local"] [data-col="local"],.gb-parity-grid[data-view="own_key"] [data-col="own_key"],.gb-parity-grid[data-view="free"] [data-col="free"],.gb-parity-grid[data-view="acp"] [data-col="acp"]{background:var(--id-accent-soft)}.gb-parity-grid[data-rec="local"] [data-mode="local"] .gb-parity-badge-sugg,.gb-parity-grid[data-rec="own_key"] [data-mode="own_key"] .gb-parity-badge-sugg,.gb-parity-grid[data-rec="free"] [data-mode="free"] .gb-parity-badge-sugg,.gb-parity-grid[data-rec="acp"] [data-mode="acp"] .gb-parity-badge-sugg{display:inline-block}',
+      '.gb-parity-grid[data-view="local"] [data-col="local"],.gb-parity-grid[data-view="own_key"] [data-col="own_key"],.gb-parity-grid[data-view="free"] [data-col="free"],.gb-parity-grid[data-view="acp"] [data-col="acp"],.gb-parity-grid[data-view="browser_plugin"] [data-col="browser_plugin"]{background:var(--id-accent-soft)}.gb-parity-grid[data-rec="local"] [data-mode="local"] .gb-parity-badge-sugg,.gb-parity-grid[data-rec="own_key"] [data-mode="own_key"] .gb-parity-badge-sugg,.gb-parity-grid[data-rec="free"] [data-mode="free"] .gb-parity-badge-sugg,.gb-parity-grid[data-rec="acp"] [data-mode="acp"] .gb-parity-badge-sugg,.gb-parity-grid[data-rec="browser_plugin"] [data-mode="browser_plugin"] .gb-parity-badge-sugg{display:inline-block}',
       '.gb-parity-rowlabel{padding:10px;font-size:var(--id-text-sm);font-weight:500;border-bottom:1px solid var(--id-line-soft)}.gb-parity-cell{display:flex;gap:8px;align-items:flex-start;padding:10px;border-left:1px solid var(--id-line-soft);border-bottom:1px solid var(--id-line-soft);font-size:var(--id-text-sm)}.gb-parity-note{display:block;margin-top:3px;font-size:var(--id-text-xs);color:var(--id-muted)}.gb-parity-guide{border-style:dashed}.gb-parity-guide-head{margin-bottom:8px}',
       '.gb-parity-step{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:var(--id-text-xs);font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--id-muted)}.gb-parity-dots{display:inline-flex;gap:4px}.gb-parity-dots i{width:18px;height:4px;border-radius:2px;background:var(--id-line)}.gb-parity-dots i.gb-parity-on{background:var(--id-accent)}.gb-parity-back{margin-left:auto;border:0;background:transparent;color:var(--id-accent);cursor:pointer;font:inherit;text-transform:none;letter-spacing:0}.gb-parity-q{margin:0 0 8px;font-size:var(--id-text-base);font-weight:600}.gb-parity-help{margin:-4px 0 12px}',
       '.gb-parity-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}.gb-parity-choice{display:flex;align-items:flex-start;gap:12px;padding:12px;border:1px solid var(--id-line);border-radius: var(--id-radius-sm);background:var(--id-surface-solid);color:inherit;text-align:left;cursor:pointer;font:inherit}.gb-parity-choice:hover{border-color:var(--id-accent)}.gb-parity-choice-icon{flex:none;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius: var(--id-radius-sm);background:var(--id-accent-soft);color:var(--id-accent)}.gb-parity-choice-text{display:flex;flex-direction:column;gap:2px}.gb-parity-choice-text small{color:var(--id-muted)}',
@@ -370,17 +408,76 @@
     if (lastTrigger && typeof lastTrigger.focus === "function") { lastTrigger.focus(); }
     lastTrigger = null;
   }
+  function browserPluginCard(data) {
+    var info = data.browser || {};
+    var html = '<section class="gb-parity-section gb-parity-browser"><div class="gb-parity-mhead"><span class="gb-parity-kicker">' +
+      esc(T("chat-parity-browser-title", "Browser Plugin · Free AI")) + '</span></div><p class="gb-parity-hint">' +
+      esc(T("chat-parity-browser-desc", "The browser extension connects your free providers; credentials stay in the browser and prompts go only to the provider you choose.")) + "</p>";
+    if (info.error && Number(info.error) !== 401 && Number(info.error) !== 403) {
+      html += '<p class="gb-parity-warn">' + esc(T("chat-parity-browser-error", "Could not check the browser extension: {error}").replace("{error}", info.error)) + "</p>";
+    }
+    if (!info.online) {
+      html += '<p class="gb-parity-hint">' + esc(T("chat-parity-browser-unpaired", "The browser extension is not connected for this account.")) +
+        '</p><div class="gb-parity-actions"><button type="button" class="gb-parity-btn gb-parity-btn-accent" data-gb-parity-open-ai-accounts>' +
+        esc(T("chat-parity-browser-connect", "Open Settings → AI accounts")) + "</button></div>";
+      return html + "</section>";
+    }
+    html += '<p class="gb-parity-hint">' + esc(T("chat-parity-browser-connected", "Browser extension connected.")) + "</p>";
+    var models = Array.isArray(info.models) ? info.models : [];
+    if (!models.length) {
+      html += '<p class="gb-parity-warn">' + esc(T("chat-parity-browser-no-models", "No enabled provider or model was announced by the browser extension.")) + "</p>";
+    } else {
+      html += '<div class="gb-parity-actions">' + models.map(function (row) {
+        var id = String(row.id || "");
+        var label = String(row.label || id || T("chat-parity-browser-auto", "Auto (extension chooses)"));
+        return '<button type="button" class="gb-parity-btn" data-gb-browser-model="' + esc(id) + '">' +
+          esc(label) + " · " + esc(T("chat-parity-browser-use", "Use in chat")) + "</button>";
+      }).join("") + "</div>";
+    }
+    return html + "</section>";
+  }
+
+  function bindBrowserPlugin(root, data) {
+    var open = root && root.querySelector("[data-gb-parity-open-ai-accounts]");
+    if (open) open.addEventListener("click", function () {
+      if (typeof window.openDeepLink === "function") window.openDeepLink("settings", { section: "ai-accounts" }, {});
+      else window.location.href = "/settings#ai-accounts";
+    });
+    Array.prototype.forEach.call((root && root.querySelectorAll("[data-gb-browser-model]")) || [], function (button) {
+      button.addEventListener("click", function () {
+        var id = String(button.getAttribute("data-gb-browser-model") || "auto");
+        var value = id && id !== "auto" ? "sub:free/" + id : "sub:free";
+        try { localStorage.setItem("gb-model-preference", value); } catch (error) { /* storage unavailable */ }
+        var picker = document.getElementById("modelPicker");
+        if (picker) {
+          var exists = false;
+          for (var i = 0; i < picker.options.length; i++) { if (picker.options[i].value === value) { exists = true; break; } }
+          if (!exists && picker.appendChild && document.createElement) {
+            var option = document.createElement("option");
+            option.value = value;
+            option.textContent = button.textContent || id;
+            picker.appendChild(option);
+          }
+          picker.value = value;
+          try { picker.dispatchEvent(new Event("change", { bubbles: true })); } catch (error) { /* old DOM */ }
+        }
+        announce(root, T("chat-parity-browser-used", "Chat now uses the browser extension model {model}.").replace("{model}", id));
+      });
+    });
+  }
+
   function render(root, data) {
     var body = root && root.querySelector(".gb-parity-body");
     if (!body) return;
     var failed = T("chat-parity-load-failed", "The model configuration could not be loaded right now.");
     var html = data.error ? '<div class="gb-parity-warn">' + esc(failed) +
       ' <button type="button" class="gb-parity-btn" data-gb-parity-retry">' + esc(T("chat-parity-retry", "Try again")) + "</button></div>" : "";
-    body.innerHTML = html + dashboard(data) + guide() + compare(data) + machineCard(data);
+    body.innerHTML = html + dashboard(data) + browserPluginCard(data) + guide() + compare(data) + machineCard(data);
     var retry = body.querySelector("[data-gb-parity-retry]");
     if (retry) { retry.addEventListener("click", function () { reload(root); }); }
     bindGuide(root, data);
     bindCompare(root, data);
+    bindBrowserPlugin(root, data);
     announce(root, data.error ? failed : T("chat-parity-ready", "Setup loaded."));
   }
   function show() {

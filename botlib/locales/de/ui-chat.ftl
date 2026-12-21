@@ -631,3 +631,17 @@ chat-controls-tools-section = Weitere Werkzeuge
 # Chat header / app chrome (#3987)
 chat-conversation-untitled = Unterhaltung ohne Titel
 chat-conversation-active = Aktives Gespräch: { $title }
+chat-parity-where-browser = Browser-Erweiterung · Kostenlose KI
+chat-parity-sub-browser = Verknüpfte Browser-Erweiterung
+chat-parity-browser-title = Browser-Erweiterung · Kostenlose KI
+chat-parity-browser-desc = Die Browser-Erweiterung verbindet Ihre kostenlosen Anbieter; Zugangsdaten bleiben im Browser und Eingaben gehen nur an den gewählten Anbieter.
+chat-parity-browser-connected = Browser-Erweiterung verbunden.
+chat-parity-browser-unpaired = Die Browser-Erweiterung ist für dieses Konto nicht verbunden.
+chat-parity-browser-connect = Einstellungen → KI-Konten öffnen
+chat-parity-browser-no-models = Die Browser-Erweiterung hat keinen aktivierten Anbieter oder kein Modell gemeldet.
+chat-parity-browser-use = Im Chat verwenden
+chat-parity-browser-used = Der Chat verwendet jetzt das Erweiterungsmodell {model}.
+chat-parity-browser-error = Browser-Erweiterung konnte nicht geprüft werden: {error}
+chat-parity-browser-auto = Automatisch (Erweiterung wählt)
+chat-parity-need-browser = Die verknüpfte General-Bots-Browser-Erweiterung mit einem aktivierten Anbieter
+chat-parity-go-browser = Geht an den in der Browser-Erweiterung aktivierten Anbieter

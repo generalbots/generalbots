@@ -631,3 +631,17 @@ chat-controls-tools-section = その他のツール
 # Chat header / app chrome (#3987)
 chat-conversation-untitled = タイトルなしの会話
 chat-conversation-active = アクティブな会話: { $title }
+chat-parity-where-browser = ブラウザー拡張 · 無料 AI
+chat-parity-sub-browser = ペア設定済みのブラウザー拡張
+chat-parity-browser-title = ブラウザー拡張 · 無料 AI
+chat-parity-browser-desc = ブラウザー拡張が無料プロバイダーを接続します。認証情報はブラウザーに残り、プロンプトは選択したプロバイダーにのみ送られます。
+chat-parity-browser-connected = ブラウザー拡張が接続されています。
+chat-parity-browser-unpaired = このアカウントではブラウザー拡張が接続されていません。
+chat-parity-browser-connect = 設定 → AI アカウントを開く
+chat-parity-browser-no-models = ブラウザー拡張から有効なプロバイダーやモデルが通知されていません。
+chat-parity-browser-use = チャットで使用
+chat-parity-browser-used = チャットはブラウザー拡張のモデル {model} を使用します。
+chat-parity-browser-error = ブラウザー拡張を確認できませんでした: {error}
+chat-parity-browser-auto = 自動（拡張が選択）
+chat-parity-need-browser = 有効なプロバイダーを持つペア設定済みの General Bots ブラウザー拡張
+chat-parity-go-browser = ブラウザー拡張で有効なプロバイダーに送信されます
