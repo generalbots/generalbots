@@ -27,6 +27,7 @@ assert.match(bridge, /window\.WindowManager\.openDeepLink\(app, \{\}, \{\}\)/);
 assert.match(bridge, /document\.dispatchEvent\(new CustomEvent\("gb:mail-followup"/);
 assert.match(bridge, /function reviewBanner/);
 assert.match(bridge, /function consume\(app\)/);
+assert.ok(!bridge.includes('.split("{" + name + "}").split("{" + name + "}")'), "bridge template replacement is single-pass");
 assert.match(bridge, /function onReady\(app, handler\)/);
 
 const mail = read("botui/ui/suite/mail/modules/09_thread_context.js");

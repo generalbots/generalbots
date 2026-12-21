@@ -11,7 +11,7 @@
     text = String(text);
     if (params && typeof params === "object") {
       Object.keys(params).forEach(function (name) {
-        text = text.split("{" + name + "}").split("{" + name + "}").join(String(params[name]));
+        text = text.split("{" + name + "}").join(String(params[name]));
       });
     }
     return text;
