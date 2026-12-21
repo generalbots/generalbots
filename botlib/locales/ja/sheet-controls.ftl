@@ -178,3 +178,17 @@ sheet-ctrl-snap-verify-error = スナップショットを検証できません�
 # CI i18n remediation
 sheet-format-applied = Applied
 sheet-font-size-error = Enter a size from 1 to 200.
+
+# #4621 - discoverable resize grips, autofit and header menu.
+sheet-resize-hint = 列または行の境界をドラッグしてサイズを変更します。境界をダブルクリックすると自動調整します。ヘッダーを右クリックするとその他のオプションが表示されます。
+sheet-resize-menu-label = サイズ変更オプション
+sheet-resize-column = 列のサイズを変更…
+sheet-resize-row = 行のサイズを変更…
+sheet-autofit-column = 列を自動調整
+sheet-autofit-row = 行を自動調整
+sheet-reset-column = 列幅をリセット
+sheet-reset-row = 行の高さをリセット
+sheet-resize-prompt-column = 列幅（ピクセル）:
+sheet-resize-prompt-row = 行の高さ（ピクセル）:
+sheet-resize-grip-column = ドラッグして列幅を変更
+sheet-resize-grip-row = ドラッグして行の高さを変更

@@ -178,3 +178,17 @@ sheet-ctrl-snap-verify-error = Не удалось проверить снимо
 # CI i18n remediation
 sheet-format-applied = Applied
 sheet-font-size-error = Enter a size from 1 to 200.
+
+# #4621 - discoverable resize grips, autofit and header menu.
+sheet-resize-hint = Перетащите границы столбцов или строк, чтобы изменить размер. Дважды щёлкните по границе для автоподбора. Щёлкните правой кнопкой мыши по заголовку для дополнительных параметров.
+sheet-resize-menu-label = Параметры размера
+sheet-resize-column = Изменить размер столбца…
+sheet-resize-row = Изменить размер строки…
+sheet-autofit-column = Автоподбор столбца
+sheet-autofit-row = Автоподбор строки
+sheet-reset-column = Сбросить ширину столбца
+sheet-reset-row = Сбросить высоту строки
+sheet-resize-prompt-column = Ширина столбца в пикселях:
+sheet-resize-prompt-row = Высота строки в пикселях:
+sheet-resize-grip-column = Перетащите, чтобы изменить ширину столбца
+sheet-resize-grip-row = Перетащите, чтобы изменить высоту строки

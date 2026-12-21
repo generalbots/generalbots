@@ -178,3 +178,17 @@ sheet-ctrl-snap-verify-error = 스냅샷을 확인할 수 없습니다: {code}
 # CI i18n remediation
 sheet-format-applied = Applied
 sheet-font-size-error = Enter a size from 1 to 200.
+
+# #4621 - discoverable resize grips, autofit and header menu.
+sheet-resize-hint = 열 또는 행 경계를 드래그하여 크기를 조정하세요. 경계를 두 번 클릭하면 자동 맞춤됩니다. 머리글을 마우스 오른쪽 버튼으로 클릭하면 더 많은 옵션이 표시됩니다.
+sheet-resize-menu-label = 크기 조정 옵션
+sheet-resize-column = 열 크기 조정…
+sheet-resize-row = 행 크기 조정…
+sheet-autofit-column = 열 자동 맞춤
+sheet-autofit-row = 행 자동 맞춤
+sheet-reset-column = 열 너비 초기화
+sheet-reset-row = 행 높이 초기화
+sheet-resize-prompt-column = 열 너비(픽셀):
+sheet-resize-prompt-row = 행 높이(픽셀):
+sheet-resize-grip-column = 드래그하여 열 너비 조정
+sheet-resize-grip-row = 드래그하여 행 높이 조정

@@ -178,3 +178,17 @@ sheet-ctrl-snap-verify-error = 无法验证快照：{code}
 # CI i18n remediation
 sheet-format-applied = Applied
 sheet-font-size-error = Enter a size from 1 to 200.
+
+# #4621 - discoverable resize grips, autofit and header menu.
+sheet-resize-hint = 拖动列或行边界以调整大小。双击边界可自动调整。右键单击表头以查看更多选项。
+sheet-resize-menu-label = 调整大小选项
+sheet-resize-column = 调整列宽…
+sheet-resize-row = 调整行高…
+sheet-autofit-column = 自动调整列宽
+sheet-autofit-row = 自动调整行高
+sheet-reset-column = 重置列宽
+sheet-reset-row = 重置行高
+sheet-resize-prompt-column = 列宽（像素）：
+sheet-resize-prompt-row = 行高（像素）：
+sheet-resize-grip-column = 拖动以调整列宽
+sheet-resize-grip-row = 拖动以调整行高

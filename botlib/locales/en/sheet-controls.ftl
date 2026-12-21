@@ -178,3 +178,17 @@ sheet-ctrl-snap-verify-error = The snapshot could not be verified: {code}
 # CI i18n remediation
 sheet-format-applied = Applied
 sheet-font-size-error = Enter a size from 1 to 200.
+
+# #4621 - discoverable resize grips, autofit and header menu.
+sheet-resize-hint = Drag column or row borders to resize. Double-click a border to autofit. Right-click a header for more options.
+sheet-resize-menu-label = Resize options
+sheet-resize-column = Resize column…
+sheet-resize-row = Resize row…
+sheet-autofit-column = Autofit column
+sheet-autofit-row = Autofit row
+sheet-reset-column = Reset column width
+sheet-reset-row = Reset row height
+sheet-resize-prompt-column = Column width in pixels:
+sheet-resize-prompt-row = Row height in pixels:
+sheet-resize-grip-column = Drag to resize column
+sheet-resize-grip-row = Drag to resize row

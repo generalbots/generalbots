@@ -178,3 +178,17 @@ sheet-ctrl-snap-verify-error = No se pudo verificar la instantánea: {code}
 # CI i18n remediation
 sheet-format-applied = Applied
 sheet-font-size-error = Enter a size from 1 to 200.
+
+# #4621 - discoverable resize grips, autofit and header menu.
+sheet-resize-hint = Arrastra los bordes de columnas o filas para cambiar el tamaño. Haz doble clic en un borde para ajustar automáticamente. Haz clic derecho en un encabezado para más opciones.
+sheet-resize-menu-label = Opciones de tamaño
+sheet-resize-column = Cambiar tamaño de columna…
+sheet-resize-row = Cambiar tamaño de fila…
+sheet-autofit-column = Ajustar columna automáticamente
+sheet-autofit-row = Ajustar fila automáticamente
+sheet-reset-column = Restablecer ancho de columna
+sheet-reset-row = Restablecer alto de fila
+sheet-resize-prompt-column = Ancho de columna en píxeles:
+sheet-resize-prompt-row = Alto de fila en píxeles:
+sheet-resize-grip-column = Arrastra para cambiar el ancho de la columna
+sheet-resize-grip-row = Arrastra para cambiar el alto de la fila
