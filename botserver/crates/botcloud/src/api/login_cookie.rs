@@ -148,6 +148,12 @@ pub(super) fn login_success_response_with_signup(
     if let Some(cookie) = login_session_cookie(token, host) {
         response.headers_mut().append(header::SET_COOKIE, cookie);
     }
+    if let Some(marker) = botsecurity_auth::sso_cookie::ui_auth_marker_cookie(
+        host,
+        LOGIN_TOKEN_TTL_SECS,
+    ) {
+        response.headers_mut().append(header::SET_COOKIE, marker);
+    }
     if let Some(attachment) = &signup {
         if let Some(raw_token) = attachment.resume_token {
             if let Some(cookie) = signup_resume_cookie(

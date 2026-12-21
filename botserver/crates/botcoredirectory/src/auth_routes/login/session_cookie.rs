@@ -32,7 +32,18 @@ pub(super) fn login_response_with_cookie(response: LoginResponse, headers: &Head
         cookie.push_str(&format!("; Domain={domain}"));
     }
     match HeaderValue::from_str(&cookie) {
-        Ok(value) => ([(header::SET_COOKIE, value)], Json(response)).into_response(),
+        Ok(value) => {
+            let mut res = Json(response).into_response();
+            res.headers_mut().append(header::SET_COOKIE, value);
+            let host = botsecurity::botsecurity_auth::sso_cookie::request_host(headers);
+            if let Some(marker) = botsecurity::botsecurity_auth::sso_cookie::ui_auth_marker_cookie(
+                host.as_deref(),
+                max_age,
+            ) {
+                res.headers_mut().append(header::SET_COOKIE, marker);
+            }
+            res
+        }
         Err(e) => {
             log::warn!("login: refusing to set an unusable session cookie: {e}");
             Json(response).into_response()

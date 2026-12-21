@@ -6,6 +6,9 @@ const CLOUD_CONFIG = {
   docsUrl: 'https://docs.generalbots.org',
 };
 
+function hasCloudUiSession() {
+  try { return /(?:^|;\s*)gb-auth=1(?:;|$)/.test(document.cookie || ''); } catch (_) { return false; }
+}
 var GB_SSO_KEY = 'gb_sso_state';
 function gbConsumeSso(state, ts) {
   var raw = null, h = location.hostname;
@@ -49,6 +52,34 @@ const SVG = {
   logout: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>',
 };
 
+
+(function gbCloudCookieFetch() {
+  if (window.__gbCloudFetchWrapped) return;
+  window.__gbCloudFetchWrapped = true;
+  var nativeFetch = window.fetch.bind(window);
+  window.fetch = function (input, init) {
+    try {
+      var opts = init ? Object.assign({}, init) : {};
+      var headers = opts.headers;
+      if (headers && typeof headers === 'object' &&
+          !(typeof Headers !== 'undefined' && headers instanceof Headers)) {
+        var copy = {};
+        Object.keys(headers).forEach(function (key) { copy[key] = headers[key]; });
+        if (copy.Authorization === 'Bearer cookie' || copy.Authorization === 'Bearer undefined' ||
+            copy.Authorization === 'Bearer null') {
+          delete copy.Authorization;
+        }
+        if (copy.authorization === 'Bearer cookie') delete copy.authorization;
+        opts.headers = copy;
+      }
+      var url = typeof input === 'string' ? input : ((input && input.url) || '');
+      if (url.indexOf('/api/') === 0) opts.credentials = opts.credentials || 'same-origin';
+      return nativeFetch(input, opts);
+    } catch (_) {
+      return nativeFetch(input, init);
+    }
+  };
+})();
 
 async function initCloudShell() {
   if (window.GBCloudShell && typeof window.GBCloudShell.init === 'function') {
@@ -266,6 +297,7 @@ function doLogout() {
     localStorage.removeItem('management_name');
     localStorage.removeItem('management_is_admin');
     sessionStorage.setItem('gb-signed-out', 'true');
+    document.cookie = 'gb-auth=; Path=/; Max-Age=0; SameSite=Lax; Secure';
   } catch (_) {}
   var leave = function () { window.location.href = '/'; };
   try {
@@ -275,11 +307,12 @@ function doLogout() {
 }
 function getToken() { return localStorage.getItem('management_token'); }
 function isAuthenticated() {
-  return !!getToken();
+  return !!getToken() || hasCloudUiSession();
 }
 
 function requireAuth() {
   let t = getToken();
+  if (!t && hasCloudUiSession()) return 'cookie';
   if (!t) {
     if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
       if (sessionStorage.getItem('gb-signed-out') !== 'true') {
@@ -318,7 +351,7 @@ async function cloudFetch(url, options) {
     }
     const headers = Object.assign({}, options.headers || {});
     if (token) headers['Authorization'] = 'Bearer ' + token;
-    const res = await fetch(url, Object.assign({}, options, { headers }));
+    const res = await fetch(url, Object.assign({ credentials: 'same-origin' }, options, { headers }));
     if (res.status === 401 && allowRetry) {
       localStorage.removeItem('management_token');
       if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {

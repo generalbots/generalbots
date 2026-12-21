@@ -1,12 +1,15 @@
 "use strict";
 const API_BASE = '/api/cloud';
 
+function hasCloudUiSession() {
+  try { return /(?:^|;\s*)gb-auth=1(?:;|$)/.test(document.cookie || ''); } catch (_) { return false; }
+}
 function requireAuth() {
   const token = localStorage.getItem('management_token');
-  if (!token) {
-    window.location.href = (window.GB_LOGIN_URL || '/login');
-  }
-  return token;
+  if (token) return token;
+  if (hasCloudUiSession()) return 'cookie';
+  window.location.href = (window.GB_LOGIN_URL || '/login');
+  return null;
 }
 
 function doLogout() {

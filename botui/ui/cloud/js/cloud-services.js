@@ -159,12 +159,14 @@ async function cancelService(id) {
   }
 }
 
+function hasCloudUiSession() {
+  try { return /(?:^|;\s*)gb-auth=1(?:;|$)/.test(document.cookie || ''); } catch (_) { return false; }
+}
 function requireAuth() {
   const token = localStorage.getItem('management_token');
-  if (!token) {
-    return null;
-  }
-  return token;
+  if (token) return token;
+  if (hasCloudUiSession()) return 'cookie';
+  return null;
 }
 
 function doLogout() {
