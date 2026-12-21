@@ -423,13 +423,26 @@ async fn handle_put_config(
     }
 
     // ── Step 2: runtime healthy (or not local) -- persist the choice ───
-    secrets
-        .put_secret(&scope_path, new_central.clone())
-        .await
-        .map_err(|e| {
-            log::error!("[model_config] vault write failed at {scope_path}: {e}");
-            api_error(StatusCode::INTERNAL_SERVER_ERROR, "vault_write_failed")
-        })?;
+    match &config_scope {
+        LlmConfigScope::Platform => {
+            secrets
+                .put_secret(CENTRAL_LLM_PATH, new_central.clone())
+                .await
+                .map_err(|e| {
+                    log::error!("[model_config] vault write failed at {scope_path}: {e}");
+                    api_error(StatusCode::INTERNAL_SERVER_ERROR, "vault_write_failed")
+                })?;
+        }
+        LlmConfigScope::Tenant { path, .. } => {
+            secrets
+                .put_secret(path, new_central.clone())
+                .await
+                .map_err(|e| {
+                    log::error!("[model_config] tenant vault write failed at {path}: {e}");
+                    api_error(StatusCode::INTERNAL_SERVER_ERROR, "vault_write_failed")
+                })?;
+        }
+    }
     if matches!(&config_scope, LlmConfigScope::Platform) {
         secrets
             .put_secret(&bot_path, new_per_bot)
