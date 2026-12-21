@@ -329,17 +329,12 @@ fn create_or_resume_inner(
         .map_err(TxError::Db)?;
         (Some(subscription), Some(invoice))
     } else {
-        let subscription = crate::integration::create_trial_subscription_inner(
-            conn,
-            branch_id,
-            bot_id,
-            &input.display_name,
-            &input.email,
-            &input.plan,
-            input.trial_days,
-        )
-        .map_err(TxError::Db)?;
-        (Some(subscription), None)
+        // #4650 — public signup must not create a $0 trialing Standard
+        // contract. Voucher and paid checkout flows provision trials through
+        // their own verified paths.
+        return Err(TxError::Db(
+            "trial subscription requires a verified voucher or paid checkout".to_string(),
+        ));
     };
     let workspace_id = crate::integration::create_cloud_workspace_inner(conn, branch_id, &input.bot_name)
         .map_err(TxError::Db)?;

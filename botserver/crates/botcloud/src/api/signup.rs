@@ -107,7 +107,20 @@ async fn handle_signup_create(
         }
     }
     let chosen_plan = normalize_plan(body.plan.as_deref());
-    if (chosen_plan == "free" || chosen_plan == "shared")
+    // #4650 — a Standard (Shared) trial is never minted from an unauthenticated
+    // public signup request. Trials start from a single-use voucher or a paid
+    // checkout; signup itself creates Free accounts or a Private Cloud quote.
+    if chosen_plan == "shared" {
+        return Err((
+            StatusCode::PAYMENT_REQUIRED,
+            json!({
+                "error": "trial_requires_checkout",
+                "message": "Standard trials require a trial voucher or paid checkout. Create a Free account and upgrade, or redeem a voucher."
+            })
+            .to_string(),
+        ));
+    }
+    if chosen_plan == "free"
         && std::env::var("SAAS_DISABLE_CAPACITY_CHECK").as_deref() != Ok("1")
     {
         let capacity = botbilling::server_capacity::calculate_server_capacity(

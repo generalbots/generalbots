@@ -225,12 +225,6 @@
           <span class="plan-option-price" data-i18n="signup-plan-free-price">$0/mo</span>
           <span class="plan-option-desc" data-i18n="signup-plan-free-desc">1 bot, 20MB</span>
         </label>
-        <label class="plan-option" data-plan="shared">
-          <input type="radio" name="plan" value="shared">
-          <span class="plan-option-name" data-i18n="signup-plan-shared-name">Shared</span>
-          <span class="plan-option-price" data-i18n="signup-plan-shared-price">$3.99/mo</span>
-          <span class="plan-option-desc" data-i18n-html="signup-plan-shared-desc">5 bots, 50GB, 14-day <strong>TRIAL</strong></span>
-        </label>
         <label class="plan-option plan-option-private" data-plan="private-cloud">
           <input type="radio" name="plan" value="private-cloud">
           <span class="plan-option-name" data-i18n="signup-plan-private-name">Private Server</span>
@@ -409,8 +403,7 @@ function applyPlanLabel(plan){
   // #2595 — never overwrite the in-progress status label while a request runs.
   if(btn && btn.classList.contains('is-busy'))return;
   var t=function(k,f){return window.gbT?gbT(k,f):f};
-  if(plan==='shared'){btn.textContent=t('signup-submit-trial','Start 14-Day Trial')}
-  else if(plan==='private-cloud'){btn.textContent=t('signup-submit-quote','Get a Quote')}
+  if(plan==='private-cloud'){btn.textContent=t('signup-submit-quote','Get a Quote')}
   else{btn.textContent=t('signup-submit-free','Create Free Account')}
 }
 window.addEventListener('localeChanged',function(){

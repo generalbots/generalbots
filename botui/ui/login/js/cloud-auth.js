@@ -422,7 +422,6 @@ async function doLogin(e) { return handleLogin(e); }
 function signupSubmitLabel() {
   const checked = document.querySelector('input[name="plan"]:checked');
   const plan = checked ? checked.value : 'free';
-  if (plan === 'shared') return _t('signup-submit-trial', 'Start 14-Day Trial');
   if (plan === 'private-cloud') return _t('signup-submit-quote', 'Get a Quote');
   return _t('signup-submit-free', 'Create Free Account');
 }
