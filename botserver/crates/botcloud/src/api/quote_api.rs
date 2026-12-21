@@ -5,7 +5,7 @@
 
 use super::*;
 use crate::offer_projection::quote_cache_control;
-use crate::quote_service::{global_quote_service, QuoteServiceError};
+use crate::quote_service::{global_quote_service, QuoteServiceError, CURRENT_TERMS_VERSION};
 use botbilling::commerce::{
     compute_quote, BillingPeriod, OfferResolutionRequest, QuoteAddon, QuoteInput, ResolvedOffer,
     TaxStatus,
