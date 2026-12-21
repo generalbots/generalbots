@@ -52,9 +52,17 @@ async function handleLogin(e) {
       errEl.style.display = 'block';
       return;
     }
-    localStorage.setItem('management_token', data.token);
+    if (data.token) {
+      localStorage.setItem('management_token', data.token);
+    } else {
+      try { localStorage.removeItem('management_token'); } catch (_) {}
+    }
     localStorage.setItem('management_email', data.email || email);
     localStorage.setItem('management_name',  data.name  || '');
+    if (!data.token) {
+      window.location.href = data.workspace_url || (CLOUD_CONFIG.baseUrl + '/dashboard');
+      return;
+    }
     var loginDest = CLOUD_CONFIG.baseUrl + '/dashboard';
     try {
       var lp = new URLSearchParams();
@@ -104,7 +112,8 @@ async function handleSignup(e) {
     }
     const token = data.token;
     const emailOut = data.account?.email || email;
-    localStorage.setItem('management_token', token);
+    if (token) localStorage.setItem('management_token', token);
+    else { try { localStorage.removeItem('management_token'); } catch (_) {} }
     localStorage.setItem('management_email', emailOut);
     localStorage.setItem('management_name',  data.account?.name || name);
     localStorage.setItem('management_org_id', data.org_id || '');
@@ -121,6 +130,10 @@ async function handleSignup(e) {
       if (publicParams.toString()) offerQuery = '?' + publicParams.toString();
     } catch (_) {   }
     const dest = (plan === 'private-cloud' ? '/store' : '/dashboard') + offerQuery;
+    if (!token) {
+      window.location.href = data.workspace_url || (CLOUD_CONFIG.baseUrl + dest);
+      return;
+    }
     window.location.href = gbHandoff(CLOUD_CONFIG.baseUrl + dest, token, emailOut, data.account?.name || name);
   } catch (err) {
     errEl.textContent = gbT('cloud-settings-network-error', 'Network error:') + ' ' + err.message;
@@ -163,10 +176,15 @@ function getToken() {
   return localStorage.getItem('management_token');
 }
 
+function hasCloudUiSession() {
+  try { return /(?:^|;\s*)gb-auth=1(?:;|$)/.test(document.cookie || ''); } catch (_) { return false; }
+}
 function requireAuth() {
   const token = getToken();
-  if (!token) window.location.href = (window.GB_LOGIN_URL || '/login');
-  return token;
+  if (token) return token;
+  try { if (/(?:^|;\s*)gb-auth=1(?:;|$)/.test(document.cookie || '')) return 'cookie'; } catch (_) {}
+  window.location.href = (window.GB_LOGIN_URL || '/login');
+  return null;
 }
 
 function doLogout() {

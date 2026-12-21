@@ -69,7 +69,14 @@ pub(super) fn session_cookie(token: String, html: Html<String>) -> Response {
     match HeaderValue::from_str(&format!(
         "gb-access-token={token}; Path=/; Max-Age=86400; SameSite=Lax; HttpOnly; Secure"
     )) {
-        Ok(value) => ([(header::SET_COOKIE, value)], html).into_response(),
+        Ok(value) => {
+            let mut response = html.into_response();
+            response.headers_mut().append(header::SET_COOKIE, value);
+            if let Some(marker) = botsecurity_auth::sso_cookie::ui_auth_marker_cookie(None, 86400) {
+                response.headers_mut().append(header::SET_COOKIE, marker);
+            }
+            response
+        }
         Err(e) => {
             log::warn!("suite-sso: refusing to set an unusable session cookie: {e}");
             html.into_response()

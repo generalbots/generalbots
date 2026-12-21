@@ -16,6 +16,9 @@ use axum::http::{header, HeaderMap, HeaderValue};
 
 /// Name of the credential cookie shared by every host under the platform domain.
 pub const ACCESS_TOKEN_COOKIE: &str = "gb-access-token";
+/// Non-secret, script-readable session marker so cookie-authenticated UI pages
+/// can distinguish an anonymous visitor from an HttpOnly cookie session.
+pub const UI_AUTH_COOKIE: &str = "gb-auth";
 /// Env var naming the parent domain the SSO cookie is scoped to.
 const SSO_COOKIE_DOMAIN_ENV: &str = "GB_SSO_COOKIE_DOMAIN";
 /// Parent domain used when the env var is absent or empty.
@@ -112,17 +115,33 @@ pub fn clearing_set_cookies(headers: &HeaderMap) -> Vec<HeaderValue> {
 pub fn clearing_set_cookie_values(host: Option<&str>, parent: &str) -> Vec<HeaderValue> {
     let host_only =
         format!("{ACCESS_TOKEN_COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax");
-    let mut values: Vec<HeaderValue> = HeaderValue::from_str(&host_only)
-        .ok()
-        .into_iter()
-        .collect();
+    let marker = format!("{UI_AUTH_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax; Secure");
+    let mut values: Vec<HeaderValue> = Vec::new();
+    if let Ok(value) = HeaderValue::from_str(&host_only) { values.push(value); }
+    if let Ok(value) = HeaderValue::from_str(&marker) { values.push(value); }
     if let Some(domain) = cookie_domain_for_host(host, parent) {
-        let scoped = format!("{host_only}; Domain={domain}");
-        if let Ok(value) = HeaderValue::from_str(&scoped) {
-            values.push(value);
+        for raw in [
+            format!("{host_only}; Domain={domain}"),
+            format!("{marker}; Domain={domain}"),
+        ] {
+            if let Ok(value) = HeaderValue::from_str(&raw) {
+                values.push(value);
+            }
         }
     }
     values
+}
+
+/// Non-secret UI session marker for a successful login. It carries no
+/// credential; the HttpOnly `gb-access-token` cookie remains the only secret.
+pub fn ui_auth_marker_cookie(host: Option<&str>, max_age: u64) -> Option<HeaderValue> {
+    let mut value = format!(
+        "{UI_AUTH_COOKIE}=1; Path=/; Max-Age={max_age}; SameSite=Lax; Secure"
+    );
+    if let Some(domain) = sso_cookie_domain_for_host(host) {
+        value.push_str(&format!("; Domain={domain}"));
+    }
+    HeaderValue::from_str(&value).ok()
 }
 
 #[cfg(test)]
@@ -212,14 +231,22 @@ mod sso_cookie_tests {
         .iter()
         .map(|value| value.to_str().expect("ascii").to_string())
         .collect();
-        assert_eq!(values.len(), 2, "{values:?}");
+        assert_eq!(values.len(), 4, "{values:?}");
         assert_eq!(
             values[0],
             "gb-access-token=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax"
         );
         assert_eq!(
             values[1],
+            "gb-auth=; Path=/; Max-Age=0; SameSite=Lax; Secure"
+        );
+        assert_eq!(
+            values[2],
             "gb-access-token=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax; Domain=.generalbots.org"
+        );
+        assert_eq!(
+            values[3],
+            "gb-auth=; Path=/; Max-Age=0; SameSite=Lax; Secure; Domain=.generalbots.org"
         );
     }
 
@@ -232,7 +259,7 @@ mod sso_cookie_tests {
             .iter()
             .map(|value| value.to_str().expect("ascii").to_string())
             .collect();
-        assert_eq!(values.len(), 1, "{values:?}");
-        assert!(!values[0].contains("Domain="));
+        assert_eq!(values.len(), 2, "{values:?}");
+        assert!(values.iter().all(|value| !value.contains("Domain=")));
     }
 }

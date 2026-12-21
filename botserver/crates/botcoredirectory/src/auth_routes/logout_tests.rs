@@ -105,14 +105,22 @@ async fn logout_response_carries_both_cookie_clearing_headers() {
         .iter()
         .map(|value| value.to_str().expect("ascii").to_string())
         .collect();
-    assert_eq!(cookies.len(), 2, "{cookies:?}");
+    assert_eq!(cookies.len(), 4, "{cookies:?}");
     assert_eq!(
         cookies[0],
         "gb-access-token=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax"
     );
     assert_eq!(
         cookies[1],
+        "gb-auth=; Path=/; Max-Age=0; SameSite=Lax; Secure"
+    );
+    assert_eq!(
+        cookies[2],
         "gb-access-token=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax; Domain=.generalbots.org"
+    );
+    assert_eq!(
+        cookies[3],
+        "gb-auth=; Path=/; Max-Age=0; SameSite=Lax; Secure; Domain=.generalbots.org"
     );
 }
 
