@@ -152,4 +152,24 @@ test("a successful list keeps the confirmed selection", function () {
   });
 });
 
+test("selecting a website clears the prior Bot identity and framework", function () {
+  var loaded = listSandbox(200, { success: true, projects: [] });
+  var context = loaded.sandbox.context;
+  var events = [];
+  context.document.dispatchEvent = function (event) { events.push(event); };
+  context.currentProjectId = "bot-project";
+  context.currentProject = "Old Bot";
+  context.currentProjectKind = "bot";
+  context.currentProjectFramework = "legacy";
+  context.currentProjectBotId = "bot-1";
+  context.applyProjectSelection({ id: "site-project", name: "New site", project_type: "website" }, true, { source: "create" });
+  assert(context.currentProjectKind === "website", "website kind selected");
+  assert(context.currentProjectFramework === "", "old framework cleared");
+  assert(context.currentProjectBotId === "", "old Bot ID cleared");
+  assert(context.currentProjectBotIdProject === "", "Bot ID project binding cleared");
+  assert(context.sessionStorage.getItem("gb-vibe-project-kind") === "website", "session kind updated");
+  assert(context.localStorage.getItem("gb-vibe-project-bot-id") === null, "legacy Bot storage removed");
+  assert(events[0].detail.project_type === "website" && events[0].detail.botId === "", "complete selection event published");
+});
+
 h.finish();

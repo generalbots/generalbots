@@ -378,6 +378,8 @@ mod alert_message;
 mod quota_manager;
 mod check_and_increment;
 mod bot_slots;
+mod plan_resolution;
 
 pub use check_and_increment::*;
 pub use bot_slots::*;
+pub use plan_resolution::*;

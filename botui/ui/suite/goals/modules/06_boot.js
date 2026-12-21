@@ -161,5 +161,4 @@
   } else {
     init();
   }
-  loadGoalsStats();
 })(window.__gbGoals = window.__gbGoals || {});

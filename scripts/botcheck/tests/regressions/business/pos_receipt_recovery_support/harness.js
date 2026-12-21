@@ -99,10 +99,6 @@
     addElement('pos-live-status', 'p');
     addElement('pos-receipt', 'div');
     elements['pos-receipt'].hidden = true;
-    addElement('pos-sample-toggle', 'button');
-    addElement('pos-sample-banner', 'div');
-    elements['pos-sample-banner'].hidden = true;
-    addElement('pos-sample-state', 'span');
     addElement('pos-undo', 'button');
     addElement('pos-clear', 'button');
     var taxLabel = addElement('pos-tax-label', 'span', { 'data-i18n': 'pos-tax' });

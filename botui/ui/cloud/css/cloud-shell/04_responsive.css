@@ -14,17 +14,25 @@
     transition: transform var(--id-dur-normal) var(--id-ease);
     box-shadow: none;
     visibility: hidden;
+    pointer-events: none;
+    z-index: 60;
   }
 
   .cloud-shell.is-drawer-open .mgmt-sidebar.cloud-rail {
     transform: none;
     visibility: visible;
+    pointer-events: auto;
     box-shadow: var(--id-shadow-float);
   }
 
   .cloud-menu-button,
   .cloud-rail-close {
     display: inline-flex;
+  }
+
+  .cloud-shell.is-drawer-open .cloud-menu-button {
+    position: relative;
+    z-index: 61;
   }
 
   .cloud-rail-collapse {

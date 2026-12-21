@@ -208,16 +208,18 @@ fn client_recovery_uses_exact_reference_and_guards_late_results() {
         "var cartSnapshot = JSON.stringify(cloneCart(this.state.cart));",
         "if (sequence !== statusSequence) return;",
         "if (this.state.pendingOrder !== pending) return;",
-        "if (this.state.sampleMode || (this.state.cart || []).some(isSampleLine)) return;",
         "if (JSON.stringify(cloneCart(this.state.cart)) !== cartSnapshot) {",
         "return String(order.client_reference || '') === String(reference);",
         "this.state.checkoutReference = null;",
-        "if (this.state.sampleMode || (this.state.cart || []).some(isSampleLine)) return;",
     ] {
         contains(&recovery, needle, "pos-recovery.js exact-reference and late-result guards");
     }
     assert!(
         !recovery.contains("Math.abs(") && !recovery.contains(".total -"),
         "client recovery never compares totals"
+    );
+    assert!(
+        !recovery.contains("sampleMode") && !recovery.contains("toggleSampleMode") && !recovery.contains("sample-1"),
+        "POS uses the ordinary branch catalog instead of a local sample mode (#4633)"
     );
 }

@@ -6,6 +6,34 @@
   var APPS_REGISTRY = WM.APPS_REGISTRY;
   const desktopBounds = new WeakMap();
 
+  // #4628 — replacing a window body detaches htmx request targets. Abort the
+  // old DOM's in-flight requests before the swap and ignore late responses.
+  function abortWindowHtmxRequests(scope) {
+    if (!window.htmx || !scope) return;
+    var active = [];
+    if (scope.classList && scope.classList.contains("htmx-request")) active.push(scope);
+    if (scope.querySelectorAll) {
+      Array.prototype.push.apply(active, scope.querySelectorAll(".htmx-request"));
+    }
+    active.forEach(function (el) {
+      try { window.htmx.trigger(el, "htmx:abort"); } catch (_) {}
+    });
+  }
+
+  function isLiveTarget(target) {
+    if (!target) return false;
+    if (typeof target.isConnected === "boolean") return target.isConnected;
+    return !!(document.body && document.body.contains(target));
+  }
+
+  if (typeof document !== "undefined" && !document.__gbWindowHtmxGuard) {
+    document.__gbWindowHtmxGuard = true;
+    document.addEventListener("htmx:beforeSwap", function (event) {
+      var detail = event.detail || {};
+      if (!isLiveTarget(detail.target)) detail.shouldSwap = false;
+    });
+  }
+
   function escapeText(value) {
     return String(value == null ? "" : value).replace(/[&<>"']/g, function (ch) {
       return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch];
@@ -313,6 +341,7 @@
       return clone;
     });
     body.classList.remove("gb-window-ready");
+    abortWindowHtmxRequests(body);
     body.innerHTML =
       '<div class="gb-window-loading" role="status" aria-label="Loading app" data-i18n-aria-label="window-loading">' +
       '<div class="gb-window-loading-spinner"></div></div>' +
@@ -329,7 +358,7 @@
       }
       content.appendChild(s);
     });
-    if (window.htmx) htmx.process(content);
+    if (window.htmx && isLiveTarget(content)) htmx.process(content);
     if (window.i18n && typeof window.i18n.translatePage === "function") {
       window.i18n.translatePage(content);
     }

@@ -214,14 +214,12 @@ globalThis.__scenarios.unavailable_confirmation_recovers = async function () {
     check(stored.checkoutReference === 'ref-1', 'reference persisted for recovery');
     check(stored.pendingOrder && stored.pendingOrder.order.client_reference === 'ref-1', 'pending snapshot persisted');
 
-    // Pending cart is locked against edits, payment changes and sample mode.
+    // Pending cart is locked against edits and payment changes.
     app.addToCart('p-15');
     app.removeFromCart('p-30');
     app.setPayment('card', __paymentButton('card'));
-    app.toggleSampleMode();
     check(cartText() === 'p-30x1', 'pending cart cannot be edited');
     check(app.state.paymentMethod === 'cash', 'pending payment method cannot change');
-    check(app.state.sampleMode === false, 'sample mode cannot start over a pending sale');
 
     // Reload simulation: same session storage into an empty in-memory app state.
     app.state.cart = [];
@@ -300,7 +298,7 @@ globalThis.__scenarios.late_results_cannot_clear_edited_or_sample_cart = async f
     check(app.state.receiptFor === null && __els['pos-receipt'].hidden, 'edited cart stays unconfirmed');
     check(app.state.pendingOrder === pendingEdit, 'edited cart keeps its pending marker');
 
-    // A delayed status response for a cart that became a sample cart.
+    // A delayed status response for a cart replaced by a newer cart/reference.
     app.state.cart = [{ id: 'p-30', name: 'Thirty dollar item', price: 30, qty: 1 }];
     app.state.pendingOrder = {
         order: {
@@ -313,24 +311,20 @@ globalThis.__scenarios.late_results_cannot_clear_edited_or_sample_cart = async f
         at: 2
     };
     app.state.checkoutReference = 'ref-late-edit';
-    var sampleGate = deferred();
-    __server.getOrdersHandler = function () { return sampleGate.promise; };
-    var sampleLookup = app.checkSaleStatus();
+    var replacedGate = deferred();
+    __server.getOrdersHandler = function () { return replacedGate.promise; };
+    var replacedLookup = app.checkSaleStatus();
     await flush();
-    app.state.sampleMode = true;
-    app.state.cart = [{ id: 'sample-1', name: 'Sample product 1', price: 9.9, qty: 1, sample: true }];
-    app.state.checkoutReference = null;
-    sampleGate.resolve(makeResponse(200, [__server.orders[__server.orders.length - 1]]));
-    await sampleLookup;
+    app.state.cart = [{ id: 'p-15', name: 'Fifteen dollar item', price: 15, qty: 1 }];
+    app.state.pendingOrder = null;
+    app.state.checkoutReference = 'ref-newer-cart';
+    replacedGate.resolve(makeResponse(200, [__server.orders[__server.orders.length - 1]]));
+    await replacedLookup;
     await flush();
-    check(app.state.sampleMode === true, 'sample mode stays active');
-    check(cartText() === 'sample-1x1', 'late result cannot clear a sample cart');
-    check(app.state.receiptFor === null && __els['pos-receipt'].hidden, 'sample cart stays unconfirmed');
-    app.markSold(seed.id, seed);
-    check(cartText() === 'sample-1x1', 'markSold refuses to clear sample provenance');
+    check(cartText() === 'p-15x1', 'late result cannot clear a newer cart');
+    check(app.state.receiptFor === null && __els['pos-receipt'].hidden, 'newer cart stays unconfirmed');
 
     // Stale status from an earlier attempt cannot clear the newer pending cart.
-    app.state.sampleMode = false;
     app.state.cart = [{ id: 'p-5', name: 'Five dollar item', price: 5, qty: 1 }];
     var pendingA = {
         order: {

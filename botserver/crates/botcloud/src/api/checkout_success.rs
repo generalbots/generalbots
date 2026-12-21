@@ -131,6 +131,111 @@ pub(crate) async fn checkout_success(
         return Err(forbidden());
     }
 
+    // Quote checkouts carry a complete immutable purchase binding. Resolve
+    // those records from server state and require every session marker to
+    // agree before the invoice can be transitioned.
+    if let Some(metadata) = session.metadata.as_ref().filter(|m| m.contains_key("quote_id")) {
+        let quote_id = metadata.get("quote_id").and_then(|v| Uuid::parse_str(v).ok())
+            .ok_or_else(forbidden)?;
+        let quote_revision = metadata.get("quote_revision").and_then(|v| v.parse::<u32>().ok())
+            .ok_or_else(forbidden)?;
+        let (quote, order) = {
+            let quotes = crate::quote_service::global_quote_service().lock()
+                .map_err(|_| db_error("quote service", "lock poisoned"))?;
+            let quote = quotes.get_quote_revision(quote_id, quote_revision).cloned()
+                .ok_or_else(forbidden)?;
+            let order_id = metadata.get("order_id").and_then(|v| Uuid::parse_str(v).ok())
+                .ok_or_else(forbidden)?;
+            let order = quotes.get_order(order_id).cloned().ok_or_else(forbidden)?;
+            (quote, order)
+        };
+        let profile = crate::settlement::global_settlement_registry().lock()
+            .map_err(|_| db_error("settlement registry", "lock poisoned"))?
+            .profile_for(quote.seller_branch_id).cloned().ok_or_else(forbidden)?;
+        let mapped_price = crate::settlement::global_settlement_registry().lock()
+            .map_err(|_| db_error("settlement registry", "lock poisoned"))?
+            .processor_price_for(quote.seller_branch_id, &profile.account_reference,
+                profile.environment, quote.offer_id, quote.offer_revision,
+                &quote.currency, quote.period.as_str()).cloned().ok_or_else(forbidden)?;
+        let mapped_customer_branch_id = mapped_customer.as_ref().map(|_| quote.customer_account_branch_id);
+        let mapped_customer_environment = match profile.environment {
+            crate::settlement::SettlementEnvironment::Test => "test",
+            crate::settlement::SettlementEnvironment::Production => "production",
+        };
+        let invoice_minor = botbilling::commerce::to_minor_units(
+            &invoice.total, &quote.currency,
+        ).map_err(|_| forbidden())?;
+        let due_minor = botbilling::commerce::to_minor_units(
+            &invoice.amount_due, &quote.currency,
+        ).map_err(|_| forbidden())?;
+        let binding = super::checkout_order_binding::OrderCheckoutBinding {
+            requested_session_id: session_id,
+            verified_session_id: session.id.as_str(),
+            session_mode: session.mode.as_str(),
+            metadata,
+            requested_invoice_id: invoice_id,
+            requested_quote_id: quote_id,
+            requested_quote_revision: quote_revision,
+            session_customer: session.customer.as_deref(),
+            mapped_customer: mapped_customer.as_deref(),
+            mapped_customer_branch_id,
+            mapped_customer_environment,
+            authenticated_branch_id: Some(authenticated_branch),
+            authenticated_org_id: authenticated_org,
+            quote_customer_account_branch_id: quote.customer_account_branch_id,
+            quote_customer_account_org_id: quote.customer_account_org_id,
+            quote_seller_branch_id: quote.seller_branch_id,
+            quote_offer_id: quote.offer_id,
+            quote_offer_revision: quote.offer_revision,
+            quote_revision: quote.quote_revision,
+            quote_status: quote.status,
+            quote_valid_until: quote.valid_until,
+            quote_currency: &quote.currency,
+            quote_total_minor: quote.total_minor,
+            quote_due_now_minor: quote.due_now_minor,
+            quote_terms_version: &quote.terms_version,
+            current_terms_version: crate::quote_service::CURRENT_TERMS_VERSION,
+            order_id: order.order_id,
+            order_quote_id: order.quote_id,
+            order_quote_revision: order.quote_revision,
+            order_offer_id: order.offer_id,
+            order_offer_revision: order.offer_revision,
+            order_seller_branch_id: order.seller_branch_id,
+            order_currency: &order.currency,
+            order_total_minor: order.total_minor,
+            order_due_now_minor: order.due_now_minor,
+            invoice_id: invoice.id,
+            invoice_order_id: order.invoice_id.ok_or_else(forbidden)?,
+            invoice_issuer_branch_id: invoice.branch_id,
+            invoice_customer_branch_id: order.customer_account_branch_id,
+            invoice_customer_org_id: order.customer_account_org_id,
+            invoice_offer_id: order.offer_id,
+            invoice_offer_revision: order.offer_revision,
+            invoice_currency: &invoice.currency,
+            invoice_total_minor: invoice_minor,
+            invoice_amount_due_minor: due_minor,
+            payment_account_provider_branch_id: profile.provider_branch_id,
+            payment_account_reference: &profile.account_reference,
+            payment_account_environment: mapped_customer_environment,
+            expected_environment: mapped_customer_environment,
+            settlement_account_reference: order.settlement_account_reference.as_deref().unwrap_or(""),
+            processor_amount_minor: quote.due_now_minor,
+            processor_currency: &quote.currency,
+            processor_price_id: Some(&mapped_price.processor_price_id),
+            mapped_processor_price_id: Some(&mapped_price.processor_price_id),
+            mapped_processor_price_provider_branch_id: Some(mapped_price.provider_branch_id),
+            mapped_processor_price_account_reference: Some(&mapped_price.account_reference),
+            mapped_processor_price_environment: Some(mapped_customer_environment),
+            mapped_processor_price_offer_revision: Some(mapped_price.offer_revision),
+            now: chrono::Utc::now(),
+        };
+        if super::checkout_order_binding::verify_order_checkout(&binding).is_err() {
+            tracing::warn!(invoice_id = %invoice_id, session_id = %session_id,
+                "checkout_success rejected quote/order binding");
+            return Err(forbidden());
+        }
+    }
+
     // Seller settlement scope (#4234): the verified session may only settle
     // through the configured processor environment/settlement account. The
     // metadata is optional for legacy sessions, but when present it must agree.

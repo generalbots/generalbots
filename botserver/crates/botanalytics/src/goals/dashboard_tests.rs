@@ -68,3 +68,16 @@ fn dashboard_derives_every_clock_dependent_value_from_one_wall_clock() {
         "a second today would let tiles and stale counts disagree at midnight"
     );
 }
+
+#[test]
+fn initial_dashboard_load_waits_for_the_period_scope_to_be_initialized() {
+    let boot = include_str!("../../../../../botui/ui/suite/goals/modules/06_boot.js");
+    let selector_init = boot.find("initPeriodSelector();").expect("period selector initialization");
+    let eager_load = boot.rfind("\n  loadGoalsStats();\n");
+    assert!(eager_load.is_none(), "boot must not fetch before the shared filter initializes");
+    assert!(selector_init < boot.find("document.body.addEventListener").unwrap());
+    assert!(
+        boot.contains("if (typeof window.loadGoalsStats === \"function\") window.loadGoalsStats();"),
+        "the shared period filter owns the first dashboard read after it sets scope"
+    );
+}

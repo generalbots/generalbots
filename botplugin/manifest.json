@@ -17,6 +17,7 @@
     "https://*.generalbots.org/*",
     "https://*.generalbots.com/*",
     "https://*.kiro.dev/*",
+    "https://api.kilo.ai/*",
     "https://*.amazonaws.com/*",
     "https://integrate.api.nvidia.com/*",
     "https://api.llm7.io/*",

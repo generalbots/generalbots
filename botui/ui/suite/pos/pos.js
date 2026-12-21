@@ -2,7 +2,7 @@
 'use strict';
 if (window.GBAppLifecycle) GBAppLifecycle.begin("pos");
 const PosApp = {
-    state: { products: [], cart: [], paymentMethod: 'cash', categories: [], activeCategory: 'all', submitting: false, taxRate: 0, catalogState: 'loading', sampleMode: false, sampleBackup: null, pendingOrder: null, receiptFor: null, checkoutReference: null },
+    state: { products: [], cart: [], paymentMethod: 'cash', categories: [], activeCategory: 'all', submitting: false, taxRate: 0, catalogState: 'loading', pendingOrder: null, receiptFor: null, checkoutReference: null },
 
     init() {
         // The fragment root is the only element that can carry the rate the
@@ -344,10 +344,6 @@ const PosApp = {
 
     async confirmOrder() {
         if (!this.state.cart.length || this.state.submitting) return;
-        if (this.state.sampleMode) {
-            this.announce(this.t('pos-sample-banner', 'Sample mode is on: these products are synthetic and no sale is recorded.'), 'alert');
-            return;
-        }
         if (this.state.pendingOrder) {
             await this.checkSaleStatus();
             if (this.state.pendingOrder) return;
@@ -389,7 +385,6 @@ const PosApp = {
     async checkSaleStatus() {
         const pending = this.state.pendingOrder;
         if (!pending || !pending.order) return;
-        if (this.state.sampleMode || (this.state.cart || []).some((line) => line.sample === true || /^sample-/.test(String(line.id || '')))) return;
         const reference = pending.order.client_reference || this.state.checkoutReference || '';
         const sequence = (this.state.statusSequence || 0) + 1;
         this.state.statusSequence = sequence;
@@ -399,7 +394,7 @@ const PosApp = {
         try {
             const data = await this.api(url);
             if (this.state.statusSequence !== sequence || this.state.pendingOrder !== pending) return;
-            if (this.state.sampleMode || JSON.stringify(this.state.cart || []) !== cartSnapshot) return;
+            if (JSON.stringify(this.state.cart || []) !== cartSnapshot) return;
             const orders = Array.isArray(data) ? data : (data.items || []);
             const match = reference ? orders.find((o) => String(o.client_reference || '') === String(reference)) : null;
             if (match) {

@@ -14,7 +14,7 @@ A professional-grade browser extension for **Firefox** and **Brave**, developed 
 - Privacy by default: original-message storage is off by default; no analytics or telemetry is collected
 - Matches the General Bots assistant identity: DESIGN-SYSTEM.md tokens, warm paper surfaces, Inter/Fira Sans local fonts and the official GB icon
 - Free AI Router: Routes GeneralBots SaaS chats through each person's own free AI providers
-  (Kiro Free, NVIDIA NIM, LLM7.io, FreeAI, Free.ai, Pollinations, OpenRouter free models,
+  (Kilo Free, Kiro Free, NVIDIA NIM, LLM7.io, FreeAI, Free.ai, Pollinations, OpenRouter free models,
   Groq, Cerebras, Google Gemini and Mistral free tiers, plus any custom OpenAI-compatible API)
 
 ## Download
@@ -66,13 +66,18 @@ credentials, and announces the available models to the server.
    paste the pairing code shown in the web app and click **Pair by code**. The extension
    receives its session token automatically (the manual token field remains as a fallback).
 3. Enable the providers you use and fill in their keys/credentials:
+   - **Kilo Free**: keyless `:free` gateway models (`openrouter/free`,
+     `nvidia/nemotron-3.5-lightning:free` verified keyless on 2026-12-21).
    - **Kiro**: paste the token JSON from Kiro CLI (`access_token`, `refresh_token`,
      optional `profile_arn`, or Builder ID `client_id`/`client_secret`; a raw social refresh token also works).
    - **NVIDIA NIM**: `nvapi-...` key from build.nvidia.com.
-   - **LLM7.io**: optional token; keyless works for some routes.
+   - **LLM7.io**: optional token; `default` answered keyless on 2026-12-21 (Bearer unused).
    - **FreeAI (freeai.com)**: token; models such as `auto/coding:free`.
-   - **Free.ai**: optional `sk-free-...` key (keyless works with `unused`).
-   - **Pollinations**: no key needed for `openai-fast`.
+   - **Free.ai**: optional `sk-free-...` key; `auto` answered keyless on 2026-12-21 (Bearer unused).
+   - **Pollinations**: optional key; current `openai-fast` alias returned HTTP 400 on
+     2026-12-21, so it is not preselected.
+   - Fresh profiles preselect only the verified keyless routes. An explicit opt-out,
+     Clear or Disconnect persists and is not repopulated by upgrades or reloads.
    - **OpenRouter, Groq, Cerebras, Gemini, Mistral**: free-tier API keys.
    - **Custom**: any OpenAI-compatible base URL, key and model list.
 4. Save. In the chat model picker choose **Free AI → Auto** (or a specific provider/model),

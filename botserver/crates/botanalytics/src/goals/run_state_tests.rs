@@ -322,6 +322,28 @@ async fn a_reduction_goal_keeps_running_until_the_measured_value_reaches_target(
 }
 
 #[tokio::test]
+async fn an_increasing_goal_uses_its_baseline_and_stays_running_at_halfway() {
+    let store = store_with(RunSlot {
+        start_value: Some(40.0),
+        current_value: Some(40.0),
+        last_value: Some(40.0),
+        target_value: Some(100.0),
+        scoring_type: ScoringType::Linear,
+        ..real_run()
+    });
+    let work = FakeWork::sequence(vec![
+        WorkOutcome::success(r#"{"value": 70}"#.to_string(), None),
+        WorkOutcome::success(r#"{"value": 100}"#.to_string(), None),
+    ]);
+    let base = Utc::now();
+    let halfway = tick_at(&store, &work, base, false).await;
+    assert_eq!(halfway.outcome().unwrap().status, "running");
+    let complete = tick_at(&store, &work, base + chrono::Duration::seconds(61), false).await;
+    assert_eq!(complete.outcome().unwrap().status, "completed");
+    assert_eq!(lock(&store.checkins).len(), 2);
+}
+
+#[tokio::test]
 async fn missing_evidence_and_binary_rounding_follow_the_shared_predicate() {
     // Work that reports no value leaves the run running for the next tick.
     let store = store_with(real_run());

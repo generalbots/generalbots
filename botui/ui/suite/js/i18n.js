@@ -424,5 +424,16 @@
 
   window.gbT = tOr;
 
+  // Optional/keyed lookups (generated alias keys, feature ids) must not log
+  // "Missing translation key" when the key has no catalogue entry (#4623).
+  function tOptional(key, fallback) {
+    if (Object.prototype.hasOwnProperty.call(translations, key)) return translations[key];
+    if (Object.prototype.hasOwnProperty.call(englishFallback, key)) return englishFallback[key];
+    if (Object.prototype.hasOwnProperty.call(MINIMAL_FALLBACK, key)) return MINIMAL_FALLBACK[key];
+    return fallback === undefined ? "" : fallback;
+  }
+
+  window.gbTOptional = tOptional;
+
   init().catch((e) => console.error("i18n: Initialization failed", e));
 })();

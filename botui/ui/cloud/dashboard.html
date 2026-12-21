@@ -39,6 +39,7 @@
   <link rel="stylesheet" href="/cloud/css/cloud-responsive.css?v=1">
   <link rel="stylesheet" href="/cloud/css/cloud-fragments.css?v=1">
   <link rel="stylesheet" href="/cloud/css/cloud-ownership-report.css">
+  <link rel="stylesheet" href="/cloud/css/cloud-home-first-bot.css">
 </head>
 <body class="mgmt-layout">
 
@@ -53,6 +54,16 @@
     </div>
 
     <div style="padding:2rem">
+      <!-- YOUR BOTS: lead with the current bot and a large create tile. -->
+      <section id="home-bots" class="cloud-home-lead" aria-label="Your bots"
+        hx-get="/cloud/partials/home/bots" hx-trigger="load"
+        hx-sync="this:replace" hx-indicator="#home-progress"></section>
+      <span id="home-progress" class="htmx-indicator" role="status"
+        aria-live="polite" data-i18n="cloud-loading-bots">Loading bots…</span>
+      <button type="button" hx-get="/cloud/partials/home/bots" hx-target="#home-bots"
+        id="home-bots-retry" data-hx-retry-for="#home-bots" hx-sync="#home-bots:replace" hx-trigger="click"
+        data-i18n="cloud-retry-load" hidden>Retry</button>
+
       <!-- STATS -->
       <div class="stats-row" id="stats-row">
         <div class="stat-card"><div class="stat-label" data-i18n="cloud-stat-active-services">Active Services</div><div class="stat-value" id="stat-services">—</div><div class="stat-delta" data-i18n="cloud-stat-active-services-note">running</div></div>
@@ -99,20 +110,6 @@
           aria-label="Commercial ownership counts"></div>
       </section>
 
-      <!-- YOUR BOTS (#4241 HTMX fragment) -->
-      <section class="cloud-load" aria-labelledby="bots-heading">
-        <div>
-          <h2 class="mgmt-section-title" id="bots-heading" data-i18n="cloud-your-bots">Your Bots</h2>
-          <div class="mgmt-section-sub" data-i18n="cloud-your-bots-subtitle">Direct links to your chatbots</div>
-        </div>
-        <div id="home-bots" hx-get="/cloud/partials/home/bots" hx-trigger="load"
-          hx-sync="this:replace" hx-indicator="#home-progress"></div>
-        <span id="home-progress" class="htmx-indicator" role="status"
-          aria-live="polite" data-i18n="cloud-loading-bots">Loading bots…</span>
-        <button type="button" hx-get="/cloud/partials/home/bots" hx-target="#home-bots"
-          id="home-bots-retry" data-hx-retry-for="#home-bots" hx-sync="#home-bots:replace" hx-trigger="click"
-          data-i18n="cloud-retry-load" hidden>Retry</button>
-      </section>
       <div id="bots-grid" style="margin-bottom:1.5rem;font-size:.82rem" hidden>
         <span style="color:var(--muted)" data-i18n="cloud-loading">Loading...</span>
       </div>

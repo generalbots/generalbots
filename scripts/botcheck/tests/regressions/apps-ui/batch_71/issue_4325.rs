@@ -1,4 +1,4 @@
-use super::pos_4325_model::{is_sample_line, Pos, RECOVERY_KEY};
+use super::pos_4325_model::{Pos, RECOVERY_KEY};
 use super::support::{require_locale_key_line, require_text, suite};
 
 #[test]
@@ -133,53 +133,30 @@ fn explicit_remove_and_stock_change_never_silently_change_a_line() {
 }
 
 #[test]
-fn sample_and_ordinary_carts_stay_separate() {
-    let mut pos = Pos::new();
-    pos.add_product("p-coffee");
-    pos.add_product("p-cake");
-    pos.add_product("p-cake");
-    assert!(pos.set_qty("p-coffee", "3"));
-    pos.payment_method = "card".to_string();
-    pos.checkout_reference = Some("ref-normal".to_string());
-    let saved_cart = pos.store.get(RECOVERY_KEY).cloned();
-    let total = pos.total_cents();
-
-    pos.toggle_sample_mode();
-    assert!(pos.sample_mode, "sample mode is on");
-    assert!(pos.cart.is_empty(), "the demonstration starts from an empty basket");
-    assert_eq!(pos.total_cents(), 0, "the demonstration total starts at zero");
-    assert_eq!(pos.store.get(RECOVERY_KEY), saved_cart.as_ref(), "entering sample mode keeps normal recovery");
-    pos.add_product("sample-1");
-    pos.add_product("sample-1");
-    assert_eq!(pos.cart.len(), 1, "the demonstration owns its own line");
-    assert_eq!(pos.line_qty("sample-1"), 2, "sample lines use the sample quantity");
-    assert!(pos.line("sample-1").map_or(false, is_sample_line), "demo lines carry provenance");
-    assert_eq!(pos.total_cents(), 1980, "the sample line prices from the sample catalog");
-    assert_eq!(pos.store.get(RECOVERY_KEY), saved_cart.as_ref(), "sample lines never reach recovery");
-
-    pos.toggle_sample_mode();
-    assert!(!pos.sample_mode, "sample mode is off");
-    assert_eq!(pos.line_qty("p-coffee"), 3, "the ordinary line quantity is restored");
-    assert_eq!(pos.line_qty("p-cake"), 2, "the ordinary second line is restored");
-    assert_eq!(pos.total_cents(), total, "the ordinary total is restored");
-    assert_eq!(pos.payment_method, "card", "the ordinary payment selection is restored");
-    assert_eq!(pos.checkout_reference.as_deref(), Some("ref-normal"), "the ordinary checkout reference is restored");
-    assert!(!pos.undo.is_empty(), "the ordinary undo stack is restored");
-    let raw = pos.store.get(RECOVERY_KEY).cloned().unwrap_or_default();
-    assert!(!raw.contains("sample-"), "no sample line is stored for normal checkout");
-    pos.undo();
-    assert_eq!(pos.line_qty("p-coffee"), 1, "Undo stays inside the ordinary history");
-    assert_eq!(pos.total_cents(), 900, "one ordinary change is undone, not a sample change");
-
-    pos.toggle_sample_mode();
-    pos.add_product("sample-2");
-    let mut reloaded = Pos::new();
-    reloaded.store = pos.store.clone();
-    reloaded.restore();
-    assert!(!reloaded.sample_mode, "reloading during sample mode opens the ordinary cart");
-    assert_eq!(reloaded.line_qty("p-coffee"), 1, "reloading during sample mode restores the parked quantity");
-    assert_eq!(reloaded.line_qty("p-cake"), 2, "reloading during sample mode restores the parked second line");
-    assert!(reloaded.cart.iter().all(|line| !is_sample_line(line)), "no sample line survives a reload");
+fn pos_removes_local_sample_mode_and_uses_catalog_only() {
+    let html = suite("pos/pos.html");
+    let pos = suite("pos/pos.js");
+    let recovery = suite("pos/pos-recovery.js");
+    for (name, source) in [("pos.html", &html), ("pos.js", &pos), ("pos-recovery.js", &recovery)] {
+        for removed in [
+            "toggleSampleMode",
+            "sampleMode",
+            "sampleBackup",
+            "pos-sample-toggle",
+            "pos-sample-banner",
+            "SAMPLE-1",
+            "SAMPLE-2",
+            "sample-1",
+            "sample-2",
+        ] {
+            assert!(
+                !source.contains(removed),
+                "{name} must not ship local POS sample mode ({removed})"
+            );
+        }
+    }
+    require_text(&recovery, "var VERSION = 2;", "legacy synthetic recovery entries are discarded");
+    require_text(&pos, "this.api('/api/pos/products'", "POS catalog comes from the API");
 }
 
 #[test]
@@ -200,7 +177,8 @@ fn pos_template_catalogs_and_recovery_contract_are_present() {
     require_text(&recovery, "undo: storageUndo(undo)", "recovery persists the normal undo history");
     require_text(&recovery, "if (Array.isArray(data.undo))", "recovery restores the undo history");
     require_text(&recovery, "app.undoCart = function", "cart undo action is shipped");
-    require_text(&recovery, "app.toggleSampleMode = function", "sample mode isolation is shipped");
+    assert!(!recovery.contains("toggleSampleMode"), "local sample-mode toggle is removed");
+    require_text(&recovery, "var VERSION = 2;", "legacy local sample cart recovery is discarded");
     let keys = [
         "pos-qty-range",
         "pos-qty-invalid",

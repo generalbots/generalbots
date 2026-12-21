@@ -11,15 +11,14 @@
  * without a response reuses its client_reference, so the server cannot record
  * the same sale twice.
  *
- * Sample mode (#4022): the demonstration owns an empty cart, undo history,
- * payment selection and checkout reference. Leaving it restores the working
- * basket; no demo line, undo step or storage entry reaches a normal checkout. */
+ * Sample data comes from Settings (botsampledata) and is loaded through the
+ * ordinary /api/pos/products catalog; POS has no local sample mode (#4633). */
 (function () {
     'use strict';
     var app = window.PosApp;
     if (!app) return;
     var KEY = 'gb-pos-cart-recovery';
-    var VERSION = 1;
+    var VERSION = 2;
     var undo = [];
     var recording = 0;
     var statusSequence = 0;
@@ -31,22 +30,15 @@
 
     function cloneCart(cart) {
         return (cart || []).map(function (item) {
-            return { id: item.id, name: item.name, price: item.price, qty: item.qty, sample: item.sample === true };
+            return { id: item.id, name: item.name, price: item.price, qty: item.qty };
         });
-    }
-
-    function isSampleLine(item) {
-        return Boolean(item && (item.sample === true || /^sample-/.test(String(item.id || ''))));
     }
 
     function storageUndo(entries) {
         var out = [];
         (entries || []).forEach(function (entry) {
-            if (!entry || entry.mode !== 'normal') return;
-            out.push({
-                cart: cloneCart(entry.cart).filter(function (line) { return !isSampleLine(line); }),
-                mode: 'normal'
-            });
+            if (!entry || !Array.isArray(entry.cart)) return;
+            out.push({ cart: cloneCart(entry.cart) });
         });
         return out.slice(-20);
     }
@@ -71,7 +63,7 @@
     function snapshot(target) {
         if (recording) return;
         statusSequence += 1;
-        undo.push({ cart: cloneCart(target.state.cart), mode: target.state.sampleMode ? 'sample' : 'normal' });
+        undo.push({ cart: cloneCart(target.state.cart) });
         if (undo.length > 20) undo.shift();
         // A changed cart is a new sale: the next confirmation gets a new key.
         target.state.checkoutReference = null;
@@ -91,15 +83,13 @@
     function syncConfirm(target) {
         var button = document.getElementById('pos-confirm');
         if (!button || target.state.submitting) return;
-        // A demo or a stray demo line must never look ready for a normal sale.
-        var demo = target.state.sampleMode || (target.state.cart || []).some(isSampleLine);
         button.textContent = target.state.pendingOrder ? t('pos-retry-confirm', 'Check status and retry')
             : t('pos-confirm-order', 'Confirm order');
-        button.disabled = demo || !target.state.cart.length;
+        button.disabled = !target.state.cart.length;
     }
 
     function restoredLine(item) {
-        if (!item || typeof item.id !== 'string' || isSampleLine(item)) return null;
+        if (!item || typeof item.id !== 'string') return null;
         var qty = Number(item.qty);
         if (!Number.isSafeInteger(qty) || qty <= 0) return null;
         var price = Number(item.price);
@@ -212,15 +202,7 @@
         }
         var product = this.state.products.find(function (item) { return item.id === id; });
         if (!product || (typeof this.hasStock === 'function' ? !this.hasStock(product) : (product.stock || 0) <= 0)) return baseAdd.call(this, id);
-        mutate(this, function () {
-            var result = baseAdd.call(this, id);
-            if (this.state.sampleMode) {
-                this.state.cart.forEach(function (line) {
-                    if (line.id === id) line.sample = true;
-                });
-            }
-            return result;
-        });
+        mutate(this, function () { return baseAdd.call(this, id); });
     };
 
     var baseRemove = app.removeFromCart;
@@ -304,17 +286,9 @@
             this.announce(t('pos-cart-locked', 'Check the pending sale status before changing this cart.'), 'alert');
             return;
         }
-        var mode = this.state.sampleMode ? 'sample' : 'normal';
-        var previous = null;
-        while (undo.length) {
-            var candidate = undo.pop();
-            if (candidate && candidate.mode === mode) { previous = candidate; break; }
-        }
-
+        var previous = undo.length ? undo.pop() : null;
         if (!previous) { syncUndo(this); return; }
-        var cart = cloneCart(previous.cart);
-        if (mode === 'normal') cart = cart.filter(function (line) { return !isSampleLine(line); });
-        this.state.cart = cart;
+        this.state.cart = cloneCart(previous.cart);
         this.state.checkoutReference = null;
         this.renderCart();
         this.announce(t('pos-undo-done', 'Last cart change undone.'), 'status');
@@ -352,16 +326,6 @@
 
     var baseConfirm = app.confirmOrder;
     app.confirmOrder = function () {
-        // Recheck provenance at the last moment: Confirm never posts a demo line.
-        if (!this.state.sampleMode && (this.state.cart || []).some(isSampleLine)) {
-            this.announce(t('pos-sample-lines-blocked', 'Sample lines cannot be confirmed. Exit sample mode first.'), 'alert');
-            this.renderCart();
-            return Promise.resolve();
-        }
-        if (this.state.sampleMode) {
-            this.announce(t('pos-sample-banner', 'Sample mode is on: these products are synthetic and no sale is recorded.'), 'alert');
-            return Promise.resolve();
-        }
         statusSequence += 1;
         return baseConfirm.call(this);
     };
@@ -369,7 +333,6 @@
     var baseMarkSold = app.markSold;
     app.markSold = function (orderId, order) {
         statusSequence += 1;
-        if (this.state.sampleMode || (this.state.cart || []).some(isSampleLine)) return;
         undo.length = 0;
         this.state.checkoutReference = null;
         baseMarkSold.call(this, orderId, order);
@@ -378,7 +341,6 @@
     app.checkSaleStatus = async function () {
         var pending = this.state.pendingOrder;
         if (!pending || !pending.order) return;
-        if (this.state.sampleMode || (this.state.cart || []).some(isSampleLine)) return;
         var reference = pending.order.client_reference || this.state.checkoutReference || '';
         var sequence = ++statusSequence;
         var cartSnapshot = JSON.stringify(cloneCart(this.state.cart));
@@ -388,7 +350,6 @@
             var data = await this.api(url);
             if (sequence !== statusSequence) return;
             if (this.state.pendingOrder !== pending) return;
-            if (this.state.sampleMode || (this.state.cart || []).some(isSampleLine)) return;
             if (JSON.stringify(cloneCart(this.state.cart)) !== cartSnapshot) {
                 this.announce(t('pos-cart-locked', 'Check the pending sale status before changing this cart.'), 'alert');
                 return;
@@ -416,63 +377,7 @@
         }
     };
 
-    app.toggleSampleMode = function () {
-        var button = document.getElementById('pos-sample-toggle');
-        var banner = document.getElementById('pos-sample-banner');
-        var badge = document.getElementById('pos-sample-state');
-        if (this.state.submitting || this.state.pendingOrder) {
-            this.announce(t('pos-sample-locked', 'Check the pending sale status before switching sample mode.'), 'alert');
-            return;
-        }
-        var mode = this.state.sampleMode ? 'sample' : 'normal';
-        if (mode === 'normal' && (this.state.cart || []).some(isSampleLine)) {
-            this.announce(t('pos-sample-lines-blocked', 'Sample lines cannot be confirmed. Exit sample mode first.'), 'alert');
-            return;
-        }
-        if (!this.state.sampleMode) {
-            statusSequence += 1;
-            // The demonstration owns an empty basket; everything the operator
-            // built before it is parked here and restored on exit.
-            this.state.sampleBackup = {
-                products: this.state.products.slice(), cart: cloneCart(this.state.cart),
-                paymentMethod: this.state.paymentMethod || 'cash',
-                checkoutReference: this.state.checkoutReference || null, undo: undo.slice()
-            };
-            undo.length = 0;
-            this.state.sampleMode = true;
-            this.state.cart = [];
-            this.state.checkoutReference = null;
-            this.state.products = [
-                { id: 'sample-1', sku: 'SAMPLE-1', name: t('pos-sample-example', 'Sample product') + ' 1', price: 9.9, stock: 10, category: 'sample' },
-                { id: 'sample-2', sku: 'SAMPLE-2', name: t('pos-sample-example', 'Sample product') + ' 2', price: 4.5, stock: 5, category: 'sample' }
-            ];
-            this.buildCategories(); this.renderProducts(); this.renderCart();
-            if (button) button.textContent = t('pos-sample-clear', 'Exit sample mode');
-            if (banner) banner.hidden = false;
-            if (badge) badge.textContent = t('pos-sample-mode', 'Sample mode');
-            this.announce(t('pos-sample-banner', 'Sample mode is on: these products are synthetic and no sale is recorded.'), 'status');
-        } else {
-            var saved = this.state.sampleBackup || {};
-            this.state.sampleMode = false;
-            this.state.products = Array.isArray(saved.products) ? saved.products : [];
-            this.state.cart = cloneCart(saved.cart || []).filter(function (line) { return !isSampleLine(line); });
-            this.state.paymentMethod = saved.paymentMethod || 'cash';
-            this.state.checkoutReference = saved.checkoutReference || null;
-            undo.length = 0;
-            (saved.undo || []).forEach(function (entry) { if (entry && entry.mode !== 'sample') undo.push(entry); });
-            this.state.sampleBackup = null;
-            applyPaymentMethod(this);
-            this.buildCategories(); this.renderProducts(); this.renderCart();
-            if (button) button.textContent = t('pos-sample-on', 'Load sample products');
-            if (banner) banner.hidden = true;
-            if (badge) badge.textContent = '';
-            this.announce(t('pos-sample-exited', 'Sample mode is off. The previous basket was restored.'), 'status');
-        }
-    };
-
     app.persistCart = function () {
-        // Ephemeral demo: the pre-demo basket stays in storage, never a demo line.
-        if (this.state.sampleMode) return;
         try {
             if (!this.state.cart.length && !this.state.pendingOrder) {
                 sessionStorage.removeItem(KEY);
@@ -497,7 +402,7 @@
         } catch (error) {
             return;
         }
-        if (!data || !Array.isArray(data.cart)) return;
+        if (!data || data.version !== VERSION || !Array.isArray(data.cart)) return;
         var cart = data.cart.map(restoredLine).filter(Boolean);
         if (cart.length) this.state.cart = cart;
         if (typeof data.checkoutReference === 'string' && data.checkoutReference) {
@@ -512,11 +417,8 @@
         undo.length = 0;
         if (Array.isArray(data.undo)) {
             data.undo.slice(-20).forEach(function (entry) {
-                if (!entry || entry.mode === 'sample' || !Array.isArray(entry.cart)) return;
-                undo.push({
-                    cart: entry.cart.map(restoredLine).filter(Boolean),
-                    mode: 'normal'
-                });
+                if (!entry || !Array.isArray(entry.cart)) return;
+                undo.push({ cart: entry.cart.map(restoredLine).filter(Boolean) });
             });
         }
         this.renderCart();

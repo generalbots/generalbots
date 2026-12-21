@@ -60,7 +60,9 @@
 
   function clearProviders() {
     return new Promise(function (resolve) {
-      chrome.storage.local.remove(["llmRouterProviders"], resolve);
+      // Keep an explicit cleared marker so fresh keyless defaults do not
+      // repopulate after a deliberate Clear/Disconnect.
+      chrome.storage.local.set({ llmRouterProviders: { __cleared: true } }, resolve);
     });
   }
 
@@ -100,11 +102,14 @@
       .filter(Boolean);
   }
 
-  function normalizeProviderConfig(def, raw) {
+  function normalizeProviderConfig(def, raw, allowDefault) {
     var present = raw && typeof raw === "object";
     var input = present ? raw : {};
+    var fallbackEnabled = allowDefault === true && globalThis.FreeProviders &&
+      typeof globalThis.FreeProviders.defaultSelected === "function" &&
+      globalThis.FreeProviders.defaultSelected(def);
     return {
-      enabled: present ? input.enabled !== false : false,
+      enabled: present ? input.enabled !== false : !!fallbackEnabled,
       credentials: typeof input.credentials === "string" ? input.credentials.trim() : "",
       baseUrl: typeof input.baseUrl === "string" ? input.baseUrl.trim() : "",
       models: normalizeModels(input.models)
@@ -175,8 +180,9 @@
 
   function activeProviderEntries(providers) {
     var out = [];
+    var cleared = !!(providers && providers.__cleared === true);
     providersList().forEach(function (def) {
-      var cfg = normalizeProviderConfig(def, providers[def.id]);
+      var cfg = normalizeProviderConfig(def, providers ? providers[def.id] : undefined, !cleared);
       if (providerActive(def, cfg)) out.push({ def: def, cfg: cfg });
     });
     return out;
@@ -361,7 +367,7 @@
 
   async function updateKiroSecret(credentials) {
     var providers = await loadProviders();
-    providers.kiro = Object.assign({}, normalizeProviderConfig(providerDef("kiro"), providers.kiro), {
+    providers.kiro = Object.assign({}, normalizeProviderConfig(providerDef("kiro"), providers.kiro, false), {
       credentials: JSON.stringify(credentials)
     });
     await saveProviders(providers);
@@ -957,7 +963,7 @@
             var normalized = {};
             providersList().forEach(function (def) {
               if (!incoming[def.id]) return;
-              var cfg = normalizeProviderConfig(def, incoming[def.id]);
+              var cfg = normalizeProviderConfig(def, incoming[def.id], false);
               if (def.kind === "kiro" && cfg.credentials) {
                 cfg.credentials = JSON.stringify(normalizeKiroCredentials(cfg.credentials));
               }

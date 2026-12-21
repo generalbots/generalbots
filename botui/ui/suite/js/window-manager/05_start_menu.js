@@ -35,7 +35,10 @@
     add(app.title);
     add(app.id);
     var aliases = "";
-    if (window.gbT && app.id) aliases = window.gbT("app-" + app.id + "-aliases", "");
+    if ((window.gbTOptional || window.gbT) && app.id) {
+      var lookup = window.gbTOptional || window.gbT;
+      aliases = lookup("app-" + app.id + "-aliases", "");
+    }
     String(aliases || "").split(",").forEach(add);
     return terms;
   }

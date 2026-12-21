@@ -450,7 +450,16 @@
                 window.currentProjectKindProjectId = String(canonicalId);
                 window.currentProjectFramework = canonical.framework || "";
                 document.dispatchEvent(new CustomEvent("gb:vibe-project", {
-                    detail: { project: canonicalName, id: canonicalId, previousId: previousProjectId, source: "create" }
+                    detail: {
+                        project: canonicalName,
+                        id: canonicalId,
+                        project_type: String(canonical.project_type || "").toLowerCase(),
+                        environment: canonical.environment || "",
+                        framework: canonical.framework || "",
+                        botId: canonical.bot_id || "",
+                        previousId: previousProjectId,
+                        source: "create"
+                    }
                 }));
             }
             document.dispatchEvent(new CustomEvent("gb:vibe-project-created", {
