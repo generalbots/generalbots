@@ -397,9 +397,11 @@
       tab.reconnectTimer = null;
       if (window.GBTerminalSession && typeof window.GBTerminalSession.release === "function") window.GBTerminalSession.release(tab);
       if (tab.ws) {
-        try { tab.ws.close(); } catch (e) { logError(e, "terminal.disconnect"); }
+        var ws = tab.ws;
+        tab.ws = null;
+        ws.onopen = ws.onmessage = ws.onerror = ws.onclose = null;
+        try { ws.close(); } catch (e) { logError(e, "terminal.disconnect"); }
       }
-      tab.ws = null;
       tab.term.options.disableStdin = true;
       tab.term.write("\x1b[33m" + t("terminal-disconnected-hint", "Disconnected. Input is disabled; choose Reconnect to start a new shell.") + "\x1b[0m\r\n");
       this.renderTabs();
