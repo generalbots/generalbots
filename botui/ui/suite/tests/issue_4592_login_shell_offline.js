@@ -49,6 +49,15 @@ assert.match(themeJs, /localStorage\.setItem\(KEY, preference\)/);
 assert.match(themeJs, /prefers-color-scheme: dark/);
 assert.match(themeJs, /window\.toggleTheme = function/);
 assert.ok(!/gb-login-theme.*setItem/.test(themeJs), "new theme writes gb-theme, not the bespoke login key");
+assert.match(themeJs, /gb-theme-pref/);
+assert.match(themeJs, /Domain=\.generalbots\.org/);
+assert.match(themeJs, /writeSyncCookie\(preference\)/);
+
+const suiteThemeJs = read("botui/ui/suite/identity/theme.js");
+assert.match(suiteThemeJs, /SYNC_COOKIE = "gb-theme-pref"/);
+assert.match(suiteThemeJs, /readSyncPreference/);
+assert.match(suiteThemeJs, /writeSyncPreference\(choice\.scheme\)/);
+assert.match(suiteThemeJs, /Domain=\.generalbots\.org/);
 
 for (const locale of ["en", "it", "ru", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN"]) {
   const catalog = read(`botlib/locales/${locale}/login.ftl`);

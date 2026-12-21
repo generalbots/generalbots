@@ -3,18 +3,39 @@
   'use strict';
   var KEY = 'gb-theme';
   var LEGACY = 'gb-login-theme';
+  var SYNC_COOKIE = 'gb-theme-pref';
   var root = document.documentElement;
   var media = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 
   function valid(value) {
     return value === 'light' || value === 'dark' || value === 'system' ? value : null;
   }
+  function cookieDomain() {
+    var host = '';
+    try { host = window.location.hostname || ''; } catch (error) { host = ''; }
+    if (!host || host === 'localhost' || /^[0-9.]+$/.test(host)) return '';
+    if (host === 'generalbots.org' || /(^|\.)generalbots\.org$/.test(host)) return '; Domain=.generalbots.org';
+    return '';
+  }
+  function readSyncCookie() {
+    try {
+      var match = String(document.cookie || '').match(/(?:^|;\s*)gb-theme-pref=([^;]+)/);
+      return match ? valid(decodeURIComponent(match[1])) : null;
+    } catch (error) { return null; }
+  }
+  function writeSyncCookie(preference) {
+    try {
+      var secure = window.location.protocol === 'https:' ? '; Secure' : '';
+      document.cookie = SYNC_COOKIE + '=' + encodeURIComponent(preference) +
+        '; Path=/; Max-Age=31536000; SameSite=Lax' + cookieDomain() + secure;
+    } catch (error) { /* cookie unavailable */ }
+  }
   function readPreference() {
     try {
       var value = valid(localStorage.getItem(KEY)) || valid(localStorage.getItem(LEGACY));
       if (value) return value;
     } catch (error) { /* storage unavailable */ }
-    return 'system';
+    return readSyncCookie() || 'system';
   }
   function resolvedScheme(preference) {
     if (preference === 'light' || preference === 'dark') return preference;
@@ -37,6 +58,7 @@
         localStorage.setItem(KEY, preference);
         localStorage.removeItem(LEGACY);
       } catch (error) { /* storage unavailable */ }
+      writeSyncCookie(preference);
     }
     updateButton(scheme, preference);
   }
