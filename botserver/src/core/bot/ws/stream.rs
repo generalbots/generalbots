@@ -74,10 +74,12 @@ pub async fn process_llm_response(
         return;
     }
 
-    // #3243 — the deployment defaults come from Settings → Model, not from the
-    // `LLM_KEY`/`LLM_MODEL` environment.
-    let fallback_key = botcore::config::llm_key();
-    let fallback_model = botcore::config::llm_model();
+    // #3243/#4648 — deployment defaults come from Settings → Model for
+    // platform-entitled orgs; other tenants use the keyless free endpoint.
+    let settings = botcore::config::ConfigManager::new(state.conn.clone())
+        .platform_model_settings(&bot_uuid);
+    let fallback_key = settings.key;
+    let fallback_model = settings.model;
     info!(
         "stream: bot_llm_provider.is_some={}, fallback_key_len={}",
         bot_llm_provider.is_some(),

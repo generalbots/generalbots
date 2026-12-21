@@ -350,12 +350,11 @@ pub(super) async fn resolve(state: &Arc<AppState>, plan: &Plan) -> Option<Sessio
     // bot worked (#1709, #3096).
     let resolved = from_bot.or_else(|| {
         state.llm_provider.clone().map(|provider| {
-            // #3243 — Settings → Model, never `LLM_MODEL`/`LLM_KEY`.
-            (
-                provider,
-                botcore::config::llm_key(),
-                botcore::config::llm_model(),
-            )
+            // #3243/#4648 — Settings → Model for entitled orgs; keyless free
+            // endpoint for other tenants.
+            let settings = botcore::config::ConfigManager::new(state.conn.clone())
+                .platform_model_settings(&plan.bot_id);
+            (provider, settings.key, settings.model)
         })
     });
     resolved.map(session_from)

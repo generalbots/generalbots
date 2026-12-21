@@ -6,8 +6,10 @@ impl ConfigManager {
         bot_id: &uuid::Uuid,
         key: &str,
     ) -> Result<String, Box<dyn std::error::Error>> {
-        if let Some(value) = Self::central_llm_value(key) {
-            return Ok(value);
+        if self.central_llm_allowed_for(bot_id, key) {
+            if let Some(value) = Self::central_llm_value(key) {
+                return Ok(value);
+            }
         }
         if is_sensitive_key(key) {
             let (org_id, branch_id) = self.resolve_bot_identity(bot_id);
