@@ -28,3 +28,4 @@ botui/ui/suite/tests/issue_4557_store_vibeapp_install_launch_offline.js
 botui/ui/suite/tests/issue_4592_login_shell_offline.js
 botui/ui/suite/tests/issue_4640_campaign_long_running_offline.js
 botui/ui/suite/tests/issue_4538_starter_prompt_skills_offline.js
+botui/ui/suite/tests/issue_4644_mpp_fixtures_no_node_offline.js
