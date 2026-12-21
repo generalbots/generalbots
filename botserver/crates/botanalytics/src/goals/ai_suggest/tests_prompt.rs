@@ -18,7 +18,7 @@ use super::test_support::{existing_with, prompt_context, StubConfig, BRANCH, ORG
 
 #[test]
 fn no_provider_configuration_is_a_typed_refusal() {
-    let gap = match resolve_endpoint(&StubConfig::default(), ORG, BRANCH, uuid::Uuid::nil()) {
+    let gap = match resolve_endpoint(&StubConfig::default(), ORG, BRANCH, uuid::Uuid::nil(), true) {
         Ok(_) => panic!("an empty configuration cannot resolve"),
         Err(gap) => gap,
     };
@@ -41,7 +41,7 @@ fn a_remote_endpoint_without_a_key_is_a_typed_refusal() {
         ],
     );
     assert_eq!(
-        resolve_endpoint(&source, ORG, BRANCH, uuid::Uuid::nil()),
+        resolve_endpoint(&source, ORG, BRANCH, uuid::Uuid::nil(), true),
         Err(ConfigGap::Key)
     );
 }
@@ -55,7 +55,7 @@ fn a_local_endpoint_may_run_without_a_key() {
             ("model", "local-llama"),
         ],
     );
-    let endpoint = match resolve_endpoint(&source, ORG, BRANCH, uuid::Uuid::nil()) {
+    let endpoint = match resolve_endpoint(&source, ORG, BRANCH, uuid::Uuid::nil(), true) {
         Ok(endpoint) => endpoint,
         Err(gap) => panic!("a local endpoint may omit the key, got {gap:?}"),
     };
@@ -72,7 +72,7 @@ fn the_tenant_path_fills_fields_the_central_secret_leaves_empty() {
             &tenant,
             &[("llm-model", "tenant-model"), ("llm-key", "tenant-key")],
         );
-    let endpoint = match resolve_endpoint(&source, ORG, BRANCH, uuid::Uuid::nil()) {
+    let endpoint = match resolve_endpoint(&source, ORG, BRANCH, uuid::Uuid::nil(), true) {
         Ok(endpoint) => endpoint,
         Err(gap) => panic!("tenant fields must complete the endpoint, got {gap:?}"),
     };
@@ -95,7 +95,7 @@ fn the_secret_store_wins_and_the_environment_is_not_read() {
     );
     std::env::set_var("LLM_MODEL", "env-model");
     std::env::set_var("LLM_URL", "http://env.example/v1");
-    let endpoint = match resolve_endpoint(&source, ORG, BRANCH, uuid::Uuid::nil()) {
+    let endpoint = match resolve_endpoint(&source, ORG, BRANCH, uuid::Uuid::nil(), true) {
         Ok(endpoint) => endpoint,
         Err(gap) => panic!("endpoint must resolve, got {gap:?}"),
     };
@@ -103,6 +103,22 @@ fn the_secret_store_wins_and_the_environment_is_not_read() {
     assert_eq!(endpoint.url, "https://api.example.com/v1");
     std::env::remove_var("LLM_MODEL");
     std::env::remove_var("LLM_URL");
+}
+
+#[test]
+fn unentitled_tenant_never_inherits_the_central_paid_key() {
+    let source = StubConfig::default().with_vault(
+        "gbo/llm",
+        &[
+            ("url", "https://api.example.com/v1"),
+            ("model", "central-model"),
+            ("openai_key", "operator-paid-key"),
+        ],
+    );
+    assert_eq!(
+        resolve_endpoint(&source, ORG, BRANCH, uuid::Uuid::nil(), false),
+        Err(ConfigGap::Url)
+    );
 }
 
 #[test]

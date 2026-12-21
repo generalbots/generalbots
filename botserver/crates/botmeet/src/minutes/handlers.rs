@@ -216,6 +216,7 @@ pub async fn handle_transcribe_recording(
 
 pub async fn handle_generate_minutes(
     State(state): State<Arc<AppState>>,
+    user: Option<Extension<AuthenticatedUser>>,
     Path(recording_id): Path<Uuid>,
 ) -> Result<Json<MeetingMinute>, (StatusCode, String)> {
     let pool = state.conn.clone();
@@ -235,10 +236,23 @@ pub async fn handle_generate_minutes(
     .map_err(|e| internal_error(e, "botmeet::minutes::spawn"))?
     .map_err(|_| (StatusCode::NOT_FOUND, "Resource not found".to_string()))?;
 
-    // #3243 — Settings → Model is the only LLM source.
-    let llm_url = botcore::config::llm_url();
-    let llm_key = botcore::config::llm_key();
-    let llm_model = botcore::config::llm_model();
+    // #3243/#4648 — Settings → Model is the only LLM source, scoped to the
+    // caller's organization so a Free tenant never spends the operator key.
+    let user = user.map(|Extension(user)| user);
+    let (org_id, privileged) = match user.as_ref() {
+        Some(user) => (
+            user.organization_id,
+            user.metadata.contains_key("desktop_local")
+                || user.is_super_admin()
+                || (user.is_admin() && user.organization_id.is_none()),
+        ),
+        None => (None, false),
+    };
+    let settings = botcore::config::ConfigManager::new(state.conn.clone())
+        .platform_model_settings_for_principal(org_id, privileged);
+    let llm_url = settings.url;
+    let llm_key = settings.key;
+    let llm_model = settings.model;
 
     let mut minute = MinutesGenerator::from_transcription(
         &transcription,

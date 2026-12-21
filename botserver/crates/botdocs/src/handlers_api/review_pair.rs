@@ -1,8 +1,9 @@
 //! HTTP surface for pair-of-LLM document review (issue #1458).
 
-use axum::extract::State;
+use axum::extract::{Extension, State};
 use axum::http::StatusCode;
 use axum::Json;
+use botsecurity_auth::auth_api::types::AuthenticatedUser;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 
@@ -68,9 +69,12 @@ const NOT_CONFIGURED: &str = "no model endpoint is configured in Settings";
 
 /// `POST /api/docs/ai/review-pair` — review a document with two LLMs at once.
 pub async fn handle_ai_review_pair(
-    State(_state): State<Arc<DocState>>,
+    State(state): State<Arc<DocState>>,
+    user: Option<Extension<AuthenticatedUser>>,
     Json(body): Json<ReviewPairRequest>,
 ) -> Result<Json<ReviewPairResponse>, (StatusCode, Json<serde_json::Value>)> {
+    let settings =
+        super::ai::settings_for(&state, user.as_ref().map(|Extension(user)| user));
     let text = body.text.trim();
     if text.is_empty() {
         return Err(bad_request("text is required"));
@@ -84,11 +88,11 @@ pub async fn handle_ai_review_pair(
         ));
     }
 
-    let reviews = run_reviewers(text, &body.instruction).await?;
+    let reviews = run_reviewers(&settings, text, &body.instruction).await?;
     let mut outcome = merge_reviews(&reviews);
 
     if body.rewrite && !outcome.findings.is_empty() {
-        match rewrite(text, &outcome.findings).await {
+        match rewrite(&settings, text, &outcome.findings).await {
             Ok(revised) => outcome.revised_text = revised,
             Err(message) => {
                 // The review itself succeeded; a failed rewrite must not discard
@@ -124,6 +128,7 @@ pub async fn handle_ai_review_pair(
 /// Concurrency is the point: a reviewer must not see the other's verdict, and
 /// running them one after another would tempt a later pass to echo an earlier one.
 async fn run_reviewers(
+    settings: &botcore::config::ModelSettings,
     text: &str,
     instruction: &str,
 ) -> Result<Vec<Review>, (StatusCode, Json<serde_json::Value>)> {
@@ -131,10 +136,11 @@ async fn run_reviewers(
     for role in ReviewerRole::ALL {
         let document = text.to_string();
         let instruction = instruction.to_string();
+        let settings = settings.clone();
         set.spawn(async move {
-            let model = model_for(role);
+            let model = model_for(&settings, role);
             let prompt = build_prompt(role, &document, &instruction);
-            let raw = complete(&model, role.system_prompt(), &prompt).await;
+            let raw = complete(&settings, &model, role.system_prompt(), &prompt).await;
             (role, raw)
         });
     }
@@ -168,10 +174,14 @@ async fn run_reviewers(
 }
 
 /// Applies the merged findings to produce a revised document.
-async fn rewrite(text: &str, findings: &[MergedFinding]) -> Result<String, String> {
-    let model = default_model();
+async fn rewrite(
+    settings: &botcore::config::ModelSettings,
+    text: &str,
+    findings: &[MergedFinding],
+) -> Result<String, String> {
+    let model = default_model(settings);
     let prompt = build_rewrite_prompt(text, findings);
-    match complete(&model, "You are a precise editor who applies exactly the corrections asked for and invents nothing.", &prompt).await {
+    match complete(settings, &model, "You are a precise editor who applies exactly the corrections asked for and invents nothing.", &prompt).await {
         Ok(revised) if !revised.trim().is_empty() => Ok(revised),
         Ok(_) => Err("rewrite pass returned nothing".to_string()),
         Err(message) => Err(message),
@@ -180,12 +190,12 @@ async fn rewrite(text: &str, findings: &[MergedFinding]) -> Result<String, Strin
 
 /// The model chosen in **Settings → Model**, or the provider's default name
 /// when the deployment has not chosen one yet.
-fn default_model() -> String {
-    let model = botcore::config::llm_model();
-    if model.trim().is_empty() {
+fn default_model(settings: &botcore::config::ModelSettings) -> String {
+    let model = settings.model.trim();
+    if model.is_empty() {
         "default".to_string()
     } else {
-        model
+        model.to_string()
     }
 }
 
@@ -196,7 +206,7 @@ fn default_model() -> String {
 /// to the model chosen in **Settings → Model**, which still gives role
 /// separation but not model separation — the pairing is weaker, and worth
 /// knowing.
-fn model_for(role: ReviewerRole) -> String {
+fn model_for(settings: &botcore::config::ModelSettings, role: ReviewerRole) -> String {
     let variable = match role {
         ReviewerRole::Editor => "DOCS_REVIEW_MODEL_EDITOR",
         ReviewerRole::Critic => "DOCS_REVIEW_MODEL_CRITIC",
@@ -204,15 +214,16 @@ fn model_for(role: ReviewerRole) -> String {
     std::env::var(variable)
         .ok()
         .filter(|value| !value.trim().is_empty())
-        .unwrap_or_else(default_model)
+        .unwrap_or_else(|| default_model(settings))
 }
 
 /// True when the two roles are backed by different models.
 #[must_use]
 pub fn roles_use_distinct_models() -> bool {
+    let settings = botcore::config::ModelSettings::load();
     let mut models: Vec<String> = ReviewerRole::ALL
         .iter()
-        .map(|role| model_for(*role))
+        .map(|role| model_for(&settings, *role))
         .collect();
     models.sort();
     let count = models.len();
@@ -221,9 +232,13 @@ pub fn roles_use_distinct_models() -> bool {
 }
 
 /// One chat-completions call against the endpoint **Settings → Model** chose.
-async fn complete(model: &str, system: &str, user: &str) -> Result<String, String> {
-    let settings = botcore::config::ModelSettings::load();
-    let (url, key) = (settings.url, settings.key);
+async fn complete(
+    settings: &botcore::config::ModelSettings,
+    model: &str,
+    system: &str,
+    user: &str,
+) -> Result<String, String> {
+    let (url, key) = (settings.url.clone(), settings.key.clone());
     if url.trim().is_empty() {
         return Err(NOT_CONFIGURED.to_string());
     }
@@ -278,11 +293,12 @@ pub async fn review_document(text: &str, instruction: &str) -> Result<ReviewOutc
     if botcore::config::llm_url().trim().is_empty() {
         return Err(ReviewError::NotConfigured);
     }
+    let settings = botcore::config::ModelSettings::load();
     let mut reviews = Vec::new();
     for role in ReviewerRole::ALL {
-        let model = model_for(role);
+        let model = model_for(&settings, role);
         let prompt = build_prompt(role, text, instruction);
-        match complete(&model, role.system_prompt(), &prompt).await {
+        match complete(&settings, &model, role.system_prompt(), &prompt).await {
             Ok(raw) => reviews.push(parse_review(role, &raw)),
             Err(message) => {
                 log::warn!("[docs] reviewer {} failed: {message}", role.as_str());

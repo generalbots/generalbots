@@ -205,8 +205,37 @@ pub async fn ai_suggest(
     // Resolve the deployment provider (Vault `gbo/llm`, tenant path, env). A
     // missing URL/model/key is a typed refusal, never the old fake list.
     let bot_id = bot_for_branch(&pool, branch_id);
+    let entitlement_pool = pool.clone();
+    let platform_entitled = tokio::task::spawn_blocking(move || {
+        #[derive(diesel::QueryableByName)]
+        struct EntitlementRow {
+            #[diesel(sql_type = diesel::sql_types::Bool)]
+            entitled: bool,
+        }
+        let Ok(mut conn) = entitlement_pool.get() else {
+            return false;
+        };
+        diesel::sql_query(
+            "SELECT EXISTS( \
+                SELECT 1 FROM billing_recurring br \
+                JOIN branches b ON b.id = br.branch_id \
+                WHERE b.org_id = $1 \
+                  AND br.status IN ('active', 'trialing') \
+                  AND (br.end_date IS NULL OR br.end_date >= CURRENT_DATE) \
+                  AND (lower(coalesce(br.description, '')) LIKE '%private%' \
+                    OR lower(coalesce(br.description, '')) LIKE '%platform%' \
+                    OR lower(coalesce(br.description, '')) LIKE '%managed%') \
+            ) AS entitled",
+        )
+        .bind::<diesel::sql_types::Uuid, _>(org_id)
+        .get_result::<EntitlementRow>(&mut conn)
+        .map(|row| row.entitled)
+        .unwrap_or(false)
+    })
+    .await
+    .unwrap_or(false);
     let endpoint = tokio::task::spawn_blocking(move || {
-        resolve_endpoint(&VaultConfig, org_id, branch_id, bot_id)
+        resolve_endpoint(&VaultConfig, org_id, branch_id, bot_id, platform_entitled)
     })
     .await
     .map_err(|error| {

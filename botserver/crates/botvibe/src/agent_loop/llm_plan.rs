@@ -25,35 +25,31 @@ impl AgentLoop {
             .as_deref()
             .and_then(|agent| self.state.llm_config_for(&run.bot_id, agent))
             .or_else(|| self.state.llm_config(&run.bot_id));
+        // #4648 — the deployment default is scoped to this run's bot/org:
+        // platform-entitled orgs inherit Settings → Model; other tenants use
+        // their own tenant configuration or the keyless free endpoint.
+        let fallback = botcore::config::ConfigManager::new(self.state.db_pool().clone())
+            .platform_model_settings(&run.bot_id);
         let model = run
             .config
             .model
             .clone()
             .or_else(|| llm.as_ref().map(|l| l.model.clone()))
-            .or_else(|| {
-                // #3243 — Settings → Model, never `LLM_MODEL`.
-                Some(botcore::config::llm_model()).filter(|model| !model.trim().is_empty())
-            })
+            .or_else(|| Some(fallback.model.clone()).filter(|model| !model.trim().is_empty()))
             .unwrap_or_else(|| "gpt-5.6-sol".to_string());
         let api_key = run
             .config
             .llm_key
             .clone()
             .or_else(|| llm.as_ref().map(|l| l.key.clone()))
-            .or_else(|| {
-                // #3243 — Vault-backed key, never `LLM_KEY`.
-                Some(botcore::config::llm_key()).filter(|key| !key.trim().is_empty())
-            })
+            .or_else(|| Some(fallback.key.clone()).filter(|key| !key.trim().is_empty()))
             .unwrap_or_else(String::new);
         let api_url = run
             .config
             .llm_url
             .clone()
             .or_else(|| llm.as_ref().map(|l| l.url.clone()))
-            .or_else(|| {
-                // #3243 — Settings → Model, never `LLM_URL`.
-                Some(botcore::config::llm_url()).filter(|url| !url.trim().is_empty())
-            })
+            .or_else(|| Some(fallback.url.clone()).filter(|url| !url.trim().is_empty()))
             .unwrap_or_else(|| "https://api.openai.com/v1/chat/completions".to_string());
         (model, api_key, api_url)
     }
