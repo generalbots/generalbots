@@ -1,5 +1,29 @@
 use super::*;
 
+/// Paid token-package providers are never advertised as keyless/included.
+/// A caller may use them with its own key (BYOK) or after buying a token
+/// package; a Free tenant can no longer mistake them for platform-funded
+/// providers that silently spend the operator key (#4648).
+pub(crate) fn normalize_provider_catalog(providers: &mut [serde_json::Value]) {
+    for provider in providers.iter_mut() {
+        let Some(obj) = provider.as_object_mut() else { continue; };
+        let models = obj.get("models").and_then(|v| v.as_array());
+        let has_paid = models
+            .map(|rows| rows.iter().any(|m| {
+                matches!(m.get("pricing").and_then(|p| p.as_str()), Some("token-package") | Some("paid"))
+            }))
+            .unwrap_or(false);
+        if has_paid {
+            obj.insert("requires_byok".to_string(), serde_json::json!(true));
+            obj.insert("requires_purchase".to_string(), serde_json::json!(true));
+            obj.insert("funding".to_string(), serde_json::json!("byok_or_token_package"));
+        } else if models.map(|rows| rows.iter().all(|m| m.get("pricing").and_then(|p| p.as_str()) == Some("included"))).unwrap_or(false) {
+            obj.insert("requires_byok".to_string(), serde_json::json!(false));
+            obj.insert("requires_purchase".to_string(), serde_json::json!(false));
+            obj.insert("funding".to_string(), serde_json::json!("included"));
+        }
+    }
+}
 
 /// `GET /api/cloud/llm-providers`
 pub(crate) async fn list_llm_providers(
@@ -19,7 +43,10 @@ pub(crate) async fn list_llm_providers(
     let json_path = PathBuf::from("3rdparty/llm_releases.json");
     if let Ok(content) = tokio::fs::read_to_string(&json_path).await {
         if let Ok(val) = serde_json::from_str::<serde_json::Value>(&content) {
-            if let Some(providers) = val.get("providers") {
+            if let Some(mut providers) = val.get("providers").cloned() {
+                if let Some(rows) = providers.as_array_mut() {
+                    normalize_provider_catalog(rows);
+                }
                 return Ok(Json(serde_json::json!({
                     "providers": providers,
                     "ai_offers": ai_offers,
@@ -29,7 +56,7 @@ pub(crate) async fn list_llm_providers(
     }
 
     // Fallback: return hardcoded providers so the frontend always works
-    Ok(Json(serde_json::json!({
+    let mut body = serde_json::json!({
         "ai_offers": ai_offers,
         "providers": [
             {
@@ -134,7 +161,11 @@ pub(crate) async fn list_llm_providers(
                 ]
             }
         ]
-    })))
+    });
+    if let Some(rows) = body.get_mut("providers").and_then(|v| v.as_array_mut()) {
+        normalize_provider_catalog(rows);
+    }
+    Ok(Json(body))
 }
 
 pub(crate) async fn handle_topup(
@@ -238,3 +269,31 @@ pub(crate) async fn handle_topup(
 
 // ─────────────────────────────────────────────────────────────────────────────
 // BYOK: Bring Your Own Key — Encrypted Server-Side Storage
+
+#[cfg(test)]
+mod catalog_policy_tests {
+    use super::normalize_provider_catalog;
+    use serde_json::json;
+
+    #[test]
+    fn paid_providers_are_not_advertised_as_keyless() {
+        let mut providers = vec![
+            json!({
+                "id": "openai",
+                "requires_byok": false,
+                "models": [{"id": "gpt", "pricing": "token-package"}]
+            }),
+            json!({
+                "id": "generalbots",
+                "requires_byok": false,
+                "models": [{"id": "qwen", "pricing": "included"}]
+            }),
+        ];
+        normalize_provider_catalog(&mut providers);
+        assert_eq!(providers[0]["requires_byok"], json!(true));
+        assert_eq!(providers[0]["requires_purchase"], json!(true));
+        assert_eq!(providers[0]["funding"], json!("byok_or_token_package"));
+        assert_eq!(providers[1]["requires_byok"], json!(false));
+        assert_eq!(providers[1]["funding"], json!("included"));
+    }
+}

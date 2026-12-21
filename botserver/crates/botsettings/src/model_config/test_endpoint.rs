@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::time::Instant;
 
-use super::{api_error, require_admin, ApiResult};
+use super::{api_error, config_scope, scoped_model_settings, LlmConfigScope, ApiResult};
 
 #[derive(Deserialize)]
 pub(super) struct TestRequest {
@@ -73,7 +73,7 @@ pub(super) async fn handle_test(
     Extension(user): Extension<AuthenticatedUser>,
     Json(req): Json<TestRequest>,
 ) -> ApiResult {
-    require_admin(&user)?;
+    let config_scope = config_scope(&state, &user)?;
 
     let endpoint = req.endpoint.trim();
     if endpoint.is_empty() {
@@ -89,15 +89,28 @@ pub(super) async fn handle_test(
         .build()
         .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "http_client_failed"))?;
 
-    // No key typed: test with the key already stored for this provider.
+    // No key typed: test with the key stored in the caller's own scope,
+    // never the platform operator key for a tenant configuration (#4648).
     let stored = if req.api_key.as_deref().map(str::trim).unwrap_or("").is_empty() {
-        let configured = super::accounts::configured_key(&state, endpoint);
-        if configured.trim().is_empty() {
-            super::accounts::key_for_host_or_provider(endpoint, None)
-                .await
-                .unwrap_or_default()
-        } else {
-            configured
+        match &config_scope {
+            LlmConfigScope::Platform => {
+                let configured = super::accounts::configured_key(&state, endpoint);
+                if configured.trim().is_empty() {
+                    super::accounts::key_for_host_or_provider(endpoint, None)
+                        .await
+                        .unwrap_or_default()
+                } else {
+                    configured
+                }
+            }
+            LlmConfigScope::Tenant { .. } => {
+                let settings = scoped_model_settings(&config_scope).await;
+                if super::write_sets::same_host(&settings.url, endpoint) {
+                    settings.key
+                } else {
+                    String::new()
+                }
+            }
         }
     } else {
         String::new()

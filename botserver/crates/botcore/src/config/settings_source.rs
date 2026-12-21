@@ -129,6 +129,18 @@ impl ModelSettings {
     }
 }
 
+/// Keyless free-tier defaults for principals with no platform LLM
+/// entitlement (#4648). Never contains a secret.
+pub fn free_model_settings() -> ModelSettings {
+    ModelSettings {
+        url: FREE_LLM_ENDPOINT.to_string(),
+        model: FREE_LLM_MODEL.to_string(),
+        key: String::new(),
+        provider: FREE_LLM_PROVIDER.to_string(),
+        embedding_key: String::new(),
+    }
+}
+
 /// Endpoint chosen in **Settings → Model** (`gbo/llm.url`).
 pub fn llm_url() -> String {
     ModelSettings::load().url

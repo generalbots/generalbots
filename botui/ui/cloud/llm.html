@@ -174,31 +174,31 @@
         { id: 'qwen-3.6-27b', name: 'Qwen 3.6-27B', context: 131072, capabilities: ['chat', 'streaming'], pricing: 'included', description: 'Open model included in all plans.' },
         { id: 'gpt-oss-20b', name: 'GPT-OSS 20B', context: 131072, capabilities: ['chat', 'streaming'], pricing: 'included', description: 'Fast open model for general conversations.' },
       ]},
-      { id: 'zhipu', name: 'GLM (Zhipu AI)', description: 'Advanced Chinese-language models with strong reasoning capabilities.', icon: 'glm', requires_byok: false, models: [
+      { id: 'zhipu', name: 'GLM (Zhipu AI)', description: 'Advanced Chinese-language models with strong reasoning capabilities.', icon: 'glm', requires_byok: true, models: [
         { id: 'glm-5.2', name: 'GLM-5.2', context: 262144, capabilities: ['chat', 'streaming', 'tools', 'vision'], pricing: 'token-package', package_url: '/store?calc=1#calc-llm-grid' },
         { id: 'glm-5.2-air', name: 'GLM-5.2-Air', context: 131072, capabilities: ['chat', 'streaming', 'tools'], pricing: 'token-package', package_url: '/store?calc=1#calc-llm-grid' },
       ]},
-      { id: 'deepseek', name: 'DeepSeek', description: 'Cost-effective models with strong math and code performance.', icon: 'deepseek', requires_byok: false, models: [
+      { id: 'deepseek', name: 'DeepSeek', description: 'Cost-effective models with strong math and code performance.', icon: 'deepseek', requires_byok: true, models: [
         { id: 'deepseek-v4-flash', name: 'DeepSeek V4 Flash', context: 131072, capabilities: ['chat', 'streaming', 'tools', 'reasoning'], pricing: 'token-package', package_url: '/store?calc=1#calc-llm-grid' },
         { id: 'deepseek-r1', name: 'DeepSeek-R1', context: 65536, capabilities: ['chat', 'reasoning'], pricing: 'token-package', package_url: '/store?calc=1#calc-llm-grid' },
       ]},
-      { id: 'openai', name: 'OpenAI', description: 'Frontier models: GPT-5.5, GPT-5.4 and o-5 reasoning.', icon: 'openai', requires_byok: false, models: [
+      { id: 'openai', name: 'OpenAI', description: 'Frontier models: GPT-5.5, GPT-5.4 and o-5 reasoning.', icon: 'openai', requires_byok: true, models: [
         { id: 'gpt-5.5', name: 'GPT-5.5', context: 1048576, capabilities: ['chat', 'streaming', 'tools', 'vision', 'reasoning'], pricing: 'token-package', package_url: '/store?calc=1#calc-llm-grid' },
         { id: 'gpt-5.4', name: 'GPT-5.4', context: 262144, capabilities: ['chat', 'streaming', 'tools', 'vision', 'reasoning'], pricing: 'token-package', package_url: '/store?calc=1#calc-llm-grid' },
       ]},
-      { id: 'anthropic', name: 'Anthropic', description: 'Safety-focused frontier models with advanced reasoning.', icon: 'anthropic', requires_byok: false, models: [
+      { id: 'anthropic', name: 'Anthropic', description: 'Safety-focused frontier models with advanced reasoning.', icon: 'anthropic', requires_byok: true, models: [
         { id: 'claude-fable-5', name: 'Claude Fable 5', context: 1000000, capabilities: ['chat', 'streaming', 'tools', 'reasoning'], pricing: 'token-package', package_url: '/store?calc=1#calc-llm-grid' },
         { id: 'claude-sonnet-4-6', name: 'Claude Sonnet 4.6', context: 200000, capabilities: ['chat', 'streaming', 'tools'], pricing: 'token-package', package_url: '/store?calc=1#calc-llm-grid' },
       ]},
-      { id: 'google', name: 'Google', description: 'Gemini 3.5 models with strong multimodal capabilities.', icon: 'google', requires_byok: false, models: [
+      { id: 'google', name: 'Google', description: 'Gemini 3.5 models with strong multimodal capabilities.', icon: 'google', requires_byok: true, models: [
         { id: 'gemini-3.5-flash', name: 'Gemini 3.5 Flash', context: 1000000, capabilities: ['chat', 'streaming', 'vision'], pricing: 'token-package', package_url: '/store?calc=1#calc-llm-grid' },
         { id: 'gemini-3.1-pro', name: 'Gemini 3.1 Pro', context: 2000000, capabilities: ['chat', 'streaming', 'vision'], pricing: 'token-package', package_url: '/store?calc=1#calc-llm-grid' },
       ]},
-      { id: 'groq', name: 'Groq', description: 'Fast inference models with industry-leading speed.', icon: 'groq', requires_byok: false, models: [
+      { id: 'groq', name: 'Groq', description: 'Fast inference models with industry-leading speed.', icon: 'groq', requires_byok: true, models: [
         { id: 'gpt-oss-120b', name: 'GPT-OSS 120B', context: 131072, capabilities: ['chat', 'streaming', 'tools'], pricing: 'token-package', package_url: '/store?calc=1#calc-llm-grid' },
         { id: 'qwen-3.6-27b', name: 'Qwen 3.6-27B', context: 131072, capabilities: ['chat', 'streaming'], pricing: 'token-package', package_url: '/store?calc=1#calc-llm-grid' },
       ]},
-      { id: 'minimax', name: 'MiniMax', description: 'Efficient multilingual models with up to 1M token context.', icon: 'minimax', requires_byok: false, models: [
+      { id: 'minimax', name: 'MiniMax', description: 'Efficient multilingual models with up to 1M token context.', icon: 'minimax', requires_byok: true, models: [
         { id: 'minimax-text-01', name: 'MiniMax-Text-01', context: 1048576, capabilities: ['chat', 'streaming', 'tools'], pricing: 'token-package', package_url: '/store?calc=1#calc-llm-grid' },
       ]},
     ];
@@ -206,10 +206,11 @@
 
   function renderProvider(prov) {
     const icon = PROV_ICONS[prov.icon] || { bg: 'var(--id-gray-500)', label: '?' };
-    const badge = prov.requires_byok
-      ? '<span class="provider-badge byok">' + gbT('cloud-llm-requires-byok', 'Requires BYOK') + '</span>'
-      : prov.models && prov.models.some(m => m.pricing === 'token-package')
-        ? '<a href="/store?calc=1#calc-llm-grid" class="provider-badge" style="background:color-mix(in srgb, var(--palette-ec4899) 10%, transparent);color:var(--accent);text-decoration:none">' + gbT('cloud-llm-token-packages', 'Token packages ↗') + '</a>'
+    const hasPaidModels = !!(prov.models && prov.models.some(m => m.pricing === 'token-package' || m.pricing === 'paid'));
+    const badge = hasPaidModels
+      ? '<a href="/store?calc=1#calc-llm-grid" class="provider-badge" style="background:color-mix(in srgb, var(--palette-ec4899) 10%, transparent);color:var(--accent);text-decoration:none">' + gbT('cloud-llm-token-packages', 'Token packages ↗') + '</a>'
+      : prov.requires_byok
+        ? '<span class="provider-badge byok">' + gbT('cloud-llm-requires-byok', 'Requires BYOK') + '</span>'
         : '<span class="provider-badge included">' + gbT('cloud-llm-included', 'Included') + '</span>';
 
     const modelsHtml = (prov.models || []).map(m => {
