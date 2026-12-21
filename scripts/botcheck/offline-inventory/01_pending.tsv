@@ -9,3 +9,4 @@ botui/ui/suite/tests/issue_4628_htmx_insert_before_offline.js	pending-review	sui
 botui/ui/suite/tests/issue_4633_pos_catalog_only_offline.js	pending-review	suite-offline	none	-	reviewed-rust-botcheck-only
 botui/ui/suite/tests/issue_4552_botplugin_llm_router_offline.js	pending-review	suite-offline	none	-	reviewed-rust-botcheck-only
 botui/ui/suite/tests/issue_4553_botplugin_keyless_defaults_offline.js	pending-review	suite-offline	none	-	reviewed-rust-botcheck-only
+botui/ui/suite/tests/issue_4557_store_vibeapp_install_launch_offline.js	pending-review	suite-offline	none	-	reviewed-rust-botcheck-only

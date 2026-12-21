@@ -354,7 +354,7 @@
       // #3555 — open through the shared deep-link resolver so an alias/removed
       // id and the auth/preview gates behave exactly as in the launcher.
       if (typeof window.WindowManager.openDeepLink === "function") {
-        window.WindowManager.openDeepLink(app.id, {});
+        window.WindowManager.openDeepLink(app.id, app.deep_link_params || {});
         return;
       }
       window.WindowManager.open(app.id, app.title, "");
@@ -423,6 +423,16 @@
             return a.enabled !== false || a.preview === true || a.installed === true;
           })
           .map(function (a) {
+            var deepLinkValues = {};
+            if (a.deep_link_params && typeof a.deep_link_params === "object" &&
+                !Array.isArray(a.deep_link_params)) {
+              Object.keys(a.deep_link_params).forEach(function (key) {
+                var value = a.deep_link_params[key];
+                if (value !== undefined && value !== null && String(value).trim() !== "") {
+                  deepLinkValues[key] = value;
+                }
+              });
+            }
             return {
               id: a.id,
               title: a.title,
@@ -445,7 +455,7 @@
               requires: a.requires || null,
               unavailable_reason: a.unavailable_reason || "",
               commands: Array.isArray(a.commands) ? a.commands : [],
-              deep_link_params: Array.isArray(a.deep_link_params) ? a.deep_link_params : [],
+              deep_link_params: deepLinkValues,
             };
           });
         renderCats();

@@ -109,6 +109,26 @@
     if (registryEntry(raw) || (WM.isCoreAppId && WM.isCoreAppId(raw))) {
       return { id: raw, params: next, status: "registered", from: raw };
     }
+    // Dynamic tenant-scoped catalog rows can still launch through their owning
+    // surface when the catalog has not loaded yet (Store/deep link/pin).
+    if (raw.indexOf("vibeapp-") === 0) {
+      return {
+        id: raw,
+        params: next,
+        status: "host-only",
+        from: raw,
+        url: "/suite/browser/browser.html",
+      };
+    }
+    if (raw.indexOf("bot-") === 0) {
+      return {
+        id: raw,
+        params: next,
+        status: "host-only",
+        from: raw,
+        url: "/suite/partials/chat.html",
+      };
+    }
     reportUnmatchedAppId(raw, surface);
     return { id: raw, params: next, status: "unknown", from: raw };
   }
