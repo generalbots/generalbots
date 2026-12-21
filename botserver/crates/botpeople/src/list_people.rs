@@ -45,7 +45,7 @@ pub async fn list_people(
     let total = filtered().count().get_result::<i64>(&mut conn)
         .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
     let ordered = if query.recent == Some(true) {
-        filtered().order((people::created_at.desc(), people::id.asc()))
+        filtered().order((people::updated_at.desc(), people::id.asc()))
     } else {
         filtered().order((people::last_name.asc(), people::first_name.asc(), people::id.asc()))
     };

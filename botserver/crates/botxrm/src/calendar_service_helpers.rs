@@ -4,6 +4,7 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::schema::calendar_events;
+use crate::schema::people;
 use crate::schema::xrm_contacts;
 
 use super::calendar_types::*;
@@ -43,8 +44,19 @@ pub(crate) fn contact_in_scope_db(
         .first(&mut conn)
         .optional()
         .map_err(|_| CalendarIntegrationError::DatabaseError)?;
-
-    Ok(row.is_some_and(|(org_id, branch_id)| scope.owns(org_id, branch_id)))
+    if row.is_some_and(|(org_id, branch_id)| scope.owns(org_id, branch_id)) {
+        return Ok(true);
+    }
+    // #4656 — the People app keys profiles by the `people` table while the
+    // older XRM calendar API was built for `xrm_contacts`. Accept either
+    // identity, still confined to the verified org and branch.
+    let person: Option<(Uuid, Uuid)> = people::table
+        .filter(people::id.eq(contact_id))
+        .select((people::org_id, people::branch_id))
+        .first(&mut conn)
+        .optional()
+        .map_err(|_| CalendarIntegrationError::DatabaseError)?;
+    Ok(person.is_some_and(|(org_id, branch_id)| scope.owns(org_id, branch_id)))
 }
 
 pub(crate) fn fetch_contact_events_db(
