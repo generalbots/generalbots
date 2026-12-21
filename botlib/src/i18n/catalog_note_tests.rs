@@ -74,3 +74,89 @@ fn every_locale_ships_the_server_sync_note() {
         );
     }
 }
+
+/// Keys observed in the browser console before #4623 was fixed. Every locale
+/// must ship a real catalogue entry; a JS fallback alone is not enough.
+const ISSUE_4623_KEYS: [&str; 53] = [
+    "activity-stage-done",
+    "app-tasks-aliases",
+    "app-mail-aliases",
+    "app-weather-aliases",
+    "app-products-aliases",
+    "app-player-aliases",
+    "app-calendar-aliases",
+    "app-drive-aliases",
+    "app-chat-aliases",
+    "app-slides-aliases",
+    "app-jukebox-aliases",
+    "app-xrm-aliases",
+    "app-billing-aliases",
+    "app-sheet-aliases",
+    "app-clock-aliases",
+    "app-notes-aliases",
+    "app-notepad-aliases",
+    "app-timer-aliases",
+    "app-integrations-aliases",
+    "app-browser-aliases",
+    "app-settings-aliases",
+    "app-calculator-aliases",
+    "app-photos-aliases",
+    "app-bot-default-name",
+    "app-bot-default-aliases",
+    "app-brazil-name",
+    "app-brazil-desc",
+    "collab-undo-blocked-label",
+    "workspace-opening",
+    "vibe-branches-loading",
+    "vibe-runtime-limits",
+    "vibe-limit-timeout",
+    "vibe-limit-cost",
+    "vibe-limits-save",
+    "project-dependencies",
+    "slides-source-new",
+    "slides-target-local",
+    "slides-deck-source-target",
+    "slides-open-loading",
+    "slides-open-progress",
+    "slides-open-finalizing",
+    "slides-opened-from-device",
+    "slides-source-device",
+    "slides-target-drive",
+    "slides-presenter-view",
+    "slides-present-exit",
+    "slides-presenter-summary-ready",
+    "campaign-create",
+    "campaign-name",
+    "campaign-channel",
+    "campaign-budget",
+    "campaign-schedule",
+    "campaign-save",
+];
+
+#[test]
+fn issue_4623_console_keys_exist_in_every_locale_catalog() {
+    for locale in LOCALES {
+        let locale_dir = locales_dir().join(locale);
+        let mut combined = String::new();
+        let entries = fs::read_dir(&locale_dir)
+            .unwrap_or_else(|error| panic!("{locale} catalog directory is not readable: {error}"));
+        let mut files: Vec<PathBuf> = entries
+            .filter_map(Result::ok)
+            .map(|entry| entry.path())
+            .filter(|path| path.extension().is_some_and(|ext| ext == "ftl"))
+            .collect();
+        files.sort();
+        for path in files {
+            let source = fs::read_to_string(&path)
+                .unwrap_or_else(|error| panic!("{} is not readable: {error}", path.display()));
+            combined.push_str(&source);
+            combined.push('\n');
+        }
+        for key in ISSUE_4623_KEYS {
+            assert!(
+                defines_key(&combined, key),
+                "{locale} catalog is missing {key} (#4623)"
+            );
+        }
+    }
+}

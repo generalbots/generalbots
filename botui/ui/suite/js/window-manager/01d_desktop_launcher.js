@@ -44,8 +44,9 @@
   function entryTerms(app) {
     var c = catalog();
     var terms = [app.displayName, app.title, app.id];
-    if (window.gbT && app.id) {
-      var aliases = window.gbT("app-" + app.id + "-aliases", "");
+    if ((window.gbTOptional || window.gbT) && app.id) {
+      var lookup = window.gbTOptional || window.gbT;
+      var aliases = lookup("app-" + app.id + "-aliases", "");
       String(aliases || "").split(",").forEach(function (part) { terms.push(part); });
     }
     // Product name search resolves to every installed app.
