@@ -322,20 +322,27 @@
             try {
                 var people = await apiGetPeople("?recent=true&limit=10");
                 people = Array.isArray(people) ? people : [];
+                // #4635 — normalize and retain the recent rows in the People
+                // state so click/Enter can open the same contact panel as the
+                // main directory instead of finding an unknown id and no-oping.
+                people = people.map(function (p) {
+                    return typeof scope.normalizeContact === "function" ? scope.normalizeContact(p) : p;
+                });
                 people.sort(function (a, b) {
-                    var at = new Date(a.updated_at || a.created_at || 0).getTime() || 0;
-                    var bt = new Date(b.updated_at || b.created_at || 0).getTime() || 0;
+                    var at = new Date(a.updatedAt || a.createdAt || 0).getTime() || 0;
+                    var bt = new Date(b.updatedAt || b.createdAt || 0).getTime() || 0;
                     if (bt !== at) return bt - at;
-                    return String(a.first_name || "").localeCompare(String(b.first_name || ""));
+                    return String(a.firstName || "").localeCompare(String(b.firstName || ""));
                 });
                 people = people.slice(0, 10);
+                state.recentContacts = people;
                 var tr = function (k, f) { return typeof gbT === "function" ? gbT(k, f) : f; };
                 if (!people.length) {
                     el.innerHTML = '<div class="empty-state"><p>' + escapeHtml(tr('people-no-recent-contacts', 'No recent contacts')) + '</p></div>';
                     return;
                 }
                 el.innerHTML = people.map(function (p) {
-                    var name = ((p.first_name || "") + " " + (p.last_name || "")).trim();
+                    var name = ((p.firstName || "") + " " + (p.lastName || "")).trim();
                     return '<div class="recent-item" role="button" tabindex="0" data-person-id="' + escapeHtml(p.id || "") + '">' +
                         '<div class="recent-name">' + escapeHtml(name) + "</div>" +
                         '<div class="recent-meta">' + escapeHtml(p.email || "") + "</div>" +

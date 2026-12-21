@@ -5,6 +5,7 @@
         const state = {
             currentContact: null,
             contacts: [],
+            recentContacts: [],
             filters: {
                 name: "",
                 email: "",
