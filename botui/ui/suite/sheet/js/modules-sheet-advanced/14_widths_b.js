@@ -26,7 +26,12 @@
   }
 
   function persistResize(payload) {
-    const body = Object.assign({ sheet_id: sheetId(), worksheet_index: wsIndex() }, payload);
+    // /api/sheet/resize stores integer character/point sizes; keep the wire
+    // payload integer so drag/autofit/reset persist instead of returning 422.
+    const normalized = Object.assign({}, payload);
+    if (normalized.width != null) normalized.width = Math.max(1, Math.round(Number(normalized.width)));
+    if (normalized.height != null) normalized.height = Math.max(1, Math.round(Number(normalized.height)));
+    const body = Object.assign({ sheet_id: sheetId(), worksheet_index: wsIndex() }, normalized);
     fetch("/api/sheet/resize", {
       method: "POST",
       headers: { "Content-Type": "application/json" },

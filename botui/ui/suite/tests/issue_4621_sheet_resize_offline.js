@@ -14,7 +14,7 @@ const read = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf8");
 const widths = read("botui/ui/suite/sheet/js/modules-sheet-advanced/14_widths_b.js");
 assert.match(widths, /g\.headerRow\.__gbDragResizeWired = true/);
 assert.match(widths, /if \(g\.headerRow\.__gbDragResizeWired === true\) return;/);
-for (const token of ["pointerdown", "pointermove", "dblclick", "contextmenu", "keydown", "autofitColumn", "showHeaderMenu", "/api/sheet/resize"]) {
+for (const token of ["pointerdown", "pointermove", "dblclick", "contextmenu", "keydown", "autofitColumn", "showHeaderMenu", "/api/sheet/resize", "Math.round(Number(normalized.width))", "Math.round(Number(normalized.height))"]) {
   assert.ok(widths.includes(token), `widths missing ${token}`);
 }
 assert.match(read("botui/ui/suite/sheet/js/constants/03_grid_render.js"), /window\.SheetWidths\.apply\(\)/);
