@@ -231,32 +231,9 @@
         }
     };
 
-    var baseToggleSample = app.toggleSampleMode;
-    app.toggleSampleMode = function () {
-        var wasSample = !!this.state.sampleMode;
-        var saved = this.state.sampleBackup ? {
-            contactId: this.state.sampleBackup.contactId || '',
-            accountId: this.state.sampleBackup.accountId || ''
-        } : null;
-        var result = baseToggleSample.apply(this, arguments);
-        if (!wasSample && this.state.sampleMode && this.state.sampleBackup) {
-            this.state.sampleBackup.contactId = this.state.contactId || '';
-            this.state.sampleBackup.accountId = this.state.accountId || '';
-            this.state.contactId = '';
-            this.state.accountId = '';
-            this.syncCustomerSelects();
-        } else if (wasSample && !this.state.sampleMode) {
-            this.state.contactId = saved ? saved.contactId : '';
-            this.state.accountId = saved ? saved.accountId : '';
-            this.syncCustomerSelects();
-        }
-        return result;
-    };
-
     var basePersist = app.persistCart;
     app.persistCart = function () {
         basePersist.call(this);
-        if (this.state.sampleMode) return;
         try {
             if (!this.state.cart.length && !this.state.pendingOrder) return;
             var raw = sessionStorage.getItem(KEY);

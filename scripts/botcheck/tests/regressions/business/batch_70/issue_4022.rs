@@ -209,20 +209,39 @@ fn pos_reload_legacy_and_pending_sale_guards() {
 }
 
 #[test]
-fn pos_sample_mode_source_contracts() {
+fn pos_sample_mode_and_hardcoded_products_are_removed() {
     let mut checks = Checks::new();
-    let source = suite("pos/pos-recovery.js");
+    let recovery = suite("pos/pos-recovery.js");
+    let html = suite("pos/pos.html");
+    let pos = suite("pos/pos.js");
     for needle in [
-        "Sample mode (#4022)",
-        "app.toggleSampleMode = function () {",
-        "if (this.state.submitting || this.state.pendingOrder) {",
-        "this.state.sampleBackup = {",
-        "if (this.state.sampleMode) return;",
-        "Sample lines cannot be confirmed. Exit sample mode first.",
-        "function isSampleLine(item) {",
+        "var VERSION = 2;",
         "app.restoreCart = function () {",
+        "if (!data || data.version !== VERSION || !Array.isArray(data.cart)) return;",
     ] {
-        checks.contains(&source, needle, "POS sample isolation contract");
+        checks.contains(&recovery, needle, "POS recovery contract");
     }
-    checks.finish("4022_pos_source");
+    for (name, source) in [
+        ("pos-recovery.js", recovery.as_str()),
+        ("pos.html", html.as_str()),
+        ("pos.js", pos.as_str()),
+    ] {
+        for removed in [
+            "toggleSampleMode",
+            "sampleMode",
+            "sampleBackup",
+            "pos-sample-toggle",
+            "pos-sample-banner",
+            "SAMPLE-1",
+            "SAMPLE-2",
+            "sample-1",
+            "sample-2",
+        ] {
+            checks.check(
+                !source.contains(removed),
+                &format!("{name} must not ship local POS sample mode ({removed})"),
+            );
+        }
+    }
+    checks.finish("4022_pos_sample_removed");
 }

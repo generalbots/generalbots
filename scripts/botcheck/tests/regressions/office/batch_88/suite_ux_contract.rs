@@ -194,18 +194,16 @@ fn ux_contract_sample_content_and_live_registry_ids() {
     for (rel, needle, label) in [
         ("migration/modules/07_exec_preview.js", "preview", "migration preview is explicitly gated"),
         ("automations/automations-runs.js", "Preview only. Nothing is sent or executed.", "automation preview says it is not execution"),
-        ("pos/pos.js", "sampleMode", "POS sample mode is explicit state"),
-        ("pos/pos.html", "pos-sample-banner", "POS shows the sample banner where it is visible"),
         ("migration/modules/07_exec_preview.js", "REVIEW ONLY", "preview fixture is explicitly gated to review"),
     ] {
         require_text(&suite(rel), needle, label);
     }
     assert!(
-        matches(
-            &suite("pos/pos.html"),
-            r#"(?i)role="status"[^>]*aria-live="polite"[^>]*sample|sample[^>]*role="status""#
-        ),
-        "POS sample banner is announced as status"
+        !suite("pos/pos.html").contains("pos-sample-toggle")
+            && !suite("pos/pos.html").contains("pos-sample-banner")
+            && !suite("pos/pos.js").contains("sampleMode")
+            && !suite("pos/pos-recovery.js").contains("toggleSampleMode"),
+        "POS loads branch sample data from the catalog and has no local sample mode (#4633)"
     );
     let registry = suite("js/window-manager/01_registry.js");
     assert!(!matches(&registry, r"(APP_ALIASES|APP_ALIAS_PARAMS|PIN_ALIASES|REMOVED_APPS)\s*="));

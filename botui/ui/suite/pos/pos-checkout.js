@@ -64,6 +64,7 @@
         if (code === 'pos-out-of-stock') return this.t('pos-out-of-stock', 'Out of stock') + ' — ' + params.name;
         if (code === 'pos-item-inactive') return this.t('pos-conflict-inactive', '{name} is no longer active.', params);
         if (code === 'pos-item-unavailable' || code === 'pos-item-ambiguous') return this.t('pos-conflict-unavailable', '{name} is unavailable. Refresh the register and try again.', params);
+        if (code === 'pos-sample-item') return this.t('pos-conflict-sample', 'Sample data items cannot be sold. Clear sample data in Settings before confirming a sale.');
         if (code === 'pos-invalid-quantity' || code === 'pos-invalid-price') return this.t('pos-conflict-quantity', 'Enter a whole positive quantity for each item.', params);
         if (code === 'pos-stale-tax') return this.t('pos-conflict-tax', 'The tax for this sale changed. Review the cart before confirming again.', params);
         if (code === 'pos-stale-total') return this.t('pos-conflict-total', 'The sale total changed. Review the cart before confirming again.', params);

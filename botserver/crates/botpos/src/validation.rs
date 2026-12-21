@@ -12,6 +12,17 @@ use crate::product_map::{
     PosRow, ProductRow,
 };
 
+const SAMPLE_SKU_PREFIX: &str = "gb-sample-";
+
+fn is_sample_sku(sku: Option<&str>) -> bool {
+    sku.is_some_and(|value| {
+        value
+            .trim()
+            .to_ascii_lowercase()
+            .starts_with(SAMPLE_SKU_PREFIX)
+    })
+}
+
 pub(crate) enum Authority {
     Managed {
         product: ProductRow,
@@ -38,6 +49,16 @@ pub(crate) fn resolve_line(
 ) -> Result<LoadedLine, TxError> {
     let pos = lock_pos_product(tx, branch, item.product_id)?;
     if let Some(pos) = pos {
+        if is_sample_sku(Some(&pos.sku)) {
+            return Err(TxError::Api(
+                CheckoutError::conflict(
+                    "pos-sample-item",
+                    format!("{} is sample data and cannot be sold.", pos.name),
+                )
+                .detail("product_id", json!(pos.id.to_string()))
+                .detail("item_name", json!(pos.name)),
+            ));
+        }
         let mut mapped: Option<ProductRow> = None;
         if let Some(product_id) = pos.product_id {
             if !has_products {
@@ -154,6 +175,16 @@ pub(crate) fn validate_line(line: LoadedLine) -> Result<(ValidatedLine, Option<D
             pos_active,
         } => {
             let name = product.name.clone();
+            if is_sample_sku(product.sku.as_deref()) {
+                return Err(
+                    CheckoutError::conflict(
+                        "pos-sample-item",
+                        format!("{name} is sample data and cannot be sold."),
+                    )
+                        .detail("product_id", json!(line.product_id.to_string()))
+                        .detail("item_name", json!(name)),
+                );
+            }
             if !pos_active || !product.is_active {
                 return Err(
                     CheckoutError::conflict("pos-item-inactive", format!("{name} is not active."))

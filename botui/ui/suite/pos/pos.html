@@ -1,6 +1,6 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/css/entity-chat.css" />
-<link rel="stylesheet" href="/suite/pos/pos.css?v=4">
+<link rel="stylesheet" href="/suite/pos/pos.css?v=5">
 <link rel="stylesheet" href="/suite/goals/goal-picker.css?v=1" />
 <script src="/suite/goals/modules/10_goal_picker_model.js?v=1"></script>
 <script src="/suite/goals/modules/11_goal_picker_dom.js?v=1"></script>
@@ -23,7 +23,6 @@
                 </button>
             </div>
         </div>
-        <div class="pos-sample-banner" id="pos-sample-banner" role="status" aria-live="polite" hidden data-i18n="pos-sample-banner">Sample mode is on: these products are synthetic and no sale is recorded.</div>
         <div class="pos-categories" id="pos-categories"></div>
         <div class="pos-grid" id="pos-grid" role="status" aria-live="polite">
             <div class="loading-row"><div class="spinner"></div> Loading products...</div>
@@ -74,10 +73,6 @@
                     <span data-i18n="pos-pix">Pix</span>
                 </button>
             </div>
-            <div class="pos-sample-controls">
-                <button class="pos-clear-btn" type="button" id="pos-sample-toggle" onclick="PosApp.toggleSampleMode()" data-i18n="pos-sample-on">Load sample products</button>
-                <span class="pos-sample-state" id="pos-sample-state" role="status" aria-live="polite"></span>
-            </div>
             <div class="pos-cart-actions">
                 <button class="pos-confirm-btn" id="pos-confirm" onclick="PosApp.confirmOrder()" disabled data-i18n="pos-confirm-order">Confirm order</button>
                 <div class="pos-cart-recovery">
@@ -96,9 +91,9 @@
 <script src="/suite/js/gb-app-kit.js?v=1"></script>
 <script src="/suite/js/entity-chat.js"></script>
 <script src="/suite/pos/pos.js"></script>
-<script src="/suite/pos/pos-checkout.js?v=1"></script>
+<script src="/suite/pos/pos-checkout.js?v=2"></script>
 <script src="/suite/pos/pos-quantity.js"></script>
-<script src="/suite/pos/pos-recovery.js"></script>
-<script src="/suite/pos/pos-customer.js?v=1"></script>
+<script src="/suite/pos/pos-recovery.js?v=2"></script>
+<script src="/suite/pos/pos-customer.js?v=2"></script>
 <script src="/suite/pos/pos-layout.js?v=1"></script>
 <div id="pos-chat-host" class="pos-chat-host" aria-live="polite"></div>
