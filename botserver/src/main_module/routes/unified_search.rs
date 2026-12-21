@@ -245,6 +245,7 @@ pub async fn handle_unified_search(
     // the caller's org. Admins see everything; anonymous callers (desktop
     // no-security installs, public-bot visitors) are restricted to the global
     // (nil) scope so they never see another org's Drive or KB metadata.
+    let caller_user_id = user.as_ref().map(|u| u.user_id);
     let org_id = match user {
         Some(u) => {
             let is_admin = u
@@ -281,22 +282,38 @@ pub async fn handle_unified_search(
 
         let mut out: Vec<serde_json::Value> = Vec::new();
         for source in SOURCES {
-            if !enabled_apps.is_empty() && !enabled_apps.contains(source.app) {
+            // #4634 — Mail and Chat are first-class search sources even when the
+            // edition's launcher list does not advertise them as standalone apps.
+            let always_searchable = matches!(source.app, "mail" | "chat");
+            if !always_searchable && !enabled_apps.is_empty() && !enabled_apps.contains(source.app) {
                 continue;
             }
             // Column is a hardcoded constant; the value is a Uuid parsed by
             // the trusted auth layer — no user-controlled SQL reaches here.
             let org_clause = match (source.table, source.org_column, org_id) {
-                // Drive/KB/chat rows carry `bot_id`; join to the tenant owner.
-                ("drive_files" | "kb_documents" | "conversation_messages", _, Some(id)) => {
+                // Drive/KB rows carry `bot_id`; join to the tenant owner.
+                ("drive_files" | "kb_documents", _, Some(id)) => {
                     Some(format!(
                         "bot_id IN (SELECT id FROM bots WHERE org_id = '{id}')"
                     ))
                 }
-                // Mail rows hang off the caller's mailbox account.
-                ("email_messages", _, Some(id)) => Some(format!(
-                    "account_id IN (SELECT a.id FROM user_email_accounts a                      JOIN user_organizations uo ON uo.user_id = a.user_id                      WHERE uo.org_id = '{id}')"
-                )),
+                // #4634 — chat history is private to the caller's own messages,
+                // within a bot that belongs to their tenant.
+                ("conversation_messages", _, _) => match caller_user_id {
+                    Some(uid) => Some(format!(
+                        "user_id = '{uid}' AND bot_id IN (SELECT id FROM bots WHERE org_id = '{org}')",
+                        org = org_id.unwrap_or(uid)
+                    )),
+                    None => Some("FALSE".to_string()),
+                },
+                // #4634 — mail is private to the caller's own mailbox accounts;
+                // never return another user's messages.
+                ("email_messages", _, _) => match caller_user_id {
+                    Some(uid) => Some(format!(
+                        "account_id IN (SELECT id FROM user_email_accounts WHERE user_id = '{uid}')"
+                    )),
+                    None => Some("FALSE".to_string()),
+                },
                 (_, Some(col), Some(id)) => Some(format!("{col} = '{id}'")),
                 _ => None,
             };
