@@ -232,6 +232,8 @@ pub(super) struct KrValues {
     pub(super) start_value: f64,
     #[diesel(sql_type = diesel::sql_types::Double)]
     pub(super) target_value: f64,
+    #[diesel(sql_type = diesel::sql_types::Text)]
+    pub(super) scoring_type: String,
 }
 
 pub(super) fn run_json(run: &RunRow) -> Value {
