@@ -411,6 +411,15 @@ mod tests {
     }
 
     #[test]
+    fn send_audience_reads_membership_table_not_legacy_list_id() {
+        let source = include_str!("campaign_send.rs");
+        let prod = source.split("#[cfg(test)]").next().unwrap_or(source);
+        assert!(prod.contains("marketing_list_contacts::list_id.eq(list_id)"));
+        assert!(prod.contains("marketing_list_contacts::contact_id.eq(marketing_contacts::id)"));
+        assert!(!prod.contains("marketing_contacts::list_id"));
+    }
+
+    #[test]
     fn accepted_recipients_complete_the_campaign() {
         let partial = terminal_send_state(1, Some("draft"));
         assert_eq!(partial.row_status, "sent");

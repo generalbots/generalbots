@@ -339,13 +339,9 @@ fn resolve_marketing_contact(
     else {
         return Ok(None);
     };
-    let existing = marketing_contacts::table
-        .filter(marketing_contacts::branch_id.eq(branch_id))
-        .filter(marketing_contacts::email.eq(email.as_str()))
-        .select(marketing_contacts::id)
-        .first::<Uuid>(conn)
-        .optional()?;
-    if let Some(id) = existing {
+    if let Some(id) =
+        crate::list_members::find_contact_id_by_email(conn, branch_id, email.as_str())?
+    {
         return Ok(Some(id));
     }
     let id = Uuid::new_v4();
@@ -364,13 +360,8 @@ fn resolve_marketing_contact(
         ))
         .on_conflict_do_nothing()
         .execute(conn)?;
-    let resolved = marketing_contacts::table
-        .filter(marketing_contacts::branch_id.eq(branch_id))
-        .filter(marketing_contacts::email.eq(email.as_str()))
-        .select(marketing_contacts::id)
-        .first::<Uuid>(conn)
-        .optional()?;
-    Ok(resolved)
+    // Re-read by normalized e-mail if a concurrent refresh inserted first.
+    crate::list_members::find_contact_id_by_email(conn, branch_id, email.as_str())
 }
 
 /// Replaces the list's membership with the current eligible set in one
