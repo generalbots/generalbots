@@ -21,7 +21,6 @@ pub async fn handle_start_presenter<D: DriveOps>(
     user: SlidesUser,
     Json(req): Json<StartPresenterRequest>,
 ) -> Result<Json<PresenterSessionResponse>, (StatusCode, Json<serde_json::Value>)> {
-    let user_id = user.owner_id().to_string();
     let presentation_id = req.presentation_id.trim();
     if presentation_id.is_empty() || presentation_id == "current" || presentation_id == "new" {
         return Err((
@@ -41,6 +40,11 @@ pub async fn handle_start_presenter<D: DriveOps>(
         )
     })?;
 
+    let scope = crate::access::resolve_deck_scope_with_own(&state, presentation_id, &user).await;
+    if !scope.can_read() {
+        return Err(crate::handlers::slides_acl_denied());
+    }
+    let user_id = scope.storage_owner;
     let _presentation = load_presentation_by_id(drive, &user_id, presentation_id)
         .await
         .map_err(|e| {
@@ -239,7 +243,11 @@ pub async fn handle_get_presenter_notes<D: DriveOps>(
         .get("slide_id")
         .or_else(|| params.get("slide_key"))
         .map(String::as_str);
-    let user_id = user.owner_id().to_string();
+    let scope = crate::access::resolve_deck_scope_with_own(&state, &presentation_id, &user).await;
+    if !scope.can_read() {
+        return Err(crate::handlers::slides_acl_denied());
+    }
+    let user_id = scope.storage_owner;
 
     let drive = state.drive.as_ref().ok_or_else(|| {
         (
