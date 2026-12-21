@@ -100,10 +100,15 @@
 
   function fillProviders() {
     if (!globalThis.FreeProviders) return;
+    var cleared = storedProviders.__cleared === true;
     globalThis.FreeProviders.list.forEach(function (def) {
-      var cfg = storedProviders[def.id] || {};
+      var saved = storedProviders[def.id];
+      var cfg = saved && typeof saved === "object" ? saved : {};
+      var fallback = !cleared && typeof globalThis.FreeProviders.defaultSelected === "function"
+        ? globalThis.FreeProviders.defaultSelected(def)
+        : false;
       var enabled = document.querySelector('[data-llm-enabled="' + def.id + '"]');
-      if (enabled) enabled.checked = cfg.enabled === true;
+      if (enabled) enabled.checked = cleared ? false : (saved && typeof saved === "object" ? cfg.enabled === true : fallback);
       var creds = document.querySelector('[data-llm-credentials="' + def.id + '"]');
       if (creds) {
         if (cfg.credentials) {
@@ -235,7 +240,7 @@
 
   function clearProviders() {
     chrome.runtime.sendMessage({ action: "llmRouterClear" }, function () {
-      storedProviders = {};
+      storedProviders = { __cleared: true };
       if (globalThis.FreeProviders) {
         globalThis.FreeProviders.list.forEach(function (def) {
           var credsEl = document.querySelector('[data-llm-credentials="' + def.id + '"]');

@@ -26,6 +26,22 @@
         ]
       },
       {
+        id: "kilo",
+        label: "Kilo Free",
+        kind: "openai",
+        description: "Kilo gateway keyless :free models (verified 2026-12-21; availability can vary).",
+        keyLabel: "Kilo API token (optional; leave blank for keyless)",
+        keyPlaceholder: "leave blank for keyless",
+        baseUrl: "https://api.kilo.ai/api/gateway",
+        requiresKey: false,
+        keylessAuth: "",
+        defaultSelected: true,
+        defaultModels: [
+          model("openrouter/free", "OpenRouter Free"),
+          model("nvidia/nemotron-3.5-lightning:free", "Nemotron 3.5 Lightning")
+        ]
+      },
+      {
         id: "nvidia",
         label: "NVIDIA NIM",
         kind: "openai",
@@ -55,6 +71,7 @@
         baseUrl: "https://api.llm7.io/v1",
         requiresKey: false,
         keylessAuth: "Bearer unused",
+        defaultSelected: true,
         defaultModels: [
           model("default", "Default route"),
           model("gpt-oss:20b", "GPT-OSS 20B"),
@@ -86,12 +103,13 @@
         id: "free_ai",
         label: "Free.ai",
         kind: "openai",
-        description: "Free.ai OpenAI-compatible endpoint (keyless or sk-free key).",
+        description: "Free.ai OpenAI-compatible endpoint (keyless verified; sk-free key optional).",
         keyLabel: "Free.ai API key (optional: sk-free-...)",
         keyPlaceholder: "sk-free-... or leave blank",
         baseUrl: "https://api.free.ai/v1",
         requiresKey: false,
         keylessAuth: "Bearer unused",
+        defaultSelected: true,
         defaultModels: [
           model("auto", "Auto"),
           model("auto-coding", "Auto coding"),
@@ -104,7 +122,7 @@
         id: "pollinations",
         label: "Pollinations",
         kind: "openai",
-        description: "Pollinations classic OpenAI-compatible endpoint (keyless openai-fast).",
+        description: "Pollinations OpenAI-compatible endpoint (keyless availability depends on current model alias).",
         keyLabel: "Pollinations API key (optional)",
         keyPlaceholder: "leave blank for keyless",
         baseUrl: "https://text.pollinations.ai/openai",
@@ -205,6 +223,9 @@
         defaultModels: []
       }
     ],
+    defaultSelected: function (def) {
+      return !!(def && def.defaultSelected === true && def.requiresKey === false);
+    },
     byId: function (id) {
       var list = globalThis.FreeProviders.list;
       for (var i = 0; i < list.length; i++) {
