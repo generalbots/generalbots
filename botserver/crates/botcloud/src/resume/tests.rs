@@ -338,3 +338,18 @@ fn new_tokens_are_url_safe_and_fit_the_cookie_value() {
         .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'));
     assert_eq!(hash_resume_token(&token).len(), 64);
 }
+
+#[test]
+fn disposable_email_domains_and_attempt_limits_are_enforced() {
+    assert_eq!(email_domain("User@Example.COM ").as_deref(), Some("example.com"));
+    assert_eq!(email_domain("invalid"), None);
+    assert!(is_disposable_email("person@mailinator.com"));
+    assert!(is_disposable_email("person@sub.mailinator.com"));
+    assert!(!is_disposable_email("person@example.com"));
+    assert_eq!(SIGNUP_IDENTITY_ATTEMPTS_PER_DAY, 3);
+    assert_eq!(SIGNUP_DOMAIN_ATTEMPTS_PER_DAY, 10);
+    assert_eq!(
+        SignupStatus::parse("awaiting_verification"),
+        Some(SignupStatus::AwaitingVerification)
+    );
+}

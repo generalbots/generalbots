@@ -2,6 +2,9 @@
 
 pub mod model;
 mod rules;
+mod allocation;
+mod cleanup;
+mod cleanup_sql;
 mod directory;
 mod provision;
 mod response;
@@ -11,6 +14,12 @@ mod store_create;
 
 pub use model::*;
 pub use rules::*;
+pub use cleanup::{sweep_provisional_cleanup, SweepSummary};
+pub(crate) use allocation::*;
+pub(crate) use cleanup::{
+    cleanup_provisional_resources_in_tx, cleanup_provisional_resources_standalone,
+    expire_attempt_cleanup_aware,
+};
 pub(crate) use directory::*;
 pub(crate) use provision::*;
 pub(crate) use response::*;

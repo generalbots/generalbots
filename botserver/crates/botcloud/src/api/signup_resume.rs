@@ -8,8 +8,9 @@
 use super::*;
 use super::login::signup_resume_cookie;
 use crate::resume::{
-    advance_verified_attempt, can_start_over_status, claim_resend_slot, cookie_value,
-    delete_directory_identity, effective_status, hash_resume_token, load_attempt_by_id,
+    advance_verified_attempt, can_start_over_status, claim_resend_slot,
+    cleanup_provisional_resources_standalone, cookie_value, delete_directory_identity,
+    effective_status, expire_attempt_cleanup_aware, hash_resume_token, load_attempt_by_id,
     load_attempt_by_resume_hash, poll_budget, release_reservation, request_verification_email,
     resend_decision, save_attempt, SignupStatus, VerificationState, SIGNUP_RESUME_COOKIE,
 };
@@ -136,11 +137,8 @@ pub(crate) fn persist_expiry_if_needed(
     if current != SignupStatus::Expired || attempt.parsed_status() == SignupStatus::Expired {
         return Ok(());
     }
-    attempt.status = SignupStatus::Expired.as_str().to_string();
-    attempt.updated_at = now;
-    save_attempt(conn, attempt).map_err(|e| internal_error("signup expiry save", e))?;
-    release_reservation(conn, attempt.id, now)
-        .map_err(|e| internal_error("signup reservation release", e))
+    expire_attempt_cleanup_aware(conn, attempt, "signup_expired", now)
+        .map_err(|e| internal_error("signup expiry cleanup", e))
 }
 
 pub(crate) async fn handle_signup_status(
@@ -344,6 +342,21 @@ pub(crate) async fn handle_signup_start_over(
         ));
     }
     if matches!(current, SignupStatus::Cancelled | SignupStatus::Expired) {
+        if attempt.parsed_verification() != VerificationState::Verified {
+            if let Err(error) = cleanup_provisional_resources_standalone(
+                &mut conn,
+                attempt.id,
+                "start_over_repeat",
+                now,
+            ) {
+                tracing::warn!("signup start-over cleanup failed for attempt {}: {error}", attempt.id);
+            }
+            if let Some(reloaded) = load_attempt_by_id(&mut conn, attempt.id)
+                .map_err(|e| internal_error("signup reload", e))?
+            {
+                attempt = reloaded;
+            }
+        }
         return Ok(json_response(
             StatusCode::OK,
             public_response_body(&attempt, Utc::now()),
@@ -372,6 +385,21 @@ pub(crate) async fn handle_signup_start_over(
     save_attempt(&mut conn, &attempt).map_err(|e| internal_error("signup cancel save", e))?;
     release_reservation(&mut conn, attempt.id, now)
         .map_err(|e| internal_error("signup reservation release", e))?;
+    if attempt.parsed_verification() != VerificationState::Verified {
+        if let Err(error) = cleanup_provisional_resources_standalone(
+            &mut conn,
+            attempt.id,
+            "start_over",
+            now,
+        ) {
+            tracing::warn!("signup start-over cleanup failed for attempt {}: {error}", attempt.id);
+        }
+        if let Some(reloaded) = load_attempt_by_id(&mut conn, attempt.id)
+            .map_err(|e| internal_error("signup reload", e))?
+        {
+            attempt = reloaded;
+        }
+    }
     drop(conn);
     if let Some(user_id) = cleanup_user {
         delete_directory_identity(&service, &user_id).await;

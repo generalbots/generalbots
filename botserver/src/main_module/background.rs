@@ -41,6 +41,40 @@ fn start_trial_promotion_guard(app_state: Arc<AppState>) {
     std::hint::black_box(app_state);
 }
 
+/// Runs every 5 minutes and cleans provisional rows owned by abandoned
+/// unverified signup attempts (#4649). Deferred allocation prevents new rows;
+/// this sweep drains legacy in-flight attempts.
+#[cfg(feature = "saas")]
+fn start_signup_cleanup_sweep(app_state: Arc<AppState>) {
+    let pool = app_state.conn.clone();
+    tokio::spawn(async move {
+        info!("Signup provisional cleanup sweep started (every 5 minutes)");
+        loop {
+            match pool.get() {
+                Ok(mut conn) => match botcloud::resume::sweep_provisional_cleanup(
+                    &mut conn,
+                    chrono::Utc::now(),
+                    50,
+                ) {
+                    Ok(summary) if summary.attempted > 0 => info!(
+                        "Signup cleanup sweep: attempted={} cleaned={} failed={}",
+                        summary.attempted, summary.cleaned, summary.failed
+                    ),
+                    Ok(_) => {}
+                    Err(e) => error!("Signup cleanup sweep failed: {}", e),
+                },
+                Err(e) => error!("Signup cleanup sweep pool error: {}", e),
+            }
+            tokio::time::sleep(tokio::time::Duration::from_secs(300)).await;
+        }
+    });
+}
+
+#[cfg(not(feature = "saas"))]
+fn start_signup_cleanup_sweep(app_state: Arc<AppState>) {
+    std::hint::black_box(app_state);
+}
+
 pub async fn start_background_services(
     app_state: Arc<AppState>,
     _pool: &botcore::shared::utils::DbPool,
@@ -155,6 +189,7 @@ pub async fn start_background_services(
     crate::main_module::event_dispatcher::start_event_dispatcher(app_state.clone());
 
     start_trial_promotion_guard(app_state.clone());
+    start_signup_cleanup_sweep(app_state.clone());
 
     // #1813 — the weekly notification digest. Without this the `email_digest`
     // checkbox was persisted but never acted on.
