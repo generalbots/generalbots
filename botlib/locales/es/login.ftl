@@ -2,6 +2,7 @@
 
 login-document-title = Iniciar sesión — General Bots
 login-preview-banner = ⚡ <strong>General Bots 7</strong> está en <strong>Vista previa</strong> — las funciones evolucionan rápido. <a href="https://generalbots.org/terms/" target="_blank" rel="noopener noreferrer">Revisa los términos</a> antes de usarlo en producción.
+login-or-divider = o
 login-theme-toggle = Cambiar tema
 login-welcome-title = Bienvenido de nuevo
 login-welcome-subtitle = Inicia sesión en tu cuenta de gestión

@@ -25,3 +25,4 @@ botui/ui/suite/tests/issue_4633_pos_catalog_only_offline.js
 botui/ui/suite/tests/issue_4552_botplugin_llm_router_offline.js
 botui/ui/suite/tests/issue_4553_botplugin_keyless_defaults_offline.js
 botui/ui/suite/tests/issue_4557_store_vibeapp_install_launch_offline.js
+botui/ui/suite/tests/issue_4592_login_shell_offline.js
