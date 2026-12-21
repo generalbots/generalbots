@@ -221,6 +221,15 @@ assert.match(quoteApi, /quote_revision: Some\(body\.quote_revision\)/);
 assert.match(quoteApi, /idempotency_key: Some\(body\.idempotency_key\)/);
 assert.match(quoteCheckout, /quote_id,/);
 assert.match(quoteCheckout, /voucher_remaining_uses: opaque\.voucher_remaining_uses/);
+assert.match(quoteCheckout, /org_id: quote\.seller_branch_id/);
+assert.match(
+  quoteCheckout,
+  /confirmation\.existing && confirmation\.order\.invoice_id\.is_some\(\)/,
+  "retrying an accepted order without an invoice must continue the invoice path"
+);
+const checkoutSuccess = read("botserver/crates/botcloud/src/api/checkout_success.rs");
+assert.match(checkoutSuccess, /authenticated_invoice_org_id/);
+assert.match(checkoutSuccess, /invoice\.org_id == invoice\.branch_id/);
 assert.ok(
   !/service\.confirm_quote\(ConfirmQuoteRequest/.test(quoteApi),
   "confirm endpoint must not bypass the durable invoice/session flow"
