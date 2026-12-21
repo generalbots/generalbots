@@ -113,7 +113,10 @@ dialog.modal .form-actions {
 .form-group input,
 .form-group select,
 .form-group textarea {
+    box-sizing: border-box;
     width: 100%;
+    max-width: 100%;
+    min-width: 0;
     padding: 10px 12px;
     border: 1px solid var(--border-color);
     border-radius: var(--id-radius-sm);
@@ -320,11 +323,94 @@ dialog.modal .form-actions {
     font-size: 0.875rem;
     font-weight: 600;
     color: var(--text-primary);
+    overflow-wrap: anywhere;
 }
 .refer-status {
     margin: 0 0 12px;
     min-height: 1.25rem;
     font-size: 0.8125rem;
     color: var(--text-secondary);
+    overflow-wrap: anywhere;
 }
 .refer-status:empty { display: none; }
+
+/* #4636 — Refer to HR follows the People modal conventions: bounded width,
+   internal scrolling for long vacancies/notes, full-width controls and
+   sticky actions that stay reachable on short viewports. */
+dialog#hr-refer-modal {
+    width: min(560px, calc(100vw - 24px));
+    max-width: 560px;
+    max-height: min(92vh, 720px);
+}
+dialog#hr-refer-modal .modal-content {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 20px 24px;
+    max-height: min(92vh, 720px);
+    overflow-y: auto;
+}
+dialog#hr-refer-modal .modal-header {
+    flex: 0 0 auto;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+dialog#hr-refer-modal .modal-header h2 {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+dialog#hr-refer-modal .close-btn {
+    flex: 0 0 auto;
+}
+dialog#hr-refer-modal form {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-width: 0;
+}
+dialog#hr-refer-modal .form-group {
+    min-width: 0;
+    margin-bottom: 14px;
+}
+dialog#hr-refer-modal .form-group label {
+    margin-bottom: 6px;
+}
+dialog#hr-refer-modal .form-group select,
+dialog#hr-refer-modal .form-group textarea {
+    width: 100%;
+    min-height: 42px;
+    line-height: 1.4;
+}
+dialog#hr-refer-modal .form-group textarea {
+    min-height: 96px;
+    max-height: 40vh;
+    resize: vertical;
+}
+dialog#hr-refer-modal .form-actions {
+    position: sticky;
+    bottom: -20px;
+    z-index: 1;
+    margin-top: 8px;
+    padding: 12px 0 4px;
+    background: var(--bg-primary);
+    gap: 10px;
+}
+@media (max-width: 480px) {
+    dialog#hr-refer-modal {
+        width: 100%;
+        max-width: 100%;
+    }
+    dialog#hr-refer-modal .modal-content {
+        padding: 16px;
+        max-height: 92vh;
+    }
+    dialog#hr-refer-modal .form-actions {
+        bottom: -16px;
+        flex-wrap: wrap;
+    }
+    dialog#hr-refer-modal .form-actions .btn {
+        flex: 1 1 140px;
+    }
+}
