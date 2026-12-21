@@ -299,10 +299,15 @@
       var live = context();
       var windowProjectId = String(window.currentProjectId || "");
       var liveProjectId = String(live.projectId() || windowProjectId);
-      return {
-        allowed: liveProjectId === askedProject &&
+      var allowed = liveProjectId === askedProject &&
           (!windowProjectId || String(window.currentProjectId || "") === askedProject) &&
-          live.branchName() === askedBranch && askedGeneration === reviewGeneration && reviewFile === file,
+          live.branchName() === askedBranch && askedGeneration === reviewGeneration && reviewFile === file;
+      if (allowed && typeof window.GBEntityChat !== "undefined") {
+        allowed = String(live.projectName() || "") === String(projectName || "") &&
+          String(live.activeFile() || file) === String(file || "");
+      }
+      return {
+        allowed: allowed,
         message: t("vibe-review-reference-gone", "That project or file is no longer selected. Pick it again.")
       };
     };
