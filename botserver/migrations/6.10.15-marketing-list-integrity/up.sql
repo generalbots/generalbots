@@ -10,9 +10,7 @@ DECLARE
     keeper UUID;
     dup_ids UUID[];
 BEGIN
-    IF to_regclass('public.marketing_contacts') IS NULL THEN
-        RETURN;
-    END IF;
+    IF to_regclass('public.marketing_contacts') IS NOT NULL THEN
     FOR grp IN
         SELECT branch_id,
                lower(btrim(email)) AS normalized_email,
@@ -42,6 +40,7 @@ BEGIN
         WHERE id = keeper AND email <> grp.normalized_email;
         DELETE FROM marketing_contacts WHERE id = ANY(dup_ids);
     END LOOP;
+    END IF;
 END $$;
 
 -- 2. Drop the legacy per-list uniqueness rule; identity is branch + e-mail.
@@ -50,9 +49,7 @@ DECLARE
     con RECORD;
     idx RECORD;
 BEGIN
-    IF to_regclass('public.marketing_contacts') IS NULL THEN
-        RETURN;
-    END IF;
+    IF to_regclass('public.marketing_contacts') IS NOT NULL THEN
     FOR con IN
         SELECT c.conname
         FROM pg_constraint c
@@ -81,6 +78,7 @@ BEGIN
     LOOP
         EXECUTE format('DROP INDEX IF EXISTS %I', idx.name);
     END LOOP;
+    END IF;
 END $$;
 
 CREATE UNIQUE INDEX IF NOT EXISTS marketing_contacts_branch_email_norm_uidx
@@ -89,9 +87,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS marketing_contacts_branch_email_norm_uidx
 -- 3. Remove orphan memberships, then make the join table referentially sound.
 DO $$
 BEGIN
-    IF to_regclass('public.marketing_list_contacts') IS NULL THEN
-        RETURN;
-    END IF;
+    IF to_regclass('public.marketing_list_contacts') IS NOT NULL THEN
     DELETE FROM marketing_list_contacts mlc
     WHERE NOT EXISTS (SELECT 1 FROM marketing_lists ml WHERE ml.id = mlc.list_id)
        OR NOT EXISTS (SELECT 1 FROM marketing_contacts mc WHERE mc.id = mlc.contact_id);
@@ -113,6 +109,7 @@ BEGIN
         ALTER TABLE marketing_list_contacts
             ADD CONSTRAINT marketing_list_contacts_contact_id_fkey
             FOREIGN KEY (contact_id) REFERENCES marketing_contacts(id) ON DELETE CASCADE;
+    END IF;
     END IF;
 END $$;
 
