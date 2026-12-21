@@ -38,6 +38,7 @@ struct StorageQuotaExceededResponse {
 
 mod set_enabled;
 mod determine_metric_from_request;
+mod enforce_quota;
 mod organization_context_middleware;
 mod into_response;
 mod rate_limit_exceeded_response;
@@ -45,6 +46,7 @@ mod message_quota_exceeded_response;
 mod create_quota_middleware_state;
 
 pub use set_enabled::*;
+pub use enforce_quota::*;
 use determine_metric_from_request::*;
 pub use organization_context_middleware::*;
 pub use create_quota_middleware_state::*;

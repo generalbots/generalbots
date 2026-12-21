@@ -288,7 +288,7 @@ pub async fn storage_check_middleware(
 /// `?organization_id=`) are deliberately NOT consulted. Otherwise an attacker
 /// could attribute traffic to a victim org (quota DoS / skewed metering) or
 /// bill usage to a forged org to evade their own quota.
-pub(super) fn extract_organization_id(request: &Request<Body>) -> Option<Uuid> {
+pub(crate) fn extract_organization_id(request: &Request<Body>) -> Option<Uuid> {
     request
         .extensions()
         .get::<OrganizationContext>()
