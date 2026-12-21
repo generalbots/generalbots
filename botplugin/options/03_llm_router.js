@@ -163,7 +163,7 @@
       var modelsEl = document.querySelector('[data-llm-models="' + def.id + '"]');
       var credentialsInput = credsEl ? String(credsEl.value || "").trim() : "";
       providers[def.id] = {
-        enabled: !!(enabledBox && enabledBox.checked) || !!credentialsInput,
+        enabled: !!(enabledBox && enabledBox.checked),
         credentials: credentialsInput || previous.credentials || "",
         baseUrl: baseEl ? String(baseEl.value || "").trim() : "",
         models: parseModels(modelsEl ? modelsEl.value : "")
