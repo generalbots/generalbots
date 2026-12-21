@@ -23,6 +23,10 @@ var MONITOR_ACTIONS = {
   publish: ["openPublish", "campaigns-publish-btn", "Publish"],
   edit: ["showModal", "action-edit", "Edit"],
   remove: ["remove", "action-delete", "Delete"],
+  pause: ["controlCampaign", "campaigns-action-pause", "Pause", "pause"],
+  resume: ["controlCampaign", "campaigns-action-resume", "Resume", "resume"],
+  stop: ["controlCampaign", "campaigns-action-stop", "Stop", "stop"],
+  addRecipients: ["addRecipients", "campaigns-add-recipients", "Add recipients"],
 };
 
 function label(key, fallback, params) {
@@ -184,6 +188,9 @@ window.CampStudio.monitor = {
         '<td class="studio-m-actions">' +
         (r.approval === "none" || r.approval === "rejected" ? monitorActionButton("request") : "") +
         (r.approval === "pending" ? monitorActionButton("approve") + monitorActionButton("reject") : "") +
+        (String(r.status).toLowerCase() === "paused" ? monitorActionButton("resume") : "") +
+        (["running", "scheduled"].indexOf(String(r.status).toLowerCase()) !== -1 ? monitorActionButton("pause") : "") +
+        (["running", "scheduled", "paused"].indexOf(String(r.status).toLowerCase()) !== -1 ? monitorActionButton("stop") + monitorActionButton("addRecipients") : "") +
         monitorActionButton("publish") + monitorActionButton("edit") + monitorActionButton("remove") +
         "</td></tr>";
     }).join("");

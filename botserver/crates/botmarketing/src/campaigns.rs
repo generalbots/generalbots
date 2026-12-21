@@ -304,6 +304,40 @@ pub async fn update_campaign(
             });
     if category_campaign || content_changed {
         stored["approval"] = serde_json::json!({"state": "none"});
+        if content_changed {
+            // #4640 — mid-run content edits create a new revision awaiting a
+            // fresh review; sent recipients stay terminal and unsent queued
+            // rows send the newly approved snapshot on the next pass.
+            let next_revision = existing
+                .metrics
+                .as_ref()
+                .and_then(|m| m.get("content_revision"))
+                .and_then(|v| v.as_u64())
+                .unwrap_or(0)
+                + 1;
+            let version = crate::template_impact::content_version(
+                stored.get("subject").and_then(|v| v.as_str()),
+                stored.get("body").and_then(|v| v.as_str()),
+            );
+            let version_subject = stored.get("subject").cloned().unwrap_or(serde_json::Value::Null);
+            let version_body = stored.get("body").cloned().unwrap_or(serde_json::Value::Null);
+            if let Some(map) = stored.as_object_mut() {
+                map.insert("content_revision".to_string(), serde_json::json!(next_revision));
+                let versions = map
+                    .entry("content_versions".to_string())
+                    .or_insert_with(|| serde_json::json!([]));
+                if let Some(list) = versions.as_array_mut() {
+                    list.push(serde_json::json!({
+                        "revision": next_revision,
+                        "content_version": version,
+                        "subject": version_subject,
+                        "body": version_body,
+                        "updated_at": now.to_rfc3339(),
+                        "approval": "pending",
+                    }));
+                }
+            }
+        }
     }
     if category_campaign {
         crate::campaign_audience::validate(&stored, channel.as_deref().unwrap_or(&existing.campaign_type))?;

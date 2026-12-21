@@ -85,6 +85,8 @@ impl CampaignWorker {
             Option<i32>,
             Option<bool>,
             Option<bool>,
+            Option<String>,
+            Option<chrono::DateTime<Utc>>,
         );
 
         let mut conn = self
@@ -112,13 +114,15 @@ impl CampaignWorker {
                     marketing_campaigns::run_offset,
                     marketing_campaigns::pause_requested,
                     marketing_campaigns::stop_requested,
+                    marketing_campaigns::status,
+                    marketing_campaigns::ends_at,
                 ))
                 .load(&mut conn)
                 .map_err(|e| format!("Query error: {e}"))?;
 
         drop(conn);
 
-        for (id, campaign_type, starts_at, offset, paused, stop) in active {
+        for (id, campaign_type, starts_at, offset, paused, stop, current_status, ends_at) in active {
             if self.is_global_stopped() || stop.unwrap_or(false) {
                 self.set_campaign_status(id, "stopped").await?;
                 self.log_event(id, &campaign_type, "stop", None, Some("stopped"), None)
@@ -143,9 +147,23 @@ impl CampaignWorker {
             let result = self.send_remaining(id, &campaign_type, offset.unwrap_or(0)).await;
             match result {
                 Ok(true) => {
-                    self.set_campaign_status(id, "completed").await?;
-                    self.log_event(id, &campaign_type, "send", None, Some("completed"), None)
-                        .await?;
+                    // #4640 — an open-ended campaign (no ends_at or future
+                    // ends_at) stays active after the current queue drains so
+                    // newly appended recipients are picked up on later passes.
+                    let open_ended = ends_at
+                        .map(|end| end > Utc::now())
+                        .unwrap_or(true);
+                    if open_ended {
+                        if current_status.as_deref() != Some("running") {
+                            self.set_campaign_status(id, "running").await?;
+                            self.log_event(id, &campaign_type, "send", None, Some("running"), None)
+                                .await?;
+                        }
+                    } else {
+                        self.set_campaign_status(id, "completed").await?;
+                        self.log_event(id, &campaign_type, "send", None, Some("completed"), None)
+                            .await?;
+                    }
                 }
                 Ok(false) => {
                     // #3614 — the pinned content no longer matches the approved
@@ -214,6 +232,9 @@ impl CampaignWorker {
         // #2536 — load the persisted status, attempt counter and the consent
         // record behind `contact_id` so every send can be gated without a
         // separate query per recipient.
+        // #4640 — process pending rows only, in stable (created_at, id) order.
+        // Appending recipients mid-run no longer shifts a positional offset or
+        // re-sends rows that are already terminal.
         type RecipientRow = (
             Uuid,
             Option<String>,
@@ -224,6 +245,11 @@ impl CampaignWorker {
         );
         let recipients: Vec<RecipientRow> = marketing_recipients::table
             .filter(marketing_recipients::campaign_id.eq(campaign_id))
+            .filter(
+                marketing_recipients::status
+                    .eq("queued")
+                    .or(marketing_recipients::status.is_null()),
+            )
             .select((
                 marketing_recipients::id,
                 marketing_recipients::email,
@@ -231,6 +257,10 @@ impl CampaignWorker {
                 marketing_recipients::contact_id,
                 marketing_recipients::status,
                 marketing_recipients::response,
+            ))
+            .order((
+                marketing_recipients::created_at.asc(),
+                marketing_recipients::id.asc(),
             ))
             .load::<RecipientRow>(&mut conn)
             .map_err(|e| format!("Query error: {e}"))?;
@@ -346,25 +376,21 @@ impl CampaignWorker {
         let mut sent = 0;
         let mut failed = 0;
         let mut skipped = 0;
+        let mut processed = 0i32;
 
         let (_, _, bot_id) = self.state.get_scope();
         let channel = MarketingChannel::parse(campaign_type).unwrap_or(MarketingChannel::Email);
 
+        let _ = start_offset;
         for (
-            idx,
-            (
-                recipient_id,
-                recipient_email,
-                recipient_name,
-                contact_id,
-                recipient_status,
-                response,
-            ),
-        ) in recipients.iter().enumerate()
+            recipient_id,
+            recipient_email,
+            recipient_name,
+            contact_id,
+            recipient_status,
+            response,
+        ) in recipients.iter()
         {
-            if idx < start_offset as usize {
-                continue;
-            }
             if self.is_global_stopped() || self.is_global_paused() {
                 break;
             }
@@ -392,7 +418,7 @@ impl CampaignWorker {
             };
             let outcome = send_one(&self.state, &context).await?;
 
-            if let Some(decision) = outcome.skipped {
+            let terminal_status = if let Some(decision) = outcome.skipped {
                 skipped += 1;
                 self.log_event(
                     campaign_id,
@@ -403,6 +429,7 @@ impl CampaignWorker {
                     None,
                 )
                 .await?;
+                decision.status().to_string()
             } else if outcome.delivered {
                 sent += 1;
                 self.log_event(
@@ -414,6 +441,7 @@ impl CampaignWorker {
                     None,
                 )
                 .await?;
+                "sent".to_string()
             } else {
                 failed += 1;
                 self.log_event(
@@ -422,13 +450,18 @@ impl CampaignWorker {
                     "fail",
                     Some(email),
                     Some(outcome.status),
-                    outcome.error,
+                    outcome.error.clone(),
                 )
                 .await?;
-            }
+                outcome.status.to_string()
+            };
+            self.mark_recipient_status(campaign_id, *recipient_id, &terminal_status)
+                .await?;
 
-            let new_offset = start_offset + idx as i32 + 1;
-            self.update_run_offset(campaign_id, new_offset).await?;
+            // Keep the legacy counter as a processed count for monitors, but
+            // never use it to skip appended rows.
+            processed += 1;
+            self.update_run_offset(campaign_id, processed).await?;
 
             let interval = self.email_interval();
             tokio::time::sleep(Duration::from_secs(interval)).await;
@@ -442,6 +475,28 @@ impl CampaignWorker {
 
     fn email_interval(&self) -> u64 {
         DEFAULT_EMAIL_INTERVAL_SECS
+    }
+
+    async fn mark_recipient_status(
+        &self,
+        campaign_id: Uuid,
+        recipient_id: Uuid,
+        status: &str,
+    ) -> Result<(), String> {
+        let mut conn = self
+            .state
+            .conn
+            .get()
+            .map_err(|e| format!("DB pool error: {e}"))?;
+        diesel::update(
+            marketing_recipients::table
+                .filter(marketing_recipients::id.eq(recipient_id))
+                .filter(marketing_recipients::campaign_id.eq(campaign_id)),
+        )
+        .set(marketing_recipients::status.eq(Some(status.to_string())))
+        .execute(&mut conn)
+        .map_err(|e| format!("Recipient status update error: {e}"))?;
+        Ok(())
     }
 
     async fn update_run_offset(&self, campaign_id: Uuid, offset: i32) -> Result<(), String> {
