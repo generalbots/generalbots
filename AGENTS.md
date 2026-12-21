@@ -1,6 +1,13 @@
 GOAL: Process all github issues off-line first codeing, let github ci do the work and download release here to test and fix code, loop, until no more issues openened. And parallel off-line code, do not depend on response to continue coding. Commenting issues and webtesting before clsogin issues, respect those rules of agents.md here. Letting botbook updated if changed.
 
 **Operating model:** run the [Parallel Issue Loop](#-parallel-issue-loop--mandatory-operating-model) below — never idle while compiling, fan out up to 8 agents (one issue each), close an issue only with browser/test evidence, and loop until zero open issues.
+
+## Start Here — Contributor Navigation
+
+- **Environment setup (rootless web dev or system-wide):** [Contributor Setup & Repository Map](#contributor-setup--repository-map) · [Runtime-only prerequisite check](#runtime-only-checks)
+- **UI, design system and product surfaces:** [Workspace Structure](#workspace-structure) · [BotUI Development Mode](#botui-development-mode) · [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md)
+- **Feature selection and targeted tests:** [Task-to-file map](#task-to-file-map) · [workspace-test-matrix.toml](workspace-test-matrix.toml) · [Local UAT stack](#local-uat-stack-required-before-closing-issues) · [Mandatory Browser Testing](#mandatory-browser-testing)
+- **Security and secrets:** [Security Directives](#security-directives---mandatory) · [Secrets & IPs](#secrets--ips) · [SECURITY.md](SECURITY.md)
 <p align="center"><img src="logo.svg" alt="General Bots" width="200"></p>
 
 ## Non-Negotiable Rules
@@ -186,6 +193,51 @@ Read AGENTS.md. You own issue #<N> "<title>". Root-cause it offline and fix it.
 ---
 
 ## Workspace Structure
+
+### Contributor Setup & Repository Map
+
+Start from the repository root (the directory that contains `DEV-DEPENDENCIES.sh`, `Cargo.toml` and `AGENTS.md`). Do not copy secrets, real endpoints or machine-specific paths into this guide.
+
+#### Setup and lifecycle scripts
+
+| Entry point | Working directory & prerequisites | Side effects | Next verification |
+|---|---|---|---|
+| `./DEV-DEPENDENCIES.sh --user` | Repository root; non-root Linux web setup; needs a host C compiler (`cc`/`gcc`) and `curl`/`sha256sum`; optional `--desktop-check` is Debian 13 only | Rootless, web-only build: creates `${GB_LOCAL_PREFIX:-.local}` with `cargo`, `rustup`, `bin`, verified runtime package cache, `libpq` links and `web-stack`; writes `.cargo/config.toml` project defaults and the local Cargo config with `gcc` + `mold`; does not install GTK/WebKitGTK unless `--desktop-check`; no root writes | `./restart.sh --user` |
+| `sudo ./DEV-DEPENDENCIES.sh` | Repository root; root on supported Linux family | System-wide developer setup: installs runtime packages via `DEPENDENCIES.sh`, compilers/linkers (`clang`, `lld`, `mold`), `-dev` headers, protobuf, Rust and cargo audit tools; creates `.cargo/config.toml` when absent; starts background `cargo install` for audit tools | `cargo build -p botserver --bin botserver` (or `./restart.sh`) |
+| `./PROD-DEPENDENCIES.sh --check` | Repository root; non-root Linux/macOS; runtime-only published binaries | Read-only prerequisite report; no installs or writes. Linux delegates to `DEPENDENCIES.sh --check`; macOS reports packaged desktop limits; Windows uses `PROD-DEPENDENCIES.ps1 -Check` | Exit status and printed missing-item list |
+| `./DEPENDENCIES.sh --check` / `sudo ./DEPENDENCIES.sh --install` | Repository root; Linux package matrix; `--install` requires root | Direct runtime implementation used by the entry points: `--check` is read-only; `--install` installs runtime packages and configures the `incus-admin` service group (`GB_SERVICE_USER`, default `$SUDO_USER`) | Re-run `--check`, then `./PROD-DEPENDENCIES.sh --check` |
+| `./restart.sh --user` | Repository root; after `DEV-DEPENDENCIES.sh --user`; non-root | Builds the role binaries (or `botserver` + `botui` when `GB_SERVER_ROLE=all`) into the local prefix, provisions `${BOTSERVER_STACK_PATH:-.local/web-stack}` only when `.provisioned` is absent, starts botserver/botui and writes logs under the prefix; does not erase data. Optional `--uat` runs the directory-login verification | Check the prefixed `botserver.log`/`botui.log` and the health endpoint printed by the start path (`PORT` defaults to `3080` in user mode) |
+| `./restart.sh` | Repository root; system-wide dev stack with `.env`, Vault, PostgreSQL and BotModels dependencies | Kills running `botserver`, `botui`, role binaries, `botmodels`/uvicorn and their child processes, rebuilds, sources `.env`, starts BotModels and the API/UI; no data reset | `curl http://localhost:8080/health`, `tail -f botserver.log botui.log` |
+| `./reset.sh` | Repository root; interactive destructive developer reset — **do not use for the rootless stack** | **Destructive:** deletes `botserver-stack/`, `botserver/botserver-stack/`, `work/`, `.env`, logs and `botserver`/`botui`/`botmodels` state; kills processes and ports 8080/3000; requires typing `PRUNE`; then rebuilds via `./restart.sh` | Post-reset health output; for rootless work prefer removing only the documented `~/.cache/vibe/gb-uat-local/web-stack` path with the helper |
+
+Windows entry points have a Windows host scope: `DEV-DEPENDENCIES.cmd` checks Git/Cargo/Rust and adds the `x86_64-pc-windows-gnu` target, MinGW and PostgreSQL `libpq` under `C:\pgsql\pgsql` (sets `PQ_LIB_DIR` and edits `.cargo\config.toml`); `DEPENDENCIES.ps1` installs/verifies Windows build prerequisites; `PROD-DEPENDENCIES.ps1 -Check` is the read-only runtime prerequisite report and `PROD-DEPENDENCIES.ps1 -Install` prints remediation without downloading or installing; `restart.ps1` is the Windows restart entry point (`GB_SERVER_ROLE=all` selects `botserver` + `botui`). The Linux service stack, Incus agent and rootless `DEV-DEPENDENCIES.sh --user` path are Linux-only.
+
+Cargo configuration note: `.cargo/config.toml` is checked in with shared defaults (parallel jobs, line-level debug info, 256 codegen units). `DEV-DEPENDENCIES.sh` may rewrite it; in `--user` mode the machine-local linker/`PKG_CONFIG_PATH` settings live in `$CARGO_HOME/config.toml`, so keep personal linker paths out of the checked-in file.
+
+#### Runtime-only checks
+
+Run `./PROD-DEPENDENCIES.sh --check` when you only need to run published binaries; it never installs anything. On Linux it calls `DEPENDENCIES.sh --check`; on macOS it reports the unsigned desktop-bundle limitations; on Windows use `PROD-DEPENDENCIES.ps1 -Check`. Use `DEV-DEPENDENCIES.sh --user` only when you need to compile the rootless web stack.
+
+#### Task-to-file map
+
+| File or directory | Open it when you need… |
+|---|---|
+| `README.md` | Product overview, component dependency graph, module responsibility matrix and data-flow patterns |
+| `AGENTS.md` | Mandatory working rules, offline/parallel issue loop, setup, UAT and security directives (this guide) |
+| `DESIGN-SYSTEM.md` | Mandatory UI standard: `--id-*` tokens, local fonts and accent-only theming for every UI surface |
+| `Cargo.toml` | Workspace members, default build members, shared profiles and exclusions (for example vendored office crates and `botdevice`) |
+| `Cargo.lock` | Generated by Cargo; reproducible locked dependency versions for all workspace builds |
+| `.cargo/config.toml` | Checked-in Cargo build/linker defaults; regenerated or extended by `DEV-DEPENDENCIES.sh` |
+| `botserver/Cargo.toml` | BotServer package features (for example `all-apps`, agent/VM/channel features) and binaries such as `botserver-tools` |
+| `.env.example` | Template for local `.env` variable names; copy it to a git-ignored `.env` and fill real secrets only locally or in Vault |
+| `INFRA.md` | Incus/container infrastructure, deployment topology and operations context |
+| `NETWORK.md` | Network contracts, hostnames, ports, proxies and service connectivity |
+| `SECURITY.md` | Security policy, reporting and deployment hardening guidance |
+| `UAT.md` | User-acceptance test procedures and evidence expectations; pair with the Local UAT stack and browser-testing sections above |
+| `workspace-test-matrix.toml` | Crate/package test matrix for targeted `cargo test` runs and CI parity; selects which packages a change must test |
+| `.github/workflows/` | GitHub Actions CI, deploy, release, security and BotBook publishing definitions that run the gates after pushing `dev2`/`main` |
+| `.forgejo/workflows/` | Forgejo/ALM mirror workflows (ALM remote checks and sync); not a substitute for GitHub CI gates |
+
 
 ### Ports & Services
 
@@ -557,16 +609,14 @@ tail -f botserver.log botui.log
 **Reset verification:** ✅ PostgreSQL 5432 · ✅ Valkey 6379 · ✅ BotServer 8080 · ✅ BotUI 3000/4000/5000 · ✅ no errors in botserver.log
 
 ### Dev Dependencies (Hot Testing)
+
+Use the supported entry points in [Contributor Setup & Repository Map](#contributor-setup--repository-map): `./DEV-DEPENDENCIES.sh --user` then `./restart.sh --user` for the rootless web stack, or `sudo ./DEV-DEPENDENCIES.sh` then `./restart.sh` for system-wide development. `./reset.sh` is destructive and asks for `PRUNE`; never launch `target/debug/botserver` directly or recreate `.provisioned` by hand (use the local-auth helper instead).
+
 ```bash
 # start.bas must use double quotes (BASIC syntax); should show: TALK "Hello from default bot"
 cat /opt/gbo/data/default.gbai/default.gbdialog/start.bas
 # Verify tool registration (expected: Registered tool 'start' in database)
 grep -E "Registered tool|Compiled.*start" botserver.log
-# Clean reset from scratch
-killall -9 botserver vault postgres valkey otterio qdrant zitadel 2>/dev/null; sleep 2
-rm -rf botserver-stack/ botserver/botserver-stack/ ./work/ botserver/work/ .env botserver.log botserver/botserver.log botui.log botserver/botui.log botmodels.log botserver/botmodels.log
-BOTMODELS_HOST="http://localhost:8085" BOTMODELS_API_KEY="starter" RUST_LOG=info \
-  nohup ./target/debug/botserver --noconsole > botserver.log 2>&1 &
 ```
 
 ## Security Directives — MANDATORY
