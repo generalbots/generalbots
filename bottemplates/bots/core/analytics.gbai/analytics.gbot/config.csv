@@ -11,13 +11,8 @@ Supported Languages,en;pt;es
 Welcome Message,Welcome to the Analytics Manager. I can help you understand your platform metrics and generate reports.
 Error Message,I encountered an issue processing your analytics request. Please try again or contact support.
 Timeout Message,Your session has timed out. Please start a new conversation.
-Session Timeout,1800
 Max Retries,3
 Log Level,info
-Enable Audit Log,true
-Require Authentication,true
-Required Role,manager
-Data Retention Days,365
 Default Time Range,7d
 Supported Time Ranges,1h;6h;24h;7d;30d;90d;1y
 Default Chart Type,line

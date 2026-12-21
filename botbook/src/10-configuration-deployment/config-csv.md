@@ -24,6 +24,7 @@ Each row is classified against the key table before anything is written:
 |---|---|
 | A key a Settings screen owns (50 keys) | The value is copied into the per-bot settings store (`bot_configuration`) **under the same key**, which is what the screen reads. |
 | A credential (20 keys) | Not copied. The Integrations page writes it to Vault; a git-tracked CSV must never be the source of a secret. |
+| A security policy / authentication / encryption / retention / consent flag (aliases included) | Not copied (#4556). Authorized Security settings or deployment policy remain authoritative; a package file can never disable or override enforcement. |
 | A provider/connection setting the integration record owns (15 keys) | Not copied. The connection row owns it (#3235), so a settings row would be a value no runtime reads. |
 | A value the installer, engine or hardware derives (18 keys) | Not copied. Importing it would pin a stale value and hide the real source. |
 | Bot identity (3 bot-record keys, 2 prompt-file keys) | Not copied. `bots.name`/`bots.description` and the `.gbot` prompt files own identity (#3239). |
@@ -31,7 +32,10 @@ Each row is classified against the key table before anything is written:
 | A row with an empty value | Reported; nothing to import. |
 
 A key that looks sensitive but has no pinned rule is reported, never stored
-(#3234). Nothing is dropped in silence.
+(#3234). Nothing is dropped in silence. Shipped `.gbot/config.csv` templates
+contain ordinary preferences only: credentials and security-policy entries were
+removed, while the runtime still enforces authentication, encryption, retention,
+consent and provider secrets from their trusted owners (#4556).
 
 The run is recorded with three settings keys, so a later boot knows the work is
 done:

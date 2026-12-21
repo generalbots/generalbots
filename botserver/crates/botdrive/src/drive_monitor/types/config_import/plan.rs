@@ -4,7 +4,7 @@
 //! every row is either imported into its Settings screen or reported with a
 //! typed reason, so a key can never disappear in silence.
 
-use botsecurity_crypto::secrets::{config_csv_decision, ConfigCsvDecision};
+use botsecurity_crypto::secrets::{config_csv_decision, is_security_policy_key, ConfigCsvDecision};
 
 use super::mapping::{key_mapping, KeyTarget};
 
@@ -114,6 +114,17 @@ pub fn plan_from_content(content: &str) -> ImportPlan {
         let mapping = key_mapping(&entry.key);
         let owner =
             |fallback: &'static str| mapping.map_or(fallback, |row| row.target.owner_label());
+        // #4556 — security policy/auth/encryption/retention flags are never
+        // imported from a package file; the authorized security settings and
+        // deployment policy remain authoritative even if a legacy alias exists.
+        if is_security_policy_key(&entry.key) {
+            plan.dropped.push(DroppedEntry {
+                key: entry.key,
+                reason: DropReason::UnknownKey,
+                owner: "trusted security settings or deployment policy",
+            });
+            continue;
+        }
         // #3234 — the classification table is the single rule: a credential or
         // a sensitive-looking key without a pinned reason is reported, never
         // imported, whatever the key table says.

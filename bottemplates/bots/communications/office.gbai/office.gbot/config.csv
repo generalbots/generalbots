@@ -10,5 +10,4 @@ welcome-message,Welcome to the Office Assistant! I'm here to help with your work
 default-role,customer
 enable-voice,true
 enable-suggestions,true
-session-timeout,3600
 max-context-messages,20

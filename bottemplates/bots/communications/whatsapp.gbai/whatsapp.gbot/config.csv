@@ -5,9 +5,7 @@ bot-description,WhatsApp messaging integration
 ,
 param-whatsappPhoneNumber,
 param-whatsappBusinessAccountID,
-param-whatsappAccessToken,
 param-whatsappWebhookURL,
-param-whatsappVerifyToken,
 ,
 llm-model,gpt-4o-mini
 llm-temperature,0.3

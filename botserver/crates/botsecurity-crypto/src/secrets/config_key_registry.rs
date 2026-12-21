@@ -246,6 +246,67 @@ pub fn config_csv_decision(key: &str) -> ConfigCsvDecision {
     }
 }
 
+
+/// Normalized security-policy keys that belong to authorized Security
+/// settings or deployment policy, never to a package `.gbot/config.csv`.
+/// Aliases are compared after removing separators/case.
+const SECURITY_POLICY_KEYS: &[&str] = &[
+    "accesscontrolmodel",
+    "accountingofdisclosures",
+    "auditlogretentiondays",
+    "authorizationformversion",
+    "autodeletecompletedrequests",
+    "autoanonymization",
+    "baarequired",
+    "breachnotificationhours",
+    "breakglassauditrequired",
+    "breakglassenabled",
+    "confidentialcommunications",
+    "consentrequired",
+    "consentversion",
+    "corsallowedorigins",
+    "dataretentiondays",
+    "designatedrecordset",
+    "enableauditlog",
+    "enablehipaamode",
+    "encryptionatrest",
+    "encryptionintransit",
+    "eprescribingenabled",
+    "hieparticipation",
+    "incidentresponseplan",
+    "minimumnecessarystandard",
+    "nppversion",
+    "phiautoredaction",
+    "phidetectionenabled",
+    "phiprocessingenabled",
+    "piidetectionenabled",
+    "require2fa",
+    "requireauthentication",
+    "requireemailverification",
+    "requiredrole",
+    "restrictionrequestsenabled",
+    "sessiontimeout",
+    "telehealthenabled",
+    "trainingfrequencydays",
+    "workforcetrainingrequired",
+];
+
+fn normalized_policy_key(key: &str) -> String {
+    key.chars()
+        .filter(|character| character.is_ascii_alphanumeric())
+        .flat_map(|character| character.to_lowercase())
+        .collect()
+}
+
+/// True when a legacy `config.csv` name is a security policy flag/control
+/// rather than an ordinary bot preference. Imports must refuse it so a file
+/// drop can never override trusted authentication, encryption, retention or
+/// consent enforcement.
+pub fn is_security_policy_key(key: &str) -> bool {
+    let normalized = normalized_policy_key(key);
+    SECURITY_POLICY_KEYS.contains(&normalized.as_str())
+}
+
 /// Check a pinned table before it is used.
 ///
 /// Refuses a key listed twice (it would be both credential and plain), a class

@@ -15,9 +15,12 @@ time the monitor sees a bot's `{bot}.gbot/config.csv`:
    (`bot_configuration`) under the same key, so the screen that reads it keeps
    working.
 2. Every other key is **reported**, with its owner and a typed reason — a
-   credential, a value the installer derives, a `.gbot` prompt key or a key the
-   table does not know. Nothing is dropped silently, and a key that matches the
+   credential, a security-policy/authentication/encryption/retention/consent
+   flag, a value the installer derives, a `.gbot` prompt key or a key the table
+   does not know. Nothing is dropped silently, and a key that matches the
    sensitive-key rule without a pinned reason is reported too — never stored.
+   Shipped `.gbot` templates keep ordinary preferences only; credentials and
+   security policy live in Vault, Security settings and deployment policy.
 3. The run is recorded with three settings keys:
    `config-csv-imported-at`, `config-csv-imported-digest` (SHA-256 of the file)
    and `config-csv-imported-summary`.

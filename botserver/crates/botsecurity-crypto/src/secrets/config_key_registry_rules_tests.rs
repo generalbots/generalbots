@@ -7,8 +7,9 @@
 
 use super::add_api_key::{is_sensitive_key, matches_sensitive_word};
 use super::config_key_registry::{
-    classify_config_key, config_csv_decision, pinned_config_key, registry_problems,
-    ConfigCsvDecision, ConfigKeyClass, KeyOwner, PinnedConfigKey, RegistryProblem,
+    classify_config_key, config_csv_decision, is_security_policy_key, pinned_config_key,
+    registry_problems, ConfigCsvDecision, ConfigKeyClass, KeyOwner, PinnedConfigKey,
+    RegistryProblem,
 };
 
 #[test]
@@ -139,4 +140,23 @@ fn non_lowercase_key_is_refused() {
         registry_problems(&wrong),
         Err(RegistryProblem::NotLowercase("LLM-KEY".to_string()))
     );
+}
+
+#[test]
+fn security_policy_keys_and_aliases_are_recognized() {
+    for key in [
+        "Require Authentication",
+        "require_2fa",
+        "session-timeout",
+        "Encryption At Rest",
+        "Audit Log Retention Days",
+        "Consent Required",
+        "cors-allowed-origins",
+        "PII Detection Enabled",
+    ] {
+        assert!(is_security_policy_key(key), "{key} must be a security policy key");
+    }
+    for key in ["run-max-tokens", "llm-model", "history-limit", "max-tokens", "locale"] {
+        assert!(!is_security_policy_key(key), "{key} is an ordinary preference");
+    }
 }
