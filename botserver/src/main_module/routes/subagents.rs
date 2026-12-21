@@ -172,12 +172,11 @@ async fn create(
     .flatten()
     .or_else(|| {
         state.llm_provider.clone().map(|provider| {
-            // #3243 — Settings → Model, never `LLM_MODEL`/`LLM_KEY`.
-            (
-                provider,
-                botcore::config::llm_key(),
-                botcore::config::llm_model(),
-            )
+            // #3243/#4648 — Settings → Model for entitled orgs; keyless free
+            // endpoint for other tenants.
+            let settings = botcore::config::ConfigManager::new(state.conn.clone())
+                .platform_model_settings(&bot_uuid);
+            (provider, settings.key, settings.model)
         })
     });
     // `resolve_bot_llm_provider` returns `(provider, key, model)`; reading the

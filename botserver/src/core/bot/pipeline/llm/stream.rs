@@ -102,10 +102,11 @@ async fn stream_llm_response_inner(
         cls.map(|(engine, _)| engine)
     };
 
-    // #3243 — the global provider fallback answers with the model and key
-    // chosen in **Settings → Model**. The `LLM_KEY`/`LLM_MODEL` process
-    // variables are not read; one secret read serves both fields.
-    let settings = botcore::config::ModelSettings::load();
+    // #3243/#4648 — the global provider fallback answers with the model and
+    // key chosen in **Settings → Model** for platform-entitled orgs; other
+    // tenants get the keyless free endpoint and never the operator key.
+    let settings = botcore::config::ConfigManager::new(state.conn.clone())
+        .platform_model_settings(&bot_uuid);
     match bot_llm_provider.or_else(|| {
         state
             .llm_provider

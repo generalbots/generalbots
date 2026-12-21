@@ -19,6 +19,11 @@ use std::path::PathBuf;
 /// Vault path **Settings → Model** writes. `ConfigManager` maps `llm-url`,
 /// `llm-model`, `llm-key` and `embedding-key` onto its fields.
 pub const LLM_VAULT_PATH: &str = "gbo/llm";
+/// Keyless free-tier endpoint used as the default for organizations without a
+/// platform-paid LLM entitlement (#4648). Mirrors botsettings' free target.
+pub const FREE_LLM_ENDPOINT: &str = "https://api.kilo.ai/api/gateway/chat/completions";
+pub const FREE_LLM_MODEL: &str = "nvidia/nemotron-3-ultra-550b-a55b:free";
+pub const FREE_LLM_PROVIDER: &str = "kilo";
 /// Vault path of the Qdrant endpoint the installer provisions.
 pub const VECTORDB_VAULT_PATH: &str = "gbo/vectordb";
 /// Loopback endpoint of the BotModels pythonbox (`register_botmodels`). A bot

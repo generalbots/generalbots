@@ -26,6 +26,80 @@ impl ConfigManager {
         format!("gbo/{}/{}/{}", org_id, branch_id, bot_id)
     }
 
+    /// True when this bot's organization may consume the platform/operator
+    /// LLM credentials stored in the global `gbo/llm` secret (#4648).
+    ///
+    /// Tenant bots on Free/Standard/BYOK plans must use their own configured
+    /// key or the keyless free endpoint; only an explicit active platform
+    /// contract (Private Cloud / managed / platform-fee) inherits the central
+    /// paid key. System/nil bots (desktop-local and operator tooling) keep
+    /// access because they are not tenant principals.
+    pub fn platform_llm_entitled(&self, bot_id: &uuid::Uuid) -> bool {
+        if bot_id.is_nil() {
+            return true;
+        }
+        let (org_id, _branch_id) = self.resolve_bot_identity(bot_id);
+        if org_id.is_nil() {
+            return true;
+        }
+        #[derive(diesel::QueryableByName)]
+        struct EntitlementRow {
+            #[diesel(sql_type = diesel::sql_types::Bool)]
+            entitled: bool,
+        }
+        let Ok(mut conn) = self.pool.get() else {
+            return false;
+        };
+        diesel::sql_query(
+            "SELECT EXISTS( \
+                SELECT 1 FROM billing_recurring br \
+                JOIN branches b ON b.id = br.branch_id \
+                WHERE b.org_id = $1 \
+                  AND br.status IN ('active', 'trialing') \
+                  AND (lower(coalesce(br.description, '')) LIKE '%private%' \
+                    OR lower(coalesce(br.description, '')) LIKE '%platform%' \
+                    OR lower(coalesce(br.description, '')) LIKE '%managed%') \
+            ) AS entitled",
+        )
+        .bind::<diesel::sql_types::Uuid, _>(org_id)
+        .get_result::<EntitlementRow>(&mut conn)
+        .map(|row| row.entitled)
+        .unwrap_or(false)
+    }
+
+    fn central_llm_allowed_for(&self, bot_id: &uuid::Uuid, key: &str) -> bool {
+        if Self::central_llm_field(key).is_none() {
+            return true;
+        }
+        if self.platform_llm_entitled(bot_id) {
+            return true;
+        }
+        // A keyless free endpoint stored centrally is safe to inherit. Any
+        // central paid key (or non-free endpoint) is reserved for entitled
+        // platform organizations and falls through to per-bot BYOK config.
+        let url = Self::read_vault_value("gbo/llm", "url").unwrap_or_default();
+        let has_key = Self::read_vault_value("gbo/llm", "openai_key")
+            .map(|value| !value.trim().is_empty())
+            .unwrap_or(false);
+        !has_key && url.trim().to_ascii_lowercase().starts_with("https://api.kilo.ai/")
+    }
+
+    /// Deployment-default model settings for a bot. Tenants without a
+    /// platform-paid LLM entitlement receive the keyless free endpoint and an
+    /// empty key, never the operator's central credential (#4648).
+    pub fn platform_model_settings(&self, bot_id: &uuid::Uuid) -> ModelSettings {
+        if self.platform_llm_entitled(bot_id) {
+            return ModelSettings::load();
+        }
+        ModelSettings {
+            url: FREE_LLM_ENDPOINT.to_string(),
+            model: FREE_LLM_MODEL.to_string(),
+            key: String::new(),
+            provider: FREE_LLM_PROVIDER.to_string(),
+            embedding_key: String::new(),
+        }
+    }
+
     /// Maps bot-config `llm-*` keys to fields of the central `gbo/llm`
     /// Vault secret — the SINGLE point of update for LLM provider settings
     /// (url/model/key/provider). Every bot and the Vibe agent loop inherit
@@ -259,8 +333,10 @@ impl ConfigManager {
         // Central LLM secret first: `gbo/llm` is the tenant-wide source of
         // truth for llm-url/llm-key/llm-model/llm-provider. Per-bot Vault
         // paths and the DB are only fallbacks for undefined fields.
-        if let Some(value) = Self::central_llm_value(key) {
-            return Ok(value);
+        if self.central_llm_allowed_for(bot_id, key) {
+            if let Some(value) = Self::central_llm_value(key) {
+                return Ok(value);
+            }
         }
         if is_sensitive_key(key) {
             let (org_id, branch_id) = self.resolve_bot_identity(bot_id);
@@ -293,9 +369,13 @@ impl ConfigManager {
         }
 
         let env_key = key.to_uppercase().replace('-', "_");
-        if let Ok(val) = std::env::var(&env_key) {
-            if !val.is_empty() {
-                return Ok(val);
+        let may_read_env_key = !matches!(key, "llm-key" | "embedding-key")
+            || self.platform_llm_entitled(bot_id);
+        if may_read_env_key {
+            if let Ok(val) = std::env::var(&env_key) {
+                if !val.is_empty() {
+                    return Ok(val);
+                }
             }
         }
 
