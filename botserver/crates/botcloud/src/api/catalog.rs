@@ -344,7 +344,7 @@ fn write_cloud_pref(conn: &mut diesel::PgConnection, user_id: Uuid, key: &str, v
     .bind::<diesel::sql_types::Text, _>(&json)
     .execute(conn)
     {
-        log::warn!("cloud profile pref {key} write failed: {err}");
+        tracing::warn!("cloud profile pref {key} write failed: {err}");
     }
 }
 
