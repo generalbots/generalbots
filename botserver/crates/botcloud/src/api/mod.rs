@@ -165,9 +165,8 @@ mod branches;
 mod byok;
 mod catalog;
 mod checkout;
-#[cfg(test)]
-mod checkout_order_binding;
 pub(crate) mod checkout_binding;
+mod checkout_order_binding;
 mod checkout_success;
 mod commercial_records;
 mod helpers;
