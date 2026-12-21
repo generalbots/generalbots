@@ -178,3 +178,17 @@ sheet-ctrl-snap-verify-error = L'instantané n'a pas pu être vérifié : {code}
 # CI i18n remediation
 sheet-format-applied = Applied
 sheet-font-size-error = Enter a size from 1 to 200.
+
+# #4621 - discoverable resize grips, autofit and header menu.
+sheet-resize-hint = Faites glisser les bordures de colonne ou de ligne pour redimensionner. Double-cliquez sur une bordure pour ajuster automatiquement. Cliquez avec le bouton droit sur un en-tête pour plus d’options.
+sheet-resize-menu-label = Options de redimensionnement
+sheet-resize-column = Redimensionner la colonne…
+sheet-resize-row = Redimensionner la ligne…
+sheet-autofit-column = Ajuster la colonne automatiquement
+sheet-autofit-row = Ajuster la ligne automatiquement
+sheet-reset-column = Réinitialiser la largeur de colonne
+sheet-reset-row = Réinitialiser la hauteur de ligne
+sheet-resize-prompt-column = Largeur de colonne en pixels :
+sheet-resize-prompt-row = Hauteur de ligne en pixels :
+sheet-resize-grip-column = Faites glisser pour redimensionner la colonne
+sheet-resize-grip-row = Faites glisser pour redimensionner la ligne

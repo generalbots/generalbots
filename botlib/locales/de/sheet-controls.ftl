@@ -178,3 +178,17 @@ sheet-ctrl-snap-verify-error = Die Momentaufnahme konnte nicht geprüft werden: 
 # CI i18n remediation
 sheet-format-applied = Applied
 sheet-font-size-error = Enter a size from 1 to 200.
+
+# #4621 - discoverable resize grips, autofit and header menu.
+sheet-resize-hint = Ziehen Sie Spalten- oder Zeilenränder, um die Größe zu ändern. Doppelklicken Sie auf einen Rand, um automatisch anzupassen. Rechtsklick auf eine Kopfzeile für weitere Optionen.
+sheet-resize-menu-label = Größenoptionen
+sheet-resize-column = Spalte anpassen…
+sheet-resize-row = Zeile anpassen…
+sheet-autofit-column = Spalte automatisch anpassen
+sheet-autofit-row = Zeile automatisch anpassen
+sheet-reset-column = Spaltenbreite zurücksetzen
+sheet-reset-row = Zeilenhöhe zurücksetzen
+sheet-resize-prompt-column = Spaltenbreite in Pixeln:
+sheet-resize-prompt-row = Zeilenhöhe in Pixeln:
+sheet-resize-grip-column = Zum Ändern der Spaltenbreite ziehen
+sheet-resize-grip-row = Zum Ändern der Zeilenhöhe ziehen

@@ -34,7 +34,14 @@
       '<span class="ss-status-range" style="font-family:monospace;font-weight:600;color:var(--sheet-fg, var(--id-gray-100));min-width:80px;"></span>' +
       '<span class="ss-status-sum">Σ = <b></b></span>' +
       '<span class="ss-status-avg">AVG = <b></b></span>' +
-      '<span class="ss-status-count">COUNT = <b></b></span>';
+      '<span class="ss-status-count">COUNT = <b></b></span>' +
+      '<span class="ss-status-hint" style="margin-left:auto;opacity:0.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60%;"></span>';
+    var hint = bar.querySelector(".ss-status-hint");
+    var hintText = (window.SheetI18n && typeof window.SheetI18n.t === "function")
+      ? window.SheetI18n.t("sheet-resize-hint", "Drag column or row borders to resize. Double-click a border to autofit. Right-click a header for more options.")
+      : "Drag column or row borders to resize. Double-click a border to autofit. Right-click a header for more options.";
+    hint.textContent = hintText;
+    hint.title = hintText;
     h.appendChild(bar);
     return bar;
   }
@@ -83,6 +90,17 @@
   function wire() {
     document.addEventListener("gb-sheet-selection", update);
     document.addEventListener("gb-sheet-tab", function () { setTimeout(update, 50); });
+    window.addEventListener("gb-sheet-locale", function () {
+      var b = ensureBar();
+      if (!b) return;
+      var hint = b.querySelector(".ss-status-hint");
+      if (!hint) return;
+      var text = (window.SheetI18n && typeof window.SheetI18n.t === "function")
+        ? window.SheetI18n.t("sheet-resize-hint", "Drag column or row borders to resize. Double-click a border to autofit. Right-click a header for more options.")
+        : "Drag column or row borders to resize. Double-click a border to autofit. Right-click a header for more options.";
+      hint.textContent = text;
+      hint.title = text;
+    });
     window.addEventListener("resize", update);
     setTimeout(update, 200);
   }

@@ -47,6 +47,12 @@
     return window.SheetVirtualGrid || null;
   }
 
+  function i18nText(key, fallback) {
+    return window.SheetI18n && typeof window.SheetI18n.t === "function"
+      ? window.SheetI18n.t(key, fallback)
+      : fallback;
+  }
+
   const wsIndex = window.SheetCore.wsIndex;
 
   function apply() {
@@ -178,7 +184,12 @@
         const hd = document.createElement("div");
         hd.className = "ss-col-head";
         hd.dataset.col = c;
+        hd.tabIndex = 0;
+        hd.setAttribute("role", "columnheader");
+        hd.setAttribute("aria-colindex", String(c + 1));
         hd.textContent = g.colName ? g.colName(c) : String.fromCharCode(65 + c);
+        hd.title = i18nText("sheet-resize-grip-column", "Drag to resize column");
+        hd.setAttribute("aria-label", hd.textContent + " — " + i18nText("sheet-resize-grip-column", "Drag to resize column"));
         hd.style.cssText =
           "position:absolute;left:" + colX(c) + "px;width:" + colWidth(c) + "px;background:var(--sheet-bg, var(--id-ink));color:var(--sheet-muted, var(--id-gray-400));text-align:center;line-height:" + defaultRow() + "px;font-size:var(--id-text-xs);" +
           "border-right:1px solid var(--sheet-border, var(--id-ink));flex-shrink:0;box-sizing:border-box;";

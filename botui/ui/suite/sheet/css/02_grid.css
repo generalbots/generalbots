@@ -101,7 +101,9 @@
     background: var(--id-accent);
     color: var(--id-on-accent);
 }
-/* Column header resize handle */
+/* Column/row header resize handles (#4621). The visible grip line appears on
+   hover/focus and while dragging; double-click autofits and the header
+   context menu exposes Resize/Autofit/Reset. */
 .ss-col-resize, .ss-row-resize {
     position: absolute;
     z-index: 20;
@@ -120,6 +122,59 @@
     height: 5px;
     width: 100%;
     cursor: row-resize;
+}
+.ss-col-head {
+    cursor: default;
+}
+.ss-col-head::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    right: 0;
+    width: 4px;
+    height: calc(100% - 6px);
+    border-radius: 2px;
+    background: var(--id-accent, var(--sheet-accent, #60a5fa));
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.12s ease;
+}
+.ss-col-head:hover::after,
+.ss-col-head:focus-visible::after,
+.ss-col-head.ss-resize-hover::after {
+    opacity: 0.9;
+}
+.ss-col-head:focus-visible {
+    outline: 2px solid var(--id-accent, var(--sheet-accent, #60a5fa));
+    outline-offset: -2px;
+}
+.ss-row-header {
+    position: absolute;
+}
+.ss-row-header::after {
+    content: "";
+    position: absolute;
+    left: 2px;
+    right: 2px;
+    bottom: 0;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--id-accent, var(--sheet-accent, #60a5fa));
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.12s ease;
+}
+.ss-row-header:hover::after,
+.ss-row-header.ss-resize-hover::after {
+    opacity: 0.9;
+}
+@media (pointer: coarse) {
+    .ss-col-head::after,
+    .ss-row-header::after {
+        opacity: 0.45;
+    }
+    .ss-col-head::after { width: 6px; }
+    .ss-row-header::after { height: 6px; }
 }
 .cell.selected {
     outline: 2px solid var(--id-accent);
