@@ -82,7 +82,7 @@ fn not_found() -> ApiError {
 /// A direct add may create a contact, so reject an address that could never
 /// receive mail before writing the row. The CSV path runs the same rule in the
 /// browser (#3479), but direct adds must not bypass it.
-fn deliverable_email(value: &str) -> Option<String> {
+pub(crate) fn deliverable_email(value: &str) -> Option<String> {
     let email = value.trim().to_lowercase();
     let (local, domain) = email.split_once('@')?;
     if local.is_empty()

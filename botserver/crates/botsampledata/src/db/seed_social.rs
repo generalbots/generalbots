@@ -77,25 +77,6 @@ pub(super) fn seed_marketing(
         }
     }
 
-    for name in ["All Active Contacts", "Warm Leads"] {
-        let n = count(
-            conn,
-            "SELECT count(*) AS n FROM marketing_lists WHERE branch_id::text = $1 AND name = $2",
-            &[branch_str, name],
-        )?;
-        if n == 0 {
-            sql_query(
-                "INSERT INTO marketing_lists (id, branch_id, name, list_type, description, query_text, member_count, contact_count, is_dynamic, criteria, created_at, updated_at)
-                 VALUES ($1, $2, $3, 'static', 'Sample list', NULL, 0, 0, false, '{}', NOW(), NOW())",
-            )
-                .bind::<SqlUuid, _>(Uuid::new_v4())
-                .bind::<SqlUuid, _>(branch)
-                .bind::<Text, _>(name)
-                .execute(conn)
-                .map_err(|e| e.to_string())?;
-        }
-    }
-
     // #2016 — channel message templates. `marketing_templates` had read/write
     // code but no seeding, so the Templates app opened empty on a fresh
     // install. One row per channel the UI filters by (email, WhatsApp, social,

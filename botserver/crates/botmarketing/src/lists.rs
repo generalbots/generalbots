@@ -11,7 +11,7 @@ use serde_json::{json, Value};
 use std::sync::Arc;
 use uuid::Uuid;
 
-use crate::schema::marketing_lists;
+use crate::schema::{marketing_list_contacts, marketing_lists};
 use crate::segment::{
     self, PreviewListRequest, Segment, SegmentCondition, SegmentError, SegmentMatch,
     SegmentStoreError, WirePreviewRequest, FIELD_CATALOG,
@@ -300,13 +300,30 @@ pub async fn delete_list(
     let mut conn = state.conn.get().map_err(|e| internal_error(&e, "delete_list_pool"))?;
     let branch_id = caller_branch(&state, &headers, &mut conn);
 
-    let deleted = diesel::delete(
-        marketing_lists::table
-            .filter(marketing_lists::id.eq(id))
-            .filter(marketing_lists::branch_id.eq(branch_id)),
-    )
-    .execute(&mut conn)
-    .map_err(|e| internal_error(&e, "delete_list_delete"))?;
+    let deleted = conn
+        .transaction::<usize, diesel::result::Error, _>(|conn| {
+            let scoped = marketing_lists::table
+                .filter(marketing_lists::id.eq(id))
+                .filter(marketing_lists::branch_id.eq(branch_id))
+                .select(marketing_lists::id)
+                .first::<Uuid>(conn)
+                .optional()?;
+            if scoped.is_none() {
+                return Ok(0);
+            }
+            diesel::delete(
+                marketing_list_contacts::table
+                    .filter(marketing_list_contacts::list_id.eq(id)),
+            )
+            .execute(conn)?;
+            diesel::delete(
+                marketing_lists::table
+                    .filter(marketing_lists::id.eq(id))
+                    .filter(marketing_lists::branch_id.eq(branch_id)),
+            )
+            .execute(conn)
+        })
+        .map_err(|e| internal_error(&e, "delete_list_delete"))?;
     if deleted == 0 {
         return Err((StatusCode::NOT_FOUND, "List not found".to_string()));
     }

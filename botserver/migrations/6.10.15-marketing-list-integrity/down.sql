@@ -1,0 +1,3 @@
+DROP INDEX IF EXISTS marketing_contacts_branch_email_norm_uidx;
+ALTER TABLE marketing_list_contacts DROP CONSTRAINT IF EXISTS marketing_list_contacts_contact_id_fkey;
+ALTER TABLE marketing_list_contacts DROP CONSTRAINT IF EXISTS marketing_list_contacts_list_id_fkey;

@@ -14,7 +14,7 @@ use crate::compliance::suppression::hydrate_suppressions;
 use crate::compliance::ChannelError;
 use crate::schema::{
     marketing_campaign_events, marketing_campaigns, marketing_contacts, marketing_list_contacts,
-    marketing_publish_keys, marketing_recipients, xrm_contacts,
+    marketing_publish_keys, marketing_recipients,
 };
 use crate::state::AppState;
 
@@ -45,11 +45,12 @@ pub(crate) type RecipientRow = (
     Option<Value>,
 );
 
-/// #2536/#3074 — resolve the audience for one publish. Membership lives in
-/// `marketing_contacts`; a saved segment materializes into
-/// `marketing_list_contacts`, so fall back to the XRM rows behind it. Consent
-/// columns stay on the tuple because the per-channel gate runs again at send
-/// time. XRM suppression is applied here, never at list-refresh time.
+/// #2536/#3074/#4641 — resolve the audience for one publish. The only
+/// membership source of truth is `marketing_list_contacts` joined to the
+/// canonical `marketing_contacts` row; `marketing_contacts.list_id` is legacy
+/// and never read as membership. Consent columns stay on the tuple because
+/// the per-channel gate runs again at send time. XRM suppression is applied
+/// here, never at list-refresh time.
 pub(crate) fn resolve_recipients(
     conn: &mut diesel::PgConnection,
     campaign: &crate::campaigns::XrmCampaign,
@@ -72,61 +73,6 @@ pub(crate) fn resolve_recipients(
         ))
         .load(conn)
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Recipients query: {e}")))?;
-
-    if contact_rows.is_empty() {
-        contact_rows = marketing_contacts::table
-            .filter(marketing_contacts::list_id.eq(list_id))
-            .select((
-                marketing_contacts::id,
-                marketing_contacts::email,
-                marketing_contacts::name,
-                marketing_contacts::phone,
-                marketing_contacts::subscribed,
-                marketing_contacts::metadata,
-            ))
-            .load(conn)
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Recipients query: {e}")))?;
-    }
-
-    if contact_rows.is_empty() {
-        let member_ids: Vec<Uuid> = marketing_list_contacts::table
-            .filter(marketing_list_contacts::list_id.eq(list_id))
-            .select(marketing_list_contacts::contact_id)
-            .load(conn)
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Membership query: {e}")))?;
-        let rows: Vec<(
-            Uuid,
-            Option<String>,
-            Option<String>,
-            Option<String>,
-            Option<Value>,
-        )> = xrm_contacts::table
-            .filter(xrm_contacts::id.eq_any(member_ids))
-            .filter(xrm_contacts::branch_id.eq(campaign.branch_id))
-            .select((
-                xrm_contacts::id,
-                xrm_contacts::email,
-                xrm_contacts::first_name,
-                xrm_contacts::phone,
-                xrm_contacts::custom_fields,
-            ))
-            .load(conn)
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Membership query: {e}")))?;
-        contact_rows = rows
-            .into_iter()
-            .map(|(id, email, name, phone, custom)| {
-                let subscribed = crate::segment::consent_flags(custom.as_ref()).email;
-                (
-                    id,
-                    email.unwrap_or_else(Default::default),
-                    name,
-                    phone,
-                    subscribed,
-                    custom,
-                )
-            })
-            .collect();
-    }
 
     let suppressed = crate::segment::suppressed_xrm_emails(conn, campaign.branch_id)
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Suppression query: {e}")))?;

@@ -173,7 +173,7 @@ pub async fn send_campaign(
             .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Query error: {e}")))?;
         crate::segment::resolve_send_contacts(query, &suppressed)
     } else if let Some(list_id) = req.list_id {
-        let normalized = marketing_contacts::table
+        let query = marketing_contacts::table
             .inner_join(
                 marketing_list_contacts::table
                     .on(marketing_list_contacts::contact_id.eq(marketing_contacts::id)),
@@ -183,16 +183,6 @@ pub async fn send_campaign(
             .select((marketing_contacts::id, marketing_contacts::email, marketing_contacts::name, marketing_contacts::subscribed, marketing_contacts::metadata))
             .load::<(Uuid, String, Option<String>, Option<bool>, Option<serde_json::Value>)>(&mut conn)
             .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Query error: {e}")))?;
-        let query = if normalized.is_empty() {
-            marketing_contacts::table
-                .filter(marketing_contacts::branch_id.eq(campaign.branch_id))
-                .filter(marketing_contacts::list_id.eq(list_id))
-                .select((marketing_contacts::id, marketing_contacts::email, marketing_contacts::name, marketing_contacts::subscribed, marketing_contacts::metadata))
-                .load::<(Uuid, String, Option<String>, Option<bool>, Option<serde_json::Value>)>(&mut conn)
-                .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Query error: {e}")))?
-        } else {
-            normalized
-        };
         crate::segment::resolve_send_contacts(query, &suppressed)
     } else {
         let query = marketing_recipients::table
