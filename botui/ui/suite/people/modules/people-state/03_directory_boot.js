@@ -320,7 +320,7 @@
             var el = document.getElementById("recent-list");
             if (!el) return;
             try {
-                var people = await apiGetPeople("");
+                var people = await apiGetPeople("?recent=true&limit=10");
                 people = Array.isArray(people) ? people : [];
                 people.sort(function (a, b) {
                     var at = new Date(a.updated_at || a.created_at || 0).getTime() || 0;

@@ -212,6 +212,31 @@ dialog.modal .form-actions {
     padding: 16px 24px;
 }
 
+/* #4635 — recent contacts are actionable rows with visible hover, focus and
+   pressed states; long names/emails stay inside the row instead of clipping
+   the adjacent content. */
+.recent-item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 10px 12px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--id-radius-sm, 8px);
+    background: var(--bg-primary, var(--bg-secondary));
+    color: var(--text-primary);
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+.recent-item + .recent-item { margin-top: 8px; }
+.recent-item:hover { background: var(--bg-secondary); border-color: var(--accent-color); }
+.recent-item:focus-visible {
+    outline: 2px solid var(--accent-color);
+    outline-offset: 2px;
+}
+.recent-item:active { background: var(--bg-tertiary, var(--bg-secondary)); }
+.recent-name { font-weight: 600; overflow-wrap: anywhere; }
+.recent-meta { color: var(--text-secondary); font-size: 0.875rem; overflow-wrap: anywhere; }
+
 @media (max-width: 768px) {
     .people-header {
         flex-direction: column;
