@@ -74,6 +74,11 @@
     host.appendChild(this.root);
     this.updateViewport();
     this.renderHeaders();
+    if (window.SheetWidths && typeof window.SheetWidths.apply === "function") {
+      // #4621 — init() replaces headerRow/bodyInner; re-apply width hooks and
+      // resize wiring on the new nodes once the active sheet scripts loaded.
+      window.SheetWidths.apply();
+    }
     if (window.SheetWindowCache && typeof window.SheetWindowCache.ensureInstalled === "function") {
       window.SheetWindowCache.ensureInstalled();
     }

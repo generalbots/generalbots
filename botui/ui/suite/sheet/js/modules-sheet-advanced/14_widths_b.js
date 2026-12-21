@@ -268,11 +268,15 @@
   function wireDragResize() {
     const g = grid();
     if (!g) { setTimeout(wireDragResize, 100); return; }
-    if (g.__dragWired) return;
     if (!g.headerRow || !g.headerRow.addEventListener || !g.bodyInner || !g.bodyInner.addEventListener) {
       setTimeout(wireDragResize, 100);
       return;
     }
+    // #4621 — grid.init() creates fresh header/body nodes when a workbook is
+    // opened in a suite window; keep the flag on the current header nodes so a
+    // re-opened workbook re-wires resize hover/drag/menu after the node swap.
+    if (g.headerRow.__gbDragResizeWired === true) return;
+    g.headerRow.__gbDragResizeWired = true;
     g.__dragWired = true;
 
     const root = g.root || document;
