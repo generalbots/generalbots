@@ -87,8 +87,8 @@ fn sheet_ai_handler_has_no_keyword_to_hints_table() {
 #[test]
 fn slides_ai_calls_configured_llm_and_returns_typed_verbs() {
     let src = read_with_probe(SLIDES);
-    let complete = span(&src, "fn llm_config()", "fn system_prompt(", "slides LLM");
-    require_text(&complete, "ModelSettings::load()", "shared model settings are read");
+    let complete = span(&src, "fn llm_config(settings:", "fn system_prompt(", "slides LLM");
+    require_text(&complete, "ModelSettings", "scoped model settings are accepted");
     require_text(&complete, "settings.url", "configured URL is used");
     require_text(&complete, "settings.key", "configured key is used");
     require_text(&complete, "settings.model", "model override is supported");
@@ -100,7 +100,12 @@ fn slides_ai_calls_configured_llm_and_returns_typed_verbs() {
     let handler = span(&src, "pub async fn handle_slides_ai", "#[cfg(test)]", "slides handler");
     require_text(
         &handler,
-        "llm_complete(&system_prompt(), &user_prompt(&req)).await",
+        "platform_model_settings_for_principal",
+        "handler resolves entitlement-scoped settings",
+    );
+    require_text(
+        &handler,
+        "llm_complete(&settings, &system_prompt(), &user_prompt(&req)).await",
         "handler calls LLM",
     );
     require_text(
