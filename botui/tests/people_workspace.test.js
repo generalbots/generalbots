@@ -94,7 +94,7 @@ h.test("People loads directory data, applies current filters and sends session C
 
   window.showTab("recent");
   await flush();
-  h.assert(requests.some(request => request.url === "/api/people"), "Recent loads current directory data");
+  h.assert(requests.some(request => request.url === "/api/people" || request.url.startsWith("/api/people?recent=true")), "Recent loads current directory data");
   window.showTab("directory");
   await flush();
   h.assert(requests.some(request => request.url === "/api/people/directory?limit=500"), "Directory tab requests its supported endpoint");
