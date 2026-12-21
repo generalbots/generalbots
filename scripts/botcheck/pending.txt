@@ -36,3 +36,4 @@ botui/ui/suite/tests/issue_4656_contact_calendar_events_scope_offline.js
 botui/ui/suite/tests/issue_4635_people_recent_contacts_offline.js
 botui/ui/suite/tests/issue_4621_sheet_resize_offline.js
 botui/ui/suite/tests/issue_4620_mail_followup_handoff_offline.js
+botui/ui/suite/tests/issue_4634_taskbar_mail_chat_search_offline.js

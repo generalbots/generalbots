@@ -34,3 +34,6 @@ search-hint = ↑↓ bewegen · Enter öffnen · Leertaste Vorschau · Esc schli
 search-preview-title = Vorschau
 search-back = Zurück zu den Ergebnissen
 search-open = Öffnen
+search-app-mail = E-Mail
+search-app-chat = Chat
+search-type-message = Nachricht

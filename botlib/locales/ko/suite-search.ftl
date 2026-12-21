@@ -34,3 +34,6 @@ search-hint = ↑↓ 이동 · Enter 열기 · Space 미리보기 · Esc 닫기
 search-preview-title = 미리보기
 search-back = 결과로 돌아가기
 search-open = 열기
+search-app-mail = 메일
+search-app-chat = 채팅
+search-type-message = 메시지

@@ -34,3 +34,6 @@ search-hint = ↑↓ выбор · Enter открыть · Пробел прос
 search-preview-title = Просмотр
 search-back = Назад к результатам
 search-open = Открыть
+search-app-mail = Почта
+search-app-chat = Чат
+search-type-message = Сообщение

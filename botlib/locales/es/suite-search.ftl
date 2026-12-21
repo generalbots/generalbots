@@ -34,3 +34,6 @@ search-hint = ↑↓ mover · Intro abrir · Espacio vista previa · Esc cerrar
 search-preview-title = Vista previa
 search-back = Volver a los resultados
 search-open = Abrir
+search-app-mail = Correo
+search-app-chat = Chat
+search-type-message = Mensaje
