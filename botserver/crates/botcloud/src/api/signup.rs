@@ -1,5 +1,12 @@
 #[path = "signup_name.rs"]
 mod signup_name;
+#[path = "signup_support.rs"]
+mod signup_support;
+
+use signup_support::{
+    bad_request, client_idempotency_key, rate_limited_signup, safe_internal,
+    spawn_vibe_bootstrap,
+};
 
 use super::login::{body_token_allowed, session_cookie_header};
 use super::signup_resume::{
@@ -9,16 +16,18 @@ use super::signup_resume::{
 };
 use super::*;
 use crate::resume::{
-    advance_verified_attempt, bot_host, create_or_resume_attempt, derive_idempotency_key,
-    effective_status, finish_stage, hash_resume_token, load_attempt_by_id, new_resume_token,
-    new_support_reference, normalize_address_label, normalize_choice_label, normalize_plan,
-    normalize_template, provision_directory_identity, request_fingerprint, save_attempt,
-    start_stage, CreateAttemptInput, CreateAttemptOutcome, DirectoryStageOutcome, SignupSelection,
-    SignupStatus, StageStatus, VerificationState, STAGE_DIRECTORY,
+    active_plan_accounts, advance_verified_attempt, bot_host, create_or_resume_attempt,
+    derive_idempotency_key, effective_status, email_domain, expire_attempt_cleanup_aware,
+    finish_stage, hash_resume_token, insert_stage, is_disposable_email, load_attempt_by_email,
+    load_attempt_by_id, new_resume_token, new_support_reference, normalize_address_label,
+    normalize_choice_label, normalize_plan, normalize_template, provision_directory_identity,
+    request_fingerprint, save_attempt, signup_domain_attempt_count,
+    signup_identity_attempt_count, start_stage, CreateAttemptInput, CreateAttemptOutcome,
+    DirectoryStageOutcome, SignupSelection, SignupStatus, StageStatus, VerificationState,
+    SIGNUP_DOMAIN_ATTEMPTS_PER_DAY, SIGNUP_IDENTITY_ATTEMPTS_PER_DAY, STAGE_DIRECTORY,
 };
 use chrono::Utc;
 use serde_json::json;
-
 /// #2811 — only the IdP's verified-email echo for this exact address may mark
 /// a signup verified; a client-supplied flag or a missing echo never does.
 pub(crate) fn signup_email_verified(idp_verified_email: Option<&str>, signup_email: &str) -> bool {
@@ -27,54 +36,7 @@ pub(crate) fn signup_email_verified(idp_verified_email: Option<&str>, signup_ema
         None => false,
     }
 }
-
-fn bad_request(error: &str, message: &str) -> (StatusCode, String) {
-    (
-        StatusCode::BAD_REQUEST,
-        json!({"error": error, "message": message}).to_string(),
-    )
-}
-
-fn safe_internal(context: &str, error: String) -> (StatusCode, String) {
-    tracing::error!("{context}: {error}");
-    (
-        StatusCode::INTERNAL_SERVER_ERROR,
-        json!({
-            "error": "signup_unavailable",
-            "message": "Signup could not be completed. Please try again.",
-            "retryable": true
-        })
-        .to_string(),
-    )
-}
-
-fn client_idempotency_key(headers: &HeaderMap, body: &SignupBody) -> Option<String> {
-    headers
-        .get("idempotency-key")
-        .and_then(|value| value.to_str().ok())
-        .map(str::to_string)
-        .or_else(|| body.idempotency_key.clone())
-}
-
-fn spawn_vibe_bootstrap(attempt: &crate::resume::AttemptRow) {
-    let Some(branch_id) = attempt.branch_id else {
-        return;
-    };
-    let bot_name = attempt.bot_name.clone();
-    if let Some(hook) = botcoresecrets::hooks::take_workspace_bootstrap_hook() {
-        tokio::spawn(async move {
-            match hook(branch_id, bot_name) {
-                Ok(_) => tracing::info!(
-                    "vibe bootstrap hook: default bot project ready (branch {branch_id})"
-                ),
-                Err(e) => tracing::warn!(
-                    "vibe bootstrap hook failed for branch {branch_id} (non-fatal): {e}"
-                ),
-            }
-        });
-    }
-}
-
+/// Creates or resumes a signup attempt, runs verification and advances setup.
 async fn handle_signup_create(
     service: Arc<SaasService>,
     headers: HeaderMap,
@@ -120,13 +82,51 @@ async fn handle_signup_create(
             .to_string(),
         ));
     }
+    if is_disposable_email(&email) {
+        return Err(bad_request(
+            "disposable_email",
+            "Use a permanent email address to create an account.",
+        ));
+    }
+    let now = Utc::now();
+    let mut conn = service
+        .pool()
+        .get()
+        .map_err(|e| safe_internal("signup pool", format!("DB pool: {e}")))?;
+    let active_existing = load_attempt_by_email(&mut conn, &email)
+        .map_err(|e| safe_internal("signup existing lookup", e))?
+        .is_some_and(|row| {
+            effective_status(row.parsed_status(), row.completed_at, row.expires_at, now)
+                != SignupStatus::Expired
+        });
+    if !active_existing {
+        let since = now - chrono::Duration::hours(24);
+        let identity_attempts = signup_identity_attempt_count(&mut conn, &email, since)
+            .map_err(|e| safe_internal("signup identity attempts", e))?;
+        if identity_attempts >= SIGNUP_IDENTITY_ATTEMPTS_PER_DAY {
+            return Err(rate_limited_signup(
+                "Too many signup attempts for this email address. Please try again later.",
+            ));
+        }
+        if let Some(domain) = email_domain(&email) {
+            let domain_attempts = signup_domain_attempt_count(&mut conn, &domain, since)
+                .map_err(|e| safe_internal("signup domain attempts", e))?;
+            if domain_attempts >= SIGNUP_DOMAIN_ATTEMPTS_PER_DAY {
+                return Err(rate_limited_signup(
+                    "Too many signup attempts for this email domain. Please try again later.",
+                ));
+            }
+        }
+    }
     if chosen_plan == "free"
         && std::env::var("SAAS_DISABLE_CAPACITY_CHECK").as_deref() != Ok("1")
     {
+        let (free_accounts, shared_accounts) = active_plan_accounts(&mut conn)
+            .map_err(|e| safe_internal("signup capacity counts", e))?;
         let capacity = botbilling::server_capacity::calculate_server_capacity(
             &botbilling::server_capacity::ServerCapacityConfig::default(),
-            0,
-            0,
+            free_accounts,
+            shared_accounts,
         );
         if !capacity.new_signups_allowed {
             let cpu_pct = capacity.cpu_usage_pct;
@@ -152,13 +152,9 @@ async fn handle_signup_create(
         }
     }
     let product_config = botbilling::default_product_config();
-    let plan_config = product_config
-        .plans
-        .get(&chosen_plan)
-        .ok_or_else(|| bad_request("invalid_plan", "Invalid plan"))?;
-    let is_custom_plan = matches!(plan_config.price, botbilling::PlanPrice::Custom);
-    let is_free_plan = matches!(plan_config.price, botbilling::PlanPrice::Free);
-    let trial_days = plan_config.trial_days.unwrap_or(0);
+    if !product_config.plans.contains_key(&chosen_plan) {
+        return Err(bad_request("invalid_plan", "Invalid plan"));
+    }
     let template = normalize_template(body.template.as_deref())
         .map_err(|code| bad_request(code, "The selected template path is invalid."))?;
     let provider = normalize_choice_label(body.provider.as_deref());
@@ -187,7 +183,6 @@ async fn handle_signup_create(
         client_idempotency_key(&headers, &body).as_deref(),
         &fingerprint,
     );
-    let now = Utc::now();
     let resume_token = new_resume_token();
     let request_summary = json!({
         "plan": &chosen_plan,
@@ -218,15 +213,8 @@ async fn handle_signup_create(
         locale: body.locale.clone(),
         request_summary,
         support_reference: new_support_reference(),
-        is_free_plan,
-        is_custom_plan,
-        trial_days: trial_days as i32,
     };
     let provided_resume = resume_token_from_headers(&headers);
-    let mut conn = service
-        .pool()
-        .get()
-        .map_err(|e| safe_internal("signup pool", format!("DB pool: {e}")))?;
     let outcome = create_or_resume_attempt(&mut conn, input, now)
         .map_err(|error| {
             if let Some(message) = error.strip_prefix("signup_seller: ") {
@@ -283,9 +271,8 @@ async fn handle_signup_create(
 
     let current = effective_status(attempt.parsed_status(), attempt.completed_at, attempt.expires_at, now);
     if current == SignupStatus::Expired && attempt.parsed_status() != SignupStatus::Expired {
-        attempt.status = SignupStatus::Expired.as_str().to_string();
-        attempt.updated_at = now;
-        save_attempt(&mut conn, &attempt).map_err(|e| safe_internal("signup expiry", e))?;
+        expire_attempt_cleanup_aware(&mut conn, &mut attempt, "signup_expired", now)
+            .map_err(|e| safe_internal("signup expiry", e))?;
     }
 
     let directory_done = matches!(
@@ -307,6 +294,14 @@ async fn handle_signup_create(
             ));
     let mut directory_failed: Option<&'static str> = None;
     if run_directory && attempt.parsed_verification() != VerificationState::Verified {
+        insert_stage(
+            &mut conn,
+            attempt.id,
+            STAGE_DIRECTORY,
+            StageStatus::Pending,
+            Utc::now(),
+        )
+        .map_err(|e| safe_internal("signup directory stage", e))?;
         start_stage(&mut conn, attempt.id, STAGE_DIRECTORY, Utc::now())
             .map_err(|e| safe_internal("signup directory stage start", e))?;
         attempt.updated_at = Utc::now();
@@ -323,7 +318,6 @@ async fn handle_signup_create(
         let stage_now = Utc::now();
         match outcome {
             DirectoryStageOutcome::Provisioned { user_id, verified } => {
-                provision_user_row(&mut conn, &user_id, &attempt.email);
                 attempt.directory_user_id = Some(user_id);
                 finish_stage(&mut conn, attempt.id, STAGE_DIRECTORY, StageStatus::Done, None, stage_now)
                     .map_err(|e| safe_internal("signup directory finish", e))?;

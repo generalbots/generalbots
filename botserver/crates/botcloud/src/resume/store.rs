@@ -3,9 +3,7 @@
 use chrono::{DateTime, Utc};
 use diesel::deserialize::QueryableByName;
 use diesel::prelude::*;
-use diesel::sql_types::{
-    Bool, Int4, Jsonb, Nullable, Text as SqlText, Timestamptz, Uuid as SqlUuid,
-};
+use diesel::sql_types::{Bool, Int4, Jsonb, Nullable, Text as SqlText, Timestamptz, Uuid as SqlUuid};
 use diesel::{OptionalExtension, RunQueryDsl};
 use uuid::Uuid;
 
@@ -18,6 +16,7 @@ email, display_name, bot_name, bot_slug, bot_host, plan, template, locale, \
 request_summary, status, verification_state, setup_stage, last_safe_error, support_reference, \
 tenant_id, org_id, branch_id, bot_id, contact_id, subscription_id, invoice_id, workspace_id, \
 directory_user_id, directory_identity_owned, org_slug, bucket, provider_id, provider_slug, customer_account_id, \
+allocation_started_at, cleanup_state, cleanup_attempted_at, cleanup_error, \
 first_bot_ready, ready_at, verified_at, notification_count, \
 last_notification_at, resend_window_started_at, resend_count_in_window, refresh_count, retry_count, \
 updated_at, expires_at, completed_at";
@@ -89,6 +88,14 @@ pub struct AttemptRow {
     pub provider_slug: Option<String>,
     #[diesel(sql_type = Nullable<SqlUuid>)]
     pub customer_account_id: Option<Uuid>,
+    #[diesel(sql_type = Nullable<Timestamptz>)]
+    pub allocation_started_at: Option<DateTime<Utc>>,
+    #[diesel(sql_type = SqlText)]
+    pub cleanup_state: String,
+    #[diesel(sql_type = Nullable<Timestamptz>)]
+    pub cleanup_attempted_at: Option<DateTime<Utc>>,
+    #[diesel(sql_type = Nullable<SqlText>)]
+    pub cleanup_error: Option<String>,
     #[diesel(sql_type = Bool)]
     pub first_bot_ready: bool,
     #[diesel(sql_type = Nullable<Timestamptz>)]
@@ -172,6 +179,18 @@ pub(crate) fn load_attempt_by_id(
         .map_err(|e| format!("signup attempt lookup: {e}"))
 }
 
+pub(crate) fn load_attempt_by_id_for_update(
+    conn: &mut PgConnection,
+    id: Uuid,
+) -> Result<Option<AttemptRow>, String> {
+    let sql = format!("SELECT {ATTEMPT_COLUMNS} FROM signup_attempts WHERE id = $1 FOR UPDATE");
+    diesel::sql_query(sql.as_str())
+        .bind::<SqlUuid, _>(id)
+        .get_result::<AttemptRow>(conn)
+        .optional()
+        .map_err(|e| format!("signup attempt lookup: {e}"))
+}
+
 pub(crate) fn load_attempt_by_resume_hash(
     conn: &mut PgConnection,
     resume_token_hash: &str,
@@ -222,10 +241,18 @@ pub(crate) fn save_attempt(conn: &mut PgConnection, row: &AttemptRow) -> Result<
     diesel::sql_query(
         "UPDATE signup_attempts SET \
          resume_token_hash = $2, status = $3, verification_state = $4, setup_stage = $5, \
-         last_safe_error = $6, tenant_id = $7, org_id = $8, branch_id = $9, bot_id = $10, \
-         contact_id = $11, subscription_id = $12, invoice_id = $13, workspace_id = $14, \
-         directory_user_id = $15, org_slug = $16, bucket = $17, \
-         provider_id = $18, provider_slug = $19, customer_account_id = $20, \
+         last_safe_error = $6, \
+         tenant_id = COALESCE($7, tenant_id), org_id = COALESCE($8, org_id), \
+         branch_id = COALESCE($9, branch_id), bot_id = COALESCE($10, bot_id), \
+         contact_id = COALESCE($11, contact_id), \
+         subscription_id = COALESCE($12, subscription_id), \
+         invoice_id = COALESCE($13, invoice_id), \
+         workspace_id = COALESCE($14, workspace_id), \
+         directory_user_id = $15, org_slug = COALESCE($16, org_slug), \
+         bucket = COALESCE($17, bucket), \
+         provider_id = COALESCE($18, provider_id), \
+         provider_slug = COALESCE($19, provider_slug), \
+         customer_account_id = COALESCE($20, customer_account_id), \
          first_bot_ready = $21, ready_at = $22, verified_at = $23, notification_count = $24, \
          last_notification_at = $25, resend_window_started_at = $26, resend_count_in_window = $27, \
          refresh_count = $28, retry_count = $29, updated_at = $30, expires_at = $31, \

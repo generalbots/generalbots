@@ -13,6 +13,8 @@ use uuid::Uuid;
 
 use crate::SaasService;
 
+use super::allocation::ensure_allocation;
+use super::cleanup::expire_attempt_cleanup_aware;
 use super::model::{
     PublicSignupStatus, SetupStage, SignupStatus, StageStatus, VerificationState,
     SIGNUP_ATTEMPT_TTL_SECONDS, STAGE_BOT_FILES, STAGE_DIRECTORY, STAGE_ROUTE,
@@ -79,12 +81,12 @@ pub(crate) fn advance_verified_attempt(
     if attempt.parsed_verification() != VerificationState::Verified {
         return Ok(());
     }
+    if let Some(directory_user_id) = attempt.directory_user_id.as_deref() {
+        crate::api::provision_user_row(conn, directory_user_id, &attempt.email);
+    }
     let status = effective_status(attempt.parsed_status(), attempt.completed_at, attempt.expires_at, now);
     if status == SignupStatus::Expired && attempt.parsed_status() != SignupStatus::Expired {
-        attempt.status = SignupStatus::Expired.as_str().to_string();
-        attempt.updated_at = now;
-        release_reservation(conn, attempt.id, now)?;
-        save_attempt(conn, attempt)?;
+        expire_attempt_cleanup_aware(conn, attempt, "advance_expired", now)?;
         return Ok(());
     }
     if matches!(
@@ -96,6 +98,7 @@ pub(crate) fn advance_verified_attempt(
     if status == SignupStatus::NeedsTemplateChoice && !use_default_template {
         return Ok(());
     }
+    ensure_allocation(conn, attempt, now)?;
     if attempt.plan.as_str() == "private-cloud" {
         for stage in [STAGE_BOT_FILES, STAGE_ROUTE] {
             if !matches!(

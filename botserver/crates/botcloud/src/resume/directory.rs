@@ -6,10 +6,19 @@
 
 use crate::api::{directory_url_allows_password, signup_email_verified};
 use crate::SaasService;
+use std::sync::OnceLock;
+use tokio::sync::Semaphore;
 
 use super::model::VerificationState;
 use super::rules::directory_user_id_is_safe;
 use super::store::{mark_directory_identity_owned, AttemptRow};
+
+const DIRECTORY_PROVISIONING_SLOTS: usize = 8;
+
+fn directory_provisioning_slots() -> &'static Semaphore {
+    static SLOTS: OnceLock<Semaphore> = OnceLock::new();
+    SLOTS.get_or_init(|| Semaphore::new(DIRECTORY_PROVISIONING_SLOTS))
+}
 
 pub(crate) enum DirectoryStageOutcome {
     Provisioned { user_id: String, verified: bool },
@@ -91,6 +100,34 @@ fn password_probe_request(
 /// response finds the existing user by email before importing. Keep a new
 /// identity bound to its attempt even if the session endpoint is unavailable.
 pub(crate) async fn provision_directory_identity(
+    service: &SaasService,
+    attempt: &AttemptRow,
+    password: Option<&str>,
+) -> DirectoryStageOutcome {
+    let acquired = tokio::time::timeout(
+        std::time::Duration::from_secs(5),
+        directory_provisioning_slots().acquire(),
+    )
+    .await;
+    let permit = match acquired {
+        Ok(Ok(permit)) => permit,
+        _ => {
+            tracing::warn!(
+                "signup directory provisioning busy; deferring attempt {}",
+                attempt.id
+            );
+            return DirectoryStageOutcome::Failed {
+                code: "directory_busy",
+                verification: VerificationState::Unknown,
+            };
+        }
+    };
+    let outcome = provision_directory_identity_inner(service, attempt, password).await;
+    drop(permit);
+    outcome
+}
+
+async fn provision_directory_identity_inner(
     service: &SaasService,
     attempt: &AttemptRow,
     password: Option<&str>,

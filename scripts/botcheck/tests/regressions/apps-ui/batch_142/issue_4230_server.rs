@@ -253,3 +253,133 @@ fn issue_4230_server_resume_rules_and_security_contracts() {
     require_text(&migration, "WHERE status NOT IN ('cancelled', 'expired')", "active attempt index");
     require_text(&migration, "idx_signup_attempts_active_idempotency", "active idempotency index");
 }
+
+#[test]
+fn issue_4649_deferred_allocation_and_provisional_cleanup_contracts() {
+    let migration = read("botserver/migrations/6.10.16-signup-provisional-cleanup/up.sql");
+    let allocation = read("botserver/crates/botcloud/src/resume/allocation.rs");
+    let store_create = read("botserver/crates/botcloud/src/resume/store_create.rs");
+    let store = read("botserver/crates/botcloud/src/resume/store.rs");
+    let cleanup = read("botserver/crates/botcloud/src/resume/cleanup.rs");
+    let cleanup_sql = read("botserver/crates/botcloud/src/resume/cleanup_sql.rs");
+    let provision = read("botserver/crates/botcloud/src/resume/provision.rs");
+    let signup = read("botserver/crates/botcloud/src/api/signup.rs");
+    let signup_resume = read("botserver/crates/botcloud/src/api/signup_resume.rs");
+    let directory = read("botserver/crates/botcloud/src/resume/directory.rs");
+    let background = read("botserver/src/main_module/background.rs");
+
+    for needle in [
+        "allocation_started_at TIMESTAMPTZ",
+        "cleanup_state TEXT NOT NULL DEFAULT 'none'",
+        "cleanup_attempted_at TIMESTAMPTZ",
+        "cleanup_error TEXT",
+        "idx_signup_attempts_cleanup",
+        "signup_provisional_cleanup_audit",
+        "resource_type TEXT NOT NULL",
+    ] {
+        require_text(&migration, needle, "signup cleanup migration");
+    }
+
+    for needle in [
+        "pub(crate) fn ensure_allocation",
+        "pub(crate) fn active_plan_accounts",
+        "pub(crate) fn signup_identity_attempt_count",
+        "pub(crate) fn signup_domain_attempt_count",
+        "create_organization_inner",
+        "create_branch_inner",
+        "create_bot_inner",
+        "create_xrm_contact_inner",
+        "create_free_subscription_inner",
+        "create_cloud_workspace_inner",
+        "bind_signup_customer_inner",
+        "trial subscription requires a verified voucher or paid checkout",
+        "cleanup_state = 'none', cleanup_error = NULL",
+    ] {
+        require_text(&allocation, needle, "deferred allocation");
+    }
+
+    require_text(&store_create, "reserve_address", "attempt creation reserves only the address");
+    require_text(&store_create, "cleanup_provisional_resources_in_tx", "expired attempts are cleaned before reuse");
+    for forbidden in [
+        "create_organization_inner",
+        "create_branch_inner",
+        "create_bot_inner",
+        "create_xrm_contact_inner",
+        "create_free_subscription_inner",
+        "create_cloud_workspace_inner",
+        "bind_signup_customer_inner",
+        "is_free_plan",
+        "is_custom_plan",
+        "trial_days",
+    ] {
+        forbid_text(&store_create, forbidden, "pre-verification allocation removed");
+    }
+    require_text(&store, "allocation_started_at, cleanup_state, cleanup_attempted_at, cleanup_error", "attempt cleanup columns");
+    require_text(&store, "tenant_id = COALESCE($7, tenant_id)", "save preserves allocated owners");
+
+    for needle in [
+        "pub struct SweepSummary",
+        "pub fn sweep_provisional_cleanup",
+        "verification_state <> 'verified'",
+        "cleanup_state IN ('none', 'failed')",
+        "cleanup_state = 'failed'",
+        "pub(crate) fn expire_attempt_cleanup_aware",
+        "pub(crate) fn cleanup_provisional_resources_in_tx",
+        "SAVEPOINT signup_cleanup",
+    ] {
+        require_text(&cleanup, needle, "provisional cleanup sweep");
+    }
+    for table in [
+        "saas_commercial_record_links",
+        "saas_customer_service_bindings",
+        "saas_customer_accounts",
+        "bot_shared_memory",
+        "workflow_executions",
+        "billing_invoice_items",
+        "billing_invoices",
+        "billing_recurring",
+        "cloud_workspaces",
+        "xrm_contacts",
+        "DELETE FROM bots",
+        "DELETE FROM branches",
+        "DELETE FROM organizations",
+        "signup_provisional_cleanup_audit",
+    ] {
+        require_text(&cleanup_sql, table, "FK-safe cleanup deletion");
+    }
+    let position = |needle: &str| cleanup_sql.find(needle).unwrap_or(usize::MAX);
+    assert!(position("DELETE FROM saas_customer_accounts") < position("DELETE FROM organizations"));
+    assert!(position("DELETE FROM saas_commercial_record_links") < position("DELETE FROM organizations"));
+    assert!(position("DELETE FROM bot_shared_memory") < position("DELETE FROM bots"));
+    assert!(position("DELETE FROM workflow_executions") < position("DELETE FROM bots"));
+    assert!(position("DELETE FROM bots") < position("DELETE FROM branches"));
+    assert!(position("DELETE FROM branches") < position("DELETE FROM organizations"));
+
+    for needle in [
+        "ensure_allocation(conn, attempt, now)?;",
+        "crate::api::provision_user_row",
+        "expire_attempt_cleanup_aware",
+    ] {
+        require_text(&provision, needle, "post-verification allocation wiring");
+    }
+
+    for needle in [
+        "is_disposable_email(&email)",
+        "\"disposable_email\"",
+        "signup_identity_attempt_count",
+        "signup_domain_attempt_count",
+        "active_plan_accounts",
+        "SIGNUP_IDENTITY_ATTEMPTS_PER_DAY",
+        "SIGNUP_DOMAIN_ATTEMPTS_PER_DAY",
+        "rate_limited_signup",
+        "insert_stage",
+    ] {
+        require_text(&signup, needle, "signup validation and capacity gate");
+    }
+    require_text(&signup_resume, "expire_attempt_cleanup_aware", "resume expiry cleanup");
+    require_text(&signup_resume, "cleanup_provisional_resources_standalone", "start-over cleanup");
+    require_text(&directory, "DIRECTORY_PROVISIONING_SLOTS", "bounded directory provisioning");
+    require_text(&directory, "\"directory_busy\"", "directory queue backpressure");
+    require_text(&background, "start_signup_cleanup_sweep", "periodic cleanup sweep registration");
+    require_text(&background, "sweep_provisional_cleanup", "periodic cleanup sweep call");
+}

@@ -29,6 +29,65 @@ pub fn normalize_plan(raw: Option<&str>) -> String {
     }
 }
 
+/// #4649 — per-identity and per-domain attempt ceilings inside the rolling
+/// 24h window. They stop start-over/cancel loops from minting unlimited
+/// attempts while still allowing a legitimate retry after a failed attempt.
+pub const SIGNUP_IDENTITY_ATTEMPTS_PER_DAY: i64 = 3;
+pub const SIGNUP_DOMAIN_ATTEMPTS_PER_DAY: i64 = 10;
+
+/// Common throwaway mailbox domains. Subdomains of a listed domain are also
+/// refused. This is deliberately a small, explicit list: operator-configured
+/// capacity and per-domain limits remain the primary controls.
+const DISPOSABLE_EMAIL_DOMAINS: &[&str] = &[
+    "10minutemail.com",
+    "20minutemail.com",
+    "burnermail.io",
+    "discard.email",
+    "dispostable.com",
+    "emailondeck.com",
+    "fakeinbox.com",
+    "getnada.com",
+    "guerrillamail.com",
+    "guerrillamail.net",
+    "inboxkitten.com",
+    "luxusmail.org",
+    "maildrop.cc",
+    "mailinator.com",
+    "mailnesia.com",
+    "mintemail.com",
+    "mohmal.com",
+    "mytemp.email",
+    "sharklasers.com",
+    "spamgourmet.com",
+    "temp-mail.org",
+    "tempail.com",
+    "tempmail.com",
+    "throwawaymail.com",
+    "trashmail.com",
+    "yopmail.com",
+];
+
+/// Extracts the lowercase domain part of an address.
+pub fn email_domain(email: &str) -> Option<String> {
+    let (local, domain) = email.trim().rsplit_once('@')?;
+    let domain = domain.trim().trim_end_matches('.').to_ascii_lowercase();
+    if local.is_empty() || domain.is_empty() || !domain.contains('.') {
+        return None;
+    }
+    Some(domain)
+}
+
+pub fn is_disposable_email_domain(domain: &str) -> bool {
+    let domain = domain.trim().trim_end_matches('.').to_ascii_lowercase();
+    DISPOSABLE_EMAIL_DOMAINS
+        .iter()
+        .any(|blocked| domain == *blocked || domain.ends_with(&format!(".{blocked}")))
+}
+
+pub fn is_disposable_email(email: &str) -> bool {
+    email_domain(email).is_some_and(|domain| is_disposable_email_domain(&domain))
+}
+
 pub fn normalize_choice_label(raw: Option<&str>) -> Option<String> {
     let value = raw?.trim();
     if value.is_empty()
