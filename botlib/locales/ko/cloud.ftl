@@ -496,4 +496,3 @@ cloud-quote-tax-included = 세금 포함
 cloud-quote-tax-excluded = 세금 별도
 cloud-quote-trial = {days}일 체험
 cloud-quote-lines = 항목별 청구
-cloud-settings-network-error = 네트워크 오류:

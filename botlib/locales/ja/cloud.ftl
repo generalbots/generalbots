@@ -496,4 +496,3 @@ cloud-quote-tax-included = 税込み
 cloud-quote-tax-excluded = 税抜き
 cloud-quote-trial = {days}日間トライアル
 cloud-quote-lines = 明細
-cloud-settings-network-error = ネットワークエラー:

@@ -498,4 +498,3 @@ cloud-quote-tax-included = Tax included
 cloud-quote-tax-excluded = Tax excluded
 cloud-quote-trial = {days}-day trial
 cloud-quote-lines = Itemized charges
-cloud-settings-network-error = Network error:

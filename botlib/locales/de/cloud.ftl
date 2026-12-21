@@ -496,4 +496,3 @@ cloud-quote-tax-included = Steuer inklusive
 cloud-quote-tax-excluded = Steuer zuzüglich
 cloud-quote-trial = {days}-tägige Testphase
 cloud-quote-lines = Einzelposten
-cloud-settings-network-error = Netzwerkfehler:

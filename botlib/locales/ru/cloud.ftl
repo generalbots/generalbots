@@ -498,4 +498,3 @@ cloud-quote-tax-included = Налог включён
 cloud-quote-tax-excluded = Налог не включён
 cloud-quote-trial = Пробный период {days} дн.
 cloud-quote-lines = Детализация начислений
-cloud-settings-network-error = Ошибка сети:

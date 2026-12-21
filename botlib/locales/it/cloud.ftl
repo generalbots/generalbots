@@ -498,4 +498,3 @@ cloud-quote-tax-included = Tassa inclusa
 cloud-quote-tax-excluded = Tassa esclusa
 cloud-quote-trial = Prova di {days} giorni
 cloud-quote-lines = Voci dettagliate
-cloud-settings-network-error = Errore di rete:

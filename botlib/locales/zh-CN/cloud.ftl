@@ -496,4 +496,3 @@ cloud-quote-tax-included = 含税
 cloud-quote-tax-excluded = 不含税
 cloud-quote-trial = {days} 天试用
 cloud-quote-lines = 费用明细
-cloud-settings-network-error = 网络错误：
