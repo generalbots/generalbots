@@ -213,7 +213,10 @@
     var from = event.target && event.target.closest ? event.target.closest("[data-help]") : null;
     if (!from) return;
     var to = event.relatedTarget && event.relatedTarget.closest ? event.relatedTarget.closest("[data-help]") : null;
-    if (!to) hideStatusHelp(true);
+    if (!to) {
+      helpDwellUnlocked = false;
+      hideStatusHelp(true);
+    }
   }, true);
   document.addEventListener("focusin", function (event) {
     var el = event.target && event.target.closest ? event.target.closest("[data-help]") : null;
