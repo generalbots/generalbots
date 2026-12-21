@@ -1224,6 +1224,7 @@ retail-branch-outlet = 지점 3 — 아울렛
 
 # semantic i18n key (#2542)
 retail-todays-revenue = 오늘 매출
+retail-revenue = 매출
 
 # semantic i18n key (#2542)
 retail-low-stock-skus = 재고 부족 SKU

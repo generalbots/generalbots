@@ -279,6 +279,7 @@
       </span>
       <span class="window-statusbar-metrics" hidden></span>
       <span class="window-statusbar-selection" hidden></span>
+      <span class="window-statusbar-help" role="status" aria-live="polite" hidden></span>
       <span class="window-statusbar-spacer"></span>
       <span class="window-statusbar-connection" hidden></span>
       <span class="window-statusbar-title" title="${safeTitle}">${safeTitle}</span>

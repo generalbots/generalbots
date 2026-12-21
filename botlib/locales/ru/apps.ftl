@@ -1224,6 +1224,7 @@ retail-branch-outlet = Сектор 3 — выбытие
 
 # semantic i18n key (#2542)
 retail-todays-revenue = Сегодняшние доходы
+retail-revenue = Доходы
 
 # semantic i18n key (#2542)
 retail-low-stock-skus = Низкий запас

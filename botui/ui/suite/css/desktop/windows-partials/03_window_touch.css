@@ -227,6 +227,24 @@
   box-shadow: none;
 }
 
+.window-statusbar .window-statusbar-help {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 42%;
+  padding: 0 6px;
+  border-radius: var(--id-radius-sm);
+  color: var(--id-text-secondary, var(--win-titlebar-text, var(--id-muted)));
+  font-style: italic;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.window-statusbar .window-statusbar-help[hidden] {
+  display: none !important;
+}
+
 .window-statusbar .window-statusbar-progress {
   flex: 0 1 180px;
   max-width: 28%;

@@ -1224,6 +1224,7 @@ retail-branch-outlet = 支店 3 — アウトレット
 
 # semantic i18n key (#2542)
 retail-todays-revenue = 本日の売上
+retail-revenue = 売上
 
 # semantic i18n key (#2542)
 retail-low-stock-skus = 在庫僅少 SKU

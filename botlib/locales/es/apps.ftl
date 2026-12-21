@@ -1222,6 +1222,7 @@ retail-branch-outlet = Sucursal 3 — Outlet
 
 # semantic i18n key (#2542)
 retail-todays-revenue = Ingresos de hoy
+retail-revenue = Ingresos
 
 # semantic i18n key (#2542)
 retail-low-stock-skus = SKU con poco stock

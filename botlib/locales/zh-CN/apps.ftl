@@ -1224,6 +1224,7 @@ retail-branch-outlet = 分店 3 — 奥特莱斯
 
 # semantic i18n key (#2542)
 retail-todays-revenue = 今日收入
+retail-revenue = 收入
 
 # semantic i18n key (#2542)
 retail-low-stock-skus = 低库存 SKU
