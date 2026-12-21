@@ -4,3 +4,4 @@ botui/ui/suite/tests/issue_4207_table_layout_offline.js	pending-review	suite-off
 botui/ui/suite/tests/issue_4210_docx_table_save_offline.js	pending-review	suite-office	none	-	reviewed-rust-botcheck-only
 botui/ui/suite/tests/issue_4268_zero_duration_milestone_offline.js	pending-review	suite-project	none	-	reviewed-rust-botcheck-only
 botui/ui/suite/tests/issue_4420_database_row_editor_offline.js	pending-review	suite-database	none	-	reviewed-rust-botcheck-only
+botui/ui/suite/tests/issue_4471_vibe_cancel_before_poll_offline.js	pending-review	suite-vibe	none	-	reviewed-rust-botcheck-only
