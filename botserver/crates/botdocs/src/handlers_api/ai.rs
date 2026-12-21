@@ -1,10 +1,29 @@
 use crate::types::{
     AiRequest, AiResponse, DocsAiRequest, DocsAiResponse, SpellcheckCorrection, SpellcheckResponse,
 };
-use axum::{extract::State, http::StatusCode, response::IntoResponse, Json};
+use axum::extract::{Extension, State};
+use axum::{http::StatusCode, response::IntoResponse, Json};
+use botsecurity_auth::auth_api::types::AuthenticatedUser;
 use std::sync::Arc;
 
 use crate::state::DocState;
+
+pub(super) fn settings_for(
+    state: &DocState,
+    user: Option<&AuthenticatedUser>,
+) -> botcore::config::ModelSettings {
+    let (org_id, privileged) = match user {
+        Some(user) => (
+            user.organization_id,
+            user.metadata.contains_key("desktop_local")
+                || user.is_super_admin()
+                || (user.is_admin() && user.organization_id.is_none()),
+        ),
+        None => (None, false),
+    };
+    botcore::config::ConfigManager::new((*state.pool).clone())
+        .platform_model_settings_for_principal(org_id, privileged)
+}
 
 /// Where selected document text is processed. This is the same endpoint
 /// `llm_complete` calls, so the consent notice can never advertise a different
@@ -79,10 +98,14 @@ pub fn describe_processing_endpoint(endpoint: &str) -> (Option<String>, &'static
 /// configured so callers can fall back to local logic. The `LLM_URL`,
 /// `LLM_KEY` and `LLM_MODEL` process variables are no longer read (#3243):
 /// Settings writes `gbo/llm` and the resolver below is the only reader.
-async fn llm_complete(system_prompt: &str, user_prompt: &str) -> Result<String, Option<String>> {
-    let settings = botcore::config::ModelSettings::load();
-    let (llm_url, llm_key, llm_model) = (settings.url, settings.key, settings.model);
-    if llm_url.is_empty() || llm_key.is_empty() {
+async fn llm_complete(
+    settings: &botcore::config::ModelSettings,
+    system_prompt: &str,
+    user_prompt: &str,
+) -> Result<String, Option<String>> {
+    let (llm_url, llm_key, llm_model) =
+        (settings.url.clone(), settings.key.clone(), settings.model.clone());
+    if llm_url.is_empty() {
         return Err(None); // LLM not configured — caller falls back
     }
     let model = if llm_model.is_empty() {
@@ -124,11 +147,14 @@ async fn llm_complete(system_prompt: &str, user_prompt: &str) -> Result<String, 
         .build()
         .map_err(|e| Some(format!("Failed to build LLM client: {e}")))?;
 
-    let resp = client
+    let mut request = client
         .post(&llm_url)
-        .header("Authorization", format!("Bearer {llm_key}"))
         .header("x-opencode-session", uuid::Uuid::new_v4().to_string())
-        .json(&body)
+        .json(&body);
+    if !llm_key.is_empty() {
+        request = request.header("Authorization", format!("Bearer {llm_key}"));
+    }
+    let resp = request
         .send()
         .await
         .map_err(|e| Some(format!("LLM request failed: {e}")))?;
@@ -205,9 +231,11 @@ fn fallback_docs_ai(command: &str) -> String {
 }
 
 pub async fn handle_docs_ai(
-    State(_state): State<Arc<DocState>>,
+    State(state): State<Arc<DocState>>,
+    user: Option<Extension<AuthenticatedUser>>,
     Json(req): Json<DocsAiRequest>,
 ) -> impl IntoResponse {
+    let settings = settings_for(&state, user.as_ref().map(|Extension(user)| user));
     // The editor sends `{id, action, prompt}`; the natural-language `command`
     // is optional. Prefer the action when present so both payloads work.
     let command = match req.command.clone() {
@@ -252,7 +280,7 @@ pub async fn handle_docs_ai(
         } else {
             format!("Command: {}\n\nText:\n{}", instruction, text)
         };
-        match llm_complete(system_prompt, &user_prompt).await {
+        match llm_complete(&settings, system_prompt, &user_prompt).await {
             Ok(result) => {
                 return Json(DocsAiResponse {
                     response: result,
@@ -303,8 +331,13 @@ fn fallback_ai(req: &AiRequest) -> AiResponse {
     }
 }
 
-async fn ai_action(req: &AiRequest, system_prompt: &str, user_prompt: &str) -> AiResponse {
-    match llm_complete(system_prompt, user_prompt).await {
+async fn ai_action(
+    settings: &botcore::config::ModelSettings,
+    req: &AiRequest,
+    system_prompt: &str,
+    user_prompt: &str,
+) -> AiResponse {
+    match llm_complete(settings, system_prompt, user_prompt).await {
         Ok(content) => AiResponse {
             result: "success".to_string(),
             content,
@@ -328,49 +361,64 @@ fn text_or_selected(req: &AiRequest) -> String {
 }
 
 pub async fn handle_ai_summarize(
+    State(state): State<Arc<DocState>>,
+    user: Option<Extension<AuthenticatedUser>>,
     Json(req): Json<AiRequest>,
 ) -> Result<Json<AiResponse>, (StatusCode, Json<serde_json::Value>)> {
+    let settings = settings_for(&state, user.as_ref().map(|Extension(user)| user));
     let text = text_or_selected(&req);
     let system = "You are a summarization assistant. Summarize the given text concisely, \
         preserving the key facts. Return ONLY a JSON object with key \"response\" containing the summary.";
     let user = format!("Summarize this text:\n\n{}", text);
-    Ok(Json(ai_action(&req, system, &user).await))
+    Ok(Json(ai_action(&settings, &req, system, &user).await))
 }
 
 pub async fn handle_ai_expand(
+    State(state): State<Arc<DocState>>,
+    user: Option<Extension<AuthenticatedUser>>,
     Json(req): Json<AiRequest>,
 ) -> Result<Json<AiResponse>, (StatusCode, Json<serde_json::Value>)> {
+    let settings = settings_for(&state, user.as_ref().map(|Extension(user)| user));
     let text = text_or_selected(&req);
     let system = "You are a writing assistant. Expand the given text with additional relevant \
         details and examples, keeping the original meaning. Return ONLY a JSON object with key \"response\".";
     let user = format!("Expand this text:\n\n{}", text);
-    Ok(Json(ai_action(&req, system, &user).await))
+    Ok(Json(ai_action(&settings, &req, system, &user).await))
 }
 
 pub async fn handle_ai_improve(
+    State(state): State<Arc<DocState>>,
+    user: Option<Extension<AuthenticatedUser>>,
     Json(req): Json<AiRequest>,
 ) -> Result<Json<AiResponse>, (StatusCode, Json<serde_json::Value>)> {
+    let settings = settings_for(&state, user.as_ref().map(|Extension(user)| user));
     let text = text_or_selected(&req);
     let system = "You are a professional editor. Improve the given text: fix grammar, spelling, \
         clarity and flow while preserving meaning. Return ONLY a JSON object with key \"response\".";
     let user = format!("Improve this text:\n\n{}", text);
-    Ok(Json(ai_action(&req, system, &user).await))
+    Ok(Json(ai_action(&settings, &req, system, &user).await))
 }
 
 pub async fn handle_ai_simplify(
+    State(state): State<Arc<DocState>>,
+    user: Option<Extension<AuthenticatedUser>>,
     Json(req): Json<AiRequest>,
 ) -> Result<Json<AiResponse>, (StatusCode, Json<serde_json::Value>)> {
+    let settings = settings_for(&state, user.as_ref().map(|Extension(user)| user));
     let text = text_or_selected(&req);
     let system =
         "You are a plain-language editor. Rewrite the given text more simply and concisely, \
         using everyday words. Return ONLY a JSON object with key \"response\".";
     let user = format!("Simplify this text:\n\n{}", text);
-    Ok(Json(ai_action(&req, system, &user).await))
+    Ok(Json(ai_action(&settings, &req, system, &user).await))
 }
 
 pub async fn handle_ai_translate(
+    State(state): State<Arc<DocState>>,
+    user: Option<Extension<AuthenticatedUser>>,
     Json(req): Json<AiRequest>,
 ) -> Result<Json<AiResponse>, (StatusCode, Json<serde_json::Value>)> {
+    let settings = settings_for(&state, user.as_ref().map(|Extension(user)| user));
     let text = text_or_selected(&req);
     let lang = req
         .translate_lang
@@ -382,23 +430,29 @@ pub async fn handle_ai_translate(
         structure EXACTLY in place - translate only the human-readable text between tags/markers. \
         Return ONLY a JSON object with key \"response\" containing the translated document.";
     let user = format!("Translate this document into {lang}:\n\n{}", text);
-    Ok(Json(ai_action(&req, system, &user).await))
+    Ok(Json(ai_action(&settings, &req, system, &user).await))
 }
 
 pub async fn handle_ai_custom(
+    State(state): State<Arc<DocState>>,
+    user: Option<Extension<AuthenticatedUser>>,
     Json(req): Json<AiRequest>,
 ) -> Result<Json<AiResponse>, (StatusCode, Json<serde_json::Value>)> {
+    let settings = settings_for(&state, user.as_ref().map(|Extension(user)| user));
     let text = text_or_selected(&req);
     let system =
         "You are an AI writing assistant. Apply the user's requested transformation to the \
         given text. Return ONLY a JSON object with key \"response\" containing the resulting text.";
     let user = format!("Request: {}\n\nText:\n{}", req.prompt, text);
-    Ok(Json(ai_action(&req, system, &user).await))
+    Ok(Json(ai_action(&settings, &req, system, &user).await))
 }
 
 pub async fn handle_ai_spellcheck(
+    State(state): State<Arc<DocState>>,
+    user: Option<Extension<AuthenticatedUser>>,
     Json(req): Json<AiRequest>,
 ) -> Result<Json<SpellcheckResponse>, (StatusCode, Json<serde_json::Value>)> {
+    let settings = settings_for(&state, user.as_ref().map(|Extension(user)| user));
     let text = match req.selected_text.clone() {
         Some(text) => text,
         None => String::new(),
@@ -419,7 +473,7 @@ pub async fn handle_ai_spellcheck(
         \"to\": \"<corrected word or phrase>\"}. Include only words that are actually misspelled or \
         grammatically wrong. Do not change meaning or style. If nothing is wrong, return an empty array.";
     let user = format!("Check this text:\n\n{}", text);
-    match llm_complete(system, &user).await {
+    match llm_complete(&settings, system, &user).await {
         Ok(content) => {
             let parsed: serde_json::Value = match serde_json::from_str(&content) {
                 Ok(value) => value,

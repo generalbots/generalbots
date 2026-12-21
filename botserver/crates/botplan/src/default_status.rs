@@ -17,16 +17,24 @@ pub async fn handle_plan_ai_assist(
     headers: axum::http::HeaderMap,
     Json(req): Json<PlanAiRequest>,
 ) -> axum::response::Response {
-    if let Err(refusal) = crate::auth::Caller::from_headers(&headers) {
-        return refusal.into_response();
-    }
-    let url = botcore::config::llm_url();
+    let caller = match crate::auth::Caller::from_headers(&headers) {
+        Ok(caller) => caller,
+        Err(refusal) => return refusal.into_response(),
+    };
+    // #4648 — scope the deployment fallback to the caller's organization.
+    let settings = match super::POOL.get().cloned().flatten() {
+        Some(pool) => botcore::config::ConfigManager::new(pool)
+            .platform_model_settings_for_principal(caller.org_id, caller.org_id.is_none()),
+        None if caller.org_id.is_none() => botcore::config::ModelSettings::load(),
+        None => botcore::config::free_model_settings(),
+    };
+    let url = settings.url;
     if url.trim().is_empty() {
         return Json(serde_json::json!({ "ok": false, "error": "llm_not_configured" }))
             .into_response();
     }
-    let key = botcore::config::llm_key();
-    let model = botcore::config::llm_model();
+    let key = settings.key;
+    let model = settings.model;
     if model.trim().is_empty() {
         return Json(serde_json::json!({ "ok": false, "error": "llm_model_not_configured" }))
             .into_response();

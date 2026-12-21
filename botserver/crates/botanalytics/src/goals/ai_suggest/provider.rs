@@ -170,9 +170,16 @@ pub(crate) fn resolve_endpoint(
     org_id: uuid::Uuid,
     branch_id: uuid::Uuid,
     bot_id: uuid::Uuid,
+    platform_entitled: bool,
 ) -> Result<LlmEndpoint, ConfigGap> {
     let tenant_path = format!("gbo/{org_id}/{branch_id}/{bot_id}");
-    let central = source.vault(CENTRAL_LLM_PATH);
+    // #4648 — unentitled tenants never read the operator-owned global secret;
+    // they may only use their own Settings → Model scope or per-bot secret.
+    let central = if platform_entitled {
+        source.vault(CENTRAL_LLM_PATH)
+    } else {
+        source.vault(&format!("gbo/org/{org_id}/llm"))
+    };
     let tenant = if tenant_path == CENTRAL_LLM_PATH {
         None
     } else {

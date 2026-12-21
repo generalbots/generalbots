@@ -4,13 +4,22 @@ use log::{debug, trace};
 use rhai::{Dynamic, Engine, EvalAltResult, Map, Position};
 
 pub fn register_ai_tools_keywords(state: Arc<dyn BasicRuntime>, user: UserSession, engine: &mut Engine) {
-    register_translate_keyword(state.clone(), user.clone(), engine);
+    // #4648 — resolve the bot's scoped model settings once for every keyword
+    // registration, never the operator key for an unentitled tenant bot.
+    let settings = botcore::config::ConfigManager::new(state.db_pool().clone())
+        .platform_model_settings(&user.bot_id);
+    register_translate_keyword(state.clone(), user.clone(), settings.clone(), engine);
     register_ocr_keyword(state.clone(), user.clone(), engine);
-    register_sentiment_keyword(state.clone(), user.clone(), engine);
-    register_classify_keyword(state, user, engine);
+    register_sentiment_keyword(state.clone(), user.clone(), settings.clone(), engine);
+    register_classify_keyword(state, user, settings, engine);
 }
 
-fn register_translate_keyword(_state: Arc<dyn BasicRuntime>, _user: UserSession, engine: &mut Engine) {
+fn register_translate_keyword(
+    _state: Arc<dyn BasicRuntime>,
+    _user: UserSession,
+    settings: botcore::config::ModelSettings,
+    engine: &mut Engine,
+) {
     if let Err(e) = engine
         .register_custom_syntax(
             ["TRANSLATE", "$expr$", ",", "$expr$"],
@@ -19,6 +28,7 @@ fn register_translate_keyword(_state: Arc<dyn BasicRuntime>, _user: UserSession,
                 let text = context.eval_expression_tree(&inputs[0])?.to_string();
                 let target_lang = context.eval_expression_tree(&inputs[1])?.to_string();
                 trace!("TRANSLATE to {}", target_lang);
+                let settings = settings.clone();
                 let (tx, rx) = std::sync::mpsc::channel();
                 std::thread::spawn(move || {
                     let rt = match tokio::runtime::Runtime::new() {
@@ -31,7 +41,7 @@ fn register_translate_keyword(_state: Arc<dyn BasicRuntime>, _user: UserSession,
                             return;
                         }
                     };
-                    let result = rt.block_on(async { translate_text(&text, &target_lang).await });
+                    let result = rt.block_on(async { translate_text(&text, &target_lang, &settings).await });
                     if let Err(e) = tx.send(result) {
                         log::warn!("AI tools keyword: result channel send failed: {e}");
                     }
@@ -97,11 +107,17 @@ fn register_ocr_keyword(_state: Arc<dyn BasicRuntime>, _user: UserSession, engin
     debug!("Registered OCR keyword");
 }
 
-fn register_sentiment_keyword(_state: Arc<dyn BasicRuntime>, _user: UserSession, engine: &mut Engine) {
+fn register_sentiment_keyword(
+    _state: Arc<dyn BasicRuntime>,
+    _user: UserSession,
+    settings: botcore::config::ModelSettings,
+    engine: &mut Engine,
+) {
     if let Err(e) = engine
         .register_custom_syntax(["SENTIMENT", "$expr$"], false, move |context, inputs| {
             let text = context.eval_expression_tree(&inputs[0])?.to_string();
             trace!("SENTIMENT analysis");
+            let settings = settings.clone();
             let (tx, rx) = std::sync::mpsc::channel();
             let text_clone = text.clone();
             std::thread::spawn(move || {
@@ -115,7 +131,7 @@ fn register_sentiment_keyword(_state: Arc<dyn BasicRuntime>, _user: UserSession,
                         return;
                     }
                 };
-                let result = rt.block_on(async { analyze_sentiment(&text_clone).await });
+                let result = rt.block_on(async { analyze_sentiment(&text_clone, &settings).await });
                 if let Err(e) = tx.send(result) {
                     log::warn!("AI tools keyword: result channel send failed: {e}");
                 }
@@ -140,7 +156,12 @@ fn register_sentiment_keyword(_state: Arc<dyn BasicRuntime>, _user: UserSession,
     debug!("Registered SENTIMENT keyword");
 }
 
-fn register_classify_keyword(_state: Arc<dyn BasicRuntime>, _user: UserSession, engine: &mut Engine) {
+fn register_classify_keyword(
+    _state: Arc<dyn BasicRuntime>,
+    _user: UserSession,
+    settings: botcore::config::ModelSettings,
+    engine: &mut Engine,
+) {
     if let Err(e) = engine
         .register_custom_syntax(
             ["CLASSIFY", "$expr$", ",", "$expr$"],
@@ -170,6 +191,7 @@ fn register_classify_keyword(_state: Arc<dyn BasicRuntime>, _user: UserSession, 
                         .map(|s| s.trim().to_string())
                         .collect()
                 };
+                let settings = settings.clone();
                 let (tx, rx) = std::sync::mpsc::channel();
                 std::thread::spawn(move || {
                     let rt = match tokio::runtime::Runtime::new() {
@@ -182,7 +204,7 @@ fn register_classify_keyword(_state: Arc<dyn BasicRuntime>, _user: UserSession, 
                             return;
                         }
                     };
-                    let result = rt.block_on(async { classify_text(&text, &cat_list).await });
+                    let result = rt.block_on(async { classify_text(&text, &cat_list, &settings).await });
                     if let Err(e) = tx.send(result) {
                         log::warn!("AI tools keyword: result channel send failed: {e}");
                     }
@@ -210,21 +232,27 @@ fn register_classify_keyword(_state: Arc<dyn BasicRuntime>, _user: UserSession, 
 async fn translate_text(
     text: &str,
     target_lang: &str,
+    settings: &botcore::config::ModelSettings,
 ) -> Result<String, Box<dyn std::error::Error + Send + Sync>> {
-    // #3243 — Settings → Model owns the endpoint; `LLM_URL` is gone.
-    let llm_url = botcore::config::llm_url();
+    // #3243/#4648 — scoped model settings; never the platform key for a
+    // tenant without entitlement.
     let prompt = format!(
         "Translate to {}. Return ONLY the translation:\n\n{}",
         target_lang, text
     );
     let client = reqwest::Client::new();
-    let response = client
-        .post(format!("{}/v1/chat/completions", llm_url))
+    let model = if settings.model.trim().is_empty() { "default" } else { settings.model.as_str() };
+    let mut request = client
+        .post(format!("{}/v1/chat/completions", settings.url.trim_end_matches('/')))
         .json(&serde_json::json!({
-            "model": "default",
+            "model": model,
             "messages": [{"role": "user", "content": prompt}],
             "temperature": 0.1
-        }))
+        }));
+    if !settings.key.trim().is_empty() {
+        request = request.header("Authorization", format!("Bearer {}", settings.key.trim()));
+    }
+    let response = request
         .send()
         .await?
         .json::<serde_json::Value>()
@@ -284,9 +312,9 @@ async fn perform_ocr(image_path: &str) -> Result<String, Box<dyn std::error::Err
 
 async fn analyze_sentiment(
     text: &str,
+    settings: &botcore::config::ModelSettings,
 ) -> Result<Dynamic, Box<dyn std::error::Error + Send + Sync>> {
-    // #3243 — Settings → Model owns the endpoint; `LLM_URL` is gone.
-    let llm_url = botcore::config::llm_url();
+    // #3243/#4648 — scoped model settings.
     let prompt = format!(
         r#"Analyze sentiment. Return JSON only:
 {{"sentiment":"positive/negative/neutral","score":-100 to 100,"urgent":true/false}}
@@ -295,13 +323,18 @@ Text: {}"#,
         text
     );
     let client = reqwest::Client::new();
-    let response = client
-        .post(format!("{}/v1/chat/completions", llm_url))
+    let model = if settings.model.trim().is_empty() { "default" } else { settings.model.as_str() };
+    let mut request = client
+        .post(format!("{}/v1/chat/completions", settings.url.trim_end_matches('/')))
         .json(&serde_json::json!({
-            "model": "default",
+            "model": model,
             "messages": [{"role": "user", "content": prompt}],
             "temperature": 0.1
-        }))
+        }));
+    if !settings.key.trim().is_empty() {
+        request = request.header("Authorization", format!("Bearer {}", settings.key.trim()));
+    }
+    let response = request
         .send()
         .await?
         .json::<serde_json::Value>()
@@ -390,9 +423,9 @@ fn analyze_sentiment_quick(text: &str) -> Dynamic {
 async fn classify_text(
     text: &str,
     categories: &[String],
+    settings: &botcore::config::ModelSettings,
 ) -> Result<Dynamic, Box<dyn std::error::Error + Send + Sync>> {
-    // #3243 — Settings → Model owns the endpoint; `LLM_URL` is gone.
-    let llm_url = botcore::config::llm_url();
+    // #3243/#4648 — scoped model settings.
     let cats = categories.join(", ");
     let prompt = format!(
         r#"Classify into one of: {}
@@ -402,13 +435,18 @@ Text: {}"#,
         cats, text
     );
     let client = reqwest::Client::new();
-    let response = client
-        .post(format!("{}/v1/chat/completions", llm_url))
+    let model = if settings.model.trim().is_empty() { "default" } else { settings.model.as_str() };
+    let mut request = client
+        .post(format!("{}/v1/chat/completions", settings.url.trim_end_matches('/')))
         .json(&serde_json::json!({
-            "model": "default",
+            "model": model,
             "messages": [{"role": "user", "content": prompt}],
             "temperature": 0.1
-        }))
+        }));
+    if !settings.key.trim().is_empty() {
+        request = request.header("Authorization", format!("Bearer {}", settings.key.trim()));
+    }
+    let response = request
         .send()
         .await?
         .json::<serde_json::Value>()

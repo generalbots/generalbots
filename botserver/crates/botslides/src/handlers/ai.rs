@@ -11,11 +11,12 @@ use crate::storage::DriveOps;
 use crate::types::{SlidesAiRequest, SlidesAiResponse};
 use crate::SlidesState;
 use axum::{
-    extract::State,
+    extract::{Extension, State},
     http::StatusCode,
     response::{IntoResponse, Response},
     Json,
 };
+use botsecurity_auth::auth_api::types::AuthenticatedUser;
 use serde::Deserialize;
 use std::sync::Arc;
 use std::time::Duration;
@@ -59,20 +60,19 @@ impl Unavailable {
     }
 }
 
-/// The endpoint, credential and model chosen in **Settings → Model**. A
-/// deployment without a selection is "not configured", which is not an error:
-/// the caller answers `503 ai_unavailable`. The `LLM_URL`/`LLM_KEY`/
-/// `LLM_MODEL` process variables are not read (#3243).
-fn llm_config() -> Option<(String, String, String)> {
-    let settings = botcore::config::ModelSettings::load();
-    let (url, key) = (settings.url, settings.key);
-    if url.trim().is_empty() || key.trim().is_empty() {
+/// The endpoint, credential and model chosen in **Settings → Model** for the
+/// caller's scope (#3243/#4648). A deployment without a selection is "not
+/// configured", which is not an error: the caller answers `503 ai_unavailable`.
+fn llm_config(settings: &botcore::config::ModelSettings) -> Option<(String, String, String)> {
+    let url = settings.url.trim().to_string();
+    if url.is_empty() {
         return None;
     }
+    let key = settings.key.trim().to_string();
     let model = if settings.model.trim().is_empty() {
         "default".to_string()
     } else {
-        settings.model
+        settings.model.trim().to_string()
     };
     Some((url, key, model))
 }
@@ -80,8 +80,12 @@ fn llm_config() -> Option<(String, String, String)> {
 /// Mirrors `botdocs/src/handlers_api/ai.rs::llm_complete`: OpenAI-compatible
 /// chat completions with a system + user prompt and a Bearer key. Uses the
 /// shared botlib HTTP client because this crate deliberately owns no HTTP dep.
-async fn llm_complete(system_prompt: &str, user_prompt: &str) -> Result<String, Unavailable> {
-    let (url, key, model) = llm_config().ok_or(Unavailable::NotConfigured)?;
+async fn llm_complete(
+    settings: &botcore::config::ModelSettings,
+    system_prompt: &str,
+    user_prompt: &str,
+) -> Result<String, Unavailable> {
+    let (url, key, model) = llm_config(settings).ok_or(Unavailable::NotConfigured)?;
     let body = serde_json::json!({
         "model": model,
         "messages": [
@@ -93,10 +97,17 @@ async fn llm_complete(system_prompt: &str, user_prompt: &str) -> Result<String, 
     });
     let client =
         botlib::http_client::BotServerClient::with_timeout(Some(url), Duration::from_secs(60));
-    let reply: serde_json::Value = client.post_authorized("", &body, &key).await.map_err(|e| {
-        log::error!("Slides AI: LLM request failed: {e}");
-        Unavailable::Provider
-    })?;
+    let reply: serde_json::Value = if key.is_empty() {
+        client.post("", &body).await.map_err(|e| {
+            log::error!("Slides AI: LLM request failed: {e}");
+            Unavailable::Provider
+        })?
+    } else {
+        client.post_authorized("", &body, &key).await.map_err(|e| {
+            log::error!("Slides AI: LLM request failed: {e}");
+            Unavailable::Provider
+        })?
+    };
     reply["choices"][0]["message"]["content"]
         .as_str()
         .map(str::to_string)
@@ -206,13 +217,26 @@ fn unavailable_response(reason: Unavailable) -> Response {
 
 pub async fn handle_slides_ai<D: DriveOps>(
     State(state): State<Arc<SlidesState<D>>>,
+    user: Option<Extension<AuthenticatedUser>>,
     Json(req): Json<SlidesAiRequest>,
 ) -> Response {
     log::trace!(
         "Slides AI request (drive configured: {})",
         state.drive.is_some()
     );
-    match llm_complete(&system_prompt(), &user_prompt(&req)).await {
+    let user = user.map(|Extension(user)| user);
+    let (org_id, privileged) = match user.as_ref() {
+        Some(user) => (
+            user.organization_id,
+            user.metadata.contains_key("desktop_local")
+                || user.is_super_admin()
+                || (user.is_admin() && user.organization_id.is_none()),
+        ),
+        None => (None, false),
+    };
+    let settings = botcore::config::ConfigManager::new((*state.conn).clone())
+        .platform_model_settings_for_principal(org_id, privileged);
+    match llm_complete(&settings, &system_prompt(), &user_prompt(&req)).await {
         Ok(content) => Json(parse_llm_answer(&content, &req)).into_response(),
         Err(reason) => unavailable_response(reason),
     }

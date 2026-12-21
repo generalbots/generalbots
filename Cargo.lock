@@ -2214,6 +2214,7 @@ dependencies = [
  "botdrive",
  "botlib",
  "botscale-pg",
+ "botsecurity-auth",
  "botsecurity-core",
  "botuifragments",
  "calamine",
