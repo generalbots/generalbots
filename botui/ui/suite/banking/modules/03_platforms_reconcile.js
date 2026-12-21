@@ -140,7 +140,14 @@ Object.assign(app, {
                 if (!hasSide) return true;
                 return isBank ? i.side === 'bank' : i.side === 'platform';
             });
-            if (!sideItems.length) { el.innerHTML = '<div class="empty-state"><p>All matched!</p></div>'; return; }
+            if (!sideItems.length) {
+                const eligible = counts && counts.eligible !== undefined ? Number(counts.eligible) : null;
+                const emptyMessage = eligible === 0
+                    ? (window.gbT ? window.gbT('banking-reconcile-none', 'No transactions to reconcile') : 'No transactions to reconcile')
+                    : (window.gbT ? window.gbT('banking-reconcile-all-matched', 'All matched!') : 'All matched!');
+                el.innerHTML = '<div class="empty-state"><p>' + this.esc(emptyMessage) + '</p></div>';
+                return;
+            }
             const selected = isBank ? this.state.selectedBank : this.state.selectedPlat;
             const type = isBank ? 'bank' : 'plat';
             el.innerHTML = sideItems.map(i => {

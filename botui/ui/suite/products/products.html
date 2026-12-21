@@ -139,6 +139,7 @@
 
         <!-- Products Grid -->
         <div id="products-grid" class="products-grid" hx-get="/api/ui/products/items" hx-trigger="load"
+             hx-vals='{"status":"active"}'
              role="region" aria-live="polite" aria-busy="true" aria-label="Products catalog"
              data-gb-states="cards"
              data-gb-empty-icon="package"
