@@ -115,6 +115,9 @@ pub struct PreparedAction {
     pub id: Uuid,
     pub action: FollowUp,
     pub status: String,
+    pub thread_id: Uuid,
+    pub title: String,
+    pub start: String,
     pub destination: String,
     pub permissions: String,
     pub preview_at: String,
@@ -242,6 +245,9 @@ pub async fn prepare_follow_up(
             id,
             action,
             status,
+            thread_id: thread_uuid,
+            title,
+            start,
             destination: action.destination(thread_uuid, &title, &start),
             permissions: action.permissions().to_string(),
             preview_at: chrono::Utc::now().to_rfc3339(),
@@ -284,6 +290,37 @@ pub fn selected_messages(
 
 pub fn preview_html(prepared: &PreparedAction) -> String {
     let escape = botsecurity_core::validation::sanitize_html;
+    fn attr(value: &str) -> String {
+        value
+            .replace('&', "&amp;")
+            .replace('<', "&lt;")
+            .replace('>', "&gt;")
+            .replace('"', "&quot;")
+            .replace('\'', "&#39;")
+    }
+    let action_key = prepared.action.as_str();
+    let app_id = match prepared.action {
+        FollowUp::Task => "tasks",
+        FollowUp::Calendar => "calendar",
+        FollowUp::Meet => "meet",
+        FollowUp::DriveCopy => "drive",
+    };
+    let destination_label = match prepared.action {
+        FollowUp::Task => "Tasks — new task",
+        FollowUp::Calendar => "Calendar — new event",
+        FollowUp::Meet => "Meet — new meeting room",
+        FollowUp::DriveCopy => "Drive — copy from email",
+    };
+    let prefill_label = match prepared.action {
+        FollowUp::Task => "Task title and due date (when provided) with the conversation reference; nothing is saved until Create task.",
+        FollowUp::Calendar => "Event title and start/end time with the conversation reference; nothing is saved until Save.",
+        FollowUp::Meet => "Meeting title and description with the conversation reference; nothing is created until Create & Join.",
+        FollowUp::DriveCopy => "Drive copy of the conversation reference and selected attachments; nothing is saved until Confirm copy.",
+    };
+    let permission_key = format!("mail-followup-permission-{action_key}");
+    let destination_key = format!("mail-followup-destination-{action_key}");
+    let prefill_key = format!("mail-followup-prefill-{action_key}");
+    let attachments_json = serde_json::to_string(&prepared.attached).unwrap_or_else(|_| "[]".to_string());
     let mut attached = String::new();
     if prepared.attached.is_empty() {
         attached.push_str(r#"<span data-i18n="mail-followup-no-attachments">No attachments selected.</span>"#);
@@ -296,15 +333,33 @@ pub fn preview_html(prepared: &PreparedAction) -> String {
         }
         attached = format!(r#"<ul class="mail-followup-attachments" role="list">{attached}</ul>"#);
     }
+    let title = escape(&prepared.title);
+    let start = escape(&prepared.start);
     format!(
-        r##"<div class="mail-followup-card" data-action-id="{id}" data-status="{status}" data-retry="{retry}"><div class="mail-followup-head"><strong data-i18n="mail-followup-title">Follow-up prepared</strong><span class="mail-followup-status" data-i18n="mail-followup-status">Prepared — not created yet</span></div><dl class="mail-followup-meta"><dt data-i18n="mail-followup-destination">Destination</dt><dd>{destination}</dd><dt data-i18n="mail-followup-permissions">Permissions</dt><dd>{permissions}</dd><dt data-i18n="mail-followup-time">Times</dt><dd>{at}</dd><dt data-i18n="mail-followup-attachments">Attached content</dt><dd>{attached}</dd></dl><div class="mail-followup-actions"><a class="btn-primary" href="{destination}" target="_blank" rel="noopener noreferrer" data-i18n="mail-followup-open">Open destination</a><button type="button" class="btn-secondary" onclick="this.closest('.mail-followup-card').remove()" data-i18n="action-cancel">Cancel</button></div>{retry_note}</div>"##,
+        r##"<div class="mail-followup-card" data-action-id="{id}" data-status="{status}" data-retry="{retry}"><div class="mail-followup-head"><strong data-i18n="mail-followup-title">Follow-up prepared</strong><span class="mail-followup-status" data-i18n="mail-followup-status">Prepared — not created yet</span></div><dl class="mail-followup-meta"><dt data-i18n="mail-followup-destination">Destination</dt><dd><span data-i18n="{destination_key}">{destination_label}</span></dd><dt data-i18n="mail-followup-permissions">Permissions</dt><dd><span data-i18n="{permission_key}">{permissions}</span></dd><dt data-i18n="mail-followup-prefill">Prefilled for review</dt><dd><span data-i18n="{prefill_key}">{prefill_label}</span> <strong>{title}</strong>{start_suffix}</dd><dt data-i18n="mail-followup-time">Times</dt><dd>{at}</dd><dt data-i18n="mail-followup-attachments">Attached content</dt><dd>{attached}</dd></dl><div class="mail-followup-actions"><button type="button" class="btn-primary" data-mail-followup-open="1" data-followup-app="{app_id}" data-followup-action="{action_key}" data-followup-action-id="{id}" data-followup-thread="{thread_id}" data-followup-title="{title_attr}" data-followup-start="{start_attr}" data-followup-attachments="{attachments_attr}" data-i18n="mail-followup-open">Open destination</button><button type="button" class="btn-secondary" onclick="this.closest('.mail-followup-card').remove()" data-i18n="action-cancel">Cancel</button></div>{retry_note}</div>"##,
         id = prepared.id,
         status = escape(&prepared.status),
         retry = prepared.retry,
-        destination = escape(&prepared.destination),
+        destination_key = destination_key,
+        destination_label = escape(destination_label),
+        permission_key = permission_key,
         permissions = escape(&prepared.permissions),
+        prefill_key = prefill_key,
+        prefill_label = escape(prefill_label),
+        title = title,
+        title_attr = attr(&prepared.title),
+        start_suffix = if prepared.start.is_empty() {
+            String::new()
+        } else {
+            format!(" · <code>{start}</code>")
+        },
+        start_attr = attr(&prepared.start),
         at = escape(&prepared.preview_at),
         attached = attached,
+        app_id = app_id,
+        action_key = action_key,
+        thread_id = prepared.thread_id,
+        attachments_attr = attr(&attachments_json),
         retry_note = if prepared.retry {
             r#"<p class="mail-followup-note" data-i18n="mail-followup-retry">This action already existed; the same action is shown, not a duplicate.</p>"#
         } else {
@@ -347,6 +402,9 @@ mod tests {
             id: Uuid::nil(),
             action: FollowUp::Task,
             status: "prepared".to_string(),
+            thread_id: Uuid::nil(),
+            title: "Budget".to_string(),
+            start: "2026-12-20T10:00".to_string(),
             destination: "/tasks?from_mail=x".to_string(),
             permissions: "Workspace".to_string(),
             preview_at: "2026-12-13T10:00:00+00:00".to_string(),
@@ -358,5 +416,8 @@ mod tests {
         assert!(html.contains("mail-followup-status"), "{html}");
         assert!(!html.contains(r#"data-status="completed""#), "{html}");
         assert!(html.contains("budget.pdf"), "{html}");
+        assert!(!html.contains(r#"target="_blank""#), "{html}");
+        assert!(html.contains("data-mail-followup-open"), "{html}");
+        assert!(html.contains("data-followup-app=\"tasks\""), "{html}");
     }
 }

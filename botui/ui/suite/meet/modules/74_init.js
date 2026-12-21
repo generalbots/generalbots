@@ -87,6 +87,32 @@
         menu.hidden = true;
     }
 
+    function applyMailFollowupPayload(payload) {
+        if (!payload || !payload.fromMail) return;
+        var token = String(payload.actionId || payload.fromMail) + ":" + String(payload.title || "");
+        if (window.__gbMeetFollowupApplied === token) return;
+        window.__gbMeetFollowupApplied = token;
+        window.setTimeout(function () {
+            if (typeof window.showModal === "function") window.showModal("create-modal");
+            var modal = document.getElementById("create-modal");
+            if (!modal) return;
+            var title = document.getElementById("meeting-title");
+            if (title) title.value = payload.title || "Follow-up from email";
+            var desc = document.getElementById("meeting-description");
+            if (desc && window.GBMailFollowup && typeof window.GBMailFollowup.contextDescription === "function") {
+                desc.value = window.GBMailFollowup.contextDescription(payload);
+            }
+            var form = modal.querySelector("form");
+            if (form && window.GBMailFollowup && typeof window.GBMailFollowup.attachReview === "function") {
+                window.GBMailFollowup.attachReview(form, payload, "meet");
+            }
+        }, 160);
+    }
+    window.__gbMeetApplyMailFollowup = applyMailFollowupPayload;
+    if (window.GBMailFollowup && typeof window.GBMailFollowup.onReady === "function") {
+        window.GBMailFollowup.onReady("meet", applyMailFollowupPayload);
+    }
+
     function start() {
         MM.mount();
         if (!document.getElementById("meet-messaging")) return;
