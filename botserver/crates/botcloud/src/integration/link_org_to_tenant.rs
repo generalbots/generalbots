@@ -48,7 +48,7 @@ pub fn create_bot(pool: &DbPool, org_id: Uuid, branch_id: Uuid, _tenant_id: Uuid
             is_active, created_at, updated_at, llm_provider, llm_config,
             context_provider, context_config, is_public, database_name)
            VALUES ($1, $2, $3, $4, $5, $6, true,
-                   true, $7, $7, 'openai', '{}'::jsonb,
+                   true, $7, $7, 'kilo', '{}'::jsonb,
                     'openai', '{}'::jsonb, true, $8)"#,
     )
     .bind::<DieselUuid, _>(bot_id)
@@ -147,7 +147,7 @@ pub fn create_bot_inner(conn: &mut PgConnection, org_id: Uuid, branch_id: Uuid, 
             is_active, created_at, updated_at, llm_provider, llm_config,
             context_provider, context_config, is_public, database_name)
            VALUES ($1, $2, $3, $4, $5, $6, true,
-                   true, $7, $7, 'openai', '{}'::jsonb,
+                   true, $7, $7, 'kilo', '{}'::jsonb,
                     'openai', '{}'::jsonb, true, $8)"#,
     )
     .bind::<DieselUuid, _>(bot_id)
@@ -186,7 +186,7 @@ pub fn create_workspace_bot_with_id_inner(
             is_active, created_at, updated_at, llm_provider, llm_config,
             context_provider, context_config, is_public, database_name)
            VALUES ($1, $2, $3, $4, $5, $6, false,
-                   true, $7, $7, 'openai', '{}'::jsonb,
+                   true, $7, $7, 'kilo', '{}'::jsonb,
                    'openai', '{}'::jsonb, false, $8)"#,
     )
     .bind::<DieselUuid, _>(bot_id)

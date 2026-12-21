@@ -11,6 +11,9 @@ impl ConfigManager {
                 return Ok(value);
             }
         }
+        if let Some(value) = self.tenant_llm_value(bot_id, key) {
+            return Ok(value);
+        }
         if is_sensitive_key(key) {
             let (org_id, branch_id) = self.resolve_bot_identity(bot_id);
             let nil = uuid::Uuid::nil();

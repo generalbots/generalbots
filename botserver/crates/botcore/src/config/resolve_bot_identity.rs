@@ -34,11 +34,7 @@ impl ConfigManager {
     /// contract (Private Cloud / managed / platform-fee) inherits the central
     /// paid key. System/nil bots (desktop-local and operator tooling) keep
     /// access because they are not tenant principals.
-    pub fn platform_llm_entitled(&self, bot_id: &uuid::Uuid) -> bool {
-        if bot_id.is_nil() {
-            return true;
-        }
-        let (org_id, _branch_id) = self.resolve_bot_identity(bot_id);
+    pub fn platform_llm_entitled_org(&self, org_id: &uuid::Uuid) -> bool {
         if org_id.is_nil() {
             return true;
         }
@@ -56,6 +52,7 @@ impl ConfigManager {
                 JOIN branches b ON b.id = br.branch_id \
                 WHERE b.org_id = $1 \
                   AND br.status IN ('active', 'trialing') \
+                  AND (br.end_date IS NULL OR br.end_date >= CURRENT_DATE) \
                   AND (lower(coalesce(br.description, '')) LIKE '%private%' \
                     OR lower(coalesce(br.description, '')) LIKE '%platform%' \
                     OR lower(coalesce(br.description, '')) LIKE '%managed%') \
@@ -67,37 +64,116 @@ impl ConfigManager {
         .unwrap_or(false)
     }
 
+    fn bot_exists(&self, bot_id: &uuid::Uuid) -> bool {
+        #[derive(diesel::QueryableByName)]
+        struct ExistsRow {
+            #[diesel(sql_type = diesel::sql_types::Bool)]
+            present: bool,
+        }
+        let Ok(mut conn) = self.pool.get() else {
+            return false;
+        };
+        diesel::sql_query("SELECT EXISTS(SELECT 1 FROM bots WHERE id = $1) AS present")
+            .bind::<diesel::sql_types::Uuid, _>(bot_id)
+            .get_result::<ExistsRow>(&mut conn)
+            .map(|row| row.present)
+            .unwrap_or(false)
+    }
+
+    pub fn platform_llm_entitled(&self, bot_id: &uuid::Uuid) -> bool {
+        if bot_id.is_nil() {
+            return true;
+        }
+        let (org_id, _branch_id) = self.resolve_bot_identity(bot_id);
+        if org_id.is_nil() {
+            // Single-tenant/desktop bots may have no organization, but an
+            // unknown bot id must fail closed.
+            return self.bot_exists(bot_id);
+        }
+        self.platform_llm_entitled_org(&org_id)
+    }
+
+    /// Vault path for a tenant-scoped **Settings → Model** configuration.
+    /// Tenants without a platform LLM entitlement write here instead of the
+    /// operator-owned global `gbo/llm` secret (#4648).
+    pub(super) fn tenant_llm_path(org_id: &uuid::Uuid) -> String {
+        format!("gbo/org/{}/llm", org_id)
+    }
+
+    pub(super) fn tenant_llm_value(&self, bot_id: &uuid::Uuid, key: &str) -> Option<String> {
+        if bot_id.is_nil() {
+            return None;
+        }
+        let field = Self::central_llm_field(key)?;
+        let (org_id, _branch_id) = self.resolve_bot_identity(bot_id);
+        if org_id.is_nil() {
+            return None;
+        }
+        let value = Self::read_vault_value(&Self::tenant_llm_path(&org_id), field)?;
+        if value.trim().is_empty() {
+            None
+        } else {
+            Some(value)
+        }
+    }
+
     pub(super) fn central_llm_allowed_for(&self, bot_id: &uuid::Uuid, key: &str) -> bool {
-        if Self::central_llm_field(key).is_none() {
-            return true;
+        Self::central_llm_field(key).is_none() || self.platform_llm_entitled(bot_id)
+    }
+
+    fn tenant_model_settings(&self, org_id: &uuid::Uuid) -> Option<ModelSettings> {
+        let map = Self::read_vault_all(&Self::tenant_llm_path(org_id))?;
+        let settings = ModelSettings::from_secret(&map);
+        if settings.url.trim().is_empty() {
+            return None;
         }
-        if self.platform_llm_entitled(bot_id) {
-            return true;
-        }
-        // A keyless free endpoint stored centrally is safe to inherit. Any
-        // central paid key (or non-free endpoint) is reserved for entitled
-        // platform organizations and falls through to per-bot BYOK config.
-        let url = Self::read_vault_value("gbo/llm", "url").unwrap_or_default();
-        let has_key = Self::read_vault_value("gbo/llm", "openai_key")
-            .map(|value| !value.trim().is_empty())
-            .unwrap_or(false);
-        !has_key && url.trim().to_ascii_lowercase().starts_with("https://api.kilo.ai/")
+        Some(settings)
     }
 
     /// Deployment-default model settings for a bot. Tenants without a
-    /// platform-paid LLM entitlement receive the keyless free endpoint and an
-    /// empty key, never the operator's central credential (#4648).
+    /// platform-paid LLM entitlement receive their tenant-scoped Settings →
+    /// Model configuration, or the keyless free endpoint — never the
+    /// operator's central credential (#4648).
     pub fn platform_model_settings(&self, bot_id: &uuid::Uuid) -> ModelSettings {
         if self.platform_llm_entitled(bot_id) {
             return ModelSettings::load();
         }
-        ModelSettings {
-            url: FREE_LLM_ENDPOINT.to_string(),
-            model: FREE_LLM_MODEL.to_string(),
-            key: String::new(),
-            provider: FREE_LLM_PROVIDER.to_string(),
-            embedding_key: String::new(),
+        if !bot_id.is_nil() {
+            let (org_id, _branch_id) = self.resolve_bot_identity(bot_id);
+            if !org_id.is_nil() {
+                if let Some(settings) = self.tenant_model_settings(&org_id) {
+                    return settings;
+                }
+            }
         }
+        free_model_settings()
+    }
+
+    /// Settings for a principal identified by organization, used by tenant
+    /// facing feature endpoints that do not carry a bot id (#4648).
+    pub fn platform_model_settings_for_org(&self, org_id: Option<uuid::Uuid>) -> ModelSettings {
+        match org_id.filter(|id| !id.is_nil()) {
+            Some(org_id) => {
+                if self.platform_llm_entitled_org(&org_id) {
+                    ModelSettings::load()
+                } else {
+                    self.tenant_model_settings(&org_id)
+                        .unwrap_or_else(free_model_settings)
+                }
+            }
+            None => free_model_settings(),
+        }
+    }
+
+    pub fn platform_model_settings_for_principal(
+        &self,
+        org_id: Option<uuid::Uuid>,
+        privileged: bool,
+    ) -> ModelSettings {
+        if privileged {
+            return ModelSettings::load();
+        }
+        self.platform_model_settings_for_org(org_id)
     }
 
     /// Maps bot-config `llm-*` keys to fields of the central `gbo/llm`
@@ -337,6 +413,9 @@ impl ConfigManager {
             if let Some(value) = Self::central_llm_value(key) {
                 return Ok(value);
             }
+        }
+        if let Some(value) = self.tenant_llm_value(bot_id, key) {
+            return Ok(value);
         }
         if is_sensitive_key(key) {
             let (org_id, branch_id) = self.resolve_bot_identity(bot_id);

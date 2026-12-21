@@ -15,7 +15,7 @@ use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use super::{api_error, require_admin, ApiResult};
+use super::{api_error, require_platform_scope, ApiResult};
 
 const PATH: &str = "gbo/llm-accounts";
 const PREFIX: &str = "acct:";
@@ -219,8 +219,11 @@ pub fn configure_routes() -> Router<Arc<AppState>> {
         .route("/api/llm/accounts/:id", routing::delete(handle_delete))
 }
 
-async fn handle_list(Extension(user): Extension<AuthenticatedUser>) -> ApiResult {
-    require_admin(&user)?;
+async fn handle_list(
+    State(state): State<Arc<AppState>>,
+    Extension(user): Extension<AuthenticatedUser>,
+) -> ApiResult {
+    require_platform_scope(&state, &user)?;
     let accounts: Vec<Value> = load()
         .await
         .into_iter()
@@ -255,7 +258,7 @@ async fn handle_models(
     Extension(user): Extension<AuthenticatedUser>,
     Json(req): Json<ModelsRequest>,
 ) -> ApiResult {
-    require_admin(&user)?;
+    require_platform_scope(&state, &user)?;
     // Only public HTTP(S) hosts may be contacted from an admin-supplied URL.
     botsecurity::validation::validate_url_ssrf_strict(req.url.trim())
         .map_err(|_| api_error(StatusCode::BAD_REQUEST, "invalid_endpoint_url"))?;
@@ -364,10 +367,11 @@ struct SaveRequest {
 /// Stores the account and its switched-on models. A key left empty keeps
 /// the one already stored for this provider.
 async fn handle_save(
+    State(state): State<Arc<AppState>>,
     Extension(user): Extension<AuthenticatedUser>,
     Json(req): Json<SaveRequest>,
 ) -> ApiResult {
-    require_admin(&user)?;
+    require_platform_scope(&state, &user)?;
     if req.id.trim().is_empty() || req.id.contains('/') {
         return Err(api_error(StatusCode::BAD_REQUEST, "invalid_provider"));
     }
@@ -398,10 +402,11 @@ async fn handle_save(
 }
 
 async fn handle_delete(
+    State(state): State<Arc<AppState>>,
     Extension(user): Extension<AuthenticatedUser>,
     Path(id): Path<String>,
 ) -> ApiResult {
-    require_admin(&user)?;
+    require_platform_scope(&state, &user)?;
     let mut accounts = load().await;
     accounts.retain(|a| a.id != id);
     save(&accounts).await?;

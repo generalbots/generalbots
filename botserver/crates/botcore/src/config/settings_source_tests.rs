@@ -122,3 +122,13 @@ fn the_staged_installer_choice_resolves_without_vault() {
     assert!(ModelSettings::from_staged_json(r#"{"url":"http://127.0.0.1:9999/v1"}"#).is_none());
     assert!(ModelSettings::from_staged_json("not json").is_none());
 }
+
+#[test]
+fn absent_platform_entitlement_defaults_to_keyless_free_endpoint() {
+    let free = free_model_settings();
+    assert_eq!(free.url, FREE_LLM_ENDPOINT);
+    assert_eq!(free.model, FREE_LLM_MODEL);
+    assert_eq!(free.provider, FREE_LLM_PROVIDER);
+    assert!(free.key.is_empty(), "free fallback must never carry an operator key");
+    assert!(free.embedding_key.is_empty());
+}

@@ -252,7 +252,7 @@ pub(super) fn create_bot_from_drive(
                           is_active, created_at, updated_at, llm_provider, llm_config, \
                           context_provider, context_config, is_public) \
          VALUES ('{bid}', '{name}', '{name}', '{oid}', '{branchid}', {isdef}, \
-                 true, NOW(), NOW(), 'openai', '{{}}', 'openai', '{{}}', false) \
+                 true, NOW(), NOW(), 'kilo', '{{}}', 'openai', '{{}}', false) \
          ON CONFLICT (slug) DO UPDATE SET is_active = true, org_id = '{oid}', \
          branch_id = '{branchid}', updated_at = NOW()",
         bid = bot_id,
@@ -267,7 +267,7 @@ pub(super) fn create_bot_from_drive(
         sql_query(format!(
             "UPDATE bots SET is_active = true, org_id = '{oid}', branch_id = '{branchid}', \
              is_default_for_branch = {isdef}, updated_at = NOW(), \
-             llm_provider = 'openai', llm_config = '{{}}', \
+             llm_provider = 'kilo', llm_config = '{{}}', \
              context_provider = 'openai', context_config = '{{}}' \
              WHERE name = '{name}'",
             oid = org_id,
