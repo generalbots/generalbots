@@ -130,7 +130,9 @@
         var source = state || {};
         var products = Array.isArray(source.topProducts) ? source.topProducts : [];
         var revenueValue = revenue(products, source.topProductsLoaded === true);
-        var orderValue = orders(products, source.topProductsLoaded === true);
+        var orderValue = source.ordersLoaded === true
+            ? finite(source.ordersCount)
+            : orders(products, source.topProductsLoaded === true);
         var stock = stockAssessment(source.stock, source.stockLoaded === true);
         var lowValue = lowStockValue(stock);
         var promoValue = activePromos(source.promos, source.promosLoaded === true, source.currentBranch);

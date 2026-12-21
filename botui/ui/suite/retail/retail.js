@@ -1,6 +1,6 @@
 (function(){
 if (window.GBAppLifecycle) GBAppLifecycle.begin("retail");
-var state={branches:[],stock:[],promos:[],suppliers:[],topProducts:[],currentTab:'dashboard',currentBranch:'all',currentPeriod:'today',editingBranchId:null,editingPromoId:null,branchDenied:false,stockDenied:false,promosDenied:false,branchesError:false,stockError:false,promosError:false,suppliersError:false,topProductsError:false,stockTicket:0,branchesTicket:0,promosTicket:0,topProductsTicket:0,alertReturnSearch:'',branchesLoaded:false,stockLoaded:false,promosLoaded:false,topProductsLoaded:false};
+var state={branches:[],stock:[],promos:[],suppliers:[],topProducts:[],currentTab:'dashboard',currentBranch:'all',currentPeriod:'today',editingBranchId:null,editingPromoId:null,branchDenied:false,stockDenied:false,promosDenied:false,branchesError:false,stockError:false,promosError:false,suppliersError:false,topProductsError:false,ordersCount:null,ordersLoaded:false,ordersError:false,stockTicket:0,branchesTicket:0,promosTicket:0,topProductsTicket:0,ordersTicket:0,alertReturnSearch:'',branchesLoaded:false,stockLoaded:false,promosLoaded:false,topProductsLoaded:false};
 
 var kit = window.GBAppKit;
 function escapeHtml(value){ return kit.escapeHtml(value); }
@@ -45,9 +45,10 @@ function scopeQuery(){
 }
 
 function filterBranch(branchId){
-    state.currentBranch=branchId;state.stockTicket+=1;
+    state.currentBranch=branchId;state.stockTicket+=1;state.ordersTicket+=1;
     loadStock();
     loadTopProducts();
+    loadOrders();
     loadPromos();
     updateStats();
     renderDashboard();
@@ -92,7 +93,7 @@ function populateBranchFilter(){
 function updateStats(){
     var metrics = window.GBRetailMetrics;
     var values = metrics
-        ? metrics.statValues({stock:getFilteredStock(),stockLoaded:state.stockLoaded,topProducts:state.topProducts,topProductsLoaded:state.topProductsLoaded,promos:state.promos,promosLoaded:state.promosLoaded,currentBranch:state.currentBranch})
+        ? metrics.statValues({stock:getFilteredStock(),stockLoaded:state.stockLoaded,topProducts:state.topProducts,topProductsLoaded:state.topProductsLoaded,ordersCount:state.ordersCount,ordersLoaded:state.ordersLoaded,promos:state.promos,promosLoaded:state.promosLoaded,currentBranch:state.currentBranch})
         : {'stat-revenue':'—','stat-orders':'—','stat-low-stock':'—','stat-promos':'—'};
     if (window.GBAppKit && window.GBAppKit.setStatValues) return window.GBAppKit.setStatValues(values);
     Object.keys(values).forEach(function(id){ var el=document.getElementById(id); if(el) el.textContent=String(values[id]); });
@@ -293,6 +294,19 @@ async function loadSuppliers(){
     else{state.suppliers=[];renderSuppliers()}
 }
 
+async function loadOrders(){
+    var ticket=++state.ordersTicket;
+    var result=await apiCall('/api/retail/orders-summary'+scopeQuery());
+    if(ticket!==state.ordersTicket) return;
+    state.ordersError=!result.ok;
+    if(result.ok){
+        var data=result.data;
+        var value=metricFinite(data&&data.orders);
+        state.ordersCount=value;state.ordersLoaded=value!==null;state.ordersError=false;
+    }else{state.ordersCount=null;state.ordersLoaded=false;}
+    updateStats();
+}
+
 async function loadTopProducts(){
     var ticket=++state.topProductsTicket;
     states.loading(document.getElementById('top-products-list'),'list');
@@ -423,8 +437,8 @@ function bindDelegated(){
         var period = e.target.closest('[data-retail-filter="period"]');
         if (period) {
             state.currentPeriod = period.value || 'today';
-            state.stockTicket += 1;
-            loadStock(); loadTopProducts(); loadPromos(); updateStats(); renderDashboard(); renderPricing();
+            state.stockTicket += 1; state.ordersTicket += 1;
+            loadStock(); loadTopProducts(); loadOrders(); loadPromos(); updateStats(); renderDashboard(); renderPricing();
             var note = document.getElementById('retail-stock-scope');
             if (note) note.textContent = branchLabel(state.currentBranch) + ' · ' + periodLabel(state.currentPeriod);
         }
@@ -452,7 +466,7 @@ function bindDelegated(){
     });
 }
 
-function loadAll(){loadBranches();loadStock();loadPromos();loadSuppliers();loadTopProducts();renderPricing()}
+function loadAll(){loadBranches();loadStock();loadPromos();loadSuppliers();loadTopProducts();loadOrders();renderPricing()}
 
 function init(){
     bindDelegated();
@@ -462,6 +476,6 @@ function init(){
     loadAll();
 }
 
-window._retail={state:state,switchTab:switchTab,filterBranch:filterBranch,loadBranches:loadBranches,loadStock:loadStock,loadPromos:loadPromos,loadSuppliers:loadSuppliers,loadTopProducts:loadTopProducts,searchStock:searchStock,updateStats:updateStats,renderDashboard:renderDashboard,renderBranches:renderBranches,renderStock:renderStock,renderPromos:renderPromos,renderSuppliers:renderSuppliers,renderPricing:renderPricing,drillIntoStock:drillIntoStock,backToAlerts:backToAlerts,branchKeys:branchKeys,showCreateBranch:showCreateBranch,showCreatePromo:showCreatePromo,showCreateSupplier:showCreateSupplier,editBranch:editBranch,loadAll:loadAll,submitBranch:submitBranch,submitPromo:submitPromo,submitSupplier:submitSupplier,openModal:openModal,closeModal:closeModal};
+window._retail={state:state,switchTab:switchTab,filterBranch:filterBranch,loadBranches:loadBranches,loadStock:loadStock,loadPromos:loadPromos,loadSuppliers:loadSuppliers,loadTopProducts:loadTopProducts,loadOrders:loadOrders,searchStock:searchStock,updateStats:updateStats,renderDashboard:renderDashboard,renderBranches:renderBranches,renderStock:renderStock,renderPromos:renderPromos,renderSuppliers:renderSuppliers,renderPricing:renderPricing,drillIntoStock:drillIntoStock,backToAlerts:backToAlerts,branchKeys:branchKeys,showCreateBranch:showCreateBranch,showCreatePromo:showCreatePromo,showCreateSupplier:showCreateSupplier,editBranch:editBranch,loadAll:loadAll,submitBranch:submitBranch,submitPromo:submitPromo,submitSupplier:submitSupplier,openModal:openModal,closeModal:closeModal};
 init();
 })();

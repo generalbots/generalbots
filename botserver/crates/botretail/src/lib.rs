@@ -48,6 +48,7 @@ pub fn configure() -> Router {
         // router (src/retail/mod.rs), so the Retail app got a 404 on open.
         .route("/api/retail/stock", get(mutations::list_stock))
         .route("/api/retail/top-products", get(mutations::list_top_products))
+        .route("/api/retail/orders-summary", get(mutations::orders_summary))
 }
 
 #[cfg(test)]

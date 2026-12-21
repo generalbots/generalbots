@@ -388,6 +388,46 @@ pub async fn list_top_products(
     Ok(axum::Json(Value::Array(items)))
 }
 
+/// Counts confirmed orders for the caller's branch and selected period so the
+/// Retail dashboard's Orders KPI is a truthful order count rather than a sum
+/// of per-product quantities (#4657).
+pub async fn orders_summary(
+    headers: HeaderMap,
+    Query(query): Query<RetailReadQuery>,
+) -> Result<axum::Json<Value>, (StatusCode, String)> {
+    let since = period_start(query.period.as_deref());
+    let pool = db::pool()?;
+    let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
+    let scope = botcore::shared::tenant::branch_from_request(&headers, &mut conn);
+    let (claim, branch) = read_branch(scope, &query)?;
+    authorize_store(&mut conn, claim, branch).await?;
+    if !relation_exists(&mut conn, "pos_orders").await {
+        return Err((
+            StatusCode::SERVICE_UNAVAILABLE,
+            "Sales history unavailable: POS orders have not been initialized".to_string(),
+        ));
+    }
+    #[derive(diesel::QueryableByName)]
+    struct OrderCountRow {
+        #[diesel(sql_type = diesel::sql_types::BigInt)]
+        orders: i64,
+    }
+    let row: OrderCountRow = diesel::sql_query(
+        "SELECT COUNT(*)::bigint AS orders FROM pos_orders
+         WHERE branch_id = $1
+           AND created_at >= $2
+           AND lower(coalesce(status, '')) IN ('completed', 'confirmed', 'paid', 'approved')",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(branch)
+    .bind::<diesel::sql_types::Timestamptz, _>(since)
+    .get_result(&mut conn)
+    .map_err(db::map_diesel_err)?;
+    Ok(axum::Json(serde_json::json!({
+        "orders": row.orders,
+        "period": query.period.unwrap_or_else(|| "today".to_string()),
+    })))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
