@@ -134,10 +134,18 @@ pub(crate) fn load_candidates(
         ))
         .load::<(Uuid, Uuid)>(conn)?;
 
-    let subscriptions: Vec<(Option<bool>, String)> = marketing_contacts::table
+    let contacts_by_email: Vec<(Uuid, Option<bool>, String)> = marketing_contacts::table
         .filter(marketing_contacts::branch_id.eq(branch_id))
-        .select((marketing_contacts::subscribed, marketing_contacts::email))
-        .load::<(Option<bool>, String)>(conn)?;
+        .select((
+            marketing_contacts::id,
+            marketing_contacts::subscribed,
+            marketing_contacts::email,
+        ))
+        .load::<(Uuid, Option<bool>, String)>(conn)?;
+    let contact_email_by_id: HashMap<Uuid, String> = contacts_by_email
+        .iter()
+        .map(|(id, _, email)| (*id, email.trim().to_lowercase()))
+        .collect();
 
     let mut deals: HashMap<Uuid, (Option<f64>, Vec<String>)> = HashMap::new();
     for (contact_id, value, stage) in leads.into_iter().chain(opportunities) {
@@ -153,14 +161,19 @@ pub(crate) fn load_candidates(
         entry.1.push(stage);
     }
 
-    let mut lists_by_contact: HashMap<Uuid, Vec<Uuid>> = HashMap::new();
+    // Membership rows point at `marketing_contacts.id`; segment candidates
+    // are XRM contacts. Bridge them by normalized e-mail so the `list_id`
+    // condition evaluates the same membership the send path uses (#4641).
+    let mut lists_by_email: HashMap<String, Vec<Uuid>> = HashMap::new();
     for (list_id, contact_id) in memberships {
-        lists_by_contact.entry(contact_id).or_default().push(list_id);
+        if let Some(email) = contact_email_by_id.get(&contact_id) {
+            lists_by_email.entry(email.clone()).or_default().push(list_id);
+        }
     }
 
-    let subscribed_by_email: HashMap<String, Option<bool>> = subscriptions
+    let subscribed_by_email: HashMap<String, Option<bool>> = contacts_by_email
         .into_iter()
-        .map(|(flag, email)| (email.trim().to_lowercase(), flag))
+        .map(|(_, flag, email)| (email.trim().to_lowercase(), flag))
         .collect();
 
     Ok(rows
@@ -196,7 +209,10 @@ pub(crate) fn load_candidates(
                 last_activity,
                 deal_value,
                 deal_stages,
-                list_ids: lists_by_contact.get(&id).cloned().unwrap_or_else(Vec::new),
+                list_ids: lists_by_email
+                    .get(&normalized_email)
+                    .cloned()
+                    .unwrap_or_else(Vec::new),
                 consent: consent_flags(custom_fields.as_ref()),
                 marketing_subscribed: subscribed_by_email
                     .get(&normalized_email)
@@ -307,6 +323,56 @@ pub fn preview_segment(
     })
 }
 
+/// Resolves (or creates) the canonical `marketing_contacts` row for a segment
+/// candidate. Segment evaluation runs over XRM contacts, while list membership
+/// and campaign sends use `marketing_contacts`; keeping one identity prevents
+/// audience resolution from silently dropping or cross-matching a member.
+fn resolve_marketing_contact(
+    conn: &mut PgConnection,
+    branch_id: Uuid,
+    candidate: &SegmentCandidate,
+) -> Result<Option<Uuid>, diesel::result::Error> {
+    let Some(email) = candidate
+        .email
+        .as_deref()
+        .and_then(crate::list_members::deliverable_email)
+    else {
+        return Ok(None);
+    };
+    let existing = marketing_contacts::table
+        .filter(marketing_contacts::branch_id.eq(branch_id))
+        .filter(marketing_contacts::email.eq(email.as_str()))
+        .select(marketing_contacts::id)
+        .first::<Uuid>(conn)
+        .optional()?;
+    if let Some(id) = existing {
+        return Ok(Some(id));
+    }
+    let id = Uuid::new_v4();
+    let now = Utc::now();
+    let metadata = serde_json::json!({ "xrm_contact_id": candidate.id });
+    diesel::insert_into(marketing_contacts::table)
+        .values((
+            marketing_contacts::id.eq(id),
+            marketing_contacts::branch_id.eq(branch_id),
+            marketing_contacts::email.eq(email.as_str()),
+            marketing_contacts::name.eq(Some(candidate.display_name())),
+            marketing_contacts::subscribed.eq(candidate.marketing_subscribed.or(Some(true))),
+            marketing_contacts::metadata.eq(Some(metadata)),
+            marketing_contacts::created_at.eq(now),
+            marketing_contacts::updated_at.eq(now),
+        ))
+        .on_conflict_do_nothing()
+        .execute(conn)?;
+    let resolved = marketing_contacts::table
+        .filter(marketing_contacts::branch_id.eq(branch_id))
+        .filter(marketing_contacts::email.eq(email.as_str()))
+        .select(marketing_contacts::id)
+        .first::<Uuid>(conn)
+        .optional()?;
+    Ok(resolved)
+}
+
 /// Replaces the list's membership with the current eligible set in one
 /// transaction. Running it twice with the same segment and data is a no-op on
 /// the final membership, and the refresh snapshot is written to `criteria`.
@@ -318,7 +384,7 @@ pub fn materialize_segment(
 ) -> Result<MaterializeResult, SegmentStoreError> {
     let validated = parse_segment(segment)?;
     let candidates = load_candidates(conn, branch_id)?;
-    let mut eligible_ids: Vec<Uuid> = Vec::with_capacity(candidates.len());
+    let mut eligible_candidates: Vec<SegmentCandidate> = Vec::with_capacity(candidates.len());
     let mut matched_count = 0i64;
     let mut suppressed_count = 0i64;
     for candidate in &candidates {
@@ -329,10 +395,18 @@ pub fn materialize_segment(
             suppressed_count += 1;
         } else {
             matched_count += 1;
-            eligible_ids.push(candidate.id);
+            eligible_candidates.push(candidate.clone());
         }
     }
 
+    let mut eligible_ids: Vec<Uuid> = Vec::with_capacity(eligible_candidates.len());
+    for candidate in &eligible_candidates {
+        if let Some(contact_id) = resolve_marketing_contact(conn, branch_id, candidate)? {
+            if !eligible_ids.contains(&contact_id) {
+                eligible_ids.push(contact_id);
+            }
+        }
+    }
     let member_count = eligible_ids.len() as i64;
     let now = Utc::now();
     let last_refreshed_at = now.to_rfc3339();
@@ -359,6 +433,7 @@ pub fn materialize_segment(
                     marketing_list_contacts::contact_id.eq(*contact_id),
                     marketing_list_contacts::added_at.eq(now),
                 ))
+                .on_conflict_do_nothing()
                 .execute(conn)?;
         }
         diesel::update(marketing_lists::table.filter(marketing_lists::id.eq(list.id)))
