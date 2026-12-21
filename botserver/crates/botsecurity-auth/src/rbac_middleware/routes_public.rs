@@ -107,6 +107,24 @@ pub(crate) fn anonymous_routes() -> Vec<RoutePermission> {
         RoutePermission::new("/api/cloud/services", "GET", ""),
         RoutePermission::new("/api/cloud/invoices", "GET", ""),
         RoutePermission::new("/api/cloud/plans", "GET", ""),
+        // #4233 — server-priced quote checkout. Creating/reading a quote only
+        // returns the caller's own snapshot (the handler checks tenant scope
+        // and quote ownership); confirming creates the order/invoice/session
+        // and stays admin-gated like the other cloud billing writes.
+        RoutePermission::new("/api/cloud/quotes", "POST", ""),
+        RoutePermission::new("/api/cloud/quotes/**", "GET", ""),
+        RoutePermission::new("/api/cloud/quotes/**", "POST", "")
+            .with_roles(vec!["Admin".into(), "SuperAdmin".into()]),
+        RoutePermission::new("/api/cloud/checkout", "POST", "")
+            .with_roles(vec!["Admin".into(), "SuperAdmin".into()]),
+        RoutePermission::new("/api/cloud/checkout/success", "GET", ""),
+        // #4226/#4227 — seller-scoped provider offers. The handlers resolve
+        // the commercial grant/ownership from the verified caller before any
+        // read or write, so RBAC only admits authenticated callers here.
+        RoutePermission::new("/api/cloud/provider/offers", "GET", ""),
+        RoutePermission::new("/api/cloud/provider/offers", "POST", ""),
+        RoutePermission::new("/api/cloud/provider/offers/**", "PUT", ""),
+        RoutePermission::new("/api/cloud/provider/offers/**", "POST", ""),
         RoutePermission::new("/api/cloud/payment-cards", "GET", ""),
         RoutePermission::new("/api/cloud/payment-cards", "POST", ""),
         RoutePermission::new("/api/cloud/payment-cards/setup", "POST", ""),

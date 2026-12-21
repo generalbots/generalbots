@@ -243,13 +243,28 @@ pub(crate) async fn list_offers(
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     #[cfg(feature = "saas")]
     {
-        let projected = match botproducts::cloud_offers::global_cloud_offer_store().lock() {
-            Ok(store) => store.all_public_offers(chrono::Utc::now()),
-            Err(error) => {
-                tracing::error!("public offer projection lock failed: {error}");
-                Vec::new()
-            }
-        };
+        let projected: Vec<serde_json::Value> =
+            match botproducts::cloud_offers::global_cloud_offer_store().lock() {
+                Ok(store) => store
+                    .all_public_offers_with_seller(chrono::Utc::now())
+                    .into_iter()
+                    .map(|(seller_branch_id, offer)| {
+                        let mut value = serde_json::to_value(&offer)
+                            .unwrap_or_else(|_| serde_json::json!({}));
+                        if let Some(object) = value.as_object_mut() {
+                            object.insert(
+                                "seller_branch_id".to_string(),
+                                serde_json::json!(seller_branch_id),
+                            );
+                        }
+                        value
+                    })
+                    .collect(),
+                Err(error) => {
+                    tracing::error!("public offer projection lock failed: {error}");
+                    Vec::new()
+                }
+            };
         if !projected.is_empty() {
             return Ok(Json(serde_json::json!({
                 "offers": projected,

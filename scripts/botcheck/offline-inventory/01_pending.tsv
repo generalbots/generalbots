@@ -22,3 +22,4 @@ botui/ui/suite/tests/issue_4635_people_recent_contacts_offline.js	pending-review
 botui/ui/suite/tests/issue_4621_sheet_resize_offline.js	pending-review	suite-offline	none	-	reviewed-rust-botcheck-only
 botui/ui/suite/tests/issue_4620_mail_followup_handoff_offline.js	pending-review	suite-offline	none	-	reviewed-rust-botcheck-only
 botui/ui/suite/tests/issue_4634_taskbar_mail_chat_search_offline.js	pending-review	suite-offline	none	-	reviewed-rust-botcheck-only
+botui/ui/suite/tests/issue_4233_quote_checkout_offline.js	pending-review	suite-offline	none	-	reviewed-rust-botcheck-only

@@ -64,6 +64,7 @@
 <script src="/suite/js/gb-open.js?v=1"></script>
 <script src="/cloud/js/gb-shared.js"></script>
 <script src="/cloud/js/cloud.js"></script>
+<script src="/cloud/js/cloud-quote.js"></script>
 <script>
 (async function() {
   const token = getToken();
@@ -74,59 +75,39 @@
     const ct = res.headers.get('content-type') || '';
     if (res.ok && ct.includes('json')) {
       const data = await res.json();
-      offers = data.offers || [];
+      offers = Array.isArray(data.offers) ? data.offers : [];
+      window.cloudoffersProjection = data.projection === 'products_published_revisions';
     }
   } catch (_) {}
 
   window.allOffers = offers;
 
   window.buyOffer = function(offerId) {
-    const o = window.allOffers.find(item => item.id === offerId);
+    const o = window.allOffers.find(item =>
+      String(window.cloudoffersProjection ? item.offer_code : item.id) === String(offerId));
     if (!o) return;
-
-    let storageVal = 0;
-    let gpuVal = 'none';
-    let phoneVal = '0';
-    let domainVal = '';
-    let aiList = [];
-
-    (o.addons || []).forEach(a => {
-      if (a.startsWith('storage_')) {
-        const gbStr = a.replace('storage_', '');
-        if (gbStr === '50') storageVal = 50;
-        else if (gbStr === '250') storageVal = 250;
-        else if (gbStr === '1tb') storageVal = 1000;
-        else if (gbStr === '10tb') storageVal = 10000;
-      } else if (a.startsWith('gpu_')) {
-        gpuVal = a.replace('_', '-');
-      } else if (a.startsWith('phone_') || a.startsWith('number_')) {
-        const pType = a.replace('phone_', '').replace('number_', '');
-        if (pType === 'local') phoneVal = '1';
-        else if (pType === 'global') phoneVal = '3';
-        else if (pType === 'business') phoneVal = '10';
-      } else if (a.startsWith('domain_')) {
-        domainVal = '.' + a.replace('domain_', '');
-      }
-    });
-
-    const payloadObj = {
-      plan: o.id,
-      period: 'monthly',
-      storage: storageVal,
-      vps: null,
-      gpu: gpuVal,
-      phone: phoneVal,
-      domain: domainVal,
-      total: o.monthly_price,
-      currency: 'usd',
-      ai: aiList
-    };
-
-    const payload = encodeURIComponent(JSON.stringify(payloadObj));
-    window.location.href = '/checkout?payload=' + payload;
+    if (window.cloudoffersProjection && window.GBCloudQuote) {
+      window.location.href = window.GBCloudQuote.quoteCheckoutUrl(o);
+      return;
+    }
+    const plan = o.base || o.sku || o.id || 'shared';
+    window.location.href = '/cloud/checkout?plan=' + encodeURIComponent(plan) + '&period=' + encodeURIComponent(o.period || 'monthly');
   };
 
   function renderCard(o) {
+    if (window.cloudoffersProjection) {
+      const Q = window.GBCloudQuote;
+      const name = Q ? Q.escapeHtml(o.public_name || o.offer_code) : (o.public_name || o.offer_code);
+      const benefits = (o.public_benefits || []).map(b => '<span class="offer-addon-tag">' + (Q ? Q.escapeHtml(b) : b) + '</span>').join('');
+      const price = Q ? Q.formatMoney(o.unit_amount_minor, o.currency) : (Number(o.unit_amount_minor || 0) / 100).toFixed(2);
+      return '<div class="offer-card">' +
+        '<div class="offer-name">' + name + '</div>' +
+        '<div class="offer-desc">' + (Q ? Q.escapeHtml(o.sku || o.offer_code) : o.sku) + '</div>' +
+        '<div class="offer-price-row"><span class="offer-price">' + price + ' <small>/' + (Q ? Q.escapeHtml(o.interval || 'monthly') : o.interval) + '</small></span></div>' +
+        (benefits ? '<div class="offer-addons">' + benefits + '</div>' : '') +
+        '<button class="offer-btn primary" onclick="buyOffer(\'' + (Q ? Q.escapeHtml(o.offer_code) : o.offer_code) + '\')">Subscribe</button>' +
+        '</div>';
+    }
     const isHighlight = o.highlight;
     const addonsHtml = (o.addons || []).map(a => `<span class="offer-addon-tag">${a.replace(/_/g, ' ')}</span>`).join('');
     const priceHtml = o.savings_percent > 0

@@ -57,6 +57,19 @@ impl CloudOfferStore {
     }
 
     pub fn all_public_offers(&self, now: DateTime<Utc>) -> Vec<PublicOffer> {
+        self.all_public_offers_with_seller(now)
+            .into_iter()
+            .map(|(_, offer)| offer)
+            .collect()
+    }
+
+    /// Public projection paired with the selling branch so checkout can bind
+    /// the server quote to the published offer without trusting a browser
+    /// supplied seller or price (#4233).
+    pub fn all_public_offers_with_seller(
+        &self,
+        now: DateTime<Utc>,
+    ) -> Vec<(Uuid, PublicOffer)> {
         let mut sellers: Vec<Uuid> = self
             .offers
             .values()
@@ -65,11 +78,15 @@ impl CloudOfferStore {
             .collect();
         sellers.sort();
         sellers.dedup();
-        let mut offers: Vec<PublicOffer> = sellers
+        let mut offers: Vec<(Uuid, PublicOffer)> = sellers
             .into_iter()
-            .flat_map(|seller| self.public_projection(seller, now))
+            .flat_map(|seller| {
+                self.public_projection(seller, now)
+                    .into_iter()
+                    .map(move |offer| (seller, offer))
+            })
             .collect();
-        offers.sort_by(|a, b| a.offer_code.cmp(&b.offer_code));
+        offers.sort_by(|a, b| a.1.offer_code.cmp(&b.1.offer_code));
         offers
     }
 
