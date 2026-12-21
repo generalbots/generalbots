@@ -67,7 +67,7 @@ impl ConfigManager {
         .unwrap_or(false)
     }
 
-    fn central_llm_allowed_for(&self, bot_id: &uuid::Uuid, key: &str) -> bool {
+    pub(super) fn central_llm_allowed_for(&self, bot_id: &uuid::Uuid, key: &str) -> bool {
         if Self::central_llm_field(key).is_none() {
             return true;
         }
