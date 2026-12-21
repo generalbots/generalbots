@@ -38,7 +38,7 @@ pub(super) fn login_response_with_cookie(response: LoginResponse, headers: &Head
             let host = botsecurity::botsecurity_auth::sso_cookie::request_host(headers);
             if let Some(marker) = botsecurity::botsecurity_auth::sso_cookie::ui_auth_marker_cookie(
                 host.as_deref(),
-                max_age,
+                max_age.max(0) as u64,
             ) {
                 res.headers_mut().append(header::SET_COOKIE, marker);
             }
