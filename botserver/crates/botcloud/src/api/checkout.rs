@@ -5,13 +5,21 @@ use super::*;
 ///
 /// Returns real-time server capacity metrics for SaaS admin dashboard.
 pub(crate) async fn get_server_capacity(
-    State(_service): State<Arc<SaasService>>,
-) -> Json<serde_json::Value> {
+    State(service): State<Arc<SaasService>>,
+    headers: HeaderMap,
+) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    let mut conn = service.pool().get()
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB: {e}")))?;
+    if !is_super_admin(&headers, &mut conn)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Authorization: {e}")))?
+    {
+        return Err((StatusCode::FORBIDDEN, "Platform administrator required".to_string()));
+    }
     let capacity = botbilling::server_capacity::calculate_server_capacity(
         &botbilling::server_capacity::ServerCapacityConfig::default(),
         0, 0,
     );
-    Json(serde_json::json!({
+    Ok(Json(serde_json::json!({
         "server": {
             "cpu_cores": capacity.cpu_cores,
             "cpu_usage_pct": (capacity.cpu_usage_pct * 100.0).round() / 100.0,

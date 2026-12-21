@@ -323,7 +323,10 @@
                 var people = await apiGetPeople("");
                 people = Array.isArray(people) ? people : [];
                 people.sort(function (a, b) {
-                    return new Date(b.created_at || 0) - new Date(a.created_at || 0);
+                    var at = new Date(a.updated_at || a.created_at || 0).getTime() || 0;
+                    var bt = new Date(b.updated_at || b.created_at || 0).getTime() || 0;
+                    if (bt !== at) return bt - at;
+                    return String(a.first_name || "").localeCompare(String(b.first_name || ""));
                 });
                 people = people.slice(0, 10);
                 var tr = function (k, f) { return typeof gbT === "function" ? gbT(k, f) : f; };

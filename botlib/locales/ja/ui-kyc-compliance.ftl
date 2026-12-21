@@ -24,6 +24,7 @@ xrm-kyc-reason-pending-documents = 書類の確認待ちです
 xrm-kyc-reason-under-review = ケースは審査中です
 xrm-kyc-reason-previous-rejection = 以前のケースが却下されました
 xrm-kyc-reason-stored-score = 保存された評価によりスコアが上がりました
+xrm-kyc-reason-stored-risk-score = 保存された評価によりスコアが上がりました
 xrm-kyc-reason-unknown = リスクの兆候
 
 # -----------------------------------------------------------------------------

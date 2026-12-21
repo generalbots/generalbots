@@ -24,6 +24,7 @@ xrm-kyc-reason-pending-documents = 证件待核查
 xrm-kyc-reason-under-review = 案件审核中
 xrm-kyc-reason-previous-rejection = 先前的案件已被拒绝
 xrm-kyc-reason-stored-score = 已保存的评估提高了评分
+xrm-kyc-reason-stored-risk-score = 已保存的评估提高了评分
 xrm-kyc-reason-unknown = 风险信号
 
 # -----------------------------------------------------------------------------

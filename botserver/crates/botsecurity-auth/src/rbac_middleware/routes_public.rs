@@ -98,6 +98,12 @@ pub(crate) fn anonymous_routes() -> Vec<RoutePermission> {
         RoutePermission::new("/api/cloud/admin/saas-providers/**", "PUT", ""),
         RoutePermission::new("/api/cloud/admin/saas-providers/**", "DELETE", ""),
         RoutePermission::new("/api/cloud/organizations", "GET", ""),
+        RoutePermission::new("/api/cloud/organizations/**", "GET", ""),
+        RoutePermission::new("/api/cloud/profile", "GET", ""),
+        RoutePermission::new("/api/cloud/profile", "POST", ""),
+        RoutePermission::new("/api/cloud/profile", "PUT", ""),
+        RoutePermission::new("/api/cloud/admin/server-capacity", "GET", "")
+            .with_roles(vec!["Admin".into(), "SuperAdmin".into()]),
         RoutePermission::new("/api/cloud/services", "GET", ""),
         RoutePermission::new("/api/cloud/invoices", "GET", ""),
         RoutePermission::new("/api/cloud/plans", "GET", ""),
