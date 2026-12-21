@@ -251,6 +251,17 @@
     if (!document.body) return;
     window.__GB_HTMX_ERRORS_INSTALLED__ = true;
 
+    document.body.addEventListener("htmx:beforeSwap", function (e) {
+      var detail = e.detail || {};
+      var target = detail.target;
+      var live = !!target && (typeof target.isConnected === "boolean"
+        ? target.isConnected
+        : document.body.contains(target));
+      if (!live) {
+        detail.shouldSwap = false;
+      }
+    });
+
     document.body.addEventListener("htmx:beforeRequest", function (e) {
       var target = e.detail && e.detail.target;
       if (target && target.id === "main-content") {

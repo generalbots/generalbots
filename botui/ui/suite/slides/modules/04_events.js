@@ -293,7 +293,7 @@ function gbSlidesMarkTransition() {
 // #4199 — thumbnail navigation is separate from bulk selection/reorder. A plain
 // click or key activates one slide; the active key stays tied to the stable
 // thumb key, and an older completion cannot replace a newer selection.
-var slidesThumbNav = { seq: 0, pending: null, confirmedKey: "", confirmedSlide: "" };
+var slidesThumbNav = { seq: 0, pending: null, confirmedKey: "", confirmedSlide: "", controller: null };
 
 function slidesThumbHost() { return document.getElementById("sidebar-thumbs"); }
 
@@ -501,11 +501,13 @@ function slidesApplyViewHtml(html) {
   return true;
 }
 
-function slidesFetchView(seq, url, deckId) {
+function slidesFetchView(seq, url, deckId, signal) {
   var fetchFn = typeof window.fetch === "function" ? window.fetch.bind(window)
     : (typeof fetch === "function" ? fetch : null);
   if (!fetchFn) { slidesNavFail(seq); return Promise.resolve(false); }
-  return Promise.resolve(fetchFn(url, { credentials: "same-origin" }))
+  var options = { credentials: "same-origin" };
+  if (signal) options.signal = signal;
+  return Promise.resolve(fetchFn(url, options))
     .then(function (response) {
       if (!response || !response.ok) throw new Error("HTTP " + (response ? response.status : 0));
       return response.text ? response.text() : "";
@@ -514,11 +516,16 @@ function slidesFetchView(seq, url, deckId) {
       if (seq !== slidesThumbNav.seq) return false;
       if (!slidesViewHtmlValid(html, deckId)) throw new Error("invalid slide fragment");
       if (!slidesApplyViewHtml(html)) throw new Error("invalid slide fragment");
+      if (signal && slidesThumbNav.controller && slidesThumbNav.controller.signal === signal) slidesThumbNav.controller = null;
       slidesNavSuccess(seq);
       return true;
     })
-    .catch(function () {
-      if (seq === slidesThumbNav.seq) slidesNavFail(seq);
+    .catch(function (error) {
+      if (error && error.name === "AbortError") return false;
+      if (seq === slidesThumbNav.seq) {
+        slidesThumbNav.controller = null;
+        slidesNavFail(seq);
+      }
       return false;
     });
 }
@@ -544,6 +551,11 @@ function gbSlidesNavigateThumb(thumb) {
     slidesThumbNav.confirmedSlide = previous ? slidesThumbSlideOf(previous) : slideId;
   }
   var seq = (slidesThumbNav.seq += 1);
+  if (slidesThumbNav.controller && typeof slidesThumbNav.controller.abort === "function") {
+    try { slidesThumbNav.controller.abort(); } catch (_) {}
+  }
+  var controller = typeof AbortController === "function" ? new AbortController() : null;
+  slidesThumbNav.controller = controller;
   slidesThumbNav.pending = {
     seq: seq, key: key, slideId: slideId, thumb: thumb,
     previousKey: slidesThumbNav.confirmedKey,
@@ -558,21 +570,7 @@ function gbSlidesNavigateThumb(thumb) {
     window.__SLIDES_PRESENTATION_ID || "current";
   var url = "/suite/slides/fragments/presentation-view?id=" + encodeURIComponent(deckId) +
     "&slide=" + encodeURIComponent(slideId);
-  if (window.htmx && typeof window.htmx.ajax === "function") {
-    try {
-      window.htmx.ajax("GET", url, {
-        source: "#slides-content",
-        target: "#slides-content",
-        swap: "innerHTML",
-        headers: { "X-GB-Slides-Nav": String(seq) }
-      });
-      return Promise.resolve(true);
-    } catch (error) {
-      if (seq === slidesThumbNav.seq) slidesNavFail(seq);
-      return Promise.resolve(false);
-    }
-  }
-  return slidesFetchView(seq, url, deckId);
+  return slidesFetchView(seq, url, deckId, controller ? controller.signal : null);
 }
 window.gbSlidesNavigateThumb = gbSlidesNavigateThumb;
 
@@ -659,6 +657,8 @@ window.refreshSlideView = function (slideIndex, options) {
   var deck = window.__SLIDES_PRESENTATION_ID || "current";
   gbSlidesMarkTransition();
   if (!window.htmx) return;
+  var viewTarget = document.getElementById("slides-content");
+  if (!viewTarget || (typeof viewTarget.isConnected === "boolean" && !viewTarget.isConnected)) return;
   htmx.ajax(
     "GET",
     "/suite/slides/fragments/presentation-view?id=" + encodeURIComponent(deck) +
@@ -666,6 +666,7 @@ window.refreshSlideView = function (slideIndex, options) {
     { target: "#slides-content", swap: "innerHTML" }
   );
   var thumbs = document.getElementById("sidebar-thumbs");
+  if (thumbs && typeof thumbs.isConnected === "boolean" && !thumbs.isConnected) return;
   if (thumbs && !opts.skipRail) {
     // #3711 — a larger deck updates the touched preview in place; the full
     // rail is only requested when the change is structural (no slide index)
