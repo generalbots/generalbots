@@ -372,4 +372,13 @@ mod tests {
         assert_eq!(plain_text("<p>Hello <b>world</b></p>"), "Hello world");
         assert_eq!(plain_text(""), "");
     }
+
+    #[test]
+    fn publish_audience_reads_membership_table_not_legacy_list_id() {
+        let source = include_str!("publish_support.rs");
+        let prod = source.split("#[cfg(test)]").next().unwrap_or(source);
+        assert!(prod.contains("marketing_list_contacts::list_id.eq(list_id)"));
+        assert!(prod.contains("marketing_list_contacts::contact_id.eq(marketing_contacts::id)"));
+        assert!(!prod.contains("marketing_contacts::list_id"));
+    }
 }

@@ -32,6 +32,23 @@ use crate::state::AppState;
 
 type ApiError = (StatusCode, String);
 
+enum TxError {
+    Api(ApiError),
+    Db(diesel::result::Error),
+}
+
+impl From<diesel::result::Error> for TxError {
+    fn from(error: diesel::result::Error) -> Self {
+        Self::Db(error)
+    }
+}
+
+#[derive(diesel::QueryableByName)]
+struct ContactIdRow {
+    #[diesel(sql_type = diesel::sql_types::Uuid)]
+    id: Uuid,
+}
+
 #[derive(Debug, Clone, Serialize, Queryable)]
 pub struct ListMember {
     pub id: Uuid,
@@ -97,14 +114,13 @@ pub(crate) fn deliverable_email(value: &str) -> Option<String> {
     Some(email)
 }
 
-/// Recomputes the stored counters after a membership change so the list card
-/// and the import summary agree with the real row count.
-fn refresh_counts(conn: &mut PgConnection, list_id: Uuid, branch_id: Uuid) -> Result<i64, ApiError> {
+/// Recomputes the stored counters from membership rows inside the caller's
+/// transaction, so the counter can never disagree with the rows.
+fn refresh_counts(conn: &mut PgConnection, list_id: Uuid, branch_id: Uuid) -> Result<i64, diesel::result::Error> {
     let count: i64 = marketing_list_contacts::table
         .filter(marketing_list_contacts::list_id.eq(list_id))
         .count()
-        .get_result(conn)
-        .map_err(|e| internal_error(&e, "list_members_count"))?;
+        .get_result(conn)?;
     let stored = i32::try_from(count).unwrap_or(i32::MAX);
     diesel::update(
         marketing_lists::table
@@ -116,9 +132,26 @@ fn refresh_counts(conn: &mut PgConnection, list_id: Uuid, branch_id: Uuid) -> Re
         marketing_lists::contact_count.eq(Some(stored)),
         marketing_lists::updated_at.eq(Utc::now()),
     ))
-    .execute(conn)
-    .map_err(|e| internal_error(&e, "list_members_count_write"))?;
+    .execute(conn)?;
     Ok(count)
+}
+
+/// Finds a contact by its canonical identity: one normalized e-mail per
+/// branch (#4642). Uses the same expression as the unique index.
+pub(crate) fn find_contact_id_by_email(
+    conn: &mut PgConnection,
+    branch_id: Uuid,
+    email: &str,
+) -> Result<Option<Uuid>, diesel::result::Error> {
+    diesel::sql_query(
+        "SELECT id FROM marketing_contacts \
+         WHERE branch_id = $1 AND lower(btrim(email)) = lower(btrim($2)) LIMIT 1",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(branch_id)
+    .bind::<diesel::sql_types::Text, _>(email)
+    .get_result::<ContactIdRow>(conn)
+    .optional()
+    .map(|row| row.map(|row| row.id))
 }
 
 pub async fn list_members(
@@ -158,21 +191,24 @@ pub async fn list_members(
     Ok(Json(json!({ "members": members, "unique_count": members.len() })))
 }
 
-/// Resolves (or creates) the contact a membership row points at.
+/// Resolves (or creates) the contact a membership row points at. Runs inside
+/// the membership transaction so the contact, membership and counters commit
+/// together.
 fn resolve_contact(
     conn: &mut PgConnection,
     branch_id: Uuid,
     req: &AddMemberRequest,
-) -> Result<Uuid, ApiError> {
+) -> Result<Uuid, TxError> {
     if let Some(contact_id) = req.contact_id {
         let found = marketing_contacts::table
             .filter(marketing_contacts::id.eq(contact_id))
             .filter(marketing_contacts::branch_id.eq(branch_id))
             .select(marketing_contacts::id)
             .first::<Uuid>(conn)
-            .optional()
-            .map_err(|e| internal_error(&e, "add_member_contact"))?;
-        return found.ok_or((StatusCode::NOT_FOUND, "Contact not found".to_string()));
+            .optional()?;
+        return found.ok_or_else(|| {
+            TxError::Api((StatusCode::NOT_FOUND, "Contact not found".to_string()))
+        });
     }
 
     let email = req
@@ -180,22 +216,16 @@ fn resolve_contact(
         .as_deref()
         .map(str::trim)
         .filter(|value| !value.is_empty())
-        .ok_or((StatusCode::BAD_REQUEST, "An e-mail or contact id is required".to_string()))?;
+        .ok_or_else(|| {
+            TxError::Api((
+                StatusCode::BAD_REQUEST,
+                "An e-mail or contact id is required".to_string(),
+            ))
+        })?;
     let email = deliverable_email(email)
-        .ok_or((StatusCode::BAD_REQUEST, "Enter a valid e-mail address".to_string()))?;
+        .ok_or_else(|| TxError::Api((StatusCode::BAD_REQUEST, "Enter a valid e-mail address".to_string())))?;
 
-    let existing = marketing_contacts::table
-        .filter(marketing_contacts::branch_id.eq(branch_id))
-        .filter(
-            marketing_contacts::email
-                .eq(email.as_str())
-                .or(marketing_contacts::email.ilike(email.as_str())),
-        )
-        .select(marketing_contacts::id)
-        .first::<Uuid>(conn)
-        .optional()
-        .map_err(|e| internal_error(&e, "add_member_lookup"))?;
-    if let Some(id) = existing {
+    if let Some(id) = find_contact_id_by_email(conn, branch_id, &email)? {
         return Ok(id);
     }
 
@@ -212,9 +242,11 @@ fn resolve_contact(
             marketing_contacts::updated_at.eq(now),
         ))
         .on_conflict_do_nothing()
-        .execute(conn)
-        .map_err(|e| internal_error(&e, "add_member_contact_insert"))?;
-    Ok(id)
+        .execute(conn)?;
+    // Re-read by normalized e-mail: a concurrent add may have inserted the
+    // canonical row first, and the membership must point at that row.
+    find_contact_id_by_email(conn, branch_id, &email)?
+        .ok_or_else(|| TxError::Api((StatusCode::INTERNAL_SERVER_ERROR, "Contact could not be resolved".to_string())))
 }
 
 pub async fn add_member(
@@ -225,21 +257,27 @@ pub async fn add_member(
 ) -> Result<Json<Value>, ApiError> {
     let mut conn = state.conn.get().map_err(|e| internal_error(&e, "add_member_pool"))?;
     let branch_id = caller_branch(&state, &headers, &mut conn);
-    if !list_in_branch(&mut conn, id, branch_id)? {
-        return Err(not_found());
-    }
-
-    let contact_id = resolve_contact(&mut conn, branch_id, &req)?;
-    let inserted = diesel::insert_into(marketing_list_contacts::table)
-        .values((
-            marketing_list_contacts::list_id.eq(id),
-            marketing_list_contacts::contact_id.eq(contact_id),
-            marketing_list_contacts::added_at.eq(Some(Utc::now())),
-        ))
-        .on_conflict_do_nothing()
-        .execute(&mut conn)
-        .map_err(|e| internal_error(&e, "add_member_insert"))?;
-    let unique_count = refresh_counts(&mut conn, id, branch_id)?;
+    let (contact_id, inserted, unique_count) = conn
+        .transaction::<(Uuid, usize, i64), TxError, _>(|conn| {
+            if !list_in_branch(conn, id, branch_id).map_err(TxError::Api)? {
+                return Err(TxError::Api(not_found()));
+            }
+            let contact_id = resolve_contact(conn, branch_id, &req)?;
+            let inserted = diesel::insert_into(marketing_list_contacts::table)
+                .values((
+                    marketing_list_contacts::list_id.eq(id),
+                    marketing_list_contacts::contact_id.eq(contact_id),
+                    marketing_list_contacts::added_at.eq(Some(Utc::now())),
+                ))
+                .on_conflict_do_nothing()
+                .execute(conn)?;
+            let unique_count = refresh_counts(conn, id, branch_id)?;
+            Ok((contact_id, inserted, unique_count))
+        })
+        .map_err(|error| match error {
+            TxError::Api(api) => api,
+            TxError::Db(db) => internal_error(&db, "add_member_tx"),
+        })?;
 
     Ok(Json(json!({
         "contact_id": contact_id,
@@ -256,19 +294,25 @@ pub async fn remove_member(
 ) -> Result<Json<Value>, ApiError> {
     let mut conn = state.conn.get().map_err(|e| internal_error(&e, "remove_member_pool"))?;
     let branch_id = caller_branch(&state, &headers, &mut conn);
-    if !list_in_branch(&mut conn, id, branch_id)? {
-        return Err(not_found());
-    }
-
-    // Membership only: the contact row and its other lists stay untouched.
-    let removed = diesel::delete(
-        marketing_list_contacts::table
-            .filter(marketing_list_contacts::list_id.eq(id))
-            .filter(marketing_list_contacts::contact_id.eq(contact_id)),
-    )
-    .execute(&mut conn)
-    .map_err(|e| internal_error(&e, "remove_member_delete"))?;
-    let unique_count = refresh_counts(&mut conn, id, branch_id)?;
+    let (removed, unique_count) = conn
+        .transaction::<(usize, i64), TxError, _>(|conn| {
+            if !list_in_branch(conn, id, branch_id).map_err(TxError::Api)? {
+                return Err(TxError::Api(not_found()));
+            }
+            // Membership only: the contact row and its other lists stay untouched.
+            let removed = diesel::delete(
+                marketing_list_contacts::table
+                    .filter(marketing_list_contacts::list_id.eq(id))
+                    .filter(marketing_list_contacts::contact_id.eq(contact_id)),
+            )
+            .execute(conn)?;
+            let unique_count = refresh_counts(conn, id, branch_id)?;
+            Ok((removed, unique_count))
+        })
+        .map_err(|error| match error {
+            TxError::Api(api) => api,
+            TxError::Db(db) => internal_error(&db, "remove_member_tx"),
+        })?;
 
     Ok(Json(json!({
         "removed": removed > 0,
@@ -322,6 +366,16 @@ mod tests {
             deliverable_email("  Person@Example.ORG "),
             Some("person@example.org".to_string())
         );
+    }
+
+    #[test]
+    fn membership_writes_are_transactional_with_counter_refresh() {
+        let source = include_str!("list_members.rs");
+        let prod = source.split("#[cfg(test)]").next().unwrap_or(source);
+        assert!(prod.contains("conn.transaction::<(Uuid, usize, i64), TxError, _>"));
+        assert!(prod.contains("conn.transaction::<(usize, i64), TxError, _>"));
+        assert!(prod.contains("refresh_counts(conn, id, branch_id)?"));
+        assert!(!prod.contains("marketing_contacts::list_id"));
     }
 
     #[test]
