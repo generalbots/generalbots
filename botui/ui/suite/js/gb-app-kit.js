@@ -137,8 +137,10 @@
     ctx.strokeStyle = stroke;
     ctx.lineWidth = lineWidth;
     ctx.lineCap = "round";
-    if (state) state.hasDrawn = false;
-    else canvas.hasDrawn = false;
+    if (state) {
+      state.hasDrawn = false;
+      state.drawing = false;
+    } else canvas.hasDrawn = false;
 
     function setDrawn() {
       if (state) state.hasDrawn = true;
@@ -150,7 +152,11 @@
       if (e.touches && e.touches.length) { clientX = e.touches[0].clientX; clientY = e.touches[0].clientY; }
       else if (e.changedTouches && e.changedTouches.length) { clientX = e.changedTouches[0].clientX; clientY = e.changedTouches[0].clientY; }
       else { clientX = e.clientX; clientY = e.clientY; }
-      return { x: clientX - rect.left, y: clientY - rect.top };
+      // The CSS box may be smaller than the bitmap, especially after rotation.
+      return {
+        x: (clientX - rect.left) * canvas.width / (rect.width || canvas.width),
+        y: (clientY - rect.top) * canvas.height / (rect.height || canvas.height)
+      };
     }
     var drawing = false, lastX = 0, lastY = 0;
     function setDrawing(v) {
@@ -169,12 +175,32 @@
       return { x: lastX, y: lastY };
     }
 
-    canvas.onmousedown = function (e) { setDrawing(true); var p = getPos(e); setLast(p.x, p.y); setDrawn(); e.preventDefault(); };
-    canvas.onmousemove = function (e) { if (!getDrawing()) return; var p = getPos(e); var lp = getLast(); ctx.beginPath(); ctx.moveTo(lp.x, lp.y); ctx.lineTo(p.x, p.y); ctx.stroke(); setLast(p.x, p.y); e.preventDefault(); };
-    canvas.onmouseup = function () { setDrawing(false); };
-    canvas.onmouseleave = function () { setDrawing(false); };
-    canvas.ontouchstart = function (e) { setDrawing(true); var p = getPos(e); setLast(p.x, p.y); setDrawn(); e.preventDefault(); };
-    canvas.ontouchmove = function (e) { if (!getDrawing()) return; var p = getPos(e); var lp = getLast(); ctx.beginPath(); ctx.moveTo(lp.x, lp.y); ctx.lineTo(p.x, p.y); ctx.stroke(); setLast(p.x, p.y); e.preventDefault(); };
+    function startStroke(e) {
+      if (e.touches ? e.touches.length !== 1 : e.button !== 0) {
+        setDrawing(false);
+        return;
+      }
+      var p = getPos(e);
+      setLast(p.x, p.y);
+      setDrawing(true);
+      e.preventDefault();
+    }
+    function drawStroke(e) {
+      if (!getDrawing()) return;
+      e.preventDefault();
+      var p = getPos(e);
+      var last = getLast();
+      if (p.x === last.x && p.y === last.y) return;
+      ctx.beginPath();
+      ctx.moveTo(last.x, last.y);
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+      setDrawn();
+      setLast(p.x, p.y);
+    }
+    canvas.onmousedown = canvas.ontouchstart = startStroke;
+    canvas.onmousemove = canvas.ontouchmove = drawStroke;
+    canvas.onmouseup = canvas.onmouseleave = function () { setDrawing(false); };
     canvas.ontouchend = function (e) { setDrawing(false); e.preventDefault(); };
     canvas.ontouchcancel = function () { setDrawing(false); };
   }
@@ -186,8 +212,10 @@
     var ctx = canvas.getContext("2d");
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-    if (state) state.hasDrawn = false;
-    else canvas.hasDrawn = false;
+    if (state) {
+      state.hasDrawn = false;
+      state.drawing = false;
+    } else canvas.hasDrawn = false;
   }
 
   function showModal(id, opts) {
