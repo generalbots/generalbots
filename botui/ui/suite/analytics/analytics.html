@@ -1,6 +1,6 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
-<link rel="stylesheet" href="/suite/analytics/analytics-dashboard.css?v=2" />
-<link rel="stylesheet" href="/suite/analytics/analytics-loading-responsive.css?v=1" />
+<link rel="stylesheet" href="/suite/analytics/analytics-dashboard.css?v=3" />
+<link rel="stylesheet" href="/suite/analytics/analytics-loading-responsive.css?v=2" />
 <link rel="stylesheet" href="/suite/analytics/analytics-docs.css?v=1" />
 <link rel="stylesheet" href="/suite/analytics/analytics-ops.css?v=1" />
 <link rel="stylesheet" href="/suite/css/entity-chat.css?v=1" />
@@ -61,8 +61,7 @@
                 <option value="30d" data-i18n="analytics-last-30d">
                     Last 30 Days
                 </option>
-                <option value="90d" data-i18n="analytics-docs-last-quarter">
-                </option>
+                <option value="90d" data-i18n="analytics-docs-last-quarter">Last 90 days</option>
             </select>
             <button
                 class="btn-refresh"
@@ -133,10 +132,10 @@
             tabindex="-1"
             onclick="showAnalyticsTab('documents', this)"
             data-i18n="analytics-docs-tab"
-        ></button>
+        >Documents</button>
     </nav>
 
-    <section class="analytics-pane active" id="analytics-product-pane">
+    <section class="analytics-pane active" id="analytics-product-pane" role="tabpanel" aria-labelledby="analytics-tab-product" tabindex="0">
         <div class="analytics-layout">
         <!-- Left Panel: Metrics Overview -->
 <div id="analyticsSidebarSlot"></div>
@@ -457,7 +456,7 @@
         </div>
     </section>
 
-    <section class="analytics-pane" id="analytics-operations-pane">
+    <section class="analytics-pane" id="analytics-operations-pane" role="tabpanel" aria-labelledby="analytics-tab-operations" tabindex="0">
         <div id="analyticsOpsSlot" role="region" aria-label="Operational panels" aria-live="polite">
             <div class="chart-loading" role="status">
                 <div class="spinner" aria-hidden="true"></div>
@@ -466,7 +465,7 @@
         </div>
     </section>
 
-    <section class="analytics-pane" id="analytics-documents-pane">
+    <section class="analytics-pane" id="analytics-documents-pane" role="tabpanel" aria-labelledby="analytics-tab-documents" tabindex="0">
         <div
             id="analyticsDocsSlot"
             role="region"

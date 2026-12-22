@@ -226,7 +226,12 @@
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 
 .analytics-container {
-    container-type: inline-size;
+    container: analytics / size;
+    box-sizing: border-box;
+    min-width: 0;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
 }
 
 .analytics-container :is(.header-title, .header-actions, .analytics-main, .chart-panel) {
@@ -271,14 +276,22 @@
     display: none;
 }
 
-@container (max-width: 900px) {
+@container analytics (max-width: 75rem) or (max-height: 32rem) {
     .analytics-container .analytics-layout,
     .analytics-container .charts-grid {
         grid-template-columns: minmax(0, 1fr);
     }
     .analytics-container .analytics-layout {
-        overflow-y: auto;
-        overflow-x: hidden;
+        grid-template-areas: "metrics" "main" "activity";
+        overflow: visible;
+    }
+    .analytics-container .analytics-pane.active {
+        flex: none;
+        overflow: visible;
+        min-width: 0;
+    }
+    .analytics-container :is(.metrics-sidebar, .activity-sidebar, .analytics-main) > * {
+        flex-shrink: 0;
     }
     .analytics-container :is(.metrics-sidebar, .activity-sidebar) {
         display: flex;

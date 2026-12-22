@@ -107,3 +107,27 @@
     scroll-behavior: auto !important;
   }
 }
+
+.analytics-container > :is(.analytics-header, .analytics-tabs) { flex-shrink: 0; }
+.analytics-container .analytics-tabs {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    min-width: 0;
+}
+.analytics-container .analytics-tab {
+    min-height: 44px;
+    flex: none;
+    white-space: nowrap;
+}
+.analytics-container .analytics-tab:focus-visible {
+    outline: 2px solid var(--id-accent);
+    outline-offset: -2px;
+}
+@container analytics (max-width: 38rem) {
+    .analytics-container :is(.analytics-header, .analytics-tabs, .analytics-main) {
+        padding-inline: var(--id-space-3);
+    }
+    .analytics-container .header-actions { width: 100%; }
+    .analytics-container .time-selector { min-width: 0; flex: 1; }
+    .analytics-container .chart-actions { flex-wrap: wrap; }
+}
