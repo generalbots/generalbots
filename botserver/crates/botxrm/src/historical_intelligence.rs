@@ -176,6 +176,7 @@ fn existing_deal(conn: &mut PgConnection, branch_id: Uuid, key: &str) -> Result<
     diesel::sql_query("SELECT id FROM xrm_deals WHERE branch_id = $1 AND custom_fields ->> 'historical_import_key' = $2 LIMIT 1")
         .bind::<SqlUuid, _>(branch_id).bind::<Text, _>(key).get_result::<ExistingRow>(conn)
         .optional()
+        .map(|row| row.map(|value| value.id))
 }
 
 fn account_for(conn: &mut PgConnection, state: &CrateState, branch_id: Uuid, name: &str) -> Result<Uuid, DieselError> {
@@ -219,7 +220,7 @@ fn apply_plan(conn: &mut PgConnection, state: &CrateState, branch_id: Uuid, plan
     diesel::sql_query("INSERT INTO xrm_attachments (id, opportunity_id, branch_id, name, bucket, object_key, mime, size, uploaded_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)")
         .bind::<SqlUuid, _>(attachment_id).bind::<SqlUuid, _>(deal_id).bind::<SqlUuid, _>(branch_id)
         .bind::<Text, _>(plan.path.rsplit('/').next().unwrap_or(&plan.path)).bind::<Text, _>(bucket)
-        .bind::<Text, _>(&plan.path).bind::<Text, _>(plan.document.mime.clone().unwrap_or_else(|| "application/octet-stream"))
+        .bind::<Text, _>(&plan.path).bind::<Text, _>(plan.document.mime.clone().unwrap_or_else(|| "application/octet-stream".to_string()))
         .bind::<BigInt, _>(plan.document.size.unwrap_or(0).max(0)).bind::<Text, _>(plan.document.author.clone().unwrap_or_default())
         .execute(conn).map_err(|e| e.to_string())?;
     let link = XrmLink { id: deterministic_uuid(&format!("historical-link:{branch_id}:{}", plan.key)), org_id: branch_id,
