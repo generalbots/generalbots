@@ -72,9 +72,17 @@
   padding: var(--id-space-2) var(--id-space-6);
   border-bottom: 1px solid var(--id-line);
   background: var(--id-surface-solid);
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+[data-gb-app="tax"] .tab:focus-visible {
+  outline: 2px solid var(--id-accent);
+  outline-offset: 1px;
 }
 [data-gb-app="tax"] .tab{
+  flex: none;
+  min-height: 44px;
   padding: var(--id-space-2) var(--id-space-3);
   cursor: pointer;
   border: 1px solid transparent;

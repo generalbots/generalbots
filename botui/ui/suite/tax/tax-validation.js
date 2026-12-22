@@ -342,6 +342,32 @@
     });
   }
 
+  function syncTabs(active) {
+    var strip = active.parentElement;
+    strip.querySelectorAll(".tab").forEach(function (tab) {
+      tab.setAttribute("aria-selected", String(tab === active));
+      tab.tabIndex = tab === active ? 0 : -1;
+    });
+    var frame = strip.getBoundingClientRect();
+    var item = active.getBoundingClientRect();
+    if (item.left < frame.left) strip.scrollLeft += item.left - frame.left - 4;
+    else if (item.right > frame.right) strip.scrollLeft += item.right - frame.right + 4;
+  }
+
+  function navigateTabs(event) {
+    var tab = event.currentTarget;
+    var tabs = Array.from(tab.parentElement.querySelectorAll(".tab"));
+    var index = tabs.indexOf(tab);
+    if (event.key === "ArrowRight") index = (index + 1) % tabs.length;
+    else if (event.key === "ArrowLeft") index = (index + tabs.length - 1) % tabs.length;
+    else if (event.key === "Home") index = 0;
+    else if (event.key === "End") index = tabs.length - 1;
+    else return;
+    event.preventDefault();
+    tabs[index].click();
+    tabs[index].focus({ preventScroll: true });
+  }
+
   function activate(tab, onChange) {
     var docType = document.getElementById("taxDocType");
     var periodNode = document.getElementById("taxPeriod");
@@ -392,6 +418,8 @@
 
   window.GBTaxValidation = {
     bindDialogs: bindDialogs,
+    syncTabs: syncTabs,
+    navigateTabs: navigateTabs,
     closeDialog: closeDialog,
     label: label,
     period: period,

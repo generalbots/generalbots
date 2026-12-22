@@ -1,5 +1,5 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
-<link rel="stylesheet" href="/suite/tax/tax.css?v=3">
+<link rel="stylesheet" href="/suite/tax/tax.css?v=4">
 <div class="gb-app tax-app" data-gb-app="tax">
   <div class="tax-scroll">
   <header class="header">
@@ -36,15 +36,15 @@
     </div>
   </div>
 
-  <div class="tabs">
-    <button class="tab active" data-tab="nfe">NFe</button>
-    <button class="tab" data-tab="nfse">NFSe</button>
-    <button class="tab" data-tab="cte">CT-e</button>
-    <button class="tab" data-tab="sped">SPED</button>
+  <div class="tabs" role="tablist" data-i18n-aria-label="brazil-tabs-aria" aria-label="Seções fiscais">
+    <button class="tab active" data-tab="nfe" id="tax-tab-nfe" role="tab" aria-controls="panel-nfe" aria-selected="true" tabindex="0">NFe</button>
+    <button class="tab" data-tab="nfse" id="tax-tab-nfse" role="tab" aria-controls="panel-nfse" aria-selected="false" tabindex="-1">NFSe</button>
+    <button class="tab" data-tab="cte" id="tax-tab-cte" role="tab" aria-controls="panel-cte" aria-selected="false" tabindex="-1">CT-e</button>
+    <button class="tab" data-tab="sped" id="tax-tab-sped" role="tab" aria-controls="panel-sped" aria-selected="false" tabindex="-1">SPED</button>
   </div>
 
   <div class="content">
-    <div class="tab-panel active" id="panel-nfe">
+    <div class="tab-panel active" id="panel-nfe" role="tabpanel" aria-labelledby="tax-tab-nfe">
       <div class="table-container">
         <div class="table-header">
           <h3 id="nfeTableHeading">Notas Fiscais Eletrônicas</h3>
@@ -56,7 +56,7 @@
       </div>
     </div>
 
-    <div class="tab-panel" id="panel-nfse">
+    <div class="tab-panel" id="panel-nfse" role="tabpanel" aria-labelledby="tax-tab-nfse">
       <div class="table-container">
         <div class="table-header">
           <h3 id="nfseTableHeading">Notas Fiscais de Serviço</h3>
@@ -68,7 +68,7 @@
       </div>
     </div>
 
-    <div class="tab-panel" id="panel-cte">
+    <div class="tab-panel" id="panel-cte" role="tabpanel" aria-labelledby="tax-tab-cte">
       <div class="table-container">
         <div class="table-header">
           <h3 id="cteTableHeading" data-i18n="tax-cte-documents-title">Conhecimentos de Transporte</h3>
@@ -80,7 +80,7 @@
       </div>
     </div>
 
-    <div class="tab-panel" id="panel-sped">
+    <div class="tab-panel" id="panel-sped" role="tabpanel" aria-labelledby="tax-tab-sped">
       <div class="sped-grid" id="spedContainer">
         <div class="sped-card">
           <h4 data-i18n="tax-sped-contributions">SPED Contribuições</h4>
@@ -263,6 +263,6 @@
 <link rel="stylesheet" href="/suite/css/entity-chat.css?v=1" />
 <script src="/suite/js/entity-chat.js?v=1"></script>
 <script src="/suite/js/gb-toasts.js?v=5"></script>
-<script src="/suite/tax/tax-validation.js?v=4"></script>
-<script src="/suite/tax/tax.js?v=5"></script>
+<script src="/suite/tax/tax-validation.js?v=5"></script>
+<script src="/suite/tax/tax.js?v=6"></script>
 

@@ -3,9 +3,7 @@
 if (window.GBAppLifecycle) GBAppLifecycle.begin("tax");
 const API_BASE = '/api/tax';
 const state = {
-  nfe: [],
-  nfse: [],
-  cte: [],
+  nfe: [], nfse: [], cte: [],
   drafts: {}
 };
 
@@ -37,6 +35,7 @@ function activateTab(name, origin) {
   root.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
   root.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
   tab.classList.add('active');
+  if (TaxValidation?.syncTabs) TaxValidation.syncTabs(tab);
   const panel = root.querySelector(`#panel-${name}`);
   if (panel) panel.classList.add('active');
   if (window.GBTaxValidation) {
@@ -59,8 +58,9 @@ function tabFromDeepLink() {
   return null;
 }
 
-taxRoot.querySelectorAll('.tab').forEach(tab => {
+taxRoot.querySelectorAll('.tabs .tab').forEach(tab => {
   tab.addEventListener('click', () => activateTab(tab.dataset.tab, tab));
+  if (window.GBTaxValidation) tab.addEventListener('keydown', window.GBTaxValidation.navigateTabs);
 });
 
 window.GBTaxActivateTab = activateTab;
