@@ -203,6 +203,8 @@ mod browser_navigation;
 mod calculator_history_mobile;
 #[path = "regressions/apps-ui/calculator_entry.rs"]
 mod calculator_entry;
+#[path = "regressions/apps-ui/calendar_navigation.rs"]
+mod calendar_navigation;
 #[path = "regressions/apps-ui/canvas_4482.rs"]
 mod canvas_4482;
 #[path = "regressions/apps-ui/canvas_4484_fit_to_screen.rs"]

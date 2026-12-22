@@ -2,13 +2,11 @@
 (function() {
     if (window.GBAppLifecycle) GBAppLifecycle.begin('calendar');
     'use strict';
-        var CS = window.__calCS = {
-            currentDate: new Date(), currentView: 'week', selectedDate: new Date(), events: [],
-            miniCalDays: null, miniCalTitle: null, currentPeriod: null,
-            dayView: null, weekView: null, monthView: null, eventModal: null, eventPopup: null
-        };
-
-
+    var CS = window.__calCS = {
+        currentDate: new Date(), currentView: 'week', selectedDate: new Date(), events: [],
+        miniCalDays: null, miniCalTitle: null, currentPeriod: null,
+        dayView: null, weekView: null, monthView: null, eventModal: null, eventPopup: null
+    };
 
     function bindEvents() {
         var extended = window.CalendarModule && window.CalendarModule.__bindEvents;
@@ -78,11 +76,11 @@
         }
     }
 
-    function renderMiniCalendar() {
+    function renderMiniCalendar(monthDate) {
         if (!CS.miniCalDays || !CS.miniCalTitle) return;
-
-        const year = CS.currentDate.getFullYear();
-        const month = CS.currentDate.getMonth();
+        CS.miniDate = monthDate || CS.currentDate;
+        const year = CS.miniDate.getFullYear();
+        const month = CS.miniDate.getMonth();
 
         CS.miniCalTitle.textContent = gbFormatDate(new Date(year, month), {
             month: 'long',
@@ -383,7 +381,9 @@
         grid.before(notice);
     }
 
+    let eventsRequest = 0;
     function loadEvents() {
+        const request = ++eventsRequest;
         let start, end;
         if (CS.currentView === 'month') {
             const year = CS.currentDate.getFullYear();
@@ -412,6 +412,7 @@
                 return r.json();
             })
             .then(data => {
+                if (request !== eventsRequest) return;
                 var valid = Array.isArray(data);
                 eventStatus(valid ? null : 'error');
                 CS.events = valid ? data : [];
@@ -422,6 +423,7 @@
                 drawEvents();
             })
             .catch(err => {
+                if (request !== eventsRequest) return;
                 CS.events = [];
                 drawEvents();
                 eventStatus(err.status || 'error');
