@@ -402,9 +402,7 @@
     if (!window.__designerGuidesBound) {
       window.__designerGuidesBound = true;
       document.addEventListener("keydown", function (event) {
-        if (event.altKey || event.ctrlKey || event.metaKey) return;
-        var target = event.target;
-        if (target && (/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || target.isContentEditable)) return;
+        if (event.altKey || event.ctrlKey || event.metaKey || !designerHandlesKey(event)) return;
         var step = event.shiftKey ? 10 : 1;
         if (event.key === "ArrowLeft") { event.preventDefault(); nudge(-step, 0); }
         else if (event.key === "ArrowRight") { event.preventDefault(); nudge(step, 0); }
