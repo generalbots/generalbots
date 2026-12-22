@@ -136,17 +136,50 @@
     }, 0);
   };
 
+  var revision = 0;
+  function owner() {
+    return JSON.stringify([revision, GBTabs.currentScope(), window.GBSession?.credentialVersion?.(),
+      window.GBSession?.auth?.user_id, window.__GB_SESSION__?.user_id]);
+  }
+
+  function signedIn() {
+    return !!(window.GBSession?.isAuthenticated?.() || window.__GB_COOKIE_SESSION__ || GBTabs.token());
+  }
+
+  function requestTabs(options) {
+    var url = "/api/user/workspace/tabs";
+    var init = Object.assign({ credentials: "same-origin", mode: "same-origin",
+      cache: "no-store", redirect: "error" }, options);
+    return window.GBSession?.fetch ? window.GBSession.fetch(url, init) : fetch(url, init);
+  }
+
+  function clearWorkspace() {
+    revision++;
+    clearTimeout(GBTabs._persistTimer);
+    GBTabs._persistTimer = null;
+    GBTabs.state.tabs = [];
+    GBTabs.state.activeTabId = null;
+    GBTabs.state.enabled = false;
+    GBTabs.unread = {};
+    window.__gbTabsChatRetried = false;
+    document.getElementById("gbTabOverflowMenu")?.remove();
+    GBTabs.renderStrip();
+  }
+  window.addEventListener("gb:auth:logout", clearWorkspace);
+  window.addEventListener("gb:session:cleared", clearWorkspace);
+
   GBTabs.schedulePersist = function () {
+    var active = owner();
     if (GBTabs._persistTimer) clearTimeout(GBTabs._persistTimer);
     GBTabs._persistTimer = setTimeout(function () {
       GBTabs._persistTimer = null;
-      persistToServer(GBTabs.state.tabs);
+      if (active === owner()) persistToServer(GBTabs.state.tabs);
     }, 800);
   };
 
   function persistToServer(tabs) {
-    if (!GBTabs.token()) return;
-    fetch("/api/user/workspace/tabs", {
+    if (!signedIn()) return;
+    requestTabs({
       method: "PUT",
       headers: GBTabs.authHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ tabs: tabs }),
@@ -169,18 +202,20 @@
   }
 
   GBTabs.restore = function () {
+    var active = owner();
     var local = GBTabs.readLocal();
     if (local && Array.isArray(local.tabs)) {
       GBTabs.state.tabs = capTabs(local.tabs);
       if (GBTabs.state.tabs.length !== local.tabs.length) GBTabs.writeLocal(GBTabs.state.tabs);
     }
-    if (!GBTabs.token()) {
+    if (!signedIn()) {
       maybeActivateFrom(local ? recordUpdatedAt(local) : "");
       return;
     }
-    fetch("/api/user/workspace/tabs", { headers: GBTabs.authHeaders() })
+    requestTabs({ headers: GBTabs.authHeaders() })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (server) {
+        if (active !== owner()) return;
         var serverTabs = server && (server.tabs || server.items);
         if (!Array.isArray(serverTabs) || !serverTabs.length) {
           GBTabs.writeLocal(GBTabs.state.tabs);
@@ -212,6 +247,7 @@
         maybeActivateFrom(serverStamp || localStamp);
       })
       .catch(function () {
+        if (active !== owner()) return;
         maybeActivateFrom(local ? recordUpdatedAt(local) : "");
       });
   };
