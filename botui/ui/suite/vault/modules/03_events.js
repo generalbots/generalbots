@@ -77,6 +77,7 @@
     Vault.state.selectedId = id;
     Vault.renderList();
     Vault.renderDrawer();
+    Vault.focusSelection(id);
   };
 
   function currentItem(id) {
@@ -401,10 +402,12 @@
         var item = currentItem(id);
         var kind = action.getAttribute("data-vault-action");
         if (kind === "close") {
+          var returnId = Vault.state.selectedId;
           Vault.state.selectedId = null;
           Vault.clearReveal();
           Vault.renderList();
           Vault.renderDrawer();
+          Vault.focusSelection(returnId);
         } else if (kind === "reveal" && item) {
           Vault.revealItem(item);
         } else if (kind === "edit" && item) {
