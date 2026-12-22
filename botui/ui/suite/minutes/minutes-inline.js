@@ -26,22 +26,9 @@
         return match ? decodeURIComponent(match[1]) : "";
     }
 
-    function accessToken() {
-        var candidates = [];
-        try {
-            if (window.GBSession && typeof window.GBSession.token === "function") {
-                candidates.push(window.GBSession.token());
-            }
-            if (typeof window.getGBAccessToken === "function") {
-                candidates.push(window.getGBAccessToken());
-            }
-            candidates.push(window.localStorage.getItem("gb-ws-token"));
-            candidates.push(window.localStorage.getItem("gb-access-token"));
-        } catch (_) { /* storage can be blocked; the cookie still authenticates */ }
-        for (var i = 0; i < candidates.length; i += 1) {
-            if (candidates[i]) return candidates[i];
-        }
-        return "";
+    function owner() {
+        return JSON.stringify([window.GBSession?.credentialVersion?.(),
+            window.__GB_SESSION__?.user_id, window.__GB_SESSION__?.bot_id]);
     }
 
     function collect(form) {
@@ -92,23 +79,24 @@
         if (!form) return;
         if (event.preventDefault) event.preventDefault();
         var url = endpoint(form);
-        if (!url) return;
+        if (url !== "/api/minutes/forms/document" && url !== "/api/minutes/forms/action") return;
+        var active = owner();
         var button = form.querySelector('button[type="submit"]');
         if (button && button.disabled) return;
         if (button) button.disabled = true;
         setStatus(form, tr("minutes-inline-saving", "Saving…"), true);
         var headers = { "Content-Type": "application/json" };
-        var token = accessToken();
-        if (token) headers.Authorization = "Bearer " + token;
-        var csrf = csrfToken();
-        if (csrf) headers["X-CSRF-Token"] = csrf;
-        window.fetch(url, {
-            method: "POST",
-            credentials: "same-origin",
-            headers: headers,
+        if (!window.GBSession?.fetch) {
+            var csrf = window.GBSecurity?.getCsrfToken?.() || csrfToken();
+            if (csrf) headers["X-CSRF-Token"] = csrf;
+        }
+        var init = {
+            method: "POST", mode: "same-origin", credentials: "same-origin",
+            cache: "no-store", redirect: "error", headers: headers,
             body: JSON.stringify(collect(form)),
-        })
-            .then(function (response) {
+        };
+        var request = window.GBSession?.fetch ? window.GBSession.fetch(url, init) : window.fetch(url, init);
+        request.then(function (response) {
                 return response.text().then(function (text) {
                     var body = null;
                     try { body = JSON.parse(text); } catch (_) { body = null; }
@@ -121,11 +109,13 @@
                 });
             })
             .then(function () {
+                if (active !== owner() || form.isConnected === false) return;
                 setStatus(form, tr("minutes-inline-saved", "Saved."), true);
                 if (typeof form.reset === "function") form.reset();
                 refresh(form);
             })
             .catch(function (error) {
+                if (active !== owner() || form.isConnected === false) return;
                 setStatus(form, tr("minutes-inline-error", "Could not save. Try again."), false);
                 if (window.console && window.console.error) window.console.error(error);
             })

@@ -11,17 +11,19 @@ const meeting = {getAttribute: () => "meeting"};
 const form = {
     elements: [{name: "title", value: "Draft"}],
     closest: selector => selector === ".min-meeting" ? meeting : form,
-    getAttribute: () => "/api/minutes/forms/document",
+    getAttribute: () => destination,
     querySelector: selector => selector.startsWith("button") ? button : feedback,
     reset() { resets++; }
 };
+let destination = "/api/minutes/forms/document";
 const window = {
     document: {
         addEventListener(type, cb) { handlers[type].push(cb); },
         querySelectorAll() { return []; }
     },
     htmx: {ajax() { refreshes++; }},
-    async fetch() {
+    async fetch(url, init) {
+        if (init.mode !== "same-origin" || init.redirect !== "error") throw Error("unscoped form");
         posts++;
         return {ok: true, text: async () => JSON.stringify({ok: accepted})};
     }
@@ -52,7 +54,7 @@ fn one_submission_after_loading_both_apps_and_failed_save_can_retry() -> Result<
     run(HARNESS)?;
     run(INLINE)?;
     run(INLINE)?;
-    run("send(); send()")?;
+    run("destination = '/api/other'; send(); destination = '/api/minutes/forms/document'; send(); send()")?;
     assert_eq!(snapshot()?, "1|1|1|0|0|false|Could not save. Try again.");
     run("accepted = true; send()")?;
     assert_eq!(snapshot()?, "1|1|2|1|1|false|Saved.");
