@@ -31,7 +31,10 @@
   Vault.refresh = async function (silent) {
     // #3524 — a reload can change permissions or the credential version, so
     // any value on screen is masked before the new metadata arrives.
-    if (Vault.state.revealed || Vault.state.hideTimer) Vault.clearReveal();
+    Vault.clearReveal();
+    var state = Vault.state;
+    var request = state.refreshRequest = {};
+    function current() { return state === Vault.state && state.refreshRequest === request; }
     Vault.state.loading = true;
     if (!silent) Vault.renderList();
     try {
@@ -39,6 +42,7 @@
         Vault.loadHealth().catch(function (error) { return { state: "unreachable", message: error.message }; }),
         Vault.loadItems(Vault.filterValues())
       ]);
+      if (!current()) return false;
       Vault.renderHealth(results[0]);
       Vault.state.items = Array.isArray(results[1].items) ? results[1].items : [];
       if (Vault.state.selectedId && !Vault.state.items.some(function (item) {
@@ -47,26 +51,28 @@
         Vault.state.selectedId = null;
         Vault.state.revealed = null;
       }
+      return true;
     } catch (error) {
+      if (!current()) return false;
       Vault.state.items = [];
+      Vault.state.selectedId = null;
       Vault.notify(error && (error.status === 403 || error.status === 401)
         ? Vault.t("vault-error-denied",
           "You do not have access to Vault. Ask an administrator for the Vault role.")
         : Vault.t("vault-error-load", "Could not load Vault items."), "error");
+      return false;
     } finally {
-      Vault.state.loading = false;
-      Vault.renderList();
-      Vault.renderDrawer();
+      if (current()) {
+        Vault.state.loading = false;
+        Vault.renderList();
+        Vault.renderDrawer();
+      }
     }
   };
 
   Vault.selectItem = function (id) {
     if (Vault.state.selectedId !== id) {
-      Vault.state.revealed = null;
-      if (Vault.state.hideTimer) {
-        clearTimeout(Vault.state.hideTimer);
-        Vault.state.hideTimer = null;
-      }
+      Vault.clearReveal();
     }
     Vault.state.selectedId = id;
     Vault.renderList();
@@ -111,18 +117,19 @@
     });
   };
 
-  Vault.ensureStepUp = async function () {
+  Vault.ensureStepUp = async function (isCurrent) {
     var current = Vault.state.stepUp;
     if (current && current.token && current.expiresAt > Date.now() + 5000) {
       return current.token;
     }
     var password = await Vault.promptStepUp();
-    if (!password) {
+    if (!password || (isCurrent && !isCurrent())) {
       var cancelled = new Error("step_up_cancelled");
       cancelled.code = "step_up_cancelled";
       throw cancelled;
     }
     var grant = await Vault.stepUp(password);
+    if (isCurrent && !isCurrent()) return null;
     Vault.state.stepUp = {
       token: grant.token,
       expiresAt: Date.parse(grant.expires_at) || (Date.now() + 240000)
@@ -136,13 +143,18 @@
         "You do not have access to Vault. Ask an administrator for the Vault role."), "error");
       return;
     }
+    if (Vault.state.loading) return;
+    var state = Vault.state;
+    var generation = ++state.revealGeneration;
+    function current() {
+      if (state !== Vault.state || generation !== (Vault.state.revealGeneration || 0)) return false;
+      return state.selectedId === item.id && !document.hidden;
+    }
     try {
-      var generation = Vault.state.revealGeneration || 0;
-      var token = await Vault.ensureStepUp();
+      var token = await Vault.ensureStepUp(current);
+      if (!current()) return;
       var result = await Vault.reveal(item.id, token);
-      if (generation !== (Vault.state.revealGeneration || 0) || Vault.state.selectedId !== item.id) {
-        return;
-      }
+      if (!current()) return;
       Vault.state.revealed = {
         itemId: item.id,
         fields: result.fields || {},
@@ -156,7 +168,7 @@
       }, 30000);
       Vault.notify(Vault.t("vault-toast-revealed", "Secret revealed. It hides in 30 seconds."), "info");
     } catch (error) {
-      if (error.code === "step_up_cancelled") return;
+      if (!current() || error.code === "step_up_cancelled") return;
       if (error.status === 403 || error.status === 401) {
         Vault.state.stepUp = null;
         Vault.notify(Vault.t("vault-error-denied",

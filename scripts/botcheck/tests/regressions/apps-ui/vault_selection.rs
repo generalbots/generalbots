@@ -1,0 +1,50 @@
+//! Late metadata, step-up and reveal results must belong to the current drawer.
+
+use rquickjs::{Context, Runtime};
+
+const STATE: &str = include_str!("../../../../../botui/ui/suite/vault/modules/01_state.js");
+const EVENTS: &str = include_str!("../../../../../botui/ui/suite/vault/modules/03_events.js");
+
+#[test]
+fn changing_the_selection_invalidates_pending_reveals() -> Result<(), String> {
+    let runtime = Runtime::new().map_err(|e| e.to_string())?;
+    let context = Context::full(&runtime).map_err(|e| e.to_string())?;
+    let run = |source: &str| -> Result<String, String> {
+        let value = context
+            .with(|ctx| ctx.eval::<String, _>(format!("{source}\n;String(result)")))
+            .map_err(|e| e.to_string())?;
+        while runtime.is_job_pending() {
+            runtime.execute_pending_job().map_err(|e| e.to_string())?;
+        }
+        Ok(value)
+    };
+    run("let result = ''; const window = {}, document = {hidden: false};")?;
+    run(STATE)?;
+    run(EVENTS)?;
+    run(r#"
+        const V = window.Vault, s = V.state;
+        const item = {id:'a', can_reveal:true, secret_present:true};
+        V.renderDrawer = V.renderHealth = V.renderList = V.notify = () => {};
+        V.filterValues = () => ({});
+        V.loadHealth = async () => ({});
+        V.loadItems = () => new Promise(resolve => { metadata = resolve; });
+        V.promptStepUp = async () => 'test';
+        V.stepUp = () => new Promise(resolve => { grant = resolve; });
+        V.reveal = () => new Promise(resolve => { reveals++; finish = resolve; });
+        let metadata, grant, finish, reveals = 0;
+        V.selectItem('a');
+        V.revealItem(item);
+    "#)?;
+    run("V.selectItem('b'); V.selectItem('a'); grant({token:'expired'});")?;
+    assert_eq!(run("result = [s.stepUp, reveals].join('|');")?, "|0");
+    run("V.revealItem(item);")?;
+    run("grant({token:'valid'});")?;
+    assert_eq!(run("result = reveals;")?, "1");
+    run("V.refresh(); const old = metadata; V.refresh(); metadata({items:[{id:'b'}]});")?;
+    run("old({items:[item]}); finish({fields:{value:'test'}});")?;
+    assert_eq!(
+        run("result = [s.items[0].id,s.selectedId,s.revealed,s.loading].join('|');")?,
+        "b|||false"
+    );
+    Ok(())
+}

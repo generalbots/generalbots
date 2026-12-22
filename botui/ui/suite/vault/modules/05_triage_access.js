@@ -135,6 +135,10 @@
     var filtered = filter
       ? all.filter(function (item) { return Vault.triage(item) === filter; })
       : all;
+    if (filter && state().selectedId && !filtered.some(function (item) { return item.id === state().selectedId; })) {
+      state().selectedId = null;
+      Vault.clearReveal();
+    }
     if (filtered.length !== all.length) {
       state().items = filtered;
       if (typeof baseRenderList === "function") baseRenderList();
@@ -150,8 +154,10 @@
     var next = activeTriage() === kind ? "" : kind;
     state().triageFilter = next;
     var select = statusSelect();
+    var hadServerFilter = select && select.value && select.value !== "review";
     if (select) select.value = next === "review" ? "review" : "";
-    Vault.renderList();
+    if (hadServerFilter) Vault.refresh();
+    else Vault.renderList();
   }
 
   function appendReentry() {
@@ -178,7 +184,10 @@
   };
 
   function hideNow() {
-    if (!state().revealed) return;
+    if (!state().revealed) {
+      state().revealGeneration += 1;
+      return;
+    }
     Vault.clearReveal();
     Vault.notify(t("vault-reveal-hidden", "Revealed values were hidden."), "info");
   }
@@ -258,13 +267,7 @@
         context: state().selectedId ? t("vault-chat-context", "Vault review") : "",
         question: t("vault-chat-question", "How do I complete this review step?"),
         recheck: function () {
-          return Vault.loadItems(Vault.filterValues())
-            .then(function (result) {
-              state().items = Array.isArray(result.items) ? result.items : [];
-              Vault.renderList();
-              return true;
-            })
-            .catch(function () { return false; });
+          return Vault.refresh(true);
         }
       });
       var field = host.querySelector(".gb-entity-question");

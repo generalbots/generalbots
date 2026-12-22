@@ -117,6 +117,7 @@
     })[0];
     if (!item) {
       drawer.hidden = true;
+      drawer.replaceChildren();
       if (main) main.classList.remove("has-drawer");
       return;
     }
