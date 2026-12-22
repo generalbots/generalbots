@@ -186,6 +186,10 @@ fn issue_3422_modal_source_contract() {
         "data-gb-modal-cancel",
         "data-gb-modal-accept",
         "data-gb-modal-input",
+        "type=\"password\" autocomplete=\"current-password\"",
+        "if (!dialog.sensitive) value = String",
+        "if (dialog.sensitive && dialog.input) dialog.input.value = \"\"",
+        "if (options?.password) return Promise.resolve(null)",
         "window.GBModal = GBModal;",
     ] {
         check(source.contains(needle), &format!("gb-modal.js lost contract: {needle}"));

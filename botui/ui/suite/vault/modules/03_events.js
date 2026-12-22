@@ -104,18 +104,18 @@
     Vault.openDialog(Vault.buildImportForm());
   };
 
-  Vault.promptStepUp = function () {
-    return new Promise(function (resolve) {
-      var message = Vault.t("vault-stepup-password", "Confirm your password to continue");
-      if (window.GBModal && typeof window.GBModal.prompt === "function") {
-        window.GBModal.prompt(message, "", Vault.t("vault-stepup-title", "Confirm it is you"), function (value) {
-          resolve(value || "");
-        });
-        return;
-      }
-      window.gbLogError ? window.gbLogError(new Error("GBModal unavailable"), "vault:stepup") : null;
-      resolve("");
-    });
+  Vault.promptStepUp = async function () {
+    if (!window.GBModal?.password) return "";
+    var state = Vault.state;
+    state.passwordPrompt?.abort();
+    var controller = state.passwordPrompt = new AbortController();
+    try {
+      return await window.GBModal.password(
+        Vault.t("vault-stepup-password", "Confirm your password to continue"),
+        Vault.t("vault-stepup-title", "Confirm it is you"), controller.signal);
+    } finally {
+      if (state.passwordPrompt === controller) state.passwordPrompt = null;
+    }
   };
 
   Vault.ensureStepUp = async function (isCurrent) {
@@ -214,7 +214,7 @@
   function secretPayload() {
     var secret = {
       username: formValue("secret_username"),
-      password: formValue("secret_password"),
+      password: document.querySelector('#vault-dialog-form [name="secret_password"]')?.value || "",
       notes: formValue("secret_notes"),
       api_key: formValue("secret_api_key")
     };

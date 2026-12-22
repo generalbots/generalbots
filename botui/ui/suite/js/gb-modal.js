@@ -80,6 +80,10 @@ var GBModal = window.GBModal || (function () {
   function settle(dialog, result) {
     if (!dialog || dialog.settled) return;
     dialog.settled = true;
+    if (dialog.sensitive && dialog.input) dialog.input.value = "";
+    if (dialog.unbindAbort) dialog.unbindAbort();
+    var index = pending.indexOf(dialog);
+    if (index !== -1) pending.splice(index, 1);
     // While the promise settles the dialog is pending: both actions are
     // disabled so a second click/Enter cannot submit twice, and the dialog
     // reports busy to assistive technology until it leaves the DOM.
@@ -88,13 +92,17 @@ var GBModal = window.GBModal || (function () {
     if (dialog.cancelBtn) dialog.cancelBtn.disabled = true;
     if (dialog.backdrop && dialog.backdrop.parentNode) dialog.backdrop.parentNode.removeChild(dialog.backdrop);
     document.removeEventListener("keydown", dialog.onKeydown, true);
-    if (activeDialog === dialog) activeDialog = null;
+    if (activeDialog === dialog) {
+      activeDialog = null;
+      activePromise = null;
+    } else {
+      dialog.restoreFocus = false;
+    }
     var previous = dialog.previousFocus;
     if (dialog.restoreFocus !== false && previous && document.contains(previous) && typeof previous.focus === "function") {
       try { previous.focus(); } catch (e) { /* focus restoration is best effort */ }
     }
     dialog.finish(result);
-    activePromise = null;
     showNext();
   }
 
@@ -148,7 +156,7 @@ var GBModal = window.GBModal || (function () {
     if (dialog.input) target = dialog.input;
     try { target.focus(); } catch (e) { /* ignore */ }
     if (dialog.input && dialog.input.select) dialog.input.select();
-    activePromise = dialog.promise;
+    activePromise = dialog.sensitive ? dialog.promise.then(function () {}) : dialog.promise;
   }
 
   function cancel(dialog) {
@@ -158,7 +166,7 @@ var GBModal = window.GBModal || (function () {
   function accept(dialog) {
     if (dialog.kind === "prompt") {
       var value = dialog.input ? dialog.input.value : "";
-      value = String(value == null ? "" : value).trim();
+      if (!dialog.sensitive) value = String(value == null ? "" : value).trim();
       return settle(dialog, value ? value : null);
     }
     if (dialog.kind === "alert") return settle(dialog, undefined);
@@ -180,7 +188,10 @@ var GBModal = window.GBModal || (function () {
     var cancelLabel = options.cancelLabel || tr("modal-cancel", "Cancel");
     var id = "gb-modal-" + Date.now().toString(36) + "-" + Math.floor(Math.random() * 1000);
     var role = kind === "alert" ? "alertdialog" : "dialog";
-    var inputHtml = kind === "prompt"
+    var sensitive = kind === "prompt" && options.password === true;
+    var inputHtml = sensitive
+      ? '<input class="gb-modal-input" type="password" autocomplete="current-password" data-gb-modal-input aria-label="' + esc(title) + '" />'
+      : kind === "prompt"
       ? '<input class="gb-modal-input" type="text" data-gb-modal-input aria-label="' + esc(title) + '" value="' + esc(options.defaultValue || "") + '" />'
       : "";
     var cancelHtml = kind === "alert" ? "" :
@@ -197,6 +208,7 @@ var GBModal = window.GBModal || (function () {
 
     var dialog = {
       kind: kind,
+      sensitive: sensitive,
       backdrop: backdrop,
       root: backdrop.querySelector(".gb-modal"),
       input: backdrop.querySelector("[data-gb-modal-input]"),
@@ -272,13 +284,20 @@ var GBModal = window.GBModal || (function () {
   }
 
   function open(options) {
+    if (options?.signal?.aborted) return Promise.resolve(null);
     if (!document || !document.body) {
+      if (options?.password) return Promise.resolve(null);
       var label = (options && (options.message || options.title)) || "";
       if (options && options.kind === "prompt") return Promise.resolve(globalThis.prompt(label, options.defaultValue || ""));
       if (options && options.kind === "alert") { globalThis.alert(label); return Promise.resolve(); }
       return Promise.resolve(globalThis.confirm(label));
     }
     var dialog = build(options);
+    if (options?.signal) {
+      var abort = function () { cancel(dialog); };
+      options.signal.addEventListener("abort", abort, { once: true });
+      dialog.unbindAbort = function () { options.signal.removeEventListener("abort", abort); };
+    }
     pending.push(dialog);
     showNext();
     return dialog.promise;
@@ -348,6 +367,9 @@ var GBModal = window.GBModal || (function () {
     alert: alert,
     confirm: confirm,
     prompt: prompt,
+    password: function (message, title, signal) {
+      return prompt(message, { password: true, title: title, signal: signal });
+    },
     open: open,
     close: close,
     isOpen: function () { return !!activeDialog; },
