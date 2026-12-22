@@ -4,17 +4,24 @@
   var Vault = (window.Vault = window.Vault || {});
 
   Vault.apiBase = "/api/vault";
-  Vault.state = {
-    items: [],
-    selectedId: null,
-    revealed: null,
-    stepUp: null,
-    loading: false,
-    hideTimer: null,
-    revealGeneration: 0,
-    triageFilter: "",
-    pendingUpdate: null
+  Vault.state?.requests?.abort();
+  Vault.state?.passwordPrompt?.abort();
+  if (Vault.state?.hideTimer) clearTimeout(Vault.state.hideTimer);
+  Vault.emptyState = function () {
+    return {
+      requests: typeof AbortController === "function" ? new AbortController() : null,
+      items: [],
+      selectedId: null,
+      revealed: null,
+      stepUp: null,
+      loading: false,
+      hideTimer: null,
+      revealGeneration: 0,
+      triageFilter: "",
+      pendingUpdate: null
+    };
   };
+  Vault.state = Vault.emptyState();
 
   Vault.t = function (key, fallback, params) {
     try {
@@ -66,10 +73,11 @@
     var owner = Vault.sessionKey();
     var state = Vault.state;
     function checkOwner() {
-      if (state !== Vault.state || owner !== Vault.sessionKey()) {
+      if (state.locked || state !== Vault.state || owner !== Vault.sessionKey()) {
         throw new DOMException("Session changed", "AbortError");
       }
     }
+    checkOwner();
     var config = options || {};
     var method = String(config.method || "GET").toUpperCase();
     var headers = Object.assign({ "Accept": "application/json" }, config.headers || {});
@@ -88,6 +96,7 @@
       : window.fetch.bind(window);
     var response = await sender(target.href, {
       cache: "no-store", mode: "same-origin", redirect: "error",
+      signal: state.requests?.signal,
       method: method,
       credentials: "same-origin",
       headers: headers,

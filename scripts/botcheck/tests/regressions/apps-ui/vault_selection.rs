@@ -52,6 +52,8 @@ fn changing_the_selection_invalidates_pending_reveals() -> Result<(), String> {
     run("V.selectItem('a'); V.revealItem(item);")?;
     run("window.__GB_SESSION__ = {user_id:'another'}; grant({token:'expired'});")?;
     assert_eq!(run("result = [s.stepUp, reveals].join('|');")?, "|1");
+    run("V.refresh(); V.state = V.emptyState(); metadata({items:[item]});")?;
+    assert_eq!(run("result = V.state.items.length;")?, "0");
     run("const localStorage = {getItem: () => 'true'};")?;
     assert_eq!(run("result = V.isAdmin();")?, "false");
     run("window.__GB_SESSION__ = {is_authenticated:true,role:'owner'};")?;

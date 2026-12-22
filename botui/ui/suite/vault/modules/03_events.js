@@ -37,6 +37,7 @@
     function current() { return state === Vault.state && state.refreshRequest === request; }
     Vault.state.loading = true;
     if (!silent) Vault.renderList();
+    if (state.locked) { state.loading = false; return false; }
     try {
       var results = await Promise.all([
         Vault.loadHealth().catch(function (error) { return { state: "unreachable", message: error.message }; }),
@@ -422,6 +423,8 @@
     // not survive outside the drawer.
     var appRoot = document.querySelector('.gb-app[data-gb-app="vault"]');
     function maskSensitive() {
+      if (!appRoot?.isConnected) return;
+      if (Vault.dialog.node?.open) Vault.closeDialog();
       Vault.state.stepUp = null;
       Vault.state.passwordPrompt?.abort();
       if (Vault.state.selectedId || Vault.state.revealed || Vault.state.hideTimer) {
