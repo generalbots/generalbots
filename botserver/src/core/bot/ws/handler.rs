@@ -3,7 +3,8 @@ use axum::extract::{Query, State};
 use axum::http::HeaderMap;
 use axum::response::IntoResponse;
 use botcore::shared::state::AppState;
-use diesel::RunQueryDsl;
+mod session_access;
+use session_access::authorize_ws_session;
 use log::{error, warn};
 use serde::Deserialize;
 use std::path::Path;
@@ -190,95 +191,6 @@ fn resolve_ws_identity(
         }
     }
     crate::security::user_role::guest_session_uuid(session_id)
-}
-
-/// Bind a client-supplied session UUID to its owner and bot before the upgrade
-/// (GHSA-g7r5).
-///
-/// A session UUID is a capability to a conversation: without this check any
-/// caller could join another user's live run, replay its history or reuse its
-/// tool associations on another bot. A session this process has never seen is a
-/// new conversation and is allowed. An authenticated caller may adopt a session
-/// that was created anonymously; every other mismatch is refused.
-async fn authorize_ws_session(
-    state: &botcore::shared::state::AppState,
-    session_id: Uuid,
-    user_id: Uuid,
-    bot_uuid: Uuid,
-) -> bool {
-    let Ok(mut conn) = state.conn.get() else {
-        return false;
-    };
-
-    #[derive(diesel::QueryableByName)]
-    struct SessionRow {
-        #[diesel(sql_type = diesel::sql_types::Varchar)]
-        user_id: String,
-        #[diesel(sql_type = diesel::sql_types::Uuid)]
-        bot_id: Uuid,
-    }
-    let stored =
-        diesel::sql_query("SELECT user_id, bot_id FROM user_sessions WHERE id = $1 LIMIT 1")
-            .bind::<diesel::sql_types::Uuid, _>(session_id)
-            .get_result::<SessionRow>(&mut conn);
-
-    let stored = match stored {
-        Ok(row) => row,
-        Err(diesel::result::Error::NotFound) => return true,
-        Err(error) => {
-            log::warn!("WS: session lookup failed for {session_id}: {error}");
-            return false;
-        }
-    };
-
-    if stored.bot_id != bot_uuid {
-        botlog::safe_warn!(
-            "WS: session {session_id} belongs to bot {}, not the requested bot — refusing",
-            stored.bot_id
-        );
-        return false;
-    }
-    if stored.user_id == user_id.to_string() {
-        return true;
-    }
-
-    // The session is owned by someone else. It may be adopted only when that
-    // owner is anonymous: a conversation that was never bound to a real account
-    // (the pre-fix guest id, or one derived from the session UUID) can be
-    // re-bound to whoever is holding the session UUID now. A session owned by a
-    // real user is never taken over — that is the hijack this check closes.
-    let owner = match Uuid::parse_str(&stored.user_id) {
-        Ok(uuid) => uuid,
-        Err(_) => return false,
-    };
-    #[derive(diesel::QueryableByName)]
-    struct OwnerRow {
-        #[diesel(sql_type = diesel::sql_types::Text)]
-        email: String,
-    }
-    let owner_email = diesel::sql_query("SELECT email FROM users WHERE id = $1 LIMIT 1")
-        .bind::<diesel::sql_types::Uuid, _>(owner)
-        .get_result::<OwnerRow>(&mut conn)
-        .ok()
-        .map(|row| row.email);
-    let anonymous_owner = match owner_email.as_deref() {
-        None => true,
-        Some(email) => email.to_ascii_lowercase().ends_with("@anonymous.local"),
-    };
-    if !anonymous_owner {
-        botlog::safe_warn!("WS: session {session_id} is owned by another user — refusing takeover");
-        return false;
-    }
-    if let Err(error) =
-        diesel::sql_query("UPDATE user_sessions SET user_id = $1, updated_at = NOW() WHERE id = $2")
-            .bind::<diesel::sql_types::Text, _>(user_id.to_string())
-            .bind::<diesel::sql_types::Uuid, _>(session_id)
-            .execute(&mut conn)
-    {
-        log::warn!("WS: could not adopt anonymous session {session_id}: {error}");
-        return false;
-    }
-    true
 }
 
 fn resolve_ws_token_user(headers: &HeaderMap, params: &WsQuery) -> Option<String> {
