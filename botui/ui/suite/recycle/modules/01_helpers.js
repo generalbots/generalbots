@@ -125,7 +125,34 @@
     });
   }
 
+  async function fetchPreviews(ids, cache) {
+    if (!ids.length) return;
+    try {
+      var requested = new Set(ids);
+      var rows = await postJson("/api/files/trash/preview", { ids: ids });
+      if (!Array.isArray(rows)) return;
+      rows.forEach(function (row) {
+        if (row && requested.has(row.id)) cache[row.id] = row;
+      });
+    } catch (err) {
+      console.debug("[recycle] restore preview unavailable", err);
+    }
+  }
+
+  async function listTrash() {
+    var response = await fetch("/api/files/trash?scope=user&_=" + Date.now(), {
+      headers: { Accept: "application/json" },
+      credentials: "same-origin",
+      cache: "no-store",
+      redirect: "error"
+    });
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    return response.json();
+  }
+
   window.GBRecycleHelpers = {
+    fetchPreviews: fetchPreviews,
+    listTrash: listTrash,
     t: t,
     escapeHtml: escapeHtml,
     escapeAttr: escapeAttr,
