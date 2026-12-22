@@ -97,3 +97,43 @@ async fn invalid_session_configuration_cannot_evict_existing_sessions() -> Resul
     assert_eq!(store.get_user_sessions(owner).await?.len(), 1);
     Ok(())
 }
+
+#[tokio::test]
+async fn stale_touches_cannot_undo_revocation_invalidation_or_deletion() -> Result<()> {
+    let store = InMemorySessionStore::new();
+    for status in [
+        SessionStatus::Revoked,
+        SessionStatus::Invalidated,
+        SessionStatus::Expired,
+    ] {
+        let mut stale = Session::new(Uuid::new_v4(), &SessionConfig::default());
+        store.create(stale.clone()).await?;
+        let mut terminal = stale.clone();
+        terminal.status = status.clone();
+        store.update(&terminal).await?;
+        stale.touch(30);
+        assert!(store.update(&stale).await.is_err());
+        assert!(store.create(stale.clone()).await.is_err());
+        assert_eq!(store.get(&stale.id).await?.map(|s| s.status), Some(status));
+        store.delete(&stale.id).await?;
+        assert!(store.update(&stale).await.is_err());
+        assert!(store.get(&stale.id).await?.is_none());
+    }
+    Ok(())
+}
+
+#[test]
+fn session_updates_preserve_owner_and_absolute_deadline() {
+    let original = Session::new(Uuid::new_v4(), &SessionConfig::default());
+    let mut update = original.clone();
+    update.user_id = Uuid::new_v4();
+    assert!(original.check_update(&update).is_err());
+    update = original.clone();
+    update.absolute_expires_at += Duration::seconds(1);
+    assert!(original.check_update(&update).is_err());
+    update = original.clone();
+    update.last_accessed_at -= Duration::seconds(1);
+    assert!(original.check_update(&update).is_err());
+    update.revoke();
+    assert!(original.check_update(&update).is_ok());
+}

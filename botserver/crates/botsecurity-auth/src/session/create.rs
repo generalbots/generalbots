@@ -15,6 +15,9 @@ impl InMemorySessionStore {
 impl SessionStore for InMemorySessionStore {
     async fn create(&self, session: Session) -> Result<()> {
         let mut sessions = self.sessions.write().await;
+        if !session.is_valid() || session.id.is_empty() || sessions.contains_key(&session.id) {
+            return Err(anyhow!("Invalid or duplicate session"));
+        }
         sessions.insert(session.id.clone(), session);
         Ok(())
     }
@@ -26,12 +29,12 @@ impl SessionStore for InMemorySessionStore {
 
     async fn update(&self, session: &Session) -> Result<()> {
         let mut sessions = self.sessions.write().await;
-        if sessions.contains_key(&session.id) {
-            sessions.insert(session.id.clone(), session.clone());
-            Ok(())
-        } else {
-            Err(anyhow!("Session not found"))
-        }
+        let stored = sessions
+            .get_mut(&session.id)
+            .ok_or_else(|| anyhow!("Session not found"))?;
+        stored.check_update(session)?;
+        stored.clone_from(session);
+        Ok(())
     }
 
     async fn delete(&self, session_id: &str) -> Result<()> {

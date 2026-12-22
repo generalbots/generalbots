@@ -53,6 +53,26 @@ impl Session {
         self.status == SessionStatus::Active && !self.is_expired()
     }
 
+    /// Validate an update against the current stored record. A terminal
+    /// transition may supersede a concurrent touch, never the reverse.
+    pub(crate) fn check_update(&self, next: &Self) -> Result<()> {
+        if self.id != next.id
+            || self.user_id != next.user_id
+            || self.created_at != next.created_at
+            || next.absolute_expires_at > self.absolute_expires_at
+        {
+            return Err(anyhow!("Session identity or lifetime changed"));
+        }
+        if next.status == SessionStatus::Active
+            && (!self.is_valid()
+                || !next.is_valid()
+                || next.last_accessed_at < self.last_accessed_at)
+        {
+            return Err(anyhow!("Session is no longer current"));
+        }
+        Ok(())
+    }
+
     pub fn is_expired(&self) -> bool {
         self.is_expired_at(Utc::now())
     }
