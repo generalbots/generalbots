@@ -2,25 +2,18 @@ use super::*;
 
 impl ApiKey {
     pub fn is_valid(&self) -> bool {
-        if self.status != ApiKeyStatus::Active && self.status != ApiKeyStatus::Rotating {
+        self.is_valid_at(Utc::now())
+    }
+
+    pub(super) fn is_valid_at(&self, now: DateTime<Utc>) -> bool {
+        if self.expires_at.is_some_and(|expiry| now >= expiry) {
             return false;
         }
-
-        if let Some(expires) = self.expires_at {
-            if Utc::now() > expires {
-                return false;
-            }
+        match self.status {
+            ApiKeyStatus::Active => true,
+            ApiKeyStatus::Rotating => self.rotation_deadline.is_some_and(|end| now < end),
+            ApiKeyStatus::Expired | ApiKeyStatus::Revoked => false,
         }
-
-        if self.status == ApiKeyStatus::Rotating {
-            if let Some(deadline) = self.rotation_deadline {
-                if Utc::now() > deadline {
-                    return false;
-                }
-            }
-        }
-
-        true
     }
 
     pub fn has_scope(&self, scope: &ApiKeyScope) -> bool {
@@ -80,7 +73,7 @@ impl ApiKey {
 
     pub fn is_expiring_soon(&self, days: i64) -> bool {
         if let Some(remaining) = self.time_until_expiry() {
-            remaining < Duration::days(days)
+            Duration::try_days(days).map_or(days > 0, |window| remaining < window)
         } else {
             false
         }

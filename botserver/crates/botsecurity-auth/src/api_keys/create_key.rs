@@ -39,13 +39,19 @@ impl ApiKeyManager {
             self.check_quota(&keys, user_id)?;
         }
 
-        let (secret, key_hash) = generate_api_key();
-        let key_prefix = extract_prefix(&secret);
-
+        let created_at = Utc::now();
         let expires_at = request
             .expires_in_days
             .or(self.config.key_expiry_days)
-            .map(|days| Utc::now() + Duration::days(days as i64));
+            .map(|days| {
+                Duration::try_days(i64::from(days))
+                    .and_then(|ttl| created_at.checked_add_signed(ttl))
+                    .ok_or_else(|| anyhow!("Invalid API key expiration period"))
+            })
+            .transpose()?;
+
+        let (secret, key_hash) = generate_api_key();
+        let key_prefix = extract_prefix(&secret);
 
         let rate_limits = request.rate_limits.unwrap_or(RateLimitConfig {
             requests_per_minute: self.config.default_rate_limit_per_minute,
@@ -65,7 +71,7 @@ impl ApiKeyManager {
             rate_limits,
             allowed_ips: request.allowed_ips,
             allowed_origins: request.allowed_origins,
-            created_at: Utc::now(),
+            created_at,
             expires_at,
             last_used_at: None,
             rotated_from: None,
@@ -220,10 +226,10 @@ impl ApiKeyManager {
         let old_key = keys
             .get_mut(&key_id)
             .ok_or_else(|| anyhow!("API key not found"))?;
-        if old_key.status != ApiKeyStatus::Active || !old_key.is_valid() {
+        let now = Utc::now();
+        if old_key.status != ApiKeyStatus::Active || !old_key.is_valid_at(now) {
             return Err(anyhow!("Can only rotate active keys"));
         }
-        let now = Utc::now();
         let deadline = now
             .checked_add_signed(grace_period)
             .ok_or_else(|| anyhow!("Invalid API key rotation grace period"))?;

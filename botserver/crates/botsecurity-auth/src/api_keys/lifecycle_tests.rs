@@ -103,3 +103,37 @@ async fn cancellation_cannot_start_grace_without_a_published_successor() -> Resu
     assert!(keys[0].rotation_deadline.is_none());
     Ok(())
 }
+
+#[tokio::test]
+async fn expiry_and_grace_are_exclusive_and_require_a_grace_deadline() -> Result<()> {
+    let manager = ApiKeyManager::with_defaults();
+    let mut key = manager.create_key(Uuid::new_v4(), request()).await?.key;
+    let now = key.created_at;
+    key.expires_at = Some(now);
+    assert!(!key.is_valid_at(now));
+    key.expires_at = None;
+    key.status = ApiKeyStatus::Rotating;
+    assert!(!key.is_valid_at(now));
+    key.rotation_deadline = Some(now + Duration::seconds(1));
+    assert!(key.is_valid_at(now));
+    assert!(!key.is_valid_at(now + Duration::seconds(1)));
+    Ok(())
+}
+
+#[tokio::test]
+async fn invalid_periods_do_not_publish_a_key_or_begin_rotation() -> Result<()> {
+    let manager = ApiKeyManager::new(ApiKeyConfig {
+        rotation_grace_period_hours: u32::MAX,
+        ..ApiKeyConfig::default()
+    });
+    let owner = Uuid::new_v4();
+    let mut invalid = request();
+    invalid.expires_in_days = Some(u32::MAX);
+    assert!(manager.create_key(owner, invalid).await.is_err());
+    assert!(manager.get_user_keys(owner).await.is_empty());
+    let original = manager.create_key(owner, request()).await?;
+    assert!(manager.rotate_key(original.key.id).await.is_err());
+    assert_eq!(manager.get_user_keys(owner).await.len(), 1);
+    assert!(manager.validate_key(&original.secret).await?.is_some());
+    Ok(())
+}
