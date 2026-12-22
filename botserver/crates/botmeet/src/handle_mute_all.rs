@@ -223,25 +223,28 @@ pub async fn turn_credentials(
 ) -> impl IntoResponse {
     let config = turn::TurnConfig::from_env();
     let fallback = || turn::get_turn_credentials_for(&config, "", "", 0, 0);
+    let reply = |credentials| {
+        ([(axum::http::header::CACHE_CONTROL, "private, no-store")], Json(credentials))
+    };
     if user.user_id.is_nil() {
-        return Json(fallback());
+        return reply(fallback());
     }
     let room = match query.room_id.as_deref().map(str::trim) {
         Some(room) if !room.is_empty() => room,
-        _ => return Json(fallback()),
+        _ => return reply(fallback()),
     };
     match room_persistence::user_can_access_room(&state, room, user.user_id).await {
-        Ok(true) => Json(turn::get_turn_credentials_for(
+        Ok(true) => reply(turn::get_turn_credentials_for(
             &config,
             room,
             &user.user_id.to_string(),
             turn::TURN_CREDENTIAL_TTL_SECS,
             chrono::Utc::now().timestamp(),
         )),
-        Ok(false) => Json(fallback()),
+        Ok(false) => reply(fallback()),
         Err(e) => {
             error!("TURN room membership check failed: {e}");
-            Json(fallback())
+            reply(fallback())
         }
     }
 }

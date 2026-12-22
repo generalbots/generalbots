@@ -7,16 +7,12 @@
         return 'p_' + Math.random().toString(36).substring(2, 10);
     }
 
-    async function fetchIceServers() {
+    async function fetchIceServers(roomId) {
+        if (!roomId) return getDefaultIceServers();
         try {
-            var headers = {};
-            try {
-                var token = typeof window.getGBAccessToken === 'function'
-                    ? window.getGBAccessToken()
-                    : window.localStorage.getItem('gb-access-token');
-                if (token) headers.Authorization = 'Bearer ' + token;
-            } catch (e) { headers = {}; }
-            const resp = await fetch(ICE_SERVERS_URL, { headers: headers });
+            var url = ICE_SERVERS_URL + "?room_id=" + encodeURIComponent(roomId);
+            var init = { mode: "same-origin", credentials: "same-origin", cache: "no-store", redirect: "error" };
+            const resp = await (window.GBSession?.fetch ? window.GBSession.fetch(url, init) : fetch(url, init));
             if (!resp.ok) return getDefaultIceServers();
             const data = await resp.json();
             return data.ice_servers || getDefaultIceServers();

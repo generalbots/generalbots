@@ -14,7 +14,7 @@
         state.participantId = generateId();
         state.participantName = participantName || 'Anonymous';
 
-        state.iceServers = await fetchIceServers();
+        state.iceServers = await fetchIceServers(roomId);
 
         var handed = state.handoffStream;
         state.handoffStream = null;
