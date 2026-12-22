@@ -33,11 +33,11 @@ fn require_before(source: &str, first: &str, second: &str, label: &str) {
 fn vacancy_cards_and_pipeline_fit_the_hr_frame() {
     let html = read("botui/ui/suite/hr/hr.html");
     require(&html, "/suite/hr/hr-recruitment.css?v=1", "mobile stylesheet linked");
-    require(&html, "/suite/hr/hr-frame.css?v=2", "frame stylesheet cache busted");
+    require(&html, "/suite/hr/hr-frame.css?v=5", "frame stylesheet cache busted");
     require_before(
         &html,
-        "04a_recruitment_modal.js?v=1",
-        "04_recruitment.js?v=4",
+        "04a_recruitment_modal.js?v=2",
+        "04_recruitment.js?v=5",
         "dialog helper loads before recruitment",
     );
 

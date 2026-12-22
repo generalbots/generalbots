@@ -17,10 +17,12 @@ let employeesData = [];
 let canManage = false;
 let employeeTicket = 0;
 
-const dashboardRoot = moduleRoot.querySelector('[data-gb-app="hr"]');
+let employeeScope = new AbortController();
+const dashboardRoot = moduleRoot.matches?.('[data-gb-app="hr"]') ? moduleRoot : moduleRoot.querySelector('[data-gb-app="hr"]');
 const dashboardEvents = new AbortController();
 const { editEmployee, openEmployeeForm, closeEmployeeForm, handleEmpSubmit } =
-  app.createEmployeeEditor(moduleRoot, () => { loadEmployees(); loadStats(); }, dashboardEvents.signal);
+  app.createEmployeeEditor(moduleRoot, () => { loadEmployees(); loadStats(); }, () => employeeScope.signal);
+dashboardEvents.signal.addEventListener('abort', () => employeeScope.abort(), { once: true });
 let snapshot = null;
 let lastRefreshAt = null;
 let statsStatus = 'idle';
@@ -33,7 +35,7 @@ const loadTraining = (...args) => app.loadTraining(...args);
 const loadReports = (...args) => app.loadReports(...args);
 const loadRecruitment = (...args) => app.loadRecruitment(...args);
 const postJob = (...args) => app.postJob(...args);
-const exportEmployees = (...args) => app.exportEmployees(...args);
+const exportEmployees = () => app.exportEmployees(employeeScope.signal);
 const runPayroll = (...args) => app.runPayroll(...args);
 const startReview = (...args) => app.startReview(...args);
 const addCourse = (...args) => app.addCourse(...args);
@@ -128,7 +130,18 @@ function bindDashboard() {
     renderDashboard();
     if (employeesData.length) filterEmployees();
   }, options);
-  window.addEventListener('gb:session:ready', () => {
+  const clearSession = () => {
+    session = null;
+    selectedOrgId = null;
+    ++statsLoadTicket;
+    clearEmployeeScope();
+    clearSnapshot();
+    statsStatus = 'denied';
+    renderDashboard();
+  };
+  window.addEventListener('gb:session:cleared', clearSession, options);
+  window.addEventListener('gb:session:ready', event => {
+    if (event.detail?.authenticated === false) return clearSession();
     const next = sessionKey();
     if (next === session) return;
     session = next;
@@ -145,9 +158,19 @@ function bindDashboard() {
   else lifecycle?.onCleanup('hr', () => dashboardEvents.abort());
 }
 
-function reloadDashboard() {
+function clearEmployeeScope() {
+  employeeScope.abort();
   closeEmployeeForm();
+  moduleRoot.querySelector('#empSearch').value = '';
+  for (const id of ['empDeptFilter', 'empStatusFilter', 'empLocationFilter']) {
+    moduleRoot.querySelector('#' + id).value = '';
+  }
   setDirectory([], false);
+}
+
+function reloadDashboard() {
+  clearEmployeeScope();
+  employeeScope = new AbortController();
   loadEmployees();
   clearSnapshot();
   statsStatus = 'idle';
@@ -278,15 +301,18 @@ function setDirectory(items, manage) {
   const add = moduleRoot.querySelector('#addEmployeeBtn');
   add.hidden = !canManage;
   add.disabled = !canManage;
+  moduleRoot.querySelector('#exportEmployeesBtn').disabled = !items.length;
   filterEmployees();
 }
 
 async function loadEmployees() {
   const ticket = ++employeeTicket;
-  const { signal } = dashboardEvents;
+  const { signal } = employeeScope;
+  if (signal.aborted) return;
   try {
     const data = await fetchApi('/employees', { signal });
     if (ticket !== employeeTicket || signal.aborted) return;
+    if (data.can_manage !== true) closeEmployeeForm();
     setDirectory(app.list(data.items), data.can_manage === true);
   } catch (error) {
     if (ticket !== employeeTicket || signal.aborted) return;
@@ -348,21 +374,25 @@ renderEmployees(filtered);
 }
 
 function terminateEmployee(id) {
+const { signal } = employeeScope;
 GBModal.confirm(hrT('hr-confirm-termination', 'Are you sure you want to terminate this employee?'), async function () {
 const emp = employeesData.find(e => e.id === id);
-if (!emp) return;
+if (signal.aborted || !canManage || !emp) return;
 try {
 await fetchApi('/employees/' + id, {
 method: 'PUT',
+signal,
 headers: { 'Content-Type': 'application/json' },
 body: JSON.stringify({
 name: emp.name,
 status: 'terminated'
 })
 });
+if (signal.aborted) return;
 loadEmployees();
 loadStats();
 } catch (e) {
+if (signal.aborted) return;
 showFeedback(hrT('hr-save-failed', 'Could not save. Check the fields and try again.'), 'error');
 }
 });

@@ -1,13 +1,14 @@
 (function (app) {
 'use strict';
 
-app.createEmployeeEditor = function (root, refresh, signal) {
+app.createEmployeeEditor = function (root, refresh, currentSignal) {
   const { fetchApi, t, nameParts, showFeedback } = app;
   const get = id => root.querySelector('#' + id);
   let draft = null;
   let request = 0;
 
   async function editEmployee(id) {
+    const signal = currentSignal();
     const ticket = ++request;
     try {
       const data = await fetchApi('/employees/' + encodeURIComponent(id), { signal });
@@ -82,6 +83,7 @@ app.createEmployeeEditor = function (root, refresh, signal) {
 
   async function handleEmpSubmit(event) {
     event.preventDefault();
+    const signal = currentSignal();
     const current = draft;
     if (!current || current.saving) return;
     const submit = event.target.querySelector('button[type="submit"]');
