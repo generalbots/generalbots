@@ -30,7 +30,7 @@ hmac = { workspace = true }
 jsonwebtoken = { workspace = true }
 log = { workspace = true }
 rand = { workspace = true }
-redis = { workspace = true, optional = true }
+redis = { workspace = true, features = ["tokio-comp"], optional = true }
 regex = { workspace = true }
 reqwest = { workspace = true, features = ["rustls-tls"] }
 ring = { workspace = true }
