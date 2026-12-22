@@ -25,7 +25,27 @@ Object.assign(app, {
 
     init() {
         const tabs = document.querySelectorAll('.banking-tab');
-        tabs.forEach(tab => {
+        tabs.forEach((tab, index) => {
+            const panel = document.getElementById(tab.getAttribute('aria-controls'));
+            if (panel) {
+                tab.id = 'banking-tab-' + tab.dataset.view;
+                panel.setAttribute('role', 'tabpanel');
+                panel.setAttribute('aria-labelledby', tab.id);
+            }
+            tab.addEventListener('keydown', event => {
+                if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                let next;
+                switch (event.key) {
+                    case 'ArrowLeft': next = (index + tabs.length - 1) % tabs.length; break;
+                    case 'ArrowRight': next = (index + 1) % tabs.length; break;
+                    case 'Home': next = 0; break;
+                    case 'End': next = tabs.length - 1; break;
+                    default: return;
+                }
+                event.preventDefault();
+                tabs[next].focus();
+                if (next !== index) tabs[next].click();
+            });
             tab.addEventListener('click', () => {
                 tabs.forEach(t => {
                     t.classList.remove('active');
