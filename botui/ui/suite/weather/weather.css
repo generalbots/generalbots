@@ -135,6 +135,7 @@
 }
 .gb-weather .weather-meta-bar .wm-place { font-weight: 600; color: var(--id-ink); }
 .gb-weather .weather-meta-bar .wm-sep { color: var(--id-line); }
+.gb-weather .weather-matches[hidden] { display: none; }
 .gb-weather .weather-matches {
     display: flex;
     flex-direction: column;
@@ -146,6 +147,8 @@
 }
 .gb-weather .weather-matches-title { margin: 0; font-size: var(--id-text-xs); color: var(--id-text-secondary); }
 .gb-weather .weather-match {
+    min-block-size: 44px;
+    overflow-wrap: anywhere;
     text-align: start;
     border: 1px solid var(--id-line);
     border-radius: var(--id-radius-sm);
@@ -159,6 +162,7 @@
 .gb-weather .weather-match:focus-visible { box-shadow: var(--id-focus); }
 .gb-weather .weather-chat-host:empty { display: none; }
 
+.gb-weather .weather-retry { min-block-size: 44px; }
 .gb-weather .weather-search :is(input, select, button) {
     min-block-size: 44px;
     max-inline-size: 100%;
