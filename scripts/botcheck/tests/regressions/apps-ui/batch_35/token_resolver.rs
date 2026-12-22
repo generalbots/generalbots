@@ -400,3 +400,14 @@ fn chat_tabs_require_live_ownership_for_restores_and_sends() {
     check(send.contains("original.tab === t"), "do not retry into a replacement tab");
     check(send.contains("original.owner === MC.socketOwner()"), "bind attachment reads to the login");
 }
+
+#[test]
+fn duplex_playback_deadline_includes_the_output_buffer() {
+    let audio = read("botui/ui/suite/chat/modules/76_voice_duplex_audio.js");
+    let duplex = read("botui/ui/suite/chat/modules/76_voice_duplex_b.js");
+    check(duplex.contains("if (remaining > 0)"), "poll only until playback has drained");
+    check(
+        audio.contains("Math.max(0, (a.playAt - a.playCtx.currentTime) * 1000 + 80)"),
+        "the deadline must reach zero to leave the speaking state",
+    );
+}

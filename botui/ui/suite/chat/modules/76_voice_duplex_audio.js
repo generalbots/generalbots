@@ -149,7 +149,8 @@
 
   function remainingMs() {
     if (!a.playCtx || !a.playAt) return 0;
-    return Math.max(0, (a.playAt - a.playCtx.currentTime) * 1000) + 80;
+    // Include the output buffer in the deadline so it can count down to zero.
+    return Math.max(0, (a.playAt - a.playCtx.currentTime) * 1000 + 80);
   }
 
   function handleSamples(samples, inputRate, rms) {
