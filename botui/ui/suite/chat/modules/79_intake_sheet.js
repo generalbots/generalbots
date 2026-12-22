@@ -38,26 +38,24 @@
     if (els.status) els.status.textContent = text || "";
   }
 
-  function consentKey(kind) {
-    return "gb-intake-consent-" + kind;
+  var grants = Object.create(null);
+  var pendingOwner = "";
+  function owner() {
+    return JSON.stringify([window.GBSession?.credentialVersion?.(),
+      window.__GB_SESSION__?.user_id || window.ChatState?.currentUserId,
+      window.GBSessionIsolation?.currentScope?.()]);
   }
 
   function consentStored(kind) {
-    try {
-      return window.localStorage.getItem(consentKey(kind)) === "allowed";
-    } catch (e) {
-      return false;
-    }
+    return grants[kind] === owner();
   }
 
   function rememberConsent(kind) {
-    try {
-      window.localStorage.setItem(consentKey(kind), "allowed");
-    } catch (e) {
-    }
+    if (kind === "camera" || kind === "mic") grants[kind] = owner();
   }
 
   function hideConsent() {
+    pendingOwner = "";
     nodes();
     if (els.consent) els.consent.hidden = true;
   }
@@ -65,6 +63,7 @@
   function showConsent(kind) {
     nodes();
     if (!els.consent || !els.consentKind) return false;
+    pendingOwner = owner();
     els.consentKind.value = kind;
     if (els.consentTitle) {
       els.consentTitle.textContent = kind === "camera"
@@ -88,7 +87,7 @@
       action();
       return;
     }
-    if (!showConsent(kind)) action();
+    if (!showConsent(kind)) setStatus(t("gb-intake-denied", "Permission denied."));
   }
 
   function appendFile(file) {
@@ -208,7 +207,7 @@
       return;
     }
     nodes();
-    if (!els.sheet || els.sheet.hidden) return;
+    if (!els.sheet || els.sheet.hidden || !els.sheet.contains(target)) return;
     if (closest(target, "[data-gb-intake-close]")) {
       event.preventDefault();
       close();
@@ -216,11 +215,11 @@
     }
     if (closest(target, "[data-gb-intake-allow]")) {
       event.preventDefault();
-      var kindNode = els.consentKind;
-      var kind = kindNode ? kindNode.value : "";
-      rememberConsent(kind);
+      if (!els.consent || els.consent.hidden || !els.consent.contains(target) ||
+          pendingOwner !== owner() || els.consentKind?.value !== "camera") return;
+      rememberConsent("camera");
       hideConsent();
-      if (kind === "camera") openCamera();
+      openCamera();
       return;
     }
     if (closest(target, "[data-gb-intake-deny]")) {
@@ -257,6 +256,14 @@
     }
   }
 
+  function clearConsent() {
+    grants = Object.create(null);
+    pendingOwner = "";
+    if (els.sheet && !els.sheet.hidden) close();
+  }
+  ["gb:auth:login", "gb:auth:logout", "gb:session:cleared", "pagehide"]
+    .forEach(function (name) { window.addEventListener(name, clearConsent); });
+
   document.addEventListener("click", interceptAdd, true);
   document.addEventListener("click", onDocumentClick, false);
   document.addEventListener("keydown", onKeydown, false);
@@ -272,6 +279,7 @@
     status: setStatus,
     appendFile: appendFile,
     bindPicker: bindPicker,
+    consentOwner: owner,
     consentStored: consentStored,
     rememberConsent: rememberConsent,
     showConsent: showConsent,

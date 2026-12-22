@@ -10,6 +10,7 @@
   var els = {};
   var opener = null;
   var pendingAction = null;
+  var pendingOwner = "";
   var timer = null;
   var startedAt = 0;
   var wasActive = false;
@@ -131,21 +132,22 @@
       window.GBMediaInputs.rememberConsent("mic");
       return;
     }
-    try { window.localStorage.setItem("gb-intake-consent-mic", "allowed"); } catch (e) {   }
   }
 
   function micAllowed() {
     if (window.GBMediaInputs && typeof window.GBMediaInputs.consentStored === "function") {
       return window.GBMediaInputs.consentStored("mic");
     }
-    try { return window.localStorage.getItem("gb-intake-consent-mic") === "allowed"; } catch (e) { return false; }
+    return false;
   }
 
   function showConsent(action) {
     nodes();
     pendingAction = action || null;
+    pendingOwner = window.GBMediaInputs?.consentOwner?.();
     if (!els.consent) {
-      if (pendingAction) pendingAction();
+      pendingAction = null;
+      setStatus(t("gb-intake-denied", "Permission denied."));
       return;
     }
     if (els.consentTitle) els.consentTitle.textContent = t("gb-intake-mic-title", "Allow microphone access?");
@@ -159,6 +161,7 @@
   function hideConsent() {
     nodes();
     if (els.consent) els.consent.hidden = true;
+    pendingOwner = "";
     pendingAction = null;
   }
 
@@ -293,6 +296,8 @@
     }
     if (closest(target, "[data-gb-voice-allow]")) {
       event.preventDefault();
+      if (!pendingAction || els.voice?.hidden || !els.consent || els.consent.hidden ||
+          !els.consent.contains(target) || pendingOwner !== window.GBMediaInputs?.consentOwner?.()) return;
       rememberMic();
       var action = pendingAction;
       hideConsent();
@@ -337,6 +342,11 @@
     sync();
   }
 
+  ["gb:auth:login", "gb:auth:logout", "gb:session:cleared", "pagehide", "gb-chat-session-changed", "gb-tab-focused"]
+    .forEach(function (name) { window.addEventListener(name, close); });
+  document.addEventListener("gb-window-close", function (event) {
+    if (event.detail?.id === "chat") close();
+  });
   document.addEventListener("click", onDocumentClick, true);
   document.addEventListener("keydown", onKeydown, false);
   window.addEventListener("gb-voice-state", sync);
