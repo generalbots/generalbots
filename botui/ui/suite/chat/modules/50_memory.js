@@ -5,6 +5,7 @@
   var MAX_VALUE_LEN = 500;
   var owner = "";
   var revision = 0;
+  var pending = "";
   var enabled = false;
   var facts = Object.create(null);
 
@@ -25,6 +26,7 @@
 
   function clearMemory() {
     revision++;
+    pending = "";
     owner = "";
     enabled = false;
     facts = Object.create(null);
@@ -54,6 +56,7 @@
     if (active !== owner) clearMemory();
     if (!active) return;
     var request = ++revision;
+    pending = active;
     try {
       var response = await memoryRequest("/api/user/memory");
       if (request !== revision || active !== scope()) return;
@@ -81,6 +84,9 @@
       });
       document.dispatchEvent(new CustomEvent("gb-memory-synced"));
     } catch (e) { /* retain only the current session's in-memory snapshot */ }
+    finally {
+      if (request === revision) pending = "";
+    }
   }
 
   function remember(key, value) {
@@ -91,6 +97,7 @@
       delete facts[oldest];
     }
     revision++;
+    pending = "";
     var bot = facts[key] ? facts[key].bot_id : botId();
     facts[key] = { value: String(value).substring(0, MAX_VALUE_LEN), bot_id: bot, _ts: Date.now() };
     memoryRequest("/api/user/memory", {
@@ -104,6 +111,7 @@
     if (!enabled || owner !== scope() || !facts[key] || !key || key === "." || key === "..") return;
     var bot = facts[key].bot_id || "global";
     revision++;
+    pending = "";
     delete facts[key];
     memoryRequest("/api/user/memory/" + encodeURIComponent(key) +
       "?scope=" + encodeURIComponent(bot), { method: "DELETE" }).catch(function () { /* offline */ });
@@ -129,7 +137,8 @@
   window.addEventListener("gb:auth:login", function () { clearMemory(); syncFromServer(); });
   window.addEventListener("gb:session:ready", function (event) {
     if (!event.detail?.authenticated) clearMemory();
-    else if (scope() !== owner) syncFromServer();
+    // A 401 can dispatch session:ready while the first read is still pending.
+    else if (scope() !== owner && scope() !== pending) syncFromServer();
   });
   window.addEventListener("gb-chat-session-changed", syncFromServer);
   document.addEventListener("gb-memory-changed", function (event) {
