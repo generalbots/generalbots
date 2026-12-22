@@ -53,17 +53,13 @@
       .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
 
-  function token() {
-    try {
-      return localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token") || "";
-    } catch (_) { return ""; }
-  }
-
   function api(endpoint, options) {
-    var headers = { "Content-Type": "application/json" };
-    var t = token();
-    if (t) headers["Authorization"] = "Bearer " + t;
-    return fetch(endpoint, Object.assign({ headers: headers }, options || {}))
+    var opts = Object.assign({ headers: { "Content-Type": "application/json" } },
+      options || {}, { credentials: "same-origin", mode: "same-origin" });
+    var request = window.GBSession && typeof window.GBSession.fetch === "function"
+      ? window.GBSession.fetch(endpoint, opts)
+      : fetch(endpoint, opts);
+    return request
       .then(function (res) {
         return res.json().catch(function () { return { error: res.statusText }; })
           .then(function (body) {
