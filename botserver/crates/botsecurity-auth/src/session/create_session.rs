@@ -12,6 +12,13 @@ impl<S: SessionStore> SessionManager<S> {
         user_agent: Option<&str>,
         remember_me: bool,
     ) -> Result<Session> {
+        if self.config.max_concurrent_sessions == 0 {
+            return Err(anyhow!("Session creation is disabled"));
+        }
+        let mut session = Session::new(user_id, &self.config).with_remember_me(remember_me);
+        if !session.is_valid() {
+            return Err(anyhow!("Invalid session timeout"));
+        }
         let existing_sessions = self.store.get_user_sessions(user_id).await?;
         let active_count = existing_sessions.iter().filter(|s| s.is_valid()).count();
 
@@ -28,8 +35,6 @@ impl<S: SessionStore> SessionManager<S> {
                 debug!("Removed oldest session for user {user_id}");
             }
         }
-
-        let mut session = Session::new(user_id, &self.config).with_remember_me(remember_me);
 
         if let Some(ip) = ip_address {
             session = session.with_ip(ip);
@@ -71,6 +76,9 @@ impl<S: SessionStore> SessionManager<S> {
         };
 
         session.touch(self.config.idle_timeout_minutes);
+        if !session.is_valid() {
+            return Ok(false);
+        }
         self.store.update(&session).await?;
 
         Ok(true)

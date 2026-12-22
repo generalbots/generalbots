@@ -49,3 +49,51 @@ fn cookie_creation_and_deletion_share_transport_and_scope_attributes() {
         assert!(manager.build_logout_cookie().contains("; Max-Age=0;"));
     }
 }
+
+#[test]
+fn touch_never_revives_a_terminal_session_or_exceeds_absolute_expiry() {
+    let mut session = Session::new(Uuid::new_v4(), &SessionConfig::default());
+    assert!(session.is_expired_at(session.expires_at));
+    session.touch(60 * 48);
+    assert_eq!(session.expires_at, session.absolute_expires_at);
+    assert!(session.is_expired_at(session.absolute_expires_at));
+    let access = session.last_accessed_at;
+    session.expires_at = session.created_at;
+    session.touch(30);
+    assert_eq!(session.last_accessed_at, access);
+    assert!(session.is_expired());
+    session.expires_at = session.absolute_expires_at;
+    session.revoke();
+    session.touch(15);
+    assert_eq!(session.last_accessed_at, access);
+    assert_eq!(session.expires_at, session.absolute_expires_at);
+}
+
+#[tokio::test]
+async fn invalid_session_configuration_cannot_evict_existing_sessions() -> Result<()> {
+    let owner = Uuid::new_v4();
+    let store = InMemorySessionStore::new();
+    let existing = Session::new(owner, &SessionConfig::default());
+    store.create(existing.clone()).await?;
+    for (idle, absolute, max) in [
+        (30, 24, 0),
+        (i64::MAX, 24, 1),
+        (30, i64::MAX, 1),
+        (0, 24, 1),
+    ] {
+        let config = SessionConfig {
+            idle_timeout_minutes: idle,
+            absolute_timeout_hours: absolute,
+            max_concurrent_sessions: max,
+            ..SessionConfig::default()
+        };
+        let manager = SessionManager::new(store.clone(), config);
+        assert!(manager
+            .create_session(owner, None, None, true)
+            .await
+            .is_err());
+        assert!(manager.validate_session(&existing.id).await?.is_some());
+    }
+    assert_eq!(store.get_user_sessions(owner).await?.len(), 1);
+    Ok(())
+}
