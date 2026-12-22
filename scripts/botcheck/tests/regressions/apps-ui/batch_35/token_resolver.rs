@@ -19,10 +19,6 @@ const SHARED_ONLY: &[&str] = &[
     "botui/ui/suite/js/security-bootstrap/99_init.js",
 ];
 
-const LEGACY_READERS: &[&str] = &[
-    "sidebar_a_core.js",
-];
-
 fn storage_read_regex() -> Regex {
     let pattern = format!(
         r#"(?:local|session)Storage\s*\.\s*getItem\s*\(\s*["']{}["']"#,
@@ -259,7 +255,6 @@ fn shared_storage_keeps_legacy_fallbacks_and_is_the_only_sanctioned_reader() {
     let unsanctioned: Vec<String> = readers
         .iter()
         .filter(|entry| entry.0.as_str() != "security-bootstrap/01a_token_storage.js")
-        .filter(|entry| !LEGACY_READERS.contains(&entry.0.as_str()))
         .map(|entry| entry.0.clone())
         .collect();
     check(
