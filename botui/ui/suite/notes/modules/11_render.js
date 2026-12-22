@@ -200,7 +200,10 @@
           remindBtn +
           shareBtn +
           '<button class="note-chat" data-chat-key="' + escapeHtml(key) + '" title="' + escapeHtml(t("notes-chat-task", "Turn this note into a task draft")) + '" aria-label="' + escapeHtml(t("notes-chat-task", "Turn this note into a task draft")) + '">' + (window.GBIcons ? window.GBIcons.html("message", 14) : "💬") + "</button>" +
-          (editable ? '<button class="note-del" data-del-key="' + escapeHtml(key) + '" title="Delete" aria-label="Delete note: ' + escapeHtml(notePreview) + '">' + (window.GBIcons ? window.GBIcons.html("close", 14) : "") + '</button>' : "") +
+          (window.GBNotes.canDelete(n) ? '<button class="note-del" data-del-key="' + escapeHtml(key) +
+            '" title="' + escapeHtml(t("action-delete", "Delete")) + '" aria-label="' +
+            escapeHtml(t("notes-delete-note", "Delete note: {title}", { title: notePreview })) + '">' +
+            (window.GBIcons ? window.GBIcons.html("close", 14) : "") + '</button>' : "") +
           "</div>" +
           groupSelect +
           "</div>"

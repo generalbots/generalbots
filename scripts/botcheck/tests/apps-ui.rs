@@ -203,6 +203,8 @@ mod browser_navigation;
 mod calculator_history_mobile;
 #[path = "regressions/apps-ui/calculator_entry.rs"]
 mod calculator_entry;
+#[path = "regressions/apps-ui/notes_delete.rs"]
+mod notes_delete;
 #[path = "regressions/apps-ui/mail_list_selection.rs"]
 mod mail_list_selection;
 #[path = "regressions/apps-ui/sheet_schedule_form.rs"]
