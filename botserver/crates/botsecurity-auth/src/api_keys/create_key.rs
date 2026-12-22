@@ -14,17 +14,29 @@ impl ApiKeyManager {
         Self::new(ApiKeyConfig::default())
     }
 
+    fn check_quota(&self, keys: &HashMap<Uuid, ApiKey>, user_id: Uuid) -> Result<()> {
+        let limit = self.config.max_keys_per_user;
+        if keys
+            .values()
+            .filter(|key| key.user_id == user_id)
+            .take(limit)
+            .count()
+            >= limit
+        {
+            return Err(anyhow!("Maximum number of API keys ({}) reached", limit));
+        }
+        Ok(())
+    }
+
     pub async fn create_key(
         &self,
         user_id: Uuid,
         request: CreateApiKeyRequest,
     ) -> Result<CreateApiKeyResponse> {
-        let user_keys = self.get_user_keys(user_id).await;
-        if user_keys.len() >= self.config.max_keys_per_user {
-            return Err(anyhow!(
-                "Maximum number of API keys ({}) reached",
-                self.config.max_keys_per_user
-            ));
+        // Fast rejection without cloning the user's keys or generating a secret.
+        {
+            let keys = self.keys.read().await;
+            self.check_quota(&keys, user_id)?;
         }
 
         let (secret, key_hash) = generate_api_key();
@@ -64,12 +76,12 @@ impl ApiKeyManager {
         let key_id = key.id;
 
         {
+            // Match cleanup's lock order. Check the quota again under the
+            // write lock and publish both indexes without a suspension point.
             let mut keys = self.keys.write().await;
-            keys.insert(key_id, key.clone());
-        }
-
-        {
+            self.check_quota(&keys, user_id)?;
             let mut hashes = self.key_hashes.write().await;
+            keys.insert(key_id, key.clone());
             hashes.insert(key_hash, key_id);
         }
 
