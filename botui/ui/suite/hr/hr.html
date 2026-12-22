@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="/suite/hr/hr-timeline.css?v=1">
 <link rel="stylesheet" href="/suite/hr/hr-review-progress.css?v=1">
 <link rel="stylesheet" href="/suite/css/gb-frame.css?v=1">
-<link rel="stylesheet" href="/suite/hr/hr-frame.css?v=3">
+<link rel="stylesheet" href="/suite/hr/hr-frame.css?v=4">
 <script src="/suite/js/gb-frame.js?v=1"></script>
 <script src="/suite/js/gb-frame-apps.js?v=1"></script>
 <div class="hr-app gb-app" data-gb-app="hr" data-gb-frame="hr">
@@ -51,8 +51,8 @@
 </div>
 </div>
 <div class="emp-toolbar">
-<input type="text" class="search-input" id="empSearch" data-i18n-placeholder="hr-search-employees-placeholder">
-<select class="filter-select" id="empDeptFilter">
+<input type="text" class="search-input" id="empSearch" aria-label="Search employees" data-i18n-aria-label="hr-search-employees-placeholder" data-i18n-placeholder="hr-search-employees-placeholder">
+<select class="filter-select" id="empDeptFilter" aria-label="Department" data-i18n-aria-label="contacts-field-department">
 <option value="" data-i18n="hr-filter-all-departments">All Departments</option>
 <option value="engineering" data-i18n="hr-dept-engineering">Engineering</option>
 <option value="sales" data-i18n="dashboards-filter-sales">Sales</option>
@@ -61,13 +61,13 @@
 <option value="finance" data-i18n="dashboards-filter-finance">Finance</option>
 <option value="operations" data-i18n="dashboards-filter-operations">Operations</option>
 </select>
-<select class="filter-select" id="empStatusFilter">
+<select class="filter-select" id="empStatusFilter" aria-label="Status" data-i18n-aria-label="label-status">
 <option value="" data-i18n="admin-filter-all-status">All Status</option>
 <option value="active" data-i18n="label-active">Active</option>
 <option value="on_leave" data-i18n="hr-status-on-leave">On Leave</option>
 <option value="terminated" data-i18n="hr-status-terminated">Terminated</option>
 </select>
-<select class="filter-select" id="empLocationFilter">
+<select class="filter-select" id="empLocationFilter" aria-label="Location" data-i18n-aria-label="security-col-location">
 <option value="" data-i18n="hr-filter-all-locations">All locations</option>
 <option value="sao-paulo">São Paulo</option>
 <option value="rio">Rio de Janeiro</option>

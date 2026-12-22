@@ -86,3 +86,40 @@
 .hr-app .dept-summary-grid {
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
 }
+
+.hr-app .hr-frame-content {
+    container: hr-content / inline-size;
+    overflow-wrap: anywhere;
+}
+.hr-app .hr-frame-content > * { flex-shrink: 0; }
+.hr-app #panel-employees :is(.header-actions, .emp-toolbar, .emp-actions) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--id-space-2);
+}
+.hr-app #panel-employees .emp-toolbar :is(input, select) {
+    flex: 1 1 10rem;
+    min-width: 0;
+    max-width: 100%;
+    min-height: 44px;
+    box-sizing: border-box;
+}
+.hr-app .employee-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+}
+.hr-app .employee-card {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--id-space-3);
+}
+.hr-app .employee-card .emp-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+}
+.hr-app .emp-actions button { min-height: 44px; }
+@container hr-content (max-width: 36rem) {
+    .hr-app #panel-employees .emp-toolbar { flex-direction: row; }
+    .hr-app #panel-employees .emp-toolbar .search-input { flex-basis: 100%; }
+    .hr-app .emp-actions button { flex: 1 1 auto; }
+    .hr-app .hr-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
