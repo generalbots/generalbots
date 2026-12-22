@@ -29,24 +29,39 @@
             .replace(/'/g, "&#39;");
     };
 
+    MM.sessionKey = function () {
+        return JSON.stringify([MM.loginGeneration || 0, window.GBSession?.credentialVersion?.(),
+            window.__GB_SESSION__?.user_id, window.__GB_SESSION__?.bot_id,
+            window.GBSessionIsolation?.currentScope?.()]);
+    };
+
     MM.authHeaders = function (extra) {
         var headers = Object.assign({}, extra || {});
-        var token =
-            window.localStorage.getItem("gb-access-token") ||
-            window.sessionStorage.getItem("gb-access-token");
-        if (token) headers.Authorization = "Bearer " + token;
+        if (!window.GBSession?.fetch) {
+            var token = window.GBSecurity?.getToken?.();
+            if (token) headers.Authorization = "Bearer " + token;
+            var csrf = window.GBSecurity?.getCsrfToken?.();
+            if (csrf) headers["X-CSRF-Token"] = csrf;
+        }
         return headers;
+    };
+
+    MM.request = function (path, options) {
+        var init = Object.assign({}, options, {
+            credentials: "same-origin", mode: "same-origin", cache: "no-store", redirect: "error"
+        });
+        init.headers = MM.authHeaders(init.headers);
+        return window.GBSession?.fetch ? window.GBSession.fetch(path, init) : window.fetch(path, init);
     };
 
     MM.api = async function (path, options) {
         var opts = options || {};
-        var headers = MM.authHeaders(Object.assign({ Accept: "application/json" }, opts.headers || {}));
+        var active = MM.sessionKey();
+        var headers = Object.assign({ Accept: "application/json" }, opts.headers || {});
         if (opts.body !== undefined && !(opts.body instanceof FormData)) {
             headers["Content-Type"] = "application/json";
         }
-        var request = window.GBSession && typeof window.GBSession.fetch === "function"
-            ? window.GBSession.fetch.bind(window.GBSession) : window.fetch.bind(window);
-        var response = await request(MM.base + path, {
+        var response = await MM.request(MM.base + path, {
             method: opts.method || "GET",
             headers: headers,
             credentials: "same-origin",
@@ -58,6 +73,7 @@
         } catch (error) {
             payload = null;
         }
+        if (active !== MM.sessionKey()) throw new DOMException("Session changed", "AbortError");
         if (!response.ok) {
             var failure = new Error("request failed");
             failure.status = response.status;
