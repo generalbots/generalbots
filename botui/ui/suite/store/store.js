@@ -560,8 +560,7 @@
         event.stopPropagation();
         const app = catalog.find(function (a) { return a.id === node.dataset.detail; });
         if (app) {
-          detailOpener = node;
-          renderDetail(app);
+          renderDetail(app, node);
         }
       });
     });
@@ -571,8 +570,7 @@
         const id = node.dataset.detail;
         const app = catalog.find(function (a) { return a.id === id; });
         if (app) {
-          detailOpener = node;
-          renderDetail(app);
+          renderDetail(app, node);
         }
       });
       node.addEventListener("keydown", function (event) {
@@ -582,8 +580,7 @@
         const id = node.dataset.detail;
         const app = catalog.find(function (a) { return a.id === id; });
         if (app) {
-          detailOpener = node;
-          renderDetail(app);
+          renderDetail(app, node);
         }
       });
     });
@@ -619,7 +616,7 @@
     if (node) node.textContent = message || "";
   }
 
-  function renderDetail(app) {
+  function renderDetail(app, opener) {
     const panel = detailNode();
     if (!panel) return;
     selectedId = app.id;
@@ -666,6 +663,10 @@
     const ask = document.getElementById("storeDetailAsk");
     if (ask) ask.addEventListener("click", function () { askAbout(app); });
     setDetailStatus("");
+    if (opener) {
+      detailOpener = opener;
+      if (close && typeof close.focus === "function") close.focus();
+    }
   }
 
   function closeDetail() {

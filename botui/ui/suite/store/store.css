@@ -3,8 +3,9 @@
     display: flex;
     flex-direction: column;
     height: 100%;
-    padding: 16px;
-    overflow: hidden;
+    box-sizing: border-box;
+    padding: var(--id-space-4);
+    overflow-y: auto;
     background: var(--bg, var(--id-paper));
     color: var(--text, var(--id-ink));
     container: store-content / inline-size;
@@ -44,6 +45,7 @@
 }
 .gb-store .store-search svg { width: 15px; height: 15px; color: var(--id-muted); }
 .gb-store .store-search input {
+    min-width: 0;
     flex: 1;
     border: none;
     outline: none;
@@ -123,6 +125,7 @@
     flex: 1;
 }
 .gb-store .store-card-actions {
+    flex-wrap: wrap;
     display: flex;
     align-items: center;
     gap: 8px;
@@ -198,10 +201,12 @@
 
 /* #3541 — categories/search stay visible beside the detail sheet. */
 .store-body {
+  flex: 1 0 14rem;
   display: grid;
+  grid-template-rows: minmax(0, 1fr);
   grid-template-columns: minmax(0, 1fr);
   gap: var(--id-space-3);
-  align-items: start;
+  align-items: stretch;
 }
 
 .store-body:has(.store-detail:not([hidden])) {
@@ -209,8 +214,9 @@
 }
 
 .store-detail {
-  position: sticky;
-  top: var(--id-space-3);
+  min-width: 0;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
   border: 1px solid var(--id-line);
   border-radius: var(--id-radius-card);
   background: var(--id-surface-solid);
@@ -242,7 +248,7 @@
 
 .store-detail-meta {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: minmax(0, auto) minmax(0, 1fr);
   gap: 2px var(--id-space-2);
   margin: var(--id-space-2) 0;
   font-size: var(--id-text-sm);
@@ -331,11 +337,12 @@
 
 @media (max-width: 720px) {
   .store-body:has(.store-detail:not([hidden])) {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(14rem, 50vh);
+    grid-template-rows: auto minmax(14rem, 50dvh);
+    flex-basis: auto;
   }
-  .store-detail {
-    position: static;
-  }
+  .store-detail { grid-row: 1; }
 }
 
 /* #4057 — matched task/action shown under the app name. */
@@ -387,14 +394,21 @@
 @container store-content (max-width: 720px) {
   .store-body:has(.store-detail:not([hidden])) {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(14rem, 50vh);
+    grid-template-rows: auto minmax(14rem, 50dvh);
+    flex-basis: auto;
   }
-  .store-detail {
-    position: static;
-  }
+  .store-detail { grid-row: 1; }
 }
 @container store-content (max-width: 520px) {
+  .gb-store .store-cats {
+    flex: none;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+  .gb-store .store-cat { flex: none; min-height: 44px; }
   .gb-store .store-header { align-items: stretch; }
-  .gb-store .store-search { min-width: 0; max-width: none; }
+  .gb-store .store-search { flex-basis: 100%; min-width: 0; max-width: none; }
   .gb-store .store-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); }
   .gb-store .store-detail-close { width: 44px; height: 44px; }
 }
