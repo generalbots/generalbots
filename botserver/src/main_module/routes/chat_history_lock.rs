@@ -3,6 +3,8 @@
 //! inside the repository's size limit.
 
 use std::collections::HashMap;
+use std::num::NonZeroU32;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
 use argon2::password_hash::{
@@ -17,6 +19,8 @@ use axum::{
     Router,
 };
 use diesel::prelude::*;
+use governor::{DefaultKeyedRateLimiter, Quota, RateLimiter};
+use tokio::sync::Semaphore;
 use uuid::Uuid;
 
 use botcore::shared::state::AppState;
@@ -26,6 +30,47 @@ use super::chat_history::{bearer_user, db_error, HandlerError};
 /// Idle lifetime of an unlock grant; the conversation re-locks itself after
 /// this window without further reads (#1682).
 const UNLOCK_TTL_SECS: i64 = 300;
+
+// The ordinary API quota is too generous for PIN verification. Share one
+// budget across a user's conversations, including concurrently open tabs.
+fn check_pin_budget(user: Uuid) -> Result<(), HandlerError> {
+    static LIMITER: std::sync::OnceLock<DefaultKeyedRateLimiter<Uuid>> = std::sync::OnceLock::new();
+    static CHECKS: AtomicUsize = AtomicUsize::new(0);
+    let limiter = LIMITER.get_or_init(|| {
+        let attempts = NonZeroU32::new(5).unwrap_or(NonZeroU32::MIN);
+        RateLimiter::keyed(Quota::per_minute(attempts))
+    });
+    if CHECKS.fetch_add(1, Ordering::Relaxed) % 256 == 255 {
+        limiter.retain_recent();
+    }
+    limiter.check_key(&user).map_err(|_| {
+        (
+            StatusCode::TOO_MANY_REQUESTS,
+            "Too many unlock attempts".to_string(),
+        )
+    })
+}
+
+// Keep memory-intensive PIN operations off async workers. The permit stays
+// with the actual work if the client disconnects while it is running.
+async fn run_pin_task<T: Send + 'static>(
+    work: impl FnOnce() -> Result<T, HandlerError> + Send + 'static,
+) -> Result<T, HandlerError> {
+    static WORKERS: Semaphore = Semaphore::const_new(4);
+    let unavailable = || {
+        (
+            StatusCode::SERVICE_UNAVAILABLE,
+            "PIN service busy".to_string(),
+        )
+    };
+    let permit = WORKERS.try_acquire().map_err(|_| unavailable())?;
+    tokio::task::spawn_blocking(move || {
+        let _permit = permit;
+        work()
+    })
+    .await
+    .map_err(|_| unavailable())?
+}
 
 #[derive(Clone)]
 struct UnlockGrant {
@@ -156,8 +201,11 @@ pub async fn handle_lock_chat_history_session(
 ) -> Result<Json<serde_json::Value>, HandlerError> {
     let user_uuid = bearer_user(&request)?;
     let body = read_lock_body(request).await?;
-    let hash = hash_pin(&body.pin)?;
-    let updated = set_session_lock(&state, session_id, user_uuid, &hash)?;
+    let updated = run_pin_task(move || {
+        let hash = hash_pin(&body.pin)?;
+        set_session_lock(&state, session_id, user_uuid, &hash)
+    })
+    .await?;
     if !updated {
         return Err((StatusCode::NOT_FOUND, "Conversation not found".to_string()));
     }
@@ -176,20 +224,24 @@ pub async fn handle_unlock_chat_history_session(
 ) -> Result<Json<serde_json::Value>, HandlerError> {
     let user_uuid = bearer_user(&request)?;
     let body = read_lock_body(request).await?;
-    let session = {
-        let sm = state.session_manager.clone();
+    check_pin_budget(user_uuid)?;
+    let session = botcoresession::run_session_task(&state.session_manager, move |sm| {
         sm.get_session_by_id(session_id)
-            .map_err(|error| db_error("load session", error))?
-    };
+    })
+    .await
+    .map_err(|error| db_error("load session", error))?;
     let Some(sess) = session else {
         return Err((StatusCode::NOT_FOUND, "Conversation not found".to_string()));
     };
     if sess.user_id != user_uuid || !sess.locked {
         return Err((StatusCode::NOT_FOUND, "Conversation not found".to_string()));
     }
-    let Some(lock_revision) = sess
-        .lock_pin_hash
-        .filter(|hash| verify_pin(&body.pin, hash))
+    let Some(lock_revision) = run_pin_task(move || {
+        Ok(sess
+            .lock_pin_hash
+            .filter(|hash| verify_pin(&body.pin, hash)))
+    })
+    .await?
     else {
         return Err((StatusCode::FORBIDDEN, "Incorrect PIN".to_string()));
     };
@@ -237,6 +289,29 @@ pub fn router() -> Router<Arc<AppState>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pin_attempts_share_a_user_budget_without_blocking_other_accounts() {
+        let user = Uuid::new_v4();
+        for _ in 0..5 {
+            assert!(check_pin_budget(user).is_ok());
+        }
+        assert!(matches!(
+            check_pin_budget(user),
+            Err((StatusCode::TOO_MANY_REQUESTS, _))
+        ));
+        assert!(check_pin_budget(Uuid::new_v4()).is_ok());
+    }
+
+    #[test]
+    fn pin_input_is_bounded_and_ascii_only() {
+        for valid in ["0123", "12345678"] {
+            assert!(pin_is_valid(valid));
+        }
+        for invalid in ["123", "123456789", "12 4", "1234\n", "１２３４"] {
+            assert!(!pin_is_valid(invalid));
+        }
+    }
 
     #[test]
     fn grants_are_scoped_to_the_owner_conversation_and_lock_revision() {
