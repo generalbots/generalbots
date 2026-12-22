@@ -27,6 +27,11 @@
       } catch (e) {
         /* blocked storage: fall through to the legacy cookie */
       }
+      return storage.readManagementCookie();
+    },
+
+    readManagementCookie: function () {
+      if (S._credentialVersion) return null;
       try {
         var match = String(document.cookie || "").match(
           /(?:^|;\s*)management_token=([^;]+)/,
@@ -87,6 +92,8 @@
   });
 
   Object.assign(GBSecurity, {
+    getManagementToken: storage.readManagementCookie,
+
     getSessionId: function () {
       return S._sessionId || storage.readSessionId();
     },

@@ -188,7 +188,7 @@ fn credentials_cannot_be_restored_by_stale_responses() {
           "guard refresh after both fetch and parsing");
     check(logout.contains("S._credentialVersion++"), "logout invalidates pending requests");
     check(logout.contains("N.tokenStorage.clearReadable()"), "logout clears legacy aliases");
-    check(read(STORAGE).matches("if (S._credentialVersion) return null").count() == 3,
+    check(read(STORAGE).matches("if (S._credentialVersion) return null").count() == 4,
           "old storage cannot override a new or cleared session");
 }
 
