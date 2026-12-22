@@ -25,7 +25,12 @@
     z-index: 1;
     width: 100%;
     max-width: 700px;
-    max-height: 90vh;
+    box-sizing: border-box;
+    min-width: 0;
+    max-height: 100%;
+    overscroll-behavior-y: contain;
+    overflow-wrap: anywhere;
+    transform: none;
     overflow-y: auto;
     background: var(--surface, var(--id-paper));
     color: var(--text, var(--id-ink));
@@ -155,7 +160,12 @@
     z-index: 1;
     width: 100%;
     max-width: 620px;
-    max-height: 90vh;
+    box-sizing: border-box;
+    min-width: 0;
+    max-height: 100%;
+    overscroll-behavior-y: contain;
+    overflow-wrap: anywhere;
+    transform: none;
     overflow-y: auto;
     background: var(--surface, var(--id-paper));
     color: var(--text, var(--id-ink));
@@ -367,4 +377,38 @@
     border-top: 1px solid var(--border, var(--id-line));
 }
 
+/* The shared XRM sheet uses .open, while these dialogs toggle display. */
+:is(.tpl-editor-modal, .tpl-preview-modal, .tpl-impact-modal) {
+    box-sizing: border-box;
+    max-height: 100dvh;
+    opacity: 1;
+    visibility: visible;
+    padding-bottom: max(var(--id-space-4), env(safe-area-inset-bottom, 0px));
+}
 
+:is(.tpl-editor-modal, .tpl-preview-modal, .tpl-impact-modal) .xrm-modal-close {
+    min-width: 44px;
+    min-height: 44px;
+}
+
+.tpl-preview-modal .tpl-full-preview {
+    max-height: none;
+    overflow: visible;
+}
+
+@container template-dialog (max-width: 42rem) {
+    .tpl-editor-modal :is(.tpl-form-row, .tpl-split) { grid-template-columns: minmax(0, 1fr); }
+    .tpl-editor-modal .tpl-preview-col { position: static; }
+    .tpl-editor-modal .tpl-preview-content { max-height: none; overflow: visible; }
+    :is(.tpl-editor-modal, .tpl-preview-modal, .tpl-impact-modal) :is(button, select, input:not([type="checkbox"])) {
+        min-height: 44px;
+        box-sizing: border-box;
+        min-width: 0;
+        max-width: 100%;
+        white-space: normal;
+    }
+}
+
+:is(.tpl-editor-modal, .tpl-preview-modal, .tpl-impact-modal) .xrm-modal-content {
+    container: template-dialog / inline-size;
+}
