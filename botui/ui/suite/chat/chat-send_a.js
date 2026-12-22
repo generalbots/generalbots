@@ -174,15 +174,28 @@ function sendMessage(messageContent, extra) {
 
   if (files.length && !preparedAttachments) {
     var readChip = document.getElementById("fileChip");
+    var attachmentOwner = function () {
+      return JSON.stringify([window.GBSession?.credentialVersion?.(), window.__GB_SESSION__?.user_id,
+        ChatState.currentUserId, ChatState.currentBotId, ChatState.currentBotName,
+        ChatState.currentSessionId, window.GBTabs?.state?.activeTabId]);
+    };
+    var originalOwner = attachmentOwner();
+    var selectionCurrent = function () {
+      return originalOwner === attachmentOwner() && input === document.getElementById("messageInput") &&
+        fileInput === document.getElementById("messageFile") && files.length === fileInput.files.length &&
+        files.every(function (file, index) { return fileInput.files[index] === file; });
+    };
     if (readChip) {
       readChip.textContent = ((typeof gbT === "function") ? gbT("chat-str-preparing", "⏳ Preparing ") : "⏳ Preparing ") + fileNames + "…";
       readChip.style.display = "inline-flex";
     }
     return readAttachments(files).then(function (attachments) {
+      if (!selectionCurrent()) return;
       var follow = Object.assign({}, extra || {});
       follow.__preparedAttachments = attachments;
       return sendMessage(messageContent, follow);
     }, function (error) {
+      if (!selectionCurrent()) return;
       if (readChip) {
         readChip.textContent = ((typeof gbT === "function") ? gbT("chat-str-could-not-read", "⚠ Could not read ") : "⚠ Could not read ") + (error && error.message ? error.message : "");
       }
@@ -374,7 +387,8 @@ function sendMessage(messageContent, extra) {
     }
     if (fileInput) { fileInput.value = ""; }
     var chip = document.getElementById("fileChip");
-    if (chip) { chip.style.display = "none"; chip.textContent = ""; }
+    if (chip) { chip.style.display = "none"; chip.textContent = ""; chip.title = ""; }
+    window.GBChatStagedFiles?.dismiss?.();
     if (sentOk) {
       window.dispatchEvent(new CustomEvent("gb-chat-message-sent", {
         detail: {
