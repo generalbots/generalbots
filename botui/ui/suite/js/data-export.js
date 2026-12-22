@@ -94,6 +94,7 @@
     var normalized = lower.replace(/[.:-]/g, "_");
     if (/^(?:gb_user|gb_user_data|gb_local_identity|gb_desktop_local|gb_remember_me|gb_persistent)$/.test(normalized)) return true;
     if (/^gb_(?:chat|user)_memory(?:_|$)/.test(normalized)) return true;
+    if (/^gb_(?:minutes_draft|offline_draft|tabs|multichat)(?:_|$)/.test(normalized)) return true;
     return /(?:^|_)(?:token|session|oauth|auth|authorization|credentials?|csrf|password|secret|api_?key)(?:_|$)/.test(normalized);
   }
 
