@@ -295,6 +295,7 @@ pub fn configure_marketing_routes() -> Router<Arc<AppState>> {
     Router::new()
         .route("/api/xrm/campaigns", get(crate::campaigns::list_campaigns).post(crate::campaigns::create_campaign))
         .route("/api/xrm/campaigns/:id", get(crate::campaigns::get_campaign).put(crate::campaigns::update_campaign).delete(crate::campaigns::delete_campaign))
+        .route("/api/xrm/campaigns/:id/eml", get(crate::campaigns::get_campaign_eml))
         // #3073 — approval gate + honest pre-send recipient counts.
         .route("/api/xrm/campaigns/:id/approval", post(crate::campaign_approval::set_campaign_approval))
         .route("/api/xrm/campaigns/:id/recipients", get(crate::campaign_approval::campaign_recipients).post(crate::campaign_recipients::add_recipients))

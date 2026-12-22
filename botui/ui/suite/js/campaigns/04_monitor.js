@@ -27,6 +27,7 @@ var MONITOR_ACTIONS = {
   resume: ["controlCampaign", "campaigns-action-resume", "Resume", "resume"],
   stop: ["controlCampaign", "campaigns-action-stop", "Stop", "stop"],
   addRecipients: ["addRecipients", "campaigns-add-recipients", "Add recipients"],
+  downloadEml: ["downloadEml", "campaigns-action-download-eml", "Download EML"],
 };
 
 function label(key, fallback, params) {
@@ -191,6 +192,7 @@ window.CampStudio.monitor = {
         (String(r.status).toLowerCase() === "paused" ? monitorActionButton("resume") : "") +
         (["running", "scheduled"].indexOf(String(r.status).toLowerCase()) !== -1 ? monitorActionButton("pause") : "") +
         (["running", "scheduled", "paused"].indexOf(String(r.status).toLowerCase()) !== -1 ? monitorActionButton("stop") + monitorActionButton("addRecipients") : "") +
+        (r.channel === "email" ? monitorActionButton("downloadEml") : "") +
         monitorActionButton("publish") + monitorActionButton("edit") + monitorActionButton("remove") +
         "</td></tr>";
     }).join("");

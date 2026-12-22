@@ -1,6 +1,8 @@
 use axum::{
+    body::Body,
     extract::{Path, State},
-    http::{HeaderMap, StatusCode},
+    http::{header, HeaderMap, HeaderValue, StatusCode},
+    response::Response,
     Json,
 };
 use chrono::{DateTime, Utc};
@@ -37,6 +39,11 @@ pub struct XrmCampaign {
     pub stop_requested: Option<bool>,
     pub started_at: Option<DateTime<Utc>>,
     pub completed_at: Option<DateTime<Utc>>,
+    /// Complete RFC 5322/MIME EML snapshot (open IETF format, images embedded).
+    /// Excluded from JSON list/detail responses so campaign APIs stay small; it
+    /// is served as a downloadable `.eml` by `GET /api/xrm/campaigns/:id/eml`.
+    #[serde(default, skip_serializing)]
+    pub email_eml: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -144,6 +151,49 @@ pub async fn get_campaign(
     Ok(Json(campaign))
 }
 
+/// `GET /api/xrm/campaigns/:id/eml` — download the archived EML snapshot.
+///
+/// The campaign JSON responses omit `email_eml` to keep lists small, so this
+/// endpoint is the single read path for the crystallized RFC 5322/MIME message.
+pub async fn get_campaign_eml(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(id): Path<Uuid>,
+) -> Result<Response, (StatusCode, String)> {
+    let mut conn = state.conn.get().map_err(|e| {
+        (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}"))
+    })?;
+
+    let campaign: XrmCampaign = marketing_campaigns::table
+        .filter(marketing_campaigns::id.eq(id))
+        .first(&mut conn)
+        .map_err(|_| (StatusCode::NOT_FOUND, "Campaign not found".to_string()))?;
+    authorize_campaign(&campaign, &mut conn, &headers)?;
+
+    let Some(eml) = campaign.email_eml.filter(|value| !value.is_empty()) else {
+        return Err((
+            StatusCode::NOT_FOUND,
+            "No EML snapshot is stored for this campaign".to_string(),
+        ));
+    };
+
+    let disposition = format!("attachment; filename=\"campaign-{id}.eml\"");
+    let disposition = HeaderValue::from_str(&disposition)
+        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "Invalid filename".to_string()))?;
+
+    let mut response = Response::new(Body::from(eml));
+    response.headers_mut().insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("message/rfc822; charset=utf-8"),
+    );
+    response.headers_mut().insert(header::CONTENT_DISPOSITION, disposition);
+    response.headers_mut().insert(
+        header::CACHE_CONTROL,
+        HeaderValue::from_static("no-store"),
+    );
+    Ok(response)
+}
+
 /// Refuses a campaign that belongs to another tenant.
 ///
 /// The campaign routes are mounted on the authenticated API, so a caller from
@@ -231,6 +281,7 @@ pub async fn create_campaign(
         stop_requested: Some(false),
         started_at: None,
         completed_at: None,
+        email_eml: None,
         created_at: Some(now),
         updated_at: Some(now),
         org_id: None,

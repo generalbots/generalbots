@@ -161,6 +161,7 @@ diesel::table! {
     stop_requested -> Nullable<Bool>,
     started_at -> Nullable<Timestamptz>,
     completed_at -> Nullable<Timestamptz>,
+    email_eml -> Nullable<Text>,
     }
 }
 

@@ -143,6 +143,14 @@ window.CampStudio.api = {
     return resp.json();
   },
 
+  async eml(id) {
+    const resp = await fetch(this.baseUrl + "/" + encodeURIComponent(id) + "/eml", {
+      headers: window.CampStudio.authHeaders(),
+    });
+    if (!resp.ok) throw campaignApiError("EML download failed: " + resp.status, resp.status);
+    return resp.blob();
+  },
+
   async addRecipients(id, payload) {
     const resp = await fetch(this.baseUrl + "/" + id + "/recipients", {
       method: "POST",

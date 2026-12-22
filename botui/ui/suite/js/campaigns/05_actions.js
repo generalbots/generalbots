@@ -523,6 +523,24 @@ window.CampStudio.actions = {
     }
   },
 
+  async downloadEml(id) {
+    try {
+      var blob = await window.CampStudio.api.eml(decodeURIComponent(id));
+      var url = URL.createObjectURL(blob);
+      var link = document.createElement("a");
+      link.href = url;
+      link.download = "campaign-" + decodeURIComponent(id) + ".eml";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    } catch (err) {
+      console.error("Download EML failed:", err);
+      campaignsNotify(campaignsT("campaigns-eml-unavailable",
+        "No EML snapshot is stored for this campaign."), true);
+    }
+  },
+
   remove(id) {
     GBModal.confirm(campaignsT("campaigns-delete-confirm",
       "Delete this campaign permanently?"), function () { this.removeConfirmed(id); }.bind(this));
