@@ -5,6 +5,9 @@ fn issue_3503_meet_device_check_and_private_preview() {
     let html = read("botui/ui/suite/meet/meet.html");
     let device = read("botui/ui/suite/meet/modules/78_device_check.js");
     let room = read("botui/ui/suite/meet/modules/30_room.js");
+    let share = read("botui/ui/suite/meet/modules/41_screen_share.js");
+    check(share.contains("joining !== state.joinAttempt"), "a late screen grant cannot follow a new join");
+    check(share.contains("sharing !== state.screenStream"), "ignore an old stop confirmation");
     check(room.contains("state.joinAttempt === joining"), "bind pending camera grants to the join");
     check(room.contains("state.handoffStream.getTracks()"), "release unused device handoff");
     check(room.contains("state.signalingSocket !== socket"), "discard stale signaling callbacks");

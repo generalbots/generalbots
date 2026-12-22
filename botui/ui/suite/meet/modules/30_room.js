@@ -179,7 +179,9 @@
             state.screenStream = null;
         }
 
+        state.shareRequest = null;
         state.isScreenSharing = false;
+        M.resetShareButton?.();
         if (window.GBInputMode?.isActive?.("meet-share")) {
             window.GBInputMode.exit("meet-share", { reason: "internal" });
         }
