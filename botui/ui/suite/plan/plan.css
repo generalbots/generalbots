@@ -88,9 +88,9 @@
 }
 
 /* Kanban view */
-.plan-kanban { display: flex; gap: 12px; padding: 16px; height: 100%; overflow-x: auto; }
+.plan-kanban { box-sizing: border-box; display: flex; gap: 12px; padding: 16px; height: 100%; overflow-x: auto; }
 .plan-kanban-col {
-  flex: 0 0 280px;
+  flex: 0 0 min(100%, 280px);
   background: var(--id-fill);
   border: 1px solid var(--id-line);
   border-radius: var(--id-radius-panel);
@@ -131,6 +131,8 @@
 .plan-kanban-add:hover { background: var(--border-color); color: var(--text-primary); }
 
 .plan-card {
+  /* Long lanes scroll as a list instead of compressing each task. */
+  flex: none;
   background: var(--id-surface-solid);
   border: 1px solid var(--id-line);
   border-radius: var(--id-radius-control);
