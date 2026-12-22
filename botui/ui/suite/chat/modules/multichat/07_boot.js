@@ -123,7 +123,7 @@
     if (MC.wrapper()) {
       MC.wrapper().querySelectorAll(".chat-pane").forEach(function (p) { p.remove(); });
     }
-    MC.tabs = {};
+    MC.tabs = Object.create(null);
     _started = true;
     var orig = GBTabs.defaultTab();
     if (!GBTabs.state.tabs.length) GBTabs.activate();

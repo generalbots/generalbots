@@ -80,7 +80,8 @@ function tabText(key, fallback) {
       // Tabs carry conversation session ids and preserved panes: a record
       // written for another identity must not be restored there (#3572).
       var scope = currentScope();
-      if (scope && rec.scope !== scope) {
+      if (!scope) return null;
+      if (rec.scope !== scope) {
         localStorage.removeItem(GBTabs.STORAGE_KEY);
         return null;
       }
@@ -91,18 +92,21 @@ function tabText(key, fallback) {
   }
 
   function writeLocal(tabs) {
+    var scope = currentScope();
+    if (!scope) return;
     try {
       localStorage.setItem(
         GBTabs.STORAGE_KEY,
         JSON.stringify({
           tabs: tabs,
-          scope: currentScope(),
+          scope: scope,
           updated_at: new Date().toISOString(),
         })
       );
     } catch (e) {   }
   }
 
+  GBTabs.currentScope = currentScope;
   GBTabs.readLocal = readLocal;
   GBTabs.writeLocal = writeLocal;
 
