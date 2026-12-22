@@ -91,33 +91,49 @@
     };
 
     MM.draftKey = function (roomId, threadRoot) {
-        return "meet:draft:" + roomId + ":" + (threadRoot || "root");
+        var user = window.__GB_SESSION__?.user_id || MM.state.me?.user_id || MM.state.me?.id;
+        var scope = window.GBSessionIsolation?.currentScope?.();
+        if (!user || !scope || !roomId) return "";
+        return "meet:draft:" + JSON.stringify([user, scope, window.__GB_SESSION__?.bot_id, roomId, threadRoot || null]);
     };
 
     MM.saveDraft = function (roomId, threadRoot, text) {
-        if (!roomId) return;
-        try {
-            var key = MM.draftKey(roomId, threadRoot);
-            if (text && text.trim()) window.localStorage.setItem(key, text);
-            else window.localStorage.removeItem(key);
-        } catch (error) {
-            void error;
-        }
+        var key = MM.draftKey(roomId, threadRoot);
+        if (!key) return;
+        if (text && text.trim()) window.GBOfflineDraft?.save(key, text);
+        else window.GBOfflineDraft?.clear(key);
     };
 
     MM.loadDraft = function (roomId, threadRoot) {
-        if (!roomId) return "";
-        try {
-            return window.localStorage.getItem(MM.draftKey(roomId, threadRoot)) || "";
-        } catch (error) {
-            void error;
-            return "";
-        }
+        var key = MM.draftKey(roomId, threadRoot);
+        return key && window.GBOfflineDraft?.load(key)?.c || "";
     };
 
     MM.clearDraft = function (roomId, threadRoot) {
         MM.saveDraft(roomId, threadRoot, "");
     };
+
+    if (MM.endLogin) {
+        window.removeEventListener("gb:auth:logout", MM.endLogin);
+        window.removeEventListener("gb:session:cleared", MM.endLogin);
+    }
+    MM.endLogin = function () {
+        MM.loginGeneration = (MM.loginGeneration || 0) + 1;
+        MM.stopAttention?.();
+        MM.clearPendingSend?.();
+        Object.assign(MM.state, {
+            me: null, roomId: null, channelId: null, threadRoot: null, sending: false,
+            rooms: [], members: [], messages: [], threadMessages: [], threads: [],
+            mentions: [], notifications: [], presence: {}, pendingAttachments: []
+        });
+        var root = document.getElementById("meet-messaging-root");
+        if (root) {
+            root.hidden = true;
+            root.replaceChildren();
+        }
+    };
+    window.addEventListener("gb:auth:logout", MM.endLogin);
+    window.addEventListener("gb:session:cleared", MM.endLogin);
 
     MM.formatTime = function (iso) {
         var date = new Date(iso);

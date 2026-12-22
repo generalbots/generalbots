@@ -240,6 +240,10 @@ fn unrelated_attachment_survives_off_room_ack() {
 fn rooms_and_send_modules_bind_drafts_to_origin_room() -> Result<(), String> {
     let send = suite("meet/modules/72a_send.js")?;
     let rooms = suite("meet/modules/71_rooms.js")?;
+    let state = suite("meet/modules/70_state.js")?;
+    require_text(&state, "if (!user || !scope || !roomId)", "only verified scopes persist drafts")?;
+    require_text(&state, "window.GBOfflineDraft?.save(key, text)", "use expiring workspace drafts")?;
+    require_text(&state, "gb:session:cleared", "discard loaded conversations on logout")?;
     let threads = suite("meet/modules/73_threads.js")?;
     require_text(&send, "var roomId = MM.state.roomId;", "send captures origin room")?;
     require_text(&send, "if (roomId !== MM.state.roomId) return null;", "off-room ack skips reload")?;

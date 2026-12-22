@@ -49,6 +49,7 @@
   var SENSITIVE_PREFIXES = [
     "docs2425:",
     "docs2425",
+    "meet:draft:",
     "gb-minutes-draft:",
     "gb-offline-draft:",
     "gb-offline-draft",

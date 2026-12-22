@@ -124,11 +124,14 @@
         if (close) close.addEventListener("click", MM.closeThread);
         bindSearch();
         document.addEventListener("click", hideMentionMenu);
+        var active = MM.sessionKey();
         MM.loadIdentity()
             .then(function () {
+                if (active !== MM.sessionKey()) return;
                 return MM.loadRooms();
             })
             .then(function () {
+                if (active !== MM.sessionKey()) return;
                 MM.loadMentionCount();
                 if (typeof MM.startAttention === "function") MM.startAttention();
                 if (typeof MM.redeemPendingLink === "function") MM.redeemPendingLink();
