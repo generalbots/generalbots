@@ -12,6 +12,7 @@ pub struct SessionConfig {
     pub idle_timeout_minutes: i64,
     pub absolute_timeout_hours: i64,
     pub max_concurrent_sessions: usize,
+    /// Generated base62 identifiers are bounded to 22..=256 characters.
     pub session_id_length: usize,
     pub cookie_name: String,
     pub cookie_secure: bool,
@@ -218,6 +219,15 @@ mod tests {
         assert_eq!(id1.len(), 32);
         assert_eq!(id2.len(), 32);
         assert_ne!(id1, id2);
+    }
+
+    #[test]
+    fn test_session_id_length_bounds_preserve_normal_configuration() {
+        for (configured, expected) in [(0, 22), (1, 22), (32, 32), (64, 64), (usize::MAX, 256)] {
+            let id = generate_session_id(configured);
+            assert_eq!(id.len(), expected);
+            assert!(id.bytes().all(|byte| byte.is_ascii_alphanumeric()));
+        }
     }
 
     #[test]

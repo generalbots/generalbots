@@ -220,13 +220,15 @@ impl<S: SessionStore> SessionManager<S> {
         &self.config
     }
 }
+/// A 22-character base62 ID provides more than 128 bits of randomness. Keep
+/// even a misconfigured generator comfortably within browser cookie limits.
 pub fn generate_session_id(length: usize) -> String {
     use rand::Rng;
 
     const CHARSET: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
     let mut rng = rand::rng();
 
-    (0..length)
+    (0..length.clamp(22, 256))
         .map(|_| CHARSET[rng.random_range(0..CHARSET.len())] as char)
         .collect()
 }
