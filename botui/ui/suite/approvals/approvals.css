@@ -1,4 +1,9 @@
-.gb-approvals {
+.gb-app.gb-approvals {
+  container: approvals / inline-size;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  overflow-wrap: anywhere;
   padding: 16px;
   color: var(--text-primary, var(--id-ink));
   font-family: inherit;
@@ -36,13 +41,30 @@
 }
 .gb-appr-status.gb-appr-error { background: color-mix(in srgb, var(--id-danger-icon) 15%, transparent); }
 .gb-appr-layout {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  align-content: start;
   display: grid;
   grid-template-columns: minmax(220px, 1fr) minmax(260px, 1.2fr) minmax(280px, 1.4fr);
   gap: 12px;
   align-items: start;
 }
-@media (max-width: 1100px) { .gb-appr-layout { grid-template-columns: 1fr; } }
+@container approvals (max-width: 68rem) {
+  .gb-appr-layout { grid-template-columns: minmax(0, 1fr); }
+}
+@container approvals (max-width: 40rem) {
+  .gb-appr-header, .gb-appr-actions { flex-wrap: wrap; }
+  .gb-appr-panel :is(button, select, input), .gb-appr-actions button { min-height: 44px; }
+}
+.gb-appr-detail { container: approval-detail / inline-size; }
+@container approval-detail (max-width: 27rem) {
+  .gb-appr-detail .gb-appr-review-doc { grid-template-columns: minmax(0, 1fr); }
+}
+
 .gb-appr-panel {
+  min-width: 0;
   border: 1px solid var(--border-color, var(--id-line));
   border-radius: var(--id-radius-sm);
   padding: 12px;
@@ -57,6 +79,9 @@
 .gb-appr-panel input,
 .gb-appr-panel textarea,
 .gb-appr-panel select {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
   background: var(--bg-primary, var(--id-paper));
   color: inherit;
   border: 1px solid var(--border-color, var(--id-line));
@@ -198,7 +223,7 @@
 .gb-appr-note-status.gb-appr-error { color: var(--id-danger-text); }
 .gb-appr-fields {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
   gap: 8px;
 }
 .gb-appr-field { display: flex; flex-direction: column; gap: 3px; }
