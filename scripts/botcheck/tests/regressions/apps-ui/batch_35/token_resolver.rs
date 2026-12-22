@@ -20,7 +20,6 @@ const SHARED_ONLY: &[&str] = &[
 ];
 
 const LEGACY_READERS: &[&str] = &[
-    "collab-comments/01_helpers.js",
     "database_a.js",
     "desktop-shortcuts.js",
     "external-save.js",
