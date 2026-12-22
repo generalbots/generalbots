@@ -108,7 +108,7 @@
 
     <!-- ITSM Navigation (CMDB / KB / Records) -->
     <nav class="tickets-itsm-tabs">
-        <button class="tickets-tab itsm-tab" data-view="tickets" data-i18n="tickets-all" onclick="showItSmSection('tickets', this)">
+        <button class="tickets-tab itsm-tab active" data-view="tickets" data-i18n="tickets-all" onclick="showItSmSection('tickets', this)">
             Cases
         </button>
         <button class="tickets-tab itsm-tab" data-view="problems" onclick="showItSmSection('problems', this)">
@@ -247,13 +247,7 @@
         <div class="tickets-list">
             <div class="tickets-list-header">
                 <div class="list-filters">
-                    <select
-                        hx-get="/api/ui/tickets"
-                        hx-trigger="change"
-                        hx-target="#tickets-list-body"
-                        hx-include="closest .list-filters"
-                        name="priority"
-                    >
+                    <select name="priority" aria-label="Priority" data-i18n-aria-label="tickets-priority">
                         <option value="all" data-i18n="tickets-priority-all">
                             All Priorities
                         </option>
@@ -276,13 +270,7 @@
                             Low
                         </option>
                     </select>
-                    <select
-                        hx-get="/api/ui/tickets"
-                        hx-trigger="change"
-                        hx-target="#tickets-list-body"
-                        hx-include="closest .list-filters"
-                        name="category"
-                    >
+                    <select name="category" aria-label="Category" data-i18n-aria-label="tickets-category">
                         <option value="all" data-i18n="tickets-category-all">
                             All Categories
                         </option>
@@ -373,7 +361,7 @@
 <script src="/suite/tickets/tickets-escalation-model.js?v=1"></script>
 <script src="/suite/tickets/tickets-escalation.js?v=1"></script>
 <script src="/suite/tickets/tickets-queue.js?v=2"></script>
-<script src="/suite/tickets/tickets.js?v=3"></script>
+<script src="/suite/tickets/tickets.js?v=4"></script>
 <link rel="stylesheet" href="/suite/links/links.css?v=1" />
 <link rel="stylesheet" href="/suite/goals/goal-picker.css?v=1" />
 <script src="/suite/links/links.js?v=1"></script>

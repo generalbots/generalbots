@@ -1,13 +1,22 @@
 if (window.GBAppLifecycle) GBAppLifecycle.begin("tickets");
 (function () {
-    document.querySelectorAll(".tickets-tab").forEach((tab) => {
+    const tabs = document.querySelectorAll(".tickets-header .tickets-tab");
+    const filters = document.querySelectorAll(".tickets-list-header .list-filters select");
+    function loadFilteredTickets() {
+        const active = document.querySelector(".tickets-header .tickets-tab.active");
+        const params = new URLSearchParams({ status: active?.dataset.view || "all" });
+        filters.forEach(filter => params.set(filter.name, filter.value));
+        htmx.ajax("GET", "/api/ui/tickets?" + params.toString(), "#tickets-list-body");
+    }
+    tabs.forEach(tab => {
         tab.addEventListener("click", function () {
-            document.querySelectorAll(".tickets-tab").forEach((t) => t.classList.remove("active"));
-            this.classList.add("active");
-            const status = this.dataset.view;
-            htmx.ajax("GET", "/api/ui/tickets?status=" + status, "#tickets-list-body");
+            tabs.forEach(item => item.classList.toggle("active", item === this));
+            const cases = document.querySelector('.itsm-tab[data-view="tickets"]');
+            if (cases && !cases.classList.contains("active")) window.showItSmSection("tickets", cases);
+            else loadFilteredTickets();
         });
     });
+    filters.forEach(filter => filter.addEventListener("change", loadFilteredTickets));
 
     const search = document.querySelector('.tickets-search input[name="q"]');
     const results = document.getElementById("tickets-search-results");
@@ -125,15 +134,22 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("tickets");
         return selectedTicketId;
     };
 
-    // A late detail response must not overwrite a newer selection.
+    // Compare requests per target so a delayed response cannot replace newer filters.
+    const latestLists = new WeakMap();
+    function listTarget(target) {
+        return target && (target.id === "tickets-list-body" || target.id === "itsm-content");
+    }
     document.body.addEventListener("htmx:beforeRequest", function (event) {
         const detail = event && event.detail;
+        if (listTarget(detail?.target)) latestLists.set(detail.target, detail.xhr);
         if (!detail || !detail.target || detail.target.id !== "ticket-detail") return;
         const path = detail.requestConfig && detail.requestConfig.path;
         if (typeof path === "string" && path) latestDetailPath = pathOnly(path);
     });
     document.body.addEventListener("htmx:beforeSwap", function (event) {
         const detail = event && event.detail;
+        if (listTarget(detail?.target) && latestLists.has(detail.target) &&
+            latestLists.get(detail.target) !== detail.xhr) detail.shouldSwap = false;
         if (!detail || !detail.target || detail.target.id !== "ticket-detail") return;
         let path = detail.requestConfig && detail.requestConfig.path;
         if ((typeof path !== "string" || !path) && detail.xhr && detail.xhr.responseURL) {
@@ -271,9 +287,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("tickets");
     };
 
     window.refreshTicketsList = function () {
-        var active = document.querySelector(".tickets-tab.active");
-        var status = active ? active.dataset.view : "all";
-        htmx.ajax("GET", "/api/ui/tickets?status=" + status, "#tickets-list-body");
+        loadFilteredTickets();
         if (window.refreshSlaQueue) window.refreshSlaQueue();
     };
 
@@ -284,19 +298,17 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("tickets");
         if (btn) btn.classList.add("active");
 
         var container = document.getElementById("itsm-content");
-        var list = document.getElementById("tickets-list-body");
-        var detail = document.getElementById("ticket-detail");
+        var main = document.querySelector(".tickets-container .tickets-main");
+        if (main) main.style.display = section === "tickets" ? "" : "none";
 
         if (section === "tickets") {
-            if (container) container.innerHTML = "";
-            list.style.display = "";
-            detail.style.display = "";
+            if (container) {
+                latestLists.set(container, null);
+                container.innerHTML = "";
+            }
             refreshTicketsList();
             return;
         }
-
-        list.style.display = "none";
-        detail.style.display = "none";
 
         if (section === "problems" || section === "changes") {
             htmx.ajax("GET", "/api/ui/tickets?record_type=" + section, { target: "#itsm-content" });
