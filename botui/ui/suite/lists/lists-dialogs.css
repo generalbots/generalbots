@@ -1,0 +1,70 @@
+/* Lists opens these dialogs by changing display. XRM uses a separate .open state. */
+.lists-dialog.xrm-modal {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-modal-backdrop);
+    align-items: center;
+    justify-content: center;
+    visibility: visible;
+    opacity: 1;
+    max-height: 100dvh;
+    box-sizing: border-box;
+    padding: var(--id-space-3);
+    padding-bottom: max(var(--id-space-3), env(safe-area-inset-bottom, 0px));
+}
+
+.lists-dialog .xrm-modal-overlay {
+    position: absolute;
+    inset: 0;
+    background: var(--id-overlay-heavy);
+}
+
+.lists-dialog .xrm-modal-content {
+    position: relative;
+    transform: none;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 35rem;
+    max-height: 100%;
+    min-width: 0;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    overflow-wrap: anywhere;
+    background: var(--id-surface-solid);
+    color: var(--id-ink);
+    border-radius: var(--id-radius-panel);
+    box-shadow: var(--id-shadow-float);
+}
+
+.lists-dialog :is(.xrm-modal-header, .xrm-form-actions) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--id-space-2);
+}
+
+.lists-dialog .xrm-modal-header {
+    padding: var(--id-space-3) var(--id-space-4);
+    border-bottom: var(--id-stroke) solid var(--id-line);
+}
+
+.lists-dialog h2 { margin: 0; font-size: var(--id-text-lg); }
+.lists-dialog .xrm-modal-close { flex: 0 0 44px; }
+.lists-dialog #list-form { padding: var(--id-space-4); }
+.lists-dialog .xrm-form-group { display: grid; gap: var(--id-space-1); grid-template-columns: minmax(0, 1fr); }
+.lists-dialog .xrm-form-group + .xrm-form-group { margin-top: var(--id-space-3); }
+.lists-dialog .xrm-form-actions { flex-wrap: wrap; justify-content: flex-end; margin-top: var(--id-space-4); }
+.lists-dialog :is(button, input:not([type="checkbox"]), textarea, select) {
+    min-width: 0;
+    max-width: 100%;
+    min-height: 44px;
+    box-sizing: border-box;
+}
+
+.lists-dialog .xrm-form-group :is(input, textarea, select) { width: 100%; }
+.lists-dialog .xrm-form-actions button { white-space: normal; overflow-wrap: anywhere; }
+
+@media (max-width: 40rem), (max-height: 32rem) {
+    .lists-dialog :is(.lm-import-preview, .lm-list) { max-height: none; overflow: visible; }
+    .lists-dialog .xrm-form-actions button { flex: 1 1 8rem; }
+}

@@ -5,6 +5,7 @@
 <link rel="stylesheet" href="/suite/lists/lists.css?v=5">
 <link rel="stylesheet" href="/suite/css/entity-chat.css?v=1">
 <link rel="stylesheet" href="/suite/lists/lists-membership.css?v=2">
+<link rel="stylesheet" href="/suite/lists/lists-dialogs.css?v=1">
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
 <script src="/suite/js/vendor/htmx.min.js"></script>
@@ -83,7 +84,7 @@
 </div>
 
 <!-- Create/Edit List Modal -->
-<div id="list-modal" class="xrm-modal" style="display: none;">
+<div id="list-modal" class="xrm-modal lists-dialog" style="display: none;">
     <div class="xrm-modal-overlay" onclick="hideListModal()"></div>
     <div class="xrm-modal-content" role="dialog" aria-modal="true" aria-labelledby="list-modal-title">
         <div class="xrm-modal-header">
@@ -126,7 +127,7 @@
 </div>
 
 <!-- Members Modal -->
-<div id="members-modal" class="xrm-modal" style="display: none;">
+<div id="members-modal" class="xrm-modal lists-dialog" style="display: none;">
     <div class="xrm-modal-overlay" onclick="hideMembersModal()"></div>
     <div class="xrm-modal-content" style="max-width: 700px;" role="dialog" aria-modal="true" aria-labelledby="members-modal-title">
         <div class="xrm-modal-header">
@@ -148,7 +149,7 @@
 </div>
 
 <!-- Delete Confirmation Modal -->
-<div id="delete-modal" class="xrm-modal" style="display: none;">
+<div id="delete-modal" class="xrm-modal lists-dialog" style="display: none;">
     <div class="xrm-modal-overlay" onclick="hideDeleteModal()"></div>
     <div class="xrm-modal-content" style="max-width: 400px;" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title">
         <div class="xrm-modal-header">
@@ -166,7 +167,7 @@
 </div>
 
 <!-- Import Modal -->
-<div id="import-modal" class="xrm-modal" style="display: none;">
+<div id="import-modal" class="xrm-modal lists-dialog" style="display: none;">
     <div class="xrm-modal-overlay" onclick="hideImportModal()"></div>
     <div class="xrm-modal-content" style="max-width: 500px;" role="dialog" aria-modal="true" aria-labelledby="import-modal-title">
         <div class="xrm-modal-header">
@@ -179,11 +180,11 @@
         </div>
         <div style="padding: 16px;">
             <div class="xrm-form-group">
-                <label>Select List</label>
+                <label for="import-target-list">Select List</label>
                 <select id="import-target-list" class="xrm-select"></select>
             </div>
             <div class="xrm-form-group">
-                <label>Upload CSV</label>
+                <label for="import-csv-file">Upload CSV</label>
                 <input type="file" id="import-csv-file" accept=".csv" style="width:100%; padding: 8px; border: 1px solid var(--border); border-radius: var(--id-radius-sm); background: var(--surface); color: var(--text);">
             </div>
             <div id="import-preview" class="lm-import-preview" role="region" aria-live="polite"></div>
