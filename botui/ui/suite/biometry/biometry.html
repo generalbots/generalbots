@@ -76,17 +76,19 @@
                     </table>
                 </div>
             </div>
-            <div id="bio-signature-pad-area" style="margin-top:16px;display:none">
+            <div id="bio-signature-pad-area" style="margin-top:16px" hidden>
                 <div class="bio-table-wrapper">
                     <div class="bio-table-header">
-                        <h3 style="font-size: var(--id-text-sm);font-weight:600;margin:0" data-i18n="kyc-signature-pad-title">Signature Pad</h3>
+                        <h3 style="font-size: var(--id-text-sm);font-weight:600;margin:0" id="bio-pad-title" tabindex="-1" data-i18n="kyc-signature-pad-title">Signature Pad</h3>
+                        <strong data-sign-document></strong>
                         <div class="bio-sign-actions">
+                            <button type="button" class="bio-btn" data-bio-action="cancel-signature" data-i18n="action-cancel">Cancel</button>
                             <button type="button" class="bio-btn" data-bio-action="clear-signature" data-i18n="action-clear">Clear</button>
                             <button type="button" class="bio-btn bio-btn-primary" data-bio-action="submit-signature" data-i18n="kyc-action-submit-signature">Submit Signature</button>
                         </div>
                     </div>
                     <div style="padding:16px;display:flex;justify-content:center">
-                        <canvas id="bio-signature-canvas" width="500" height="200" style="background:var(--id-paper);border-radius: var(--id-radius-sm);touch-action:none;max-width:100%"></canvas>
+                        <canvas aria-labelledby="bio-pad-title" id="bio-signature-canvas" width="500" height="200" style="background:var(--id-paper);border-radius: var(--id-radius-sm);touch-action:none;max-width:100%"></canvas>
                     </div>
                 </div>
             </div>
@@ -108,4 +110,4 @@
         </div>
     </div>
 </div>
-<script src="/suite/biometry/biometry.js?v=2"></script>
+<script src="/suite/biometry/biometry.js?v=3"></script>
