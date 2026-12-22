@@ -54,6 +54,11 @@
 .bio-list-row:last-child{border-bottom:none}
 .bio-list-value{font-weight:600;color:var(--id-accent-text)}
 .bio-table-wrapper{background:var(--bg-secondary,var(--id-surface-solid));border:1px solid var(--border-color,var(--id-line));border-radius: var(--id-radius-sm);overflow:hidden}
+.bio-audit-scroll {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+.bio-audit-scroll:focus-visible { box-shadow: var(--id-focus); }
 .bio-table{width:100%;border-collapse:collapse;font-size:var(--id-text-xs)}
 .bio-table thead{background:var(--bg-tertiary,var(--id-fill))}
 .bio-table th{padding:10px 12px;text-align:left;font-weight:600;color:var(--text-secondary,var(--id-muted));text-transform:uppercase;letter-spacing:.5px;font-size:var(--text-2xs)}
