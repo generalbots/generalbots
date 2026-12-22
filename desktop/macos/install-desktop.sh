@@ -242,7 +242,8 @@ while IFS=$'\t' read -r app_id title route category; do
     echo "refusing unsafe app id: $app_id" >&2
     exit 1
   fi
-  if [ -s "$ROOT/botui/ui$route" ] || [ -s "$HOST_APP/Contents/Resources/ui$route" ]; then :; fi
+  route_file="${route%%[?#]*}"
+  if [ -s "$ROOT/botui/ui$route_file" ] || [ -s "$HOST_APP/Contents/Resources/ui$route_file" ]; then :; fi
   if printf '%s\n' "$seen" | grep -qx "$app_id"; then
     echo "duplicate app id: $app_id" >&2
     exit 1

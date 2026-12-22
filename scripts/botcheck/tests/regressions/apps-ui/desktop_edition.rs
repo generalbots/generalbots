@@ -64,6 +64,16 @@ fn icons_are_generated_from_artwork_and_packaging_fails_on_catalog_gaps() {
     ] {
         contains(&install, needle, "Linux installer icons/rollback");
     }
+    contains(
+        &package,
+        "app_file=\"${app_route%%[?#]*}\"",
+        "Linux packager route check strips query/fragment",
+    );
+    contains(
+        &install,
+        "route_file=\"${route%%[?#]*}\"",
+        "Linux installer route check strips query/fragment",
+    );
 
     let generator_bin = env!("CARGO_BIN_EXE_generate-icons");
     let good = Command::new(generator_bin)

@@ -57,7 +57,10 @@ duplicate_formats="$(tail -n +2 "$ROOT/desktop/linux/file-formats.tsv" | cut -f1
 while IFS=$'\t' read -r app_id app_title app_route app_category; do
   [ "$app_id" = "id" ] && continue
   [ -n "$app_id" ] || continue
-  [ -f "$DEST/ui$app_route" ] || { echo "desktop app $app_id route missing: $app_route" >&2; exit 1; }
+  # Routes are URL paths and may carry cache-busting query strings or fragments;
+  # only the file path part is checked against the packaged UI tree.
+  app_file="${app_route%%[?#]*}"
+  [ -f "$DEST/ui$app_file" ] || { echo "desktop app $app_id route missing: $app_route" >&2; exit 1; }
 done < "$ROOT/desktop/linux/apps.tsv"
 while IFS=$'\t' read -r ext mime uti family target capability available reason; do
   [ "$ext" = "ext" ] && continue
