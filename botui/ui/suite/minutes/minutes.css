@@ -69,21 +69,21 @@
 .min-stat-value.purple{color:var(--id-accent-text)}
 .min-stat-value.orange{color:var(--id-warn-text)}
 .min-tabs{display:flex;overflow-x:auto;gap:2px;padding:0 24px;border-bottom:1px solid var(--border-color,var(--id-line));flex-shrink:0}
-.min-tab{padding:10px 16px;background:transparent;border:none;border-bottom:2px solid transparent;color:var(--text-secondary,var(--id-muted));font-size:var(--id-text-xs);font-weight:500;cursor:pointer;transition:background var(--id-dur-fast) var(--id-ease),color var(--id-dur-fast) var(--id-ease),border-color var(--id-dur-fast) var(--id-ease)}
+.min-tab{flex:none;min-height:44px;padding:10px 16px;background:transparent;border:none;border-bottom:2px solid transparent;color:var(--text-secondary,var(--id-muted));font-size:var(--id-text-xs);font-weight:500;cursor:pointer;transition:background var(--id-dur-fast) var(--id-ease),color var(--id-dur-fast) var(--id-ease),border-color var(--id-dur-fast) var(--id-ease)}
 .min-tab:hover{color:var(--id-ink);background:var(--id-fill)}
 .min-tab.active{color:var(--primary-color,var(--id-accent-text));border-bottom-color:var(--primary-color,var(--id-accent))}
 .min-content{flex:1;min-block-size:8rem;overflow:auto;padding:20px 24px}
 .min-panel{display:none}
 .min-panel.active{display:block}
 .min-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px}
-.min-card{background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius:var(--id-radius-control);padding:16px;transition:border-color var(--id-dur-fast) var(--id-ease),box-shadow var(--id-dur-fast) var(--id-ease);box-shadow:var(--id-shadow-card)}
+.min-card{min-width:0;overflow-wrap:anywhere;background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius:var(--id-radius-control);padding:16px;transition:border-color var(--id-dur-fast) var(--id-ease),box-shadow var(--id-dur-fast) var(--id-ease);box-shadow:var(--id-shadow-card)}
 .min-card:hover{border-color:var(--id-line);box-shadow:var(--id-shadow-card-hover)}
 .min-card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
 .min-card-title{font-size:var(--id-text-sm);font-weight:600;flex:1}
 .min-card-body{display:flex;flex-direction:column;gap:8px;font-size:var(--id-text-xs);color:var(--text-secondary,var(--id-muted))}
 .min-card-row{display:flex;justify-content:space-between;align-items:center}
 .min-card-row .label{font-weight:500;color:var(--text-primary,var(--id-ink))}
-.min-card-actions{display:flex;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--border-color,var(--id-line))}
+.min-card-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--border-color,var(--id-line))}
 .min-badge{display:inline-block;padding:3px 8px;border-radius: var(--id-radius-sm);font-size:var(--text-2xs);font-weight:600;text-transform:uppercase}
 .min-badge.scheduled{background:color-mix(in srgb, var(--id-accent) 15%, transparent);color:var(--id-accent-text)}
 .min-badge.active{background:color-mix(in srgb, var(--id-success) 15%, transparent);color:var(--id-success-text)}
@@ -164,8 +164,8 @@
  * Scoped to .min-container so the gb-* primitives used by the Rust
  * fragments never reach a sibling window. */
 .min-upcoming,.min-transcripts,.min-documents,.min-templates,.min-actions,.min-live{display:flex;flex-direction:column;gap:12px}
-.min-meeting-grid,.min-card-grid,.min-template-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px}
-.min-card>header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+.min-meeting-grid,.min-card-grid,.min-template-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:16px}
+.min-card>header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
 .min-card>header h4{margin:0;font-size:var(--id-text-sm);font-weight:600;color:var(--id-ink)}
 .min-card dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0 0 12px;font-size:var(--id-text-xs)}
 .min-card dl dt{color:var(--id-muted)}
@@ -210,11 +210,11 @@
 /* == One meeting's Minutes embedded in Meet (#3377) ======================
  * The same fragment renders inside a Minutes card and in Meet's meeting
  * details, where the .min-container scope above is absent. */
-.min-meeting{display:flex;flex-direction:column;gap:12px;margin-top:12px;padding:12px;background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius:var(--id-radius-control)}
+.min-meeting{min-width:0;overflow-wrap:anywhere;display:flex;flex-direction:column;gap:12px;margin-top:12px;padding:12px;background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius:var(--id-radius-control)}
 .min-meeting-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .min-meeting-head h4{margin:0;font-size:var(--id-text-sm);font-weight:600;color:var(--id-ink)}
 .min-meeting-head time{margin-inline-start:auto;font-size:var(--text-2xs);color:var(--id-muted)}
-.min-meeting-panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.min-meeting-panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px}
 .min-meeting-panels section{display:flex;flex-direction:column;gap:6px;min-width:0}
 .min-meeting-panels h5{margin:0;font-size:var(--text-2xs);font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:var(--id-muted)}
 .min-meeting-panels ul{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none}
@@ -230,7 +230,7 @@
 /* #3537 — capture a decision and assign a follow-up without leaving Meet. */
 .min-inline-form{display:flex;flex-direction:column;gap:8px;padding:10px;background:var(--id-fill);border:1px solid var(--id-line-soft);border-radius:var(--id-radius-sm)}
 .min-inline-form label{display:flex;flex-direction:column;gap:4px;font-size:var(--text-2xs);font-weight:600;color:var(--id-muted)}
-.min-inline-form input,.min-inline-form select,.min-inline-form textarea{width:100%;padding:6px 8px;background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius:var(--id-radius-sm);color:var(--id-ink);font:inherit;font-weight:400}
+.min-inline-form input,.min-inline-form select,.min-inline-form textarea{box-sizing:border-box;min-width:0;width:100%;padding:6px 8px;background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius:var(--id-radius-sm);color:var(--id-ink);font:inherit;font-weight:400}
 .min-inline-form textarea{resize:vertical}
 .min-inline-form input:focus-visible,.min-inline-form select:focus-visible,.min-inline-form textarea:focus-visible{outline:none;box-shadow:var(--id-focus)}
 .min-inline-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
