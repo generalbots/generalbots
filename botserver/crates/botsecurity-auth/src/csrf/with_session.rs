@@ -18,6 +18,26 @@ impl CsrfToken {
         self
     }
 
+    /// Stored synchronizer tokens must match their original session context
+    /// in both directions. Signed double-submit tokens use a separate path.
+    pub(crate) fn validate_for(&self, value: &str, session: Option<&str>) -> CsrfValidationResult {
+        use botsecurity_core::constant_time::eq_str;
+
+        if value.is_empty() || !eq_str(&self.token, value) {
+            return CsrfValidationResult::Invalid;
+        }
+        if self.is_expired() {
+            return CsrfValidationResult::Expired;
+        }
+        match (self.session_id.as_deref(), session) {
+            (None, None) => CsrfValidationResult::Valid,
+            (Some(stored), Some(given)) if !stored.is_empty() && eq_str(stored, given) => {
+                CsrfValidationResult::Valid
+            }
+            _ => CsrfValidationResult::SessionMismatch,
+        }
+    }
+
     pub fn is_expired(&self) -> bool {
         Utc::now() > self.expires_at
     }

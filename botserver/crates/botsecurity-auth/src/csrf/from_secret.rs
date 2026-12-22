@@ -37,22 +37,7 @@ impl CsrfManager {
     }
 
     pub async fn validate_token(&self, token_value: &str) -> CsrfValidationResult {
-        if token_value.is_empty() {
-            return CsrfValidationResult::Missing;
-        }
-
-        let tokens = self.tokens.read().await;
-
-        match tokens.get(token_value) {
-            Some(token) => {
-                if token.is_expired() {
-                    CsrfValidationResult::Expired
-                } else {
-                    CsrfValidationResult::Valid
-                }
-            }
-            None => CsrfValidationResult::Invalid,
-        }
+        self.validate_stored_token(token_value, None).await
     }
 
     pub async fn validate_token_with_session(
@@ -60,26 +45,22 @@ impl CsrfManager {
         token_value: &str,
         session_id: &str,
     ) -> CsrfValidationResult {
+        self.validate_stored_token(token_value, Some(session_id))
+            .await
+    }
+
+    async fn validate_stored_token(
+        &self,
+        token_value: &str,
+        session_id: Option<&str>,
+    ) -> CsrfValidationResult {
         if token_value.is_empty() {
             return CsrfValidationResult::Missing;
         }
 
         let tokens = self.tokens.read().await;
-
         match tokens.get(token_value) {
-            Some(token) => {
-                if token.is_expired() {
-                    return CsrfValidationResult::Expired;
-                }
-
-                if let Some(ref stored_session) = token.session_id {
-                    if stored_session != session_id {
-                        return CsrfValidationResult::SessionMismatch;
-                    }
-                }
-
-                CsrfValidationResult::Valid
-            }
+            Some(token) => token.validate_for(token_value, session_id),
             None => CsrfValidationResult::Invalid,
         }
     }

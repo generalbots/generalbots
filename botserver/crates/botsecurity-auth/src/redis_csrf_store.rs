@@ -94,48 +94,22 @@ impl RedisCsrfManager {
     }
 
     pub async fn validate_token(&self, token_value: &str) -> CsrfValidationResult {
-        if token_value.is_empty() {
-            return CsrfValidationResult::Missing;
-        }
-
-        let client = self.store.client.clone();
-        let key = self.store.token_key(token_value);
-
-        let mut conn = match client.get_multiplexed_async_connection().await {
-            Ok(c) => c,
-            Err(_) => return CsrfValidationResult::Invalid,
-        };
-
-        let value: Option<String> = match redis::cmd("GET")
-            .arg(&key)
-            .query_async(&mut conn)
-            .await
-        {
-            Ok(v) => v,
-            Err(_) => return CsrfValidationResult::Invalid,
-        };
-
-        match value {
-            Some(v) => {
-                let token: CsrfToken = match serde_json::from_str(&v) {
-                    Ok(t) => t,
-                    Err(_) => return CsrfValidationResult::Invalid,
-                };
-
-                if token.is_expired() {
-                    CsrfValidationResult::Expired
-                } else {
-                    CsrfValidationResult::Valid
-                }
-            }
-            None => CsrfValidationResult::Invalid,
-        }
+        self.validate_stored_token(token_value, None).await
     }
 
     pub async fn validate_token_with_session(
         &self,
         token_value: &str,
         session_id: &str,
+    ) -> CsrfValidationResult {
+        self.validate_stored_token(token_value, Some(session_id))
+            .await
+    }
+
+    async fn validate_stored_token(
+        &self,
+        token_value: &str,
+        session_id: Option<&str>,
     ) -> CsrfValidationResult {
         if token_value.is_empty() {
             return CsrfValidationResult::Missing;
@@ -149,32 +123,16 @@ impl RedisCsrfManager {
             Err(_) => return CsrfValidationResult::Invalid,
         };
 
-        let value: Option<String> = match redis::cmd("GET")
-            .arg(&key)
-            .query_async(&mut conn)
-            .await
-        {
+        let value: Option<String> = match redis::cmd("GET").arg(&key).query_async(&mut conn).await {
             Ok(v) => v,
             Err(_) => return CsrfValidationResult::Invalid,
         };
 
-        match value {
-            Some(v) => {
-                let token: CsrfToken = match serde_json::from_str(&v) {
-                    Ok(t) => t,
-                    Err(_) => return CsrfValidationResult::Invalid,
-                };
-
-                if token.is_expired() {
-                    return CsrfValidationResult::Expired;
-                }
-
-                match &token.session_id {
-                    Some(sid) if sid == session_id => CsrfValidationResult::Valid,
-                    Some(_) => CsrfValidationResult::SessionMismatch,
-                    None => CsrfValidationResult::Valid,
-                }
-            }
+        let token = value
+            .as_deref()
+            .and_then(|raw| serde_json::from_str::<CsrfToken>(raw).ok());
+        match token {
+            Some(token) => token.validate_for(token_value, session_id),
             None => CsrfValidationResult::Invalid,
         }
     }

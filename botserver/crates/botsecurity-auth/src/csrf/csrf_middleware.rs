@@ -353,9 +353,14 @@ pub async fn csrf_middleware(
             _ => CsrfValidationResult::Missing,
         }
     } else {
-        match header_token.as_ref() {
-            Some(token) => csrf_manager.validate_token(token).await,
-            None => CsrfValidationResult::Missing,
+        let session = request
+            .extensions()
+            .get::<AuthenticatedUser>()
+            .and_then(|user| user.session_id.as_deref());
+        match (header_token.as_deref(), session) {
+            (Some(token), Some(id)) => csrf_manager.validate_token_with_session(token, id).await,
+            (Some(token), None) => csrf_manager.validate_token(token).await,
+            (None, _) => CsrfValidationResult::Missing,
         }
     };
 

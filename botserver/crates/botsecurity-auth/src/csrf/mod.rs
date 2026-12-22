@@ -140,6 +140,30 @@ mod tests {
     }
 
     #[test]
+    fn test_session_binding_rejects_missing_empty_or_mismatched_values() {
+        let token = CsrfToken::new(10);
+        assert_eq!(
+            token.validate_for(&token.token, Some("owner")),
+            CsrfValidationResult::SessionMismatch
+        );
+        assert_eq!(
+            token.validate_for("different", None),
+            CsrfValidationResult::Invalid
+        );
+        let empty = token.clone().with_session(String::new());
+        assert_eq!(
+            empty.validate_for(&empty.token, Some("")),
+            CsrfValidationResult::SessionMismatch
+        );
+        let bound = token.with_session("owner".into());
+        assert_eq!(
+            bound.validate_for(&bound.token, None),
+            CsrfValidationResult::SessionMismatch
+        );
+        assert!(bound.validate_for(&bound.token, Some("owner")).is_valid());
+    }
+
+    #[test]
     fn test_signed_token() {
         let manager = create_test_manager();
 
