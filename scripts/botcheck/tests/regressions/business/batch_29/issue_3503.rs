@@ -4,6 +4,9 @@ use super::common::*;
 fn issue_3503_meet_device_check_and_private_preview() {
     let html = read("botui/ui/suite/meet/meet.html");
     let device = read("botui/ui/suite/meet/modules/78_device_check.js");
+    let switcher = read("botui/ui/suite/meet/modules/77b_device_switch.js");
+    check(switcher.contains("current.joinAttempt === joining"), "reject a device from an earlier call");
+    check(switcher.contains("attempts[kind] === request"), "ignore a superseded device selection");
     let room = read("botui/ui/suite/meet/modules/30_room.js");
     let share = read("botui/ui/suite/meet/modules/41_screen_share.js");
     check(share.contains("joining !== state.joinAttempt"), "a late screen grant cannot follow a new join");
@@ -101,12 +104,12 @@ fn issue_3503_meet_device_check_and_private_preview() {
     );
 
     check(
-        device.contains("function switchDevice(kind, chosen)")
-            && device.contains("sender.replaceTrack(track)"),
+        switcher.contains("function switchDevice(kind, chosen)")
+            && switcher.contains("sender.replaceTrack(track)"),
         "changing a device swaps the track instead of rejoining",
     );
     check(
-        device.contains("Device changed. The call was not restarted."),
+        switcher.contains("Device changed. The call was not restarted."),
         "the status states explicitly that the call was not restarted",
     );
     check(
