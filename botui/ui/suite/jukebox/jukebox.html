@@ -31,22 +31,22 @@
         </section>
 
         <section class="jukebox-station" aria-label="Music station">
-            <span class="jukebox-control-label" data-i18n="jukebox-genre-station-label">GENRE STATION</span>
+            <span class="jukebox-control-label" id="jukeboxStationLabel" data-i18n="jukebox-genre-station-label">GENRE STATION</span>
             <div class="jukebox-genre" id="jukeboxGenre">
-                <button class="jukebox-genre-trigger" id="jukeboxGenreTrigger" type="button" aria-haspopup="listbox" aria-expanded="false">
+                <button class="jukebox-genre-trigger" id="jukeboxGenreTrigger" type="button" aria-haspopup="listbox" aria-controls="jukeboxGenreMenu" aria-labelledby="jukeboxStationLabel jukeboxGenreValue" aria-expanded="false">
                     <span id="jukeboxGenreValue" data-i18n="jukebox-genre-ambient">Ambient</span><i aria-hidden="true"></i>
                 </button>
-                <div class="jukebox-genre-menu" id="jukeboxGenreMenu" role="listbox" hidden>
-                    <button type="button" role="option" data-genre="ambient" aria-selected="true" data-i18n="jukebox-genre-ambient">Ambient</button>
-                    <button type="button" role="option" data-genre="lofi" data-i18n="jukebox-genre-lofi">Lo-fi Hip Hop</button>
-                    <button type="button" role="option" data-genre="jazz" data-i18n="jukebox-genre-jazz">Jazz</button>
-                    <button type="button" role="option" data-genre="classical" data-i18n="jukebox-genre-classical">Classical</button>
-                    <button type="button" role="option" data-genre="electronic" data-i18n="jukebox-genre-electronic">Electronic</button>
-                    <button type="button" role="option" data-genre="synthwave" data-i18n="jukebox-genre-synthwave">Synthwave</button>
-                    <button type="button" role="option" data-genre="bossa" data-i18n="jukebox-genre-bossa">Brazilian Bossa</button>
-                    <button type="button" role="option" data-genre="cinematic" data-i18n="jukebox-genre-cinematic">Cinematic</button>
-                    <button type="button" role="option" data-genre="acoustic" data-i18n="jukebox-genre-acoustic">Acoustic</button>
-                    <button type="button" role="option" data-genre="chillhouse" data-i18n="jukebox-genre-chillhouse">Chill House</button>
+                <div class="jukebox-genre-menu" id="jukeboxGenreMenu" role="listbox" aria-labelledby="jukeboxStationLabel" hidden>
+                    <button type="button" role="option" tabindex="-1" data-genre="ambient" aria-selected="true" data-i18n="jukebox-genre-ambient">Ambient</button>
+                    <button type="button" role="option" tabindex="-1" data-genre="lofi" data-i18n="jukebox-genre-lofi">Lo-fi Hip Hop</button>
+                    <button type="button" role="option" tabindex="-1" data-genre="jazz" data-i18n="jukebox-genre-jazz">Jazz</button>
+                    <button type="button" role="option" tabindex="-1" data-genre="classical" data-i18n="jukebox-genre-classical">Classical</button>
+                    <button type="button" role="option" tabindex="-1" data-genre="electronic" data-i18n="jukebox-genre-electronic">Electronic</button>
+                    <button type="button" role="option" tabindex="-1" data-genre="synthwave" data-i18n="jukebox-genre-synthwave">Synthwave</button>
+                    <button type="button" role="option" tabindex="-1" data-genre="bossa" data-i18n="jukebox-genre-bossa">Brazilian Bossa</button>
+                    <button type="button" role="option" tabindex="-1" data-genre="cinematic" data-i18n="jukebox-genre-cinematic">Cinematic</button>
+                    <button type="button" role="option" tabindex="-1" data-genre="acoustic" data-i18n="jukebox-genre-acoustic">Acoustic</button>
+                    <button type="button" role="option" tabindex="-1" data-genre="chillhouse" data-i18n="jukebox-genre-chillhouse">Chill House</button>
                 </div>
             </div>
             <div class="jukebox-preview-bar" id="jukeboxPreview" role="status" aria-live="polite" hidden>
@@ -92,7 +92,7 @@
 </div>
 
 <script src="/suite/jukebox/modules/01_helpers.js?v=3"></script>
-<script src="/suite/jukebox/modules/02_station.js?v=1"></script>
+<script src="/suite/jukebox/modules/02_station.js?v=2"></script>
 <script src="/suite/jukebox/modules/03_assistant.js?v=1"></script>
 <script src="/suite/jukebox/modules/04_playback.js?v=3"></script>
 <script src="/suite/js/entity-chat.js?v=1"></script>

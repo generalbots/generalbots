@@ -40,6 +40,19 @@
 
     function handleKey(event) {
       var list = options();
+      if (event.key === "Tab") {
+        // Return to the trigger before native Tab advances beyond the popup.
+        deps.closeGenreMenu(true);
+        return;
+      }
+      if (!list.length) return;
+      if (event.key === "Home" || event.key === "End") {
+        event.preventDefault();
+        var edge = event.key === "Home" ? list[0] : list[list.length - 1];
+        edge.focus();
+        deps.highlightGenre(edge.dataset.genre);
+        return;
+      }
       var index = list.indexOf(document.activeElement);
       if (event.key === "ArrowDown" || event.key === "ArrowUp") {
         event.preventDefault();
