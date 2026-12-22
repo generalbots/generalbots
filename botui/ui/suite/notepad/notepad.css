@@ -1,5 +1,28 @@
 /* GB Notepad (#1154) — app-scoped identity styling. */
-.gb-notepad { height: 100%; min-height: 300px; display: flex; flex-direction: column; gap: 8px; padding: 10px; background: var(--id-paper); color: var(--id-text); font-family: var(--id-font-sans); }
+.gb-notepad {
+  container: notepad / inline-size;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  box-sizing: border-box;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  overflow-wrap: anywhere;
+  gap: var(--id-space-2);
+  padding: var(--id-space-3);
+  background: var(--id-paper);
+  color: var(--id-text);
+  font-family: var(--id-font-sans);
+}
+.gb-notepad > * { flex-shrink: 0; min-width: 0; }
+.gb-notepad :is(.gb-notepad-select, .gb-notepad-export-scopes) { min-width: 0; }
+.gb-notepad :is(.gb-notepad-bar, .gb-notepad-foot) { flex-wrap: wrap; }
+.gb-notepad .gb-notepad-text { flex: 1 0 9rem; box-sizing: border-box; }
+.gb-notepad .gb-notepad-recovery > * { flex-shrink: 0; }
+.gb-notepad :is(.gb-notepad-review, .gb-notepad-recovery) { min-height: 6rem; }
+.gb-notepad .gb-notepad-btn:focus-visible { box-shadow: var(--id-focus); outline: none; }
 .gb-notepad [hidden] { display: none !important; }
 .gb-notepad-bar { display: flex; align-items: center; gap: 6px; }
 .gb-notepad-title { font-size: var(--text-2xs); font-weight: 700; color: var(--id-muted); margin-right: 4px; }
@@ -159,7 +182,12 @@
   }
 }
 
-@media (max-width: 520px) {
+@container notepad (max-width: 900px) {
+  .gb-notepad-select { flex: 1 1 10rem; max-width: none; }
+  .gb-notepad :is(.gb-notepad-btn, .gb-notepad-select, .gb-notepad-find-input) { min-height: 44px; }
+}
+
+@container notepad (max-width: 520px) {
   .gb-notepad-bar,
   .gb-notepad-find,
   .gb-notepad-review-head {
@@ -170,6 +198,10 @@
   .gb-notepad-find-input {
     flex-basis: 100%;
     max-width: none;
+  }
+
+  .gb-notepad :is(.gb-notepad-text, .gb-notepad-find-input, .gb-notepad-select) {
+    font-size: var(--id-text-base);
   }
 
   .gb-notepad-review {
@@ -248,7 +280,7 @@
   font-size: var(--text-2xs);
 }
 .gb-notepad-export .gb-notepad-btn { min-block-size: 44px; }
-@media (max-width: 520px) {
+@container notepad (max-width: 520px) {
   .gb-notepad-export-name-row .gb-notepad-find-input { flex-basis: 100%; }
   .gb-notepad-export-actions .gb-notepad-btn { flex: 1 1 auto; }
 }
@@ -312,7 +344,7 @@
 .gb-notepad-recovery-actions { flex: 0 0 auto; }
 .gb-notepad-recovery-actions .gb-notepad-btn,
 #gb-notepad-undo { min-block-size: 44px; }
-@media (max-width: 520px) {
+@container notepad (max-width: 520px) {
   .gb-notepad-recovery-item { align-items: stretch; flex-direction: column; }
   .gb-notepad-recovery-actions .gb-notepad-btn { flex: 1 1 auto; }
 }
