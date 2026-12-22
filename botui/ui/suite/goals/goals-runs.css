@@ -82,6 +82,7 @@
 .goals-autotask-status[data-kind="error"] { color: var(--id-danger-text); }
 .goals-autotask-status:empty { display: none; }
 .runs-toolbar {
+    flex-wrap: wrap;
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
@@ -110,7 +111,8 @@
     color: var(--text-primary);
     font-size: var(--id-text-sm);
     cursor: pointer;
-    white-space: nowrap;
+    white-space: normal;
+    min-height: 44px;
 }
 
 .btn-runs:hover {
@@ -119,7 +121,7 @@
 
 .runs-list {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
     gap: 0.75rem;
 }
 
@@ -134,6 +136,7 @@
 }
 
 .run-head {
+    flex-wrap: wrap;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -144,9 +147,7 @@
     font-weight: 600;
     font-size: var(--id-text-sm);
     color: var(--text-primary);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
 }
 
 .run-status {
@@ -201,11 +202,13 @@
 }
 
 .run-actions {
+    flex-wrap: wrap;
     display: flex;
     gap: 0.4rem;
 }
 
 .btn-run {
+    min-height: 44px;
     padding: 0.3rem 0.7rem;
     border-radius: var(--id-radius-sm);
     border: 1px solid var(--border-color, color-mix(in srgb, var(--id-line) 35%, transparent));
