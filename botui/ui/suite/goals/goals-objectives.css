@@ -206,12 +206,16 @@
     color: var(--text-muted);
 }
 
-.goals-app:not(.has-objectives) .goals-views {
+/* Only a successful, unfiltered dashboard read can invite first-time creation.
+   Runs, templates and the other independent views do not require objectives. */
+.goals-app .goals-views:has(#dashboard-view.active .objectives-grid.is-empty) {
     display: none;
 }
 
-.goals-app:not(.has-objectives) .empty-state {
+.goals-app .goals-views:has(#dashboard-view.active .objectives-grid.is-empty) + #goals-empty {
     display: flex;
+    height: auto;
+    padding: var(--id-space-5);
 }
 
 .empty-state-icon {
