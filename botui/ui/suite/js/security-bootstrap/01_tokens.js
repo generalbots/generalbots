@@ -44,6 +44,7 @@
     // module that reads them on its own is an independent credential source
     // again (see issue_3670_transport_offline.js).
     getToken: function () {
+      if (S._tokenExpires && Date.now() >= S._tokenExpires) return null;
       if (S._accessToken) return S._accessToken;
       return N.tokenStorage ? N.tokenStorage.readAccessToken() : null;
     },
@@ -53,7 +54,7 @@
     },
 
     getRefreshToken: function () {
-      return S._refreshToken || sessionStorage.getItem(AUTH_KEYS.REFRESH_TOKEN) || null;
+      return S._refreshToken || (N.tokenStorage && N.tokenStorage.readRefreshToken()) || null;
     },
 
     isAuthenticated: function () {
@@ -98,25 +99,17 @@
       } else {
         S._tokenExpires = null;
       }
-      if (accessToken) {
-        sessionStorage.setItem(AUTH_KEYS.ACCESS_TOKEN, accessToken);
-      } else {
-        sessionStorage.removeItem(AUTH_KEYS.ACCESS_TOKEN);
-      }
-      if (refreshToken) {
-        sessionStorage.setItem(AUTH_KEYS.REFRESH_TOKEN, refreshToken);
-      } else {
-        sessionStorage.removeItem(AUTH_KEYS.REFRESH_TOKEN);
-      }
-      if (persistent) {
-        sessionStorage.setItem("gb-persistent", "1");
-      } else {
-        sessionStorage.removeItem("gb-persistent");
-      }
+      // Persistent login is owned by the server's HttpOnly cookie. Never
+      // write a newly issued credential to a browser-readable store.
+      if (N.tokenStorage) N.tokenStorage.clearReadable();
+      try {
+        if (persistent) sessionStorage.setItem("gb-persistent", "1");
+        else sessionStorage.removeItem("gb-persistent");
+      } catch (e) { /* storage is optional */ }
     },
 
     refreshTokenFromStorage: async function () {
-      var refreshToken = S._refreshToken || sessionStorage.getItem(AUTH_KEYS.REFRESH_TOKEN);
+      var refreshToken = this.getRefreshToken();
       if (!refreshToken) {
         gbLog.debug("[GBSecurity] No refresh token found, skipping refresh");
         return false;

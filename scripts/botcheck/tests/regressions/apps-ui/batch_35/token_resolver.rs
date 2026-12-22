@@ -175,6 +175,22 @@ fn session_fetch_checks_the_destination_before_attaching_credentials() {
 }
 
 #[test]
+fn bootstrap_keeps_new_credentials_in_memory() {
+    for path in [RESOLVER, STORAGE] {
+        let text = read(path);
+        check(
+            !regex_matches(r"\.setItem\s*\(\s*AUTH_KEYS\.", &text),
+            &format!("{path} must not persist credentials"),
+        );
+    }
+    let storage = read(STORAGE);
+    let (_, clear) = storage.split_once("clearReadable: function").expect("clearReadable");
+    for key in ["gb-ws-token", "management_token", "token", "id_token", "gb_token"] {
+        check(clear.contains(&format!("\"{key}\"")), &format!("clear legacy {key}"));
+    }
+}
+
+#[test]
 fn shared_storage_keeps_legacy_fallbacks_and_is_the_only_sanctioned_reader() {
     let storage_text = read(STORAGE);
     let storage_keys = token_reads(&storage_text);
