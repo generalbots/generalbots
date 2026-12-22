@@ -236,6 +236,17 @@
         }
     }
 
+    // A compact Sources overlay would cover the form before the first search.
+    const showSources = document.getElementById("research-show-sources");
+    if (showSources) {
+        closeOverlaySources();
+        showSources.addEventListener("click", function () {
+            window.GBResearchSources.open({ opener: showSources });
+            const close = document.getElementById("close-sources");
+            if (close) close.focus();
+        }, { signal: lifecycle.signal });
+    }
+
     function returnToReading() {
         const back = document.getElementById("research-return");
         if (back) back.hidden = true;
@@ -396,6 +407,8 @@
         }
         decoratePins();
         if (targetId === "main-results") {
+            // Citations and the explicit Sources action can still open the overlay.
+            closeOverlaySources();
             const back = document.getElementById("research-return");
             if (back) back.hidden = true;
         }

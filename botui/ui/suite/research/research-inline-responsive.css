@@ -214,3 +214,15 @@
         white-space: normal;
     }
 }
+
+#research-app #research-show-sources {
+    min-height: 44px;
+    border: var(--id-stroke) solid var(--id-line);
+    border-radius: var(--id-radius-control);
+    background: var(--id-surface-solid);
+    padding-inline: var(--id-space-3);
+    color: var(--id-accent-text);
+    cursor: pointer;
+}
+#research-app:has(.sources-panel:not(.hidden)) #research-show-sources { display: none; }
+#research-app #research-show-sources:focus-visible { box-shadow: var(--id-focus); }
