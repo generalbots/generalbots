@@ -46,7 +46,7 @@ pub struct DeviceInfo {
     pub fingerprint: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct Session {
     pub id: String,
     pub user_id: Uuid,
@@ -61,6 +61,17 @@ pub struct Session {
     pub metadata: HashMap<String, String>,
 }
 
+// The ID is a cookie credential. Metadata can also contain the previous ID.
+impl std::fmt::Debug for Session {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Session")
+            .field("status", &self.status)
+            .field("expires_at", &self.expires_at)
+            .field("absolute_expires_at", &self.absolute_expires_at)
+            .finish_non_exhaustive()
+    }
+}
+
 pub trait SessionStore: Send + Sync {
     fn create(&self, session: Session) -> impl std::future::Future<Output = Result<()>> + Send;
     fn get(&self, session_id: &str) -> impl std::future::Future<Output = Result<Option<Session>>> + Send;
@@ -71,9 +82,15 @@ pub trait SessionStore: Send + Sync {
     fn cleanup_expired(&self) -> impl std::future::Future<Output = Result<usize>> + Send;
 }
 
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct InMemorySessionStore {
     sessions: Arc<RwLock<HashMap<String, Session>>>,
+}
+
+impl std::fmt::Debug for InMemorySessionStore {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("InMemorySessionStore").finish_non_exhaustive()
+    }
 }
 
 pub struct SessionManager<S: SessionStore> {
@@ -86,6 +103,20 @@ mod tests {
     use super::*;
 
 
+
+    #[tokio::test]
+    async fn test_session_credentials_stay_out_of_diagnostics() -> Result<()> {
+        let store = InMemorySessionStore::new();
+        let session = Session::new(Uuid::new_v4(), &SessionConfig::default())
+            .with_metadata("regenerated_from".into(), "previous-cookie".into());
+        let error = store.update(&session).await.unwrap_err();
+        store.create(session.clone()).await?;
+        let diagnostics = format!("{session:?} {store:#?} {error}");
+        assert!(!diagnostics.contains(&session.id));
+        assert!(!diagnostics.contains("previous-cookie"));
+        assert!(diagnostics.contains("Active"));
+        Ok(())
+    }
 
     #[test]
     fn test_session_touch() {

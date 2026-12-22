@@ -25,7 +25,7 @@ impl<S: SessionStore> SessionManager<S> {
             let sessions_to_remove = active_count - self.config.max_concurrent_sessions + 1;
             for session in oldest_sessions.iter().take(sessions_to_remove) {
                 self.store.delete(&session.id).await?;
-                debug!("Removed oldest session {} for user {user_id}", session.id);
+                debug!("Removed oldest session for user {user_id}");
             }
         }
 
@@ -42,7 +42,7 @@ impl<S: SessionStore> SessionManager<S> {
         }
 
         self.store.create(session.clone()).await?;
-        info!("Created session {} for user {user_id}", session.id);
+        info!("Created session for user {user_id}");
 
         Ok(session)
     }
@@ -56,7 +56,7 @@ impl<S: SessionStore> SessionManager<S> {
         if !session.is_valid() {
             if session.is_expired() {
                 self.store.delete(session_id).await?;
-                debug!("Cleaned up expired session {session_id}");
+                debug!("Cleaned up expired session");
             }
             return Ok(None);
         }
@@ -84,7 +84,7 @@ impl<S: SessionStore> SessionManager<S> {
 
         session.revoke();
         self.store.update(&session).await?;
-        info!("Revoked session {session_id}");
+        info!("Revoked session");
 
         Ok(true)
     }
@@ -157,7 +157,7 @@ impl<S: SessionStore> SessionManager<S> {
         self.store.delete(old_session_id).await?;
         self.store.create(new_session.clone()).await?;
 
-        info!("Regenerated session {} -> {} for user {user_id}", old_session_id, new_session.id);
+        info!("Regenerated session for user {user_id}");
 
         Ok(Some(new_session))
     }

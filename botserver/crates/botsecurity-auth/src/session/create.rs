@@ -30,7 +30,7 @@ impl SessionStore for InMemorySessionStore {
             sessions.insert(session.id.clone(), session.clone());
             Ok(())
         } else {
-            Err(anyhow!("Session not found: {}", session.id))
+            Err(anyhow!("Session not found"))
         }
     }
 
