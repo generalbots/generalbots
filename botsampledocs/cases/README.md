@@ -55,16 +55,16 @@ substituted for a complex case.
 
 ```sh
 # Materialize pinned inputs into the offline cache (fresh checkout prep).
-cargo run --manifest-path scripts/botcheck/Cargo.toml --bin bottest-fidelity -- \
+cargo run --locked --manifest-path scripts/botcheck/Cargo.toml --bin office-fidelity -- \
   prepare-cache --manifest botsampledocs/manifest.json --root . \
   --cache "${BOTSAMPLEDOCS_CACHE:-/tmp/botsampledocs-cache}"
 
 # Validate from the local cache offline, then run one green control, one
 # allowed edit and one failing mutation per combined fixture.
 BOTSAMPLEDOCS_CACHE="${BOTSAMPLEDOCS_CACHE:-/tmp/botsampledocs-cache}" \
-  cargo run --manifest-path scripts/botcheck/Cargo.toml --bin bottest-fidelity -- \
+  cargo run --locked --manifest-path scripts/botcheck/Cargo.toml --bin office-fidelity -- \
   verify-manifest --manifest botsampledocs/manifest.json --root .
-cargo run --manifest-path scripts/botcheck/Cargo.toml --bin bottest-fidelity -- \
+cargo run --locked --manifest-path scripts/botcheck/Cargo.toml --bin office-fidelity -- \
   combined-controls --manifest botsampledocs/manifest.json --root . \
   --json /tmp/combined-controls.json
 ```

@@ -241,6 +241,21 @@ fn fresh_checkout_cache_prepare_offline_verify_and_tamper_rejection() {
     );
     let prepared = read_json(&prepare_json);
     assert_eq!(prepared["ok"], Value::Bool(true));
+    // A single invalid pin used to disappear from an otherwise successful run.
+    let invalid = tmp.join("incomplete.json");
+    for field in ["sha256", "local_path"] {
+        let mut partial = read_json(&manifest_path);
+        let case = &mut partial["cases"][1];
+        let id = case["id"].as_str().unwrap().to_string();
+        case["source"][field] = Value::Null;
+        write_file(&invalid, &serde_json::to_vec(&partial).unwrap());
+        let failed = run(&["prepare-cache", "--manifest", invalid.to_str().unwrap(),
+            "--root", root.to_str().unwrap(), "--cache", cache.to_str().unwrap()]);
+        assert!(!failed.status.success(), "missing {field} for {id}");
+        let report = stdout_json(&failed);
+        assert_eq!(report["ok"], false);
+        assert!(report["errors"].to_string().contains(&id));
+    }
     let entries = prepared["entries"].as_array().expect("prepared entries");
     assert!(entries.len() >= 9, "expected six cases plus local negative controls");
     let docx_entry = entries

@@ -18,8 +18,8 @@
     "environment_variable": "BOTSAMPLEDOCS_CACHE",
     "cache_layout": "$BOTSAMPLEDOCS_CACHE/<sha256>/<basename>",
     "implemented_in": "scripts/botcheck/src/bin/office_fidelity/corpus.rs",
-    "prepare_command": "cargo run --manifest-path scripts/botcheck/Cargo.toml --bin bottest-fidelity -- prepare-cache --manifest botsampledocs/manifest.json --root . --cache \"$BOTSAMPLEDOCS_CACHE\"",
-    "offline_verify_command": "BOTSAMPLEDOCS_CACHE=/path/to/cache cargo run --manifest-path scripts/botcheck/Cargo.toml --bin bottest-fidelity -- verify-manifest --manifest botsampledocs/manifest.json --root .",
+    "prepare_command": "cargo run --locked --manifest-path scripts/botcheck/Cargo.toml --bin office-fidelity -- prepare-cache --manifest botsampledocs/manifest.json --root . --cache \"$BOTSAMPLEDOCS_CACHE\"",
+    "offline_verify_command": "BOTSAMPLEDOCS_CACHE=/path/to/cache cargo run --locked --manifest-path scripts/botcheck/Cargo.toml --bin office-fidelity -- verify-manifest --manifest botsampledocs/manifest.json --root .",
     "validate_before_work": "resolve_pinned_input verifies the pinned SHA-256 of every case and negative-control input before parsing or editing packages; cache hits are hash-checked first and a mismatched cache or local file fails explicitly without fallback.",
     "tamper_behavior": "a cached or local file whose SHA-256 differs from the manifest pin fails before work; cache hits are never silently ignored in favor of another copy",
     "source_revision_fallback": "source.repository at source.revision requires an online fetch and is disabled in the offline harness; missing pins fail explicitly and the language fallback never substitutes for a complex case"
@@ -129,7 +129,7 @@
       "steps": [
         "Author each combined fixture as a deterministic stored-ZIP OOXML package under botsampledocs/cases/ with fixed ZIP timestamps, no docProps/core personal metadata and only synthetic content.",
         "Keep the required parts, relationships and structural counts recorded in cases[].expected_structure; build controls by copying the pristine fixture and applying only manifest edit.allowed_deltas (plus Accept All / Reject All resolution for DOCX).",
-        "Verify hashes with sha256sum and structural pins with bottest-fidelity verify-manifest; run prepare-cache so BOTSAMPLEDOCS_CACHE/<sha256>/<basename> holds immutable pinned copies.",
+        "Verify hashes with sha256sum and structural pins with office-fidelity verify-manifest; run prepare-cache so BOTSAMPLEDOCS_CACHE/<sha256>/<basename> holds immutable pinned copies.",
         "Render controls with LibreOffice headless PDF export and pdftoppm 96 dpi under C.UTF-8/UTC; pin resulting PNG hashes in cases[].visual.control_renders; run combined-controls for per-case green/failing evidence.",
         "Never overwrite a pinned fixture or baseline hash in place; publish any change as a new manifest revision with re-reviewed hashes and controls."
       ],
@@ -1246,7 +1246,7 @@
             }
           }
         ],
-        "run_command": "cargo run --manifest-path scripts/botcheck/Cargo.toml --bin bottest-fidelity -- combined-controls --manifest botsampledocs/manifest.json --root . --json /tmp/combined-controls.json",
+        "run_command": "cargo run --locked --manifest-path scripts/botcheck/Cargo.toml --bin office-fidelity -- combined-controls --manifest botsampledocs/manifest.json --root . --json /tmp/combined-controls.json",
         "issue_4169_log": "botsampledocs/results/2026-12-17.1/issue_4169_log.json"
       },
       "issue_4169_log": "botsampledocs/results/2026-12-17.1/issue_4169_log.json"
@@ -1766,7 +1766,7 @@
             }
           }
         ],
-        "run_command": "cargo run --manifest-path scripts/botcheck/Cargo.toml --bin bottest-fidelity -- combined-controls --manifest botsampledocs/manifest.json --root . --json /tmp/combined-controls.json",
+        "run_command": "cargo run --locked --manifest-path scripts/botcheck/Cargo.toml --bin office-fidelity -- combined-controls --manifest botsampledocs/manifest.json --root . --json /tmp/combined-controls.json",
         "issue_4169_log": "botsampledocs/results/2026-12-17.1/issue_4169_log.json"
       },
       "issue_4169_log": "botsampledocs/results/2026-12-17.1/issue_4169_log.json"
@@ -2338,7 +2338,7 @@
             }
           }
         ],
-        "run_command": "cargo run --manifest-path scripts/botcheck/Cargo.toml --bin bottest-fidelity -- combined-controls --manifest botsampledocs/manifest.json --root . --json /tmp/combined-controls.json",
+        "run_command": "cargo run --locked --manifest-path scripts/botcheck/Cargo.toml --bin office-fidelity -- combined-controls --manifest botsampledocs/manifest.json --root . --json /tmp/combined-controls.json",
         "issue_4169_log": "botsampledocs/results/2026-12-17.1/issue_4169_log.json"
       },
       "issue_4169_log": "botsampledocs/results/2026-12-17.1/issue_4169_log.json"
@@ -2616,7 +2616,7 @@
   "generation_instructions": [
     "Author each combined fixture as a deterministic stored-ZIP OOXML package under botsampledocs/cases/ with fixed ZIP timestamps, no docProps/core personal metadata and only synthetic content.",
     "Keep the required parts, relationships and structural counts recorded in cases[].expected_structure; build controls by copying the pristine fixture and applying only manifest edit.allowed_deltas (plus Accept All / Reject All resolution for DOCX).",
-    "Verify hashes with sha256sum and structural pins with bottest-fidelity verify-manifest; run prepare-cache so BOTSAMPLEDOCS_CACHE/<sha256>/<basename> holds immutable pinned copies.",
+    "Verify hashes with sha256sum and structural pins with office-fidelity verify-manifest; run prepare-cache so BOTSAMPLEDOCS_CACHE/<sha256>/<basename> holds immutable pinned copies.",
     "Render controls with LibreOffice headless PDF export and pdftoppm 96 dpi under C.UTF-8/UTC; pin resulting PNG hashes in cases[].visual.control_renders; run combined-controls for per-case green/failing evidence.",
     "Never overwrite a pinned fixture or baseline hash in place; publish any change as a new manifest revision with re-reviewed hashes and controls."
   ],
