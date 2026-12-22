@@ -97,7 +97,19 @@
 .pos-receipt .pos-clear-btn{width:auto;margin-top:6px;padding:6px 10px}
 .pos-cart-item--flash{animation:pos-flash .9s var(--id-ease)}
 @keyframes pos-flash{0%{background:var(--id-accent-soft)}100%{background:transparent}}
-.pos-chat-host{margin:0 20px 12px}
+.pos-chat-host{flex:none;margin:0 20px 12px;overflow-wrap:anywhere}
+.pos-chat-host:empty{display:none}
+.pos-chat-host .gb-entity-question{min-width:0;min-height:44px;box-sizing:border-box}
+.pos-chat-host .gb-entity-ask{min-height:44px}
+.pos-header-tools .gb-entity-chat-trigger{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  min-height:44px;padding:8px 12px;font:inherit;font-size:var(--id-text-xs);
+  background:var(--id-surface-solid);border:1px solid var(--id-line);
+  border-radius:var(--id-radius-sm);color:var(--id-accent-text);cursor:pointer
+}
+.pos-header-tools .gb-entity-chat-trigger svg{flex:none}
+.pos-header-tools .gb-entity-chat-trigger:hover{background:var(--id-accent-soft)}
+.pos-header-tools .gb-entity-chat-trigger:focus-visible{box-shadow:var(--id-focus)}
 
 /* Reflow each cart line based on the cart's usable width. Names wrap instead
    of shrinking the 44px quantity/remove controls or hiding similar items. */

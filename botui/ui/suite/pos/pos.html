@@ -1,6 +1,6 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/css/entity-chat.css" />
-<link rel="stylesheet" href="/suite/pos/pos.css?v=7">
+<link rel="stylesheet" href="/suite/pos/pos.css?v=8">
 <link rel="stylesheet" href="/suite/goals/goal-picker.css?v=1" />
 <script src="/suite/goals/modules/10_goal_picker_model.js?v=1"></script>
 <script src="/suite/goals/modules/11_goal_picker_dom.js?v=1"></script>
@@ -23,6 +23,7 @@
                 </button>
             </div>
         </div>
+        <div id="pos-chat-host" class="pos-chat-host" aria-live="polite"></div>
         <div class="pos-categories" id="pos-categories"></div>
         <div class="pos-grid" id="pos-grid" role="status" aria-live="polite">
             <div class="loading-row"><div class="spinner"></div> Loading products...</div>
@@ -46,7 +47,7 @@
         <div class="pos-cart-items" id="cart-items" role="status" aria-live="polite" aria-atomic="false">
             <div class="pos-cart-empty">
                 <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
-                <p>Cart is empty</p>
+                <p data-i18n="pos-cart-empty">Cart is empty</p>
             </div>
         </div>
         <div class="pos-cart-footer">
@@ -96,4 +97,3 @@
 <script src="/suite/pos/pos-recovery.js?v=2"></script>
 <script src="/suite/pos/pos-customer.js?v=2"></script>
 <script src="/suite/pos/pos-layout.js?v=1"></script>
-<div id="pos-chat-host" class="pos-chat-host" aria-live="polite"></div>
