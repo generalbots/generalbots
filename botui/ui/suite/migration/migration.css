@@ -287,8 +287,23 @@
   min-height: 0;
 }
 
-@media (max-width: 860px) {
+@container gb-migration (max-width: 860px) {
   .gb-mig-split { grid-template-columns: minmax(0, 1fr); }
+  .gb-mig-card-head { flex-wrap: wrap; }
+  .gb-mig-field {
+    min-width: 0;
+    flex: 1 1 14rem;
+  }
+  .gb-mig-toolbar-spacer { display: none; }
+  .gb-mig-toolbar .gb-mig-field :is(input, select),
+  .gb-mig-btn,
+  .gb-mig-tab {
+    min-height: 44px;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+  .gb-mig-header-actions,
+  .gb-mig-actions { min-width: 0; overflow-wrap: anywhere; }
 }
 
 .gb-mig-card {
