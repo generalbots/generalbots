@@ -286,6 +286,13 @@ fn chat_boot_does_not_import_or_persist_url_credentials() {
 #[test]
 fn chat_socket_keeps_credentials_out_of_urls() {
     let text = read("botui/ui/suite/chat/chat-websocket_b.js");
+    let tab = read("botui/ui/suite/chat/modules/multichat/04_socket.js");
+    let session = read("botserver/src/core/bot/ws/session.rs");
+    check(session.contains(r#""account_id": account_id"#), "send the verified account separately");
+    for source in [&text, &tab] {
+        check(source.contains("account !== (data.account_id ?? null)"), "match verified OIDC subjects");
+        check(!source.contains("__GB_SESSION__.user_id !== data.user_id"), "chat UUID may differ");
+    }
     check(text.contains("composer && !composer.value && q"), "preserve existing drafts");
     check(!text.contains("sendMessage(q)"), "URL prompts require review");
     for guard in ["flushQueued(data)", "payload.session_id !== welcome.session_id",

@@ -52,6 +52,7 @@ pub async fn handle_ws(
     user_id: Uuid,
     bot_uuid: Uuid,
     bot_name: String,
+    account_id: Option<String>,
 ) {
     let (ws_sender, mut ws_receiver) = socket.split();
     let ws_sender: WsSender = Arc::new(tokio::sync::Mutex::new(ws_sender));
@@ -74,7 +75,10 @@ pub async fn handle_ws(
         bot = bot_name
     );
 
+    // The verified account subject can be numeric. Only this socket receives
+    // it, so the client can compare it to /api/auth separately from the chat UUID.
     let welcome = serde_json::json!({
+        "account_id": account_id,
         "type": "connected", "session_id": session_id, "user_id": user_id,
         "bot_id": bot_uuid, "message": "Connected to bot server", "tools": []
     });

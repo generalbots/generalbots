@@ -65,6 +65,7 @@
           }
         }
         var requestedBot = auth.bot_id || "default";
+        var account = auth.is_authenticated || auth.status === "authenticated" ? auth.user_id : null;
 
         var proto = location.protocol === "https:" ? "wss://" : "ws://";
         var url =
@@ -84,7 +85,8 @@
             if (data.type === "connected") {
               if (t.boundSocket === ws || data.session_id !== sessionId || !data.user_id ||
                   !data.bot_id || (requestedBot !== "default" && data.bot_id !== requestedBot) ||
-                  (window.__GB_SESSION__?.user_id && window.__GB_SESSION__.user_id !== data.user_id)) {
+                  account !== (data.account_id ?? null) ||
+                  (window.__GB_SESSION__?.user_id && window.__GB_SESSION__.user_id !== data.account_id)) {
                 ws.close(1008, "Session mismatch");
                 return;
               }

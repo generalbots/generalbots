@@ -127,6 +127,7 @@ function proceedWithChatInit() {
         }
       }
       window.__gbChatInitRetries = 0;
+      ChatState.chatAccountId = auth.is_authenticated || auth.status === "authenticated" ? auth.user_id : null;
       ChatState.currentUserId = auth.user_id;
       ChatState.currentSessionId = auth.session_id;
       ChatState.currentBotId = auth.bot_id || "default";

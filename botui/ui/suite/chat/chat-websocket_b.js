@@ -13,6 +13,7 @@ function endChatLogin() {
   ChatState.pendingText = "";
   ChatState.currentSessionId = null;
   ChatState.currentUserId = null;
+  ChatState.chatAccountId = null;
   if (typeof clearChatPending === "function") clearChatPending();
   if (socket) {
     socket.onopen = socket.onmessage = socket.onclose = socket.onerror = null;
@@ -58,6 +59,8 @@ function dialChatSocket(seq) {
     session: ChatState.currentSessionId,
     bot: ChatState.currentBotId,
     user: ChatState.currentUserId,
+    account: ChatState.chatAccountId === undefined
+      ? (window.__GB_SESSION__?.user_id ?? null) : ChatState.chatAccountId,
   };
   var base = getChatWsUrl();
   var url = base +
@@ -98,6 +101,8 @@ function dialChatSocket(seq) {
 
       if (data.type === "connected") {
         if (!data.session_id || !data.user_id || !data.bot_id ||
+            requested.account !== (data.account_id ?? null) ||
+            (window.__GB_SESSION__?.user_id && window.__GB_SESSION__.user_id !== data.account_id) ||
             (requested.session && requested.session !== data.session_id) ||
             (requested.bot && requested.bot !== "default" && requested.bot !== data.bot_id)) {
           ws.close(1008, "Session mismatch");
@@ -272,7 +277,7 @@ function dialChatSocket(seq) {
       }
       try {
         if (!payload.bot_id || payload.bot_id === "default") payload.bot_id = welcome.bot_id;
-        if (!payload.user_id) payload.user_id = welcome.user_id;
+        payload.user_id = welcome.user_id;
         if (!payload.session_id) payload.session_id = ChatState.currentSessionId;
         if (payload.session_id !== welcome.session_id) {
           ChatState.offlineQueue.push(payload);

@@ -303,7 +303,9 @@ async fn websocket_handler_inner(
     ws.max_message_size(96 * 1024 * 1024)
         .max_frame_size(96 * 1024 * 1024)
         .on_upgrade(move |socket| {
-            super::session::handle_ws(socket, state, session_id, user_id, bot_uuid, bot_name)
+            super::session::handle_ws(
+                socket, state, session_id, user_id, bot_uuid, bot_name, token_user,
+            )
         })
         .into_response()
 }
