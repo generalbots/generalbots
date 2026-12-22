@@ -20,14 +20,23 @@ const SHARED_ONLY: &[&str] = &[
 ];
 
 const LEGACY_READERS: &[&str] = &[
-    "browser.js", "collab-activity.js", "collab-comments/01_helpers.js", "collab-conflict.js",
-    "collab-share.js", "collab-versions.js", "database_a.js", "desktop-shortcuts.js",
-    "display-controls.js", "external-save.js", "gb-search.js",
-    "network-security.js", "os-recovery.js", "os-update.js", "peripherals.js",
-    "power-firmware.js", "preview-window/01_render.js", "proactivity.js", "session-status.js",
-    "sidebar_a_core.js", "sidebar-convos.js", "sidebar-enhance.js", "sound-controls.js",
-    "terminal-session.js", "time-controls.js", "usage-stats.js", "vibe-mcp.js",
-    "weba-builder.js", "wifi-controls.js", "window-manager/01_registry.js",
+    "collab-activity.js",
+    "collab-comments/01_helpers.js",
+    "collab-conflict.js",
+    "collab-share.js",
+    "collab-versions.js",
+    "database_a.js",
+    "desktop-shortcuts.js",
+    "external-save.js",
+    "gb-search.js",
+    "network-security.js",
+    "os-recovery.js",
+    "preview-window/01_render.js",
+    "proactivity.js",
+    "sidebar-convos.js",
+    "sidebar-enhance.js",
+    "sidebar_a_core.js",
+    "usage-stats.js",
 ];
 
 fn storage_read_regex() -> Regex {

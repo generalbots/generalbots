@@ -6,18 +6,19 @@ function gbt(key, fallback, params) {
 let isRecording = false;
 let recordedActions = [];
 
-function _browserAuthHeaders(extra) {
-    const headers = Object.assign({}, extra || {});
-    const token = localStorage.getItem('gb-access-token') || sessionStorage.getItem('gb-access-token') || '';
-    if (token) headers['Authorization'] = 'Bearer ' + token;
-    return headers;
+async function browserRequest(path, options = {}) {
+    const response = window.GBSession?.fetch
+        ? await window.GBSession.fetch(path, options)
+        : await fetch(path, { ...options, credentials: 'same-origin', mode: 'same-origin' });
+    if (!response.ok) throw new Error('Browser request failed (' + response.status + ')');
+    return response;
 }
 
 async function initBrowser() {
     try {
-        const resp = await fetch('/api/browser/session', {
+        const resp = await browserRequest('/api/browser/session', {
             method: 'POST',
-            headers: _browserAuthHeaders({ 'Content-Type': 'application/json' }),
+            headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ headless: false })
         });
         const data = await resp.json();
@@ -34,9 +35,9 @@ async function initBrowser() {
 async function executeAction(actionType, payload) {
     if (!currentSessionId) return;
     try {
-        await fetch(`/api/browser/session/${currentSessionId}/execute`, {
+        await browserRequest(`/api/browser/session/${encodeURIComponent(currentSessionId)}/execute`, {
             method: 'POST',
-            headers: _browserAuthHeaders({ 'Content-Type': 'application/json' }),
+            headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ action_type: actionType, payload })
         });
         updateTimeline();
@@ -53,10 +54,10 @@ async function toggleRecording() {
     }
 
     const btn = document.getElementById('recordBtn');
-    
+
     if (isRecording) {
         try {
-            await fetch(`/api/browser/session/${currentSessionId}/record/stop`, { method: 'POST', headers: _browserAuthHeaders({}) });
+            await browserRequest(`/api/browser/session/${encodeURIComponent(currentSessionId)}/record/stop`, { method: 'POST' });
             isRecording = false;
             btn.textContent = '⏺ Record';
             btn.classList.remove('recording-active');
@@ -65,7 +66,7 @@ async function toggleRecording() {
         }
     } else {
         try {
-            await fetch(`/api/browser/session/${currentSessionId}/record/start`, { method: 'POST', headers: _browserAuthHeaders({}) });
+            await browserRequest(`/api/browser/session/${encodeURIComponent(currentSessionId)}/record/start`, { method: 'POST' });
             isRecording = true;
             btn.textContent = '⏹ Stop Recording';
             btn.classList.add('recording-active');
@@ -101,7 +102,7 @@ async function browserClick(selector) {
 async function captureScreenshot() {
     if (!currentSessionId) return;
     try {
-        await fetch(`/api/browser/session/${currentSessionId}/screenshot`, { headers: _browserAuthHeaders({}) });
+        await browserRequest(`/api/browser/session/${encodeURIComponent(currentSessionId)}/screenshot`);
         const gallery = document.getElementById('browserGallery');
         if (gallery) {
             gallery.innerHTML = '<div class="screenshot-thumb">' +
@@ -116,7 +117,7 @@ async function exportTest() {
         return;
     }
     try {
-        const resp = await fetch(`/api/browser/session/${currentSessionId}/record/export`, { headers: _browserAuthHeaders({}) });
+        const resp = await browserRequest(`/api/browser/session/${encodeURIComponent(currentSessionId)}/record/export`);
         const data = await resp.json();
 
         const blob = new Blob([data.script], { type: 'text/javascript' });
