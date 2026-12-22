@@ -24,7 +24,10 @@ const SHARED_ONLY: &[&str] = &[
 
 fn storage_read_regex() -> Regex {
     let pattern = format!(
-        r#"(?:local|session)Storage\s*\.\s*getItem\s*\(\s*["']{}["']"#,
+        concat!(
+            r#"(?:localStorage|sessionStorage|storage)\s*\.\s*(?:getItem|setItem)\s*\(\s*"#,
+            r#"(?:["']{}["']|(?:AUTH(?:_STORAGE)?_KEYS|KEYS)\.(?:TOKEN|ACCESS_TOKEN|REFRESH(?:_TOKEN)?)\b)"#,
+        ),
         TOKEN_KEY
     );
     match Regex::new(&pattern) {
@@ -98,6 +101,11 @@ fn detector_recognises_new_credential_lookups() {
     check(token_reads(local).len() == 1, "detects localStorage lookup");
     let session = r#"window.sessionStorage.getItem("gb-ws-token")"#;
     check(token_reads(session).len() == 1, "detects sessionStorage lookup");
+    let named = "storage.setItem(AUTH_STORAGE_KEYS.ACCESS_TOKEN, token)";
+    check(token_reads(named).len() == 1, "detects named credential writes");
+    let refresh = "sessionStorage.getItem(AUTH_KEYS.REFRESH_TOKEN)";
+    check(token_reads(refresh).len() == 1, "detects named refresh reads");
+    check(token_reads("localStorage.getItem(KEYS.TOKEN_EXPIRES)").is_empty(), "expiry is metadata");
 }
 
 #[test]
