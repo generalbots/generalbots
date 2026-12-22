@@ -205,6 +205,8 @@ fn redaction_hides_quoted_values_and_aws_keys() {
 #[test]
 fn csv_escaping_quotes_only_when_needed() {
     let cases = [
+        ("=1", "'=1"),
+        ("a\rb", "\"a\rb\""),
         ("plain", "plain"),
         ("with,comma", "\"with,comma\""),
         ("with \"quote\"", "\"with \"\"quote\"\"\""),

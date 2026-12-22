@@ -76,8 +76,8 @@ impl ComplianceReporter {
                     "{},{},{},{},{},{},{},{}",
                     issue.severity,
                     issue.issue_type,
-                    issue.category,
-                    issue.file_path,
+                    escape_csv(&issue.category),
+                    escape_csv(&issue.file_path),
                     issue.line_number.map(|n| n.to_string()).unwrap_or_else(|| "-".to_string()),
                     escape_csv(&issue.title),
                     escape_csv(&issue.description),
@@ -91,10 +91,4 @@ impl ComplianceReporter {
         csv
     }
 }
-pub(super) fn escape_csv(s: &str) -> String {
-    if s.contains(',') || s.contains('"') || s.contains('\n') {
-        format!("\"{}\"", s.replace('"', "\"\""))
-    } else {
-        s.to_string()
-    }
-}
+pub(super) use botsecurity_core::csv::csv_text_field as escape_csv;
