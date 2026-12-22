@@ -35,7 +35,7 @@
 .tc-clock-gps-dot{width:8px;height:8px;border-radius:50%;background:var(--id-success)}
 .tc-clock-gps-dot.offline{background:var(--id-danger-icon)}
 .tc-clock-actions{display:flex;gap:16px;margin-top:32px}
-.tc-table-wrapper{background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius:var(--id-radius-control);overflow:hidden;box-shadow:var(--id-shadow-card)}
+.tc-table-wrapper{background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius:var(--id-radius-control);overflow-x:auto;overscroll-behavior-x:contain;box-shadow:var(--id-shadow-card)}
 .tc-table{width:100%;border-collapse:collapse}
 .tc-table thead{background:color-mix(in srgb, var(--id-surface-solid) 3%, transparent)}
 .tc-table th{padding:10px 14px;text-align:left;font-size:var(--text-2xs);font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:var(--text-secondary,var(--id-muted));border-bottom:1px solid var(--border-color,var(--id-line))}
@@ -203,7 +203,7 @@
 .tc-container .gb-badge.ok{background:var(--id-success-soft);border-color:var(--id-success-line);color:var(--id-success-text)}
 .tc-container .gb-badge.warn{background:var(--id-warn-soft);border-color:var(--id-warn);color:var(--id-warn-text)}
 .tc-container .gb-badge.err{background:var(--id-danger-soft);border-color:var(--id-danger-line);color:var(--id-danger-text)}
-.tc-container .gb-table-wrapper{background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius:var(--id-radius-control);overflow:hidden;box-shadow:var(--id-shadow-card)}
+.tc-container .gb-table-wrapper{background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius:var(--id-radius-control);overflow-x:auto;overscroll-behavior-x:contain;box-shadow:var(--id-shadow-card)}
 .tc-container .gb-table{width:100%;border-collapse:collapse}
 .tc-container .gb-table th{padding:10px 14px;text-align:left;font-size:var(--text-2xs);font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:var(--id-muted);border-bottom:1px solid var(--id-line)}
 .tc-container .gb-table td{padding:10px 14px;font-size:var(--id-text-xs);color:var(--id-text);border-bottom:1px solid var(--id-line-soft)}
