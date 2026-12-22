@@ -29,6 +29,7 @@ function createModal(id, html, options) {
   const overlay = document.createElement('div');
   overlay.className = 'modal-overlay open';
   overlay.id = id;
+  overlay.setAttribute('data-hr-dialog', '');
   overlay.setAttribute('role', 'dialog');
   overlay.setAttribute('aria-modal', 'true');
   overlay.innerHTML = html;
