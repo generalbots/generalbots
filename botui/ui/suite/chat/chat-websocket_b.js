@@ -190,12 +190,18 @@ function dialChatSocket(seq) {
     }
     var params = new URLSearchParams(window.location.search);
     var q = params.get("q");
-    if (q && typeof window.sendMessage === "function") {
+    if (q !== null) {
       params.delete("q");
       var newSearch = params.toString();
       var newUrl = window.location.pathname + (newSearch ? "?" + newSearch : "") + window.location.hash;
       window.history.replaceState({}, "", newUrl);
-      setTimeout(function () { window.sendMessage(q); }, 300);
+      // A link can propose text, but only a composer action may send it.
+      var composer = document.getElementById("messageInput");
+      if (composer && !composer.value && q) {
+        composer.value = q;
+        composer.dispatchEvent(new Event("input", { bubbles: true }));
+        composer.focus({ preventScroll: true });
+      }
     }
     updateConnectionStatus("connected");
     try {
