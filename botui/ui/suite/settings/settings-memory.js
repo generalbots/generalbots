@@ -1,27 +1,14 @@
 "use strict";
 
 (function () {
-    var SWITCH_CACHE_KEY = "gb_user_memory_enabled_cache";
+    // The old caches are plaintext and do not identify their owner.
+    try {
+        localStorage.removeItem("gb_user_memory_cache");
+        localStorage.removeItem("gb_user_memory_enabled_cache");
+    } catch (e) { /* storage disabled */ }
     var memoryEnabled = true;
     function t(key, fallback) {
         return typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
-    }
-    function storageKey() {
-        return "gb_user_memory_cache";
-    }
-    function load() {
-        try { return gbStoreGet(storageKey(), []); }
-        catch (e) { return []; }
-    }
-    function save(mem) {
-        try { localStorage.setItem(storageKey(), JSON.stringify(mem)); } catch (e) { window.gbLogError ? gbLogError(e, "save") : console.error("save", e); }
-    }
-    function loadSwitch() {
-        try { return localStorage.getItem(SWITCH_CACHE_KEY) !== "0"; }
-        catch (e) { return true; }
-    }
-    function saveSwitch(enabled) {
-        try { localStorage.setItem(SWITCH_CACHE_KEY, enabled ? "1" : "0"); } catch (e) { /* private mode */ }
     }
     function token() {
         try {
@@ -113,6 +100,32 @@
     var scopeFilter = "all";
     var editing = null;
     var busy = false;
+    var epoch = 0;
+    var revision = 0;
+    function owner() {
+        return JSON.stringify([epoch, window.GBSession?.credentialVersion?.(),
+            window.__GB_SESSION__?.user_id, window.GBSessionIsolation?.currentScope?.()]);
+    }
+    var displayedOwner = owner();
+    function resetPanel() {
+        epoch++;
+        revision++;
+        displayedOwner = owner();
+        entries = [];
+        editing = null;
+        busy = false;
+        memoryEnabled = false;
+        query = "";
+        var search = document.getElementById("gbMemorySearch");
+        if (search) search.value = "";
+        var status = document.getElementById("gbMemorySwitchStatus");
+        if (status) status.textContent = "";
+        var input = document.getElementById("gbMemoryEnabled");
+        if (input) input.disabled = false;
+        paintSwitch();
+        renderList();
+        setSyncStatus("");
+    }
 
     // #3261 — master switch. Lives in the Memory section the server already
     // renders; injected here so the shared integrations partial stays untouched.
@@ -153,6 +166,9 @@
         paintSwitch();
     }
     async function switchMemory(next) {
+        var active = owner();
+        if (active !== displayedOwner || !isAuthenticated()) { resetPanel(); return; }
+        revision++;
         var input = document.getElementById("gbMemoryEnabled");
         var status = document.getElementById("gbMemorySwitchStatus");
         memoryEnabled = next;
@@ -161,16 +177,18 @@
         if (status) status.textContent = t("memory-master-saving", "Saving…");
         try {
             await serverSwitch(next);
-            saveSwitch(next);
+            if (active !== owner()) return;
+            document.dispatchEvent(new CustomEvent("gb-memory-changed", { detail: { enabled: next } }));
             if (status) status.textContent = next
                 ? t("memory-master-saved-on", "Memory is on: the assistant reads and saves memories again.")
                 : t("memory-master-saved-off", "Memory is off: nothing is read or saved, stored facts are kept.");
         } catch (e) {
+            if (active !== owner()) return;
             memoryEnabled = !next;
             paintSwitch();
             if (status) status.textContent = t("memory-master-failed", "Could not change the memory setting. Try again.");
         } finally {
-            if (input) { input.disabled = false; input.focus(); }
+            if (input && active === owner()) { input.disabled = false; input.focus(); }
         }
     }
 
@@ -241,8 +259,12 @@
     async function refresh() {
         ensureSwitch();
         setSyncStatus(t("memory-syncing", "Syncing…"));
-        var cached = load();
+        if (displayedOwner !== owner() || !isAuthenticated()) resetPanel();
+        if (busy) return;
+        var active = owner();
+        var request = ++revision;
         var remote = await serverList();
+        if (active !== owner() || request !== revision) return;
         if (remote) {
             entries = remote.entries.map(function (r) {
                 return {
@@ -253,13 +275,9 @@
                 };
             });
             memoryEnabled = remote.enabled;
-            saveSwitch(memoryEnabled);
-            save(entries);
             setSyncStatus(t("memory-synced", "Synced"));
         } else {
-            entries = Array.isArray(cached) ? cached : [];
-            memoryEnabled = loadSwitch();
-            if (token()) setSyncStatus(t("status-offline", "Offline"));
+            if (isAuthenticated()) setSyncStatus(t("status-offline", "Offline"));
             else setSyncStatus(t("memory-sync-signed-out", "Not signed in"));
         }
         paintSwitch();
@@ -270,6 +288,8 @@
         renderList();
     }
     document.addEventListener("click", async function (e) {
+        var active = owner();
+        if (active !== displayedOwner) { resetPanel(); return; }
         if (busy || !isAuthenticated() || !document.getElementById("memory-section")?.contains(e.target)) return;
         if (e.target.id !== "gbMemoryClear" && !document.getElementById("gbMemoryList")?.contains(e.target)) return;
         var editBtn = e.target.closest && e.target.closest(".gb-memory-edit");
@@ -299,10 +319,12 @@
             if (!value) return;
             var newBotId = null;
             if (scopeEl && scopeEl.value === "bot") newBotId = oldBot || null;
+            revision++;
             busy = true;
             setSyncStatus(t("memory-syncing", "Syncing…"));
             try {
                 await serverPut(key, value.substring(0, 2000), newBotId);
+                if (active !== owner()) return;
                 var idx = entries.findIndex(function (en) {
                     return en.key === key && String(en.bot_id || "") === String(oldBot || "");
                 });
@@ -313,14 +335,15 @@
                 } else {
                     entries.push({ key: key, value: value.substring(0, 2000), bot_id: newBotId, updated_at: new Date().toISOString() });
                 }
-                save(entries);
+                document.dispatchEvent(new CustomEvent("gb-memory-changed"));
                 editing = null;
                 setSyncStatus(t("memory-synced", "Synced"));
                 renderList();
             } catch (err) {
+                if (active !== owner()) return;
                 setSyncStatus(t("status-offline", "Offline"));
             } finally {
-                busy = false;
+                if (active === owner()) busy = false;
             }
             return;
         }
@@ -329,6 +352,7 @@
             var fRow = forgetBtn.closest("[data-memory-key]");
             var fKey = fRow.getAttribute("data-memory-key");
             var fBot = fRow.getAttribute("data-memory-bot") || "";
+            revision++;
             busy = true;
             setSyncStatus(t("memory-syncing", "Syncing…"));
             var fIdx = entries.findIndex(function (en) {
@@ -337,20 +361,20 @@
             try {
                 if (fIdx === -1) throw new Error("unknown memory");
                 await serverDelete(fKey, fBot);
+                if (active !== owner()) return;
                 entries.splice(fIdx, 1);
-                save(entries);
+                document.dispatchEvent(new CustomEvent("gb-memory-changed"));
                 setSyncStatus(t("memory-synced", "Synced"));
                 renderList();
             } catch (err) {
+                if (active !== owner()) return;
                 setSyncStatus(t("status-offline", "Offline"));
             } finally {
-                busy = false;
+                if (active === owner()) busy = false;
             }
             return;
         }
         if (e.target === document.getElementById("gbMemoryClear")) {
-            var version = window.GBSession?.credentialVersion?.();
-            var user = window.__GB_SESSION__?.user_id;
             var ok = await new Promise(function (resolve) {
                 if (window.GBModal && typeof window.GBModal.confirm === "function") {
                     window.GBModal.confirm(
@@ -363,8 +387,8 @@
                 }
                 resolve(false);
             });
-            if (!ok || busy || version !== window.GBSession?.credentialVersion?.() ||
-                user !== window.__GB_SESSION__?.user_id || !e.target.isConnected) return;
+            if (!ok || busy || active !== owner() || !e.target.isConnected) return;
+            revision++;
             busy = true;
             setSyncStatus(t("memory-syncing", "Syncing…"));
             try {
@@ -373,15 +397,17 @@
                     method: "DELETE", headers: headers(), credentials: "same-origin",
                     mode: "same-origin", redirect: "error",
                 });
+                if (active !== owner()) return;
                 if (!response.ok) throw new Error("clear failed");
                 entries = [];
-                save(entries);
+                document.dispatchEvent(new CustomEvent("gb-memory-changed"));
                 renderList();
                 setSyncStatus(t("memory-synced", "Synced"));
             } catch (err) {
+                if (active !== owner()) return;
                 setSyncStatus(t("status-offline", "Offline"));
             } finally {
-                busy = false;
+                if (active === owner()) busy = false;
             }
         }
     });
@@ -396,6 +422,13 @@
             scopeFilter = e.target.value;
             renderList();
         }
+    });
+    window.addEventListener("gb:session:cleared", resetPanel);
+    window.addEventListener("gb:auth:logout", resetPanel);
+    window.addEventListener("gb:auth:login", function () { resetPanel(); refresh(); });
+    window.addEventListener("gb:session:ready", function (event) {
+        if (!event.detail?.authenticated) resetPanel();
+        else if (displayedOwner !== owner()) refresh();
     });
     document.addEventListener("DOMContentLoaded", refresh);
     document.addEventListener("gb-memory-synced", refresh);
