@@ -20,7 +20,7 @@
 
 use axum::{
     extract::Request,
-    http::{header, HeaderName, HeaderValue},
+    http::{header, HeaderMap, HeaderName, HeaderValue},
     middleware::Next,
     response::Response,
 };
@@ -55,10 +55,7 @@ pub async fn ui_header_policy(request: Request, next: Next) -> Response {
     // The suite pages keep their report-only rollout; a proxied published
     // document (`/render/*`) ships a handler-scoped `sandbox` policy that is
     // the only thing keeping its user-authored HTML off the suite origin.
-    let enforcing_isolation = headers
-        .get(header::CONTENT_SECURITY_POLICY)
-        .is_some_and(policy_carries_sandbox);
-    if !enforcing_isolation {
+    if !has_enforcing_sandbox(headers) {
         if let Some(csp) = headers.remove(header::CONTENT_SECURITY_POLICY) {
             // Relative endpoints keep reports on the current origin even
             // behind TLS termination. Never interpolate a client Host header.
@@ -91,16 +88,26 @@ pub async fn ui_header_policy(request: Request, next: Next) -> Response {
     response
 }
 
-/// True when a policy contains a `sandbox` directive (published WebA document).
+/// Each field can carry an independent policy. An intermediary can also
+/// combine the fields with commas. Preserve all enforcing policies as a set
+/// when any of them isolates the document.
+fn has_enforcing_sandbox(headers: &HeaderMap) -> bool {
+    headers
+        .get_all(header::CONTENT_SECURITY_POLICY)
+        .iter()
+        .any(policy_carries_sandbox)
+}
+
 fn policy_carries_sandbox(value: &HeaderValue) -> bool {
-    value.to_str().is_ok_and(|policy| {
-        policy.split(';').any(|directive| {
+    value
+        .as_bytes()
+        .split(|&byte| matches!(byte, b';' | b','))
+        .any(|directive| {
             directive
-                .split_ascii_whitespace()
-                .next()
-                .is_some_and(|name| name.eq_ignore_ascii_case("sandbox"))
+                .split(u8::is_ascii_whitespace)
+                .find(|part| !part.is_empty())
+                .is_some_and(|name| name.eq_ignore_ascii_case(b"sandbox"))
         })
-    })
 }
 
 /// Proxies may set a chain such as `https, http`; any hop over HTTPS is enough.
@@ -138,6 +145,31 @@ mod tests {
         assert!(policy.contains("geolocation=()"));
         assert!(policy.contains("camera=(self)"));
         assert!(policy.contains("microphone=(self)"));
+    }
+
+    #[test]
+    fn sandbox_is_preserved_across_distinct_and_combined_policy_fields() {
+        let mut headers = HeaderMap::new();
+        headers.append(
+            header::CONTENT_SECURITY_POLICY,
+            HeaderValue::from_static("default-src 'self'"),
+        );
+        assert!(!has_enforcing_sandbox(&headers));
+        headers.append(
+            header::CONTENT_SECURITY_POLICY,
+            HeaderValue::from_static("SaNdBoX allow-scripts"),
+        );
+        assert!(has_enforcing_sandbox(&headers));
+        headers.insert(
+            header::CONTENT_SECURITY_POLICY,
+            HeaderValue::from_static("default-src 'self',  sandbox allow-forms"),
+        );
+        assert!(has_enforcing_sandbox(&headers));
+        headers.insert(
+            header::CONTENT_SECURITY_POLICY,
+            HeaderValue::from_static("report-uri /sandbox, script-src 'self'"),
+        );
+        assert!(!has_enforcing_sandbox(&headers));
     }
 
     #[test]
