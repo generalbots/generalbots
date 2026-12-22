@@ -11,16 +11,31 @@
   function adminSurface() {
     return document.body.classList.contains("is-admin");
   }
-  function headers() {
-    var h = { "Content-Type": "application/json", Accept: "application/json" };
-    var tok = localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token");
-    if (tok) h.Authorization = "Bearer " + tok;
-    return h;
+  var revision = 0;
+  function request(options) {
+    var url = "/api/os/network/lan-exposure";
+    var init = Object.assign({}, options, {
+      credentials: "same-origin", mode: "same-origin", cache: "no-store",
+      headers: { "Content-Type": "application/json", Accept: "application/json" }
+    });
+    var response = window.GBSession && typeof window.GBSession.fetch === "function"
+      ? window.GBSession.fetch(url, init) : fetch(url, init);
+    return response.then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    }).then(function (data) {
+      if (!data || typeof data.enabled !== "boolean") throw new Error("Invalid LAN state");
+      return data;
+    });
   }
   function reflect(enabled, remaining) {
+    revision++;
     var warn = id("osLanExposureWarning");
     var check = id("osLanExposure");
-    if (check) check.checked = !!enabled;
+    if (check) {
+      check.indeterminate = false;
+      check.checked = !!enabled;
+    }
     document.body.classList.toggle("gb-lan-exposure-active", !!enabled);
     if (warn) {
       warn.hidden = !enabled;
@@ -34,19 +49,29 @@
   }
   function refresh() {
     if (!adminSurface()) return;
-    fetch("/api/os/network/lan-exposure", { headers: headers(), credentials: "same-origin" })
-      .then(function (r) { return r.ok ? r.json() : {}; })
-      .then(function (d) { reflect(!!d.enabled, d.remaining_seconds); })
-      .catch(function () {   });
+    var current = ++revision;
+    return request().then(function (data) {
+      if (revision === current) reflect(data.enabled, data.remaining_seconds);
+    }).catch(function () {
+      // Keep the last confirmed warning visible when status is unknown.
+      var check = id("osLanExposure");
+      if (check && revision === current) check.indeterminate = true;
+    });
   }
   function setLanExposure(enabled) {
     if (!adminSurface()) return;
-    fetch("/api/os/network/lan-exposure", {
-      method: "POST", headers: headers(), credentials: "same-origin",
-      body: JSON.stringify({ enabled: !!enabled })
-    }).then(function (r) { return r.ok ? r.json() : {}; })
-      .then(function (d) { reflect(!!d.enabled, d.remaining_seconds); })
-      .catch(function () { reflect(false, 0); });
+    var current = ++revision;
+    var check = id("osLanExposure");
+    if (check) { check.disabled = true; check.indeterminate = true; }
+    return request({
+      method: "POST", body: JSON.stringify({ enabled: !!enabled })
+    }).then(function (data) {
+      if (revision === current) reflect(data.enabled, data.remaining_seconds);
+    }).catch(function () {
+      if (revision === current) return refresh();
+    }).finally(function () {
+      if (check) check.disabled = false;
+    });
   }
   function init() {
     refresh();
