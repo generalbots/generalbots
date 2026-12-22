@@ -73,9 +73,20 @@
         // not let the older response replace the newer grid. Only the latest
         // selection owns the rows, columns, keys and busy state.
         var sequence = ++DB.loadSequence;
+        var changedTable = DB.currentTable !== tableName;
+        var filters = document.getElementById('db-filters');
+        if (changedTable) {
+            DB.activeFilter = null;
+            DB.chatContext = null;
+            if (filters) filters.replaceChildren();
+        }
         DB.currentTable = tableName;
         DB.currentView = 'grid';
         DB.selected.clear();
+        DB.updateSelectionBar();
+        DB.rowPks = [];
+        DB.rows = [];
+        enrichColumns();
         DB.activeCell = null;
         DB.widthKey = 'db-colwidths:' + tableName;
         DB.applyWidths();
@@ -83,12 +94,23 @@
         var tbl = document.getElementById('db-current-table');
         if (tbl) tbl.textContent = tableName;
         var tabs = document.getElementById('db-view-tabs');
-        if (tabs) tabs.style.display = 'flex';
+        if (tabs) {
+            tabs.style.display = 'flex';
+            tabs.querySelectorAll('.db-view-tab').forEach(function (tab) {
+                tab.classList.toggle('active', tab.getAttribute('data-view') === 'grid');
+            });
+        }
         var pag = document.getElementById('db-pagination');
-        if (pag) pag.style.display = 'flex';
+        if (pag) pag.style.display = 'none';
+        var count = document.getElementById('db-row-count');
+        if (count) count.textContent = '';
 
         var url = DB.API + '/table/' + encodeURIComponent(tableName) + '/data?page=' + (DB.currentPage + 1) + '&page_size=' + DB.pageSize;
         if (DB.sortColumn) url += '&sort=' + encodeURIComponent(DB.sortColumn) + '&sort_order=' + DB.sortOrder;
+        if (DB.activeFilter) {
+            url += '&filter_col=' + encodeURIComponent(DB.activeFilter.column)
+                + '&filter_op=' + DB.activeFilter.operator + '&filter_val=' + encodeURIComponent(DB.activeFilter.value);
+        }
 
         var container = document.getElementById('db-grid-container');
         if (container) {
@@ -112,11 +134,12 @@
                 return DB.pkColumn && row[DB.pkColumn] != null ? String(row[DB.pkColumn]) : null;
             });
 
-            var count = document.getElementById('db-row-count');
-            if (count) count.textContent = DB.totalCount + ' rows';
-            DB.renderGrid();
+            if (count && !DB.activeFilter) count.textContent = DB.totalCount + ' rows';
+            if (DB.currentView === 'fields') DB.renderFieldsView();
+            else DB.renderGrid();
+            if (pag) pag.style.display = 'flex';
             DB.renderPagination();
-            DB.renderFilters();
+            if (!filters || !filters.childElementCount) DB.renderFilters();
         } catch (e) {
             if (sequence !== DB.loadSequence) return;
             if (container) container.innerHTML = '<div class="db-empty-state" role="alert"><p>Error: ' + DB.sanitize(e.message) + '</p></div>';
@@ -137,24 +160,16 @@
             }).join('');
     };
 
-    DB.filterAndReload = async function (col, val) {
-        var url = DB.API + '/table/' + encodeURIComponent(DB.currentTable) + '/data?page=1&page_size=' + DB.pageSize
-            + '&filter_col=' + encodeURIComponent(col) + '&filter_op=ilike&filter_val=' + encodeURIComponent(val);
-        try {
-            var data = await DB.fetchJson(url);
-            DB.rows = data.rows || [];
-            DB.totalCount = data.total != null ? data.total : DB.rows.length;
-            DB.currentPage = 0;
-            DB.rowPks = DB.rows.map(function (row) {
-                return DB.pkColumn && row[DB.pkColumn] != null ? String(row[DB.pkColumn]) : null;
-            });
-            var count = document.getElementById('db-row-count');
-            if (count) count.textContent = DB.totalCount + ' rows';
-            DB.renderGrid();
-            DB.renderPagination();
-        } catch (e) {
-            console.error('Filter failed:', e);
-        }
+    DB.filterAndReload = function (col, val) {
+        // The API accepts one column at a time. Keep its input focused and
+        // clear any previous column so the visible filters match the request.
+        document.querySelectorAll('#db-filters input').forEach(function (input) {
+            if (input.getAttribute('data-col') !== col) input.value = '';
+        });
+        var operator = /char|text|citext/.test(DB.typeOf(col)) ? 'ilike' : 'eq';
+        DB.activeFilter = val ? { column: col, operator: operator, value: val } : null;
+        DB.currentPage = 0;
+        return DB.loadTableData(DB.currentTable);
     };
 
     DB.deleteRows = async function (indices) {
@@ -274,9 +289,12 @@
     };
 
     DB.navigate = function (dr, dc) {
-        if (!DB.activeCell || DB.currentView !== 'grid') return;
+        if (!DB.activeCell || DB.currentView !== 'grid' || !DB.rows.length) return;
+        // Row numbers and checkboxes precede the data cells in each DOM row.
+        var index = DB.columns.findIndex(function (column) { return column.name === DB.activeCell.col; });
+        if (index < 0) return;
         var r = Math.max(0, Math.min(DB.rows.length - 1, DB.activeCell.row + dr));
-        var c = Math.max(0, Math.min(DB.columns.length - 1, DB.activeCell.colIdx + dc));
+        var c = Math.max(0, Math.min(DB.columns.length - 1, index + dc));
         DB.activeCell = { row: r, colIdx: c, col: DB.columns[c].name };
         DB.highlightActiveCell();
         DB.scrollActiveIntoView();
@@ -318,10 +336,8 @@
                 }
                 var cell = target.closest('td[data-col]');
                 if (cell && !cell.classList.contains('db-td-actions')) {
-                    var ci = Array.prototype.indexOf.call(cell.parentElement.children, cell);
                     DB.activeCell = {
                         row: parseInt(cell.getAttribute('data-row'), 10),
-                        colIdx: ci,
                         col: cell.getAttribute('data-col')
                     };
                     DB.highlightActiveCell();
@@ -344,9 +360,8 @@
             var td = e.target.closest('td[data-col]');
             if (!td || DB.isPK(td.getAttribute('data-col'))) return;
             if (td.classList.contains('db-td-actions')) return;
-            var ci = Array.prototype.indexOf.call(td.parentElement.children, td);
             var colName = td.getAttribute('data-col');
-            DB.activeCell = { row: parseInt(td.getAttribute('data-row'), 10), colIdx: ci, col: colName };
+            DB.activeCell = { row: parseInt(td.getAttribute('data-row'), 10), col: colName };
             DB.highlightActiveCell();
             DB.beginCellEdit(DB.activeCell.row, colName);
         });

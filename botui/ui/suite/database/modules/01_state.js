@@ -18,6 +18,7 @@
     DB.pkColumns = [];
     DB.rowPks = [];
     DB.sortColumn = null;
+    DB.activeFilter = null;
     DB.sortOrder = 'asc';
     DB.currentView = 'grid';
     DB.selected = new Set();
