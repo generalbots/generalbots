@@ -60,8 +60,9 @@ pub async fn delete_bot(
     // Only this bot's own objects are removed: the `{…}{bot}.gb` tree inside
     // its branch workspace. Deleting the bucket — or the whole branch
     // workspace — would destroy every sibling bot in the same org.
+    let tree_prefix = location.bot_tree_prefix(&bot_name);
     let objects = drive
-        .list_objects(&bucket_name, Some(&location.bot_tree_prefix(&bot_name)))
+        .list_objects_with_metadata(&bucket_name, Some(tree_prefix.as_str()))
         .await
         .map_err(|e| {
             err(
@@ -70,9 +71,15 @@ pub async fn delete_bot(
             )
         })?;
 
+    let freed_bytes = objects
+        .iter()
+        .fold(0u64, |acc, object| acc.saturating_add(object.size));
     if !objects.is_empty() {
         drive
-            .delete_objects(&bucket_name, objects)
+            .delete_objects(
+                &bucket_name,
+                objects.into_iter().map(|object| object.key).collect(),
+            )
             .await
             .map_err(|e| {
                 err(
@@ -80,6 +87,19 @@ pub async fn delete_bot(
                     &format!("Failed to delete bot objects: {e}"),
                 )
             })?;
+        let (identity_user, identity_email) = crate::storage_ledger::user_identity(Some(&user));
+        if let Err(error) = crate::storage_ledger::release_bytes_for_key(
+            &state.conn,
+            &bucket_name,
+            &tree_prefix,
+            identity_user.as_deref(),
+            identity_email.as_deref(),
+            None,
+            freed_bytes,
+        ) {
+            warn!("drive: failed to release storage after bot delete: {error}");
+        }
+        invalidate_quota();
     }
 
     botlog::safe_info!("Bot '{}' deleted by user {}", bot_name, user.user_id);
@@ -89,34 +109,42 @@ pub async fn delete_bot(
 }
 pub async fn quota(
     State(state): State<Arc<AppState>>,
+    Extension(user): Extension<AuthenticatedUser>,
 ) -> Result<Json<QuotaResponse>, (StatusCode, Json<serde_json::Value>)> {
-    if let Some(quota) = cached_quota() {
-        return Ok(Json(quota));
-    }
+    // #4646 — the Drive header reports the caller organization's plan quota,
+    // not the server-wide object-store ceiling. Never serve the global cache
+    // here: it would leak another tenant's snapshot.
+    let (identity_user, identity_email) = crate::storage_ledger::user_identity(Some(&user));
+    let scope = crate::storage_ledger::resolve_scope_for_user(
+        &state.conn,
+        identity_user.as_deref(),
+        identity_email.as_deref(),
+    )
+    .map_err(crate::storage_ledger::quota_error_response)?;
+    let usage = crate::storage_ledger::org_usage(&state.conn, &scope)
+        .map_err(crate::storage_ledger::quota_error_response)?;
 
-    // Enterprise path: capacity is a deployment setting, not a per-request
-    // object-store discovery. Never walk objects or list buckets on the page
-    // path; one indexed aggregate over `drive_files` is enough.
-    let used = db_used_bytes(&state).unwrap_or(0);
-    let total_bytes: u64 = std::env::var("DRIVE_QUOTA_TOTAL_BYTES")
+    // Server capacity remains a separate admin metric.
+    let server_used = db_used_bytes(&state).unwrap_or(0);
+    let server_total: u64 = std::env::var("DRIVE_QUOTA_TOTAL_BYTES")
         .ok()
         .and_then(|value| value.parse::<u64>().ok())
         .filter(|value| *value > 0)
         .unwrap_or(200 * 1024 * 1024 * 1024);
-    let available = total_bytes.saturating_sub(used);
-    let percentage = if total_bytes > 0 {
-        (used as f64 / total_bytes as f64) * 100.0
-    } else {
-        0.0
-    };
 
     let quota = QuotaResponse {
-        used_bytes: used,
-        total_bytes,
-        available_bytes: available,
-        percentage_used: percentage,
+        used_bytes: usage.used_bytes,
+        total_bytes: usage.limit_bytes.unwrap_or(0),
+        available_bytes: usage.available_bytes.unwrap_or(0),
+        percentage_used: usage.percentage_used,
+        org_id: Some(usage.org_id.to_string()),
+        plan_id: Some(usage.plan_id.clone()),
+        limit_bytes: usage.limit_bytes,
+        reserved_bytes: usage.reserved_bytes,
+        unlimited: usage.unlimited,
+        server_used_bytes: Some(server_used),
+        server_total_bytes: Some(server_total),
     };
-    store_quota(&quota);
 
     Ok(Json(quota))
 }

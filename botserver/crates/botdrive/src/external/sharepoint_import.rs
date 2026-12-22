@@ -154,7 +154,31 @@ impl ImportRun<'_> {
         if bytes.len() > sharepoint::csv_io::MAX_CSV_BYTES {
             return Err(SurfaceError::new(SurfaceCode::TooLarge));
         }
-        drive
+        let old_size = drive
+            .get_object_metadata(&self.request.destination_bucket, &key)
+            .await
+            .ok()
+            .flatten()
+            .map(|metadata| metadata.size)
+            .unwrap_or(0);
+        let reservation = crate::storage_ledger::reserve_write_for_branch(
+            &self.state.conn,
+            self.request.branch_id,
+            &self.request.destination_bucket,
+            &key,
+            bytes.len() as u64,
+            old_size,
+        )
+        .map_err(|error| {
+            let code = match error {
+                crate::storage_ledger::StorageQuotaError::Exceeded { .. } => {
+                    SurfaceCode::StorageQuotaExceeded
+                }
+                _ => SurfaceCode::DriveUnavailable,
+            };
+            SurfaceError::with_detail(code, error.to_string())
+        })?;
+        if let Err(error) = drive
             .put_object(
                 &self.request.destination_bucket,
                 &key,
@@ -162,7 +186,14 @@ impl ImportRun<'_> {
                 Some("text/csv; charset=utf-8"),
             )
             .await
-            .map_err(|e| SurfaceError::with_detail(SurfaceCode::DriveUnavailable, e.to_string()))?;
+        {
+            crate::storage_ledger::abort_write_best_effort(&self.state.conn, &reservation);
+            return Err(SurfaceError::with_detail(
+                SurfaceCode::DriveUnavailable,
+                error,
+            ));
+        }
+        crate::storage_ledger::commit_write_best_effort(&self.state.conn, &reservation);
         self.bytes = bytes.len() as i64;
         self.record_rows(&rows, &key);
         Ok(Outcome::Written)

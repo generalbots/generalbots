@@ -228,13 +228,38 @@ pub async fn upload_file_to_drive(
     {
         return Err(err(StatusCode::FORBIDDEN, "Access denied for this path"));
     }
+    let old_size = drive
+        .get_object_metadata(&bucket, &key)
+        .await
+        .ok()
+        .flatten()
+        .map(|metadata| metadata.size)
+        .unwrap_or(0);
+    let (identity_user, identity_email) = crate::storage_ledger::user_identity(Some(&user));
+    let reservation = crate::storage_ledger::reserve_write(
+        &state.conn,
+        &bucket,
+        &key,
+        identity_user.as_deref(),
+        identity_email.as_deref(),
+        None,
+        stored.len() as u64,
+        old_size,
+    )
+    .map_err(crate::storage_ledger::quota_error_response)?;
     // #2799 / GHSA-7g4m-qrx4-c49j — the overwrite below would otherwise let
     // an old public link serve the new bytes; revoke first, fail closed (500).
-    revoke_links_for_key(&state, &bucket, &key)?;
+    if let Err(error) = revoke_links_for_key(&state, &bucket, &key) {
+        crate::storage_ledger::abort_write_best_effort(&state.conn, &reservation);
+        return Err(error);
+    }
     // GB7-14 / #3762 — a failed history write refuses the replace; the live
     // bytes stay untouched and success is never acknowledged without it.
     let snapshot = snapshot_before_write(drive, &bucket, &key, &scope, &uid).await;
-    require_previous_revision(snapshot)?;
+    if let Err(error) = require_previous_revision(snapshot) {
+        crate::storage_ledger::abort_write_best_effort(&state.conn, &reservation);
+        return Err(error);
+    }
     // A personal bucket may not exist yet (the local/email user id produces
     // user-<slug>, created on first use). Mirrors list_files: create on
     // NoSuchBucket and retry once instead of failing the upload (#1709).
@@ -242,6 +267,7 @@ pub async fn upload_file_to_drive(
     loop {
         match drive.put_object(&bucket, &key, stored.clone(), None).await {
             Ok(()) => {
+                crate::storage_ledger::commit_write_best_effort(&state.conn, &reservation);
                 invalidate_quota();
                 break;
             }
@@ -252,6 +278,7 @@ pub async fn upload_file_to_drive(
                 created = true;
             }
             Err(e) => {
+                crate::storage_ledger::abort_write_best_effort(&state.conn, &reservation);
                 return Err(err(
                     StatusCode::INTERNAL_SERVER_ERROR,
                     &format!("Upload failed: {e}"),

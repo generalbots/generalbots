@@ -16,6 +16,7 @@ pub struct FileUpsertParams {
     pub file_type: String,
     pub etag: Option<String>,
     pub last_modified: Option<DateTime<Utc>>,
+    pub file_size: Option<i64>,
     pub indexed: bool,
     pub fail_count: i32,
     pub last_failed_at: Option<DateTime<Utc>>,
@@ -48,12 +49,32 @@ impl DriveFileRepository {
             .ok()
     }
 
+    /// Backwards-compatible wrapper for callers that do not have a size yet.
     pub fn upsert_file(
         &self,
         file_path: &str,
         file_type: &str,
         etag: Option<String>,
         last_modified: Option<DateTime<Utc>>,
+        branch_id: Option<uuid::Uuid>,
+    ) -> Result<(), String> {
+        self.upsert_file_with_size(
+            file_path,
+            file_type,
+            etag,
+            last_modified,
+            None,
+            branch_id,
+        )
+    }
+
+    pub fn upsert_file_with_size(
+        &self,
+        file_path: &str,
+        file_type: &str,
+        etag: Option<String>,
+        last_modified: Option<DateTime<Utc>>,
+        file_size: Option<i64>,
         branch_id: Option<uuid::Uuid>,
     ) -> Result<(), String> {
         let mut conn = self.pool.get().map_err(|e| e.to_string())?;
@@ -68,7 +89,7 @@ impl DriveFileRepository {
         // First try UPDATE (unique key is branch_id + path)
         let updated = diesel::sql_query(
             "UPDATE drive_files SET name = $3, mime_type = $4, etag = $5, \
-             last_modified = $6, updated_at = NOW() \
+             last_modified = $6, file_size = COALESCE($7, file_size), updated_at = NOW() \
              WHERE branch_id = $1 AND path = $2",
         )
         .bind::<diesel::sql_types::Uuid, _>(&branch_uuid)
@@ -77,13 +98,14 @@ impl DriveFileRepository {
         .bind::<diesel::sql_types::Text, _>(file_type)
         .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(&etag)
         .bind::<diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>, _>(last_modified)
+        .bind::<diesel::sql_types::Nullable<diesel::sql_types::BigInt>, _>(file_size)
         .execute(&mut conn)
         .map_err(|e| e.to_string())?;
 
         if updated == 0 {
             diesel::sql_query(
-                "INSERT INTO drive_files (branch_id, name, path, file_path, mime_type, file_type, etag, last_modified, indexed, fail_count, created_at, updated_at) \
-                 VALUES ($1, $2, $3, $3, $4, $4, $5, $6, false, 0, NOW(), NOW())"
+                "INSERT INTO drive_files (branch_id, name, path, file_path, mime_type, file_type, etag, last_modified, file_size, indexed, fail_count, created_at, updated_at) \
+                 VALUES ($1, $2, $3, $3, $4, $4, $5, $6, $7, false, 0, NOW(), NOW())"
             )
             .bind::<diesel::sql_types::Uuid, _>(&branch_uuid)
             .bind::<diesel::sql_types::Text, _>(&name)
@@ -91,6 +113,7 @@ impl DriveFileRepository {
             .bind::<diesel::sql_types::Text, _>(file_type)
             .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(&etag)
             .bind::<diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>, _>(last_modified)
+            .bind::<diesel::sql_types::Nullable<diesel::sql_types::BigInt>, _>(file_size)
             .execute(&mut conn)
             .map_err(|e| e.to_string())?;
         }
@@ -207,7 +230,7 @@ impl DriveFileRepository {
 
         let updated = diesel::sql_query(
             "UPDATE drive_files SET name = $3, mime_type = $4, etag = $5, last_modified = $6, \
-             indexed = $7, fail_count = $8, last_failed_at = $9, updated_at = NOW() \
+             file_size = $10, indexed = $7, fail_count = $8, last_failed_at = $9, updated_at = NOW() \
              WHERE branch_id = $1 AND path = $2",
         )
         .bind::<diesel::sql_types::Uuid, _>(&branch_uuid)
@@ -223,13 +246,14 @@ impl DriveFileRepository {
         .bind::<diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>, _>(
             params.last_failed_at,
         )
+        .bind::<diesel::sql_types::Nullable<diesel::sql_types::BigInt>, _>(params.file_size)
         .execute(&mut conn)
         .map_err(|e| e.to_string())?;
 
         if updated == 0 {
             diesel::sql_query(
-                "INSERT INTO drive_files (branch_id, name, path, file_path, mime_type, file_type, etag, last_modified, indexed, fail_count, last_failed_at, created_at, updated_at) \
-                 VALUES ($1, $2, $3, $3, $4, $4, $5, $6, $7, $8, $9, NOW(), NOW())"
+                "INSERT INTO drive_files (branch_id, name, path, file_path, mime_type, file_type, etag, last_modified, file_size, indexed, fail_count, last_failed_at, created_at, updated_at) \
+                 VALUES ($1, $2, $3, $3, $4, $4, $5, $6, $10, $7, $8, $9, NOW(), NOW())"
             )
             .bind::<diesel::sql_types::Uuid, _>(&branch_uuid)
             .bind::<diesel::sql_types::Text, _>(&name)
@@ -240,6 +264,7 @@ impl DriveFileRepository {
             .bind::<diesel::sql_types::Bool, _>(params.indexed)
             .bind::<diesel::sql_types::Int4, _>(params.fail_count)
             .bind::<diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>, _>(params.last_failed_at)
+            .bind::<diesel::sql_types::Nullable<diesel::sql_types::BigInt>, _>(params.file_size)
             .execute(&mut conn)
             .map_err(|e| e.to_string())?;
         }

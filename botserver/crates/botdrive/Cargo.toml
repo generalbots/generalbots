@@ -23,6 +23,7 @@ botemail = { workspace = true }
 botcoresecrets = { workspace = true }
 botlib = { workspace = true }
 botbasic_core = { workspace = true }
+botbilling = { workspace = true }
 botschema = { workspace = true }
 botqdrant = { workspace = true }
 axum = { workspace = true, features = ["ws", "macros"] }

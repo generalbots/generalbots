@@ -80,6 +80,26 @@ pub struct DriveFileUpdate {
     pub updated_at: DateTime<Utc>,
 }
 
+// ====== Per-organization storage ledger (#4646) ======
+
+diesel::table! {
+    storage_quotas (id) {
+        id -> Uuid,
+        user_id -> Nullable<Uuid>,
+        bot_id -> Nullable<Uuid>,
+        quota_bytes -> Int8,
+        used_bytes -> Int8,
+        warning_threshold_percent -> Nullable<Int4>,
+        last_calculated_at -> Nullable<Timestamptz>,
+        org_id -> Nullable<Uuid>,
+        branch_id -> Nullable<Uuid>,
+        plan_id -> Nullable<Varchar>,
+        unlimited -> Bool,
+        reserved_bytes -> Int8,
+        updated_at -> Timestamptz,
+    }
+}
+
 // ====== Per-user file scoping (Issue #589) ======
 
 diesel::table! {

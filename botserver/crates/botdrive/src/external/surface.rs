@@ -50,6 +50,8 @@ pub enum SurfaceCode {
     ProviderError,
     /// The local Drive repository is not available.
     DriveUnavailable,
+    /// The organization's plan storage quota would be exceeded.
+    StorageQuotaExceeded,
 }
 
 impl SurfaceCode {
@@ -70,6 +72,7 @@ impl SurfaceCode {
             Self::Conflict => "version_conflict",
             Self::ProviderError => "provider_error",
             Self::DriveUnavailable => "drive_unavailable",
+            Self::StorageQuotaExceeded => "storage_quota_exceeded",
         }
     }
 
@@ -88,6 +91,7 @@ impl SurfaceCode {
             Self::Conflict => StatusCode::CONFLICT,
             Self::ProviderError => StatusCode::BAD_GATEWAY,
             Self::DriveUnavailable => StatusCode::SERVICE_UNAVAILABLE,
+            Self::StorageQuotaExceeded => StatusCode::INSUFFICIENT_STORAGE,
         }
     }
 
@@ -120,6 +124,7 @@ impl SurfaceCode {
             Self::Conflict => "the file changed since it was read",
             Self::ProviderError => "the provider could not complete the request",
             Self::DriveUnavailable => "the General Bots Drive repository is unavailable",
+            Self::StorageQuotaExceeded => "the organization storage quota would be exceeded",
         }
     }
 }

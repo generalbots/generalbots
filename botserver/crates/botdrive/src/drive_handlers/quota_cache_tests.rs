@@ -31,6 +31,13 @@ fn a_write_drops_the_cached_quota_so_the_next_request_recounts() {
         total_bytes: 1000,
         available_bytes: 900,
         percentage_used: 10.0,
+        org_id: None,
+        plan_id: None,
+        limit_bytes: Some(1000),
+        reserved_bytes: 0,
+        unlimited: false,
+        server_used_bytes: None,
+        server_total_bytes: None,
     });
     assert_eq!(cached_quota().map(|quota| quota.used_bytes), Some(100));
 
@@ -50,6 +57,13 @@ fn trashing_or_restoring_drops_the_cached_quota() {
         total_bytes: 1000,
         available_bytes: 500,
         percentage_used: 50.0,
+        org_id: None,
+        plan_id: None,
+        limit_bytes: Some(1000),
+        reserved_bytes: 0,
+        unlimited: false,
+        server_used_bytes: None,
+        server_total_bytes: None,
     });
     assert!(cached_quota().is_some());
 

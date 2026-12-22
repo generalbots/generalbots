@@ -66,6 +66,7 @@ pub async fn export_document(
 }
 pub async fn import_document(
     State(state): State<Arc<AppState>>,
+    user: Option<Extension<AuthenticatedUser>>,
     Json(req): Json<ImportDocumentRequest>,
 ) -> Result<Json<DocumentResponse>, (StatusCode, Json<serde_json::Value>)> {
     // #3576 — every document import shares the same size/count/time gate.
@@ -152,15 +153,39 @@ pub async fn import_document(
         return Err((error.status_code(), Json(error.json_body())));
     }
 
-    s3_client
-        .put_object(&req.bucket, &req.output_path, processed_content.into_bytes(), None)
+    let output = processed_content.into_bytes();
+    let size = output.len() as u64;
+    let old_size = s3_client
+        .get_object_metadata(&req.bucket, &req.output_path)
         .await
-        .map_err(|e| {
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(serde_json::json!({ "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&e, "botdrive::document_processing::export_document", None) })),
-            )
-        })?;
+        .ok()
+        .flatten()
+        .map(|metadata| metadata.size)
+        .unwrap_or(0);
+    let user_ref = user.as_ref().map(|Extension(user)| user);
+    let (identity_user, identity_email) = crate::storage_ledger::user_identity(user_ref);
+    let reservation = crate::storage_ledger::reserve_write(
+        &state.conn,
+        &req.bucket,
+        &req.output_path,
+        identity_user.as_deref(),
+        identity_email.as_deref(),
+        None,
+        size,
+        old_size,
+    )
+    .map_err(crate::storage_ledger::quota_error_response)?;
+    if let Err(e) = s3_client
+        .put_object(&req.bucket, &req.output_path, output, None)
+        .await
+    {
+        crate::storage_ledger::abort_write_best_effort(&state.conn, &reservation);
+        return Err((
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&e, "botdrive::document_processing::export_document", None) })),
+        ));
+    }
+    crate::storage_ledger::commit_write_best_effort(&state.conn, &reservation);
 
     Ok(Json(DocumentResponse {
         success: true,

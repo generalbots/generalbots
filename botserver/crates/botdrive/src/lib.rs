@@ -22,6 +22,7 @@ pub mod s3_operations;
 pub mod s3_repository;
 pub mod s3_shims;
 pub mod storage_backends;
+pub mod storage_ledger;
 pub mod stream_processor;
 pub mod streaming;
 pub mod tenant_access;
