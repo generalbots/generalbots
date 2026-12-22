@@ -146,7 +146,17 @@
 .banking-form-row{display:flex;flex-direction:column;gap:5px;margin-bottom:12px;font-size:var(--text-2xs);color:var(--id-muted)}
 .banking-form-row input{background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius:var(--id-radius-sm);padding:9px 11px;color:var(--id-ink);font-size:var(--id-text-xs);outline:none}
 .banking-form-row input:focus{border-color:var(--id-accent);box-shadow:var(--id-focus)}
+.gb-app.banking-container { overflow-y: auto; }
+
 @container banking (max-width: 768px){
+  .banking-view.active { flex: none; }
+  .banking-table-wrap { flex: none; }
+  .banking-stat-card {
+    padding: var(--id-space-2);
+    overflow-wrap: anywhere;
+  }
+  .banking-pagination { flex-wrap: wrap; padding: var(--id-space-3); }
+  .banking-pagination button { min-height: 44px; }
   .banking-header{flex-direction:column;gap:12px;align-items:stretch;padding:12px}
   .banking-header-left{flex-direction:column;align-items:stretch;gap:10px}
   .banking-header h1{font-size:var(--id-text-lg)}
@@ -178,6 +188,11 @@
   .banking-modal{padding:8px;padding-bottom:calc(8px + var(--gb-vv-bottom,0px))}
   .banking-modal-dialog{max-height:calc(var(--gb-vv-height,100dvh) - 16px)}
 }
+@container banking (max-width: 768px) {
+  /* On short phones use one vertical scroller for all three sections. */
+  .banking-header, .banking-stats { max-height: none; overflow: visible; }
+}
+
 @media (pointer: coarse){
   .banking-tab,.banking-header-right .btn-primary,.banking-filter-select,.banking-search,.banking-statements-head .btn-primary,.banking-statement-download,.banking-modal-footer button,.banking-modal-header button,.banking-modal-body input,.banking-modal-body select,.accounts-toolbar button,.platform-actions button,.reconcile-compare-head button{min-height:44px}
   .banking-modal-header button,.banking-statement-download{min-width:44px}
