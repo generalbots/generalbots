@@ -13,6 +13,8 @@ fn issue_3503_meet_device_check_and_private_preview() {
     check(room.contains("state.signalingSocket !== socket"), "discard stale signaling callbacks");
     check(room.contains("gb:session:cleared"), "leave when the login ends");
     let panels = read("botui/ui/suite/meet/modules/50_panels.js");
+    check(panels.contains("previewAttempt !== attempt"), "release late camera tests");
+    check(panels.contains("dialog.addEventListener(\"close\", stopVideoTest"), "release a hidden preview");
     let template = read("botui/ui/suite/meet/meet-templates.js");
     let css = read("botui/ui/suite/meet/meet-device.css");
 

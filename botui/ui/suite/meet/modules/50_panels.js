@@ -44,12 +44,41 @@
         if (popup) popup.classList.toggle('hidden');
     };
 
+    var previewAttempt = null;
+
+    function stopVideoTest() {
+        var current = previewAttempt;
+        if (!current) return;
+        previewAttempt = null;
+        if (current.dialog) current.dialog.removeEventListener("close", stopVideoTest);
+        if (current.stream) {
+            current.stream.getTracks().forEach(function (track) { track.stop(); });
+            if (current.preview.srcObject === current.stream) current.preview.srcObject = null;
+        }
+    }
+    window.GBMeetInternal.stopVideoTest?.();
+    window.GBMeetInternal.stopVideoTest = stopVideoTest;
+
     window.testVideo = async function() {
+        stopVideoTest();
+        var preview = document.getElementById('preview-video');
+        if (!preview) return;
+        var dialog = preview.closest("dialog");
+        if (dialog && !dialog.open) return;
+        var attempt = { preview: preview, dialog: dialog };
+        previewAttempt = attempt;
+        if (dialog) dialog.addEventListener("close", stopVideoTest, { once: true });
         try {
             var stream = await navigator.mediaDevices.getUserMedia({ video: true });
-            var preview = document.getElementById('preview-video');
-            if (preview) preview.srcObject = stream;
+            if (previewAttempt !== attempt || !preview.isConnected || (dialog && !dialog.open)) {
+                stream.getTracks().forEach(function (track) { track.stop(); });
+                if (previewAttempt === attempt) stopVideoTest();
+                return;
+            }
+            attempt.stream = stream;
+            preview.srcObject = stream;
         } catch (err) {
+            if (previewAttempt === attempt) stopVideoTest();
             console.error('Error testing video:', err);
         }
     };

@@ -147,6 +147,7 @@
     window.leaveRoom = function() {
         var state = window._meetState;
 
+        M.stopVideoTest?.();
         state.joinAttempt = null;
         state.joining = false;
         state.iceServers = [];
@@ -252,6 +253,7 @@
     function releaseRoom() {
         var state = window._meetState;
         if (!state) return;
+        M.stopVideoTest?.();
         window.MeetDeviceCheck?.stop?.();
         if (state.roomId || state.joinAttempt || state.handoffStream || state.localStream || state.screenStream) {
             window.leaveMeeting();
