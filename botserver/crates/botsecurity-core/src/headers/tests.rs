@@ -165,6 +165,37 @@ async fn the_extension_middleware_matches_the_router_layer() {
 }
 
 #[test]
+fn cookie_responses_are_private_even_with_a_public_cache_override() {
+    let mut config = SecurityHeadersConfig::default();
+    config.custom_headers.insert(
+        "Cache-Control".to_string(),
+        "public, max-age=3600".to_string(),
+    );
+    let mut response = Response::new(Body::empty());
+    apply_security_headers(&mut response, &config);
+    assert_eq!(response.headers()["cache-control"], "public, max-age=3600");
+
+    for cookie in ["session=sample-session", "csrf=sample-csrf"] {
+        response
+            .headers_mut()
+            .append("set-cookie", HeaderValue::from_static(cookie));
+    }
+    apply_security_headers(&mut response, &config);
+    let headers = response.headers();
+    assert_eq!(headers.get_all("cache-control").iter().count(), 1);
+    assert_eq!(
+        headers["cache-control"],
+        "private, no-store, no-cache, must-revalidate, max-age=0"
+    );
+    let cookies: Vec<_> = headers.get_all("set-cookie").iter().collect();
+    assert_eq!(cookies.len(), 2);
+    assert_eq!(cookies[0], "session=sample-session");
+    assert_eq!(cookies[1], "csrf=sample-csrf");
+    assert!(cookies.iter().all(|cookie| cookie.is_sensitive()));
+    assert!(!format!("{headers:?}").contains("sample-"));
+}
+
+#[test]
 fn hsts_is_on_unless_explicitly_disabled() {
     assert!(hsts_value_enabled(None));
     for value in ["1", "on", "true", "yes", "TRUE", ""] {

@@ -308,6 +308,20 @@ pub(super) fn apply_security_headers(response: &mut Response, config: &SecurityH
         }
     }
 
+    // Apply after custom headers so a cacheable asset profile cannot make a
+    // session-issuing response reusable. Keep every Set-Cookie field intact.
+    if headers.contains_key(axum::http::header::SET_COOKIE) {
+        for (name, value) in headers.iter_mut() {
+            if name == axum::http::header::SET_COOKIE {
+                value.set_sensitive(true);
+            }
+        }
+        headers.insert(
+            axum::http::header::CACHE_CONTROL,
+            HeaderValue::from_static("private, no-store, no-cache, must-revalidate, max-age=0"),
+        );
+    }
+
     headers.insert(
         HeaderName::from_static("x-powered-by"),
         HeaderValue::from_static("General Bots"),
