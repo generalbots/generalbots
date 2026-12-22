@@ -1,5 +1,5 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
-<link rel="stylesheet" href="/suite/tax/tax.css">
+<link rel="stylesheet" href="/suite/tax/tax.css?v=2">
 <div class="gb-app tax-app" data-gb-app="tax">
   <div class="tax-scroll">
   <header class="header">
@@ -47,10 +47,10 @@
     <div class="tab-panel active" id="panel-nfe">
       <div class="table-container">
         <div class="table-header">
-          <h3>Notas Fiscais Eletrônicas</h3>
+          <h3 id="nfeTableHeading">Notas Fiscais Eletrônicas</h3>
           <button class="btn btn-primary" id="btnEmitirNfe" data-i18n="tax-issue-nfe">Issue NFe</button>
         </div>
-        <div id="nfeTableContainer">
+        <div id="nfeTableContainer" class="tax-table-scroll" tabindex="0" role="region" aria-labelledby="nfeTableHeading">
           <div class="loading" role="status" aria-live="polite" data-i18n="status-loading">Carregando...</div>
         </div>
       </div>
@@ -59,10 +59,10 @@
     <div class="tab-panel" id="panel-nfse">
       <div class="table-container">
         <div class="table-header">
-          <h3>Notas Fiscais de Serviço</h3>
+          <h3 id="nfseTableHeading">Notas Fiscais de Serviço</h3>
           <button class="btn btn-primary" id="btnEmitirNfse" data-i18n="tax-issue-nfse">Issue NFSe</button>
         </div>
-        <div id="nfseTableContainer">
+        <div id="nfseTableContainer" class="tax-table-scroll" tabindex="0" role="region" aria-labelledby="nfseTableHeading">
           <div class="loading" role="status" aria-live="polite" data-i18n="status-loading">Carregando...</div>
         </div>
       </div>

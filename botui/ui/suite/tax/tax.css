@@ -87,8 +87,29 @@
   background: var(--id-surface-solid);
   border: 1px solid var(--id-line);
   border-radius: var(--id-radius-card);
-  overflow-x: auto;
   max-width: 100%;
+  min-width: 0;
+}
+[data-gb-app="tax"] .tax-table-scroll {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  border-end-start-radius: inherit;
+  border-end-end-radius: inherit;
+}
+[data-gb-app="tax"] .tax-table-scroll:focus-visible {
+  outline: 2px solid var(--id-accent);
+  outline-offset: -2px;
+}
+[data-gb-app="tax"] .tax-table-scroll table { min-width: 38rem; }
+[data-gb-app="tax"] .tax-table-scroll td {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+[data-gb-app="tax"] .tax-table-scroll th { white-space: nowrap; }
+[data-gb-app="tax"] .table-header > * {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 [data-gb-app="tax"] .table-header{
   display: flex;
@@ -313,6 +334,7 @@
   [data-gb-app="tax"] .form-row{ grid-template-columns: 1fr; }
   [data-gb-app="tax"] .table-header{ flex-wrap: wrap; gap: 8px; }
   [data-gb-app="tax"] .form-group { min-width: 0; }
+  [data-gb-app="tax"] .form-group :is(input, select, textarea) { font-size: 1rem; }
   [data-gb-app="tax"] .form-group :is(input, select, button) { min-height: 44px; }
   [data-gb-app="tax"] .modal :is(.modal-header, .modal-body, .modal-footer) {
     padding: var(--id-space-3);
