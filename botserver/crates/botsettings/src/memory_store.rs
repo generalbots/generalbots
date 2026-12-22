@@ -187,6 +187,23 @@ pub fn save(
     .map_err(|error| error.to_string())
 }
 
+/// Forget one distinct item. An absent bot identifies the global record only.
+pub fn delete_one(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+    bot_id: Option<Uuid>,
+    key: &str,
+) -> QueryResult<usize> {
+    diesel::sql_query(
+        "DELETE FROM chat_preferences WHERE user_id = $1 AND memory_key = $2 \
+         AND bot_id IS NOT DISTINCT FROM $3::uuid",
+    )
+    .bind::<SqlUuid, _>(user_id)
+    .bind::<Text, _>(key)
+    .bind::<Nullable<SqlUuid>, _>(bot_id)
+    .execute(conn)
+}
+
 /// Deletes the person's rows with these keys. With `bot_id`, only that bot's
 /// rows and the rows that apply to every bot.
 pub fn delete_keys(

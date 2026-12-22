@@ -7,7 +7,7 @@
 
 use std::sync::Arc;
 
-use axum::extract::{Json, Path, State};
+use axum::extract::{Json, Path, Query, State};
 use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::Json as AxumJson;
@@ -121,17 +121,38 @@ pub async fn upsert(
     }
 }
 
-/// DELETE /api/user/memory/:key → `{ success, removed }`
+#[derive(Debug, Deserialize)]
+pub struct MemoryScope {
+    scope: Option<String>,
+}
+
+fn parse_scope(scope: &str) -> Result<Option<Uuid>, Reply> {
+    if scope == "global" {
+        return Ok(None);
+    }
+    Uuid::parse_str(scope)
+        .ok()
+        .filter(|id| !id.is_nil())
+        .map(Some)
+        .ok_or_else(|| error(StatusCode::BAD_REQUEST, "Invalid memory scope"))
+}
+
+/// DELETE /api/user/memory/:key?scope=global|<bot_uuid> → `{ success, removed }`
 pub async fn delete(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
     Path(key): Path<String>,
+    Query(query): Query<MemoryScope>,
 ) -> impl IntoResponse {
     let (mut conn, user_id) = match person(&state, &headers) {
         Ok(found) => found,
         Err(reply) => return reply,
     };
-    match memory_store::delete_keys(&mut conn, user_id, None, &[key]) {
+    let bot_id = match parse_scope(query.scope.as_deref().unwrap_or("global")) {
+        Ok(id) => id,
+        Err(reply) => return reply,
+    };
+    match memory_store::delete_one(&mut conn, user_id, bot_id, &key) {
         Ok(count) => Reply(StatusCode::OK, AxumJson(json!({ "success": true, "removed": count }))),
         Err(failure) => {
             log::warn!("user memory delete failed: {failure}");
@@ -180,6 +201,21 @@ pub async fn put_switch(
         Err(failure) => {
             log::warn!("user memory switch failed: {failure}");
             error(StatusCode::INTERNAL_SERVER_ERROR, "Memory setting could not be saved")
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn memory_scope_never_broadens_an_invalid_bot_into_global() {
+        let bot = Uuid::new_v4();
+        assert!(matches!(parse_scope("global"), Ok(None)));
+        assert!(matches!(parse_scope(&bot.to_string()), Ok(Some(id)) if id == bot));
+        for value in ["", "*", "null", "all", "00000000-0000-0000-0000-000000000000"] {
+            assert!(parse_scope(value).is_err());
         }
     }
 }

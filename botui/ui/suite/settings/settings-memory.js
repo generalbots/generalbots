@@ -85,14 +85,15 @@
             if (!response.ok) throw new Error("save failed");
         } catch (e) {   throw e; }
     }
-    async function serverDelete(key) {
-        if (!isAuthenticated()) return;
-        try {
-            await fetch("/api/user/memory/" + encodeURIComponent(key), {
-                method: "DELETE",
-                headers: headers(),
-            });
-        } catch (e) {   }
+    async function serverDelete(key, botId) {
+        if (!isAuthenticated() || !key || key === "." || key === "..") throw new Error("invalid memory");
+        var response = await fetch("/api/user/memory/" + encodeURIComponent(key) +
+            "?scope=" + encodeURIComponent(botId || "global"), {
+            method: "DELETE",
+            credentials: "same-origin", mode: "same-origin", redirect: "error",
+            headers: headers(),
+        });
+        if (!response.ok) throw new Error("delete failed");
     }
     function esc(value) {
         return String(value == null ? "" : value)
@@ -331,12 +332,18 @@
             var fIdx = entries.findIndex(function (en) {
                 return en.key === fKey && String(en.bot_id || "") === String(fBot || "");
             });
-            if (fIdx !== -1) entries.splice(fIdx, 1);
-            save(entries);
-            try { await serverDelete(fKey); setSyncStatus(t("memory-synced", "Synced")); }
-            catch (e2) { setSyncStatus(t("status-offline", "Offline")); }
-            renderList();
-            busy = false;
+            try {
+                if (fIdx === -1) throw new Error("unknown memory");
+                await serverDelete(fKey, fBot);
+                entries.splice(fIdx, 1);
+                save(entries);
+                setSyncStatus(t("memory-synced", "Synced"));
+                renderList();
+            } catch (err) {
+                setSyncStatus(t("status-offline", "Offline"));
+            } finally {
+                busy = false;
+            }
             return;
         }
         if (e.target && e.target.id === "gbMemoryClear") {
@@ -355,13 +362,22 @@
             if (!ok) return;
             busy = true;
             setSyncStatus(t("memory-syncing", "Syncing…"));
-            var all = entries.slice();
-            entries = [];
-            save(entries);
-            for (var k = 0; k < all.length; k++) await serverDelete(all[k].key);
-            renderList();
-            setSyncStatus(t("memory-synced", "Synced"));
-            busy = false;
+            try {
+                if (!isAuthenticated()) throw new Error("no session");
+                var response = await fetch("/api/user/memory", {
+                    method: "DELETE", headers: headers(), credentials: "same-origin",
+                    mode: "same-origin", redirect: "error",
+                });
+                if (!response.ok) throw new Error("clear failed");
+                entries = [];
+                save(entries);
+                renderList();
+                setSyncStatus(t("memory-synced", "Synced"));
+            } catch (err) {
+                setSyncStatus(t("status-offline", "Offline"));
+            } finally {
+                busy = false;
+            }
         }
     });
     document.addEventListener("input", function (e) {
