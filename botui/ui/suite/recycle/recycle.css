@@ -1,11 +1,28 @@
 /* Recycle Bin (#1154) */
+body:has(> .gb-recycle) {
+    margin: 0;
+    height: 100vh;
+    height: 100dvh;
+}
 .gb-recycle {
     container: recycle / inline-size;
     display: flex;
     flex-direction: column;
     height: 100%;
+    min-height: 0;
+    min-width: 0;
+    overflow-y: auto;
+    overflow-wrap: anywhere;
     background: var(--id-paper);
     color: var(--id-ink);
+}
+.gb-recycle .recycle-toolbar,
+.gb-recycle .recycle-status { flex-shrink: 0; }
+.gb-recycle button {
+    min-width: 0;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
 }
 .gb-recycle .recycle-toolbar {
     display: flex;
@@ -68,7 +85,16 @@
 }
 .gb-recycle .recycle-status-action:hover { background: var(--id-surface-solid); }
 .gb-recycle .recycle-status-action:focus-visible { box-shadow: var(--id-focus); }
-.gb-recycle .recycle-list { flex: 1; overflow-y: auto; padding: var(--id-space-3) var(--id-space-4); }
+.gb-recycle .recycle-list {
+    flex: 1;
+    min-height: 7rem;
+    overflow-y: auto;
+    padding: var(--id-space-3) var(--id-space-4);
+}
+.gb-recycle .recycle-list:focus-visible {
+    outline: 2px solid var(--id-accent);
+    outline-offset: -2px;
+}
 .gb-recycle .recycle-item {
     display: flex;
     align-items: center;
@@ -153,16 +179,19 @@
 }
 .gb-window-narrow .gb-recycle .recycle-list { padding: var(--id-space-2) var(--id-space-3); }
 
-/* Let tall status messages leave the screen along with the toolbar. */
-.gb-window-narrow .gb-recycle {
-    display: block;
-    overflow-y: auto;
-}
-.gb-window-narrow .gb-recycle .recycle-list { overflow: visible; }
-@media (max-width: 600px), (max-height: 480px) {
-    .gb-recycle {
-        display: block;
-        overflow-y: auto;
+/* Switch the children to their natural height in narrow panes, including
+   windows embedded in a wide desktop. The root owns the vertical scroll. */
+@container recycle (max-width: 600px) {
+    .gb-recycle .recycle-toolbar h2 { flex-basis: 100%; }
+    .gb-recycle .recycle-toolbar button { flex: 1 1 8rem; }
+    .gb-recycle .recycle-list {
+        flex: none;
+        overflow: visible;
+        padding-bottom: calc(var(--id-space-3) + env(safe-area-inset-bottom, 0px));
     }
-    .gb-recycle .recycle-list { overflow: visible; }
+    .gb-recycle .recycle-status-text { flex-basis: 100%; }
+    .gb-recycle .recycle-status-action { flex: 1 1 7rem; }
+}
+@media (max-height: 480px) {
+    .gb-recycle .recycle-list { flex: none; overflow: visible; }
 }
