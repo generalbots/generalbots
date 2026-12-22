@@ -50,7 +50,7 @@ pub struct RateLimitConfig {
     pub requests_per_day: u32,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct ApiKey {
     pub id: Uuid,
     pub user_id: Uuid,
@@ -71,7 +71,17 @@ pub struct ApiKey {
     pub metadata: HashMap<String, String>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+impl std::fmt::Debug for ApiKey {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ApiKey")
+            .field("id", &self.id)
+            .field("status", &self.status)
+            .field("expires_at", &self.expires_at)
+            .finish_non_exhaustive()
+    }
+}
+
+#[derive(Clone, Serialize, Deserialize)]
 pub struct CreateApiKeyRequest {
     pub name: String,
     pub description: Option<String>,
@@ -83,10 +93,27 @@ pub struct CreateApiKeyRequest {
     pub metadata: Option<HashMap<String, String>>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+impl std::fmt::Debug for CreateApiKeyRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("CreateApiKeyRequest")
+            .field("scope_count", &self.scopes.len())
+            .field("expires_in_days", &self.expires_in_days)
+            .finish_non_exhaustive()
+    }
+}
+
+#[derive(Clone, Serialize, Deserialize)]
 pub struct CreateApiKeyResponse {
     pub key: ApiKey,
     pub secret: String,
+}
+
+impl std::fmt::Debug for CreateApiKeyResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("CreateApiKeyResponse")
+            .field("key", &self.key)
+            .finish_non_exhaustive()
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -129,7 +156,14 @@ mod tests {
             metadata: None,
         };
 
+        assert!(!format!("{request:?}").contains("Test Key"));
         let response = manager.create_key(user_id, request).await.expect("Create failed");
+        let diagnostic = format!("{response:#?}");
+        assert!(diagnostic.contains("Active"));
+        assert!(!diagnostic.contains(&response.secret));
+        assert!(!diagnostic.contains(&response.key.key_prefix));
+        assert!(!diagnostic.contains(&response.key.key_hash));
+        assert!(!diagnostic.contains("Test Key"));
 
         assert!(response.secret.starts_with(API_KEY_PREFIX));
         assert_eq!(response.key.user_id, user_id);
