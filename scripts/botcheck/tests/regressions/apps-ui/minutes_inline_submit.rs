@@ -3,6 +3,15 @@
 use rquickjs::{Context, Runtime};
 
 const INLINE: &str = include_str!("../../../../../botui/ui/suite/minutes/minutes-inline.js");
+#[test]
+fn meeting_notes_use_scoped_drafts_without_credential_derived_keys() {
+    assert!(!INLINE.contains("localStorage"));
+    assert!(!INLINE.contains("GBSession.token("));
+    assert!(INLINE.contains("if (!scope || !user || !id)"));
+    assert!(INLINE.contains("window.GBOfflineDraft"));
+    assert!(INLINE.contains("box.__minutesOwner !== active"));
+}
+
 const HARNESS: &str = r#"
 const handlers = {submit: [], click: [], "htmx:afterSwap": []};
 const button = {}, feedback = {setAttribute() {}};
