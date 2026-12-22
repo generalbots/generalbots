@@ -361,7 +361,7 @@
 </div>
 
 <!-- Modal loaded via HTMX -->
-<div hx-get="/suite/tickets/partials/new-ticket-modal.html" hx-trigger="load" hx-swap="none" id="tickets-modal-container" data-gb-app="tickets"></div>
+<div hx-get="/suite/tickets/partials/new-ticket-modal.html" hx-trigger="load" hx-swap="innerHTML" id="tickets-modal-container" data-gb-app="tickets"></div>
 
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="status-loading">Loading…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
