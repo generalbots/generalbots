@@ -166,7 +166,11 @@
     border-left: 0;
 }
 
-#research-app { position: relative; min-height: 0; }
+#research-app { position: relative; min-height: 0; height: 100%; }
+#research-app .research-main { min-width: 0; min-height: 0; }
+#research-app .search-input-wrapper textarea { min-width: 0; }
+#research-app .answer-actions { flex-wrap: wrap; }
+#research-app .suggestions-panel { box-sizing: border-box; }
 #research-app .search-options { flex-wrap: wrap; gap: 8px; }
 #research-app .sources-list[hidden] { display: none; }
 #research-app .source-card, #research-app .source-detail-card {
@@ -177,3 +181,36 @@
     #research-app .sources-panel { top: 0; max-width: 100%; }
 }
 @media (min-width: 769px) { #research-menu { display: none; } }
+
+@container research-shell (max-width: 768px) {
+    #research-app .research-main {
+        overflow-y: auto;
+        overflow-wrap: anywhere;
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    #research-app .research-main > :is(.search-header, .suggestions-panel, .results-container) {
+        flex: none;
+        min-width: 0;
+        max-width: 100%;
+        box-sizing: border-box;
+        overflow: visible;
+    }
+    #research-app .results-container { padding: var(--id-space-3); }
+    #research-app .suggestions-panel:not(.hidden) + .results-container:not(:has(*)) { padding: 0; }
+    #research-app :is(.suggestion-cards, .sources-preview-list) {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    #research-app .answer-content :is(pre, table) {
+        display: block;
+        box-sizing: border-box;
+        max-width: 100%;
+        overflow-x: auto;
+        overscroll-behavior-x: contain;
+    }
+    #research-app .answer-content img { max-width: 100%; height: auto; }
+    #research-app :is(.search-btn, .option-toggle, .answer-actions button) {
+        min-height: 44px;
+        max-width: 100%;
+        white-space: normal;
+    }
+}
