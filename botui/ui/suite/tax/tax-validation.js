@@ -44,6 +44,9 @@
   function closeDialog(overlay) {
     if (!overlay || !overlay.classList.contains("active")) return;
     overlay.classList.remove("active");
+    var status = overlay.querySelector("#taxSubmitStatus");
+    var context = overlay.closest(".tax-app").querySelector("#taxContext");
+    if (status && context) context.after(status);
     clearErrors();
     var trigger = overlay.returnFocus;
     overlay.returnFocus = null;
@@ -192,6 +195,9 @@
   function setState(state, detail) {
     var node = document.getElementById("taxSubmitStatus");
     if (!node) return;
+    var root = node.closest(".tax-app");
+    var footer = root && root.querySelector(".modal-overlay.active .modal-footer");
+    if (state && footer) footer.before(node);
     node.hidden = !state;
     node.dataset.state = state || "";
     if (!state) { node.innerHTML = ""; return; }

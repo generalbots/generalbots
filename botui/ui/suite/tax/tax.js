@@ -292,7 +292,6 @@ async function loadSpedStatus() {
     setSpedRetry(true);
   }
 }
-
 function setSubmitState(state, detail) {
   if (!window.GBTaxValidation) return;
   TaxValidation.setState(state, detail || '');
@@ -414,8 +413,7 @@ async function postCte() {
   }
 }
 
-TaxValidation.bindDialogs(taxRoot);
-
+if (TaxValidation.bindDialogs) TaxValidation.bindDialogs(taxRoot);
 document.getElementById('btnSalvarNfe').addEventListener('click', postNfe);
 document.getElementById('btnSalvarNfse').addEventListener('click', postNfse);
 document.getElementById('btnSalvarCte').addEventListener('click', postCte);
@@ -425,7 +423,6 @@ document.getElementById('btnAddProduto').addEventListener('click', () => {
   const row = TaxValidation.appendProductRow(container);
   row.querySelector('.produto-desc').focus();
 });
-
 const spedRetry = document.getElementById('btnRetrySped');
 if (spedRetry) spedRetry.addEventListener('click', loadSpedStatus);
 

@@ -386,3 +386,13 @@
 .tax-submit-status[data-state="rejected"] { border-color: var(--id-danger-line); background: var(--id-danger-soft); color: var(--id-danger-text); }
 .tax-submit-status[data-state="submitting"],
 .tax-submit-status[data-state="checking"] { border-color: var(--id-warn); background: var(--id-warn-soft); color: var(--id-warn-text); }
+
+.tax-app .modal .tax-submit-status:not([hidden]) {
+  margin: var(--id-space-3);
+  overflow-wrap: anywhere;
+}
+.tax-app .tax-error-summary button {
+  min-height: 44px;
+  overflow-wrap: anywhere;
+}
+.tax-app .tax-error-summary button:focus-visible { box-shadow: var(--id-focus); }
