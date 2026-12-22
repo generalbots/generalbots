@@ -276,17 +276,21 @@
             }
             var tab = event.target && event.target.closest ? event.target.closest(".products-tab") : null;
             if (tab && ownsNode(tab)) {
-                queryAll(".products-tab").forEach(function (item) { item.classList.remove("active"); });
+                queryAll(".products-tab").forEach(function (item) {
+                    item.classList.toggle("active", item === tab);
+                    item.setAttribute("aria-pressed", String(item === tab));
+                });
                 queryAll(".products-view").forEach(function (item) { item.classList.remove("active"); });
-                tab.classList.add("active");
                 var targetView = byId(root, "products-" + tab.dataset.view + "-view");
                 if (targetView) targetView.classList.add("active");
                 return;
             }
-            var viewBtn = event.target && event.target.closest ? event.target.closest(".view-btn") : null;
+            var viewBtn = event.target && event.target.closest ? event.target.closest(".products-container .view-btn") : null;
             if (viewBtn && ownsNode(viewBtn)) {
-                queryAll(".view-btn").forEach(function (item) { item.classList.remove("active"); });
-                viewBtn.classList.add("active");
+                queryAll(".products-container .view-btn").forEach(function (item) {
+                    item.classList.toggle("active", item === viewBtn);
+                    item.setAttribute("aria-pressed", String(item === viewBtn));
+                });
                 var grid = byId(root, "products-grid");
                 if (!grid) return;
                 if (viewBtn.dataset.view === "list") grid.classList.add("list-view");
