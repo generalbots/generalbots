@@ -31,7 +31,7 @@ if [ "${1:-}" = "--user" ]; then
   if [ -n "${GB_BOTSERVER_FEATURES:-}" ]; then
     features=(--features "$GB_BOTSERVER_FEATURES")
   fi
-  build_packages=(-p botgateway -p botrealtime-role -p botoffice -p botagents -p botinference -p botvibe-control -p botvibe-host -p botmail -p botscheduler -p botintegrationworker -p botui)
+  build_packages=(-p botserver -p botgateway -p botrealtime-role -p botoffice -p botagents -p botinference -p botvibe-control -p botvibe-host -p botmail -p botscheduler -p botintegrationworker -p botui)
   if [[ "${GB_SERVER_ROLE:-}" == all ]]; then
     build_packages=(-p botserver -p botui)
   fi
