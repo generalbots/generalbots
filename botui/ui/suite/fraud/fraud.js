@@ -29,16 +29,37 @@ fraudRoot.querySelectorAll('.tab').forEach(tab => {
   });
 });
 
+function dismissFraudDialog(modal) {
+  if (!modal || !modal.classList.contains('active')) return;
+  modal.classList.remove('active');
+  const trigger = modal.returnFocus;
+  modal.returnFocus = null;
+  if (trigger && trigger.isConnected) trigger.focus();
+}
+
 fraudRoot.querySelectorAll('[data-close]').forEach(btn => {
   btn.addEventListener('click', () => {
     const modal = fraudRoot.querySelector(`#${btn.dataset.close}`);
-    if (modal) modal.classList.remove('active');
+    dismissFraudDialog(modal);
   });
 });
 
 fraudRoot.querySelectorAll('.modal-overlay').forEach(overlay => {
   overlay.addEventListener('click', (e) => {
-    if (e.target === overlay) overlay.classList.remove('active');
+    if (e.target === overlay) dismissFraudDialog(overlay);
+  });
+  overlay.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      e.stopPropagation();
+      dismissFraudDialog(overlay);
+    }
+    if (e.key !== 'Tab') return;
+    const controls = overlay.querySelectorAll('button:enabled, input:enabled, select:enabled, textarea:enabled');
+    const first = controls[0], last = controls[controls.length - 1];
+    if (first && e.target === (e.shiftKey ? first : last)) {
+      e.preventDefault();
+      (e.shiftKey ? last : first).focus();
+    }
   });
 });
 
