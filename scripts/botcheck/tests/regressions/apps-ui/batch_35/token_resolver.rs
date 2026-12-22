@@ -266,6 +266,16 @@ fn conversation_grants_stay_in_memory_and_out_of_history_urls() {
 }
 
 #[test]
+fn chat_boot_does_not_import_or_persist_url_credentials() {
+    let text = read("botui/ui/suite/chat/chat-init_a.js");
+    check(token_reads(&text).is_empty(), "chat boot uses the shared token resolver");
+    check(text.contains("cleanUrl.searchParams.delete(key)"), "drop credential parameters");
+    check(!text.contains("setTokens("), "no sign-in through chat URLs");
+    check(!text.contains("encodeURIComponent(window.location.href)"), "clean return URL");
+    check(!text.contains(r#"setItem("gb-access-token""#), "no token persistence");
+}
+
+#[test]
 fn shared_storage_keeps_legacy_fallbacks_and_is_the_only_sanctioned_reader() {
     let storage_text = read(STORAGE);
     let storage_keys = token_reads(&storage_text);
