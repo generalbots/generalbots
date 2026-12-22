@@ -12,6 +12,8 @@
 /* Header */
 .billing-header {
     display: flex;
+    flex-wrap: wrap;
+    gap: var(--id-space-3);
     align-items: center;
     justify-content: space-between;
     padding: 16px 24px;
@@ -21,6 +23,7 @@
 
 .billing-header-left {
     display: flex;
+    min-width: 0;
     align-items: center;
     gap: 24px;
 }
@@ -33,10 +36,15 @@
 
 .billing-tabs {
     display: flex;
+    overflow-x: auto;
+    min-width: 0;
+    padding: var(--id-space-1);
     gap: 4px;
 }
 
 .billing-tab {
+    flex: none;
+    min-height: 44px;
     padding: 8px 16px;
     background: transparent;
     border: none;
@@ -60,6 +68,8 @@
 
 .billing-header-right {
     display: flex;
+    flex-wrap: wrap;
+    min-width: 0;
     align-items: center;
     gap: 12px;
 }
@@ -83,6 +93,7 @@
 
 .billing-search input {
     flex: 1;
+    min-width: 0;
     background: transparent;
     border: none;
     color: var(--text, var(--id-ink));
