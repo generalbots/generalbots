@@ -24,6 +24,7 @@
     "registerProcessor('" + WORKLET_NAME + "', GBDuplexTap);";
 
   var a = {
+    micVersion: 0,
     stream: null,
     micCtx: null,
     micSource: null,
@@ -71,6 +72,8 @@
   }
 
   function stopMic() {
+    a.micVersion++;
+    a.onSamples = null;
     if (a.worklet) {
       try {
         a.worklet.port.onmessage = null;
@@ -160,7 +163,7 @@
     }
     var url = URL.createObjectURL(new Blob([WORKLET_SOURCE], { type: "application/javascript" }));
     return ctx.audioWorklet.addModule(url).then(function () {
-      try { URL.revokeObjectURL(url); } catch (e) {   }
+      if (ctx !== a.micCtx || source !== a.micSource) return;
       var node = new window.AudioWorkletNode(ctx, WORKLET_NAME, {
         numberOfInputs: 1,
         numberOfOutputs: 1,
@@ -173,9 +176,9 @@
       node.connect(mute);
       mute.connect(ctx.destination);
       node.port.onmessage = function (event) {
-        if (event.data) handleSamples(event.data.samples, ctx.sampleRate, event.data.rms);
+        if (a.worklet === node && event.data) handleSamples(event.data.samples, ctx.sampleRate, event.data.rms);
       };
-    });
+    }).finally(function () { URL.revokeObjectURL(url); });
   }
 
   function setupScriptProcessor(ctx, source) {
@@ -184,6 +187,7 @@
     mute.gain.value = 0;
     a.processor = node;
     node.onaudioprocess = function (event) {
+      if (a.processor !== node) return;
       var channel = event.inputBuffer.getChannelData(0);
       var copy = new Float32Array(channel.length);
       copy.set(channel);
@@ -200,6 +204,8 @@
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       return Promise.reject(new Error("microphone API unavailable"));
     }
+    stopMic();
+    var version = a.micVersion;
     a.onSamples = onSamples;
     return navigator.mediaDevices.getUserMedia({
       audio: {
@@ -210,6 +216,11 @@
         autoGainControl: true,
       },
     }).then(function (stream) {
+      if (version !== a.micVersion || document.hidden) {
+        stream.getTracks().forEach(function (track) { track.stop(); });
+        if (version === a.micVersion) stopMic();
+        return;
+      }
       a.stream = stream;
       var Ctx = window.AudioContext || window.webkitAudioContext;
       a.micCtx = new Ctx();
@@ -219,8 +230,12 @@
       a.resample = { phase: 0, last: 0 };
       a.micSource = a.micCtx.createMediaStreamSource(stream);
       return setupWorklet(a.micCtx, a.micSource).catch(function () {
-        setupScriptProcessor(a.micCtx, a.micSource);
+        if (version === a.micVersion) setupScriptProcessor(a.micCtx, a.micSource);
       });
+    }).catch(function (error) {
+      if (version !== a.micVersion) return;
+      stopMic();
+      throw error;
     });
   }
 
