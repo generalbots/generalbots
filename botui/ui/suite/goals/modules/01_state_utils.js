@@ -118,7 +118,9 @@
       else if (type === "error") window.GBAlerts.error("Goals", message);
       else window.GBAlerts.info("Goals", message);
     } else {
-      gbLog.debug(`[${type}] ${message}`);
+      if (window.gbLog && typeof window.gbLog.debug === "function") {
+        window.gbLog.debug(`[${type}] ${message}`);
+      }
     }
   }
 

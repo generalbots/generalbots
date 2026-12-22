@@ -192,6 +192,7 @@
     html += '<div class="form-actions"><button type="button" class="btn-secondary" data-growth-plan-new>' +
       escapeHtml(t("goals-plan-create", "Create editable plan")) + "</button></div></div>";
     root.innerHTML = html;
+    G.status("");
     G.bindDraftEvents(root);
   };
 

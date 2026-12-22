@@ -205,9 +205,25 @@
         "Baseline not provided; amounts stay provisional until you add an authorized source.")) + "</p>";
     }
     html += G.unresolvedHtml(draft.unresolved_inputs);
-    html += objectivesHtml(draft.objectives || []);
-    html += contributionsHtml(draft.contributions || []);
-    html += initiativesHtml(draft.initiatives || [], draft.objectives || []);
+    // #4294 — a detail-scoped draft marks unrelated org units included=false.
+    // Keep the editable plan scoped to the included units instead of showing
+    // every department's proposal as if it were part of the focus.
+    const includedUnitIds = new Set((draft.org_units || [])
+      .filter(function (unit) { return unit && unit.included !== false; })
+      .map(function (unit) { return String(unit.id); }));
+    const hasScopedUnits = Array.isArray(draft.org_units) && draft.org_units.some(function (unit) {
+      return unit && unit.included === false;
+    });
+    const inScope = function (item) {
+      if (!hasScopedUnits) return true;
+      if (!item || !item.unit_id) return true;
+      return includedUnitIds.has(String(item.unit_id));
+    };
+    const visibleObjectives = (draft.objectives || []).filter(inScope);
+    const visibleContributions = (draft.contributions || []).filter(inScope);
+    html += objectivesHtml(visibleObjectives);
+    html += contributionsHtml(visibleContributions);
+    html += initiativesHtml(draft.initiatives || [], visibleObjectives);
     html += workItemsHtml(draft.work_items || []);
     html += '<div class="growth-plan-refine">' +
       '<label for="growth-plan-refine-input">' +
@@ -231,6 +247,7 @@
     html += G.manualFallbackHtml();
     html += "</div>";
     root.innerHTML = html;
+    G.status("");
     G.bindDraftEvents(root);
   };
 

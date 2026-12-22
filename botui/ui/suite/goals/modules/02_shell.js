@@ -22,7 +22,9 @@
     });
     bindEvents();
     bindSearch();
-    gbLog.debug("Goals module initialized");
+    if (window.gbLog && typeof window.gbLog.debug === "function") {
+      window.gbLog.debug("Goals module initialized");
+    }
   }
 
   function bindEvents() {
