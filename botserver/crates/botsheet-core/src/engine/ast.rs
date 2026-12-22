@@ -202,7 +202,6 @@ impl<'a> Parser<'a> {
                     self.next();
                     let arg_start = self.pos;
                     let mut args: Vec<Expr> = Vec::new();
-                    let mut depth = 0usize;
                     let arg_end;
                     loop {
                         if self.at_end() {
@@ -215,27 +214,19 @@ impl<'a> Parser<'a> {
                                 .tokens
                                 .get(self.pos.saturating_sub(1))
                                 .is_some_and(|token| matches!(&token.kind, TokenKind::Str(_)));
-                            if depth == 0 && trailing_string {
+                            if trailing_string {
                                 arg_end = self.pos;
                                 break;
                             }
                             return Err(format!("unterminated call to {name}"));
                         }
                         match self.peek().kind {
-                            TokenKind::RParen if depth == 0 => {
+                            TokenKind::RParen => {
                                 arg_end = self.pos;
                                 self.next();
                                 break;
                             }
-                            TokenKind::LParen => {
-                                depth += 1;
-                                self.next();
-                            }
-                            TokenKind::RParen => {
-                                depth = depth.saturating_sub(1);
-                                self.next();
-                            }
-                            TokenKind::Comma if depth == 0 => {
+                            TokenKind::Comma => {
                                 self.next();
                             }
                             _ => {
@@ -428,7 +419,7 @@ mod tests {
 
     #[test]
     fn accepts_call_missing_final_parenthesis_at_end_of_formula() {
-        let expr = parse_ok(r#""2023: "&TEXT(IFERROR(1/2,0),"0.0%)""#);
+        let expr = parse_ok(r#""2023: "&TEXT(IFERROR((1/2)/4,0),"0.0%)""#);
         let Expr::Binary { op, right, .. } = expr else {
             panic!("expected concat with TEXT");
         };

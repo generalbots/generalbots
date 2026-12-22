@@ -187,19 +187,19 @@ pub(super) fn plan_to_import_result(
     let mut task_uid_map: HashMap<u32, Uuid> = HashMap::new();
     let mut wbs_levels: Vec<u32> = Vec::new();
 
+    // `Plan::ordered_tasks()` intentionally filters the UID-0 project summary
+    // row out of its result, so account for it before walking the ordered rows
+    // to keep the skipped count and warning explicit.
+    for _ in plan.tasks.iter().filter(|task| task.uid == 0) {
+        stats.tasks_skipped += 1;
+        warnings.push(warning(
+            "MPP_SUMMARY_TASK_UID_ZERO",
+            "Task UID 0 is the project summary row and is represented by the project itself; it was not imported as a work task.",
+        ));
+    }
+
     for (row, source) in ordered.iter().enumerate() {
         let source = *source;
-        // MS Project reserves task UID 0 for the project summary row. Check it
-        // before name/date validation so an undated or unnamed summary row is
-        // still reported as the project summary instead of a missing field.
-        if source.uid == 0 {
-            stats.tasks_skipped += 1;
-            warnings.push(warning(
-                "MPP_SUMMARY_TASK_UID_ZERO",
-                "Task UID 0 is the project summary row and is represented by the project itself; it was not imported as a work task.",
-            ));
-            continue;
-        }
         let name = match source.name.as_deref().map(str::trim) {
             Some(value) if !value.is_empty() => value.to_string(),
             _ => {
