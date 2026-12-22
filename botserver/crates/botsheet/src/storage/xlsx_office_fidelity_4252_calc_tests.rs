@@ -392,7 +392,7 @@ fn one_unit_correction_reconciles_dependents_other_months_and_charts() {
         .collect();
     let expected_changed: BTreeSet<(String, String)> = expected_after
         .iter()
-        .map(|(sheet_name, key, _)| (sheet_name.to_string(), key.to_string()))
+        .map(|(sheet_name, key, _)| (sheet_name.to_string(), cell_key(key)))
         .collect();
     assert_eq!(changed, expected_changed, "complete dependent set");
 
