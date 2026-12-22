@@ -2,6 +2,9 @@ use super::*;
 
 impl CsrfManager {
     pub fn new(config: CsrfConfig, secret: &[u8]) -> Result<Self> {
+        if !crate::credential_fields::valid_cookie_name(&config.cookie_name) {
+            return Err(anyhow!("Invalid CSRF cookie name"));
+        }
         if secret.len() < 32 {
             return Err(anyhow!("CSRF secret must be at least 32 bytes"));
         }
@@ -167,7 +170,11 @@ impl CsrfManager {
     pub fn build_cookie(&self, token: &str) -> String {
         let now = Utc::now();
         let expiry = CsrfToken::expiry(now, self.config.token_expiry_minutes);
-        let max_age = (expiry - now).num_seconds().max(0);
+        let (token, max_age) = if crate::credential_fields::valid_cookie_value(token) {
+            (token, (expiry - now).num_seconds().max(0))
+        } else {
+            ("", 0)
+        };
         let secure = if self.config.cookie_secure
             || self.config.cookie_same_site == SameSite::None
             || self.config.cookie_name.starts_with("__Secure-")

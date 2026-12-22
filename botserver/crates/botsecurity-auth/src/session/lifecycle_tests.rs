@@ -39,6 +39,41 @@ fn device_diagnostics_omit_user_agent_and_fingerprint() {
 }
 
 #[test]
+fn invalid_session_ids_clear_the_cookie_instead_of_adding_attributes() {
+    let config = SessionConfig::default();
+    let mut session = Session::new(Uuid::new_v4(), &config);
+    let manager = SessionManager::new(InMemorySessionStore::new(), config);
+    for value in [
+        "",
+        "sample; Domain=example.invalid",
+        "one,two",
+        "sample\r\nother",
+    ] {
+        session.id = value.into();
+        assert_eq!(
+            manager.build_cookie(&session),
+            manager.build_logout_cookie()
+        );
+    }
+}
+
+#[tokio::test]
+async fn invalid_cookie_name_rejects_creation_before_storage() {
+    let config = SessionConfig {
+        cookie_name: "bad;name".into(),
+        ..SessionConfig::default()
+    };
+    let store = InMemorySessionStore::new();
+    let manager = SessionManager::new(store.clone(), config);
+    assert!(manager
+        .create_session(Uuid::new_v4(), None, None, false)
+        .await
+        .is_err());
+    assert!(store.sessions.read().await.is_empty());
+    assert!(manager.build_logout_cookie().is_empty());
+}
+
+#[test]
 fn remember_me_cookie_is_http_only_and_limited_to_one_day() {
     let config = SessionConfig {
         idle_timeout_minutes: 3 * 24 * 60,

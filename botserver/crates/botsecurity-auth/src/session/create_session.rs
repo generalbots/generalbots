@@ -29,6 +29,9 @@ impl<S: SessionStore> SessionManager<S> {
         user_agent: Option<&str>,
         remember_me: bool,
     ) -> Result<Session> {
+        if !crate::credential_fields::valid_cookie_name(&self.config.cookie_name) {
+            return Err(anyhow!("Invalid session cookie name"));
+        }
         if self.config.max_concurrent_sessions == 0 {
             return Err(anyhow!("Session creation is disabled"));
         }
@@ -132,6 +135,9 @@ impl<S: SessionStore> SessionManager<S> {
         ip_address: Option<String>,
         user_agent: Option<&str>,
     ) -> Result<Option<Session>> {
+        if !crate::credential_fields::valid_cookie_name(&self.config.cookie_name) {
+            return Err(anyhow!("Invalid session cookie name"));
+        }
         let old_session = match self.store.get(old_session_id).await? {
             Some(s) if s.is_valid() => s,
             _ => return Ok(None),
@@ -182,7 +188,7 @@ impl<S: SessionStore> SessionManager<S> {
     }
 
     pub fn build_cookie(&self, session: &Session) -> String {
-        if !session.is_valid() {
+        if !session.is_valid() || !crate::credential_fields::valid_cookie_value(&session.id) {
             return self.build_logout_cookie();
         }
         // A longer server-side "remember me" deadline does not authorize a
@@ -200,6 +206,9 @@ impl<S: SessionStore> SessionManager<S> {
 
     fn format_cookie(&self, id: &str, max_age: i64) -> String {
         let name = &self.config.cookie_name;
+        if !crate::credential_fields::valid_cookie_name(name) {
+            return String::new();
+        }
         let same_site = self.config.cookie_same_site;
         let secure = if self.config.cookie_secure
             || same_site == SameSite::None

@@ -2,6 +2,20 @@
 
 use axum::http::HeaderMap;
 
+/// Cookie names share the HTTP token grammar. Validate the configured name
+/// before interpolating it into a Set-Cookie field.
+pub(crate) fn valid_cookie_name(name: &str) -> bool {
+    axum::http::HeaderName::from_bytes(name.as_bytes()).is_ok()
+}
+
+/// RFC 6265 cookie-octet, excluding quoted strings and empty credentials.
+pub(crate) fn valid_cookie_value(value: &str) -> bool {
+    !value.is_empty()
+        && value.bytes().all(
+            |byte| matches!(byte, 0x21 | 0x23..=0x2b | 0x2d..=0x3a | 0x3c..=0x5b | 0x5d..=0x7e),
+        )
+}
+
 pub(crate) fn cookie_value<'a>(
     fields: impl IntoIterator<Item = &'a str>,
     name: &str,
@@ -18,7 +32,7 @@ pub(crate) fn cookie_value<'a>(
             continue;
         }
         let value = value.trim();
-        if value.is_empty() || found.is_some_and(|prior: &str| prior != value) {
+        if !valid_cookie_value(value) || found.is_some_and(|prior: &str| prior != value) {
             return None;
         }
         found = Some(value);

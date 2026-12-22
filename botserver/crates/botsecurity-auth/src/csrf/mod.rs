@@ -281,6 +281,19 @@ mod tests {
     }
 
     #[test]
+    fn test_invalid_csrf_cookie_input_cannot_change_attributes() {
+        let manager = create_test_manager();
+        let cookie = manager.build_cookie("sample; Domain=example.invalid");
+        assert!(cookie.starts_with("csrf_token=; Path=/; Max-Age=0"));
+        assert!(!cookie.contains("Domain="));
+        let config = CsrfConfig {
+            cookie_name: "csrf; other".into(),
+            ..CsrfConfig::default()
+        };
+        assert!(CsrfManager::new(config, &[1; 32]).is_err());
+    }
+
+    #[test]
     fn test_build_cookie() {
         let manager = create_test_manager();
         let cookie = manager.build_cookie("test-token");
