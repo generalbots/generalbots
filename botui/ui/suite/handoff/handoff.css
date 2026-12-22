@@ -223,6 +223,20 @@
         max-width: 100%;
     }
     .handoff-stat-card { padding: var(--id-space-2); overflow-wrap: anywhere; }
+    .handoff-item-header,
+    .handoff-item-meta {
+        flex-wrap: wrap;
+        gap: var(--id-space-2);
+        overflow-wrap: anywhere;
+    }
+    .handoff-item-actions button { min-height: 44px; }
+    .handoff-view :is(.analytics-cards, .channels-grid, .csat-grid, .handoff-sla-grid) {
+        grid-template-columns: minmax(0, 1fr);
+        overflow-wrap: anywhere;
+    }
+    .handoff-view :is(.handoff-queue, .handoff-summary, .analytics-cards, .channels-grid, .csat-grid, .handoff-sla-grid) {
+        padding: var(--id-space-3);
+    }
 }
 
 @media (max-height: 520px) {
