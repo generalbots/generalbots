@@ -13,6 +13,12 @@ fn session_ttl_ms(session: &Session) -> Result<i64> {
     Ok(ttl)
 }
 
+// Other consumers use session:<id>:<field> for unrelated, non-auth state.
+fn is_session_key(key: &str) -> bool {
+    key.strip_prefix(SESSION_KEY_PREFIX)
+        .is_some_and(|id| !id.is_empty() && !id.contains(':'))
+}
+
 fn decode_session(key: &str, value: &str) -> Result<Session> {
     let session: Session =
         serde_json::from_str(value).map_err(|_| anyhow!("Invalid stored session"))?;
@@ -52,7 +58,7 @@ impl SessionStore for RedisSessionStore {
         let client = self.client.clone();
         let key = self.session_key(&session.id);
         async move {
-            if !session.is_valid() || session.id.is_empty() {
+            if !session.is_valid() || !is_session_key(&key) {
                 return Err(anyhow!("Invalid session"));
             }
             let mut conn = client
@@ -87,6 +93,9 @@ impl SessionStore for RedisSessionStore {
         let key = self.session_key(session_id);
 
         async move {
+            if !is_session_key(&key) {
+                return Ok(None);
+            }
             let mut conn = client
                 .get_multiplexed_async_connection()
                 .await
@@ -110,6 +119,9 @@ impl SessionStore for RedisSessionStore {
         let key = self.session_key(&session.id);
         let session = session.clone();
         async move {
+            if !is_session_key(&key) {
+                return Err(anyhow!("Invalid session key"));
+            }
             // WATCH is connection-scoped. Keep this connection private to the
             // update, including retries after a competing touch or revoke.
             let mut conn = client
@@ -159,6 +171,9 @@ impl SessionStore for RedisSessionStore {
         let key = self.session_key(session_id);
 
         async move {
+            if !is_session_key(&key) {
+                return Err(anyhow!("Invalid session key"));
+            }
             let mut conn = client
                 .get_multiplexed_async_connection()
                 .await
@@ -174,52 +189,80 @@ impl SessionStore for RedisSessionStore {
         }
     }
 
-    fn get_user_sessions(&self, user_id: uuid::Uuid) -> impl std::future::Future<Output = Result<Vec<Session>>> + Send {
-        let client = self.client.clone();
-        let prefix = SESSION_KEY_PREFIX.to_string();
-
-        async move {
-            let mut conn = client
-                .get_multiplexed_async_connection()
-                .await
-                .map_err(|e| anyhow!("Redis connection error: {}", e))?;
-
-            let pattern = format!("{}*", prefix);
-            let keys: Vec<String> = redis::cmd("KEYS")
-                .arg(&pattern)
+    async fn get_user_sessions(&self, user_id: uuid::Uuid) -> Result<Vec<Session>> {
+        let mut conn = self
+            .client
+            .get_multiplexed_async_connection()
+            .await
+            .map_err(|_| anyhow!("Redis session connection failed"))?;
+        let mut cursor = 0_u64;
+        let mut sessions = std::collections::HashMap::new();
+        loop {
+            // SCAN may repeat keys, return an empty page, or exceed COUNT.
+            // Bound each value read and reuse one connection for the scan.
+            let (next, mut page): (u64, Vec<String>) = redis::cmd("SCAN")
+                .arg(cursor)
+                .arg("MATCH")
+                .arg(format!("{SESSION_KEY_PREFIX}*"))
+                .arg("COUNT")
+                .arg(128)
                 .query_async(&mut conn)
                 .await
-                .map_err(|e| anyhow!("Failed to list sessions: {}", e))?;
-
-            let mut sessions = Vec::new();
-
-            for key in keys {
-                let session_id = key.trim_start_matches(&prefix);
-                let store = Self { client: client.clone() };
-                if let Ok(Some(session)) = store.get(session_id).await {
+                .map_err(|_| anyhow!("Failed to scan sessions"))?;
+            page.retain(|key| is_session_key(key));
+            for keys in page.chunks(128) {
+                let values: Vec<Option<Vec<u8>>> = redis::cmd("MGET")
+                    .arg(keys)
+                    .query_async(&mut conn)
+                    .await
+                    .map_err(|_| anyhow!("Failed to read session batch"))?;
+                if values.len() != keys.len() {
+                    return Err(anyhow!("Incomplete session batch"));
+                }
+                for (key, value) in keys.iter().zip(values) {
+                    let Some(raw) = value else {
+                        // Expiry between SCAN and MGET is normal.
+                        continue;
+                    };
+                    let Ok(raw) = std::str::from_utf8(&raw) else {
+                        continue;
+                    };
+                    let Ok(session) = decode_session(key, raw) else {
+                        continue;
+                    };
                     if session.user_id == user_id && session.is_valid() {
-                        sessions.push(session);
+                        sessions.insert(session.id.clone(), session);
                     }
                 }
             }
-
-            Ok(sessions)
+            if next == 0 {
+                break;
+            }
+            cursor = next;
         }
+        Ok(sessions.into_values().collect())
     }
 
-    fn delete_user_sessions(&self, user_id: uuid::Uuid) -> impl std::future::Future<Output = Result<usize>> + Send {
-        let client = self.client.clone();
-
-        async move {
-            let sessions = Self { client: client.clone() }.get_user_sessions(user_id).await?;
-            let count = sessions.len();
-
-            for session in sessions {
-                Self { client: client.clone() }.delete(&session.id).await?;
-            }
-
-            Ok(count)
+    async fn delete_user_sessions(&self, user_id: uuid::Uuid) -> Result<usize> {
+        let sessions = self.get_user_sessions(user_id).await?;
+        if sessions.is_empty() {
+            return Ok(0);
         }
+        let mut conn = self
+            .client
+            .get_multiplexed_async_connection()
+            .await
+            .map_err(|_| anyhow!("Redis session connection failed"))?;
+        let mut count = 0;
+        for batch in sessions.chunks(128) {
+            let keys: Vec<_> = batch.iter().map(|s| self.session_key(&s.id)).collect();
+            count += redis::cmd("DEL")
+                .arg(keys)
+                .query_async::<usize>(&mut conn)
+                .await
+                .map_err(|_| anyhow!("Failed to delete session batch"))?;
+        }
+        Ok(count)
     }
 
     async fn cleanup_expired(&self) -> Result<usize> {
@@ -231,6 +274,19 @@ impl SessionStore for RedisSessionStore {
 mod tests {
     use super::*;
     use crate::session::SessionConfig;
+
+    #[test]
+    fn scan_ignores_non_auth_session_fields() {
+        assert!(is_session_key("session:example"));
+        for key in [
+            "session:",
+            "other:example",
+            "session:example:initialized",
+            "session:example:state",
+        ] {
+            assert!(!is_session_key(key));
+        }
+    }
 
     #[test]
     fn stored_session_must_match_the_requested_identity() -> Result<()> {
