@@ -45,6 +45,21 @@ mod tests {
     }
 
     #[test]
+    fn test_revocation_retention_covers_the_final_accepted_second() -> anyhow::Result<()> {
+        let mut manager = create_test_manager();
+        manager.config.leeway_seconds = 60;
+        let expires = Utc::now().timestamp() + 90;
+        let record = manager.revocation_record("sample-id", expires)?;
+        assert_eq!(record.expires_at.timestamp(), expires + 61);
+        manager.config.leeway_seconds = 0;
+        let record = manager.revocation_record("sample-id", expires)?;
+        assert_eq!(record.expires_at.timestamp(), expires + 1);
+        manager.config.leeway_seconds = u64::MAX;
+        assert!(manager.revocation_record("sample-id", expires).is_err());
+        Ok(())
+    }
+
+    #[test]
     fn test_generate_token_pair() {
         let manager = create_test_manager();
         let user_id = Uuid::new_v4();

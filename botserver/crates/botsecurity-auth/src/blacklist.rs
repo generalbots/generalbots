@@ -26,7 +26,7 @@ pub struct BlacklistEntry {
     pub jti: String,
     /// Instant at which the token was revoked.
     pub revoked_at: DateTime<Utc>,
-    /// Original token expiration instant (from the token's `exp` claim).
+    /// Last retention deadline, including any verification leeway.
     pub expires_at: DateTime<Utc>,
 }
 

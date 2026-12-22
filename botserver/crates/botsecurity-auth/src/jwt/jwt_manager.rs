@@ -269,9 +269,11 @@ impl JwtManager {
             .await
     }
 
-    /// Revokes a token with its original `exp` claim so the entry can be
-    /// pruned exactly when both revocation and expiration are in the past.
-    pub async fn revoke_token_with_expiry(&self, jti: &str, expires_at_epoch: i64) -> Result<()> {
+    pub(super) fn revocation_record(
+        &self,
+        jti: &str,
+        expires_at_epoch: i64,
+    ) -> Result<BlacklistEntry> {
         let now = Utc::now();
         let expires_at = match DateTime::<Utc>::from_timestamp(expires_at_epoch, 0) {
             Some(expiry) => expiry,
@@ -280,7 +282,19 @@ impl JwtManager {
                 access.max(refresh)
             }
         };
-        let entry = BlacklistEntry::new(jti.to_string(), now, expires_at);
+        // Validation accepts the final whole second of the configured
+        // leeway. Retain the record through that second on every backend.
+        let retain_until = i64::try_from(self.config.leeway_seconds)
+            .ok()
+            .and_then(|seconds| seconds.checked_add(1))
+            .and_then(Duration::try_seconds)
+            .and_then(|grace| expires_at.checked_add_signed(grace))
+            .ok_or_else(|| anyhow!("Invalid JWT revocation deadline"))?;
+        Ok(BlacklistEntry::new(jti.to_string(), now, retain_until))
+    }
+
+    pub async fn revoke_token_with_expiry(&self, jti: &str, expires_at_epoch: i64) -> Result<()> {
+        let entry = self.revocation_record(jti, expires_at_epoch)?;
         self.blacklist.insert(entry).await?;
         info!("Token revoked");
         Ok(())

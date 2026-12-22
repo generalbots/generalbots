@@ -56,14 +56,13 @@ impl BlacklistStore for RedisBlacklistStore {
             .map_err(|e| anyhow::anyhow!("Redis connection error ({:?})", e.kind()))?;
 
         let value = serde_json::to_string(&entry)?;
-        // TTL bounds growth: an entry can never outlive the original token
-        // expiration, so expire the key then. Revoked tokens must stay
-        // rejected for as long as they could still be presented.
-        let ttl_secs = (entry.expires_at - Utc::now()).num_seconds().max(1);
+        // Round up so Redis never drops the entry before the verifier's
+        // deadline, even when the request arrives partway through a second.
+        let ttl_ms = (entry.expires_at - Utc::now()).num_milliseconds().max(0) + 1;
 
-        redis::cmd("SETEX")
+        redis::cmd("PSETEX")
             .arg(Self::key(&entry.jti))
-            .arg(ttl_secs)
+            .arg(ttl_ms)
             .arg(&value)
             .query_async::<()>(&mut conn)
             .await
