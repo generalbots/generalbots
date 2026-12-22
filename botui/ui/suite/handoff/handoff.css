@@ -205,6 +205,31 @@
 .handoff-message[data-catchup="new"]{border-color:var(--id-warn)}
 .handoff-message[data-catchup-first]{box-shadow:0 0 0 2px var(--id-accent-soft)}
 @media(max-width:640px){.handoff-catchup{padding:8px}.handoff-catchup-list{padding-inline-start:14px}.handoff-catchup-item{grid-template-columns:minmax(0,1fr)}.handoff-catchup-text{white-space:normal;overflow-wrap:anywhere}}
+.gb-app.handoff-container {
+    container: handoff / inline-size;
+    overflow-y: auto;
+}
+
+@container handoff (max-width: 768px) {
+    .handoff-view.active { flex: none; overflow: visible; }
+    .handoff-queue { flex: none; overflow: visible; }
+    .handoff-header-left { flex-direction: column; align-items: stretch; gap: var(--id-space-2); }
+    .handoff-tabs { flex-wrap: nowrap; overflow-x: auto; padding: var(--id-space-1); }
+    .handoff-tab { flex: none; min-height: 44px; }
+    .handoff-search { min-width: 0; box-sizing: border-box; }
+    .handoff-search input { min-width: 0; }
+    .handoff-header-right :is(.handoff-search, select, button) {
+        min-height: 44px;
+        max-width: 100%;
+    }
+    .handoff-stat-card { padding: var(--id-space-2); overflow-wrap: anywhere; }
+}
+
+@media (max-height: 520px) {
+    .handoff-container .handoff-view.active,
+    .handoff-container .handoff-queue { flex: none; overflow: visible; }
+}
+
 /* #4450 — narrow suite windows use the same compact handoff layout. */
 .gb-window-narrow .handoff-header { flex-direction: column; gap: 12px; align-items: stretch; padding: 12px; }
 .gb-window-narrow .handoff-search { min-width: 0; flex: 1 1 100%; max-width: 100%; }
