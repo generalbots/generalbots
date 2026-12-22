@@ -189,7 +189,7 @@ fn parity_eager_tags_late_lists_and_stylesheets() {
     assert!(init.contains("08_agent_gate.js"), "99_init keeps loading 08_agent_gate.js");
     assert!(init.contains("loadLate(0"), "99_init mounts the late modules after load");
 
-    for href in ["/suite/links/links.css?v=1", "/suite/goals/goal-picker.css?v=1"] {
+    for href in ["/suite/links/links.css?v=2", "/suite/goals/goal-picker.css?v=1"] {
         assert!(budget.contains(href), "boot-budget.js must inject {href}");
         let tag = format!("href=\"{href}\"");
         assert!(!html.contains(&tag), "{href} must not block chat first paint");
