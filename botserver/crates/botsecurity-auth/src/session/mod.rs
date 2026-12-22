@@ -78,6 +78,13 @@ pub trait SessionStore: Send + Sync {
     fn create(&self, session: Session) -> impl std::future::Future<Output = Result<()>> + Send;
     fn get(&self, session_id: &str) -> impl std::future::Future<Output = Result<Option<Session>>> + Send;
     fn update(&self, session: &Session) -> impl std::future::Future<Output = Result<()>> + Send;
+    /// Consume one active session and publish its replacement atomically.
+    /// A missing or no longer valid source returns false.
+    fn replace_active(
+        &self,
+        old_id: &str,
+        replacement: Session,
+    ) -> impl std::future::Future<Output = Result<bool>> + Send;
     fn delete(&self, session_id: &str) -> impl std::future::Future<Output = Result<()>> + Send;
     fn get_user_sessions(&self, user_id: Uuid) -> impl std::future::Future<Output = Result<Vec<Session>>> + Send;
     fn delete_user_sessions(&self, user_id: Uuid) -> impl std::future::Future<Output = Result<usize>> + Send;

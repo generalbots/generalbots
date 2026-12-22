@@ -134,7 +134,12 @@ impl<S: SessionStore> SessionManager<S> {
         Ok(sessions.into_iter().filter(|s| s.is_valid()).collect())
     }
 
-    pub async fn regenerate_session(&self, old_session_id: &str, ip_address: Option<String>, user_agent: Option<&str>) -> Result<Option<Session>> {
+    pub async fn regenerate_session(
+        &self,
+        old_session_id: &str,
+        ip_address: Option<String>,
+        user_agent: Option<&str>,
+    ) -> Result<Option<Session>> {
         let old_session = match self.store.get(old_session_id).await? {
             Some(s) if s.is_valid() => s,
             _ => return Ok(None),
@@ -142,9 +147,14 @@ impl<S: SessionStore> SessionManager<S> {
 
         let user_id = old_session.user_id;
 
-        let mut new_session = Session::new(user_id, &self.config)
-            .with_remember_me(old_session.remember_me)
-            .with_metadata("regenerated_from".to_string(), old_session.id.clone());
+        let mut new_session =
+            Session::new(user_id, &self.config).with_remember_me(old_session.remember_me);
+        // Rotating an ID is not a fresh login. Preserve the original upper
+        // bound and never persist the previous cookie in metadata.
+        new_session.absolute_expires_at = new_session
+            .absolute_expires_at
+            .min(old_session.absolute_expires_at);
+        new_session.expires_at = new_session.expires_at.min(new_session.absolute_expires_at);
 
         if let Some(ip) = ip_address {
             new_session = new_session.with_ip(ip);
@@ -162,8 +172,13 @@ impl<S: SessionStore> SessionManager<S> {
             }
         }
 
-        self.store.delete(old_session_id).await?;
-        self.store.create(new_session.clone()).await?;
+        if !self
+            .store
+            .replace_active(old_session_id, new_session.clone())
+            .await?
+        {
+            return Ok(None);
+        }
 
         info!("Regenerated session for user {user_id}");
 

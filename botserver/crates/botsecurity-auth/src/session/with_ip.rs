@@ -73,6 +73,15 @@ impl Session {
         Ok(())
     }
 
+    pub(crate) fn can_replace_with(&self, next: &Self) -> bool {
+        self.is_valid()
+            && next.is_valid()
+            && !next.id.is_empty()
+            && self.id != next.id
+            && self.user_id == next.user_id
+            && next.absolute_expires_at <= self.absolute_expires_at
+    }
+
     pub fn is_expired(&self) -> bool {
         self.is_expired_at(Utc::now())
     }

@@ -37,6 +37,20 @@ impl SessionStore for InMemorySessionStore {
         Ok(())
     }
 
+    async fn replace_active(&self, old_id: &str, replacement: Session) -> Result<bool> {
+        let mut sessions = self.sessions.write().await;
+        if sessions.contains_key(&replacement.id)
+            || !sessions
+                .get(old_id)
+                .is_some_and(|old| old.can_replace_with(&replacement))
+        {
+            return Ok(false);
+        }
+        sessions.remove(old_id);
+        sessions.insert(replacement.id.clone(), replacement);
+        Ok(true)
+    }
+
     async fn delete(&self, session_id: &str) -> Result<()> {
         let mut sessions = self.sessions.write().await;
         sessions.remove(session_id);

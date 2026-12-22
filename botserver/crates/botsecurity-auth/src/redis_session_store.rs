@@ -166,6 +166,55 @@ impl SessionStore for RedisSessionStore {
         }
     }
 
+    async fn replace_active(&self, old_id: &str, replacement: Session) -> Result<bool> {
+        let old_key = self.session_key(old_id);
+        let new_key = self.session_key(&replacement.id);
+        if !is_session_key(&old_key) || !is_session_key(&new_key) || old_key == new_key {
+            return Ok(false);
+        }
+        let mut conn = self
+            .client
+            .get_multiplexed_async_connection()
+            .await
+            .map_err(|_| anyhow!("Redis session connection failed"))?;
+        redis::cmd("WATCH")
+            .arg(&old_key)
+            .arg(&new_key)
+            .query_async::<()>(&mut conn)
+            .await
+            .map_err(|_| anyhow!("Failed to watch session replacement"))?;
+        let current = redis::cmd("GET")
+            .arg(&old_key)
+            .query_async::<Option<String>>(&mut conn)
+            .await
+            .map_err(|_| anyhow!("Failed to read session for replacement"))?;
+        let Some(current) = current else {
+            return Ok(false);
+        };
+        let occupied = redis::cmd("EXISTS")
+            .arg(&new_key)
+            .query_async::<bool>(&mut conn)
+            .await
+            .map_err(|_| anyhow!("Failed to check replacement session"))?;
+        if occupied || !decode_session(&old_key, &current)?.can_replace_with(&replacement) {
+            return Ok(false);
+        }
+        // Either key changing after WATCH aborts the entire transaction.
+        let result: Option<(String, usize)> = redis::pipe()
+            .atomic()
+            .cmd("SET")
+            .arg(&new_key)
+            .arg(serde_json::to_string(&replacement)?)
+            .arg("PX")
+            .arg(session_ttl_ms(&replacement)?)
+            .cmd("DEL")
+            .arg(&old_key)
+            .query_async(&mut conn)
+            .await
+            .map_err(|_| anyhow!("Failed to replace session"))?;
+        Ok(matches!(result, Some((_, 1))))
+    }
+
     fn delete(&self, session_id: &str) -> impl std::future::Future<Output = Result<()>> + Send {
         let client = self.client.clone();
         let key = self.session_key(session_id);

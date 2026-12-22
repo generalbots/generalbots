@@ -137,3 +137,44 @@ fn session_updates_preserve_owner_and_absolute_deadline() {
     update.revoke();
     assert!(original.check_update(&update).is_ok());
 }
+
+#[tokio::test]
+async fn regeneration_consumes_the_source_once_without_extending_its_lifetime() -> Result<()> {
+    let config = SessionConfig::default();
+    let store = InMemorySessionStore::new();
+    let manager = SessionManager::new(store.clone(), config.clone());
+    let original = Session::new(Uuid::new_v4(), &config)
+        .with_metadata("regenerated_from".into(), "older-cookie".into())
+        .with_metadata("locale".into(), "en".into());
+    store.create(original.clone()).await?;
+    let (a, b) = tokio::join!(
+        manager.regenerate_session(&original.id, None, None),
+        manager.regenerate_session(&original.id, None, None)
+    );
+    let (a, b) = (a?, b?);
+    assert_ne!(a.is_some(), b.is_some());
+    let next = a.or(b).ok_or_else(|| anyhow!("missing replacement"))?;
+    assert_eq!(next.absolute_expires_at, original.absolute_expires_at);
+    assert!(store.get(&original.id).await?.is_none());
+    assert!(!next.metadata.contains_key("regenerated_from"));
+    assert_eq!(next.metadata.get("locale").map(String::as_str), Some("en"));
+    assert_eq!(manager.get_user_sessions(original.user_id).await?.len(), 1);
+    Ok(())
+}
+
+#[tokio::test]
+async fn replacement_is_refused_after_revocation_or_on_owner_change() -> Result<()> {
+    let store = InMemorySessionStore::new();
+    let mut original = Session::new(Uuid::new_v4(), &SessionConfig::default());
+    store.create(original.clone()).await?;
+    let mut next = original.clone();
+    next.id = generate_session_id(32);
+    next.user_id = Uuid::new_v4();
+    assert!(!store.replace_active(&original.id, next.clone()).await?);
+    next.user_id = original.user_id;
+    original.revoke();
+    store.update(&original).await?;
+    assert!(!store.replace_active(&original.id, next.clone()).await?);
+    assert!(store.get(&next.id).await?.is_none());
+    Ok(())
+}
