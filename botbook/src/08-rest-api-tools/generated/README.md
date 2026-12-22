@@ -33,11 +33,11 @@ request/response fields are invented here.
 
 ## Counts
 
-- method/path pairs parsed from route literals: **3037**
+- method/path pairs parsed from route literals: **3048**
 - catalog entries: **870**
-- merged routes: **3093**
+- merged routes: **3104**
 - catalog-only (no route literal found): **56**
-- route-only (no catalog summary): **2223**
+- route-only (no catalog summary): **2234**
 - families: **205**
 - `.nest(` calls (mount prefixes, unresolved): **14**
 
@@ -66,7 +66,7 @@ A catalog-only entry is usually a route mounted inside a nested router;
 | `canvas` | 21 | [api-canvas](./api-canvas.md) |
 | `channels` | 8 | [api-channels](./api-channels.md) |
 | `chat` | 15 | [api-chat](./api-chat.md) |
-| `cloud` | 58 | [api-cloud](./api-cloud.md) |
+| `cloud` | 69 | [api-cloud](./api-cloud.md) |
 | `collab` | 32 | [api-collab](./api-collab.md) |
 | `compliance` | 47 | [api-compliance](./api-compliance.md) |
 | `connectors` | 12 | [api-connectors](./api-connectors.md) |

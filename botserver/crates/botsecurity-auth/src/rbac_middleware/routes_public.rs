@@ -61,6 +61,10 @@ pub(crate) fn anonymous_routes() -> Vec<RoutePermission> {
         RoutePermission::new("/api/auth/login", "POST", "").with_anonymous(true),
         RoutePermission::new("/api/cloud/auth/login", "POST", "").with_anonymous(true),
         RoutePermission::new("/api/cloud/auth/signup", "POST", "").with_anonymous(true),
+        // #4591 — login provider discovery is anonymous read-only and returns
+        // only enabled, usable providers. Admin writes below keep the handler
+        // platform-admin gate.
+        RoutePermission::new("/api/cloud/auth/providers", "GET", "").with_anonymous(true),
         // Cloud dashboard: list the caller's workspace bots (scoped by the
         // JWT claims inside the handler; any authenticated tenant user).
         RoutePermission::new("/api/cloud/bots", "GET", ""),
@@ -97,6 +101,13 @@ pub(crate) fn anonymous_routes() -> Vec<RoutePermission> {
         RoutePermission::new("/api/cloud/admin/saas-providers/**", "POST", ""),
         RoutePermission::new("/api/cloud/admin/saas-providers/**", "PUT", ""),
         RoutePermission::new("/api/cloud/admin/saas-providers/**", "DELETE", ""),
+        // #4591 — identity-provider settings use the canonical platform-admin
+        // helper inside every handler; RBAC admits authenticated callers so
+        // the handler can answer 403/401 consistently.
+        RoutePermission::new("/api/cloud/admin/auth-providers", "GET", ""),
+        RoutePermission::new("/api/cloud/admin/auth-providers/**", "GET", ""),
+        RoutePermission::new("/api/cloud/admin/auth-providers/**", "POST", ""),
+        RoutePermission::new("/api/cloud/admin/auth-providers/**", "PUT", ""),
         RoutePermission::new("/api/cloud/organizations", "GET", ""),
         RoutePermission::new("/api/cloud/organizations/**", "GET", ""),
         RoutePermission::new("/api/cloud/profile", "GET", ""),
@@ -268,6 +279,67 @@ mod tests {
                 .is_allowed(),
             "public fragments must stay read-only"
         );
+    }
+
+    #[tokio::test]
+    async fn cloud_login_discovery_is_anonymous_and_admin_provider_api_stays_gated() {
+        let manager = RbacManager::with_defaults();
+        manager
+            .register_routes(super::super::build_default_route_permissions())
+            .await;
+        let anonymous = AuthenticatedUser::anonymous();
+        let user = AuthenticatedUser::new(Uuid::new_v4(), "tenant@example.com".to_string())
+            .with_role(Role::User);
+
+        assert!(
+            manager
+                .check_route_access("/api/cloud/auth/providers", "GET", &anonymous)
+                .await
+                .is_allowed(),
+            "GET /api/cloud/auth/providers must be public discovery"
+        );
+        assert!(
+            !manager
+                .check_route_access("/api/cloud/auth/providers", "POST", &anonymous)
+                .await
+                .is_allowed(),
+            "discovery must stay read-only"
+        );
+
+        let routes = anonymous_routes();
+        for (method, path) in [
+            ("GET", "/api/cloud/admin/auth-providers"),
+            ("GET", "/api/cloud/admin/auth-providers/google"),
+            ("PUT", "/api/cloud/admin/auth-providers/google"),
+            ("POST", "/api/cloud/admin/auth-providers/google/enable"),
+            ("POST", "/api/cloud/admin/auth-providers/google/disable"),
+            ("POST", "/api/cloud/admin/auth-providers/google/secret"),
+            ("POST", "/api/cloud/admin/auth-providers/google/test"),
+        ] {
+            assert!(
+                routes
+                    .iter()
+                    .any(|r| r.method == method && r.matches_path(path) && !r.allow_anonymous),
+                "{method} {path} needs an authenticated RBAC entry"
+            );
+            assert!(
+                !manager
+                    .check_route_access(path, method, &anonymous)
+                    .await
+                    .is_allowed(),
+                "{method} {path} must deny anonymous callers"
+            );
+            // Tenant users are denied inside the handler by the canonical
+            // platform-admin helper; RBAC must not shadow it with an
+            // unrelated role check.
+            assert!(
+                manager
+                    .check_route_access(path, method, &user)
+                    .await
+                    .is_allowed(),
+                "{method} {path} must reach the platform-admin gate"
+            );
+        }
     }
 
     /// #3639 — tenant bot configuration must never be reachable anonymously.

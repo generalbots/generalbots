@@ -28,6 +28,44 @@ The OAuth API enables users to authenticate using external identity providers. T
 
 ---
 
+## Cloud login provider configuration (#4591)
+
+The Cloud API exposes a super-admin-only configuration surface separate from the
+bot integration `/auth/oauth/*` routes. The login app discovers enabled social
+providers from the unauthenticated endpoint `GET /api/cloud/auth/providers`,
+which returns only `{id, name, start_url}` entries for providers that are both
+enabled and fully configured (including a client secret present in Vault).
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/api/cloud/auth/providers` | Public discovery; enabled + usable Google/Microsoft only |
+| `GET` | `/api/cloud/admin/auth-providers` | List Google/Microsoft metadata and configured/version state |
+| `GET` | `/api/cloud/admin/auth-providers/{provider}` | Read one provider (`google` or `microsoft`) |
+| `PUT`, `POST` | `/api/cloud/admin/auth-providers/{provider}` | Versioned upsert (`expected_version` required on update) |
+| `POST` | `/api/cloud/admin/auth-providers/{provider}/enable` | Enable a provider (optional `expected_version`) |
+| `POST` | `/api/cloud/admin/auth-providers/{provider}/disable` | Disable a provider (optional `expected_version`) |
+| `POST`, `PUT` | `/api/cloud/admin/auth-providers/{provider}/secret` | Save/rotate the client secret in Vault (optional `expected_version`; `POST .../secret/rotate` is an alias) |
+| `POST` | `/api/cloud/admin/auth-providers/{provider}/test` | Bounded discovery test with typed success/failure |
+
+Every `/api/cloud/admin/auth-providers/**` handler runs the canonical
+platform-admin check (`is_platform_admin` / root-org membership) before reading
+metadata; anonymous and tenant-only admins are denied. Metadata lives in the
+additive `cloud_auth_providers` table (provider, enabled, client_id, Microsoft
+tenant, allowed e-mail domains, redirect URI, version, secret_version,
+updated_by, updated_at). The client secret is write-only: it is stored only in
+Vault at `secret/gbo/cloud/auth-providers/{provider}` under `client_secret`,
+never stored in PostgreSQL, returned by the API, or written to audit logs.
+Responses expose `configured` and `secret_version` only.
+
+Validation rejects blank client IDs/redirect URIs, non-http(s) or credential- or
+wildcard-bearing redirect URIs, `http` redirects outside loopback, invalid
+Microsoft tenants (only `common` or a tenant UUID), malformed e-mail domains,
+blank/control-character secrets, and stale versions (`409 stale_version`).
+`cloud_audit_log` records actor, timestamp, provider, new version and changed
+field names for upserts, enable/disable, secret rotation and tests.
+
+---
+
 ## Endpoints
 
 ### List Enabled Providers

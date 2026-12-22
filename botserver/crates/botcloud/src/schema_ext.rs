@@ -33,3 +33,5 @@ pub use botschema::{
     provider_audit_log, provider_commercial_events, provider_commercial_links, provider_offers,
     provider_review_items, provider_workspace_grants, provider_workspace_settings,
 };
+
+pub use botschema::cloud_auth_providers;

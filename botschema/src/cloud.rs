@@ -357,3 +357,28 @@ diesel::table! {
         updated_at -> Timestamptz,
     }
 }
+
+// #4591 — Cloud login identity-provider metadata. The OAuth client secret is
+// stored only in Vault (`secret/gbo/cloud/auth-providers/<provider>`); this
+// table stores the non-secret configuration and optimistic-lock version.
+diesel::table! {
+    cloud_auth_providers (id) {
+        id -> Uuid,
+        #[max_length = 32]
+        provider -> Varchar,
+        enabled -> Bool,
+        #[max_length = 255]
+        client_id -> Varchar,
+        #[max_length = 128]
+        microsoft_tenant -> Nullable<Varchar>,
+        allowed_email_domains -> Jsonb,
+        #[max_length = 700]
+        redirect_uri -> Varchar,
+        version -> Int8,
+        secret_version -> Int8,
+        #[max_length = 320]
+        updated_by -> Nullable<Varchar>,
+        created_at -> Timestamptz,
+        updated_at -> Timestamptz,
+    }
+}

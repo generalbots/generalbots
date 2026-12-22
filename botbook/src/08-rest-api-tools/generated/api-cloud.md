@@ -2,16 +2,27 @@
 
 # API / cloud
 
-58 routes in the `cloud` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+69 routes in the `cloud` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
 
 | Method | Path | Summary | Inventory | Registered in |
 |---|---|---|---|---|
+| GET | `/api/cloud/admin/auth-providers` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| GET | `/api/cloud/admin/auth-providers/:param` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| POST | `/api/cloud/admin/auth-providers/:param` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| PUT | `/api/cloud/admin/auth-providers/:param` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| POST | `/api/cloud/admin/auth-providers/:param/disable` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| POST | `/api/cloud/admin/auth-providers/:param/enable` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| POST | `/api/cloud/admin/auth-providers/:param/secret` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| PUT | `/api/cloud/admin/auth-providers/:param/secret` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| POST | `/api/cloud/admin/auth-providers/:param/secret/rotate` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| POST | `/api/cloud/admin/auth-providers/:param/test` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
 | GET | `/api/cloud/admin/server-capacity` | registered in crates/botcloud/src/api.rs | yes | `botserver/crates/botcloud/src/api/mod.rs` |
 | POST | `/api/cloud/appstore/purchase` | registered in crates/botcloud/src/api.rs | yes | `botserver/crates/botcloud/src/api/mod.rs` |
 | POST | `/api/cloud/auth/login` | registered in crates/botcloud/src/api.rs | yes | `botserver/crates/botcloud/src/api/mod.rs` |
+| GET | `/api/cloud/auth/providers` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
 | POST | `/api/cloud/auth/signup` | registered in crates/botcloud/src/api.rs | yes | `botserver/crates/botcloud/src/api/mod.rs` |
 | GET | `/api/cloud/billing-portal` | registered in crates/botcloud/src/api.rs | yes | `botserver/crates/botcloud/src/api/mod.rs` |
 | GET | `/api/cloud/bots` | registered in crates/botcloud/src/api.rs | yes | `botserver/crates/botcloud/src/api/mod.rs` |

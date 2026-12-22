@@ -122,6 +122,10 @@ pub fn platform_public_routes() -> Vec<PublicRoute> {
     routes.credential(Method::POST, "/api/ai-accounts/free/pair");
     routes.credential(Method::POST, "/api/cloud/auth/login");
     routes.credential(Method::POST, "/api/cloud/auth/signup");
+    // #4591 — login discovery: enabled provider id/name/start URL only. The
+    // exact read route is public; every sibling under `/api/cloud/auth/*`
+    // stays authenticated (see the regression test below).
+    routes.read("/api/cloud/auth/providers");
     // Browser hop from the login domain; the handler verifies the SSO token.
     routes.webhook(Method::GET, "/api/auth/suite-sso");
     // `/api/auth/directory-config` is intentionally absent: it exposes the
@@ -418,6 +422,9 @@ mod tests {
         assert!(is_public(Method::POST, "/api/auth/bootstrap"));
         assert!(is_public(Method::POST, "/api/cloud/auth/login"));
         assert!(is_public(Method::POST, "/api/cloud/auth/signup"));
+        assert!(is_public(Method::GET, "/api/cloud/auth/providers"));
+        assert!(!is_public(Method::POST, "/api/cloud/auth/providers"));
+        assert!(!is_public(Method::GET, "/api/cloud/auth/providers/google"));
         assert!(is_public(Method::POST, "/api/whatsapp/webhook"));
         assert!(is_public(Method::GET, "/api/whatsapp/webhook"));
         assert!(is_public(Method::POST, "/api/msteams/messages"));
