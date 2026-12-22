@@ -14,7 +14,7 @@ use uuid::Uuid;
 use crate::security::code_scan_fixes::is_safe_path;
 
 use super::super::{check_bot_access_typed, BotAccessDenial};
-use super::origin_guard::origin_allowed;
+use super::origin_guard::upgrade_allowed;
 
 /// 401 for a private bot the caller cannot reach. The browser WebSocket API
 /// hides the handshake response, so the client mirrors this by preflighting
@@ -62,7 +62,7 @@ pub struct WsQuery {
     /// Suite/cloud token. When valid it determines the identity; the
     /// `user_id` query parameter alone is never trusted for an authenticated
     /// session (a stale client id used to scope Drive and files to a guest).
-    /// The desktop shell sends the token as `token=`; serde alias accepts both.
+    /// Native legacy clients may use either spelling. The browser uses a cookie.
     #[serde(alias = "token")]
     pub access_token: Option<String>,
 }
@@ -142,8 +142,7 @@ fn lookup_bot_id(state: &Arc<AppState>, bot_name: &str) -> Uuid {
 }
 
 /// Resolve the authenticated identity from the `gb-access-token` cookie or the
-/// `access_token` query parameter. A verified token is a credential held by the
-/// caller, so it also exempts non-browser clients from the Origin check below.
+/// legacy `access_token` field after the browser origin has been checked.
 fn handshake_user_with<F>(cookie: Option<&str>, query: Option<&str>, resolver: F) -> Option<String>
 where
     F: Fn(&str) -> Option<(String, Vec<String>)>,
@@ -218,8 +217,7 @@ pub async fn websocket_handler(
     Query(params): Query<WsQuery>,
     headers: HeaderMap,
 ) -> axum::response::Response {
-    let token_user = resolve_ws_token_user(&headers, &params);
-    websocket_handler_inner(ws, state, params, headers, token_user).await
+    websocket_handler_inner(ws, state, params, headers).await
 }
 
 async fn websocket_handler_inner(
@@ -227,25 +225,12 @@ async fn websocket_handler_inner(
     state: Arc<AppState>,
     params: WsQuery,
     headers: HeaderMap,
-    token_user: Option<String>,
 ) -> axum::response::Response {
-    let origin = headers
-        .get(axum::http::header::ORIGIN)
-        .and_then(|value| value.to_str().ok());
-    let host = headers
-        .get(axum::http::header::HOST)
-        .and_then(|value| value.to_str().ok());
-    let configured_origins = botsecurity::cors::get_cors_allowed_origins();
-    // A verified Bearer/cookie token is an explicit credential, not ambient
-    // browser state, so cross-site CSRF via a socket gains the attacker nothing.
-    if token_user.is_none() && !origin_allowed(origin, host, &configured_origins) {
-        botlog::safe_warn!(
-            "WS: rejected cross-origin handshake (origin {:?}, host {:?})",
-            origin,
-            host
-        );
+    if !upgrade_allowed(&headers) {
+        botlog::safe_warn!("WS: rejected handshake origin");
         return (axum::http::StatusCode::FORBIDDEN, "Forbidden origin").into_response();
     }
+    let token_user = resolve_ws_token_user(&headers, &params);
     let session_id = params
         .session_id
         .and_then(|s| Uuid::parse_str(&s).ok())
@@ -349,9 +334,8 @@ pub async fn websocket_handler_with_bot(
 
     // Identity, bot access and session ownership are all enforced once, inside
     // `websocket_handler_inner`, so both entry points share one policy.
-    let token_user = resolve_ws_token_user(&headers, &params);
 
-    websocket_handler_inner(ws, state, params, headers, token_user).await
+    websocket_handler_inner(ws, state, params, headers).await
 }
 
 #[cfg(test)]
