@@ -174,32 +174,15 @@ pub struct ClientErrorsRequest {
     errors: Vec<ClientErrorData>,
 }
 
-#[derive(serde::Deserialize)]
-pub struct ClientErrorData {
-    #[serde(default)]
-    r#type: String,
-    #[serde(default)]
-    message: String,
-    #[serde(default)]
-    stack: Option<String>,
-    #[serde(default)]
-    url: String,
-    #[serde(default)]
-    timestamp: String,
-}
+pub use botsecurity_core::client_diagnostic::ClientDiagnostic as ClientErrorData;
 
 pub async fn receive_client_errors(
     Json(payload): Json<ClientErrorsRequest>,
 ) -> (StatusCode, Json<serde_json::Value>) {
-    for error in &payload.errors {
-        log::error!(
-            "[CLIENT ERROR] {} | {} | {} | URL: {} | Stack: {}",
-            error.timestamp,
-            error.r#type,
-            error.message,
-            error.url,
-            error.stack.as_deref().unwrap_or("<no stack>")
-        );
+    // The suite sends at most 50 entries per batch. Keep logging bounded
+    // even when an older client submits more.
+    for error in payload.errors.iter().take(50) {
+        log::error!("[CLIENT ERROR] {error}");
     }
 
     (

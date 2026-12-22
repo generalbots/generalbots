@@ -6,7 +6,6 @@ use axum::{
     Json,
 };
 use log::{debug, error, warn};
-use serde::Deserialize;
 use std::{future::poll_fn, pin::Pin, sync::OnceLock};
 
 use crate::shared::AppState;
@@ -307,32 +306,10 @@ async fn build_proxy_response(resp: reqwest::Response) -> Response<Body> {
     }
 }
 
-#[derive(Debug, Deserialize)]
-pub struct ClientError {
-    message: String,
-    stack: Option<String>,
-    source: String,
-    url: String,
-    user_agent: String,
-    timestamp: String,
-}
+pub use botsecurity_core::client_diagnostic::ClientDiagnostic as ClientError;
 
 pub async fn handle_client_error(Json(error): Json<ClientError>) -> impl IntoResponse {
-    warn!(
-        "CLIENT:{}: {} at {} ({}) - {}",
-        error.source.to_uppercase(),
-        error.message,
-        error.url,
-        error.timestamp,
-        error.user_agent
-    );
-
-    if let Some(stack) = &error.stack {
-        if !stack.is_empty() {
-            warn!("CLIENT:STACK: {}", stack);
-        }
-    }
-
+    warn!("CLIENT: {error}");
     StatusCode::OK
 }
 

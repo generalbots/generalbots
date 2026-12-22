@@ -3,6 +3,7 @@ pub mod api_error;
 pub mod artifact_classification;
 pub mod audit;
 pub mod canonical_identity;
+pub mod client_diagnostic;
 pub mod command_guard;
 pub mod constant_time;
 pub mod content_disposition;
