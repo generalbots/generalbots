@@ -1,6 +1,7 @@
 # General Bots - Social app (#2087)
 # Keys asked for by suite/social/social.html.
 
+social-post-text-only = 此表单会立即发布文字。要立即发布，请清除日期并移除图片和投票。
 social-feed = 动态
 social-communities = 社区
 social-analytics = 分析

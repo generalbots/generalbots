@@ -409,3 +409,13 @@
 @container social-content (max-width: 420px) {
   [data-gb-app="social"] #newPostModal :is(.schedule-input, .btn-post) { flex-basis: 100%; }
 }
+
+[data-gb-app="social"] .post-limit {
+  margin: var(--id-space-2) var(--id-space-4);
+  padding: var(--id-space-3);
+  background: var(--id-fill);
+  border-inline-start: 3px solid var(--id-accent);
+  color: var(--id-ink);
+  font-size: var(--id-text-sm);
+  line-height: 1.5;
+}

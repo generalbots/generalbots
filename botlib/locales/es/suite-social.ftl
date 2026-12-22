@@ -1,6 +1,7 @@
 # General Bots - Social app (#2087)
 # Keys asked for by suite/social/social.html.
 
+social-post-text-only = Este formulario publica el texto de inmediato. Para publicar ahora, borra la fecha y elimina las imágenes y encuestas.
 social-feed = Muro
 social-communities = Comunidades
 social-analytics = Analíticas

@@ -15,7 +15,10 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
 
         function closeNewPostModal() {
             document.getElementById("newPostModal").classList.remove("active");
-            document.getElementById("newPostForm").reset();
+            var form = document.getElementById("newPostForm");
+            form.reset();
+            form.querySelector("#postAttachments").replaceChildren();
+            form.querySelector(".post-limit").hidden = true;
             var target = newPostReturnFocus;
             newPostReturnFocus = null;
             if (target && document.contains(target) && typeof target.focus === "function") {
@@ -52,7 +55,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
                 '<button type="button" class="btn-add-option" onclick="addPollOption()">+ Add option</button>' +
                 "</div>" +
                 "</div>";
-            attachments.innerHTML = pollHtml;
+            attachments.insertAdjacentHTML("beforeend", pollHtml);
         }
 
         function addPollOption() {
@@ -69,6 +72,25 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
         }
 
         var socialHost = document.currentScript && document.currentScript.closest('[id^="window-body-"]');
+        // The modal endpoint stores text immediately, without media, polls or a queue.
+        var postForm = (socialHost || document).querySelector("#newPostForm");
+        if (postForm) {
+            postForm.addEventListener("htmx:beforeRequest", function (event) {
+                if (event.target !== this) return;
+                var date = this.elements.namedItem("scheduled_at");
+                var unsupported = date.value || date.validity.badInput ||
+                    this.querySelector("#postAttachments .attachment-chip, #postAttachments .poll-creator");
+                var notice = this.querySelector(".post-limit");
+                if (!unsupported) {
+                    notice.hidden = true;
+                    return;
+                }
+                event.preventDefault();
+                notice.hidden = false;
+                notice.focus();
+            });
+        }
+
         function contentFor(trigger) {
             var owner = trigger && trigger.closest ? trigger.closest("[data-gb-app=social]") : null;
             return (owner || socialHost || document).querySelector("#social-content");
@@ -305,7 +327,9 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
             if (sched) {
                 sched.scrollIntoView({ behavior: 'smooth', block: 'center' });
                 sched.focus();
-                if (window.GBAlerts) window.GBAlerts.info('Social', 'Pick a date and time to schedule your post');
+                var notice = sched.form.querySelector(".post-limit");
+                if (notice) notice.hidden = false;
+                else if (window.GBAlerts) window.GBAlerts.info('Social', 'Pick a date and time to schedule your post');
             }
         }
 
