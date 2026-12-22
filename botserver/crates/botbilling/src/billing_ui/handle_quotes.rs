@@ -271,11 +271,11 @@ pub(super) async fn handle_billing_search(
                 let total_str = format_currency(bd_to_f64(&total), &currency);
 
                 html.push_str(&format!(
-                    r##"<div class="search-result-item" hx-get="/api/billing/invoices/{id}" hx-target="#invoice-detail"><span class="result-number">{}</span><span class="result-customer">{}</span><span class="result-status">{}</span><span class="result-total">{}</span></div>"##,
+                    r##"<button type="button" class="search-result-item" data-billing-review-id="{id}"><span class="result-number">{}</span><span class="result-customer">{}</span><span class="result-status">{}</span><span class="result-total">{}</span></button>"##,
                     html_escape(&number),
                     html_escape(&customer),
                     html_escape(&status),
-                    total_str
+                    html_escape(&total_str)
                 ));
             }
             Html(format!(r#"<div class="search-results">{html}</div>"#))

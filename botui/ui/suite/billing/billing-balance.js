@@ -279,7 +279,7 @@
 
     async function openReview(id, trigger) {
         const host = ensurePanel();
-        if (!host) return;
+        if (!host || state.busy) return;
         state.trigger = trigger || document.activeElement;
         state.busy = false;
         state.operationKey = null;
@@ -437,6 +437,7 @@
     });
 
     window.BillingBalance = {
+        openReview,
         refresh: refreshBalance,
         close: closePanel
     };
