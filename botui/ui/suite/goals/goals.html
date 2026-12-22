@@ -1,6 +1,6 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/goals/goals-objectives.css?v=2" />
-<link rel="stylesheet" href="/suite/goals/goals-runs.css?v=3" />
+<link rel="stylesheet" href="/suite/goals/goals-runs.css?v=4" />
 <link rel="stylesheet" href="/suite/goals/goals-modal.css?v=1" />
 <link rel="stylesheet" href="/suite/goals/goals-templates.css?v=1" />
 <link rel="stylesheet" href="/suite/goals/goals-a11y.css?v=1" />
@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="/suite/goals/goals-kr-panel.css?v=2" /><link rel="stylesheet" href="/suite/css/milestone-links.css?v=1" />
 <link rel="stylesheet" href="/suite/goals/goals-growth-plan.css?v=1" />
 <div class="gb-app goals-app" data-gb-app="goals">
+  <div class="goals-workspace">
     <aside class="goals-sidebar" aria-label="Goals" data-i18n-aria-label="goals-title">
         <div class="sidebar-header">
             <h1 data-i18n="goals-title">Goals (OKR)</h1>
@@ -313,7 +314,6 @@
                     <ul class="alignment-list" id="goals-alignment-items"></ul>
                 </section>
             </div>
-            <!-- List View -->
             <div id="list-view" class="view-container" role="tabpanel" aria-labelledby="goals-tab-list" tabindex="0">
                 <div class="objectives-table" role="table" aria-label="Objectives" data-i18n-aria-label="goals-objectives-table-label">
                     <div class="table-header" role="row">
@@ -399,8 +399,7 @@
             </div>
         </div>
     </aside>
-    <!-- Polite status region: async results (create, update, delete, search,
-         export, check-in) are announced here. -->
+  </div>
     <p id="goals-status" class="goals-sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
     <div id="goals-modal" class="modal-container"></div>
 </div>

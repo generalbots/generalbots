@@ -228,40 +228,79 @@
     color: var(--id-danger-text);
 }
 
-@media (max-width: 1200px) {
-    .stats-grid {
-        grid-template-columns: repeat(2, 1fr);
-    }
+.goals-app {
+    container: goals / inline-size;
+    min-width: 0;
+    min-height: 0;
 }
 
-@media (max-width: 768px) {
-    .goals-sidebar {
-        position: absolute;
-        left: -280px;
-        height: 100%;
-        z-index: 50;
-        transition: left 0.2s;
-    }
+.goals-workspace {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    overflow-wrap: anywhere;
+}
 
-    .goals-sidebar.open {
-        left: 0;
-    }
+.goals-app :is(.goals-sidebar, .goals-main) {
+    min-height: 0;
+    overflow-y: auto;
+}
 
-    .details-panel {
-        display: none;
-    }
+.goals-app .goals-main {
+    min-width: 0;
+    container: goals-main / inline-size;
+}
 
-    .stats-grid {
-        grid-template-columns: 1fr;
-    }
+.goals-app .goals-main > *,
+.goals-app .goals-sidebar > * {
+    flex-shrink: 0;
+}
 
-    .objectives-grid {
-        grid-template-columns: 1fr;
-    }
+.goals-app .sidebar-nav { flex: 1 0 auto; }
+.goals-app .goals-views { flex: 1 0 auto; overflow: visible; }
+.goals-app :is(.goals-header, .header-left) { flex-wrap: wrap; gap: var(--id-space-3); }
+.goals-app .header-actions { min-width: 0; max-width: 100%; }
+.goals-app .view-toggle {
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: auto;
+    box-sizing: border-box;
+}
+.goals-app .view-btn { flex: none; white-space: nowrap; min-height: 44px; }
+.goals-app .stats-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
+.goals-app .progress-ring { position: static; transform: none; margin-inline-start: auto; flex: none; }
+.goals-app .objectives-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 25rem), 1fr)); }
 
-    .view-toggle {
-        display: none;
+/* A single scroll surface keeps the controls above the active section reachable
+   even when an expanded header fills the window in landscape. */
+@container goals (max-width: 64rem) {
+    .goals-workspace {
+        display: block;
+        overflow-y: auto;
+        overscroll-behavior-y: contain;
     }
+    .goals-app :is(.goals-sidebar, .goals-main, .details-panel) {
+        width: auto;
+        min-width: 0;
+        overflow: visible;
+    }
+    .goals-app .sidebar-nav { max-height: 12rem; }
+    .goals-app .sidebar-footer { display: flex; flex-wrap: wrap; }
+    .goals-app .sidebar-btn { width: auto; min-height: 44px; }
+    .goals-app .panel-content { height: auto; overflow: visible; }
+}
+
+@container goals-main (max-width: 42rem) {
+    .goals-app :is(.goals-header, .stats-grid, .goals-views) { padding: var(--id-space-3); }
+    .goals-app .header-actions { width: 100%; gap: var(--id-space-2); }
+    .goals-app .view-toggle { flex-basis: 100%; }
+    .goals-app .goals-search { flex: 1 1 13rem; min-width: 0; }
+    .goals-app .goals-search input { width: 100%; min-width: 0; }
+    .goals-app .goals-level-filter { flex-wrap: wrap; min-width: 0; }
+    .goals-app .goals-level-filter select { max-width: 100%; }
+    .goals-app .header-actions :is(button, select, input) { min-height: 44px; }
+    .goals-app .header-actions button.btn-icon { width: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
