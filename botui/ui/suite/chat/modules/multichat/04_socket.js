@@ -66,8 +66,12 @@
           try {
             var data = JSON.parse(event.data);
             if (data.type === "connected") return;
-            if (data.type === "message_received") { MC.clearTabAck(t); return; }
-            MC.clearTabAck(t);
+            if (data.type === "message_received") {
+              var sent = t.pendingAck?.payload;
+              if (sent && (!data.session_id || data.session_id === t.sessionId) &&
+                  (!data.message_id || data.message_id === sent.message_id)) MC.clearTabAck(t);
+              return;
+            }
             if (data.event) return;  
             if (window.GBTurn) {
               try { GBTurn.observe(data, { tabId: t.id, pane: t.pane }); }
