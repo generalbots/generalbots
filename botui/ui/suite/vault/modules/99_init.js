@@ -4,7 +4,10 @@
   var Vault = window.Vault;
   if (!Vault) return;
 
-  function boot() {
+  async function boot() {
+    var state = Vault.state;
+    await window.GBSession?.ready;
+    if (state !== Vault.state || !document.getElementById("vault-dialog")) return;
     Vault.fillFilters();
     Vault.bind();
     Vault.refresh();

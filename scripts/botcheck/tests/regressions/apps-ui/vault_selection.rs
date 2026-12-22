@@ -25,6 +25,7 @@ fn changing_the_selection_invalidates_pending_reveals() -> Result<(), String> {
         const V = window.Vault, s = V.state;
         const item = {id:'a', can_reveal:true, secret_present:true};
         V.renderDrawer = V.renderHealth = V.renderList = V.notify = () => {};
+        V.focusSelection = () => {};
         V.filterValues = () => ({});
         V.loadHealth = async () => ({});
         V.loadItems = () => new Promise(resolve => { metadata = resolve; });
@@ -46,5 +47,9 @@ fn changing_the_selection_invalidates_pending_reveals() -> Result<(), String> {
         run("result = [s.items[0].id,s.selectedId,s.revealed,s.loading].join('|');")?,
         "b|||false"
     );
+    run("const localStorage = {getItem: () => 'true'};")?;
+    assert_eq!(run("result = V.isAdmin();")?, "false");
+    run("window.__GB_SESSION__ = {is_authenticated:true,role:'owner'};")?;
+    assert_eq!(run("result = V.isAdmin();")?, "true");
     Ok(())
 }
