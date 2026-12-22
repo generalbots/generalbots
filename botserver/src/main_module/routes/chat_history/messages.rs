@@ -83,7 +83,10 @@ pub async fn handle_chat_history_messages(
     // #1682 — PIN verification belongs to POST /unlock.
     if sess.locked {
         let allowed = conversation_grant(request.headers())
-            .is_some_and(|token| unlock_token_valid(token, session_id, user_uuid));
+            .zip(sess.lock_pin_hash.as_deref())
+            .is_some_and(|(token, revision)| {
+                unlock_token_valid(token, session_id, user_uuid, revision)
+            });
         if !allowed {
             return Err((
                 StatusCode::LOCKED,
