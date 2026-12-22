@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="/suite/hr/hr-timeline.css?v=1">
 <link rel="stylesheet" href="/suite/hr/hr-review-progress.css?v=2">
 <link rel="stylesheet" href="/suite/css/gb-frame.css?v=1">
-<link rel="stylesheet" href="/suite/hr/hr-frame.css?v=4">
+<link rel="stylesheet" href="/suite/hr/hr-frame.css?v=5">
 <script src="/suite/js/gb-frame.js?v=1"></script>
 <script src="/suite/js/gb-frame-apps.js?v=1"></script>
 <div class="hr-app gb-app" data-gb-app="hr" data-gb-frame="hr">
@@ -77,33 +77,33 @@
 </div>
 <div class="employee-grid" id="employeeGrid"></div>
 <div class="modal-overlay" id="empModal">
-<div class="modal">
+<div class="modal" role="dialog" aria-labelledby="empModalTitle">
 <div class="modal-header">
 <h3 id="empModalTitle" data-i18n="hr-add-employee">Add Employee</h3>
-<button class="modal-close" id="closeEmpModal">&times;</button>
+<button class="modal-close" id="closeEmpModal" type="button" aria-label="Close" data-i18n-aria-label="action-close">&times;</button>
 </div>
 <form id="empForm">
 <div class="form-row">
 <div class="form-group">
-<label data-i18n="auth-first-name">First Name</label>
+<label for="empFirstName" data-i18n="auth-first-name">First Name</label>
 <input type="text" id="empFirstName" required>
 </div>
 <div class="form-group">
-<label data-i18n="auth-last-name">Last Name</label>
+<label for="empLastName" data-i18n="auth-last-name">Last Name</label>
 <input type="text" id="empLastName" required>
 </div>
 </div>
 <div class="form-group">
-<label data-i18n="attendant-channel-email">Email</label>
+<label for="empEmail" data-i18n="attendant-channel-email">Email</label>
 <input type="email" id="empEmail" required>
 </div>
 <div class="form-row">
 <div class="form-group">
-<label data-i18n="label-role">Role</label>
+<label for="empRole" data-i18n="label-role">Role</label>
 <input type="text" id="empRole" required>
 </div>
 <div class="form-group">
-<label data-i18n="contacts-field-department">Department</label>
+<label for="empDept" data-i18n="contacts-field-department">Department</label>
 <select id="empDept" required>
 <option value="engineering" data-i18n="hr-dept-engineering">Engineering</option>
 <option value="sales" data-i18n="dashboards-filter-sales">Sales</option>
@@ -116,11 +116,11 @@
 </div>
 <div class="form-row">
 <div class="form-group">
-<label data-i18n="hr-field-hire-date">Hire Date</label>
+<label for="empHireDate" data-i18n="hr-field-hire-date">Hire Date</label>
 <input type="date" id="empHireDate" required>
 </div>
 <div class="form-group">
-<label data-i18n="security-col-location">Location</label>
+<label for="empLocation" data-i18n="security-col-location">Location</label>
 <select id="empLocation">
 <option value="sao-paulo">São Paulo</option>
 <option value="rio">Rio de Janeiro</option>
@@ -131,16 +131,16 @@
 </div>
 <div class="form-row">
 <div class="form-group">
-<label data-i18n="admin-user-role-manager">Manager</label>
+<label for="empManager" data-i18n="admin-user-role-manager">Manager</label>
 <input type="text" id="empManager" data-i18n-placeholder="hr-manager-placeholder">
 </div>
 <div class="form-group">
-<label>Salary (R$)</label>
+<label for="empSalary">Salary (R$)</label>
 <input type="number" id="empSalary" min="0" step="0.01">
 </div>
 </div>
 <div class="form-group">
-<label data-i18n="hr-field-employment-type">Employment type</label>
+<label for="empType" data-i18n="hr-field-employment-type">Employment type</label>
 <select id="empType">
 <option value="full-time" data-i18n="hr-employment-full-time">Full time</option>
 <option value="part-time" data-i18n="hr-employment-part-time">Part time</option>
