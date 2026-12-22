@@ -14,4 +14,8 @@ fn analysis_suggestions_render_as_text() {
     assert!(js.contains("title.textContent = typeof item.title"));
     assert!(js.contains("description.textContent = typeof item.description"));
     assert!(!js.contains("+ s.description +"));
+    assert!(!js.contains("window.magicImprovedCode"));
+    assert!(js.contains("now.model === active.model && now.code === active.code"));
+    assert!(js.contains("analyses.get(content) !== active"));
+    assert!(js.contains("gb:session:cleared"));
 }
