@@ -21,11 +21,12 @@
   function getUser() {
     try {
       const raw = read(KEYS.USER);
-      if (!raw) return null;
-      const u = JSON.parse(raw);
+      const owner = window.__GB_SESSION__?.user_id;
+      const u = raw ? JSON.parse(raw) : window.__GB_SESSION__;
+      if (owner && owner !== (u?.user_id || u?.id || u?.sub)) return null;
       if (!u || !(u.id || u.sub || u.user_id)) return null;
       return {
-        id: u.id || u.sub || u.user_id,
+        id: u.user_id || u.id || u.sub,
         name: u.display_name || u.name || u.email || "User",
         email: u.email || "",
         color: u.color || (window.GBCollab && window.GBCollab.helpers ? window.GBCollab.helpers.pickColor(u.id || u.sub || u.user_id) : "#3b82f6")
@@ -132,12 +133,21 @@
     btn.style.cssText = "display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:6px;border:1px solid #334155;background:#1e293b;color:#f8fafc;font-size:13px;font-weight:500;cursor:pointer;transition:background 0.15s;";
     if (isAuthenticated()) {
       const u = getUser();
-      btn.innerHTML = '<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:' + (u && u.color || "#22c55e") + ';"></span>' + (u ? u.name : "Conectado");
+      const dot = document.createElement("span");
+      dot.style.cssText = "display:inline-block;width:8px;height:8px;border-radius:50%;background-color:#22c55e;";
+      if (u?.color) dot.style.backgroundColor = u.color;
+      btn.append(dot, document.createTextNode(u?.name || "Conectado"));
       btn.addEventListener("mouseenter", function () { btn.style.background = "#334155"; });
       btn.addEventListener("mouseleave", function () { btn.style.background = "#1e293b"; });
       btn.addEventListener("click", function (e) {
         e.preventDefault();
-        GBModal.confirm(window.gbT ? window.gbT("auth-logout-confirm", "Sign out of this session?") : "Sign out of this session?", function () { logout(); });
+        const session = window.GBSession;
+        const version = session?.credentialVersion?.();
+        const owner = window.__GB_SESSION__?.user_id;
+        GBModal.confirm(window.gbT ? window.gbT("auth-logout-confirm", "Sign out of this session?") : "Sign out of this session?", function () {
+          if (btn.isConnected && session === window.GBSession && version === session?.credentialVersion?.() &&
+              owner === window.__GB_SESSION__?.user_id) logout();
+        });
       });
     } else {
       btn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path><polyline points="10 17 15 12 10 7"></polyline><line x1="15" y1="12" x2="3" y2="12"></line></svg> Entrar';
