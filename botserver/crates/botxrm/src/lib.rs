@@ -132,6 +132,7 @@ pub mod handlers;
 pub mod intel;
 pub mod intel_signals;
 pub mod integrity;
+pub mod historical_intelligence;
 pub(crate) mod integrity_audit;
 pub(crate) mod integrity_repair;
 pub(crate) mod integrity_rules;
