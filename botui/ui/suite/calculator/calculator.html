@@ -1,15 +1,15 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/calculator/calculator.css?v=6" />
-<link rel="stylesheet" href="/suite/calculator/calculator-history.css?v=2" />
+<link rel="stylesheet" href="/suite/calculator/calculator-history.css?v=3" />
 
 <div class="gb-calc" id="gb-calc-root" data-gb-app="calculator">
     <div class="gb-calc-shell">
     <div class="gb-calc-main">
         <div class="gb-calc-toolbar">
             <div class="gb-calc-tabs" role="tablist" data-i18n-aria-label="calculator-aria-mode">
-                <button type="button" class="gb-calc-tab active" role="tab" id="gb-tab-standard" aria-controls="gb-panel-standard" aria-selected="true" tabindex="0" data-tab="standard" data-i18n="calculator-mode-standard">Standard</button>
+                <button type="button" class="gb-calc-tab active" role="tab" id="gb-tab-standard" aria-controls="gb-calc-pad" aria-selected="true" tabindex="0" data-tab="standard" data-i18n="calculator-mode-standard">Standard</button>
                 <button type="button" class="gb-calc-tab" role="tab" id="gb-tab-scientific" aria-controls="gb-panel-scientific" aria-selected="false" tabindex="-1" data-tab="scientific" data-i18n="calculator-mode-scientific">Scientific</button>
-                <button type="button" class="gb-calc-tab" role="tab" id="gb-tab-convert" aria-controls="gb-panel-convert" aria-selected="false" tabindex="-1" data-tab="convert" data-i18n="calculator-mode-convert">Convert</button>
+                <button type="button" class="gb-calc-tab" role="tab" id="gb-tab-convert" aria-controls="gb-calc-converter" aria-selected="false" tabindex="-1" data-tab="convert" data-i18n="calculator-mode-convert">Convert</button>
             </div>
             <div class="gb-calc-tools">
                 <button type="button" class="gb-calc-tool" id="gb-calc-angle" data-i18n-title="calculator-title-angle-unit">DEG</button>
@@ -47,7 +47,7 @@
             <div id="gb-calc-conv-error" class="gb-calc-conv-error" role="status" aria-live="polite"></div>
             <button type="button" class="gb-calc-key gb-calc-swap" id="gb-calc-conv-swap" title="Swap units" data-i18n-title="calculator-swap-units" aria-label="Swap units" data-i18n-aria-label="calculator-swap-units"><span data-icon="sort" aria-hidden="true"></span></button>
             <div class="gb-calc-conv-row">
-                <div id="gb-calc-conv-out" class="gb-calc-input gb-calc-conv-result">—</div>
+                <div id="gb-calc-conv-out" class="gb-calc-input gb-calc-conv-result" role="status">—</div>
                 <select id="gb-calc-conv-to" class="gb-calc-select" aria-label="To unit" data-i18n-aria-label="calculator-aria-to-unit"></select>
             </div>
         </div>
