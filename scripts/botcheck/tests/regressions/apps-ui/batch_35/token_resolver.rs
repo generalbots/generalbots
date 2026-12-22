@@ -20,7 +20,6 @@ const SHARED_ONLY: &[&str] = &[
 ];
 
 const LEGACY_READERS: &[&str] = &[
-    "collab-activity.js",
     "collab-comments/01_helpers.js",
     "collab-conflict.js",
     "collab-share.js",
