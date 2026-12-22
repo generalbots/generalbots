@@ -1,11 +1,13 @@
 .templates-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
     gap: 16px;
     padding: 24px;
 }
 
 .template-card {
+    min-width: 0;
+    overflow-wrap: anywhere;
     background: var(--surface, var(--id-surface-solid));
     border: 1px solid var(--border, var(--id-line));
     border-radius: var(--id-radius-card);
@@ -30,6 +32,8 @@
 }
 
 .template-card-header {
+    flex-wrap: wrap;
+    gap: var(--id-space-2);
     display: flex;
     justify-content: space-between;
     align-items: flex-start;
@@ -71,13 +75,17 @@
 }
 
 .template-card-actions {
+    flex-wrap: wrap;
     display: flex;
     gap: 4px;
     margin-top: 12px;
 }
 
 .template-card-actions button {
-    flex: 1;
+    flex: 1 1 6rem;
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
     padding: 6px;
     border: 1px solid var(--border, var(--id-line));
     border-radius: var(--id-radius-sm);
@@ -199,8 +207,16 @@
     gap: 8px;
 }
 
+.tpl-search, .tpl-actions, .tpl-filters {
+    min-width: 0;
+    max-width: 100%;
+}
+
 .tpl-search input {
-    min-width: 200px;
+    box-sizing: border-box;
+    width: 13rem;
+    min-width: 0;
+    max-width: 100%;
     padding: 7px 10px;
     border: 1px solid var(--border, var(--id-line));
     border-radius: var(--id-radius-sm);
@@ -286,6 +302,22 @@
     font-weight: 600;
 }
 
+#campaigns-templates-host {
+    flex: none;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+@media (any-pointer: coarse), (max-width: 45rem) {
+    #campaigns-templates-host :is(.tpl-tab, .tpl-actions button, .tpl-search input, .template-card-actions button) {
+        min-height: 44px;
+    }
+}
+
+.gb-window-narrow #campaigns-templates-host :is(.tpl-toolbar, .templates-grid) {
+    padding: var(--id-space-3);
+}
+
 /* #3376 — 390px: one column, full-width actions, no horizontal scroll. */
 @media (max-width: 720px) {
     .tpl-toolbar {
@@ -305,7 +337,7 @@
     }
 
     .templates-grid {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
         padding: 12px;
     }
 
