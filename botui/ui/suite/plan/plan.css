@@ -271,22 +271,40 @@
 
 .plan-empty { text-align: center; color: var(--text-secondary); padding: 60px; font-size: var(--id-text-sm); }
 
-/* Modal editor */
+/* Share the available window height between the editor and its backdrop. */
+#plan-modal-container {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  place-items: center;
+  box-sizing: border-box;
+  position: fixed;
+  inset: 0;
+  padding: var(--id-space-3);
+  padding-bottom: max(var(--id-space-3), env(safe-area-inset-bottom, 0px));
+  max-height: 100dvh;
+  pointer-events: none;
+}
+#plan-modal-container > * { pointer-events: auto; }
+#plan-modal-container:empty { display: none; }
 .plan-modal-backdrop {
   position: fixed; inset: 0;
   background: color-mix(in srgb, var(--id-ink) 70%, transparent);
   z-index: var(--z-sticky);
 }
 .plan-modal {
-  position: fixed;
-  top: 50%; left: 50%;
-  transform: translate(-50%, -50%);
+  position: relative;
+  box-sizing: border-box;
   background: var(--id-surface-solid);
   border: 1px solid var(--id-line);
   border-radius: var(--id-radius-panel);
   width: 480px;
-  max-width: 92vw;
-  max-height: 86vh;
+  max-width: 100%;
+  max-height: 100%;
+  min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  overflow-wrap: anywhere;
   z-index: var(--z-sticky);
   display: flex;
   flex-direction: column;
@@ -305,8 +323,18 @@
 .plan-modal-body {
   padding: 16px 20px;
   display: flex; flex-direction: column; gap: 10px;
-  overflow-y: auto;
+  flex: none;
 }
+.plan-modal :is(.plan-modal-header, .plan-modal-footer) { flex: none; gap: var(--id-space-2); }
+.plan-modal :is(input, select, button) {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+}
+.plan-modal .plan-modal-close, .plan-modal #plan-comment { min-width: 44px; }
+.plan-modal .plan-modal-footer { flex-wrap: wrap; }
+.plan-modal .plan-btn { white-space: normal; overflow-wrap: anywhere; }
 .plan-modal-body label { display: flex; flex-direction: column; gap: 4px; font-size: var(--text-2xs); color: var(--text-secondary); font-weight: 500; }
 .plan-modal-body input, .plan-modal-body select {
   background: var(--gb-field);
