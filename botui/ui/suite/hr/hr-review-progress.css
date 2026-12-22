@@ -40,7 +40,7 @@
 .hr-review-name { font-weight: 600; overflow-wrap: anywhere; }
 .hr-review-meta { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--id-space-1); font-size: var(--id-text-xs); color: var(--text-secondary); }
 .hr-review-pending { color: var(--warning); }
-.hr-review-detail {
+#hrReviewDetail {
   min-width: 0;
   padding: var(--id-space-3);
   background: var(--bg-card);
@@ -50,7 +50,7 @@
   flex-direction: column;
   gap: var(--id-space-2);
 }
-.hr-review-detail-header { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--id-space-2); }
+.hr-review-detail-header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--id-space-2); }
 .hr-review-detail-name { margin: 0; font-size: var(--id-text-lg); overflow-wrap: anywhere; }
 .hr-review-detail-id { margin: 0; color: var(--text-muted); font-size: var(--id-text-xs); }
 .hr-review-reviewer { display: flex; flex-wrap: wrap; align-items: center; gap: var(--id-space-2); font-size: var(--id-text-sm); }
@@ -85,7 +85,7 @@
 .hr-review-followup { display: flex; flex-wrap: wrap; align-items: center; gap: var(--id-space-1) var(--id-space-2); }
 .hr-review-followup-title { font-weight: 600; overflow-wrap: anywhere; }
 .hr-review-followup-meta { color: var(--text-secondary); font-size: var(--id-text-xs); }
-.hr-review-followup-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--id-space-2); align-items: end; }
+.hr-review-followup-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: var(--id-space-2); align-items: end; }
 .hr-review-notice { display: flex; flex-wrap: wrap; align-items: center; gap: var(--id-space-2); font-size: var(--id-text-sm); }
 .hr-review-notice[data-state="stale"], .hr-review-notice[data-state="interrupted"] { color: var(--warning); }
 .hr-review-notice[data-state="error"] { color: var(--danger, var(--id-danger-icon)); }
@@ -94,12 +94,16 @@
 .hr-review-status:empty { display: none; }
 .hr-review-inline select, .hr-review-followup-form input { max-width: 100%; box-sizing: border-box; }
 .hr-review-followup-form label { min-width: 0; }
-@media (max-width: 900px) {
-  .hr-review-layout { grid-template-columns: 1fr; }
-  .hr-review-detail { order: -1; }
+#hrReviewDetail[hidden] { display: none; }
+.hr-review-layout:not(:has(#hrReviewDetail:not([hidden]))) { grid-template-columns: minmax(0, 1fr); }
+.hr-app .hr-review-inline { min-width: 0; max-width: 100%; }
+.hr-app .hr-review-followup-form input { min-width: 0; width: 100%; }
+@container hr-content (max-width: 52rem) {
+  .hr-review-layout { grid-template-columns: minmax(0, 1fr); }
+  #hrReviewDetail { order: -1; }
 }
-@media (max-width: 480px) {
-  .hr-review-detail { padding: var(--id-space-2); }
+@container hr-content (max-width: 30rem) {
+  #hrReviewDetail { padding: var(--id-space-2); }
   .hr-review-followup-form { grid-template-columns: 1fr; }
   .hr-review-person { min-height: 44px; }
 }
