@@ -1,5 +1,7 @@
 /* Timer / Pomodoro — top-aligned, scrollable window content. */
 .gb-timer {
+    container: countdown / inline-size;
+    min-width: 0;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -38,10 +40,11 @@
 .gb-timer .timer-mode.active { background: var(--id-accent); border-color: var(--id-accent); color: var(--id-on-accent); }
 .gb-timer .timer-display {
     font-family: var(--id-font-mono);
-    font-size: var(--text-6xl, var(--id-text-5xl));
+    font-size: min(19cqi, var(--text-6xl, var(--id-text-5xl)));
+    white-space: nowrap;
     font-weight: 300;
     font-variant-numeric: tabular-nums;
-    letter-spacing: 2px;
+    letter-spacing: 0.025em;
     line-height: 1.1;
     color: var(--id-accent-text);
 }
@@ -236,4 +239,13 @@
   margin: 0 0 var(--id-space-2);
   font-size: var(--id-text-sm);
   color: var(--id-ink);
+}
+
+@container countdown (max-width: 26rem) {
+    .gb-timer :is(button, .timer-custom input, .timer-optin) { min-height: 44px; }
+    .gb-timer .timer-custom input { font-size: var(--id-text-base); min-width: 0; }
+    .gb-timer :is(.timer-routine, .timer-custom-fields) { flex-wrap: wrap; }
+    .gb-timer .timer-routine-use { flex-basis: 9rem; }
+    .gb-timer .timer-custom-fields label { flex-basis: 6rem; }
+    .gb-timer .timer-routine-delete { margin-inline-start: auto; }
 }
