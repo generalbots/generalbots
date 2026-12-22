@@ -340,8 +340,25 @@ function searchStock(q){
 
 async function apiPost(url, body){ return apiCall(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}); }
 
-function openModal(id){ if(window.GBRetailLayout) window.GBRetailLayout.beforeModal(); return kit.showModal(id); }
-function closeModal(id){ var result=kit.hideModal(id); if(window.GBRetailLayout) window.GBRetailLayout.afterModal(); return result; }
+function openModal(id){
+    const modal = document.getElementById(id);
+    const root = modal?.closest('.retail-container');
+    if (!root || root.querySelector('.retail-content').inert) return;
+    if (window.GBRetailLayout) window.GBRetailLayout.beforeModal();
+    kit.showModal(modal);
+    root.querySelector('.retail-content').inert = true;
+    modal.querySelector('.retail-modal-dialog').scrollTop = 0;
+    modal.querySelector('h2').focus({ preventScroll: true });
+}
+
+function closeModal(id){
+    const modal = document.getElementById(id);
+    const root = modal?.closest('.retail-container');
+    if (!root || modal.style.display === 'none') return;
+    kit.hideModal(modal);
+    root.querySelector('.retail-content').inert = false;
+    if (window.GBRetailLayout) window.GBRetailLayout.afterModal();
+}
 
 function openNewRecord(id){
     const form = document.querySelector('#' + id + ' form');

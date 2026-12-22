@@ -50,6 +50,19 @@
                 app.closeModal(modal.id);
                 return;
             }
+            if (modal && event.key === 'Tab') {
+                const fields = modal.querySelectorAll('button:enabled, input:enabled, select:enabled');
+                const first = fields[0];
+                const last = fields[fields.length - 1];
+                if (event.shiftKey && (event.target === first || event.target.matches('h2'))) {
+                    event.preventDefault();
+                    last.focus();
+                } else if (!event.shiftKey && event.target === last) {
+                    event.preventDefault();
+                    first.focus();
+                }
+                return;
+            }
             const tab = event.target.closest('.retail-tabs [data-tab]');
             if (!tab) return;
             const tabs = Array.from(tab.closest('.retail-tabs').querySelectorAll('[data-tab]'));
