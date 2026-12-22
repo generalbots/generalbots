@@ -9,7 +9,25 @@
   gap: var(--id-space-1);
   margin-top: var(--id-space-2);
   position: relative;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
+
+.gb-goal-picker [hidden] { display: none; }
+
+.gb-goal-picker :is(.gb-goal-chips, .gb-goal-chip-item, .gb-goal-add, .gb-goal-popover, .gb-goal-create) {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.gb-goal-chip-item .gb-related-chip {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.gb-goal-chip-item .gb-goal-detach { flex: none; }
 
 .gb-goal-chips {
   display: flex;
@@ -110,6 +128,7 @@
   margin: 0;
   padding: 0;
   max-height: 220px;
+  max-height: clamp(88px, 40dvh, 220px);
   overflow-y: auto;
 }
 
@@ -172,4 +191,16 @@
 
 .message .gb-goal-popover {
   background: var(--id-surface-solid, var(--id-surface));
+}
+
+@media (any-pointer: coarse) {
+  .gb-goal-picker :is(button, .gb-goal-option, .gb-goal-search) {
+    box-sizing: border-box;
+    min-height: 44px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .gb-goal-detach { min-width: 44px; }
+  .gb-goal-search { font-size: 1rem; }
+  .gb-goal-option { display: flex; align-items: center; }
 }

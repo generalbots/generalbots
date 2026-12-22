@@ -91,7 +91,7 @@
     desktop: [],
     chat: [
       "/suite/links/links.css?v=2",
-      "/suite/goals/goal-picker.css?v=1"
+      "/suite/goals/goal-picker.css?v=2"
     ]
   };
 
