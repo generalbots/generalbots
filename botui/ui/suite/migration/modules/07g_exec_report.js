@@ -57,6 +57,15 @@
     return value === undefined || value === null || value === "" ? "—" : value;
   }
 
+  function appendReportTable(host, grid, label) {
+    var scroll = M.el("div", "gb-mig-report-scroll");
+    scroll.tabIndex = 0;
+    scroll.setAttribute("role", "region");
+    scroll.setAttribute("aria-label", label);
+    scroll.appendChild(grid);
+    host.appendChild(scroll);
+  }
+
   function renderSummary() {
     var host = q("[data-exec-report]");
     if (!host) return;
@@ -92,8 +101,10 @@
       [t("migration-exec-report-retries", "Retries"), M.fmtInt(summaryValue(payload, ["retries"], 0))]
     ];
     pairs.forEach(function (pair) {
-      table.appendChild(M.el("dt", "", pair[0]));
-      table.appendChild(M.el("dd", "", String(pair[1])));
+      var field = M.el("div", "");
+      field.appendChild(M.el("dt", "", pair[0]));
+      field.appendChild(M.el("dd", "", String(pair[1])));
+      table.appendChild(field);
     });
     host.appendChild(table);
 
@@ -113,7 +124,7 @@
       line.appendChild(M.el("td", "", M.fmtInt(M.pick(row, ["skipped"], 0)) + " / " + M.fmtInt(M.pick(row, ["failed"], 0))));
       grid.appendChild(line);
     });
-    host.appendChild(grid);
+    appendReportTable(host, grid, t("migration-exec-report-title", "Reports"));
   }
 
   function renderDelta() {
@@ -143,7 +154,7 @@
       line.appendChild(M.el("td", "", M.fmtInt(M.pick(pass, ["deleted"], 0))));
       grid.appendChild(line);
     });
-    host.appendChild(grid);
+    appendReportTable(host, grid, t("migration-exec-report-delta", "Delta"));
   }
 
   function renderSignature() {
