@@ -149,8 +149,12 @@ pub fn run_isolation() -> Checker {
         );
     }
 
-    // Static auth-service wiring checks.
+    // Auth service sign-in, persistence and account isolation.
     let root = repo_root();
+    let login = read_root_file(&root, "botui/ui/suite/js/auth-service/01_auth_service.js");
+    c.check(login.contains("attempt !== this.loginAttempt"), "discard superseded sign-ins");
+    c.check(login.contains("url.origin !== window.location.origin"), "keep login returns on this host");
+    c.check(login.contains("redirect: \"error\""), "refuse credential redirects");
     let auth = read_root_file(&root, "botui/ui/suite/js/auth-service/02_users.js");
     c.check(
         auth.contains("this.remember = !!remember;")
