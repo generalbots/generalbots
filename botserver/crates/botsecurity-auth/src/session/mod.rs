@@ -38,14 +38,22 @@ pub enum SessionStatus {
     Invalidated,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[derive(Default)]
+#[derive(Clone, Serialize, Deserialize, Default)]
 pub struct DeviceInfo {
     pub user_agent: Option<String>,
     pub device_type: Option<String>,
     pub os: Option<String>,
     pub browser: Option<String>,
     pub fingerprint: Option<String>,
+}
+
+impl std::fmt::Debug for DeviceInfo {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DeviceInfo")
+            .field("has_user_agent", &self.user_agent.is_some())
+            .field("has_fingerprint", &self.fingerprint.is_some())
+            .finish_non_exhaustive()
+    }
 }
 
 #[derive(Clone, Serialize, Deserialize)]

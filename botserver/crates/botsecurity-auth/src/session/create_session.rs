@@ -5,6 +5,23 @@ impl<S: SessionStore> SessionManager<S> {
         Self { store, config }
     }
 
+    fn new_tracked_session(
+        &self,
+        user_id: Uuid,
+        ip_address: Option<String>,
+        user_agent: Option<&str>,
+        remember_me: bool,
+    ) -> Session {
+        let mut session = Session::new(user_id, &self.config).with_remember_me(remember_me);
+        if self.config.enable_ip_tracking {
+            session.ip_address = ip_address;
+        }
+        if self.config.enable_device_tracking {
+            session.device_info = user_agent.map(DeviceInfo::from_user_agent);
+        }
+        session
+    }
+
     pub async fn create_session(
         &self,
         user_id: Uuid,
@@ -15,20 +32,10 @@ impl<S: SessionStore> SessionManager<S> {
         if self.config.max_concurrent_sessions == 0 {
             return Err(anyhow!("Session creation is disabled"));
         }
-        let mut session = Session::new(user_id, &self.config).with_remember_me(remember_me);
+        let session = self.new_tracked_session(user_id, ip_address, user_agent, remember_me);
         if !session.is_valid() {
             return Err(anyhow!("Invalid session timeout"));
         }
-        if let Some(ip) = ip_address {
-            session = session.with_ip(ip);
-        }
-
-        if self.config.enable_device_tracking {
-            if let Some(ua) = user_agent {
-                session = session.with_device(DeviceInfo::from_user_agent(ua));
-            }
-        }
-
         self.store
             .create_with_limit(session.clone(), self.config.max_concurrent_sessions)
             .await?;
@@ -133,23 +140,13 @@ impl<S: SessionStore> SessionManager<S> {
         let user_id = old_session.user_id;
 
         let mut new_session =
-            Session::new(user_id, &self.config).with_remember_me(old_session.remember_me);
+            self.new_tracked_session(user_id, ip_address, user_agent, old_session.remember_me);
         // Rotating an ID is not a fresh login. Preserve the original upper
         // bound and never persist the previous cookie in metadata.
         new_session.absolute_expires_at = new_session
             .absolute_expires_at
             .min(old_session.absolute_expires_at);
         new_session.expires_at = new_session.expires_at.min(new_session.absolute_expires_at);
-
-        if let Some(ip) = ip_address {
-            new_session = new_session.with_ip(ip);
-        }
-
-        if self.config.enable_device_tracking {
-            if let Some(ua) = user_agent {
-                new_session = new_session.with_device(DeviceInfo::from_user_agent(ua));
-            }
-        }
 
         for (key, value) in old_session.metadata {
             if key != "regenerated_from" {

@@ -1,5 +1,43 @@
 use super::*;
 
+#[tokio::test]
+async fn tracking_settings_apply_to_both_initial_and_rotated_sessions() -> Result<()> {
+    for (ip, device) in [(false, false), (true, false), (false, true), (true, true)] {
+        let config = SessionConfig {
+            enable_ip_tracking: ip,
+            enable_device_tracking: device,
+            ..SessionConfig::default()
+        };
+        let manager = SessionManager::new(InMemorySessionStore::new(), config);
+        let initial = manager
+            .create_session(
+                Uuid::new_v4(),
+                Some("192.0.2.1".into()),
+                Some("fixture-agent"),
+                false,
+            )
+            .await?;
+        let rotated = manager
+            .regenerate_session(&initial.id, Some("192.0.2.2".into()), Some("fixture-agent"))
+            .await?
+            .ok_or_else(|| anyhow!("session was not rotated"))?;
+        for session in [initial, rotated] {
+            assert_eq!(session.ip_address.is_some(), ip);
+            assert_eq!(session.device_info.is_some(), device);
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn device_diagnostics_omit_user_agent_and_fingerprint() {
+    let device =
+        DeviceInfo::from_user_agent("fixture-agent").with_fingerprint("fixture-hash".into());
+    let diagnostic = format!("{device:?}");
+    assert!(!diagnostic.contains("fixture"));
+    assert!(diagnostic.contains("has_fingerprint"));
+}
+
 #[test]
 fn remember_me_cookie_is_http_only_and_limited_to_one_day() {
     let config = SessionConfig {
