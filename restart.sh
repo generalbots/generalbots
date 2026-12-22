@@ -35,7 +35,7 @@ if [ "${1:-}" = "--user" ]; then
   if [[ "${GB_SERVER_ROLE:-}" == all ]]; then
     build_packages=(-p botserver -p botui)
   fi
-  CARGO_BUILD_JOBS="${GB_BUILD_JOBS:-3}" cargo build --locked "${build_packages[@]}" "${features[@]}"
+  CARGO_BUILD_JOBS="${GB_BUILD_JOBS:-10}" cargo build --locked "${build_packages[@]}" "${features[@]}"
   export PORT="${PORT:-3080}"
   export GB_ROOTLESS_WEB=1
   export BOTSERVER_ENV="${BOTSERVER_ENV:-development}"
@@ -105,7 +105,7 @@ build_packages=(-p botgateway -p botrealtime-role -p botoffice -p botagents -p b
 if [[ "${GB_SERVER_ROLE:-}" == all ]]; then
   build_packages=(-p botserver -p botui)
 fi
-CARGO_BUILD_JOBS="${GB_BUILD_JOBS:-3}" cargo build "${build_packages[@]}" ${FEATURES_ARG}
+CARGO_BUILD_JOBS="${GB_BUILD_JOBS:-10}" cargo build "${build_packages[@]}" ${FEATURES_ARG}
 
 # Load operator-provided secrets before choosing the BotModels key, so a value
 # from .env/Vault-injected env is honoured. Never fall back to a shipped literal.
