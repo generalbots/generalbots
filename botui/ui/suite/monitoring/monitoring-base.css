@@ -39,6 +39,40 @@
 
 .monitoring-container :is(.gb-live-pause, .telemetry-retry) { min-height: 44px; }
 
+.monitoring-container .view-toggle {
+    display: inline-grid;
+    place-items: center;
+    min-width: 44px;
+    min-height: 44px;
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-control);
+    background: var(--id-surface-solid);
+    cursor: pointer;
+}
+
+.monitoring-container .view-toggle:hover { background: var(--id-fill); }
+.monitoring-container .view-toggle:focus-visible { box-shadow: var(--id-focus); }
+.monitoring-container .view-toggle[aria-pressed="true"] {
+    background: var(--id-accent-soft);
+    border-color: var(--id-accent);
+}
+
+.monitoring-container .monitoring-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+    gap: var(--id-space-3);
+    padding: var(--id-space-3);
+}
+
+.monitoring-container .monitor-panel {
+    min-width: 0;
+    overflow-x: auto;
+    overflow-wrap: anywhere;
+    padding: var(--id-space-3);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-panel);
+    background: var(--id-surface-solid);
+}
+
 @container monitoring (max-width: 560px) {
     .monitoring-container .header-actions { width: 100%; }
     .monitoring-container .gb-live-controls { flex: 1 1 0; }
