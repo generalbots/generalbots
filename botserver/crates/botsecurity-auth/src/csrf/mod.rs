@@ -51,12 +51,22 @@ pub enum SameSite {
     None,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct CsrfToken {
     pub token: String,
     pub session_id: Option<String>,
     pub created_at: DateTime<Utc>,
     pub expires_at: DateTime<Utc>,
+}
+
+impl std::fmt::Debug for CsrfToken {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("CsrfToken")
+            .field("session_bound", &self.session_id.is_some())
+            .field("expires_at", &self.expires_at)
+            .finish_non_exhaustive()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -183,6 +193,15 @@ mod tests {
         assert!(!manager.verify_signed_token(&format!("{token}.")));
         assert!(!manager.verify_signed_token(&format!("extra.{token}")));
         assert!(manager.verify_signed_token(&token));
+    }
+
+    #[test]
+    fn test_csrf_token_debug_omits_nonce_and_session() {
+        let token = CsrfToken::new(10).with_session("sample-session-id".into());
+        let diagnostic = format!("{token:#?}");
+        assert!(!diagnostic.contains(&token.token));
+        assert!(!diagnostic.contains("sample-session-id"));
+        assert!(diagnostic.contains("session_bound"));
     }
 
     #[test]

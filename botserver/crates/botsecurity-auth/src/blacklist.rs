@@ -20,7 +20,7 @@ use tracing::info;
 
 /// A single blacklist entry with revocation and original-expiration
 /// timestamps.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BlacklistEntry {
     /// The token identifier (JTI) that was revoked.
     pub jti: String,
@@ -28,6 +28,16 @@ pub struct BlacklistEntry {
     pub revoked_at: DateTime<Utc>,
     /// Original token expiration instant (from the token's `exp` claim).
     pub expires_at: DateTime<Utc>,
+}
+
+impl std::fmt::Debug for BlacklistEntry {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("BlacklistEntry")
+            .field("revoked_at", &self.revoked_at)
+            .field("expires_at", &self.expires_at)
+            .finish_non_exhaustive()
+    }
 }
 
 impl BlacklistEntry {
@@ -80,9 +90,17 @@ pub trait BlacklistStore: Send + Sync {
 }
 
 /// In-memory blacklist backed by a `HashMap` guarded by an async `RwLock`.
-#[derive(Debug, Default)]
+#[derive(Default)]
 pub struct InMemoryBlacklistStore {
     entries: Arc<RwLock<HashMap<String, BlacklistEntry>>>,
+}
+
+impl std::fmt::Debug for InMemoryBlacklistStore {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("InMemoryBlacklistStore")
+            .finish_non_exhaustive()
+    }
 }
 
 impl InMemoryBlacklistStore {
@@ -140,6 +158,17 @@ mod tests {
 
     fn now() -> DateTime<Utc> {
         Utc::now()
+    }
+
+    #[tokio::test]
+    async fn revocation_debug_omits_identifiers_in_entries_and_map_keys() -> Result<()> {
+        let store = InMemoryBlacklistStore::new();
+        let item = entry("private-identifier", 10, -300);
+        store.insert(item.clone()).await?;
+        let diagnostic = format!("{item:?} {store:#?}");
+        assert!(diagnostic.contains("expires_at"));
+        assert!(!diagnostic.contains("private-identifier"));
+        Ok(())
     }
 
     fn entry(jti: &str, revoked_ago_secs: i64, expires_ago_secs: i64) -> BlacklistEntry {
