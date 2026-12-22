@@ -206,7 +206,7 @@ pub async fn get_current_user(
             if let Some(user_data) = cache.get(session_token).cloned() {
                 if session_expired(&user_data) {
                     drop(cache);
-                    info!("get_current_user: session expired (TTL exceeded) - removing {}", user_data.email);
+                    info!("get_current_user: removing expired cached session");
                     let mut cache = SESSION_CACHE.write().await;
                     cache.remove(session_token);
                     remove_persisted_session(session_token);
@@ -224,7 +224,7 @@ pub async fn get_current_user(
                         is_anonymous: true,
                     });
                 }
-                info!("get_current_user: found cached session for user: {}", user_data.email);
+                info!("get_current_user: found cached session");
                 return Json(CurrentUserResponse {
                     id: Some(user_data.user_id),
                     username: Some(user_data.username),
@@ -245,7 +245,7 @@ pub async fn get_current_user(
             // sessions survive server restarts instead of silently logging users out.
             if let Some(user_data) = session_from_persisted(session_token) {
                 if session_expired(&user_data) {
-                    info!("get_current_user: persisted session expired - removing {}", user_data.email);
+                    info!("get_current_user: removing expired persisted session");
                     remove_persisted_session(session_token);
                     return Json(CurrentUserResponse {
                         id: None,
@@ -261,7 +261,7 @@ pub async fn get_current_user(
                         is_anonymous: true,
                     });
                 }
-                info!("get_current_user: rehydrated persisted session for user: {}", user_data.email);
+                info!("get_current_user: rehydrated persisted session");
                 {
                     let mut cache = SESSION_CACHE.write().await;
                     cache.insert(session_token.to_string(), user_data.clone());

@@ -95,8 +95,8 @@ pub fn persist_session(token: &str, user: &SessionUserData) {
         .bind::<diesel::sql_types::Text, _>(token)
         .bind::<diesel::sql_types::Text, _>(&user_json.to_string())
         .execute(&mut conn)
-        .unwrap_or_else(|e| {
-            log::warn!("Failed to persist login session: {e}");
+        .unwrap_or_else(|_| {
+            log::warn!("Failed to persist login session");
             0
         });
     }
@@ -108,17 +108,20 @@ pub fn persist_session(token: &str, user: &SessionUserData) {
     } else {
         user.roles.clone()
     };
-    if let Err(error) = store.create_identity_session(
-        token,
-        &user.user_id,
-        &shared_tenant(user),
-        roles,
-        &user.email,
-        &user.username,
-        now_ms(),
-        session_ttl_secs().saturating_mul(1000),
-    ) {
-        log::warn!("Failed to mirror login session into shared auth store: {error}");
+    if store
+        .create_identity_session(
+            token,
+            &user.user_id,
+            &shared_tenant(user),
+            roles,
+            &user.email,
+            &user.username,
+            now_ms(),
+            session_ttl_secs().saturating_mul(1000),
+        )
+        .is_err()
+    {
+        log::warn!("Failed to mirror login session into shared auth store");
     }
 }
 pub fn remove_persisted_session(token: &str) {
@@ -185,10 +188,10 @@ fn session_from_login_sessions(token: &str) -> Option<SessionUserData> {
             .ok()?;
     match serde_json::from_str(&row.user_data) {
         Ok(user) => Some(user),
-        Err(e) => {
+        Err(_) => {
             // Silently dropping the session here made a broken lookup
             // indistinguishable from an anonymous caller in the logs.
-            debug!("session_from_persisted: stored user_data is not valid JSON: {e}");
+            debug!("session_from_persisted: stored user_data is not valid JSON");
             None
         }
     }
