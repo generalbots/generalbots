@@ -8,6 +8,30 @@
   var refreshUser = fns.refreshUser || function () {};
   window.updateLoginButton = refreshUser;
 
+  function historyOwner() {
+    var user = window.__GB_SESSION__ || {};
+    return JSON.stringify([user.user_id, user.bot_id, user.bot_name]);
+  }
+  var owner = historyOwner();
+  function resetHistory() {
+    owner = historyOwner();
+    clearTimeout(window.__gbSidebarRefreshTimer);
+    var history = window.GBSidebarConvos;
+    if (history && history.cancelHistory) history.cancelHistory();
+    var input = document.getElementById("gbConvSearch");
+    if (input) input.value = "";
+  }
+  window.addEventListener("gb:session:cleared", resetHistory);
+  window.addEventListener("gb:session:ready", function () {
+    if (owner === historyOwner()) return;
+    resetHistory();
+    if (window.__GB_SESSION__) loadHistory();
+  });
+  document.addEventListener("gb-bot-changed", function () {
+    resetHistory();
+    loadHistory();
+  });
+
   window.addEventListener("gb-chat-session-changed", function (e) {
     var sid = e && e.detail && e.detail.session_id ? String(e.detail.session_id) : "";
     if (sid) highlightActive(sid);

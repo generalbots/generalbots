@@ -124,6 +124,7 @@
   mod.showLocked = function () {
     var list = document.getElementById("chatConversations");
     if (!list) return;
+    var version = mod.historyVersion;
     mod.request(
       "/api/chat/history/sessions?locked=1&limit=50&bot_name=" +
         encodeURIComponent(mod.resolveBot())
@@ -133,6 +134,7 @@
         return r.json();
       })
       .then(function (data) {
+        if (version !== mod.historyVersion) return;
         var sessions = (data && data.sessions) || [];
         mod.cancelHistory();
         list.setAttribute("aria-busy", "false");

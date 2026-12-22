@@ -239,6 +239,16 @@ fn sidebar_profile_fields_are_rendered_as_text() {
 }
 
 #[test]
+fn conversation_history_drops_late_pages_on_identity_change() {
+    let history = read("botui/ui/suite/js/sidebar-convos.js");
+    let events = read("botui/ui/suite/js/sidebar_b_events.js");
+    check(history.contains("mod.historyVersion++"), "history invalidation");
+    check(history.matches("version !== mod.historyVersion").count() >= 3, "late history pages");
+    check(events.contains("gb:session:cleared"), "clear history on logout");
+    check(events.contains("gb-bot-changed"), "clear history on bot change");
+}
+
+#[test]
 fn shared_storage_keeps_legacy_fallbacks_and_is_the_only_sanctioned_reader() {
     let storage_text = read(STORAGE);
     let storage_keys = token_reads(&storage_text);
