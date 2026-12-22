@@ -225,18 +225,40 @@ impl SecurityHeadersConfig {
         self
     }
 }
+/// Tag every occurrence before downstream handlers can format the request.
+/// Cloning a HeaderValue retains this bit, converting it to a string loses it.
+pub(super) fn protect_request(mut request: Request<Body>) -> Request<Body> {
+    for (name, value) in request.headers_mut().iter_mut() {
+        if matches!(
+            name.as_str(),
+            "authorization"
+                | "proxy-authorization"
+                | "cookie"
+                | "x-api-key"
+                | "x-auth-token"
+                | "x-csrf-token"
+                | "x-xsrf-token"
+                | "x-vault-token"
+                | "referer"
+        ) {
+            value.set_sensitive(true);
+        }
+    }
+    request
+}
+
 pub async fn security_headers_middleware(
     axum::Extension(config): axum::Extension<SecurityHeadersConfig>,
     request: Request<Body>,
     next: Next,
 ) -> Response {
-    let mut response = next.run(request).await;
+    let mut response = next.run(protect_request(request)).await;
     apply_security_headers(&mut response, &config);
     response
 }
 pub async fn security_headers_middleware_default(request: Request<Body>, next: Next) -> Response {
     let config = SecurityHeadersConfig::default();
-    let mut response = next.run(request).await;
+    let mut response = next.run(protect_request(request)).await;
     apply_security_headers(&mut response, &config);
     response
 }

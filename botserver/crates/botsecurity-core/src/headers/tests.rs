@@ -165,6 +165,33 @@ async fn the_extension_middleware_matches_the_router_layer() {
 }
 
 #[test]
+fn credential_fields_keep_their_values_but_do_not_appear_in_header_debug() {
+    let mut request = Request::new(Body::empty());
+    for name in [
+        "cookie",
+        "cookie",
+        "authorization",
+        "proxy-authorization",
+        "x-api-key",
+        "x-csrf-token",
+        "referer",
+    ] {
+        request
+            .headers_mut()
+            .append(name, HeaderValue::from_static("private-fixture"));
+    }
+    request
+        .headers_mut()
+        .insert("accept", HeaderValue::from_static("text/plain"));
+    let request = strict::protect_request(request);
+    let headers = request.headers();
+    assert_eq!(headers.get_all("cookie").iter().count(), 2);
+    assert_eq!(headers["authorization"], "private-fixture");
+    assert!(!format!("{headers:?}").contains("private-fixture"));
+    assert!(!headers["accept"].is_sensitive());
+}
+
+#[test]
 fn cookie_responses_are_private_even_with_a_public_cache_override() {
     let mut config = SecurityHeadersConfig::default();
     config.custom_headers.insert(

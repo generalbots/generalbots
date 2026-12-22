@@ -178,10 +178,9 @@ pub async fn proxy_api(
     }
 
     for (name, value) in &headers {
-        if name != "host" {
-            if let Ok(v) = value.to_str() {
-                proxy_req = proxy_req.header(name.as_str(), v);
-            }
+        if name != "host" && value.to_str().is_ok() {
+            // Keep the security middleware's sensitive bit across the proxy.
+            proxy_req = proxy_req.header(name, value.clone());
         }
     }
 
