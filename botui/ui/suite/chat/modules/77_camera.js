@@ -166,17 +166,23 @@
     overlay.setAttribute("aria-modal", "true");
     overlay.innerHTML =
       '<div class="gb-camera-card">' +
-      '<div class="gb-camera-head"><span>' + tr("chat-camera-title", "Take a photo") + "</span>" +
-      '<button type="button" class="gb-camera-close" aria-label="' +
-      tr("chat-camera-cancel", "Cancel") + '">' + (window.GBIcons ? window.GBIcons.html("close", 16) : "") + '</button></div>' +
+      '<div class="gb-camera-head"><span id="gbCameraTitle"></span>' +
+      '<button type="button" class="gb-camera-close">' +
+      (window.GBIcons ? window.GBIcons.html("close", 16) : "") + '</button></div>' +
       '<video autoplay playsinline muted></video>' +
-      '<div class="gb-camera-status">' +
-      tr("chat-camera-waiting", "Waiting for the camera to start…") + "</div>" +
+      '<div class="gb-camera-status" role="status"></div>' +
       '<div class="gb-camera-actions">' +
-      '<button type="button" class="gb-camera-cancel">' + tr("chat-camera-cancel", "Cancel") + "</button>" +
-      '<button type="button" class="gb-camera-shutter" disabled>' +
-      tr("chat-camera-capture", "Take photo") + "</button>" +
+      '<button type="button" class="gb-camera-cancel"></button>' +
+      '<button type="button" class="gb-camera-shutter" disabled></button>' +
       "</div></div>";
+    overlay.setAttribute("aria-labelledby", "gbCameraTitle");
+    var cancel = tr("chat-camera-cancel", "Cancel");
+    overlay.querySelector("#gbCameraTitle").textContent = tr("chat-camera-title", "Take a photo");
+    overlay.querySelector(".gb-camera-close").setAttribute("aria-label", cancel);
+    overlay.querySelector(".gb-camera-status").textContent =
+      tr("chat-camera-waiting", "Waiting for the camera to start…");
+    overlay.querySelector(".gb-camera-cancel").textContent = cancel;
+    overlay.querySelector(".gb-camera-shutter").textContent = tr("chat-camera-capture", "Take photo");
     document.body.appendChild(overlay);
     document.addEventListener("keydown", onKeydown);
 
