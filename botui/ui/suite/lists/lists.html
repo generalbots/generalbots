@@ -2,7 +2,7 @@
 
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/css/identity-tokens.css" />
-<link rel="stylesheet" href="/suite/lists/lists.css?v=4">
+<link rel="stylesheet" href="/suite/lists/lists.css?v=5">
 <link rel="stylesheet" href="/suite/css/entity-chat.css?v=1">
 <link rel="stylesheet" href="/suite/lists/lists-membership.css?v=2">
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
@@ -16,7 +16,7 @@
 <script src="/suite/js/security-bootstrap/99_init.js"></script>
 <script src="/suite/lists/lists.js?v=4"></script>
 
-<div class="xrm-container">
+<div class="xrm-container lists-workspace">
     <header class="xrm-header">
         <div class="xrm-header-left">
             <h1 data-i18n="lists-title">Marketing Lists</h1>
@@ -31,7 +31,7 @@
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
                 </svg>
-                <input type="text" id="lists-search-input" data-i18n-placeholder="lists-search-placeholder" oninput="searchLists(this.value)">
+                <input type="text" id="lists-search-input" aria-label="Search lists" data-i18n-aria-label="lists-search-placeholder" data-i18n-placeholder="lists-search-placeholder" oninput="searchLists(this.value)">
             </div>
             <button class="btn-secondary" onclick="importLists()" title="Import CSV" aria-label="Import CSV" data-i18n-title="db-import-csv" data-i18n-aria-label="db-import-csv">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
