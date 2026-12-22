@@ -203,6 +203,8 @@ mod browser_navigation;
 mod calculator_history_mobile;
 #[path = "regressions/apps-ui/calculator_entry.rs"]
 mod calculator_entry;
+#[path = "regressions/apps-ui/approvals_window_actions.rs"]
+mod approvals_window_actions;
 #[path = "regressions/apps-ui/minutes_inline_submit.rs"]
 mod minutes_inline_submit;
 #[path = "regressions/apps-ui/notes_delete.rs"]
