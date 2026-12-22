@@ -280,7 +280,7 @@ function bindDelegated(){
         else if (action === 'capture-frame') captureFrame();
         else if (action === 'end-liveness') endLiveness();
     });
-    document.addEventListener('keydown', function(e){
+    root.addEventListener('keydown', function(e){
         var tab = e.target.closest('.bio-tabs [role="tab"]');
         if (!tab) return;
         var tabs = Array.prototype.slice.call(document.querySelectorAll('.bio-tabs [role="tab"]'));

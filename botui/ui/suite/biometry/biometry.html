@@ -1,9 +1,8 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
-<link rel="stylesheet" href="/suite/biometry/biometry.css">
+<link rel="stylesheet" href="/suite/biometry/biometry.css?v=2">
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
 <script src="/suite/js/gb-app-kit.js?v=1"></script>
-<script src="/suite/biometry/biometry.js"></script>
 
 <div class="gb-app bio-container" data-gb-app="biometry">
     <header class="bio-header">
@@ -11,7 +10,7 @@
         <div class="bio-header-actions">
             <button type="button" class="bio-btn" data-bio-action="refresh-all">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 11-6.22-8.56"/><path d="M21 3v6h-6"/></svg>
-                Refresh
+                <span data-i18n="action-refresh">Refresh</span>
             </button>
         </div>
     </header>
@@ -66,22 +65,22 @@
 
         <div class="bio-panel" id="bio-panel-signatures" role="tabpanel" aria-labelledby="bio-tab-signatures" hidden>
             <div class="bio-table-wrapper">
-                <div style="padding:14px 16px;border-bottom:1px solid var(--border-color, var(--id-line));display:flex;align-items:center;justify-content:space-between">
+                <div class="bio-table-header">
                     <h3 style="font-size: var(--id-text-sm);font-weight:600;margin:0" data-i18n="kyc-documents-awaiting-signature">Documents Awaiting Signature</h3>
                     <button type="button" class="bio-btn" data-bio-action="refresh-signatures" data-i18n="action-refresh">Refresh</button>
                 </div>
-                <div style="overflow-x:auto">
+                <div class="bio-documents-scroll" role="region" tabindex="0" aria-labelledby="bio-tab-signatures">
                     <table class="bio-table">
-                        <thead><tr><th data-i18n="kyc-col-document">Document</th><th data-i18n="label-type">Type</th><th data-i18n="kyc-col-signer">Signer</th><th data-i18n="kyc-col-requested">Requested</th><th data-i18n="security-col-action">Action</th></tr></thead>
+                        <thead><tr><th scope="col" data-i18n="kyc-col-document">Document</th><th scope="col" data-i18n="label-type">Type</th><th scope="col" data-i18n="kyc-col-signer">Signer</th><th scope="col" data-i18n="kyc-col-requested">Requested</th><th scope="col" data-i18n="security-col-action">Action</th></tr></thead>
                         <tbody id="bio-signatures-tbody"><tr><td colspan="5" class="bio-empty" data-i18n="label-loading">Loading...</td></tr></tbody>
                     </table>
                 </div>
             </div>
             <div id="bio-signature-pad-area" style="margin-top:16px;display:none">
                 <div class="bio-table-wrapper">
-                    <div style="padding:14px 16px;border-bottom:1px solid var(--border-color, var(--id-line));display:flex;align-items:center;justify-content:space-between">
+                    <div class="bio-table-header">
                         <h3 style="font-size: var(--id-text-sm);font-weight:600;margin:0" data-i18n="kyc-signature-pad-title">Signature Pad</h3>
-                        <div style="display:flex;gap:8px">
+                        <div class="bio-sign-actions">
                             <button type="button" class="bio-btn" data-bio-action="clear-signature" data-i18n="action-clear">Clear</button>
                             <button type="button" class="bio-btn bio-btn-primary" data-bio-action="submit-signature" data-i18n="kyc-action-submit-signature">Submit Signature</button>
                         </div>
@@ -102,10 +101,11 @@
         <div class="bio-panel" id="panel-audit" role="tabpanel" aria-labelledby="bio-tab-audit" hidden>
             <div class="bio-table-wrapper bio-audit-scroll" role="region" aria-labelledby="bio-tab-audit" tabindex="0">
                 <table class="bio-table">
-                    <thead><tr><th data-i18n="biometry-audit-timestamp">Timestamp</th><th data-i18n="start-menu-user">User</th><th data-i18n="security-col-action">Action</th><th data-i18n="biometry-audit-result">Result</th><th>IP</th><th data-i18n="label-details">Details</th></tr></thead>
+                    <thead><tr><th scope="col" data-i18n="biometry-audit-timestamp">Timestamp</th><th scope="col" data-i18n="start-menu-user">User</th><th scope="col" data-i18n="security-col-action">Action</th><th scope="col" data-i18n="biometry-audit-result">Result</th><th scope="col">IP</th><th scope="col" data-i18n="label-details">Details</th></tr></thead>
                     <tbody id="audit-tbody"><tr><td colspan="6" class="bio-empty" data-i18n="label-loading">Loading...</td></tr></tbody>
                 </table>
             </div>
         </div>
     </div>
 </div>
+<script src="/suite/biometry/biometry.js?v=2"></script>
