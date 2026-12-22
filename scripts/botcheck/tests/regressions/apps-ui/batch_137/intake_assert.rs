@@ -1,7 +1,7 @@
 //! Rust port of botui/ui/suite/tests/webtest-ui-intake/20_assert.js.
 //! The JS baseline locks were authored when the drive inputs lived at lines
 //! 288-290 and the shell cache was v46; the shipped tree now has the inputs at
-//! 312-314, sw POST interception at line 122 and shell cache v52. The direct
+//! 313-315, sw POST interception at line 122 and shell cache v52. The direct
 //! assertions below keep the same contracts with the current observed values.
 
 use super::intake_metrics::Metrics;
@@ -27,7 +27,7 @@ fn intake_baseline_drive_inputs_and_attributes() {
     );
     assert_eq!(
         m.drive.lines.join(","),
-        "file-input:312,camera-input:313,folder-input:314",
+        "file-input:313,camera-input:314,folder-input:315",
         "input lines"
     );
     assert_eq!(m.drive.with_accept, 2, "inputs with accept");

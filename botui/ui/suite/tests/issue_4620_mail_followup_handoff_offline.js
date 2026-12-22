@@ -55,9 +55,12 @@ assert.match(meet, /showModal\("create-modal"\)/);
 assert.match(meet, /attachReview\(form, payload, "meet"\)/);
 const drive = read("botui/ui/suite/drive/modules/99_init.js");
 assert.match(drive, /GBMailFollowup\.onReady\("drive"/);
-assert.match(drive, /showMailFollowupReview/);
-assert.match(drive, /confirmDriveMailCopy/);
-assert.match(drive, /mail-followup-confirm-copy/);
+const driveMail = read("botui/ui/suite/drive/modules/97_mail_followup.js");
+assert.match(driveMail, /showMailFollowupReview/);
+assert.match(driveMail, /confirmDriveMailCopy/);
+assert.match(driveMail, /mail-followup-confirm-copy/);
+const driveLoader = read("botui/ui/suite/drive/drive-module-loader.js");
+assert.match(driveLoader, /97_mail_followup\.js/);
 for (const loc of ["en","pt-BR","es","fr","de","it","ja","ko","ru","zh-CN"]) {
   const ftl = read(`botlib/locales/${loc}/email.ftl`);
   for (const key of ["mail-followup-review","mail-followup-prefill","mail-followup-thread","mail-followup-confirm-copy","mail-followup-destination-task","mail-followup-permission-task","mail-followup-prefill-task","mail-followup-destination-drive"]) {

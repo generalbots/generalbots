@@ -501,7 +501,7 @@ window.CampStudio.actions = {
   },
 
   async addRecipients(id) {
-    var input = window.prompt(campaignsT("campaigns-add-recipients-prompt",
+    var input = await GBModal.prompt(campaignsT("campaigns-add-recipients-prompt",
       "Add recipient e-mails separated by commas or new lines"));
     if (input == null) return;
     var emails = String(input).split(/[\s,;]+/).map(function (v) { return v.trim(); })

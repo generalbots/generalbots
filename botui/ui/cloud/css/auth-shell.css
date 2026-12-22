@@ -22,6 +22,7 @@
 
     .form-row{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
     @media (max-width: 560px){
+      .middle{align-items:flex-start;padding-top:24px}
       .form-row{grid-template-columns:1fr;gap:12px}
       .plan-chooser{flex-direction:column}
       .plan-option{min-height:44px}
@@ -37,7 +38,7 @@
     .form-help{font-size:.62rem;color:var(--id-muted);margin-top:1px}
 
     .btn{width:100%;min-height:44px;padding:10px 14px;font-size:.85rem;font-weight:700;font-family:inherit;
-      border:none;border-radius:var(--id-radius-sm);cursor:pointer;transition:opacity var(--id-dur-fast),transform var(--id-dur-fast);
+      border:none;border-radius:var(--id-radius-sm);cursor:pointer;touch-action:manipulation;transition:opacity var(--id-dur-fast),transform var(--id-dur-fast);
       background:var(--id-accent);color:var(--id-on-accent);margin-top:4px}
     .btn:active{transform:scale(.98)}
     .btn:disabled{opacity:.5;cursor:not-allowed}

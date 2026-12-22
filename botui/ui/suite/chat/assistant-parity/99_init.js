@@ -19,6 +19,7 @@
      13_usage mounts itself on load (drawer + composer gauge). */
   var LATE = [
     "01_workshop.js?v=6",
+    "01b_workshop_guide.js?v=1",
     "03_drive_actions.js?v=2",
     "03b_drive_history.js?v=3",
     "05_attach_panel.js?v=1",

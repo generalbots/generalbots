@@ -33,6 +33,7 @@
         '/suite/drive/modules/11_external.js',
         '/suite/drive/modules/12_removable.js',
         '/suite/drive/modules/97_file_actions.js',
+        '/suite/drive/modules/97_mail_followup.js',
         '/suite/drive/modules/98_actions.js',
         '/suite/drive/modules/98_actions_clipboard.js',
         '/suite/drive/modules/98_actions_versions.js',

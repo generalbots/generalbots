@@ -7,6 +7,7 @@
   var reviewChanges = [];
   var reviewCurrent = -1;
   var reviewFile = "";
+  var reviewActiveFile = "";
   var reviewProjectId = "";
   var reviewProjectName = "";
   var reviewBranch = "";
@@ -207,6 +208,7 @@
     reviewProjectId = String(current.projectId() || "");
     reviewProjectName = String(project || "");
     reviewBranch = current.branchName();
+    reviewActiveFile = String(current.activeFile() || "");
     reviewFile = "";
     clearReviewView();
     reviewFileLabel("");
@@ -304,7 +306,7 @@
           live.branchName() === askedBranch && askedGeneration === reviewGeneration && reviewFile === file;
       if (allowed && typeof window.GBEntityChat !== "undefined") {
         allowed = String(live.projectName() || "") === String(projectName || "") &&
-          String(live.activeFile() || file) === String(file || "");
+          String(live.activeFile() || "") === reviewActiveFile;
       }
       return {
         allowed: allowed,
@@ -494,6 +496,7 @@
     reviewProjectName = "";
     reviewBranch = "";
     reviewFile = "";
+    reviewActiveFile = "";
     reviewRows = [];
     reviewChanges = [];
     reviewCurrent = -1;
@@ -516,6 +519,7 @@
     reviewProjectName = "";
     reviewBranch = "";
     reviewFile = "";
+    reviewActiveFile = "";
     reviewRows = [];
     reviewChanges = [];
     reviewCurrent = -1;
