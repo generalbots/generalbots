@@ -79,6 +79,8 @@
     node.hidden = !!on;
     if (save !== false) store(HIDDEN_KEY, on);
     refresh();
+    var find = window.GBNotesFind;
+    if (find && find.isOpen()) find.search(find.query());
     return true;
   }
 
