@@ -61,21 +61,16 @@
   }
 
   function authToken() {
-    var token = "";
-    if (window.getGBAccessToken) token = window.getGBAccessToken() || "";
-    if (!token) {
-      try {
-        token =
-          localStorage.getItem("gb-access-token") ||
-          sessionStorage.getItem("gb-access-token") ||
-          localStorage.getItem("management_token") ||
-          "";
-      } catch (e) { window.gbLogError ? gbLogError(e, "authToken") : console.error("authToken", e); }
+    if (window.GBSession && typeof window.GBSession.token === "function") {
+      return window.GBSession.token() || "";
     }
-    return token;
+    return typeof window.getGBAccessToken === "function" ? window.getGBAccessToken() || "" : "";
   }
 
   function authHeaders() {
+    if (window.GBSecurity && typeof window.GBSecurity.buildAuthHeaders === "function") {
+      return window.GBSecurity.buildAuthHeaders({});
+    }
     var token = authToken();
     return token ? { Authorization: "Bearer " + token } : {};
   }
