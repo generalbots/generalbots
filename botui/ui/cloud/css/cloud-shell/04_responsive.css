@@ -1,5 +1,5 @@
 @media (max-width: 48rem) {
-  .cloud-shell {
+  .mgmt-shell.cloud-shell {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -44,6 +44,7 @@
   }
 
   .cloud-shell .mgmt-topbar.cloud-bar {
+    position: static;
     padding: var(--id-space-2) var(--id-space-3);
   }
 
@@ -54,6 +55,7 @@
 
   .cloud-select-field {
     flex: 1 1 8rem;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .cloud-select-field select {
