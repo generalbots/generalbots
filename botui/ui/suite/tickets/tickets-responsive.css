@@ -272,3 +272,33 @@
     .tickets-container .tickets-header-right button { flex: 1 1 8rem; min-height: 44px; }
     .tickets-container .tickets-summary .summary-card { box-sizing: border-box; min-width: 0; }
 }
+
+/* The HTMX dialog host is a sibling of the tickets-content container. */
+#tickets-modal-container .tickets-modal {
+    box-sizing: border-box;
+    padding: var(--id-space-3);
+    padding-bottom: max(var(--id-space-3), env(safe-area-inset-bottom, 0px));
+    max-height: 100dvh;
+}
+#tickets-modal-container .tickets-modal-content {
+    container: new-ticket / inline-size;
+    box-sizing: border-box;
+    max-height: 100%;
+    min-width: 0;
+    overscroll-behavior-y: contain;
+    overflow-wrap: anywhere;
+}
+#tickets-modal-container :is(.form-group, .form-input, .form-textarea, .form-select) {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+#tickets-modal-container :is(.form-btn, .form-close, .form-input, .form-select) { min-height: 44px; }
+#tickets-modal-container .form-close { min-width: 44px; }
+#tickets-modal-container .form-actions { flex-wrap: wrap; }
+
+@container new-ticket (max-width: 30rem) {
+    #tickets-modal-container .ticket-form { padding: var(--id-space-3); }
+    #tickets-modal-container .form-row { grid-template-columns: minmax(0, 1fr); gap: 0; }
+    #tickets-modal-container .form-btn { flex: 1 1 9rem; white-space: normal; }
+}
