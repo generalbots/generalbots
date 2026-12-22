@@ -10,11 +10,19 @@
 
     window.joinRoom = async function(roomId, participantName) {
         const state = window._meetState;
+        if (!roomId) return;
+        var joining = {};
+        state.joinAttempt = joining;
         state.roomId = roomId;
+        function active() {
+            return window._meetState === state && state.joinAttempt === joining && state.roomId === roomId;
+        }
         state.participantId = generateId();
         state.participantName = participantName || 'Anonymous';
 
-        state.iceServers = await fetchIceServers(roomId);
+        var servers = await fetchIceServers(roomId);
+        if (!active()) return;
+        state.iceServers = servers;
 
         var handed = state.handoffStream;
         state.handoffStream = null;
@@ -29,8 +37,14 @@
                 video: chosen.videoId ? { deviceId: { exact: chosen.videoId } } : true
             };
             try {
-                state.localStream = await navigator.mediaDevices.getUserMedia(constraints);
+                var stream = await navigator.mediaDevices.getUserMedia(constraints);
+                if (!active()) {
+                    stream.getTracks().forEach(function(track) { track.stop(); });
+                    return;
+                }
+                state.localStream = stream;
             } catch (err) {
+                if (!active()) return;
                 state.localStream = null;
                 var statusNode = document.getElementById('connection-status');
                 if (statusNode && window.gbT) {
@@ -40,6 +54,8 @@
             }
         }
         if (state.localStream) {
+            state.localStream.getAudioTracks().forEach(function(track) { if (state.isMuted) track.enabled = false; });
+            state.localStream.getVideoTracks().forEach(function(track) { if (state.isCameraOff) track.enabled = false; });
             var localVideo = document.getElementById('local-video');
             if (localVideo) localVideo.srcObject = state.localStream;
         }
@@ -51,9 +67,11 @@
          * session token in the URL. */
         var wsUrl = protocol + '//' + window.location.host + '/ws/meet/' + encodeURIComponent(roomId);
 
-        state.signalingSocket = new WebSocket(wsUrl);
+        var socket = new WebSocket(wsUrl);
+        state.signalingSocket = socket;
 
-        state.signalingSocket.onopen = function() {
+        socket.onopen = function() {
+            if (!active() || state.signalingSocket !== socket) { socket.close(); return; }
             var statusEl = document.getElementById('connection-status');
             if (statusEl) statusEl.textContent = window.gbT ? window.gbT('meet-connected', 'Connected') : 'Connected';
             sendSignal({
@@ -64,7 +82,8 @@
             });
         };
 
-        state.signalingSocket.onmessage = function(event) {
+        socket.onmessage = function(event) {
+            if (!active() || state.signalingSocket !== socket) return;
             var msg;
             try {
                 msg = JSON.parse(event.data);
@@ -112,13 +131,15 @@
             }
         };
 
-        state.signalingSocket.onclose = function() {
+        socket.onclose = function() {
+            if (!active() || state.signalingSocket !== socket) return;
             var statusEl = document.getElementById('connection-status');
             if (statusEl) statusEl.textContent = window.gbT ? window.gbT('meet-disconnected', 'Disconnected') : 'Disconnected';
             gbLog.debug('Signaling socket closed');
         };
 
-        state.signalingSocket.onerror = function(err) {
+        socket.onerror = function(err) {
+            if (!active() || state.signalingSocket !== socket) return;
             console.error('Signaling socket error:', err);
         };
     };
@@ -126,7 +147,14 @@
     window.leaveRoom = function() {
         var state = window._meetState;
 
-        sendSignal({ type: 'leave' });
+        state.joinAttempt = null;
+        state.joining = false;
+        state.iceServers = [];
+        if (state.handoffStream) {
+            state.handoffStream.getTracks().forEach(function(track) { track.stop(); });
+            state.handoffStream = null;
+        }
+        try { sendSignal({ type: 'leave' }); } catch (e) { /* continue releasing devices */ }
 
         if (state.signalingSocket) {
             state.signalingSocket.close();
@@ -151,6 +179,10 @@
             state.screenStream = null;
         }
 
+        state.isScreenSharing = false;
+        if (window.GBInputMode?.isActive?.("meet-share")) {
+            window.GBInputMode.exit("meet-share", { reason: "internal" });
+        }
         var grid = document.getElementById('video-grid');
         if (grid) {
             var remoteTiles = grid.querySelectorAll('.remote-video');
@@ -184,8 +216,10 @@
         if (roomId && !window._meetState.joining && socketDead &&
             typeof window.joinRoom === 'function') {
             window._meetState.joining = true;
-            Promise.resolve(window.joinRoom(roomId, participant)).finally(function () {
-                window._meetState.joining = false;
+            var pending = window.joinRoom(roomId, participant);
+            var attempt = window._meetState.joinAttempt;
+            Promise.resolve(pending).finally(function () {
+                if (window._meetState.joinAttempt === attempt) window._meetState.joining = false;
             });
         }
         startTimer();
@@ -212,4 +246,23 @@
         if (meetMain) meetMain.classList.remove('hidden');
         if (meetHeader) meetHeader.classList.remove('hidden');
     };
+
+    function releaseRoom() {
+        var state = window._meetState;
+        if (!state) return;
+        window.MeetDeviceCheck?.stop?.();
+        if (state.roomId || state.joinAttempt || state.handoffStream || state.localStream || state.screenStream) {
+            window.leaveMeeting();
+        }
+    }
+    if (M.releaseRoom) {
+        window.removeEventListener("gb:auth:logout", M.releaseRoom);
+        window.removeEventListener("gb:session:cleared", M.releaseRoom);
+        window.removeEventListener("pagehide", M.releaseRoom);
+    }
+    M.releaseRoom = releaseRoom;
+    window.addEventListener("gb:auth:logout", releaseRoom);
+    window.addEventListener("gb:session:cleared", releaseRoom);
+    window.addEventListener("pagehide", releaseRoom);
+    window.GBAppLifecycle?.onCleanup?.("meet", releaseRoom);
 })();

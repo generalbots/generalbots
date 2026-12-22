@@ -5,6 +5,10 @@ fn issue_3503_meet_device_check_and_private_preview() {
     let html = read("botui/ui/suite/meet/meet.html");
     let device = read("botui/ui/suite/meet/modules/78_device_check.js");
     let room = read("botui/ui/suite/meet/modules/30_room.js");
+    check(room.contains("state.joinAttempt === joining"), "bind pending camera grants to the join");
+    check(room.contains("state.handoffStream.getTracks()"), "release unused device handoff");
+    check(room.contains("state.signalingSocket !== socket"), "discard stale signaling callbacks");
+    check(room.contains("gb:session:cleared"), "leave when the login ends");
     let panels = read("botui/ui/suite/meet/modules/50_panels.js");
     let template = read("botui/ui/suite/meet/meet-templates.js");
     let css = read("botui/ui/suite/meet/meet-device.css");
