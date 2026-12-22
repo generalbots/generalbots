@@ -6,24 +6,25 @@
   <title>Brazilian Tax Compliance · GB</title>
   <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/base-layout.css" />
-  <link rel="stylesheet" href="/suite/brazil/brazil.css" />
   <script src="/suite/js/vendor/htmx.min.js"></script>
   <script src="/suite/js/vendor/htmx-json-enc.js"></script>
 </head>
 <body>
+<div class="gb-brazil-app" data-gb-app="brazil">
+  <link rel="stylesheet" href="/suite/brazil/brazil.css?v=2" />
   <header class="gb-suite-header">
     <h1 data-i18n="brazil-title">Compliance Fiscal Brasileiro</h1>
   </header>
 
   <nav class="gb-tabs" id="tax-tabs" role="tablist" aria-label="Brazil tax sections" data-i18n-aria-label="brazil-tabs-aria">
-    <button class="gb-tab active" role="tab" aria-selected="true" aria-controls="gb-brazil-content" data-tab-trigger="dashboard" hx-get="/suite/brazil/fragments/dashboard" hx-target="#gb-brazil-content" hx-swap="innerHTML" data-i18n="brazil-tab-overview">Visão Geral</button>
-    <button class="gb-tab" role="tab" aria-selected="false" aria-controls="gb-brazil-content" data-tab-trigger="nfe" hx-get="/suite/brazil/fragments/nfe" hx-target="#gb-brazil-content" hx-swap="innerHTML">NFe</button>
-    <button class="gb-tab" role="tab" aria-selected="false" aria-controls="gb-brazil-content" data-tab-trigger="nfse" hx-get="/suite/brazil/fragments/nfse" hx-target="#gb-brazil-content" hx-swap="innerHTML">NFSe</button>
-    <button class="gb-tab" role="tab" aria-selected="false" aria-controls="gb-brazil-content" data-tab-trigger="cte" hx-get="/suite/brazil/fragments/cte" hx-target="#gb-brazil-content" hx-swap="innerHTML" data-i18n="brazil-tab-cte-mdfe">CTe / MDFe</button>
-    <button class="gb-tab" role="tab" aria-selected="false" aria-controls="gb-brazil-content" data-tab-trigger="sped" hx-get="/suite/brazil/fragments/sped" hx-target="#gb-brazil-content" hx-swap="innerHTML" data-i18n="brazil-tab-efd-sped">EFD / SPED</button>
-    <button class="gb-tab" role="tab" aria-selected="false" aria-controls="gb-brazil-content" data-tab-trigger="history" hx-get="/suite/brazil/fragments/history" hx-target="#gb-brazil-content" hx-swap="innerHTML" data-i18n="brazil-tab-history">Histórico</button>
-    <button class="gb-tab" role="tab" aria-selected="false" aria-controls="gb-validators" data-tab-trigger="validators" data-panel="validators" data-i18n="brazil-tab-validators">Validadores</button>
-    <button class="gb-tab" role="tab" aria-selected="false" aria-controls="gb-brazil-content" data-tab-trigger="settings" hx-get="/suite/brazil/fragments/dashboard" hx-target="#gb-brazil-content" hx-swap="innerHTML" data-i18n="brazil-tab-settings">Configurações</button>
+    <button class="gb-tab active" role="tab" aria-selected="true" aria-controls="gb-brazil-content" id="brazil-tab-dashboard" data-tab-trigger="dashboard" hx-get="/suite/brazil/fragments/dashboard" hx-target="#gb-brazil-content" hx-swap="innerHTML" data-i18n="brazil-tab-overview">Visão Geral</button>
+    <button class="gb-tab" role="tab" aria-selected="false" aria-controls="gb-brazil-content" id="brazil-tab-nfe" data-tab-trigger="nfe" hx-get="/suite/brazil/fragments/nfe" hx-target="#gb-brazil-content" hx-swap="innerHTML">NFe</button>
+    <button class="gb-tab" role="tab" aria-selected="false" aria-controls="gb-brazil-content" id="brazil-tab-nfse" data-tab-trigger="nfse" hx-get="/suite/brazil/fragments/nfse" hx-target="#gb-brazil-content" hx-swap="innerHTML">NFSe</button>
+    <button class="gb-tab" role="tab" aria-selected="false" aria-controls="gb-brazil-content" id="brazil-tab-cte" data-tab-trigger="cte" hx-get="/suite/brazil/fragments/cte" hx-target="#gb-brazil-content" hx-swap="innerHTML" data-i18n="brazil-tab-cte-mdfe">CTe / MDFe</button>
+    <button class="gb-tab" role="tab" aria-selected="false" aria-controls="gb-brazil-content" id="brazil-tab-sped" data-tab-trigger="sped" hx-get="/suite/brazil/fragments/sped" hx-target="#gb-brazil-content" hx-swap="innerHTML" data-i18n="brazil-tab-efd-sped">EFD / SPED</button>
+    <button class="gb-tab" role="tab" aria-selected="false" aria-controls="gb-brazil-content" id="brazil-tab-history" data-tab-trigger="history" hx-get="/suite/brazil/fragments/history" hx-target="#gb-brazil-content" hx-swap="innerHTML" data-i18n="brazil-tab-history">Histórico</button>
+    <button class="gb-tab" role="tab" aria-selected="false" aria-controls="gb-validators" id="brazil-tab-validators" data-tab-trigger="validators" data-panel="validators" data-i18n="brazil-tab-validators">Validadores</button>
+    <button class="gb-tab" role="tab" aria-selected="false" aria-controls="gb-brazil-content" id="brazil-tab-settings" data-tab-trigger="settings" hx-get="/suite/brazil/fragments/dashboard" hx-target="#gb-brazil-content" hx-swap="innerHTML" data-i18n="brazil-tab-settings">Configurações</button>
   </nav>
 
   <div class="gb-status-bar" id="gb-brazil-status" aria-live="polite">
@@ -32,11 +33,11 @@
     <span class="gb-status-item" id="gb-brazil-status-ts" data-i18n="brazil-last-checked-never">Last checked: never</span>
   </div>
 
-  <main id="gb-brazil-content" role="tabpanel" aria-labelledby="tax-tabs" hx-get="/suite/brazil/fragments/dashboard" hx-trigger="load delay:0" hx-swap="innerHTML">
+  <main id="gb-brazil-content" role="tabpanel" aria-labelledby="brazil-tab-dashboard" hx-get="/suite/brazil/fragments/dashboard" hx-trigger="load delay:0" hx-swap="innerHTML">
     <p class="gb-loading" role="status" aria-live="polite" data-i18n="brazil-loading-overview">Carregando visão geral…</p>
   </main>
 
-  <aside class="gb-validators" id="gb-validators" role="tabpanel" aria-labelledby="tax-tabs" hidden>
+  <aside class="gb-validators" id="gb-validators" role="tabpanel" aria-labelledby="brazil-tab-validators" hidden>
     <h3 data-i18n="brazil-validators-title">Validador rápido</h3>
     <form hx-post="/api/brazil/forms/validate" hx-swap="outerHTML" hx-target="#gb-validate-result">
       <label><span data-i18n="brazil-validator-kind">Tipo</span>
@@ -53,6 +54,7 @@
     <div id="gb-validate-result"></div>
   </aside>
 
-  <script src="/suite/brazil/brazil.js"></script>
+  <script src="/suite/brazil/brazil.js?v=2"></script>
+</div>
 </body>
 </html>

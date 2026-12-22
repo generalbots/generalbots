@@ -1,9 +1,11 @@
 "use strict";
 (function() {
+    var root = document.currentScript?.closest(".gb-brazil-app") || document.querySelector(".gb-brazil-app");
+    if (!root) return;
     function getTabs() {
-        return Array.prototype.slice.call(document.querySelectorAll('#tax-tabs [data-tab-trigger]'));
+        return Array.prototype.slice.call(root.querySelectorAll('#tax-tabs [data-tab-trigger]'));
     }
-    function activateTab(btn, focus) {
+    function activateTab(btn) {
         var tabs = getTabs();
         tabs.forEach(function(b) {
             var isActive = b === btn;
@@ -12,8 +14,8 @@
             b.tabIndex = isActive ? 0 : -1;
         });
         var panel = btn.getAttribute("data-panel");
-        var main = document.getElementById("gb-brazil-content");
-        var validators = document.getElementById("gb-validators");
+        var main = root.querySelector("#gb-brazil-content");
+        var validators = root.querySelector("#gb-validators");
         if (panel === "validators") {
             if (main) main.hidden = true;
             if (validators) {
@@ -27,13 +29,17 @@
             }
             if (validators) validators.hidden = true;
         }
-        if (focus && btn) btn.focus();
+        var strip = btn.parentElement;
+        var item = btn.getBoundingClientRect();
+        var bounds = strip.getBoundingClientRect();
+        if (item.left < bounds.left) strip.scrollLeft += item.left - bounds.left - 3;
+        else if (item.right > bounds.right) strip.scrollLeft += item.right - bounds.right + 3;
     }
-    document.body.addEventListener("click", function(e) {
+    root.addEventListener("click", function(e) {
         var t = e.target.closest("#tax-tabs [data-tab-trigger]");
-        if (t) activateTab(t, false);
+        if (t) activateTab(t);
     });
-    document.body.addEventListener("keydown", function(e) {
+    root.addEventListener("keydown", function(e) {
         var current = e.target.closest("#tax-tabs [data-tab-trigger]");
         if (!current) return;
         var tabs = getTabs();
@@ -47,7 +53,7 @@
         if (next) {
             e.preventDefault();
             next.click();
-            activateTab(next, true);
+            next.focus({ preventScroll: true });
         }
     });
 
@@ -64,8 +70,20 @@
         return active ? active.getAttribute("hx-get") : "/suite/brazil/fragments/dashboard";
     }
 
+    function staleRequest(detail) {
+        var path = detail?.requestConfig?.path;
+        return path && path.startsWith("/suite/brazil/fragments/") && path !== activeTabHx();
+    }
+
+    root.addEventListener("htmx:beforeSwap", function (event) {
+        var detail = event.detail;
+        if (detail?.target?.id === "gb-brazil-content" && staleRequest(detail)) {
+            detail.shouldSwap = false;
+        }
+    });
+
     function showServiceError() {
-        var main = document.getElementById("gb-brazil-content");
+        var main = root.querySelector("#gb-brazil-content");
         if (!main) return;
         main.innerHTML = "";
         var box = document.createElement("div");
@@ -89,19 +107,19 @@
         main.appendChild(box);
     }
 
-    document.body.addEventListener("htmx:responseError", function (event) {
+    root.addEventListener("htmx:responseError", function (event) {
         var target = event.detail && event.detail.target;
-        if (target && target.id === "gb-brazil-content") showServiceError();
+        if (target && target.id === "gb-brazil-content" && !staleRequest(event.detail)) showServiceError();
     });
-    document.body.addEventListener("htmx:sendError", function (event) {
+    root.addEventListener("htmx:sendError", function (event) {
         var target = event.detail && event.detail.target;
-        if (target && target.id === "gb-brazil-content") showServiceError();
+        if (target && target.id === "gb-brazil-content" && !staleRequest(event.detail)) showServiceError();
     });
 
     (function init() {
         var tabs = getTabs();
         if (!tabs.length) return;
         var active = tabs.filter(function(b){ return b.classList.contains('active') || b.getAttribute('aria-selected') === 'true'; })[0] || tabs[0];
-        activateTab(active, false);
+        activateTab(active);
     })();
 })();
