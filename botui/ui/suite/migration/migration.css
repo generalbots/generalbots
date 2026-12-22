@@ -15,6 +15,16 @@
   container-name: gb-migration;
 }
 
+/* The shared app shell clips overflow. Keep the whole workflow reachable
+   while the virtual inventory and mapping lists retain their own viewports. */
+.gb-app.gb-migration {
+  box-sizing: border-box;
+  height: 100%;
+  overflow: auto;
+}
+
+.gb-migration > * { flex: none; }
+
 .gb-mig-header {
   display: flex;
   flex-wrap: wrap;
