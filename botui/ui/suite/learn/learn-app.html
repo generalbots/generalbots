@@ -149,15 +149,15 @@
     </div>
 </div>
 
-<div id="la-preview-modal" style="position:fixed;inset:0;background:color-mix(in srgb, var(--id-paper) 60%, transparent);display:none;align-items:center;justify-content:center;z-index:var(--z-dropdown)">
-    <div style="background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius:var(--id-radius-panel);box-shadow:var(--id-shadow-float);width:90%;max-width:600px;max-height:80vh;overflow:hidden">
+<div id="la-preview-modal" role="dialog" aria-labelledby="la-preview-title" style="position:fixed;inset:0;background:color-mix(in srgb, var(--id-paper) 60%, transparent);display:none;align-items:center;justify-content:center;z-index:var(--z-dropdown)">
+    <div class="learn-preview-sheet">
         <div style="padding:14px 16px;border-bottom:1px solid var(--id-line);display:flex;align-items:center;justify-content:space-between">
             <h3 style="font-size: var(--id-text-sm);font-weight:600;margin:0" id="la-preview-title" data-i18n="learn-app-course-preview">Course Preview</h3>
             <button type="button" style="background:none;border:none;color:var(--text-secondary,var(--id-muted));cursor:pointer;font-size: var(--id-text-lg)" onclick="window._learnApp.hideModal('la-preview-modal')" data-i18n-aria-label="action-close">&times;</button>
         </div>
-        <div style="padding:16px;overflow-y:auto;max-height:60vh" id="la-preview-body"></div>
+        <div id="la-preview-body"></div>
         <p class="learn-app-preview-status" id="la-preview-status" role="status" aria-live="polite" aria-atomic="true"></p>
-        <div style="padding:14px 16px;border-top:1px solid var(--id-line);display:flex;justify-content:flex-end;gap:8px">
+        <div class="learn-preview-actions">
             <button class="learn-app-btn" onclick="window._learnApp.hideModal('la-preview-modal')" data-i18n="action-close">Close</button>
             <button class="learn-app-btn" id="la-explain-btn" onclick="window._learnApp.explainLesson()" data-i18n="learn-app-explain-section">Explain this section</button>
             <button class="learn-app-btn learn-app-btn-primary" id="la-enroll-btn" onclick="window._learnApp.enrollCourse()" data-i18n="learn-app-enroll">Enroll</button>

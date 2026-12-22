@@ -322,3 +322,26 @@
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
   }
 }
+
+.learn-preview-sheet {
+  box-sizing: border-box;
+  width: min(90%, 600px);
+  max-height: 90vh;
+  max-height: calc(100dvh - 2 * var(--id-space-4));
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-panel);
+  background: var(--id-surface-solid);
+  box-shadow: var(--id-shadow-float);
+}
+#la-preview-body { padding: var(--id-space-4); }
+.learn-preview-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--id-space-2);
+  border-top: 1px solid var(--id-line);
+  padding: var(--id-space-4);
+}
+.learn-preview-sheet button { min-height: 44px; min-width: 44px; }
