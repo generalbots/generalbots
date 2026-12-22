@@ -1,4 +1,4 @@
-.product-card .product-category {
+:where(.products-container, .products-modal) .product-card .product-category {
     display: inline-flex;
     padding: 4px 8px;
     background: var(--id-accent-soft);
@@ -8,17 +8,17 @@
     text-transform: uppercase;
     border-radius: var(--id-radius-sm);
 }
-.product-card .product-price {
+:where(.products-container, .products-modal) .product-card .product-price {
     font-size: var(--id-text-lg);
     font-weight: 700;
     color: var(--text, var(--id-ink));
 }
-.product-card .product-stock {
+:where(.products-container, .products-modal) .product-card .product-stock {
     font-size: var(--text-2xs);
     color: var(--text-secondary, var(--id-muted));
 }
-.product-card .status-active,
-.product-card .status-inactive {
+:where(.products-container, .products-modal) .product-card .status-active,
+:where(.products-container, .products-modal) .product-card .status-inactive {
     display: inline-flex;
     align-items: center;
     padding: 4px 8px;
@@ -27,22 +27,22 @@
     font-weight: 600;
     text-transform: uppercase;
 }
-.product-card .status-active {
+:where(.products-container, .products-modal) .product-card .status-active {
     background: color-mix(in srgb, var(--id-success) 15%, transparent);
     color: var(--id-success-text);
 }
-.product-card .status-inactive {
+:where(.products-container, .products-modal) .product-card .status-inactive {
     background: color-mix(in srgb, var(--id-muted) 15%, transparent);
     color: var(--id-muted);
 }
-.product-card .product-actions {
+:where(.products-container, .products-modal) .product-card .product-actions {
     display: flex;
     gap: 8px;
     padding: 12px 16px;
     border-top: 1px solid var(--border, var(--id-line));
     margin-top: auto;
 }
-.product-card .btn-sm {
+:where(.products-container, .products-modal) .product-card .btn-sm {
     padding: 6px 12px;
     background: transparent;
     border: 1px solid var(--border, var(--id-line));
@@ -53,11 +53,11 @@
     transition: all 0.15s ease;
     font-family: inherit;
 }
-.product-card .btn-sm:hover {
+:where(.products-container, .products-modal) .product-card .btn-sm:hover {
     border-color: var(--id-accent);
     color: var(--id-accent-text);
 }
-.product-card .btn-sm.btn-secondary {
+:where(.products-container, .products-modal) .product-card .btn-sm.btn-secondary {
     background: var(--id-surface-solid);
 }
 
@@ -144,7 +144,7 @@
 }
 
 /* Status badges */
-.status-badge {
+:where(.products-container, .products-modal) .status-badge {
     display: inline-flex;
     align-items: center;
     padding: 4px 10px;
@@ -154,18 +154,18 @@
     text-transform: uppercase;
 }
 
-.status-badge.active {
+:where(.products-container, .products-modal) .status-badge.active {
     background: color-mix(in srgb, var(--id-success) 15%, transparent);
     color: var(--id-success-text);
 }
 
-.status-badge.inactive {
+:where(.products-container, .products-modal) .status-badge.inactive {
     background: color-mix(in srgb, var(--id-muted) 15%, transparent);
     color: var(--id-muted);
 }
 
 /* Type badges */
-.type-badge {
+:where(.products-container, .products-modal) .type-badge {
     display: inline-flex;
     align-items: center;
     padding: 4px 8px;
@@ -175,23 +175,23 @@
     text-transform: uppercase;
 }
 
-.type-badge.hourly {
+:where(.products-container, .products-modal) .type-badge.hourly {
     background: color-mix(in srgb, var(--id-accent) 15%, transparent);
     color: var(--id-accent-text);
 }
 
-.type-badge.fixed {
+:where(.products-container, .products-modal) .type-badge.fixed {
     background: var(--id-warn-soft);
     color: var(--id-warn-text);
 }
 
-.type-badge.recurring {
+:where(.products-container, .products-modal) .type-badge.recurring {
     background: color-mix(in srgb, var(--id-success) 15%, transparent);
     color: var(--id-success-text);
 }
 
 /* Default indicator */
-.default-badge {
+:where(.products-container, .products-modal) .default-badge {
     display: inline-flex;
     align-items: center;
     gap: 4px;
@@ -204,7 +204,7 @@
 }
 
 /* Action buttons */
-.action-btn {
+:where(.products-container, .products-modal) .action-btn {
     padding: 6px 12px;
     background: transparent;
     border: 1px solid var(--border, var(--id-line));
@@ -215,7 +215,7 @@
     transition: all 0.15s ease;
 }
 
-.action-btn:hover {
+:where(.products-container, .products-modal) .action-btn:hover {
     border-color: var(--id-accent);
     color: var(--id-accent-text);
 }
@@ -288,7 +288,7 @@
     margin: 0;
 }
 
-.form-close {
+:where(.products-container, .products-modal) .form-close {
     width: 44px;
     height: 44px;
     min-width: 44px;
@@ -304,30 +304,30 @@
     transition: all 0.15s ease;
 }
 
-.form-close:hover {
+:where(.products-container, .products-modal) .form-close:hover {
     background: var(--surface-hover, color-mix(in srgb, var(--id-surface-solid) 10%, transparent));
     color: var(--text, var(--id-ink));
 }
 
-.form-row {
+:where(.products-container, .products-modal) .form-row {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 16px;
     margin-bottom: 16px;
 }
 
-.form-group {
+:where(.products-container, .products-modal) .form-group {
     display: flex;
     flex-direction: column;
     gap: 6px;
     margin-bottom: 16px;
 }
 
-.form-group.full-width {
+:where(.products-container, .products-modal) .form-group.full-width {
     grid-column: 1 / -1;
 }
 
-.form-label {
+:where(.products-container, .products-modal) .form-label {
     font-size: var(--text-2xs);
     font-weight: 500;
     color: var(--text-secondary, var(--id-muted));
@@ -337,8 +337,8 @@
    components/02_form_actions.css + assistant-skin.css. The old app-local
    --palette-d4f505 redefinition duplicated those properties, so only the
    sibling .form-select/.form-textarea rules remain here. */
-.form-select,
-.form-textarea {
+:where(.products-container, .products-modal) .form-select,
+:where(.products-container, .products-modal) .form-textarea {
     padding: 10px 12px;
     background: var(--gb-field);
     border: 1px solid var(--border, var(--id-line));
@@ -348,17 +348,17 @@
     transition: border-color 0.15s ease;
 }
 
-.form-select:focus,
-.form-textarea:focus {
+:where(.products-container, .products-modal) .form-select:focus,
+:where(.products-container, .products-modal) .form-textarea:focus {
     outline: none;
     border-color: var(--id-accent);
 }
 
-.form-select option {
+:where(.products-container, .products-modal) .form-select option {
     background: var(--bg-primary, var(--id-paper));
 }
 
-.form-textarea {
+:where(.products-container, .products-modal) .form-textarea {
     min-height: 100px;
     resize: vertical;
 }
@@ -370,7 +370,7 @@
 .product-form .form-input:focus-visible, .product-form .form-select:focus-visible, .product-form .form-textarea:focus-visible { outline: none; box-shadow: var(--id-focus); }
 
 /* Image Upload */
-.image-upload {
+:where(.products-container, .products-modal) .image-upload {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -384,22 +384,22 @@
     transition: all 0.15s ease;
 }
 
-.image-upload:hover {
+:where(.products-container, .products-modal) .image-upload:hover {
     border-color: var(--id-accent);
     background: var(--id-accent-soft);
 }
 
-.image-upload svg {
+:where(.products-container, .products-modal) .image-upload svg {
     color: var(--text-secondary, var(--id-muted));
 }
 
-.image-upload span {
+:where(.products-container, .products-modal) .image-upload span {
     font-size: var(--id-text-xs);
     color: var(--text-secondary, var(--id-muted));
 }
 
 /* Form Actions */
-.form-actions {
+:where(.products-container, .products-modal) .form-actions {
     display: flex;
     justify-content: flex-end;
     gap: 12px;
@@ -408,7 +408,7 @@
     border-top: 1px solid var(--border, var(--id-line));
 }
 
-.form-btn {
+:where(.products-container, .products-modal) .form-btn {
     padding: 10px 20px;
     border-radius: var(--id-radius-sm);
     font-size: var(--id-text-sm);
@@ -417,25 +417,33 @@
     transition: all 0.15s ease;
 }
 
-.form-btn.secondary {
+:where(.products-container, .products-modal) .form-btn.secondary {
     background: transparent;
     border: 1px solid var(--border, var(--id-line));
     color: var(--text, var(--id-ink));
 }
 
-.form-btn.secondary:hover {
+:where(.products-container, .products-modal) .form-btn.secondary:hover {
     background: var(--id-fill);
 }
 
-.form-btn.primary {
+:where(.products-container, .products-modal) .form-btn.primary {
     background: var(--id-accent);
     border: 1px solid var(--id-accent);
     color: var(--id-on-accent);
 }
 
-.form-btn.primary:hover {
+:where(.products-container, .products-modal) .form-btn.primary:hover {
     background: var(--accent-hover, var(--id-accent-hover));
 }
 
 /* Responsive */
-@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+@media (prefers-reduced-motion: reduce) {
+    :where(.products-container, .products-modal, .products-toast),
+    :where(.products-container, .products-modal) * {
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+        scroll-behavior: auto !important;
+    }
+}

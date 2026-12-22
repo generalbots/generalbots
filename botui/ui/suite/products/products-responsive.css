@@ -48,7 +48,7 @@
         align-items: stretch;
     }
 
-    .list-filters {
+    .products-container .list-filters {
         flex-wrap: wrap;
     }
 

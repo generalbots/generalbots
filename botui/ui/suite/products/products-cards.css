@@ -1,0 +1,173 @@
+/* Product Card */
+:where(.products-container) .product-card {
+    display: flex;
+    flex-direction: column;
+    background: var(--id-surface-solid);
+    border: 1px solid var(--border, var(--id-line));
+    border-radius: var(--id-radius-card);
+    isolation: isolate;
+    transition: all 0.15s ease;
+}
+
+:where(.products-container) .product-card:hover {
+    border-color: var(--id-accent);
+    transform: translateY(-2px);
+    box-shadow: var(--id-shadow-card-hover);
+}
+
+:where(.products-container) .product-card-image {
+    height: 140px;
+    background: var(--id-fill);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-bottom: 1px solid var(--border, var(--id-line));
+}
+
+:where(.products-container) .product-card-image svg {
+    width: 48px;
+    height: 48px;
+    color: var(--text-secondary, var(--id-muted));
+}
+
+:where(.products-container) .product-card-image img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+:where(.products-container) .product-card-body {
+    padding: 16px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+}
+
+:where(.products-container) .product-card-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 8px;
+}
+
+:where(.products-container) .product-card-title {
+    font-size: var(--id-text-md);
+    font-weight: 600;
+    color: var(--text, var(--id-ink));
+    margin: 0;
+}
+
+:where(.products-container) .product-card-sku {
+    font-size: var(--text-2xs);
+    color: var(--text-secondary, var(--id-muted));
+    font-family: var(--id-font-mono);
+}
+
+:where(.products-container) .product-card-description {
+    font-size: var(--id-text-xs);
+    color: var(--text-secondary, var(--id-muted));
+    line-height: 1.4;
+    margin-bottom: 12px;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+:where(.products-container) .product-card-category {
+    display: inline-flex;
+    padding: 4px 8px;
+    background: var(--id-accent-soft);
+    color: var(--id-accent-text);
+    font-size: var(--text-2xs);
+    font-weight: 600;
+    text-transform: uppercase;
+    border-radius: var(--id-radius-sm);
+    margin-bottom: 12px;
+    width: fit-content;
+}
+
+:where(.products-container) .product-card-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: auto;
+    padding-top: 12px;
+    border-top: 1px solid var(--border, var(--id-line));
+}
+
+:where(.products-container) .product-card-price {
+    font-size: var(--id-text-lg);
+    font-weight: 700;
+    color: var(--text, var(--id-ink));
+}
+
+:where(.products-container) .product-card-price .currency {
+    font-size: var(--text-2xs);
+    font-weight: 500;
+    color: var(--text-secondary, var(--id-muted));
+}
+
+:where(.products-container) .product-card-status {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 8px;
+    border-radius: var(--id-radius-sm);
+    font-size: var(--text-2xs);
+    font-weight: 600;
+    text-transform: uppercase;
+}
+
+:where(.products-container) .product-card-status.active {
+    background: color-mix(in srgb, var(--id-success) 15%, transparent);
+    color: var(--id-success-text);
+}
+
+:where(.products-container) .product-card-status.inactive {
+    background: color-mix(in srgb, var(--id-muted) 15%, transparent);
+    color: var(--id-muted);
+}
+
+/* ── Server-rendered product card classes ── */
+/* The Rust backend generates these class names (botproducts/src/lib.rs) */
+:where(.products-container) .product-card .product-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 8px;
+    padding: 16px 16px 0;
+}
+:where(.products-container) .product-card .product-name {
+    font-size: var(--id-text-md);
+    font-weight: 600;
+    color: var(--text, var(--id-ink));
+    margin: 0;
+}
+:where(.products-container) .product-card .product-sku {
+    font-size: var(--text-2xs);
+    color: var(--text-secondary, var(--id-muted));
+    font-family: var(--id-font-mono);
+}
+:where(.products-container) .product-card .product-body {
+    padding: 0 16px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+}
+:where(.products-container) .product-card .product-desc {
+    font-size: var(--id-text-xs);
+    color: var(--text-secondary, var(--id-muted));
+    line-height: 1.4;
+    margin: 8px 0 12px;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+:where(.products-container) .product-card .product-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 12px;
+}
