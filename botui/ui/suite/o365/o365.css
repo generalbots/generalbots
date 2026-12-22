@@ -1,4 +1,4 @@
-.o365-container{display:flex;flex-direction:column;height:100%;background:var(--id-paper);color:var(--id-text);font-family:var(--id-font-sans);overflow:hidden}
+.o365-container{display:flex;flex-direction:column;height:100%;background:var(--id-paper);color:var(--id-text);font-family:var(--id-font-sans);overflow-y:auto;container:o365 / inline-size}
 .o365-header{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--id-line);background:var(--id-paper);flex-shrink:0}
 .o365-header h1{font-size:var(--id-text-xl);font-weight:600;margin:0}
 .o365-header-actions{display:flex;gap:8px;align-items:center}
@@ -26,7 +26,7 @@
 .o365-tab{padding:10px 16px;background:transparent;border:none;color:var(--id-muted);font-size:var(--id-text-xs);font-weight:500;cursor:pointer;border-bottom:2px solid transparent;transition:background var(--id-dur-fast) var(--id-ease),color var(--id-dur-fast) var(--id-ease);white-space:nowrap}
 .o365-tab:hover{background:var(--id-fill);color:var(--id-ink)}
 .o365-tab.active{color:var(--id-accent-text);border-bottom-color:var(--id-accent)}
-.o365-content{flex:1;overflow-y:auto;padding:20px}
+.o365-content{flex:1 0 14rem;overflow-y:auto;padding:20px}
 .o365-panel{display:none}
 .o365-panel.active{display:block}
 .o365-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
@@ -70,7 +70,23 @@
 .o365-empty-icon{font-size:var(--text-4xl);margin-bottom:8px;opacity:.4}
 .o365-empty h3{font-size:var(--id-text-sm);margin:0 0 4px 0;font-weight:600;color:var(--id-ink)}
 .o365-empty p{margin:0;font-size:var(--text-2xs)}
-@media(max-width:768px){.o365-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.o365-grid{grid-template-columns:1fr}}
+.o365-header, .o365-header-actions, .o365-card-actions, .o365-settings-row {
+  flex-wrap: wrap;
+  gap: var(--id-space-2);
+}
+.o365-stat-card, .o365-card, .o365-settings-row > *, .o365-breadcrumb-item {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+@container o365 (max-width: 768px) {
+  .o365-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .o365-grid { grid-template-columns: minmax(0, 1fr); }
+  .o365-header, .o365-content, .o365-stats, .o365-tabs { padding-inline: var(--id-space-3); }
+  .o365-content { flex: none; overflow: visible; }
+  .o365-tab, .o365-btn, .o365-settings-row select { min-height: 44px; }
+  .o365-settings-actions { justify-content: flex-start; }
+}
 @media (prefers-reduced-motion: reduce) {
   .o365-container *, .o365-container *::before, .o365-container *::after,
   .o365-modal-overlay *, .o365-modal-overlay *::before, .o365-modal-overlay *::after {
