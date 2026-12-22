@@ -203,31 +203,36 @@
         // shows what really happened (cookie-only sessions are a legitimate
         // server-side identity — the page cannot see an HttpOnly cookie, so it
         // must not decide the caller is signed out).
+        if (!event.detail || !self.isSameOrigin(event.detail.path)) return;
         if (needsMissingSession(event.detail.path, self)) {
           announceNotSignedIn(event.detail.path);
         }
         var token = self.getToken();
         var sessionId = self.getSessionId();
 
-        var sameOrigin = self.isSameOrigin(event.detail.path);
-        if (token && sameOrigin && !event.detail.headers["Authorization"]) {
+        event.detail.headers = event.detail.headers || {};
+        var names = Object.keys(event.detail.headers).map(function (key) { return key.toLowerCase(); });
+        if (token && !names.includes("authorization")) {
           event.detail.headers["Authorization"] = "Bearer " + token;
         }
-        if (sessionId && sameOrigin) {
+        if (sessionId && !names.includes("x-session-id")) {
           event.detail.headers["X-Session-ID"] = sessionId;
         }
         // Cookie-only sessions still need the CSRF double-submit header on
         // HTMX requests; the server rejects every state-changing request
         // without it (#3354).
         var csrf = self.getCsrfToken && self.getCsrfToken();
-        if (csrf && sameOrigin && !event.detail.headers["X-CSRF-Token"]) {
+        if (csrf && !names.includes("x-csrf-token")) {
           event.detail.headers["X-CSRF-Token"] = csrf;
         }
       });
 
       document.addEventListener("htmx:responseError", function (event) {
-        if (event.detail.xhr && event.detail.xhr.status === 401) {
-          self.handleUnauthorized(event.detail.pathInfo.requestPath);
+        var xhr = event.detail?.xhr;
+        var path = event.detail?.pathInfo?.requestPath;
+        if (xhr?.status === 401 && self.isSameOrigin(path) &&
+            (!xhr.responseURL || self.isSameOrigin(xhr.responseURL))) {
+          self.handleUnauthorized(path);
         }
       });
 

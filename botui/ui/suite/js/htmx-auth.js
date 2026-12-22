@@ -35,12 +35,15 @@
   document.addEventListener("htmx:configRequest", function (event) {
     try {
       var detail = event.detail;
-      var path = new URL(detail.path, window.location.href).pathname;
+      if (!detail || typeof detail.path !== "string" || !detail.path) return;
+      var url = new URL(detail.path, document.baseURI || window.location.href);
+      if (url.origin !== window.location.origin || url.username || url.password) return;
+      var path = url.pathname;
       if (path.indexOf("/api/") !== 0 && path.indexOf("/suite/") !== 0) return;
       var token = suiteToken();
       if (!token) return;
       detail.headers = detail.headers || {};
-      if (!detail.headers.Authorization) {
+      if (!Object.keys(detail.headers).some(function (key) { return key.toLowerCase() === "authorization"; })) {
         detail.headers.Authorization = "Bearer " + token;
       }
     } catch (e) {

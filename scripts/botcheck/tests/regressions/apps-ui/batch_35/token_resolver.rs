@@ -217,6 +217,15 @@ fn fetch_interceptor_normalizes_credentials_and_limits_unauthorized_events() {
 }
 
 #[test]
+fn htmx_auth_checks_both_request_and_response_origins() {
+    let hook = read("botui/ui/suite/js/htmx-auth.js");
+    let bootstrap = read("botui/ui/suite/js/security-bootstrap/02_interceptors.js");
+    check(hook.contains("url.origin !== window.location.origin"), "ignore foreign HTMX paths");
+    check(bootstrap.contains("!self.isSameOrigin(event.detail.path)"), "scope session headers");
+    check(bootstrap.contains("self.isSameOrigin(xhr.responseURL)"), "scope 401 handling");
+}
+
+#[test]
 fn xhr_reuse_resets_headers_and_uses_shared_csrf() {
     let text = read("botui/ui/suite/js/security-bootstrap/99_init.js");
     for required in [
