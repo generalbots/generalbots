@@ -14,6 +14,7 @@ const moduleRoot = appScope(document.currentScript);
 
 let currentTab = 'employees';
 let employeesData = [];
+let employeeDraft = null;
 
 const dashboardRoot = moduleRoot.querySelector('[data-gb-app="hr"]');
 const dashboardEvents = new AbortController();
@@ -48,9 +49,9 @@ loadTab(currentTab);
 }
 
 function setupDelegation() {
-if (document.body.dataset.hrDelegated === '1') return;
-document.body.dataset.hrDelegated = '1';
-document.addEventListener('click', (ev) => {
+if (!dashboardRoot || dashboardRoot.dataset.hrDelegated === '1') return;
+dashboardRoot.dataset.hrDelegated = '1';
+dashboardRoot.addEventListener('click', (ev) => {
 const el = ev.target && ev.target.closest ? ev.target : null;
 if (!el) return;
 const edit = el.closest('.btn-edit');
@@ -89,13 +90,9 @@ dashboardRoot?.querySelector('#refreshBtn').addEventListener('click', () => {
   loadStats();
   loadTab(currentTab);
 }, { signal: dashboardEvents.signal });
-document.getElementById('addEmployeeBtn').addEventListener('click', () => {
-document.getElementById('empModalTitle').textContent = 'Add Employee';
-document.getElementById('empForm').reset();
-openModal('empModal');
-});
-document.getElementById('closeEmpModal').addEventListener('click', () => closeModal('empModal'));
-document.getElementById('cancelEmpBtn').addEventListener('click', () => closeModal('empModal'));
+document.getElementById('addEmployeeBtn').addEventListener('click', () => openEmployeeForm(null));
+document.getElementById('closeEmpModal').addEventListener('click', closeEmployeeForm);
+document.getElementById('cancelEmpBtn').addEventListener('click', closeEmployeeForm);
 document.getElementById('empForm').addEventListener('submit', handleEmpSubmit);
 document.getElementById('empSearch').addEventListener('input', filterEmployees);
 document.getElementById('empDeptFilter').addEventListener('change', filterEmployees);
@@ -267,7 +264,7 @@ console.error('Failed to load ' + tab, e);
 async function loadEmployees() {
 const data = await fetchApi('/employees');
 employeesData = data.items || [];
-renderEmployees(employeesData);
+filterEmployees();
 }
 
 function renderEmployees(employees) {
@@ -314,22 +311,47 @@ renderEmployees(filtered);
 
 function editEmployee(id) {
 const emp = employeesData.find(e => e.id === id);
-if (!emp) return;
+if (emp) openEmployeeForm(emp);
+}
+
+function closeEmployeeForm() {
+employeeDraft = null;
+closeModal('empModal');
+}
+
+function openEmployeeForm(emp) {
+const form = document.getElementById('empForm');
+const title = document.getElementById('empModalTitle');
+employeeDraft = { employee: emp, saving: false };
+form.reset();
+form.querySelector('button[type="submit"]').disabled = false;
+document.getElementById('empFormStatus').textContent = '';
+if (emp) {
 const np = nameParts(emp.name);
-document.getElementById('empModalTitle').textContent = 'Edit Employee';
+title.removeAttribute('data-i18n');
+title.textContent = hrT('action-edit', 'Edit') + ' · ' + emp.name;
 document.getElementById('empFirstName').value = np.first;
 document.getElementById('empLastName').value = np.last;
 document.getElementById('empEmail').value = emp.email || '';
 document.getElementById('empRole').value = emp.role || '';
 document.getElementById('empDept').value = emp.department || '';
 document.getElementById('empHireDate').value = (emp.hired_at || '').slice(0, 10);
-document.getElementById('empForm').dataset.editId = id;
+} else {
+title.setAttribute('data-i18n', 'hr-add-employee');
+title.textContent = hrT('hr-add-employee', 'Add Employee');
+}
 openModal('empModal');
 }
 
 async function handleEmpSubmit(e) {
 e.preventDefault();
-const editId = e.target.dataset.editId;
+const draft = employeeDraft;
+if (!draft || draft.saving) return;
+const submit = e.target.querySelector('button[type="submit"]');
+const status = document.getElementById('empFormStatus');
+status.textContent = '';
+draft.saving = true;
+submit.disabled = true;
 const first = document.getElementById('empFirstName').value;
 const last = document.getElementById('empLastName').value;
 const payload = {
@@ -339,27 +361,23 @@ role: document.getElementById('empRole').value,
 department: document.getElementById('empDept').value
 };
 try {
-if (editId) {
-payload.status = 'active';
-await fetchApi('/employees/' + editId, {
-method: 'PUT',
+const employee = draft.employee;
+if (employee) payload.status = employee.status;
+await fetchApi(employee ? '/employees/' + employee.id : '/employees', {
+method: employee ? 'PUT' : 'POST',
 headers: { 'Content-Type': 'application/json' },
 body: JSON.stringify(payload)
 });
-delete e.target.dataset.editId;
-} else {
-await fetchApi('/employees', {
-method: 'POST',
-headers: { 'Content-Type': 'application/json' },
-body: JSON.stringify(payload)
-});
-}
-closeModal('empModal');
-e.target.reset();
+// A delayed response belongs to the original dialog, even if another is open.
+if (draft === employeeDraft) closeEmployeeForm();
 loadEmployees();
 loadStats();
 } catch (err) {
+if (draft === employeeDraft) status.textContent = hrT('hr-save-failed', 'Could not save. Check the fields and try again.');
 console.error('Save failed', err);
+} finally {
+draft.saving = false;
+if (draft === employeeDraft) submit.disabled = false;
 }
 }
 
