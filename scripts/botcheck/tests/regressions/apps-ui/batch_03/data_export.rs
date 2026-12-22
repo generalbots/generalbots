@@ -58,7 +58,14 @@ fn is_denied_key(key: &str) -> bool {
     if lower == "__proto__" || lower == "constructor" || lower == "prototype" {
         return true;
     }
+    let normalized = lower.replace(['.', ':', '-'], "_");
+    if matches!(normalized.as_str(), "gb_user" | "gb_user_data" | "gb_local_identity"
+        | "gb_desktop_local" | "gb_remember_me" | "gb_persistent") {
+        return true;
+    }
     DENIED_KEYS.iter().any(|denied| lower.as_str() == *denied)
+        || regex::Regex::new(r"^gb_(?:chat|user)_memory(?:_|$)|(?:^|_)(?:token|session|oauth|auth|authorization|credentials?|csrf|password|secret|api_?key)(?:_|$)")
+            .map_or(true, |pattern| pattern.is_match(&normalized))
 }
 
 fn is_storage_key(key: &str) -> bool {
@@ -260,6 +267,13 @@ pub fn run(root: &Path) -> Result<(), String> {
         "safe keys in the same section still restore",
     );
     checks.check(clean.rejected == 2, "denied keys are counted as rejected");
+    checks.check(source.contains("=== 0 && !isDeniedKey(key)"), "export uses the restore filter");
+    for key in ["gb_token", "gb_access_token", "gb-refresh-token", "GB.WS.Token",
+                "gb-local-identity", "gb.user.data", "gb_chat_memory_default",
+                "gb_user_memory_cache", "gb_oauth_resume", "gb-session-id", "gb_api_key"] {
+        let clean = validate_backup(&bundle(json!({ "local_storage": { (key): "private" } })))?;
+        checks.check(!clean.values.contains_key(key) && clean.rejected == 1, key);
+    }
 
     let settings: Value = serde_json::from_str(
         r#"{"__proto__":"x","constructor":"y","not-gb-prefixed":"z","gb.valid-key":"ok"}"#,
