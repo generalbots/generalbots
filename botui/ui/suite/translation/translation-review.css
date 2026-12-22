@@ -183,6 +183,19 @@
   overflow-wrap: anywhere;
 }
 
+@container (max-width: 900px) {
+  /* The stacked editor scrolls with the rest of the form. */
+  .gb-tr-review .gb-tr-segments {
+    max-height: none;
+    overflow: visible;
+    padding-inline-end: 0;
+  }
+  .gb-tr-review :is(.gb-tr-seg-foot, .gb-tr-diff) { flex-wrap: wrap; }
+  .gb-tr-review .gb-tr-badge { white-space: normal; overflow-wrap: anywhere; }
+  .gb-tr-review .gb-tr-seg { min-width: 0; }
+  .gb-tr-review .gb-tr-seg-col textarea { min-height: 7rem; font-size: 1rem; }
+}
+
 @container (max-width: 720px) {
   .gb-tr-seg-body {
     grid-template-columns: minmax(0, 1fr);
