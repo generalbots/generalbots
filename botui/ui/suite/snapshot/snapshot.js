@@ -1,12 +1,15 @@
 "use strict";
 (function () {
-  function root() { return document.getElementById("gb-snap-root"); }
+  var host = document.currentScript && document.currentScript.closest('[id^="window-body-"]');
+  function root() { return (host || document).querySelector("#gb-snap-root"); }
+
+  function t(key, fallback) {
+    return typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
+  }
 
   function boot() {
     var box = root();
     if (!box || box.dataset.snapInit === "1") return;
-    box.dataset.snapInit = "1";
-    var mediaStream = null;
     var dataUrl = null;
 
     var capture = box.querySelector("#gb-snap-capture");
@@ -14,12 +17,23 @@
     var dlBtn = box.querySelector("#gb-snap-download");
     var img = box.querySelector("#gb-snap-preview");
 
+    var status = box.querySelector("#gb-snap-status");
+    if (!capture || !copyBtn || !dlBtn || !img || !status) return;
+    box.dataset.snapInit = "1";
+    img.alt = t("snapshot-preview", "Screenshot preview");
+
+    function report(message) {
+      status.textContent = message;
+      status.hidden = !message;
+    }
+
     function enable(has) {
       copyBtn.disabled = !has;
       dlBtn.disabled = !has;
       img.hidden = !has;
     }
     function toast(msg, type) {
+      report(msg);
       var kind = type || "info";
       if (window.GBToasts && window.GBToasts.show) {
         window.GBToasts.show("Snapshot", msg, kind);
@@ -28,39 +42,51 @@
       }
     }
 
+    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getDisplayMedia !== "function") {
+      capture.disabled = true;
+      report(t("snapshot-unavailable", "Screen capture is unavailable in this browser."));
+      return;
+    }
+
     capture.addEventListener("click", async function () {
-      mediaStream = null;
+      if (capture.disabled) return;
+      var mediaStream = null;
+      capture.disabled = true;
+      copyBtn.disabled = true;
+      dlBtn.disabled = true;
+      report(t("label-processing", "Processing…"));
       try {
         mediaStream = await navigator.mediaDevices.getDisplayMedia({ video: true });
+        if (!box.isConnected) return;
         var video = document.createElement("video");
         video.srcObject = mediaStream;
         video.muted = true;
         await video.play();
-        await new Promise(function (r, rej) {
-          if (video.readyState >= 1) { r(); return; }
-          video.onloadedmetadata = function () { r(); };
-          video.onerror = function () { rej(new Error("Video load failed")); };
-        });
+        if (!video.videoWidth || !video.videoHeight) throw new Error("Empty frame");
         var canvas = document.createElement("canvas");
-        canvas.width = video.videoWidth || 1280;
-        canvas.height = video.videoHeight || 720;
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
         var ctx = canvas.getContext("2d");
         if (!ctx) throw new Error("Canvas context unavailable");
         ctx.drawImage(video, 0, 0);
-        dataUrl = canvas.toDataURL("image/png");
+        var frame = canvas.toDataURL("image/png");
+        if (!frame.startsWith("data:image/png")) throw new Error("Empty image");
+        dataUrl = frame;
         img.src = dataUrl;
-        enable(true);
+        report(t("snapshot-ready", "Image ready to copy or download."));
       } catch (e) {
         if (e && (e.name === "NotAllowedError" || e.name === "AbortError")) {
+          report(t("status-cancelled", "Cancelled"));
         } else {
-          toast((e && e.message) ? e.message : "Capture failed", "error");
+          toast(t("snapshot-failed", "Could not capture the screen. Try again."), "error");
           console.error("Snapshot capture failed:", e);
         }
       } finally {
         if (mediaStream) {
           try { mediaStream.getTracks().forEach(function (t) { t.stop(); }); } catch (_) { window.gbLogError ? gbLogError(_, "onerror") : console.error("onerror", _); }
-          mediaStream = null;
         }
+        capture.disabled = false;
+        enable(!!dataUrl);
       }
     });
 
