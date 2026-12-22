@@ -140,48 +140,48 @@ function getStatusBadge(status) {
 }
 
 function renderTable(containerId, emptyKey, emptyFallback, icon, columns, rows) {
-  const container = document.getElementById(containerId);
+  const container = taxRoot.querySelector("#" + containerId);
   if (!rows.length) {
     container.innerHTML = '<div class="empty-state"><span class="icon" aria-hidden="true">' +
       (window.GBIcons ? window.GBIcons.html(icon, 16) : '') + '</span><span>' +
       escapeHtml(t(emptyKey, emptyFallback)) + '</span></div>';
     return;
   }
-  container.innerHTML = '<table><thead><tr>' + columns.map(c => `<th>${c}</th>`).join('') +
+  container.innerHTML = '<table><thead><tr>' + columns.map(c => `<th scope="col">${escapeHtml(c)}</th>`).join('') +
     '</tr></thead><tbody>' + rows.map(cells => '<tr>' + cells.map(cell => `<td>${cell}</td>`).join('') +
       '</tr>').join('') + '</tbody></table>';
 }
 
+function escapeHtml(value) {
+  const span = document.createElement('span');
+  span.textContent = value == null || value === '' ? '-' : String(value);
+  return span.innerHTML;
+}
+
+function documentCells(fields, amount, status) {
+  return [...fields.map(escapeHtml), escapeHtml(amount == null || amount === '' ? '-' : formatCurrency(amount)), getStatusBadge(status)];
+}
+
 function renderNfeTable(data) {
   renderTable('nfeTableContainer', 'tax-empty-nfe', 'No NF-e found', 'file',
-    ['Número', 'Destinatário', 'Valor', 'Data', 'Status'],
-    data.map(n => {
-      const total = n.total != null ? n.total : n.valor;
-      const amount = total != null && total !== '' ? formatCurrency(total) : '-';
-      const created = n.created_at || n.data_emissao;
-      return [
-        escapeHtml(String(n.number || n.numero || '-')),
-        escapeHtml(String(n.recipient_cnpj || n.destinatario || '-')),
-        escapeHtml(amount),
-        escapeHtml(formatDateTime(created)),
-        getStatusBadge(n.status)
-      ];
-    }));
+    [t('billing-col-number', 'Número'), t('tax-recipient-label', 'Destinatário'), t('label-date', 'Data'), t('tax-value-label', 'Valor'), t('label-status', 'Status')],
+    data.map(n => documentCells([n.number || n.numero, n.recipient_cnpj || n.destinatario,
+      formatDateTime(n.created_at || n.data_emissao)], n.total ?? n.valor, n.status)));
 }
 
 function renderNfseTable(data) {
   renderTable('nfseTableContainer', 'tax-empty-nfse', 'No NFS-e found', 'clipboard',
-    ['Número', 'Tomador', 'Descrição', 'Valor', 'Status'],
-    data.map(n => [n.numero || '-', n.tomador || '-', n.descricao || '-',
-      formatCurrency(n.valor), getStatusBadge(n.status)]));
+    [t('billing-col-number', 'Número'), 'CNPJ', t('label-description', 'Descrição'), t('tax-value-label', 'Valor'), t('label-status', 'Status')],
+    data.map(n => documentCells([n.number || n.numero, n.provider_cnpj || n.tomador,
+      n.descricao || n.service_code], n.total ?? n.valor, n.status)));
 }
 
 function renderCteTable(data) {
   renderTable('cteTableContainer', 'tax-empty-cte', 'No CT-e found', 'truck',
-    ['Número', 'Remetente', 'Destinatário', 'Rota', 'Valor Frete', 'Status'],
-    data.map(c => [c.numero || '-', c.remetente || '-', c.destinatario || '-',
-      `${c.cidade_origem || ''} → ${c.cidade_destino || ''}`, formatCurrency(c.valor_frete),
-      getStatusBadge(c.status)]));
+    [t('billing-col-number', 'Número'), t('tax-sender-label', 'Remetente'), t('tax-recipient-label', 'Destinatário'),
+      t('tax-mode-label', 'Modalidade'), t('tax-value-label', 'Valor'), t('label-status', 'Status')],
+    data.map(c => documentCells([c.number || c.numero, c.sender_cnpj || c.remetente,
+      c.recipient_cnpj || c.destinatario, c.modality || c.modalidade], c.total ?? c.valor_frete, c.status)));
 }
 
 function updateStats(nfeAvailable, nfseAvailable, cteAvailable) {

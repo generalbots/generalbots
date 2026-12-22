@@ -71,10 +71,10 @@
     <div class="tab-panel" id="panel-cte">
       <div class="table-container">
         <div class="table-header">
-          <h3 data-i18n="tax-cte-documents-title">Conhecimentos de Transporte</h3>
+          <h3 id="cteTableHeading" data-i18n="tax-cte-documents-title">Conhecimentos de Transporte</h3>
           <button class="btn btn-primary" id="btnEmitirCte" data-i18n="tax-issue-cte">Issue CT-e</button>
         </div>
-        <div id="cteTableContainer">
+        <div id="cteTableContainer" class="tax-table-scroll" tabindex="0" role="region" aria-labelledby="cteTableHeading">
           <div class="loading" role="status" aria-live="polite" data-i18n="status-loading">Carregando...</div>
         </div>
       </div>
@@ -264,5 +264,5 @@
 <script src="/suite/js/entity-chat.js?v=1"></script>
 <script src="/suite/js/gb-toasts.js?v=5"></script>
 <script src="/suite/tax/tax-validation.js?v=2"></script>
-<script src="/suite/tax/tax.js"></script>
+<script src="/suite/tax/tax.js?v=2"></script>
 
