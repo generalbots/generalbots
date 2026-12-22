@@ -424,9 +424,6 @@ const PosApp = {
     escAttr(s) { return this.esc(s).replace(/"/g, '&quot;'); }
 };
 
-// The product grid and the cart are rendered as HTML strings with inline
-// `onclick="PosApp.…"` handlers, so the object has to be reachable from the
-// global scope; a `const` inside this IIFE left every card inert.
+// pos-checkout.js starts the register once the catalog helpers are installed.
 window.PosApp = PosApp;
-(function(){ var __cb = () => PosApp.init(); if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", __cb); } else { __cb(); } })();
 })();

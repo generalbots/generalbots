@@ -115,4 +115,13 @@
         if (code === 'pos-stale-total') return this.t('pos-conflict-total', 'The sale total changed. Review the cart before confirming again.', params);
         return (payload.message || (error && error.message)) || this.t('pos-conflict-generic', 'The sale could not be confirmed. The cart was preserved for review.');
     };
+
+    function startRegister() {
+        if (window.PosApp === app && !app.initialized) app.init();
+    }
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', startRegister, { once: true });
+    } else {
+        startRegister();
+    }
 })();
