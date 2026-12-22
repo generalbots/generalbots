@@ -27,12 +27,6 @@
     }
   }
 
-  function escapeHtml(value) {
-    var host = document.createElement("div");
-    host.textContent = value == null ? "" : String(value);
-    return host.innerHTML;
-  }
-
   function activeSessionId() {
     var tab = window.GBTabs && GBTabs.activeTab ? GBTabs.activeTab() : null;
     if (tab && tab.sessionId) return tab.sessionId;
@@ -92,7 +86,7 @@
     var summary = AT.state.bySession[sessionId];
     if (!summary || !summary.has_work) {
       host.hidden = true;
-      host.innerHTML = "";
+      host.replaceChildren();
       return;
     }
     var jobs = summary.autotasks.filter(function (job) {
@@ -100,32 +94,35 @@
     });
     if (!jobs.length) {
       host.hidden = true;
-      host.innerHTML = "";
+      host.replaceChildren();
       return;
     }
     var persistent = summary.persistent > 0;
     host.hidden = false;
     host.className = "gb-autotask-status" + (persistent ? " persistent" : "");
-    host.innerHTML =
-      '<span class="gb-autotask-dot" aria-hidden="true"></span>' +
-      '<span class="gb-autotask-text">' +
-      escapeHtml(
-        jobs.length === 1
-          ? jobs[0].title + " — " + scheduleText(jobs[0])
-          : jobs.length + " background jobs running",
-      ) +
-      "</span>" +
-      jobs
-        .map(function (job) {
-          return (
-            '<button type="button" class="gb-autotask-cancel" data-autotask-id="' +
-            escapeHtml(job.id) +
-            '" title="Stop ' +
-            escapeHtml(job.title) +
-            '">Stop</button>'
-          );
-        })
-        .join("");
+    var dot = document.createElement("span");
+    dot.className = "gb-autotask-dot";
+    dot.setAttribute("aria-hidden", "true");
+    var label = document.createElement("span");
+    label.className = "gb-autotask-text";
+    label.textContent = jobs.length === 1
+      ? jobs[0].title + " — " + scheduleText(jobs[0])
+      : jobs.length + " background jobs running";
+    host.replaceChildren(dot, label);
+    jobs.forEach(function (job) {
+      if (job.id == null || job.id === "") return;
+      var id = String(job.id);
+      var button = document.createElement("button");
+      button.type = "button";
+      button.className = "gb-autotask-cancel";
+      button.dataset.autotaskId = id;
+      button.title = "Stop " + job.title;
+      button.textContent = "Stop";
+      button.addEventListener("click", function () {
+        if (sessionId === activeSessionId() && hasSession()) stop(id);
+      });
+      host.appendChild(button);
+    });
   }
 
   function apply(sessionId, payload) {
@@ -199,13 +196,6 @@
     AT.state.timer = null;
     AT.state.bySession = {};
     decorateTabs();
-  });
-
-  document.addEventListener("click", function (event) {
-    var button = event.target.closest ? event.target.closest("[data-autotask-id]") : null;
-    if (!button) return;
-    event.preventDefault();
-    stop(button.getAttribute("data-autotask-id"));
   });
 
   window.addEventListener("gb-tab-focused", poll);
