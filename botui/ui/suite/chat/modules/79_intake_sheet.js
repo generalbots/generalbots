@@ -8,8 +8,10 @@
 
   var els = {};
   var opener = null;
+  var pickerSeq = 0;
 
   function nodes() {
+    if (els.messageFile && !els.messageFile.isConnected) els = {};
     els.sheet = els.sheet || document.getElementById("gbIntakeSheet");
     els.plus = els.plus || document.getElementById("gbIntakeBtn");
     els.status = els.status || document.getElementById("gbIntakeStatus");
@@ -112,11 +114,23 @@
   function bindPicker(input) {
     if (!input || input.dataset.gbIntakeBound === "1") return;
     input.dataset.gbIntakeBound = "1";
+    var selection = null;
+    input.addEventListener("click", function () { selection = pickerContext(); });
     input.addEventListener("change", function () {
       var file = input.files && input.files[0];
       input.value = "";
-      if (file) appendFile(file);
+      if (file && isCurrent(selection)) appendFile(file);
+      selection = null;
     });
+  }
+
+  function pickerContext() {
+    return { seq: pickerSeq, owner: owner(), target: document.getElementById("messageFile") };
+  }
+
+  function isCurrent(selection) {
+    return !!selection && selection.seq === pickerSeq && selection.owner === owner() &&
+      selection.target && selection.target === document.getElementById("messageFile");
   }
 
   function openCamera() {
@@ -242,7 +256,7 @@
      chooser instead, without disabling the existing input or its handlers. */
   function interceptAdd(event) {
     var target = event.target;
-    if (!target || !closest(target, "#fileBtn")) return;
+    if (!target || target.id === "messageFile" || !closest(target, "#fileBtn")) return;
     event.preventDefault();
     event.stopPropagation();
     open();
@@ -256,14 +270,36 @@
     }
   }
 
-  function clearConsent() {
-    grants = Object.create(null);
+  function invalidateSelection() {
+    pickerSeq++;
     pendingOwner = "";
     if (els.sheet && !els.sheet.hidden) close();
   }
+  function clearConsent() {
+    grants = Object.create(null);
+    invalidateSelection();
+  }
+  ["gb-chat-session-changed", "gb-tab-focused", "gb-bot-changed"]
+    .forEach(function (name) { window.addEventListener(name, invalidateSelection); });
+  document.addEventListener("gb-window-close", function (event) {
+    if (event.detail?.id === "chat") invalidateSelection();
+  });
   ["gb:auth:login", "gb:auth:logout", "gb:session:cleared", "pagehide"]
     .forEach(function (name) { window.addEventListener(name, clearConsent); });
 
+  // The native chooser can return long after the calling chat disappeared.
+  var chooser = null;
+  document.addEventListener("click", function (event) {
+    if (event.target?.id === "messageFile") chooser = pickerContext();
+  }, true);
+  document.addEventListener("change", function (event) {
+    if (!event.isTrusted || event.target?.id !== "messageFile" || !chooser) return;
+    if (!isCurrent(chooser)) {
+      event.target.value = "";
+      event.stopImmediatePropagation();
+    }
+    chooser = null;
+  }, true);
   document.addEventListener("click", interceptAdd, true);
   document.addEventListener("click", onDocumentClick, false);
   document.addEventListener("keydown", onKeydown, false);
