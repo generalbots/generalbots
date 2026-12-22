@@ -209,9 +209,36 @@
       rejected: t("tax-state-rejected", "Document rejected"),
       downloadable: t("tax-state-downloadable", "Document available for download")
     };
-    node.innerHTML = "<strong>" + (labels[state] || state) + "</strong>" +
-      (detail ? "<span> " + detail + "</span>" : "");
+    var heading = document.createElement("strong");
+    heading.textContent = labels[state] || state;
+    node.replaceChildren(heading);
+    if (detail) {
+      var explanation = document.createElement("span");
+      explanation.textContent = detail;
+      node.appendChild(explanation);
+    }
     return node;
+  }
+
+  async function reportCreation(response, issuedMessage, notify) {
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    var documentRecord = await response.json().catch(function () { return null; });
+    var status = documentRecord && documentRecord.id
+      ? String(documentRecord.status || "").trim().toLowerCase() : "";
+    if (["authorized", "autorizada", "autorizado"].includes(status)) {
+      setState("accepted", issuedMessage);
+      notify(issuedMessage);
+      return;
+    }
+    if (["pending", "pendente", "aguardando", "processing", "processando"].includes(status)) {
+      setState("pending");
+      notify(t("tax-state-pending", "Document pending authorization"), "warning");
+      return;
+    }
+    if (["rejected", "rejeitada", "refused", "denied", "cancelled", "canceled"].includes(status)) {
+      throw new Error(t("tax-state-rejected", "Document rejected"));
+    }
+    throw new Error(t("tax-check-status", "Check status before resubmitting"));
   }
 
   function offerStatusCheck(onCheck) {
@@ -366,6 +393,7 @@
     spedNoPeriods: spedNoPeriods,
     spedRequestError: spedRequestError,
     offerStatusCheck: offerStatusCheck,
+    reportCreation: reportCreation,
     snapshot: snapshot,
     appendProductRow: appendProductRow,
     restore: restore,

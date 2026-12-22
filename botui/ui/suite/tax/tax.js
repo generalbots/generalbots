@@ -368,9 +368,7 @@ async function postNfse() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
     });
-    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-    setSubmitState('accepted', t('tax-nfse-issued', 'NFS-e issued successfully'));
-    showToast(t('tax-nfse-issued', 'NFS-e issued successfully'));
+    await TaxValidation.reportCreation(resp, t('tax-nfse-issued', 'NFS-e issued successfully'), showToast);
     TaxValidation.closeDialog(taxRoot.querySelector('#nfseModal'));
     loadAll();
   } catch (err) {
@@ -400,9 +398,7 @@ async function postCte() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
     });
-    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-    setSubmitState('accepted', t('tax-cte-issued', 'CT-e issued successfully'));
-    showToast(t('tax-cte-issued', 'CT-e issued successfully'));
+    await TaxValidation.reportCreation(resp, t('tax-cte-issued', 'CT-e issued successfully'), showToast);
     TaxValidation.closeDialog(taxRoot.querySelector('#cteModal'));
     loadAll();
   } catch (err) {
