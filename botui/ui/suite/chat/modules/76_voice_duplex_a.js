@@ -156,13 +156,7 @@
     var params = [];
     if (d.botId) params.push("bot_id=" + encodeURIComponent(d.botId));
     if (d.botName) params.push("bot_name=" + encodeURIComponent(d.botName));
-    var token = "";
-    try {
-      token = (typeof window.getChatAccessToken === "function" && window.getChatAccessToken()) ||
-        (window.GBSecurity && window.GBSecurity.getToken && window.GBSecurity.getToken()) ||
-        sessionStorage.getItem("gb-access-token") || "";
-    } catch (e) {   }
-    if (token) params.push("token=" + encodeURIComponent(token));
+    // The browser sends the session cookie during the WebSocket upgrade.
     return base + "/api/speech/duplex" + (params.length ? "?" + params.join("&") : "");
   }
 

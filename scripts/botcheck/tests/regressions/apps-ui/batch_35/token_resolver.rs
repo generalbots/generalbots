@@ -283,6 +283,13 @@ fn chat_socket_keeps_credentials_out_of_urls() {
 }
 
 #[test]
+fn voice_socket_keeps_credentials_out_of_urls() {
+    let text = read("botui/ui/suite/chat/modules/76_voice_duplex_a.js");
+    check(token_reads(&text).is_empty(), "no independent credential reads");
+    check(!text.contains("token="), "no credential in the socket URL");
+}
+
+#[test]
 fn shared_storage_keeps_legacy_fallbacks_and_is_the_only_sanctioned_reader() {
     let storage_text = read(STORAGE);
     let storage_keys = token_reads(&storage_text);
