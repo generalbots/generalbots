@@ -11,73 +11,61 @@
 
   Object.assign(AuthService.prototype, {
     async logout() {
-      const token = this.getAccessToken();
-      const headers = {};
-      if (token) headers.Authorization = "Bearer " + token;
-      try {
-        // Always call the endpoint: an HttpOnly cookie-only session has no
-        // token here, and only the logout response can expire that cookie.
-        await fetch(AUTH_ENDPOINTS.LOGOUT, {
-          method: "POST",
-          credentials: "same-origin",
-          headers: headers,
-        });
-      } catch (error) {
-        console.warn("Logout API call failed:", error);
-      } finally {
-        this.clearAuth();
-        try {
-          if (window.GBSecurity && window.GBSecurity.broadcastLogout) {
-            window.GBSecurity.broadcastLogout();
-          }
-        } catch (error) {
-          console.warn("Logout broadcast failed:", error);
-        }
+      if (window.GBSecurity?.logoutSuite) {
+        const pending = window.GBSecurity.logoutSuite();
         this.emit("logout");
-        window.location.href = window.GB_LOGIN_URL || "/login";
+        return pending;
       }
+      const token = this.getAccessToken();
+      const headers = window.GBSecurity?.buildAuthHeaders?.({}) || {};
+      if (token) headers.Authorization = "Bearer " + token;
+      this.clearAuth();
+      const key = this.requestKey();
+      try {
+        await fetch(AUTH_ENDPOINTS.LOGOUT, {
+          method: "POST", credentials: "same-origin", mode: "same-origin",
+          cache: "no-store", redirect: "error", headers,
+        });
+      } catch (_) {
+        console.warn("Server logout could not be confirmed");
+      }
+      if (this.requestKey() !== key) return;
+      window.GBSecurity?.broadcastLogout?.();
+      this.emit("logout");
+      window.location.replace(window.GB_LOGIN_URL || "/login");
     },
 
     async fetchCurrentUser() {
+      if (!this.isAuthenticated()) return null;
+      const key = this.requestKey();
+      const request = ++this.profileRequest;
+      const owner = window.__GB_SESSION__?.user_id;
+      const current = () => key === this.requestKey() && request === this.profileRequest &&
+        owner === window.__GB_SESSION__?.user_id;
       try {
         const token = this.getAccessToken();
-        if (!this.isAuthenticated()) {
-          return null;
-        }
-
-        const headers = {};
-        if (token) headers.Authorization = "Bearer " + token;
         const response = await fetch(AUTH_ENDPOINTS.CURRENT_USER, {
-          credentials: "same-origin",
-          headers: headers,
+          credentials: "same-origin", mode: "same-origin", redirect: "error", cache: "no-store",
+          headers: token ? { Authorization: "Bearer " + token } : {},
         });
-
+        if (!current()) return null;
         if (!response.ok) {
-          if (response.status === 401) {
-            gbLog.debug(
-              "[AuthService] fetchCurrentUser got 401, clearing auth (no redirect)",
-            );
-            this.clearAuth();
-          }
+          if (response.status === 401) this.clearAuth();
           return null;
         }
-
         const userData = await response.json();
-        // #3572 — switching account or workspace must not leave the previous
-        // identity's caches/tokens readable to the new one.
-        if (window.GBSessionIsolation &&
-            typeof window.GBSessionIsolation.applyIdentity === "function") {
+        const id = userData?.user_id || userData?.id || userData?.sub;
+        if (!current() || !id || (owner && id !== owner)) return null;
+        if (window.GBSessionIsolation?.applyIdentity) {
           window.GBSessionIsolation.applyIdentity(userData);
         }
         this.currentUser = userData;
-        localStorage.setItem(
-          AUTH_STORAGE_KEYS.USER_DATA,
-          JSON.stringify(userData),
-        );
+        document.body?.classList.add("authenticated");
+        document.body?.classList.toggle("is-admin", this.isAdmin());
         this.emit("userUpdated", userData);
         return userData;
-      } catch (error) {
-        console.error("Failed to fetch current user:", error);
+      } catch (_) {
+        console.warn("Could not load the active profile");
         return null;
       }
     },
@@ -187,17 +175,12 @@
     },
 
     hasRole(role) {
-      if (!this.currentUser || !this.currentUser.roles) {
-        return false;
-      }
-      return this.currentUser.roles.includes(role);
+      const roles = this.currentUser?.roles;
+      return this.isAuthenticated() && Array.isArray(roles) && roles.includes(role);
     },
 
     hasAnyRole(roles) {
-      if (!this.currentUser || !this.currentUser.roles) {
-        return false;
-      }
-      return roles.some((role) => this.currentUser.roles.includes(role));
+      return roles.some((role) => this.hasRole(role));
     },
 
     isAdmin() {

@@ -172,18 +172,17 @@
     },
   };
 
-  (function(){ var __cb = function () {
-    if (authService.isAuthenticated()) {
-      authService.fetchCurrentUser().then(function (user) {
-        if (user) {
-          document.body.classList.add("authenticated");
-          if (authService.isAdmin()) {
-            document.body.classList.add("is-admin");
-          }
-        }
-      });
+  async function hydrateProfile() {
+    await window.GBSession?.ready;
+    if (window.AuthService === authService && authService.isAuthenticated()) {
+      await authService.fetchCurrentUser();
     }
-  }; if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", __cb); } else { __cb(); } })();
+  }
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", hydrateProfile, { once: true });
+  } else {
+    hydrateProfile();
+  }
 
   delete document.__gb_mod_auth_service;
 })(window, document);

@@ -49,6 +49,16 @@
       this.generation = 0;
       this.profileRequest = 0;
       window.addEventListener("gb:session:cleared", () => this.resetLocalSession());
+      window.addEventListener("gb:session:ready", (event) => {
+        if (window.AuthService !== this) return;
+        const user = this.currentUser;
+        const owner = user?.user_id || user?.id || user?.sub;
+        if (!event.detail?.authenticated || (owner && owner !== event.detail.user?.user_id)) {
+          this.profileRequest++;
+          this.currentUser = null;
+          document.body?.classList.remove("authenticated", "is-admin");
+        }
+      });
     }
 
     requestKey() {
