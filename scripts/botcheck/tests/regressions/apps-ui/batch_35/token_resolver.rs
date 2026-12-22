@@ -230,6 +230,15 @@ fn browser_interactions_render_text_only() {
 }
 
 #[test]
+fn sidebar_profile_fields_are_rendered_as_text() {
+    let text = read("botui/ui/suite/js/sidebar_a_core.js");
+    check(text.contains("address.textContent = email"), "email is a text node");
+    check(text.contains("header.append(displayName,"), "display name is a text node");
+    check(text.contains("avatar.textContent = initial"), "initial is a text node");
+    check(!text.contains("atob("), "the server supplies the displayed identity");
+}
+
+#[test]
 fn shared_storage_keeps_legacy_fallbacks_and_is_the_only_sanctioned_reader() {
     let storage_text = read(STORAGE);
     let storage_keys = token_reads(&storage_text);

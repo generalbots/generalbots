@@ -195,7 +195,10 @@
 
     var header = document.createElement("div");
     header.style.cssText = "padding:10px 14px;font-size:12px;color:var(--text-secondary,#888);border-bottom:1px solid var(--border,#333)";
-    header.innerHTML = displayName + '<br><span style="font-size:11px;color:var(--id-muted,#666)">' + (email || "") + "</span>";
+    var address = document.createElement("span");
+    address.style.cssText = "font-size:11px;color:var(--id-muted,#666)";
+    address.textContent = email || "";
+    header.append(displayName, document.createElement("br"), address);
     menu.appendChild(header);
 
     var settingsBtn = document.createElement("div");
@@ -277,7 +280,10 @@
   }
 
   function avatarHtml(initial) {
-    return '<span class="sidebar-user-avatar">' + initial + "</span>";
+    var avatar = document.createElement("span");
+    avatar.className = "sidebar-user-avatar";
+    avatar.textContent = initial;
+    return avatar.outerHTML;
   }
 
   function publishUserProfile(user) {
@@ -294,7 +300,7 @@
   function renderUserSignedIn(user) {
     var host = document.getElementById("sidebarUser");
     var collapsedHost = document.getElementById("sidebarUserCollapsed");
-    var displayName = (user && (user.display_name || user.first_name || user.username)) || getActiveUsername();
+    var displayName = String((user && (user.display_name || user.first_name || user.username)) || getActiveUsername());
     var initial = displayName.charAt(0).toUpperCase();
     publishUserProfile(user);
 
