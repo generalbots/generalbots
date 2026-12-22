@@ -5,16 +5,22 @@
   box-sizing: border-box;
 }
 
-[data-gb-app="tax"] {
+.gb-app[data-gb-app="tax"] {
   display: block;
+  position: relative;
   height: 100%;
-  overflow-y: auto;
+  overflow: hidden;
   background: var(--id-paper);
   color: var(--id-text);
   font-family: var(--id-font-sans);
   font-size: var(--id-text-base);
   line-height: 1.5;
   container: tax-content / inline-size;
+}
+
+[data-gb-app="tax"] .tax-scroll {
+  height: 100%;
+  overflow-y: auto;
 }
 
 [data-gb-app="tax"] .header{
@@ -152,7 +158,8 @@
 }
 [data-gb-app="tax"] .btn-sm{ padding: var(--id-space-1) var(--id-space-3); font-size: var(--id-text-xs); }
 [data-gb-app="tax"] .modal-overlay{
-  position: fixed;
+  position: absolute;
+  visibility: hidden;
   top: 0; left: 0; right: 0; bottom: 0;
   padding: 12px;
   background: var(--id-overlay-heavy);
@@ -164,7 +171,7 @@
   pointer-events: none;
   transition: opacity var(--id-dur-normal) var(--id-ease);
 }
-[data-gb-app="tax"] .modal-overlay.active{ opacity: 1; pointer-events: all; }
+[data-gb-app="tax"] .modal-overlay.active{ visibility: visible; opacity: 1; pointer-events: all; }
 [data-gb-app="tax"] .modal{
   background: var(--id-surface-solid);
   border: 1px solid var(--id-line);
@@ -172,7 +179,8 @@
   width: min(560px, calc(100vw - 24px));
   width: min(560px, calc(100cqw - 24px));
   max-width: 100%;
-  max-height: min(80vh, calc(100dvh - 24px));
+  max-height: min(100%, calc(100dvh - 24px));
+  overscroll-behavior: contain;
   overflow-y: auto;
   box-shadow: var(--id-shadow-float);
   box-sizing: border-box;
@@ -295,6 +303,11 @@
   [data-gb-app="tax"] .sped-grid{ grid-template-columns: 1fr; }
   [data-gb-app="tax"] .form-row{ grid-template-columns: 1fr; }
   [data-gb-app="tax"] .table-header{ flex-wrap: wrap; gap: 8px; }
+  [data-gb-app="tax"] .form-group { min-width: 0; }
+  [data-gb-app="tax"] .form-group :is(input, select, button) { min-height: 44px; }
+  [data-gb-app="tax"] .modal :is(.modal-header, .modal-body, .modal-footer) {
+    padding: var(--id-space-3);
+  }
   [data-gb-app="tax"] .modal-close{ min-width: 44px; min-height: 44px; }
   [data-gb-app="tax"] .modal-header, [data-gb-app="tax"] .modal-footer{ flex-wrap: wrap; gap: 8px; }
   [data-gb-app="tax"] .modal-footer .btn{ flex: 1 1 auto; justify-content: center; min-height: 44px; }

@@ -1,6 +1,7 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/tax/tax.css">
 <div class="gb-app tax-app" data-gb-app="tax">
+  <div class="tax-scroll">
   <header class="header">
     <h1>Gestão Fiscal</h1>
     <div class="header-actions">
@@ -103,11 +104,14 @@
     </div>
   </div>
 
-  <div class="modal-overlay" id="nfeModal">
+  <div id="taxAssistant"></div>
+  </div>
+
+  <div class="modal-overlay" id="nfeModal" role="dialog" aria-modal="true" aria-labelledby="nfeModalTitle">
     <div class="modal">
       <div class="modal-header">
-        <h3 data-i18n="tax-issue-nfe">Issue NFe</h3>
-        <button class="modal-close" data-close="nfeModal">&times;</button>
+        <h3 id="nfeModalTitle" data-i18n="tax-issue-nfe">Issue NFe</h3>
+        <button class="modal-close" data-close="nfeModal" aria-label="Close" data-i18n-aria-label="action-close">&times;</button>
       </div>
       <div class="modal-body">
         <div class="form-group">
@@ -162,11 +166,11 @@
     </div>
   </div>
 
-  <div class="modal-overlay" id="nfseModal">
+  <div class="modal-overlay" id="nfseModal" role="dialog" aria-modal="true" aria-labelledby="nfseModalTitle">
     <div class="modal">
       <div class="modal-header">
-        <h3 data-i18n="tax-issue-nfse">Issue NFSe</h3>
-        <button class="modal-close" data-close="nfseModal">&times;</button>
+        <h3 id="nfseModalTitle" data-i18n="tax-issue-nfse">Issue NFSe</h3>
+        <button class="modal-close" data-close="nfseModal" aria-label="Close" data-i18n-aria-label="action-close">&times;</button>
       </div>
       <div class="modal-body">
         <div class="form-group">
@@ -199,11 +203,11 @@
     </div>
   </div>
 
-  <div class="modal-overlay" id="cteModal">
+  <div class="modal-overlay" id="cteModal" role="dialog" aria-modal="true" aria-labelledby="cteModalTitle">
     <div class="modal">
       <div class="modal-header">
-        <h3 data-i18n="tax-issue-cte">Issue CT-e</h3>
-        <button class="modal-close" data-close="cteModal">&times;</button>
+        <h3 id="cteModalTitle" data-i18n="tax-issue-cte">Issue CT-e</h3>
+        <button class="modal-close" data-close="cteModal" aria-label="Close" data-i18n-aria-label="action-close">&times;</button>
       </div>
       <div class="modal-body">
         <div class="form-group">
@@ -251,8 +255,6 @@
       </div>
     </div>
   </div>
-
-  <div id="taxAssistant"></div>
 
 </div>
 
