@@ -173,7 +173,8 @@
         "tauri-plugin-dialog",
         "tauri-plugin-geolocation",
         "tauri-plugin-http",
-        "tauri-plugin-notification"
+        "tauri-plugin-notification",
+        "tauri-plugin-opener"
       ]
     },
     {
