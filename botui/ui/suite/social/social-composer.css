@@ -276,9 +276,53 @@
 
 /* #3686 — the publishing header, tabs and layout must follow the app window,
    not the browser viewport, so a 360px window keeps every control reachable. */
-[data-gb-app="social"] { container: social-content / inline-size; }
+[data-gb-app="social"] {
+  container: social-content / inline-size;
+  min-height: 0;
+  min-width: 0;
+}
+[data-gb-app="social"] .social-feed-window {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+[data-gb-app="social"] :is(.social-layout, .social-main) {
+  min-height: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+[data-gb-app="social"] .social-tabs { min-width: 0; overflow-x: auto; }
+[data-gb-app="social"] :is(.social-tab, .btn-new-post) {
+  min-height: 44px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+[data-gb-app="social"] .composer-input {
+  min-width: 0;
+  min-height: 44px;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+[data-gb-app="social"] .composer-input:focus-visible { box-shadow: var(--id-focus); }
+@container social-content (max-width: 1200px) {
+  [data-gb-app="social"] .social-layout { grid-template-columns: 220px minmax(0, 1fr); }
+  [data-gb-app="social"] .social-right-sidebar { display: none; }
+}
 @container social-content (max-width: 900px) {
+  [data-gb-app="social"] .social-feed-window {
+    display: block;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+  }
   [data-gb-app="social"] .social-layout { grid-template-columns: minmax(0, 1fr); }
+  [data-gb-app="social"] :is(.social-layout, .social-main) { overflow: visible; }
+  [data-gb-app="social"] :is(.post-composer, .post-footer, .post-actions, .reactions) {
+    flex-wrap: wrap;
+    gap: var(--id-space-2);
+  }
+  [data-gb-app="social"] .composer-actions { flex-wrap: wrap; margin-inline-start: auto; }
   [data-gb-app="social"] .social-sidebar,
   [data-gb-app="social"] .social-right-sidebar { display: none; }
 }
@@ -307,7 +351,9 @@
   }
 }
 @container social-content (max-width: 520px) {
-  .social-inline { padding: var(--id-space-2); }
+  [data-gb-app="social"] .composer-actions { flex-basis: 100%; justify-content: end; }
+  [data-gb-app="social"] .social-layout { padding: var(--id-space-2); }
+  .social-inline { grid-template-columns: minmax(0, 1fr); padding: var(--id-space-2); }
   .social-inline-head { flex-direction: column; align-items: flex-start; gap: var(--id-space-1); }
   .social-inline-destination { flex-direction: column; gap: var(--id-space-2); width: 100%; }
   .social-inline-destination label { width: 100%; }
