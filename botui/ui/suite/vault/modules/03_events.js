@@ -104,40 +104,6 @@
     Vault.openDialog(Vault.buildImportForm());
   };
 
-  Vault.promptStepUp = async function () {
-    if (!window.GBModal?.password) return "";
-    var state = Vault.state;
-    state.passwordPrompt?.abort();
-    var controller = state.passwordPrompt = new AbortController();
-    try {
-      return await window.GBModal.password(
-        Vault.t("vault-stepup-password", "Confirm your password to continue"),
-        Vault.t("vault-stepup-title", "Confirm it is you"), controller.signal);
-    } finally {
-      if (state.passwordPrompt === controller) state.passwordPrompt = null;
-    }
-  };
-
-  Vault.ensureStepUp = async function (isCurrent) {
-    var current = Vault.state.stepUp;
-    if (current && current.token && current.expiresAt > Date.now() + 5000) {
-      return current.token;
-    }
-    var password = await Vault.promptStepUp();
-    if (!password || (isCurrent && !isCurrent())) {
-      var cancelled = new Error("step_up_cancelled");
-      cancelled.code = "step_up_cancelled";
-      throw cancelled;
-    }
-    var grant = await Vault.stepUp(password);
-    if (isCurrent && !isCurrent()) return null;
-    Vault.state.stepUp = {
-      token: grant.token,
-      expiresAt: Date.parse(grant.expires_at) || (Date.now() + 240000)
-    };
-    return grant.token;
-  };
-
   Vault.revealItem = async function (item) {
     if (!item || !item.can_reveal || !item.secret_present) {
       Vault.notify(Vault.t("vault-error-denied",
@@ -147,9 +113,10 @@
     if (Vault.state.loading) return;
     var state = Vault.state;
     var generation = ++state.revealGeneration;
+    var owner = Vault.sessionKey();
     function current() {
       if (state !== Vault.state || generation !== (Vault.state.revealGeneration || 0)) return false;
-      return state.selectedId === item.id && !document.hidden;
+      return owner === Vault.sessionKey() && state.selectedId === item.id && !document.hidden;
     }
     try {
       var token = await Vault.ensureStepUp(current);
@@ -427,6 +394,8 @@
     // not survive outside the drawer.
     var appRoot = document.querySelector('.gb-app[data-gb-app="vault"]');
     function maskSensitive() {
+      Vault.state.stepUp = null;
+      Vault.state.passwordPrompt?.abort();
       if (Vault.state.selectedId || Vault.state.revealed || Vault.state.hideTimer) {
         Vault.clearReveal();
       }

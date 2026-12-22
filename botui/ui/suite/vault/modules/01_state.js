@@ -238,6 +238,7 @@
     // Invalidate any reveal request still in flight so a late response cannot
     // re-render the secret after the drawer was closed or minimized.
     Vault.state.revealGeneration = (Vault.state.revealGeneration || 0) + 1;
+    Vault.state.passwordPrompt?.abort();
     Vault.state.revealed = null;
     if (Vault.state.hideTimer) {
       clearTimeout(Vault.state.hideTimer);

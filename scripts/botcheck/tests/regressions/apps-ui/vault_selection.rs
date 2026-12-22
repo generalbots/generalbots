@@ -4,6 +4,7 @@ use rquickjs::{Context, Runtime};
 
 const STATE: &str = include_str!("../../../../../botui/ui/suite/vault/modules/01_state.js");
 const EVENTS: &str = include_str!("../../../../../botui/ui/suite/vault/modules/03_events.js");
+const SECRET: &str = include_str!("../../../../../botui/ui/suite/vault/modules/04_secret_access.js");
 
 #[test]
 fn changing_the_selection_invalidates_pending_reveals() -> Result<(), String> {
@@ -21,6 +22,7 @@ fn changing_the_selection_invalidates_pending_reveals() -> Result<(), String> {
     run("let result = ''; const window = {}, document = {hidden: false};")?;
     run(STATE)?;
     run(EVENTS)?;
+    run(SECRET)?;
     run(r#"
         const V = window.Vault, s = V.state;
         const item = {id:'a', can_reveal:true, secret_present:true};
@@ -47,6 +49,9 @@ fn changing_the_selection_invalidates_pending_reveals() -> Result<(), String> {
         run("result = [s.items[0].id,s.selectedId,s.revealed,s.loading].join('|');")?,
         "b|||false"
     );
+    run("V.selectItem('a'); V.revealItem(item);")?;
+    run("window.__GB_SESSION__ = {user_id:'another'}; grant({token:'expired'});")?;
+    assert_eq!(run("result = [s.stepUp, reveals].join('|');")?, "|1");
     run("const localStorage = {getItem: () => 'true'};")?;
     assert_eq!(run("result = V.isAdmin();")?, "false");
     run("window.__GB_SESSION__ = {is_authenticated:true,role:'owner'};")?;
