@@ -146,10 +146,10 @@ fn error_reporting_keeps_credentials_and_raw_browser_context_out_of_telemetry() 
 }
 
 #[test]
-fn session_fetch_checks_the_destination_before_attaching_credentials() {
+fn session_fetch_checks_the_destination_before_attaching_credentials() -> Result<(), &'static str> {
     let text = read(RESOLVER);
-    let (_, fetch) = text.split_once("fetch: function (input, init)").expect("GBSession.fetch");
-    let (before_token, retry) = fetch.split_once("var token = this.token()").expect("token lookup");
+    let (_, fetch) = text.split_once("fetch: function (input, init)").ok_or("GBSession.fetch")?;
+    let (before_token, retry) = fetch.split_once("var token = this.token()").ok_or("token lookup")?;
     for guard in [
         "url.origin !== window.location.origin",
         "url.username || url.password",
@@ -159,17 +159,18 @@ fn session_fetch_checks_the_destination_before_attaching_credentials() {
         check(before_token.contains(guard), &format!("session request requires {guard}"));
     }
     check(retry.contains("input.bodyUsed"), "consumed requests are never replayed");
-    let (guards, _) = retry.split_once("var retry = Object.assign").expect("retry");
+    let (guards, _) = retry.split_once("var retry = Object.assign").ok_or("retry")?;
     for guard in ["!userId", "auth?.user_id !== userId", "auth.bot_id !== botId",
                   "self._probeBot !== botName", "self.auth !== auth", "!self.isAuthenticated()"] {
         check(guards.contains(guard), &format!("reject stale 401 before replay: {guard}"));
     }
     check(retry.contains("freshCsrf = GBSecurity.getCsrfToken()"), "retry renews CSRF");
     check(retry.contains(r#"retryHeaders.delete("X-CSRF-Token")"#), "retry drops stale nonce");
+    Ok(())
 }
 
 #[test]
-fn bootstrap_keeps_new_credentials_in_memory() {
+fn bootstrap_keeps_new_credentials_in_memory() -> Result<(), &'static str> {
     for path in [RESOLVER, STORAGE] {
         let text = read(path);
         check(
@@ -178,23 +179,25 @@ fn bootstrap_keeps_new_credentials_in_memory() {
         );
     }
     let storage = read(STORAGE);
-    let (_, clear) = storage.split_once("clearReadable: function").expect("clearReadable");
+    let (_, clear) = storage.split_once("clearReadable: function").ok_or("clearReadable")?;
     for key in ["gb-ws-token", "management_token", "token", "id_token", "gb_token"] {
         check(clear.contains(&format!("\"{key}\"")), &format!("clear legacy {key}"));
     }
+    Ok(())
 }
 
 #[test]
-fn credentials_cannot_be_restored_by_stale_responses() {
+fn credentials_cannot_be_restored_by_stale_responses() -> Result<(), &'static str> {
     let text = read(RESOLVER);
-    let (_, refresh) = text.split_once("refreshTokenFromStorage: async").expect("refresh");
-    let (refresh, logout) = refresh.split_once("clearTokens: function").expect("logout");
+    let (_, refresh) = text.split_once("refreshTokenFromStorage: async").ok_or("refresh")?;
+    let (refresh, logout) = refresh.split_once("clearTokens: function").ok_or("logout")?;
     check(refresh.matches("version !== S._credentialVersion").count() == 2,
           "guard refresh after both fetch and parsing");
     check(logout.contains("S._credentialVersion++"), "logout invalidates pending requests");
     check(logout.contains("N.tokenStorage.clearReadable()"), "logout clears legacy aliases");
     check(read(STORAGE).matches("if (S._credentialVersion) return null").count() == 4,
           "old storage cannot override a new or cleared session");
+    Ok(())
 }
 
 #[test]
@@ -331,4 +334,38 @@ fn shared_storage_keeps_legacy_fallbacks_and_is_the_only_sanctioned_reader() {
         .filter(|entry| entry.0.as_str() == "security-bootstrap/01a_token_storage.js")
         .count();
     check(canonical == 1, "#3670 shared storage module is the one sanctioned token-key reader");
+}
+
+#[test]
+fn chat_modules_use_shared_credential_storage() {
+    let files = relative_js_files(&root().join("botui/ui/suite/chat"), "");
+    check(files.iter().any(|name| name == "chat-state.js"), "chat tree was read");
+    let pattern = storage_read_regex();
+    for relative in files {
+        let path = format!("botui/ui/suite/chat/{relative}");
+        let text = read(&path);
+        check(!pattern.is_match(&text), &format!("#3670 independent token read in {path}"));
+        check(!text.contains("management_token="), &format!("direct cookie read in {path}"));
+    }
+}
+
+#[test]
+fn chat_memory_and_job_controls_do_not_outlive_their_owner() {
+    let jobs = read("botui/ui/suite/chat/modules/23_autotasks.js");
+    let chat = read("botui/ui/suite/chat/modules/50_memory.js");
+    let settings = read("botui/ui/suite/settings/settings-memory.js");
+    for source in [&chat, &settings, &jobs] {
+        check(source.contains("gb:session:cleared"), "clear on session loss");
+        check(source.contains("gb:auth:logout"), "clear on logout");
+    }
+    check(!jobs.contains(".innerHTML"), "job names and ids stay out of markup");
+    check(jobs.contains("owner !== AT.state.bySession"), "ignore old polling results");
+    check(chat.contains("request !== revision || active !== scope()"), "reject stale facts");
+    check(chat.contains("entry.bot_id !== bot"), "filter facts by bot");
+    for source in [&chat, &settings] {
+        check(!source.contains("localStorage.setItem"), "no plaintext memory cache");
+        check(source.contains("?scope="), "delete only the selected memory");
+    }
+    check(settings.contains("previous_scope:"), "scope changes update the original row");
+    check(settings.contains("if (!ok || busy || active !== owner()"), "bind confirmation to login");
 }
