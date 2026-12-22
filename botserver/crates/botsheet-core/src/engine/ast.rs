@@ -206,6 +206,19 @@ impl<'a> Parser<'a> {
                     let arg_end;
                     loop {
                         if self.at_end() {
+                            // Imported workbooks can carry a function call whose
+                            // final closing parenthesis was swallowed by the last
+                            // string argument (Dashboard!M9 in #4252 ends with
+                            // `TEXT(...,"0.0%)"`). Close that call at end of input
+                            // instead of degrading the whole formula to #ERROR!.
+                            let trailing_string = self
+                                .tokens
+                                .get(self.pos.saturating_sub(1))
+                                .is_some_and(|token| matches!(&token.kind, TokenKind::Str(_)));
+                            if depth == 0 && trailing_string {
+                                arg_end = self.pos;
+                                break;
+                            }
                             return Err(format!("unterminated call to {name}"));
                         }
                         match self.peek().kind {
@@ -411,5 +424,22 @@ mod tests {
             }
             other => panic!("expected binary *, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn accepts_call_missing_final_parenthesis_at_end_of_formula() {
+        let expr = parse_ok(r#""2023: "&TEXT(IFERROR(1/2,0),"0.0%)""#);
+        let Expr::Binary { op, right, .. } = expr else {
+            panic!("expected concat with TEXT");
+        };
+        assert_eq!(op, "&");
+        match *right {
+            Expr::Call { name, args, .. } => {
+                assert_eq!(name, "TEXT");
+                assert_eq!(args.len(), 2);
+            }
+            other => panic!("expected TEXT call, got {other:?}"),
+        }
+        assert!(parse("SUM(1+2").is_err());
     }
 }

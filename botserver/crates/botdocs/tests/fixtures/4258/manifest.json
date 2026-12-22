@@ -8,16 +8,16 @@
     "shapes-with-text.docx"
   ],
   "fixtures": {
-    "sections_three_sections.docx": "623961b055ca87762d936ec58ed89f5515fdba4de7b5536a61351e3b69403086",
-    "sections_footer_swap_negative.docx": "c01dcfbd7a03351b8dd9efc958ac5be73fe83029c73836a4b4f01a60934c4267",
-    "shapes_ten_textboxes.docx": "204b699723fd5d901ddabda1ca15d7515cc607b40df6c1189878c35cd7e69fac",
-    "render_product_first_render.json": "231f2ba607d11437e99c6ab4d35d5e49ed523682051cb94583183bd571fb9027",
-    "render_word_saved.json": "641d293dc6886bf455866491076df81caafe1e1f439147f5fbdf25dfb453ddb2",
+    "sections_three_sections.docx": "733fa07d932788ee85c38a40d950a43c6977fcb582d0e67951c3ee1614853087",
+    "sections_footer_swap_negative.docx": "ab09082a4d48033d8fb2921cee57ac461d421b4017bfa355616cd6ff3f49e1db",
+    "shapes_ten_textboxes.docx": "fe1eeb43eca9520d410266f538bf592e40992d2469145c05568903f06a2257e3",
+    "render_product_first_render.json": "3529dbe0d5549adc59d5d7a104d938a7e17da758587e813cdee3d9f2ab88ed61",
+    "render_word_saved.json": "2353106c7dd7f477d1f0f12bf5db0aac6f52da5665fc5fe022f2f95b3af738e1",
     "render_tolerances.json": "1ac34411d94508fc3b014cde5b6afa75514224b61b5484eb86cdcde4c30c7a5f"
   },
   "render_case": {
     "case_id": "4258-three-sections-001",
-    "document_sha256": "623961b055ca87762d936ec58ed89f5515fdba4de7b5536a61351e3b69403086",
+    "document_sha256": "733fa07d932788ee85c38a40d950a43c6977fcb582d0e67951c3ee1614853087",
     "pages": 6,
     "text_items": 8,
     "objects": 2

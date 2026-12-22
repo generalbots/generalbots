@@ -83,6 +83,14 @@ pub(crate) struct RunCtx {
     pub org_id: Option<Uuid>,
     pub schedule: Option<AgentSchedule>,
     pub cancel: Arc<AtomicBool>,
+    /// #4539 — bot `PROMPT.md` + installed skills context rendered once per run.
+    pub bot_context: Arc<botlib::bot_context::BotPromptContext>,
+}
+
+impl RunCtx {
+    pub(crate) fn context_block(&self) -> String {
+        self.bot_context.render_for_prompt()
+    }
 }
 
 /// Aggregate report of the topological execution phase.
@@ -172,7 +180,7 @@ fn finalize(ctx: &RunCtx, report: ExecReport, verdict: Option<serde_json::Value>
         })
         .collect();
     let failed_count = report.outcomes.iter().filter(|o| !o.ok).count();
-    let result_summary = format!(
+    let base_summary = format!(
         "{} steps executed; {} not successful; verdict: {}",
         report.outcomes.len(),
         failed_count,
@@ -181,6 +189,14 @@ fn finalize(ctx: &RunCtx, report: ExecReport, verdict: Option<serde_json::Value>
             .and_then(|v| v.get("verdict").and_then(|x| x.as_str()))
             .unwrap_or("n/a")
     );
+    // #4539 — surface skipped prompt/skill context instead of pretending the
+    // bot's rules were applied.
+    let context_notes = ctx.bot_context.notes_summary();
+    let result_summary = if context_notes.is_empty() {
+        base_summary
+    } else {
+        format!("{base_summary}; context: {context_notes}")
+    };
     let first_error = report
         .outcomes
         .iter()
@@ -258,8 +274,33 @@ pub async fn execute_run(state: Arc<AutomationService>, run_id: Uuid) {
         .as_ref()
         .map(|s| s.goal.clone())
         .unwrap_or_else(|| "Execute the queued automation run".to_string());
+    let context_query = schedule.as_ref().map(|s| s.goal.as_str()).unwrap_or("");
+    let bot_id = schedule.as_ref().map(|s| s.bot_id).unwrap_or(run.bot_id);
+    // #4539 — load the bot's PROMPT.md, enabled skill lines and any matching
+    // skill bodies once per run so the planner, step executor and verifier all
+    // honour the same rules.
+    let bot_context = match pool_conn(&state, "bot context") {
+        Some(mut conn) => botlib::bot_context::load_for_bot(
+            &mut conn,
+            bot_id,
+            &botlib::work_path::get_work_path(),
+            context_query,
+            None,
+        ),
+        None => {
+            let mut context = botlib::bot_context::BotPromptContext::default();
+            context
+                .notes
+                .push("bot context skipped: database pool unavailable".to_string());
+            context
+        }
+    };
+    for note in &bot_context.notes {
+        tracing::warn!("automation run {run_id}: {note}");
+    }
+    let context_block = bot_context.render_for_prompt();
     let llm = state.llm().clone();
-    let plan_steps = plan::build_plan(&llm, &goal);
+    let plan_steps = plan::build_plan_with_context(&llm, &goal, &context_block);
 
     if let Ok(plan_json) = serde_json::to_value(&plan_steps) {
         if let Some(mut conn) = pool_conn(&state, "save plan") {
@@ -278,6 +319,7 @@ pub async fn execute_run(state: Arc<AutomationService>, run_id: Uuid) {
         org_id: schedule.as_ref().and_then(|s| s.org_id),
         schedule,
         cancel: cancel.clone(),
+        bot_context: Arc::new(bot_context),
     });
 
     let max_runtime_secs = ctx

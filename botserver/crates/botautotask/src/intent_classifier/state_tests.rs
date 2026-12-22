@@ -154,3 +154,24 @@ fn parse_falls_back_to_the_heuristic_without_error() {
     assert!(!parsed.requires_clarification);
     assert_eq!(parsed.suggested_name.as_deref(), Some("crie_crm"));
 }
+
+#[test]
+fn classification_prompt_includes_prompt_md_and_installed_skills() {
+    let context = "\n\nBOT PROMPT.md (bot-specific rules — follow these together with this task):\nAlways reply in English.\n\nINSTALLED SKILLS\n- sales-report: weekly numbers\n";
+    let prompt = super::build_classification_prompt("make the weekly sales report", context);
+    assert!(prompt.contains("BOT CONTEXT"));
+    assert!(prompt.contains("Always reply in English."));
+    assert!(prompt.contains("- sales-report: weekly numbers"));
+    assert!(prompt.contains("skills.find"));
+    assert!(prompt.contains("numbered workflow"));
+    assert!(prompt.contains("Self-check"));
+    assert!(prompt.contains("Valid example"));
+}
+
+#[test]
+fn classification_prompt_without_context_is_a_graceful_no_op() {
+    let prompt = super::build_classification_prompt("blorf wibble", "");
+    assert!(prompt.contains("USER REQUEST: \"blorf wibble\""));
+    assert!(!prompt.contains("BOT CONTEXT"));
+    assert!(prompt.contains("Respond with JSON only"));
+}

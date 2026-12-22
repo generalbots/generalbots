@@ -14,6 +14,10 @@ pub struct ContentGenerationRequest {
     pub template_variables: Option<serde_json::Value>,
     pub tone: Option<String>,
     pub length: Option<String>,
+    /// #4539 — optional installed skill id/name to apply (playbook/skill
+    /// reference); resolved from `bot_skills` with the same bounded body pull.
+    #[serde(default, alias = "playbook", alias = "skill")]
+    pub skill_ref: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -74,5 +78,6 @@ const DEFAULT_TONE: &str = "professional";
 const DEFAULT_LENGTH: &str = "medium";
 
 mod body;
+mod prompts;
 
 pub use body::*;

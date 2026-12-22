@@ -196,12 +196,28 @@ fn scan_timing_node(
         return;
     };
     info.timing_nodes.insert(id);
-    let shapes: std::collections::BTreeSet<u32> = document
+    let mut shapes: std::collections::BTreeSet<u32> = document
         .descendants(index)
         .into_iter()
         .filter(|(_, child)| child.local == "spTgt")
         .filter_map(|(_, child)| shape_id_attr(child))
         .collect();
+    // A behaviour node (`p:cBhvr`, e.g. under `p:animEffect`) carries its own
+    // `p:cTn` alongside `p:tgtEl`; a self-closing cTn has no descendant targets,
+    // so include the sibling target elements of that behaviour.
+    if let Some(parent_index) = element.parent {
+        if let Some(parent) = document.element(parent_index) {
+            if parent.local == "cBhvr" {
+                shapes.extend(
+                    document
+                        .descendants(parent_index)
+                        .into_iter()
+                        .filter(|(_, child)| child.local == "spTgt")
+                        .filter_map(|(_, child)| shape_id_attr(child)),
+                );
+            }
+        }
+    }
     if !shapes.is_empty() {
         info.timing_node_targets.insert(id, shapes);
     }
@@ -235,7 +251,7 @@ fn scan_shape_target(
     }
     info.effect_targets.push(EffectTarget {
         shape_id: spid,
-        timing_node: ancestor_attr_id(document, index, "cTn"),
+        timing_node: owning_timing_node(document, index),
         paragraph_ranges: ranges,
     });
 }
@@ -379,6 +395,33 @@ fn ancestor_attr_id(document: &Document, from: usize, local: &str) -> Option<u32
     while let Some(index) = cursor {
         let element = document.elements.get(index)?;
         if element.local == local {
+            if let Some(id) = parse_u32_attr(element, "id") {
+                return Some(id);
+            }
+        }
+        cursor = element.parent;
+    }
+    None
+}
+
+/// The timing node an effect target belongs to. A `p:cBhvr` carries its own
+/// `p:cTn` next to `p:tgtEl`, so prefer that behaviour node over an enclosing
+/// container `p:cTn`; conditions without a behaviour fall back to the nearest
+/// enclosing timing node.
+fn owning_timing_node(document: &Document, from: usize) -> Option<u32> {
+    let mut cursor = document.element(from)?.parent;
+    while let Some(index) = cursor {
+        let element = document.element(index)?;
+        if element.local == "cBhvr" {
+            if let Some(id) = document
+                .children(index)
+                .filter(|(_, child)| child.local == "cTn")
+                .find_map(|(_, child)| parse_u32_attr(child, "id"))
+            {
+                return Some(id);
+            }
+        }
+        if element.local == "cTn" {
             if let Some(id) = parse_u32_attr(element, "id") {
                 return Some(id);
             }

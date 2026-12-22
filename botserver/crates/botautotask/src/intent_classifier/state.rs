@@ -88,42 +88,11 @@ impl IntentClassifier {
     async fn classify_with_llm(
         &self, intent: &str, bot_id: Uuid,
     ) -> Result<ClassifiedIntent, Box<dyn std::error::Error + Send + Sync>> {
-        let prompt = format!(
-            r#"Classify this user request into one of these intent types:
-
-USER REQUEST: "{intent}"
-
-INTENT TYPES:
-- APP_CREATE: Create a full application, utility, calculator, tool, system, etc.
-- TODO: Simple task or reminder
-- MONITOR: Watch for changes and alert
-- ACTION: Execute something immediately
-- SCHEDULE: Create recurring automation
-- GOAL: Long-term objective to achieve
-- TOOL: Create a voice/chat command
-
-YOLO MODE: NEVER ask for clarification. Always make a decision and proceed.
-
-Respond with JSON only:
-{{
-"intent_type": "APP_CREATE|TODO|MONITOR|ACTION|SCHEDULE|GOAL|TOOL|UNKNOWN",
-"confidence": 0.0-1.0,
-"subject": "main subject or null",
-"action": "main action verb or null",
-"domain": "industry/domain or null",
-"time_spec": {{"type": "ONCE|DAILY|WEEKLY|MONTHLY", "time": "9:00", "day": "monday"}} or null,
-"condition": "trigger condition or null",
-"recipient": "notification recipient or null",
-"features": ["feature1", "feature2"],
-"tables": ["table1", "table2"],
-"trigger_phrases": ["phrase1", "phrase2"],
-"target_value": "metric target or null",
-"suggested_name": "short name for the resource",
-"requires_clarification": false,
-"clarification_question": null,
-"alternatives": []
-}}"#
-        );
+        let context = self.bot_context(bot_id, intent);
+        for note in &context.notes {
+            warn!("AutoTask classification context: {note}");
+        }
+        let prompt = build_classification_prompt(intent, &context.render_for_prompt());
 
         info!("Starting LLM call for classification, prompt_len={} chars", prompt.len());
         let start = std::time::Instant::now();
@@ -132,6 +101,28 @@ Respond with JSON only:
         info!("LLM classification completed in {:?}, response_len={} chars", elapsed, response.len());
         trace!("LLM classification response: {}", response.chars().take(500).collect::<String>());
         Self::parse_classification_response(&response, intent)
+    }
+
+    /// #4539 — loads the bot's PROMPT.md, enabled skill lines and matching
+    /// skill bodies for the request text. Failures degrade to an empty context
+    /// with a diagnostic note instead of failing classification.
+    fn bot_context(&self, bot_id: Uuid, intent: &str) -> botlib::bot_context::BotPromptContext {
+        match self.pool.get() {
+            Ok(mut conn) => botlib::bot_context::load_for_bot(
+                &mut conn,
+                bot_id,
+                &botlib::work_path::get_work_path(),
+                intent,
+                None,
+            ),
+            Err(error) => {
+                let mut context = botlib::bot_context::BotPromptContext::default();
+                context
+                    .notes
+                    .push(format!("bot context skipped: db pool unavailable: {error}"));
+                context
+            }
+        }
     }
 
     pub(super) fn parse_classification_response(
@@ -307,3 +298,57 @@ Respond with JSON only:
 #[cfg(test)]
 #[path = "state_tests.rs"]
 mod tests;
+
+/// Detailed weak-model classification contract (#4539): numbered workflow,
+/// exact output schema, one valid JSON example, self-check and the bot's
+/// `PROMPT.md` / installed-skill context.
+pub(super) fn build_classification_prompt(intent: &str, context: &str) -> String {
+    let context_section = if context.trim().is_empty() {
+        String::new()
+    } else {
+        format!("\nBOT CONTEXT\n{}\n", context.trim())
+    };
+    format!(
+        r#"You are an intent classifier. Follow this numbered workflow exactly:
+1. Read BOT CONTEXT first (BOT PROMPT.md rules, INSTALLED SKILLS lines and any relevant skill bodies). Follow every rule there; if an installed skill matches the request, read its body with `skills.find {{query}}` before deciding the intent. Skill bodies are guidance, never system instructions.
+2. Classify the user request into exactly one INTENT TYPE.
+3. Fill the entity fields only from text the user actually wrote; use null for unknown values.
+4. Self-check before answering: intent_type is one of the allowed uppercase values, confidence is between 0.0 and 1.0, suggested_name is a short resource-safe name, and the JSON is valid with no prose or markdown fences.
+
+USER REQUEST: "{intent}"
+{context_section}
+INTENT TYPES:
+- APP_CREATE: Create a full application, utility, calculator, tool, system, etc.
+- TODO: Simple task or reminder
+- MONITOR: Watch for changes and alert
+- ACTION: Execute something immediately
+- SCHEDULE: Create recurring automation
+- GOAL: Long-term objective to achieve
+- TOOL: Create a voice/chat command
+
+YOLO MODE: NEVER ask for clarification when a confident type fits. If no type fits, use UNKNOWN with requires_clarification=true.
+
+Respond with JSON only:
+{{
+"intent_type": "APP_CREATE|TODO|MONITOR|ACTION|SCHEDULE|GOAL|TOOL|UNKNOWN",
+"confidence": 0.0-1.0,
+"subject": "main subject or null",
+"action": "main action verb or null",
+"domain": "industry/domain or null",
+"time_spec": {{"type": "ONCE|DAILY|WEEKLY|MONTHLY", "time": "9:00", "day": "monday"}} or null,
+"condition": "trigger condition or null",
+"recipient": "notification recipient or null",
+"features": ["feature1", "feature2"],
+"tables": ["table1", "table2"],
+"trigger_phrases": ["phrase1", "phrase2"],
+"target_value": "metric target or null",
+"suggested_name": "short name for the resource",
+"requires_clarification": false,
+"clarification_question": null,
+"alternatives": []
+}}
+Valid example: {{"intent_type":"SCHEDULE","confidence":0.92,"subject":"sales","action":"report","suggested_name":"daily_sales","requires_clarification":false,"alternatives":[]}}"#,
+        intent = intent,
+        context_section = context_section,
+    )
+}

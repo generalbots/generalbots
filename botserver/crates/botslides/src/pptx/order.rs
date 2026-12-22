@@ -360,19 +360,28 @@ mod tests {
                 format!("<p:sldId id=\"{}\" r:id=\"{id}\"/>", 256 + index)
             })
             .collect();
-        let presentation =
-            format!("<p:presentation><p:sldIdLst>{ids}</p:sldIdLst></p:presentation>");
-        let rels: String = slide_ids
+        let presentation = format!(
+            "<p:presentation xmlns:p=\"{PRESENTATION_NS}\" xmlns:r=\"{OFFICE_REL_NS}\">\
+             <p:sldIdLst>{ids}</p:sldIdLst></p:presentation>"
+        );
+        let relationships: String = slide_ids
             .iter()
             .map(|(id, target)| {
-                format!("<Relationship Id=\"{id}\" Type=\"slide\" Target=\"{target}\"/>")
+                format!(
+                    "<Relationship Id=\"{id}\" Type=\"{OFFICE_REL_NS}/slide\" Target=\"{target}\"/>"
+                )
             })
             .collect();
+        let rels = format!(
+            "<Relationships xmlns=\"{PACKAGE_REL_NS}\">{relationships}</Relationships>"
+        );
+        let slide1 = format!("<p:sld xmlns:p=\"{PRESENTATION_NS}\">one</p:sld>");
+        let slide2 = format!("<p:sld xmlns:p=\"{PRESENTATION_NS}\">two</p:sld>");
         package(&[
             ("ppt/presentation.xml", &presentation),
             ("ppt/_rels/presentation.xml.rels", &rels),
-            ("ppt/slides/slide1.xml", "<p:sld>one</p:sld>"),
-            ("ppt/slides/slide2.xml", "<p:sld>two</p:sld>"),
+            ("ppt/slides/slide1.xml", &slide1),
+            ("ppt/slides/slide2.xml", &slide2),
         ])
     }
 

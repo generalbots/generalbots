@@ -80,10 +80,17 @@ fn tool_call(ctx: &RunCtx, step: &PlanStep) -> StepResult {
 
 fn llm_call(ctx: &RunCtx, step: &PlanStep) -> StepResult {
     let llm = ctx.state.llm().clone();
+    let context_block = ctx.context_block();
+    let context_section = if context_block.trim().is_empty() {
+        String::new()
+    } else {
+        format!("\nBOT CONTEXT\n{}\n", context_block.trim())
+    };
     let user_prompt = format!(
-        "Execute this automation step.\nStep name: {}\nInput JSON:\n{}\nReturn the step output only.",
+        "Execute this automation step.\nStep name: {}\nInput JSON:\n{}\n{}\nFollow these numbered checks: 1) read the input; 2) apply every rule in BOT PROMPT.md and any matching skill body; 3) call `skills.find {{query}}` if a skill body is still needed; 4) return the step output only (no preamble).\nReturn the step output only.",
         step.name,
-        serde_json::to_string_pretty(&step.input).unwrap_or_else(|_| "{}".to_string())
+        serde_json::to_string_pretty(&step.input).unwrap_or_else(|_| "{}".to_string()),
+        context_section
     );
     let raw = llm(super::plan::PLANNER_SYSTEM, &user_prompt, "{}")?;
     let tokens_in = (user_prompt.chars().count() / 4).min(i32::MAX as usize) as i32;

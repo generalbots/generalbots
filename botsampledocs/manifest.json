@@ -2595,7 +2595,7 @@
         "revision": "76bca09b38",
         "license": "Synthetic fixture authored deterministically for #4258 (three sections, inherited footer, distinct odd/even footers); no third-party bytes vendored.",
         "local_path": "botserver/crates/botdocs/tests/fixtures/4258/sections_three_sections.docx",
-        "sha256": "623961b055ca87762d936ec58ed89f5515fdba4de7b5536a61351e3b69403086"
+        "sha256": "733fa07d932788ee85c38a40d950a43c6977fcb582d0e67951c3ee1614853087"
       },
       "mutation": {
         "kind": "swap_relationship_targets",

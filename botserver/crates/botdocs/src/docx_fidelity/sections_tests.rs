@@ -165,8 +165,8 @@ fn validate_section_relationships_reports_section_and_page_numbers() -> Result<(
         r#"<w:sectPr><w:headerReference w:type="default" r:id="rIdH2"/></w:sectPr>"#,
     ));
     let rels = r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-        <Relationship Id="rIdH" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/>
-        <Relationship Id="rIdF" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="footer1.xml"/>
+        <Relationship Id="rIdH" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="header1.xml"/>
+        <Relationship Id="rIdF" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/>
     </Relationships>"#;
     let mut parts = BTreeMap::new();
     parts.insert(
@@ -197,7 +197,7 @@ fn validate_section_relationships_reports_section_and_page_numbers() -> Result<(
     assert!(
         joined.contains("section 2 default header reference rIdH2")
             && joined.contains("has no relationship")
-            && joined.contains("page 3"),
+            && joined.contains("pages 3-3"),
         "missing relationship must name section and page: {joined}"
     );
 

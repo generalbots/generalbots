@@ -184,21 +184,29 @@ mod tests {
         let bytes = package(&[
             (
                 "ppt/presentation.xml",
-                "<p:presentation><p:sldIdLst><p:sldId r:id=\"rId2\"/>\
-                 <p:sldId r:id=\"rId1\"/></p:sldIdLst></p:presentation>",
+                "<p:presentation xmlns:p=\"http://schemas.openxmlformats.org/presentationml/2006/main\" \
+                 xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">\
+                 <p:sldIdLst><p:sldId id=\"256\" r:id=\"rId2\"/>\
+                 <p:sldId id=\"257\" r:id=\"rId1\"/></p:sldIdLst></p:presentation>",
             ),
             (
                 "ppt/_rels/presentation.xml.rels",
-                "<Relationships><Relationship Id=\"rId1\" Target=\"slides/slide1.xml\"/>\
-                 <Relationship Id=\"rId2\" Target=\"slides/slide2.xml\"/></Relationships>",
+                "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">\
+                 <Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide\" Target=\"slides/slide1.xml\"/>\
+                 <Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide\" Target=\"slides/slide2.xml\"/>\
+                 </Relationships>",
             ),
             (
                 "ppt/slides/slide1.xml",
-                "<p:sld><p:sp><p:txBody><a:p><a:r><a:t>First file</a:t></a:r></a:p></p:txBody></p:sp></p:sld>",
+                "<p:sld xmlns:p=\"http://schemas.openxmlformats.org/presentationml/2006/main\" \
+                 xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\">\
+                 <p:sp><p:txBody><a:p><a:r><a:t>First file</a:t></a:r></a:p></p:txBody></p:sp></p:sld>",
             ),
             (
                 "ppt/slides/slide2.xml",
-                "<p:sld><p:sp><p:txBody><a:p><a:r><a:t>Second file</a:t></a:r></a:p></p:txBody></p:sp></p:sld>",
+                "<p:sld xmlns:p=\"http://schemas.openxmlformats.org/presentationml/2006/main\" \
+                 xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\">\
+                 <p:sp><p:txBody><a:p><a:r><a:t>Second file</a:t></a:r></a:p></p:txBody></p:sp></p:sld>",
             ),
         ]);
 

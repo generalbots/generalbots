@@ -78,7 +78,6 @@ pub fn section_page_ranges(document_xml: &str) -> Vec<SectionPageRange> {
 
 fn page_label(range: Option<&SectionPageRange>) -> String {
     match range {
-        Some(range) if range.first_page == range.last_page => format!("page {}", range.first_page),
         Some(range) => format!("pages {}-{}", range.first_page, range.last_page),
         None => "pages unknown".to_string(),
     }

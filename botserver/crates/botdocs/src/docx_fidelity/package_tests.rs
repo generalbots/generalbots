@@ -83,6 +83,17 @@ fn three_section_fixture_preserves_sequence_inheritance_and_complete_metrics() -
     );
 
     let doc_xml = zip_part(GOOD, "word/document.xml")?;
+    assert_eq!(
+        doc_xml.matches("<w:numPr>").count(),
+        3,
+        "fixture references all three numbered lists"
+    );
+    assert_eq!(
+        doc_xml.matches("<wp:anchor").count(),
+        2,
+        "fixture carries the floating image and textbox anchors"
+    );
+    assert!(doc_xml.contains("Identical phrase"));
     let doc_rels = zip_part(GOOD, "word/_rels/document.xml.rels")?;
     let ranged = section_page_ranges(&doc_xml);
     assert_eq!(
@@ -254,6 +265,9 @@ fn list_restart_overrides_are_scoped_to_their_num_and_override() -> Result<(), S
 #[test]
 fn floating_objects_are_counted_once_across_compatibility_fallbacks() -> Result<(), String> {
     let shapes = zip_part(SHAPES, "word/document.xml")?;
+    assert!(shapes.contains("<wp:anchor"));
+    assert!(shapes.contains("<wp:wrapSquare"));
+    assert!(shapes.contains("<a:blip"));
     let raw_textboxes = shapes.matches("<w:txbxContent").count();
     assert_eq!(
         raw_textboxes, 18,

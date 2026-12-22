@@ -32,9 +32,31 @@ impl IntentCompiler {
         priority: Option<TaskPriority>,
     ) -> Result<CompiledIntent, Box<dyn std::error::Error + Send + Sync>> {
         info!("Compiling intent: {}", botlib::text::truncate_at_char_boundary(intent, 100));
-        let prompt = self.build_compile_prompt(intent);
+        let prompt = self.build_compile_prompt(bot_id, intent);
         let response = self.call_llm(bot_id, &prompt).await?;
         self.parse_compile_response(&response, intent, execution_mode, priority)
+    }
+
+    /// #4539 — loads the bot's PROMPT.md, enabled skill lines and matching
+    /// skill bodies for the compiled intent. Failures degrade to an empty
+    /// context with a diagnostic note.
+    fn bot_context(&self, bot_id: Uuid, intent: &str) -> botlib::bot_context::BotPromptContext {
+        match self.state.db_pool().get() {
+            Ok(mut conn) => botlib::bot_context::load_for_bot(
+                &mut conn,
+                bot_id,
+                &botlib::work_path::get_work_path(),
+                intent,
+                None,
+            ),
+            Err(error) => {
+                let mut context = botlib::bot_context::BotPromptContext::default();
+                context
+                    .notes
+                    .push(format!("bot context skipped: db pool unavailable: {error}"));
+                context
+            }
+        }
     }
 
     pub async fn compile_from_classification(
@@ -67,8 +89,16 @@ impl IntentCompiler {
         self.safety.simulate_execution(&compiled.id, session)
     }
 
-    pub(super) fn build_compile_prompt(&self, intent: &str) -> String {
-        compile_prompt(intent, &self.basic_reference_text())
+    pub(super) fn build_compile_prompt(&self, bot_id: Uuid, intent: &str) -> String {
+        let context = self.bot_context(bot_id, intent);
+        for note in &context.notes {
+            warn!("AutoTask compile context: {note}");
+        }
+        compile_prompt_with_context(
+            intent,
+            &self.basic_reference_text(),
+            &context.render_for_prompt(),
+        )
     }
 
     /// BASIC reference for the prompt. The host owns the keyword catalog
