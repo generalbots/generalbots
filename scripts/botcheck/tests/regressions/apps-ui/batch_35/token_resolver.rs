@@ -157,6 +157,24 @@ fn error_reporting_keeps_credentials_and_raw_browser_context_out_of_telemetry() 
 }
 
 #[test]
+fn session_fetch_checks_the_destination_before_attaching_credentials() {
+    let text = read(RESOLVER);
+    let (_, fetch) = text.split_once("fetch: function (input, init)").expect("GBSession.fetch");
+    let (before_token, retry) = fetch.split_once("var token = this.token()").expect("token lookup");
+    for guard in [
+        "url.origin !== window.location.origin",
+        "url.username || url.password",
+        "input = url.href",
+        r#"options.mode = "same-origin""#,
+    ] {
+        check(before_token.contains(guard), &format!("session request requires {guard}"));
+    }
+    check(retry.contains("input.bodyUsed"), "consumed requests are never replayed");
+    check(retry.contains("freshCsrf = GBSecurity.getCsrfToken()"), "retry renews CSRF");
+    check(retry.contains(r#"retryHeaders.delete("X-CSRF-Token")"#), "retry drops stale nonce");
+}
+
+#[test]
 fn shared_storage_keeps_legacy_fallbacks_and_is_the_only_sanctioned_reader() {
     let storage_text = read(STORAGE);
     let storage_keys = token_reads(&storage_text);

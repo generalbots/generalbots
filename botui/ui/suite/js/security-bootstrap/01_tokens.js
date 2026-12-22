@@ -436,9 +436,21 @@
 
     fetch: function (input, init) {
       var self = this;
+      var request = typeof Request !== "undefined" && input instanceof Request;
+      try {
+        var url = new URL(request ? input.url : input, document.baseURI || window.location.href);
+        if (url.origin !== window.location.origin || url.username || url.password) {
+          return Promise.reject(new TypeError("Expected a same-origin session request"));
+        }
+        // Resolve relative URLs once, including across an asynchronous retry.
+        if (!request) input = url.href;
+      } catch (e) {
+        return Promise.reject(new TypeError("Invalid session request URL"));
+      }
       var options = Object.assign({}, init || {});
       options.credentials = "same-origin";
-      var headers = new Headers(options.headers || {});
+      options.mode = "same-origin";
+      var headers = new Headers(options.headers || (request ? input.headers : {}));
       var token = this.token();
       if (token && !headers.has("Authorization")) {
         headers.set("Authorization", "Bearer " + token);
@@ -451,13 +463,18 @@
       }
       options.headers = headers;
       return window.fetch(input, options).then(function (response) {
-        if (response.status !== 401) return response;
+        // Fetch consumes a Request body or an explicit ReadableStream once.
+        if (response.status !== 401 || (request && input.bodyUsed) ||
+            (options.body && typeof options.body.getReader === "function")) return response;
         return self.probe(null, true).then(function () {
           var retry = Object.assign({}, options);
           var retryHeaders = new Headers(headers);
           var fresh = self.token();
           if (fresh) retryHeaders.set("Authorization", "Bearer " + fresh);
           else retryHeaders.delete("Authorization");
+          var freshCsrf = GBSecurity.getCsrfToken();
+          if (freshCsrf) retryHeaders.set("X-CSRF-Token", freshCsrf);
+          else retryHeaders.delete("X-CSRF-Token");
           retry.headers = retryHeaders;
           retry.credentials = "same-origin";
           return window.fetch(input, retry);
