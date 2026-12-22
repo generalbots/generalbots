@@ -40,7 +40,13 @@
     return Array.prototype.slice.call(menu.querySelectorAll('[role="menuitem"]:not(:disabled)'));
   }
 
+  function outside(event) {
+    if (!menu.contains(event.target) && event.target !== more) close(false);
+  }
+
   function close(focusBack) {
+    document.removeEventListener("pointerdown", outside, true);
+    document.removeEventListener("focusin", outside, true);
     menu.hidden = true;
     more.setAttribute("aria-expanded", "false");
     if (focusBack) more.focus();
@@ -65,6 +71,10 @@
       menu.appendChild(item);
     });
     menu.hidden = false;
+    // Touch browsers can blur the current item before delivering a tap without
+    // focusing its destination. Dismiss only on a known outside target.
+    document.addEventListener("pointerdown", outside, true);
+    document.addEventListener("focusin", outside, true);
     more.setAttribute("aria-expanded", "true");
     var first = items()[0];
     if (first) first.focus(); else close(true);
@@ -87,14 +97,6 @@
       list[(next + list.length) % list.length].focus();
     } else if (event.key === "Home") { event.preventDefault(); list[0].focus(); }
     else if (event.key === "End") { event.preventDefault(); list[list.length - 1].focus(); }
-  });
-
-  menu.addEventListener("focusout", function (event) {
-    if (menu.hidden || menu.contains(event.relatedTarget) || event.relatedTarget === more) return;
-    close(false);
-  });
-  more.addEventListener("blur", function (event) {
-    if (!menu.hidden && !menu.contains(event.relatedTarget)) close(false);
   });
 
   bar.insertBefore(more, anchor);
