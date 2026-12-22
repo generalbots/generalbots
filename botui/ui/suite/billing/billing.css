@@ -5,3 +5,41 @@
 @import url("billing-invoices.css");
 @import url("billing-header.css");
 @import url("billing-invoice-form.css");
+
+/* Keep the filters still when users pan to the action column. */
+.billing-container .billing-table-scroll {
+    min-width: 0;
+    max-width: 100%;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior-x: contain;
+}
+.billing-container .billing-table-scroll:focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus);
+}
+.billing-container .billing-table-scroll .billing-table {
+    min-width: 48rem;
+    overflow-wrap: anywhere;
+}
+.billing-container .billing-table-scroll th,
+.billing-container .billing-table-scroll td:last-child {
+    white-space: nowrap;
+}
+.billing-container .billing-list-header { flex: none; }
+@container gb-panes (max-width: 768px) {
+    .billing-container .billing-table-scroll { flex: none; }
+    .billing-container .billing-table-scroll :is(th, td) { padding: var(--id-space-3); }
+    .billing-container .billing-list-header :is(.list-filters, .list-actions) {
+        min-width: 0;
+        flex-wrap: wrap;
+    }
+    .billing-container .billing-list-header :is(select, button) {
+        flex: 1 1 9rem;
+        min-width: 0;
+        max-width: 100%;
+        min-height: 44px;
+        white-space: normal;
+    }
+    .billing-container .billing-table-scroll button { min-height: 44px; min-width: 44px; }
+}
