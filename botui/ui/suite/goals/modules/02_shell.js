@@ -26,16 +26,10 @@
   }
 
   function bindEvents() {
-    document.querySelectorAll(".view-btn").forEach((btn) => {
-      btn.addEventListener("click", function () {
-        const view = this.dataset.view;
-        if (view) {
-          switchGoalsView(view);
-        }
-      });
-    });
-
-    document.addEventListener("click", (e) => {
+    // Each tab already owns its click handler, including tabs added at runtime.
+    const root = document.querySelector(".goals-app");
+    if (!root) return;
+    root.addEventListener("click", (e) => {
       const tile = e.target.closest && e.target.closest("[data-goal-drill-status]");
       if (tile) {
         drillToObjectives(tile.getAttribute("data-goal-drill-status"));
@@ -50,7 +44,7 @@
       }
     });
 
-    document.addEventListener("keydown", (e) => {
+    root.addEventListener("keydown", (e) => {
       if (e.key !== "Enter" && e.key !== " ") return;
       const tile = e.target.closest && e.target.closest("[data-goal-drill-status]");
       if (!tile) return;
@@ -60,7 +54,7 @@
 
     // #3254 — the grid is swapped by HTMX; keep the active search and the
     // keyboard list contract applied to the new cards.
-    document.body.addEventListener("htmx:afterSettle", (event) => {
+    root.addEventListener("htmx:afterSettle", (event) => {
       const target = event.target;
       if (!target || !target.classList) return;
       if (target.classList.contains("objectives-grid")) {
