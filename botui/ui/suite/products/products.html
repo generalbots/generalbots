@@ -3,7 +3,7 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/products/products-catalog.css?v=2">
 <link rel="stylesheet" href="/suite/products/products-forms.css?v=2">
-<link rel="stylesheet" href="/suite/products/products-responsive.css?v=4">
+<link rel="stylesheet" href="/suite/products/products-responsive.css?v=5">
 <link rel="stylesheet" href="/suite/products/products-compare.css?v=3">
 <link rel="stylesheet" href="/suite/products/products-cloud.css?v=1">
 <div class="gb-state gb-state-loading" role="status" aria-live="polite" aria-atomic="true"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
@@ -25,14 +25,14 @@
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                     <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
                 </svg>
-                <input type="text"
+                <input type="search" name="q" aria-controls="products-search-results"
                        aria-label="Search products and services"
                        data-i18n-aria-label="forms-a11y-search-products"
                        data-i18n-placeholder="products-search-placeholder"
                        autocomplete="off"
                        hx-get="/api/ui/products/search"
-                       hx-trigger="keyup changed delay:300ms"
-                       hx-target="#products-search-results">
+                       hx-trigger="input changed delay:300ms" hx-sync="this:replace"
+                       hx-target="next .products-search-results">
             </div>
             <button class="btn-primary" id="products-new-btn">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -424,7 +424,7 @@
 
 <script src="/suite/js/vendor/htmx-json-enc.js"></script>
 <script src="/suite/products/products-window.js?v=1"></script>
-<script src="/suite/products/products-app.js?v=1"></script>
+<script src="/suite/products/products-app.js?v=2"></script>
 <script>
 (function() {
     "use strict";

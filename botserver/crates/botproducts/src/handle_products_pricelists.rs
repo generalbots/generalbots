@@ -345,12 +345,12 @@ pub(super) async fn handle_products_search(
             let price_str = format_currency(bd_to_f64(&price), &currency);
 
             html.push_str(&format!(
-                "<div class=\"search-result-item\" hx-get=\"/api/ui/products/items/{id}/detail\" hx-target=\"#products-modal-content\" hx-on::after-request=\"openProductsModal()\">\
+                "<button type=\"button\" class=\"search-result-item\" hx-get=\"/api/ui/products/items/{id}/detail\" hx-target=\"next .products-modal-content\" hx-on::after-request=\"if(event.detail.successful) openProductsModal(this)\">\
                 <span class=\"result-name\">{}</span>\
                 <span class=\"result-sku\">{}</span>\
                 <span class=\"result-category\">{}</span>\
                 <span class=\"result-price\">{}</span>\
-                </div>",
+                </button>",
                 html_escape(&name),
                 html_escape(&sku_str),
                 html_escape(&cat_str),

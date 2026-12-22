@@ -312,7 +312,19 @@
 
         listen(root, "keydown", function (event) {
             if (!event || event.key !== "Escape" || !eventOwned(event)) return;
-            closeModal();
+            var modal = byId(root, "products-modal");
+            if (modal && modal.classList.contains("open")) {
+                closeModal();
+                return;
+            }
+            var search = root.querySelector(".products-search input");
+            var results = byId(root, "products-search-results");
+            if (!search || !results || (!results.contains(event.target) && event.target !== search)) return;
+            event.preventDefault();
+            search.value = "";
+            results.replaceChildren();
+            search.dispatchEvent(new Event("input", { bubbles: true }));
+            search.focus();
         });
 
         listen(root, "htmx:configRequest", function (event) {
