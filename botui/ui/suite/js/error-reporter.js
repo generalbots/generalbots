@@ -8,16 +8,23 @@
     let errorQueue = [];
     let isReporting = false;
 
-    function formatError(error, context = {}) {
-        return {
-            type: error.name || 'Error',
-            message: error.message || String(error),
-            stack: error.stack,
-            url: window.location.href,
-            userAgent: navigator.userAgent,
-            timestamp: new Date().toISOString(),
-            context: context
-        };
+    // Match botsecurity_core::client_diagnostic. Only send bounded category
+    // names and numbers, even when a caller passes a full exception object.
+    const ERROR_TYPES = new Set([
+        'Error', 'TypeError', 'SyntaxError', 'ReferenceError', 'RangeError',
+        'URIError', 'NetworkError', 'SecurityError', 'AbortError', 'TimeoutError'
+    ]);
+
+    function formatError(error, context) {
+        const name = error?.name;
+        const report = { type: ERROR_TYPES.has(name) ? name : 'Error' };
+        for (const field of ['lineno', 'colno']) {
+            const value = context?.[field];
+            if (Number.isInteger(value) && value >= 0 && value <= 0xffffffff) {
+                report[field] = value;
+            }
+        }
+        return report;
     }
 
     async function reportErrors() {
@@ -30,14 +37,11 @@
 
         try {
             const headers = { 'Content-Type': 'application/json' };
-            try {
-                const token = localStorage.getItem('gb-access-token') ||
-                    sessionStorage.getItem('gb-access-token') ||
-                    localStorage.getItem('management_token') || '';
-                if (token) headers.Authorization = 'Bearer ' + token;
-            } catch (e) {   }
             const response = await fetch(REPORT_ENDPOINT, {
                 method: 'POST',
+                credentials: 'same-origin',
+                referrerPolicy: 'no-referrer',
+                redirect: 'error',
                 headers: headers,
                 body: JSON.stringify({ errors: errorsToReport })
             });
@@ -47,9 +51,10 @@
             } else {
                 gbLog.debug('[ErrorReporter] Sent', errorsToReport.length, 'errors to server');
             }
-        } catch (e) {
-            console.warn('[ErrorReporter] Failed to send errors:', e.message);
+        } catch {
+            console.warn('[ErrorReporter] Failed to send errors');
             errorQueue.unshift(...errorsToReport);
+            errorQueue.length = Math.min(errorQueue.length, MAX_ERRORS);
         } finally {
             isReporting = false;
 
@@ -60,6 +65,7 @@
     }
 
     function queueError(errorData) {
+        if (BUNDLED_ORIGIN || errorQueue.length >= MAX_ERRORS) return;
         errorQueue.push(errorData);
         if (errorQueue.length >= 10) {
             reportErrors();
@@ -67,33 +73,23 @@
     }
 
     window.addEventListener('error', (event) => {
-        const errorData = formatError(event.error || new Error(event.message), {
-            filename: event.filename,
-            lineno: event.lineno,
-            colno: event.colno
-        });
-        queueError(errorData);
+        queueError(formatError(event.error, event));
     });
 
-    window.addEventListener('unhandledrejection', (event) => {
-        const errorData = formatError(event.reason || new Error(String(event.reason)), {
-            type: 'unhandledRejection'
-        });
-        queueError(errorData);
+    window.addEventListener('unhandledrejection', () => {
+        queueError({ type: 'UnhandledRejection' });
     });
 
     window.ErrorReporter = {
         report: function(error, context) {
             queueError(formatError(error, context));
         },
-        reportNetworkError: function(url, status, statusText) {
-            queueError({
-                type: 'NetworkError',
-                message: `Failed to load ${url}: ${status} ${statusText}`,
-                url: window.location.href,
-                timestamp: new Date().toISOString(),
-                context: { url, status, statusText }
-            });
+        reportNetworkError: function(_url, status) {
+            const report = { type: 'NetworkError' };
+            if (Number.isInteger(status) && status >= 100 && status <= 599) {
+                report.http_status = status;
+            }
+            queueError(report);
         },
         flush: function() {
             reportErrors();
@@ -111,21 +107,8 @@
     gbLog.debug('[ErrorReporter] Client-side error reporting initialized');
 
     window.NavigationLogger = {
-        log: function(from, to, method) {
-            const navEvent = {
-                type: 'navigation',
-                from: from,
-                to: to,
-                method: method,
-                url: window.location.href,
-                timestamp: new Date().toISOString()
-            };
-
-            queueError({
-                name: 'Navigation',
-                message: `${method}: ${from} -> ${to}`,
-                stack: undefined
-            });
+        log: function() {
+            queueError({ type: 'Navigation' });
         }
     };
 
@@ -187,7 +170,7 @@
             );
 
             if (failedResources.length > 0) {
-                console.warn('[ErrorReporter] Detected potentially failed resources:', failedResources);
+                console.warn('[ErrorReporter] Potentially failed resource count:', failedResources.length);
                 failedResources.forEach(resource => {
                     window.ErrorReporter.reportNetworkError(resource.name, 'FAILED', 'Resource load timeout/failure');
                 });

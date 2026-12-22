@@ -22,7 +22,7 @@ const SHARED_ONLY: &[&str] = &[
 const LEGACY_READERS: &[&str] = &[
     "browser.js", "collab-activity.js", "collab-comments/01_helpers.js", "collab-conflict.js",
     "collab-share.js", "collab-versions.js", "database_a.js", "desktop-shortcuts.js",
-    "display-controls.js", "error-reporter.js", "external-save.js", "gb-search.js",
+    "display-controls.js", "external-save.js", "gb-search.js",
     "network-security.js", "os-recovery.js", "os-update.js", "peripherals.js",
     "power-firmware.js", "preview-window/01_render.js", "proactivity.js", "session-status.js",
     "sidebar_a_core.js", "sidebar-convos.js", "sidebar-enhance.js", "sound-controls.js",
@@ -132,6 +132,27 @@ fn shared_bootstrap_modules_delegate_to_the_one_resolver() {
             regex_matches(r"GBSecurity\.getToken|\.getToken\s*\(", &text),
             &format!("#3670 {rel} routes through GBSecurity.getToken"),
         );
+    }
+}
+
+#[test]
+fn error_reporting_keeps_credentials_and_raw_browser_context_out_of_telemetry() {
+    let text = read("botui/ui/suite/js/error-reporter.js");
+    check(token_reads(&text).is_empty(), "error reporting uses cookies");
+    for forbidden in [
+        "headers.Authorization",
+        "window.location.href",
+        "error.message",
+        "error.stack",
+        "navigator.userAgent",
+        "event.reason",
+        "event.filename",
+        "event.message",
+    ] {
+        check(!text.contains(forbidden), &format!("reporter must omit {forbidden}"));
+    }
+    for required in ["credentials: 'same-origin'", "referrerPolicy: 'no-referrer'", "redirect: 'error'"] {
+        check(text.contains(required), &format!("reporter requires {required}"));
     }
 }
 
