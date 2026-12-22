@@ -118,6 +118,7 @@
   }
 
   function startDrag(board, card, event) {
+    if (event.isPrimary === false || event.button > 0) return;
     var target = event.target;
     if (target && typeof target.closest === "function" &&
         (target.closest("textarea") || target.closest("button") || target.closest("select"))) return;
@@ -139,8 +140,9 @@
     var guideV = makeGuide(board, "v");
     var guideH = makeGuide(board, "h");
 
+    var previousStyle = card.style.cssText;
+    var previousPosition = board.style.position;
     board.style.position = "relative";
-    board.style.minHeight = "600px";
     card.style.position = "absolute";
     card.style.left = originX + "px";
     card.style.top = originY + "px";
@@ -152,6 +154,7 @@
     }
 
     function onMove(moveEvent) {
+      if (moveEvent.pointerId !== event.pointerId) return;
       var rawX = clamp(originX + (moveEvent.clientX - startX));
       var rawY = clamp(originY + (moveEvent.clientY - startY));
       var box = board.getBoundingClientRect();
@@ -170,13 +173,20 @@
     function cleanup() {
       card.removeEventListener("pointermove", onMove);
       card.removeEventListener("pointerup", onUp);
-      card.removeEventListener("pointercancel", onUp);
+      card.removeEventListener("pointercancel", cancelDrag);
+      card.removeEventListener("lostpointercapture", cancelDrag);
       removeGuide(guideV);
       removeGuide(guideH);
-      card.style.cursor = "grab";
+      card.style.cssText = previousStyle;
+      board.style.position = previousPosition;
     }
 
-    function onUp() {
+    function cancelDrag(endEvent) {
+      if (endEvent.pointerId === event.pointerId) cleanup();
+    }
+
+    function onUp(endEvent) {
+      if (endEvent.pointerId !== event.pointerId) return;
       cleanup();
       if (Math.abs(lastX - originX) < 1 && Math.abs(lastY - originY) < 1) return;
       if (!window.GBNotes.move(key, lastX, lastY)) return;
@@ -190,7 +200,8 @@
 
     card.addEventListener("pointermove", onMove);
     card.addEventListener("pointerup", onUp);
-    card.addEventListener("pointercancel", onUp);
+    card.addEventListener("pointercancel", cancelDrag);
+    card.addEventListener("lostpointercapture", cancelDrag);
   }
 
   function arrange() {
@@ -234,7 +245,7 @@
   }
 
   function nudge(board, event) {
-    if (!event.altKey) return;
+    if (!event.altKey || (window.GBNotesView && window.GBNotesView.isList())) return;
     var target = event.target;
     var textarea = target && target.closest ? target.closest("textarea[data-key]") : null;
     if (!textarea) return;
