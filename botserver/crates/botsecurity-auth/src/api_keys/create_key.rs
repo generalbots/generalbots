@@ -96,64 +96,47 @@ impl ApiKeyManager {
         Ok(CreateApiKeyResponse { key, secret })
     }
 
+    async fn key_id_for_secret(&self, secret: &str) -> Option<Uuid> {
+        let hash = hash_api_key(secret);
+        // Release the lookup index before taking the keys lock. Writers take
+        // keys first, then the index, then usage.
+        self.key_hashes.read().await.get(&hash).copied()
+    }
+
+    fn validated_key(keys: &mut HashMap<Uuid, ApiKey>, id: Uuid) -> Option<&mut ApiKey> {
+        let key = keys.get_mut(&id)?;
+        let now = Utc::now();
+        if !key.is_valid_at(now) {
+            return None;
+        }
+        key.last_used_at = Some(now);
+        Some(key)
+    }
+
     pub async fn validate_key(&self, secret: &str) -> Result<Option<ApiKey>> {
-        let key_hash = hash_api_key(secret);
-
-        let key_id = {
-            let hashes = self.key_hashes.read().await;
-            hashes.get(&key_hash).copied()
-        };
-
-        let key_id = match key_id {
-            Some(id) => id,
-            None => return Ok(None),
-        };
-
-        let key = {
-            let keys = self.keys.read().await;
-            keys.get(&key_id).cloned()
-        };
-
-        let key = match key {
-            Some(k) => k,
-            None => return Ok(None),
-        };
-
-        if !key.is_valid() {
+        let Some(id) = self.key_id_for_secret(secret).await else {
             return Ok(None);
-        }
-
-        {
-            let mut keys = self.keys.write().await;
-            if let Some(k) = keys.get_mut(&key_id) {
-                k.last_used_at = Some(Utc::now());
-            }
-        }
-
-        Ok(Some(key))
+        };
+        let mut keys = self.keys.write().await;
+        Ok(Self::validated_key(&mut keys, id).map(|key| key.clone()))
     }
 
     pub async fn validate_and_check_rate_limit(&self, secret: &str) -> Result<(ApiKey, bool)> {
-        let key = self
-            .validate_key(secret)
-            .await?
+        let id = self
+            .key_id_for_secret(secret)
+            .await
             .ok_or_else(|| anyhow!("Invalid API key"))?;
-
-        let is_rate_limited = {
-            let mut usage = self.usage.write().await;
-            let key_usage = usage
-                .entry(key.id)
-                .or_insert_with(|| ApiKeyUsage::new(key.id));
-
-            if key_usage.is_rate_limited(&key.rate_limits) {
-                true
-            } else {
-                key_usage.record_request();
-                false
-            }
-        };
-
-        Ok((key, is_rate_limited))
+        let mut keys = self.keys.write().await;
+        let mut usage = self.usage.write().await;
+        // Check the live status and limits after the last await. Cancellation
+        // cannot record a use without also making the quota decision.
+        let key = Self::validated_key(&mut keys, id).ok_or_else(|| anyhow!("Invalid API key"))?;
+        let key_usage = usage.entry(id).or_insert_with(|| ApiKeyUsage::new(id));
+        let limited = key_usage.is_rate_limited(&key.rate_limits);
+        if !limited {
+            key_usage.record_request();
+        }
+        Ok((key.clone(), limited))
     }
 
     pub async fn get_key(&self, key_id: Uuid) -> Option<ApiKey> {

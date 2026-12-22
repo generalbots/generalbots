@@ -4,6 +4,7 @@ impl ApiKeyManager {
     pub async fn cleanup_expired_keys(&self) -> Result<usize> {
         let mut keys = self.keys.write().await;
         let mut hashes = self.key_hashes.write().await;
+        let mut usage = self.usage.write().await;
 
         let now = Utc::now();
         let expired_ids: Vec<Uuid> = keys
@@ -15,6 +16,7 @@ impl ApiKeyManager {
         for id in &expired_ids {
             if let Some(key) = keys.remove(id) {
                 hashes.remove(&key.key_hash);
+                usage.remove(id);
             }
         }
 

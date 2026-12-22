@@ -137,3 +137,63 @@ async fn invalid_periods_do_not_publish_a_key_or_begin_rotation() -> Result<()> 
     assert!(manager.validate_key(&original.secret).await?.is_some());
     Ok(())
 }
+
+#[tokio::test]
+async fn cancellation_before_accounting_does_not_mark_a_key_used() -> Result<()> {
+    let manager = ApiKeyManager::with_defaults();
+    let original = manager.create_key(Uuid::new_v4(), request()).await?;
+    let usage = manager.usage.write().await;
+    let completed = tokio::select! {
+        biased;
+        _ = manager.validate_and_check_rate_limit(&original.secret) => true,
+        () = async {} => false,
+    };
+    assert!(!completed);
+    assert!(usage.is_empty());
+    drop(usage);
+    let stored = manager
+        .get_key(original.key.id)
+        .await
+        .ok_or_else(|| anyhow!("key missing"))?;
+    assert!(stored.last_used_at.is_none());
+    let (used, limited) = manager
+        .validate_and_check_rate_limit(&original.secret)
+        .await?;
+    assert!(!limited);
+    assert!(used.last_used_at.is_some());
+    assert!(manager.revoke_key(used.id).await?);
+    assert!(manager
+        .validate_and_check_rate_limit(&original.secret)
+        .await
+        .is_err());
+    assert_eq!(
+        manager
+            .get_key_usage(used.id)
+            .await
+            .map(|u| u.total_requests),
+        Some(1)
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn cleanup_removes_expired_usage_and_both_indexes() -> Result<()> {
+    let manager = ApiKeyManager::with_defaults();
+    let original = manager.create_key(Uuid::new_v4(), request()).await?;
+    let (used, _) = manager
+        .validate_and_check_rate_limit(&original.secret)
+        .await?;
+    {
+        let mut keys = manager.keys.write().await;
+        let stored = keys
+            .get_mut(&used.id)
+            .ok_or_else(|| anyhow!("key missing"))?;
+        stored.expires_at = Some(stored.created_at);
+    }
+    assert!(manager.rotate_key(used.id).await.is_err());
+    assert_eq!(manager.cleanup_expired_keys().await?, 1);
+    assert!(manager.get_key(used.id).await.is_none());
+    assert!(manager.get_key_usage(used.id).await.is_none());
+    assert!(manager.key_hashes.read().await.is_empty());
+    Ok(())
+}
