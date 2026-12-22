@@ -212,11 +212,11 @@
             <h3 id="playlist-heading" data-i18n="player-queue">Queue</h3>
             <button type="button" class="btn-icon" id="playlist-close" data-i18n-aria-label="action-close" data-i18n-title="action-close" aria-label="Close">✕</button>
         </div>
-        <div class="panel-content">
+        <div class="panel-content" tabindex="0" role="region" aria-labelledby="playlist-heading">
             <div id="playlist-picker" class="playlist-picker" aria-live="polite"></div>
             <p class="queue-now-playing" id="queue-now-playing" role="status" aria-live="polite" hidden></p>
             <div id="queue-banner" class="queue-banner" role="alert" hidden></div>
-            <div id="playlist-items" class="playlist-items" aria-live="polite" aria-label="Queue">
+            <div id="playlist-items" class="playlist-items" aria-live="polite" aria-label="Queue" data-i18n-aria-label="player-queue">
                 <p class="empty-message" data-i18n="player-queue-empty">Nothing queued</p>
             </div>
             <div class="queue-actions">
@@ -234,7 +234,7 @@
 <link rel="stylesheet" href="/suite/player/player-stage.css?v=2" />
 <link rel="stylesheet" href="/suite/player/player-controls.css?v=3" />
 <link rel="stylesheet" href="/suite/player/player-transport.css?v=1" />
-<link rel="stylesheet" href="/suite/player/player-responsive.css?v=2" />
+<link rel="stylesheet" href="/suite/player/player-responsive.css?v=3" />
 <link rel="stylesheet" href="/suite/css/entity-chat.css" />
 
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="status-loading">Loading…</span></div>

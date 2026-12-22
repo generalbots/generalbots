@@ -358,3 +358,40 @@
 .player-app.player-pane-le420 .playlist-item {
     flex-wrap: wrap;
 }
+
+/* The bottom sheet can be shorter than its notices and actions together. */
+.player-app.player-pane-le1024 .playlist-panel {
+    box-sizing: border-box;
+    overflow-wrap: anywhere;
+}
+.player-app.player-pane-le1024 .playlist-panel .panel-header { flex: none; }
+.player-app.player-pane-le1024 .playlist-panel .panel-content {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    padding-bottom: max(var(--id-space-3), env(safe-area-inset-bottom, 0px));
+}
+.player-app.player-pane-le1024 .playlist-panel .panel-content > * {
+    flex: none;
+    min-width: 0;
+}
+.player-app.player-pane-le1024 :is(.playlist-picker, .playlist-items) {
+    max-height: none;
+    overflow: visible;
+}
+.player-app.player-pane-le1024 :is(.playlist-row, .playlist-item) {
+    flex-wrap: wrap;
+    min-width: 0;
+}
+.player-app.player-pane-le1024 .playlist-item-title {
+    flex: 1 1 65%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.player-app.player-pane-le1024 :is(.queue-next-badge, .queue-next-state) {
+    white-space: normal;
+    flex-basis: 100%;
+}
+.player-app.player-pane-le1024 .playlist-panel button { min-height: 44px; }
+.player-app.player-pane-le1024 :is(.queue-item-btn, #playlist-close) { min-width: 44px; }
