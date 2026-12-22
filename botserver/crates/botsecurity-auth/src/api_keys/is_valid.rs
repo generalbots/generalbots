@@ -44,7 +44,7 @@ impl ApiKey {
                 if allowed.contains('/') {
                     matches_cidr(ip, allowed)
                 } else {
-                    allowed == ip
+                    allowed == ip && ip.parse::<std::net::IpAddr>().is_ok()
                 }
             }),
             _ => true,

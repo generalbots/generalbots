@@ -302,6 +302,20 @@ mod tests {
         assert!(matches_cidr("192.168.1.1", "192.168.1.0/24"));
         assert!(!matches_cidr("192.168.2.1", "192.168.1.0/24"));
         assert!(matches_cidr("10.0.0.1", "10.0.0.0/8"));
+        assert!(matches_cidr("192.0.2.42", "0.0.0.0/0"));
+        assert!(matches_cidr("192.0.2.42", "192.0.2.42/32"));
+        assert!(!matches_cidr("192.0.2.43", "192.0.2.42/32"));
+        for cidr in [
+            "192.0.2.42/33",
+            "192.0.2.42/+32",
+            "192.0.2.42/24/0",
+            "192.0.2.42/",
+            "192.0.2.999/0",
+        ] {
+            assert!(!matches_cidr("192.0.2.42", cidr));
+        }
+        assert!(!matches_cidr("not-an-address", "0.0.0.0/0"));
+        assert!(!matches_cidr("::1", "0.0.0.0/0"));
     }
 
     #[test]
