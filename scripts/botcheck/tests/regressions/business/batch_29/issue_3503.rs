@@ -17,6 +17,8 @@ fn issue_3503_meet_device_check_and_private_preview() {
     check(room.contains("gb:session:cleared"), "leave when the login ends");
     let panels = read("botui/ui/suite/meet/modules/50_panels.js");
     let recordings = read("botui/ui/suite/meet/modules/60_recordings.js");
+    check(!recordings.contains("onclick="), "do not interpolate recording IDs into event handlers");
+    check(recordings.contains("request !== transcription"), "discard transcripts after a room change");
     let files = read("botui/ui/suite/meet/modules/59_recording_files.js");
     check(!recordings.contains("token=") && !files.contains("token="), "credentials stay out of recording URLs");
     check(files.contains("URL.revokeObjectURL(entry.url)"), "release local recording URLs");
