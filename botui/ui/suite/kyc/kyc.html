@@ -1,6 +1,6 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/css/entity-chat.css" />
-<link rel="stylesheet" href="/suite/kyc/kyc.css?v=6">
+<link rel="stylesheet" href="/suite/kyc/kyc.css?v=7">
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
 <script src="/suite/js/gb-app-kit.js?v=1"></script>
@@ -52,11 +52,11 @@
 
         <div class="kyc-panel" id="kyc-panel-signatures" role="tabpanel" aria-labelledby="kyc-tab-signatures" hidden>
             <div class="kyc-table-wrapper">
-                <div style="padding:14px 16px;border-bottom:1px solid var(--id-line);display:flex;align-items:center;justify-content:space-between">
-                    <h3 style="font-size: var(--id-text-sm);font-weight:600;margin:0" data-i18n="kyc-documents-awaiting-signature">Documents Awaiting Signature</h3>
+                <div class="kyc-signature-head">
+                    <h3 id="kyc-awaiting-heading" data-i18n="kyc-documents-awaiting-signature">Documents Awaiting Signature</h3>
                     <button type="button" class="kyc-btn" data-kyc-action="refresh-signatures" data-i18n="action-refresh">Refresh</button>
                 </div>
-                <div class="kyc-table-scroll" style="overflow-x:auto">
+                <div class="kyc-table-scroll" tabindex="0" role="region" aria-labelledby="kyc-awaiting-heading">
                     <table class="kyc-table">
                         <thead><tr><th data-i18n="kyc-col-document">Document</th><th data-i18n="label-type">Type</th><th data-i18n="kyc-col-requested">Requested</th><th data-i18n="kyc-col-signer">Signer</th><th data-i18n="security-col-action">Action</th></tr></thead>
                         <tbody id="kyc-signatures-tbody" data-gb-colspan="5"><tr><td colspan="5" class="kyc-empty" data-i18n="label-loading">Loading...</td></tr></tbody>

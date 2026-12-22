@@ -224,3 +224,27 @@
   .kyc-review-layout[data-kyc-detail-open="false"] .kyc-review-detail { display: none; }
   .kyc-checklist-state { flex: 0 1 100%; margin-left: 0; white-space: normal; overflow-wrap: anywhere; }
 }
+
+.kyc-container .kyc-signature-review[hidden] { display: none; }
+.kyc-table-scroll { max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; }
+.kyc-table-scroll:focus-visible { outline: 2px solid var(--id-accent); outline-offset: -2px; }
+.kyc-table-scroll th { white-space: nowrap; }
+.kyc-table-scroll td:first-child { min-width: 10rem; overflow-wrap: anywhere; }
+.kyc-signature-canvas-frame { box-sizing: border-box; }
+
+@container kyc (max-width: 36rem) {
+  .kyc-signature-head { flex-wrap: wrap; align-items: flex-start; overflow-wrap: anywhere; }
+  .kyc-signature-actions { width: 100%; }
+  .kyc-signature-body { padding: var(--id-space-3); }
+  .kyc-signature-review { min-width: 0; overflow-wrap: anywhere; }
+  .kyc-signature-review-facts { grid-template-columns: minmax(0, 1fr); gap: var(--id-space-1); }
+  .kyc-signature-review-facts dd { margin-bottom: var(--id-space-2); }
+  .kyc-signature-review-confirm, .kyc-signature-alt > summary { min-height: 44px; }
+  .kyc-container :is(.kyc-signature-actions, .kyc-signature-review-actions) .kyc-btn {
+    justify-content: center;
+    flex: 1 1 8rem;
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}

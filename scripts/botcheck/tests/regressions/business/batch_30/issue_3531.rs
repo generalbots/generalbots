@@ -191,7 +191,7 @@ fn issue_3531_kyc_sources_css_locales() -> Result<(), String> {
     let review = find_pos(&html, "/suite/kyc/kyc-review.js")?;
     let app = find_pos(&html, "/suite/kyc/kyc.js")?;
     assert!(model < review && review < app, "load order is model, review, app");
-    assert!(html.contains("/suite/kyc/kyc.css?v=6"), "the stylesheet is versioned");
+    assert!(html.contains("/suite/kyc/kyc.css?v=7"), "the stylesheet is versioned");
 
     let css = read_repo("botui/ui/suite/kyc/kyc.css")?;
     for selector in [
