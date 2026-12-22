@@ -169,7 +169,21 @@
   .banking-header-right .btn-primary{flex:0 0 auto;min-height:44px}
   .banking-summary{flex-wrap:wrap}
   .banking-stats{grid-template-columns:repeat(2,minmax(0,1fr));padding:12px}
-  .reconcile-container{flex-direction:column}
+  .reconcile-container {
+    flex: none;
+    flex-direction: column;
+    padding: var(--id-space-3);
+    gap: var(--id-space-3);
+  }
+  .reconcile-panel { flex: none; }
+  .reconcile-list { flex: none; max-height: 22rem; }
+  .reconcile-panel-header,
+  .reconcile-item-top,
+  .reconcile-item-bottom {
+    flex-wrap: wrap;
+    gap: var(--id-space-2);
+    overflow-wrap: anywhere;
+  }
   .reports-grid{grid-template-columns:1fr}
   .banking-statements{padding:12px}
   .banking-statements-head{align-items:flex-start}
