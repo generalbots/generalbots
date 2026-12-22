@@ -22,11 +22,16 @@ async function initBrowser() {
             body: JSON.stringify({ headless: false })
         });
         const data = await resp.json();
+        if (typeof data.id !== 'string' || !data.id) throw new Error('Missing browser session');
         currentSessionId = data.id;
-        document.getElementById('browserCanvas').innerHTML = `
-            <div style="width:100%; height:100%; display:flex; align-items:center; justify-content:center; color: var(--text-muted);">
-                ${gbt("browser-session-active", "Browser session " + currentSessionId.substring(0,8) + " active.", { id: currentSessionId.substring(0,8) })}
-            </div>`;
+        const message = document.createElement('div');
+        Object.assign(message.style, {
+            width: '100%', height: '100%', display: 'flex', alignItems: 'center',
+            justifyContent: 'center', color: 'var(--text-muted)'
+        });
+        const id = currentSessionId.slice(0, 8);
+        message.textContent = gbt("browser-session-active", "Browser session " + id + " active.", { id });
+        document.getElementById('browserCanvas').replaceChildren(message);
     } catch(e) {
         GBModal.alert(gbt("browser-init-failed", "Failed to initialize browser"));
     }
@@ -105,8 +110,10 @@ async function captureScreenshot() {
         await browserRequest(`/api/browser/session/${encodeURIComponent(currentSessionId)}/screenshot`);
         const gallery = document.getElementById('browserGallery');
         if (gallery) {
-            gallery.innerHTML = '<div class="screenshot-thumb">' +
-                gbt("browser-capture", "Capture") + '</div>' + gallery.innerHTML;
+            const thumb = document.createElement('div');
+            thumb.className = 'screenshot-thumb';
+            thumb.textContent = gbt("browser-capture", "Capture");
+            gallery.prepend(thumb);
         }
     } catch (e) { window.gbLogError ? gbLogError(e, "captureScreenshot") : console.error("captureScreenshot", e); }
 }
@@ -135,15 +142,25 @@ function updateTimeline() {
     if (!timeline) return;
     
     if (recordedActions.length === 0) {
-        timeline.innerHTML = '<div class="botcoder-empty">' +
-            gbt("browser-no-actions", "No actions recorded") + '</div>';
+        const empty = document.createElement('div');
+        empty.className = 'botcoder-empty';
+        empty.textContent = gbt("browser-no-actions", "No actions recorded");
+        timeline.replaceChildren(empty);
         return;
     }
 
-    timeline.innerHTML = recordedActions.map(action => `
-        <div class="timeline-action">
-            <span class="action-type">[${action.type}]</span> 
-            <span class="action-details">${action.selector || action.value || ''}</span>
-        </div>
-    `).join('');
+    const rows = document.createDocumentFragment();
+    recordedActions.forEach(action => {
+        const row = document.createElement('div');
+        row.className = 'timeline-action';
+        const type = document.createElement('span');
+        type.className = 'action-type';
+        type.textContent = '[' + action.type + ']';
+        const details = document.createElement('span');
+        details.className = 'action-details';
+        details.textContent = action.selector || action.value || '';
+        row.append(type, ' ', details);
+        rows.append(row);
+    });
+    timeline.replaceChildren(rows);
 }

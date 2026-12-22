@@ -243,6 +243,13 @@ fn xhr_reuse_resets_headers_and_uses_shared_csrf() {
 }
 
 #[test]
+fn browser_interactions_render_text_only() {
+    let text = read("botui/ui/suite/js/browser.js");
+    check(text.contains("details.textContent = action.selector"), "recorded action text");
+    check(!text.contains(".innerHTML"), "browser actions and session labels stay plain text");
+}
+
+#[test]
 fn shared_storage_keeps_legacy_fallbacks_and_is_the_only_sanctioned_reader() {
     let storage_text = read(STORAGE);
     let storage_keys = token_reads(&storage_text);
