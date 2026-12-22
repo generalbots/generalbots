@@ -60,6 +60,8 @@
 
 .cloud-shell .mgmt-sidebar.cloud-rail {
   position: sticky;
+  /* The legacy sidebar slides away at 900px, this rail uses 48rem. */
+  transform: none;
   inset: auto;
   inset-block-start: 0;
   width: auto;
