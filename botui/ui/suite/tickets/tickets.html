@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="/suite/tickets/tickets-list.css?v=2" />
 <link rel="stylesheet" href="/suite/tickets/tickets-conversation.css?v=2" />
 <link rel="stylesheet" href="/suite/tickets/tickets-triage.css?v=2" />
-<link rel="stylesheet" href="/suite/tickets/tickets-responsive.css?v=4" />
+<link rel="stylesheet" href="/suite/tickets/tickets-responsive.css?v=5" />
 <link rel="stylesheet" href="/suite/tickets/tickets-escalation.css?v=1" />
 
 <div class="gb-app tickets-container" data-gb-app="tickets">
@@ -303,7 +303,7 @@
             </div>
             <div
                 id="tickets-list-body"
-                class="tickets-list-body"
+                class="tickets-list-body" tabindex="0" role="region" aria-label="All cases" data-i18n-aria-label="tickets-all"
                 hx-get="/api/ui/tickets"
                 hx-trigger="load"
                 data-gb-states="cards"

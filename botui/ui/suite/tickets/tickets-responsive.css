@@ -207,3 +207,68 @@
         max-height: min(24rem, 50dvh);
     }
 }
+
+/* The list endpoint returns an eight-column table, including case actions. */
+.tickets-container :is(#tickets-list-body, #itsm-content) {
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+}
+.tickets-container #itsm-content { flex: none; }
+.tickets-container .tickets-table {
+    width: 100%;
+    min-width: 52rem;
+    border-spacing: 0;
+    font-size: var(--id-text-sm);
+}
+.tickets-container .tickets-table :is(th, td) {
+    text-align: start;
+    padding: var(--id-space-2);
+    border-bottom: var(--id-stroke) solid var(--id-line);
+}
+.tickets-container .tickets-table th {
+    position: sticky;
+    top: 0;
+    background: var(--id-surface-solid);
+    color: var(--id-muted);
+}
+.tickets-container .tickets-table .ticket-subject { min-width: 12rem; }
+.tickets-container .tickets-table .ticket-requester { min-width: 8rem; }
+.tickets-container .tickets-table :is(th, .ticket-number, .ticket-created, .ticket-actions) { white-space: nowrap; }
+.tickets-container .tickets-table .ticket-actions button { min-height: 44px; min-width: 44px; }
+.tickets-container .tickets-itsm-tabs {
+    display: flex;
+    gap: var(--id-space-1);
+    padding: var(--id-space-2);
+    overflow-x: auto;
+}
+.tickets-container :is(.tickets-tabs, .tickets-itsm-tabs) button {
+    flex: none;
+    min-height: 44px;
+    white-space: nowrap;
+}
+.tickets-container .tickets-list .list-filters { flex-wrap: wrap; }
+.tickets-container .tickets-list .list-filters select {
+    flex: 1 1 9rem;
+    min-width: 0;
+    max-width: 100%;
+    min-height: 44px;
+}
+@container tickets-content (max-width: 900px) {
+    .tickets-container .tickets-list { max-height: none; }
+    .tickets-container #tickets-list-body {
+        flex: none;
+        max-height: min(26rem, 55vh);
+        max-height: min(26rem, 55dvh);
+    }
+    .tickets-container :is(.tickets-header, .tickets-header-left, .tickets-header-right) {
+        flex-wrap: wrap;
+        min-width: 0;
+        max-width: 100%;
+        box-sizing: border-box;
+    }
+    .tickets-container .tickets-tabs { max-width: 100%; overflow-x: auto; }
+    .tickets-container .tickets-header-right button { flex: 1 1 8rem; min-height: 44px; }
+    .tickets-container .tickets-summary .summary-card { box-sizing: border-box; min-width: 0; }
+}
