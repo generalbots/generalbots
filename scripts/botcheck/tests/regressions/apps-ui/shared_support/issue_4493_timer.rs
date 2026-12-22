@@ -350,6 +350,22 @@ pub const SCENARIOS_JS: &str = r####"
   assert(__elements.timerDisplay.textContent === "00:54", "paused timer unchanged by save");
   assert(__elements.timerLabel.textContent === "Focus · Paused", "paused label unchanged by save");
   assert(!promptOpen(), "save alone does not open switch prompt");
+  setCustom(0, 40, "Quick");
+  __elements.timerRoutineName.dispatchEvent({ type: "keydown", key: "Enter", preventDefault() {} });
+  assert(routines().length === 1 && routines()[0].id === savedRoutine[0].id && routines()[0].totalSeconds === 40,
+    "Enter on the name saves changes without creating a duplicate");
+  assert(snapshot() === pausedForSave && !promptOpen(), "saving by keyboard leaves the session alone");
+  const originalSet = localStorage.setItem;
+  localStorage.setItem = function () { throw {name: "QuotaExceededError"}; };
+  setCustom(0, 50, "Quick");
+  assert(!GBTimer.saveRoutine(), "storage failure must not report a successful edit");
+  assert(__elements.timerRoutineStatus.textContent === "Storage quota exceeded.", "storage failure is visible");
+  __elements.timerRoutineList.children[0].children[1].click();
+  assert(__elements.timerRoutineList.children.length === 1, "failed delete keeps the saved row");
+  localStorage.setItem = originalSet;
+  __elements.timerRoutineList.children[0].children[0].click();
+  click("timerModeSwitch");
+  assert(__elements.timerDisplay.textContent === "00:40", "failed edit and delete retain the saved duration");
   boot(null, null, base);
   var idleBefore = snapshot();
   setCustom(0, 20, "Quick");
