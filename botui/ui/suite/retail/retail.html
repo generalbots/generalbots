@@ -1,6 +1,6 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/css/entity-chat.css" />
-<link rel="stylesheet" href="/suite/retail/retail.css?v=6">
+<link rel="stylesheet" href="/suite/retail/retail.css?v=7">
 <link rel="stylesheet" href="/suite/goals/goal-picker.css?v=1" />
 <script src="/suite/goals/modules/10_goal_picker_model.js?v=1"></script>
 <script src="/suite/goals/modules/11_goal_picker_dom.js?v=1"></script>
@@ -97,6 +97,7 @@
                 <p class="retail-scope-note" data-i18n="label-no-results" hidden>No results found</p>
             </div>
             <p class="retail-scope-note" id="retail-stock-scope" role="status" aria-live="polite"></p>
+            <div id="retail-alert-missing" role="status" aria-live="polite"></div>
             <button type="button" class="retail-btn" id="retail-alerts-back" data-retail-action="back-to-alerts" hidden data-i18n="retail-back-to-alerts">Back to stock alerts</button>
             <div class="retail-table-wrapper">
                 <div class="retail-table-scroll" role="region" tabindex="0" aria-label="Stock table" data-i18n-aria-label="retail-table-region-stock">
@@ -210,7 +211,7 @@
 <script src="/suite/retail/retail-layout.js?v=1"></script>
 <script src="/suite/retail/retail-events.js?v=2"></script>
 <script src="/suite/retail/retail.js?v=9"></script>
-<script src="/suite/retail/retail-workflow.js?v=1"></script>
+<script src="/suite/retail/retail-workflow.js?v=2"></script>
 <script src="/suite/retail/retail-replenishment-model.js?v=1"></script>
 <script src="/suite/retail/retail-replenishment.js?v=2"></script>
 <script src="/suite/retail/retail-chat.js?v=1"></script>
