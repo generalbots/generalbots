@@ -44,6 +44,7 @@
         return !!(token() || window.__GB_COOKIE_SESSION__);
     }
     function headers(extra) {
+        if (window.GBSecurity?.buildAuthHeaders) return window.GBSecurity.buildAuthHeaders(extra || {});
         var h = extra || {};
         var value = token();
         if (value) h.Authorization = "Bearer " + value;
@@ -52,7 +53,9 @@
     async function serverList() {
         if (!isAuthenticated()) return null;
         try {
-            var response = await fetch("/api/user/memory", { headers: headers() });
+            var response = await fetch("/api/user/memory", {
+                headers: headers(), cache: "no-store", mode: "same-origin", redirect: "error",
+            });
             if (!response.ok) return null;
             var payload = await response.json();
             return {
@@ -67,7 +70,7 @@
     async function serverSwitch(enabled) {
         if (!isAuthenticated()) throw new Error("no session");
         var response = await fetch("/api/user/memory-settings", {
-            method: "PUT",
+            method: "PUT", mode: "same-origin", redirect: "error",
             headers: headers({ "Content-Type": "application/json" }),
             body: JSON.stringify({ enabled: enabled }),
         });
@@ -75,15 +78,13 @@
         return response.json().catch(function () { return {}; });
     }
     async function serverPut(key, value, botId) {
-        if (!isAuthenticated()) return;
-        try {
-            var response = await fetch("/api/user/memory", {
-                method: "PUT",
-                headers: headers({ "Content-Type": "application/json" }),
-                body: JSON.stringify({ key: key, value: value, bot_id: botId || null }),
-            });
-            if (!response.ok) throw new Error("save failed");
-        } catch (e) {   throw e; }
+        if (!isAuthenticated()) throw new Error("no session");
+        var response = await fetch("/api/user/memory", {
+            method: "PUT", mode: "same-origin", redirect: "error",
+            headers: headers({ "Content-Type": "application/json" }),
+            body: JSON.stringify({ key: key, value: value, bot_id: botId || null }),
+        });
+        if (!response.ok) throw new Error("save failed");
     }
     async function serverDelete(key, botId) {
         if (!isAuthenticated() || !key || key === "." || key === "..") throw new Error("invalid memory");
@@ -269,7 +270,8 @@
         renderList();
     }
     document.addEventListener("click", async function (e) {
-        if (busy) return;
+        if (busy || !isAuthenticated() || !document.getElementById("memory-section")?.contains(e.target)) return;
+        if (e.target.id !== "gbMemoryClear" && !document.getElementById("gbMemoryList")?.contains(e.target)) return;
         var editBtn = e.target.closest && e.target.closest(".gb-memory-edit");
         if (editBtn) {
             var row = editBtn.closest("[data-memory-key]");
@@ -346,7 +348,9 @@
             }
             return;
         }
-        if (e.target && e.target.id === "gbMemoryClear") {
+        if (e.target === document.getElementById("gbMemoryClear")) {
+            var version = window.GBSession?.credentialVersion?.();
+            var user = window.__GB_SESSION__?.user_id;
             var ok = await new Promise(function (resolve) {
                 if (window.GBModal && typeof window.GBModal.confirm === "function") {
                     window.GBModal.confirm(
@@ -357,9 +361,10 @@
                     );
                     return;
                 }
-                resolve(true);
+                resolve(false);
             });
-            if (!ok) return;
+            if (!ok || busy || version !== window.GBSession?.credentialVersion?.() ||
+                user !== window.__GB_SESSION__?.user_id || !e.target.isConnected) return;
             busy = true;
             setSyncStatus(t("memory-syncing", "Syncing…"));
             try {
