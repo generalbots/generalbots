@@ -200,6 +200,33 @@
     display: flex;
 }
 
+/* Compact panes default to display:block, including the inactive views. */
+.billing-container.gb-panes > .billing-view:not(.active) {
+    display: none;
+}
+
+.billing-container.gb-panes.gb-panes-compact {
+    overflow-y: auto;
+}
+
+@container gb-panes (max-width: 768px) {
+    .billing-container .billing-view.active {
+        flex: none;
+        min-width: 0;
+        overflow-x: auto;
+    }
+    .billing-container .billing-summary {
+        flex-wrap: wrap;
+        gap: var(--id-space-2);
+        padding: var(--id-space-3);
+    }
+    .billing-container .billing-summary .summary-card {
+        min-width: 0;
+        padding: var(--id-space-3);
+        overflow-wrap: anywhere;
+    }
+}
+
 /* List Header */
 .billing-list-header {
     display: flex;
