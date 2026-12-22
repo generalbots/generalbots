@@ -92,7 +92,21 @@ fn manifest_pins_controls_renders_fonts_and_combined_metadata() {
         manifest["provenance"]["generation_instructions"]["no_macros"],
         Value::Bool(true)
     );
-    assert_eq!(manifest["provenance"]["generation_instructions"]["no_external_relationships"], Value::Bool(true));
+    assert_eq!(manifest["provenance"]["generation_instructions"]["no_external_relationships"], Value::Bool(false));
+    let external_policy = manifest["provenance"]["generation_instructions"]["external_relationships_policy"]
+        .as_str()
+        .expect("external relationships policy");
+    assert!(external_policy.contains("https://example.invalid/contract"), "{external_policy}");
+    let negative_ids: Vec<String> = manifest["negative_controls"]
+        .as_array()
+        .expect("negative controls")
+        .iter()
+        .map(|control| control["id"].as_str().unwrap_or("").to_string())
+        .collect();
+    assert!(
+        negative_ids.contains(&"NEG-DOCX-EXTERNAL-HYPERLINK-TARGET".to_string()),
+        "missing external hyperlink negative control: {negative_ids:?}"
+    );
 
     let fonts = &manifest["reference_environment"]["fonts"];
     assert_eq!(fonts["pinned"], Value::Bool(true));
@@ -155,6 +169,48 @@ fn manifest_pins_controls_renders_fonts_and_combined_metadata() {
             let source_rel = case["source"]["local_path"].as_str().unwrap_or("");
             assert_file_hash(&root, source_rel, source_sha, &format!("{id} source"));
             assert!(!case["source"]["generation_instructions"].as_str().unwrap_or("").is_empty());
+            let external = case["expected_structure"]["external_relationships"]
+                .as_array()
+                .unwrap_or_else(|| panic!("{id}: missing expected_structure.external_relationships"));
+            if id == "DOCX-AGREEMENT-01" {
+                assert_eq!(external.len(), 1, "{id}: declared external relationships");
+                assert_eq!(external[0]["owner"], "word/document.xml", "{id}: external owner");
+                assert_eq!(external[0]["id"], "rId11", "{id}: external relationship id");
+                assert_eq!(external[0]["type_suffix"], "/hyperlink", "{id}: external type");
+                assert_eq!(
+                    external[0]["target"], "https://example.invalid/contract",
+                    "{id}: external target"
+                );
+                assert_eq!(external[0]["target_mode"], "External", "{id}: external target mode");
+                assert_eq!(
+                    external[0]["policy"], "allowed-inert-hyperlink-never-fetched-or-activated",
+                    "{id}: external policy"
+                );
+                assert_eq!(
+                    case["source"]["no_external_relationships"], Value::Bool(false),
+                    "{id}: source external claim must match declaration"
+                );
+                assert!(
+                    case["preconditions"].as_array().map(|items| items.iter().any(|item| {
+                        let text = item.as_str().unwrap_or("");
+                        text.contains("rId11") && text.contains("https://example.invalid/contract")
+                    })).unwrap_or(false),
+                    "{id}: precondition must disclose the declared inert hyperlink"
+                );
+            } else {
+                assert!(external.is_empty(), "{id}: unexpected declared external relationships");
+                assert_eq!(
+                    case["source"]["no_external_relationships"], Value::Bool(true),
+                    "{id}: source external claim must match declaration"
+                );
+            }
+            let locale = case["source"]["locale"].as_str().unwrap_or("");
+            assert!(
+                case["preconditions"].as_array().map(|items| items.iter().any(|item| {
+                    item.as_str().unwrap_or("").contains(&format!("locale {} and", locale))
+                })).unwrap_or(false),
+                "{id}: locale precondition must match source.locale={locale}"
+            );
             let controls = &case["controls"];
             for key in ["no_edit", "edited"] {
                 let rel = controls[key]["path"].as_str().unwrap_or("");
@@ -213,6 +269,124 @@ fn manifest_pins_controls_renders_fonts_and_combined_metadata() {
     );
     let report = read_json(&out_json);
     assert_eq!(report["ok"], Value::Bool(true));
+    let verified = report["cases"].as_array().expect("verified cases");
+    let docx = verified
+        .iter()
+        .find(|case| case["id"] == "DOCX-AGREEMENT-01")
+        .expect("verified DOCX case");
+    assert_eq!(docx["external_relationships"].as_u64(), Some(1));
+    for id in ["XLSX-CLOSE-01", "PPTX-BOARD-01"] {
+        let case = verified
+            .iter()
+            .find(|case| case["id"] == id)
+            .unwrap_or_else(|| panic!("verified case {id}"));
+        assert_eq!(case["external_relationships"].as_u64(), Some(0), "{id}");
+    }
+}
+
+#[test]
+fn manifest_external_relationship_declaration_is_enforced() {
+    let root = repo_root();
+    let manifest_path = root.join("botsampledocs/manifest.json");
+    let tmp = unique_temp_dir(Path::new("/tmp/opencode"), "office-4246-external-").expect("temp dir");
+    let docx_index = read_json(&manifest_path)["cases"]
+        .as_array()
+        .expect("manifest cases")
+        .iter()
+        .position(|case| case["id"] == "DOCX-AGREEMENT-01")
+        .expect("DOCX case index");
+
+    // Removing the declaration leaves the real DOCX hyperlink undeclared.
+    let mut undeclared = read_json(&manifest_path);
+    undeclared["cases"][docx_index]["expected_structure"]
+        .as_object_mut()
+        .expect("DOCX expected_structure")
+        .remove("external_relationships");
+    let undeclared_path = tmp.join("undeclared.json");
+    write_file(
+        &undeclared_path,
+        &serde_json::to_vec(&undeclared).expect("serialize undeclared manifest"),
+    );
+    let undeclared_report_path = tmp.join("undeclared-report.json");
+    let output = run(&[
+        "verify-manifest",
+        "--manifest",
+        undeclared_path.to_str().unwrap(),
+        "--root",
+        root.to_str().unwrap(),
+        "--json",
+        undeclared_report_path.to_str().unwrap(),
+    ]);
+    assert!(!output.status.success(), "undeclared external relationship must fail");
+    let report = read_json(&undeclared_report_path);
+    assert_eq!(report["ok"], Value::Bool(false));
+    let errors = report["errors"].to_string();
+    for needle in [
+        "undeclared external relationship",
+        "word/document.xml",
+        "rId11",
+        "https://example.invalid/contract",
+    ] {
+        assert!(errors.contains(needle), "missing {needle:?} in {errors}");
+    }
+
+    // Altering the declared target must fail as a missing declaration.
+    let mut altered = read_json(&manifest_path);
+    altered["cases"][docx_index]["expected_structure"]["external_relationships"][0]["target"] =
+        Value::String("https://example.invalid/other".to_string());
+    let altered_path = tmp.join("altered.json");
+    write_file(
+        &altered_path,
+        &serde_json::to_vec(&altered).expect("serialize altered manifest"),
+    );
+    let altered_report_path = tmp.join("altered-report.json");
+    let output = run(&[
+        "verify-manifest",
+        "--manifest",
+        altered_path.to_str().unwrap(),
+        "--root",
+        root.to_str().unwrap(),
+        "--json",
+        altered_report_path.to_str().unwrap(),
+    ]);
+    assert!(!output.status.success(), "altered external target declaration must fail");
+    let report = read_json(&altered_report_path);
+    assert_eq!(report["ok"], Value::Bool(false));
+    let errors = report["errors"].to_string();
+    assert!(
+        errors.contains("missing declared external relationship")
+            && errors.contains("https://example.invalid/other")
+            && errors.contains("undeclared external relationship")
+            && errors.contains("https://example.invalid/contract"),
+        "errors: {errors}"
+    );
+
+    // A true source.no_external_relationships claim contradicts the DOCX package.
+    let mut contradicted = read_json(&manifest_path);
+    contradicted["cases"][docx_index]["source"]["no_external_relationships"] = Value::Bool(true);
+    let contradicted_path = tmp.join("contradicted.json");
+    write_file(
+        &contradicted_path,
+        &serde_json::to_vec(&contradicted).expect("serialize contradicted manifest"),
+    );
+    let contradicted_report_path = tmp.join("contradicted-report.json");
+    let output = run(&[
+        "verify-manifest",
+        "--manifest",
+        contradicted_path.to_str().unwrap(),
+        "--root",
+        root.to_str().unwrap(),
+        "--json",
+        contradicted_report_path.to_str().unwrap(),
+    ]);
+    assert!(!output.status.success(), "contradicted external metadata claim must fail");
+    let report = read_json(&contradicted_report_path);
+    assert_eq!(report["ok"], Value::Bool(false));
+    let errors = report["errors"].to_string();
+    assert!(
+        errors.contains("source.no_external_relationships=true contradicts 1 external relationship"),
+        "errors: {errors}"
+    );
 }
 
 #[test]

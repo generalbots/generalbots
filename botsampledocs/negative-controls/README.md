@@ -16,6 +16,7 @@ The permanent negative controls are described in `../manifest.json` under
 | `NEG-PPTX-LAYOUT-REDIRECT` | Redirect slide 1 from `slideLayout1.xml` (master A) to the same-named `Title Only` `slideLayout4.xml` (master B); slide XML, text and object counts stay identical | Owner part, relationship chain, layout target before/after and non-zero failure at threshold `1` reported; paired native PowerPoint renders are pending desktop PowerPoint |
 | `NEG-XLSX-MISSING-CACHE-RELATION` | Remove the workbook `pivotCacheDefinition` relationship for `cacheId="0"` while the pivot table and cache parts remain | Targeted `pivot_cache` diagnostic naming `pivotTable1.xml`, `cacheId=0` and the missing cache relationship |
 | `NEG-XLSX-CHARTSHEET-MISCLASSIFIED` | Re-type Chart2's workbook relationship from `/chartsheet` to `/worksheet` for `xl/chartsheets/sheet1.xml` | Targeted `chartsheet` diagnostic naming Chart2, the chartsheet part and the misclassification |
+| `NEG-DOCX-EXTERNAL-HYPERLINK-TARGET` | Change the declared inert hyperlink target in `word/_rels/document.xml.rels` from `https://example.invalid/contract` to `https://example.invalid/tampered` | Relationship-graph diagnostic naming `word/document.xml` and both targets; the allowed inert hyperlink must never drift silently |
 
 All negative controls must fail nonzero even at similarity threshold `1.0`.
 

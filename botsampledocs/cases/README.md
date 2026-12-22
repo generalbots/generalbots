@@ -37,7 +37,13 @@ Generation and redistribution metadata is recorded in
 `../manifest.json` under `provenance.generation_instructions`: combined files
 are deterministic synthetic stored-ZIP OOXML packages with fixed timestamps,
 no customer data, no personal `docProps/core` metadata, no macros, no active
-content and no external relationships. License: MIT repository `LICENSE`.
+content and no network dependencies. `DOCX-AGREEMENT-01` contains exactly one
+declared inert external hyperlink relationship (`rId11` in
+`word/_rels/document.xml.rels` to `https://example.invalid/contract`,
+`TargetMode="External"`), recorded in
+`cases[DOCX-AGREEMENT-01].expected_structure.external_relationships` and never
+fetched or activated; `XLSX-CLOSE-01` and `PPTX-BOARD-01` have no external
+relationships. License: MIT repository `LICENSE`.
 Regeneration instructions: keep the pinned part names/contents and fixed ZIP
 timestamps, apply only manifest allowed deltas for edited controls, verify
 hashes and structures with `prepare-cache`/`verify-manifest`, and publish any

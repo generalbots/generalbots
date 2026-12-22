@@ -370,6 +370,26 @@ fn verify_one_package(
         "relationships".to_string(),
         Value::Number(serde_json::Number::from(pkg.relationship_count() as u64)),
     );
+    let external_count: usize = pkg
+        .rels
+        .values()
+        .map(|map| map.values().filter(|rel| rel.external).count())
+        .sum();
+    info.insert(
+        "external_relationships".to_string(),
+        Value::Number(serde_json::Number::from(external_count as u64)),
+    );
+    if source
+        .get("no_external_relationships")
+        .and_then(|v| v.as_bool())
+        == Some(true)
+        && external_count > 0
+    {
+        errors.push(format!(
+            "{}: {}: source.no_external_relationships=true contradicts {} external relationship(s) in package",
+            label, id, external_count
+        ));
+    }
     if require_structure {
         if let Some(expected) = case.get("expected_structure") {
             let structure_errors = validate_expected_structure(&pkg, &format, expected);
@@ -629,6 +649,7 @@ fn build_verify_report(
             "NEG-XLSX-MISSING-CACHE-RELATION",
             "NEG-XLSX-CHARTSHEET-MISCLASSIFIED",
             "NEG-DOCX-SWAPPED-FOOTER",
+            "NEG-DOCX-EXTERNAL-HYPERLINK-TARGET",
         ] {
             if !negative_ids.iter().any(|id| id == required) {
                 errors.push(format!(

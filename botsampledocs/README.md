@@ -35,7 +35,13 @@ evidence. The exact required structure, edit, allowed deltas, issue mapping and
 required checks are recorded in `manifest.json` under `cases`.
 
 The 200-file workday archive from #4244 is pinned only as the language/locale
-fallback corpus. It must never silently replace a complex case.
+fallback corpus. It must never silently replace a complex case. The combined
+DOCX contains exactly one declared inert external hyperlink relationship
+(`word/_rels/document.xml.rels`, `rId11` -> `https://example.invalid/contract`,
+`TargetMode="External"`), recorded in
+`cases[DOCX-AGREEMENT-01].expected_structure.external_relationships`; it is
+never fetched or activated, and `verify-manifest` rejects any undeclared or
+altered external relationship.
 
 Each combined case also pins separate no-edit and edited controls (plus Accept
 All / Reject All resolution controls for `DOCX-AGREEMENT-01`) under

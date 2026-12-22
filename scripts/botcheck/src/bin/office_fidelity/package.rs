@@ -2193,5 +2193,85 @@ pub fn validate_expected_structure(pkg: &Package, kind: &str, expected: &Value) 
             }
         }
     }
+    // External relationships are allowed only when explicitly declared with
+    // the exact owner, relationship id, type suffix and remote target. An
+    // undeclared or altered remote target is a structural failure even when
+    // the package itself parses cleanly.
+    let declared = expected
+        .get("external_relationships")
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default();
+    let mut actual_external: Vec<(String, String, String, String)> = Vec::new();
+    for (owner, map) in &pkg.rels {
+        for rel in map.values() {
+            if rel.external {
+                actual_external.push((
+                    owner.clone(),
+                    rel.id.clone(),
+                    rel.rel_type.clone(),
+                    rel.raw_target.clone(),
+                ));
+            }
+        }
+    }
+    let mut matched_actual: Vec<bool> = vec![false; actual_external.len()];
+    for (spec_index, spec) in declared.iter().enumerate() {
+        let owner = spec.get("owner").and_then(|v| v.as_str()).unwrap_or("");
+        let id = spec.get("id").and_then(|v| v.as_str()).unwrap_or("");
+        let suffix = spec
+            .get("type_suffix")
+            .and_then(|v| v.as_str())
+            .unwrap_or("");
+        let target = spec.get("target").and_then(|v| v.as_str()).unwrap_or("");
+        let mode = spec
+            .get("target_mode")
+            .and_then(|v| v.as_str())
+            .unwrap_or("External");
+        if owner.is_empty() || id.is_empty() || suffix.is_empty() || target.is_empty() {
+            errors.push(format!(
+                "invalid declared external relationship at index {}: owner, id, type_suffix and target are required",
+                spec_index
+            ));
+            continue;
+        }
+        if !mode.eq_ignore_ascii_case("External") {
+            errors.push(format!(
+                "invalid declared external relationship {}:{} target_mode must be External, found {}",
+                owner, id, mode
+            ));
+            continue;
+        }
+        let mut found_index: Option<usize> = None;
+        for (index, actual) in actual_external.iter().enumerate() {
+            if matched_actual[index] {
+                continue;
+            }
+            let (a_owner, a_id, a_type, a_target) = actual;
+            if a_owner == owner
+                && a_id == id
+                && a_type.ends_with(suffix)
+                && a_target == target
+            {
+                found_index = Some(index);
+                break;
+            }
+        }
+        match found_index {
+            Some(index) => matched_actual[index] = true,
+            None => errors.push(format!(
+                "missing declared external relationship: owner={} id={} type_suffix={} target={}",
+                owner, id, suffix, target
+            )),
+        }
+    }
+    for (index, (owner, id, rel_type, target)) in actual_external.iter().enumerate() {
+        if !matched_actual[index] {
+            errors.push(format!(
+                "undeclared external relationship: owner={} id={} type={} target={}",
+                owner, id, rel_type, target
+            ));
+        }
+    }
     errors
 }

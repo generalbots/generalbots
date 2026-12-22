@@ -582,6 +582,19 @@ fn negative_controls_reject_header_formula_and_swapped_pictures() {
     assert!(chartsheet_diag.contains("xl/chartsheets/sheet1.xml"), "{chartsheet_diag}");
     assert!(chartsheet_diag.contains("worksheet"), "{chartsheet_diag}");
 
+    let external = controls
+        .iter()
+        .find(|c| c["id"] == "NEG-DOCX-EXTERNAL-HYPERLINK-TARGET")
+        .expect("external hyperlink target control");
+    let external_diag = external["diagnostic"].as_str().unwrap_or("");
+    assert_eq!(external["rejected"], Value::Bool(true));
+    assert_eq!(external["passed"], Value::Bool(true));
+    assert_eq!(external["expected_category"], "relationship");
+    assert!(external_diag.contains("word/document.xml"), "{external_diag}");
+    assert!(external_diag.contains("relationship"), "{external_diag}");
+    assert!(external_diag.contains("https://example.invalid/contract"), "{external_diag}");
+    assert!(external_diag.contains("https://example.invalid/tampered"), "{external_diag}");
+
     let harmless = report["harmless_controls"].as_array().expect("harmless");
     assert!(!harmless.is_empty());
     for item in harmless {
