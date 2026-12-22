@@ -122,9 +122,13 @@
         MM.loginGeneration = (MM.loginGeneration || 0) + 1;
         MM.stopAttention?.();
         MM.clearPendingSend?.();
+        MM.detachMenu?.();
+        window.__gbMeetFollowupApplied = null;
         Object.assign(MM.state, {
             me: null, roomId: null, channelId: null, threadRoot: null, sending: false,
-            rooms: [], members: [], messages: [], threadMessages: [], threads: [],
+            mounted: false, inFlightSend: null, channels: [], pinsBound: false, pinnedOpen: false,
+            membersLoading: false, membersPanelOpen: false, modPanelOpen: false, modStatus: "",
+            rooms: [], members: [], messages: [], threadMessages: [], threads: [], notificationPref: "mentions",
             mentions: [], notifications: [], presence: {}, pendingAttachments: []
         });
         var root = document.getElementById("meet-messaging-root");

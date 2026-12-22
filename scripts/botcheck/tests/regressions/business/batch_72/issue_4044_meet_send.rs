@@ -206,6 +206,9 @@ fn meet_send_modules_expose_the_single_submission_path() -> Result<(), String> {
     let init = suite("meet/modules/74_init.js")?;
     require_text(&send, "lastFailedSend", "failed send state exists")?;
     require_text(&send, "MM.state.sending", "in-flight send is guarded")?;
+    require_text(&send, "MM.state.inFlightSend !== send", "old sends cannot unlock new ones")?;
+    require_text(&init, "gb:session:ready", "messaging resumes with the new identity")?;
+    require_text(&init, "owner !== currentOwner()", "replace account-bound views")?;
     require_text(&send, "client_message_id", "payload carries a stable client id")?;
     require_text(&send, "pendingAttachments", "attachments are snapshotted")?;
     require_text(&send, "Still sending the previous message", "waiting copy exists")?;

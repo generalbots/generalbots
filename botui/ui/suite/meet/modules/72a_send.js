@@ -86,6 +86,8 @@
             reply_to: replyTo || null,
             thread_root_id: threadRoot || null
         };
+        var send = {};
+        MM.state.inFlightSend = send;
         MM.state.sending = true;
         MM.setStatus(MM.t("meet-msg-sending", "Sending…"));
         return MM.api("/" + roomId + "/messages", {
@@ -130,7 +132,9 @@
             })
             .then(function (accepted) { return accepted !== false; })
             .finally(function () {
-                if (account === MM.sessionKey()) MM.state.sending = false;
+                if (MM.state.inFlightSend !== send) return;
+                MM.state.inFlightSend = null;
+                MM.state.sending = false;
             });
     };
 

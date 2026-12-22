@@ -96,7 +96,10 @@
         var token = String(payload.actionId || payload.fromMail) + ":" + String(payload.title || "");
         if (window.__gbMeetFollowupApplied === token) return;
         window.__gbMeetFollowupApplied = token;
+        var active = MM.sessionKey();
+        var target = document.getElementById("create-modal");
         window.setTimeout(function () {
+            if (!target || active !== MM.sessionKey() || target !== document.getElementById("create-modal")) return;
             if (typeof window.showModal === "function") window.showModal("create-modal");
             var modal = document.getElementById("create-modal");
             if (!modal) return;
@@ -117,7 +120,15 @@
         window.GBMailFollowup.onReady("meet", applyMailFollowupPayload);
     }
 
+    var root = document.getElementById("meet-messaging-root");
+    var owner;
+    function currentOwner() {
+        return JSON.stringify([window.__GB_SESSION__?.user_id, window.__GB_SESSION__?.bot_id]);
+    }
+
     function start() {
+        if (!root || root !== document.getElementById("meet-messaging-root") || MM.state.mounted) return;
+        owner = currentOwner();
         MM.mount();
         if (!document.getElementById("meet-messaging")) return;
         if (typeof MM.initCallBar === "function") MM.initCallBar();
@@ -139,8 +150,27 @@
                 MM.loadMentionCount();
                 if (typeof MM.startAttention === "function") MM.startAttention();
                 if (typeof MM.redeemPendingLink === "function") MM.redeemPendingLink();
+            })
+            .catch(function (error) {
+                if (active === MM.sessionKey() && root.isConnected) MM.setStatus(MM.errorText(error));
             });
     }
 
-    start();
+    MM.detachMenu?.();
+    MM.detachMenu = function () { document.removeEventListener("click", hideMentionMenu); };
+    if (MM.onSessionReady) window.removeEventListener("gb:session:ready", MM.onSessionReady);
+    var onReady = MM.onSessionReady = function (event) {
+        if (!root?.isConnected || root !== document.getElementById("meet-messaging-root")) {
+            window.removeEventListener("gb:session:ready", onReady);
+            document.removeEventListener("click", hideMentionMenu);
+            return;
+        }
+        if (MM.state.mounted && (owner !== currentOwner() || !event.detail?.authenticated)) MM.endLogin();
+        if (event.detail?.authenticated) start();
+    };
+    window.addEventListener("gb:session:ready", onReady);
+    var generation = MM.loginGeneration;
+    Promise.resolve(window.GBSession?.ready).then(function () {
+        if (MM.onSessionReady === onReady && generation === MM.loginGeneration) start();
+    });
 })();
