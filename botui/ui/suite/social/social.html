@@ -1,7 +1,7 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/css/entity-chat.css?v=1" />
 <link rel="stylesheet" href="/suite/social/social-layout.css?v=1" />
-<link rel="stylesheet" href="/suite/social/social-composer.css?v=3" />
+<link rel="stylesheet" href="/suite/social/social-composer.css?v=4" />
 
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
@@ -172,12 +172,12 @@
     </div>
 
   </div>
-<div class="modal" id="newPostModal">
+<div class="modal" id="newPostModal" role="dialog" aria-labelledby="socialPostHeading">
     <div class="modal-backdrop" onclick="closeNewPostModal()"></div>
     <div class="modal-content">
         <div class="modal-header">
-            <h3 data-i18n="social-create-post">Create Post</h3>
-            <button class="btn-close" onclick="closeNewPostModal()">
+            <h3 id="socialPostHeading" data-i18n="social-create-post">Create Post</h3>
+            <button type="button" class="btn-close" aria-label="Close" onclick="closeNewPostModal()">
                 &times;
             </button>
         </div>
@@ -194,7 +194,7 @@
                         <span class="author-name" id="currentUserName"
                             >User</span
                         >
-                        <select name="visibility" class="visibility-select">
+                        <select name="visibility" aria-label="Visibility" class="visibility-select">
                             <option
                                 value="organization"
                                 data-i18n="social-org-only"
@@ -215,6 +215,7 @@
                 </div>
                 <textarea
                     name="content"
+                    aria-label="Post content"
                     class="post-textarea"
                     data-i18n-placeholder="social-whats-on-mind"
                     rows="5"
@@ -222,7 +223,7 @@
                 ></textarea>
                 <div class="post-attachments" id="postAttachments"></div>
                 <div class="post-options">
-                    <select name="community_id" class="community-select">
+                    <select name="community_id" aria-label="Community" class="community-select">
                         <option value="" data-i18n="social-no-community">
                             No Community
                         </option>
@@ -247,8 +248,8 @@
                         </svg>
                     </button>
                 </div>
-                <div style="display:flex;gap:8px;align-items:center">
-                    <input type="datetime-local" name="scheduled_at" class="schedule-input" title="Schedule for later" style="padding:var(--id-space-1) var(--id-space-2);border:1px solid var(--id-line);border-radius:var(--id-radius-sm);background:var(--gb-field);color:var(--id-ink);font-size:var(--id-text-xs)">
+                <div class="post-publish-actions">
+                    <input type="datetime-local" name="scheduled_at" class="schedule-input" title="Schedule for later" aria-label="Schedule for later">
                     <button type="submit" class="btn-post">Post</button>
                 </div>
             </div>

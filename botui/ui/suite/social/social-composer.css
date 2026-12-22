@@ -187,11 +187,6 @@
     [data-gb-app="social"] .btn-new-post span{
         display: none;
     }
-    [data-gb-app="social"] .modal-content{
-        margin: var(--id-space-4);
-        max-height: calc(100vh - var(--id-space-8));
-        overflow-y: auto;
-    }
 }
 @media (prefers-reduced-motion: reduce){[data-gb-app="social"] *,[data-gb-app="social"] *::before,[data-gb-app="social"] *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 
@@ -277,6 +272,7 @@
 /* #3686 — the publishing header, tabs and layout must follow the app window,
    not the browser viewport, so a 360px window keeps every control reachable. */
 [data-gb-app="social"] {
+  position: relative;
   container: social-content / inline-size;
   min-height: 0;
   min-width: 0;
@@ -344,11 +340,6 @@
   [data-gb-app="social"] .social-actions { width: 100%; }
   [data-gb-app="social"] .btn-new-post { width: 100%; justify-content: center; }
   [data-gb-app="social"] .btn-new-post span { display: inline; }
-  [data-gb-app="social"] .modal-content {
-    margin: var(--id-space-4);
-    max-height: calc(100vh - var(--id-space-8));
-    overflow-y: auto;
-  }
 }
 @container social-content (max-width: 520px) {
   [data-gb-app="social"] .composer-actions { flex-basis: 100%; justify-content: end; }
@@ -372,3 +363,49 @@
 .social-inline-receipt-item.is-error { border-color: var(--id-danger-line); background: var(--id-danger-soft); color: var(--id-danger-text); }
 .social-inline-retry { min-block-size: 44px; padding: var(--id-space-1) var(--id-space-3); border: 1px solid var(--id-line); border-radius: var(--id-radius-sm); background: var(--id-surface-solid); color: var(--id-ink); font: inherit; cursor: pointer; }
 .social-inline-retry:focus-visible { box-shadow: var(--id-focus); outline: none; }
+
+[data-gb-app="social"] #newPostModal {
+  position: absolute;
+  padding: var(--id-space-2);
+  box-sizing: border-box;
+}
+[data-gb-app="social"] #newPostModal .modal-content {
+  box-sizing: border-box;
+  margin: 0;
+  min-width: 0;
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  overflow-wrap: anywhere;
+}
+[data-gb-app="social"] #newPostModal :is(input, textarea, select, .attachment-chip, .author-info) {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+}
+[data-gb-app="social"] #newPostModal :is(.modal-footer, .post-tools, .post-publish-actions) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+  gap: var(--id-space-2);
+}
+[data-gb-app="social"] .post-publish-actions {
+  flex: 1 1 18rem;
+  justify-content: flex-end;
+}
+[data-gb-app="social"] .schedule-input {
+  flex: 1 1 12rem;
+  padding: var(--id-space-1) var(--id-space-2);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--gb-field);
+  color: var(--id-ink);
+  font-size: var(--id-text-sm);
+}
+[data-gb-app="social"] #newPostModal :is(.schedule-input, .btn-post, select) {
+  min-height: 44px;
+}
+@container social-content (max-width: 420px) {
+  [data-gb-app="social"] #newPostModal :is(.schedule-input, .btn-post) { flex-basis: 100%; }
+}
