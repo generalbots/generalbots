@@ -42,13 +42,12 @@ const DB = {
         });
     },
 
-    _apiHeaders: function () {
+    _request: function (path, options = {}) {
         const headers = { 'Content-Type': 'application/json' };
         const botId = this._getBotId();
         if (botId) headers['X-Bot-Id'] = botId;
-        const token = localStorage.getItem('gb-access-token') || sessionStorage.getItem('gb-access-token');
-        if (token) headers['Authorization'] = 'Bearer ' + token;
-        return headers;
+        const init = { ...options, headers, credentials: 'same-origin', mode: 'same-origin' };
+        return window.GBSession?.fetch ? window.GBSession.fetch(path, init) : fetch(path, init);
     },
 
     _getBotId: function () {
@@ -82,7 +81,7 @@ const DB = {
         list.innerHTML = '<div class="db-loading">Loading…</div>';
 
         try {
-            const resp = await fetch('/api/database/schema', { headers: this._apiHeaders() });
+            const resp = await this._request('/api/database/schema');
             if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
             const data = await resp.json();
             this.schema = data.tables || [];
@@ -138,7 +137,7 @@ const DB = {
 
         try {
             const url = `/api/database/table/${encodeURIComponent(this.currentTable)}/data?page=${this.currentPage}&page_size=${this.pageSize}`;
-            const resp = await fetch(url, { headers: this._apiHeaders() });
+            const resp = await this._request(url);
             if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
             const data = await resp.json();
 
@@ -275,9 +274,8 @@ const DB = {
         const start = performance.now();
 
         try {
-            const resp = await fetch('/api/database/query', {
+            const resp = await this._request('/api/database/query', {
                 method: 'POST',
-                headers: this._apiHeaders(),
                 body: JSON.stringify({ query })
             });
 
