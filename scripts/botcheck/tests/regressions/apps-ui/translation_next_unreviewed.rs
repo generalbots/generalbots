@@ -48,7 +48,11 @@ fn next_unreviewed_tracks_segment_id_and_wraps_explicitly() {
             "A.state.reviewSegmentId = String(next.id);",
             "A.setStatus(A.t(\"translation-review-wrap\"), null);",
             "target.scrollIntoView({ block: \"center\", behavior: \"smooth\" });",
-            "if (box) box.focus();",
+            "var target = box || next.row;",
+            "if (box) box.focus({ preventScroll: true });",
+            "(prefers-reduced-motion: reduce)",
+            "target.scrollIntoView({ block: \"center\", behavior: \"instant\" });",
+            "window.clearTimeout(highlightTimer);",
         ],
         "segment-id navigation",
     );
