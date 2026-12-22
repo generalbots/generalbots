@@ -151,6 +151,7 @@
     }
 
     function selectChannel(channelId) {
+        if (channelId !== MM.state.channelId) MM.clearStagedFiles();
         MM.state.channelId = channelId;
         MM.renderRooms();
         updateHeader(currentChannel());
@@ -165,7 +166,6 @@
 
     var baseSelectRoom = MM.selectRoom;
     MM.selectRoom = function (roomId) {
-        MM.state.channelId = null;
         MM.state.channels = [];
         var result = baseSelectRoom.apply(MM, arguments);
         return Promise.resolve(result)

@@ -3,6 +3,27 @@
 
     var MM = window.GBMeetMessaging;
     var lastFailedSend = null;
+    var revision = 0;
+    var uploads = new Set();
+
+    MM.composerKey = function () {
+        return JSON.stringify([revision, MM.sessionKey(), MM.state.roomId, MM.state.channelId,
+            window.__INITIAL_BOT_NAME__ || window.__BOT_NAME__]);
+    };
+
+    MM.clearStagedFiles = function () {
+        revision++;
+        uploads.forEach(function (controller) { controller.abort(); });
+        uploads.clear();
+        MM.state.pendingAttachments = [];
+        var file = document.getElementById("mm-file");
+        if (file) file.value = "";
+    };
+
+    MM.clearPendingSend = function () {
+        lastFailedSend = null;
+        MM.clearStagedFiles();
+    };
 
     function sameReferences(left, right) {
         if (left.length !== right.length) return false;
@@ -28,7 +49,7 @@
      */
     MM.send = function (text, threadRoot, replyTo) {
         var content = (text || "").trim();
-        var attachments = MM.state.pendingAttachments.slice();
+        var attachments = threadRoot ? [] : MM.state.pendingAttachments.slice();
         var draftThread = threadRoot || null;
         if (!content && !attachments.length) {
             MM.setStatus(MM.t("meet-error-empty-body", "Write a message first"));
@@ -115,34 +136,41 @@
 
     MM.uploadFiles = function (files) {
         if (!files || !files.length || !MM.state.roomId) return Promise.resolve();
+        var active = MM.composerKey();
+        var room = MM.state.roomId;
+        var controller = new AbortController();
+        uploads.add(controller);
         MM.setStatus(MM.t("meet-msg-attachment-uploading", "Uploading…"));
         var bot = window.__INITIAL_BOT_NAME__ || window.__BOT_NAME__ || "default";
         var bucket = bot + ".gbai";
         var jobs = Array.prototype.map.call(files, function (file) {
             return MM.readBase64(file).then(function (encoded) {
+                if (active !== MM.composerKey()) return;
                 var safeName = String(file.name || "file").replace(/[^\w.\-]+/g, "_");
-                var path = "meet/" + MM.state.roomId + "/" + Date.now() + "-" + safeName;
-                return fetch("/api/files/write", {
-                    method: "POST",
-                    credentials: "same-origin",
-                    headers: MM.authHeaders({ "Content-Type": "application/json" }),
+                var path = "meet/" + room + "/" + makeClientId() + "-" + safeName;
+                return MM.request("/api/files/write", {
+                    method: "POST", signal: controller.signal,
+                    headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({ bucket: bucket, path: path, content: encoded })
                 }).then(function (response) {
                     if (!response.ok) throw new Error("upload_refused");
-                    MM.state.pendingAttachments.push(bucket + "/" + path);
+                    if (active === MM.composerKey()) MM.state.pendingAttachments.push(bucket + "/" + path);
                 });
             });
         });
-        return Promise.all(jobs)
-            .then(function () {
+        return Promise.allSettled(jobs)
+            .then(function (results) {
+                if (active !== MM.composerKey()) return;
+                if (results.some(function (result) { return result.status === "rejected"; })) {
+                    MM.setStatus(MM.t("meet-msg-attachment-failed", "Upload failed"));
+                    return;
+                }
                 MM.setStatus(
                     MM.state.pendingAttachments.length +
                         " " +
                         MM.t("meet-msg-attachments-ready", "attachment(s) ready")
                 );
             })
-            .catch(function () {
-                MM.setStatus(MM.t("meet-msg-attachment-failed", "Upload failed"));
-            });
+            .finally(function () { uploads.delete(controller); });
     };
 })();

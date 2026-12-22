@@ -30,7 +30,7 @@
                 return;
             }
             var text = input.value;
-            if (!(text || "").trim() && !MM.state.pendingAttachments.length) {
+            if (!MM.state.roomId || (!(text || "").trim() && (isThread || !MM.state.pendingAttachments.length))) {
                 MM.setStatus(MM.t("meet-error-empty-body", "Write a message first"));
                 return;
             }
@@ -55,11 +55,15 @@
         var file = document.getElementById("mm-file");
         var attach = document.getElementById("mm-attach");
         if (!attach || !file) return;
+        var picker = null;
         attach.addEventListener("click", function () {
+            if (!MM.state.roomId) return;
+            picker = MM.composerKey();
             file.click();
         });
         file.addEventListener("change", function () {
-            MM.uploadFiles(file.files);
+            if (picker === MM.composerKey()) MM.uploadFiles(file.files);
+            picker = null;
             file.value = "";
         });
     }

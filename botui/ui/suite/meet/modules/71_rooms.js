@@ -307,6 +307,8 @@
     MM.selectRoom = function (roomId) {
         if (!roomId) return;
         saveComposerDrafts();
+        if (MM.state.roomId !== roomId || MM.state.channelId) MM.clearStagedFiles();
+        MM.state.channelId = null;
         MM.state.roomId = roomId;
         MM.state.threadRoot = null;
         MM.closeThread();

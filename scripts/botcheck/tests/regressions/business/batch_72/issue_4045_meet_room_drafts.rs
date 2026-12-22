@@ -246,6 +246,9 @@ fn rooms_and_send_modules_bind_drafts_to_origin_room() -> Result<(), String> {
     require_text(&state, "gb:session:cleared", "discard loaded conversations on logout")?;
     let threads = suite("meet/modules/73_threads.js")?;
     require_text(&send, "var roomId = MM.state.roomId;", "send captures origin room")?;
+    require_text(&send, "active !== MM.composerKey()", "stop uploads after a recipient change")?;
+    require_text(&send, "threadRoot ? [] : MM.state.pendingAttachments.slice()", "thread replies exclude main files")?;
+    require_text(&rooms, "MM.clearStagedFiles()", "release attachments on room switch")?;
     require_text(&send, "if (roomId !== MM.state.roomId) return null;", "off-room ack skips reload")?;
     require_text(&send, "lastFailedSend.payload.client_message_id", "retry reuses client id")?;
     require_text(&rooms, "saveComposerDrafts", "room switch saves outgoing composer")?;
