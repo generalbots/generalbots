@@ -180,7 +180,9 @@ impl ApiKeyManager {
         let mut revoked = 0;
 
         for key in keys.values_mut() {
-            if key.user_id == user_id && key.status == ApiKeyStatus::Active {
+            if key.user_id == user_id
+                && matches!(key.status, ApiKeyStatus::Active | ApiKeyStatus::Rotating)
+            {
                 key.status = ApiKeyStatus::Revoked;
                 revoked += 1;
             }
@@ -195,20 +197,36 @@ impl ApiKeyManager {
             return Err(anyhow!("API key rotation is not enabled"));
         }
 
-        let old_key = {
+        // Reject invalid requests before the expensive key generation step.
+        {
             let keys = self.keys.read().await;
-            keys.get(&key_id).cloned()
-        };
-
-        let old_key = old_key.ok_or_else(|| anyhow!("API key not found"))?;
-
-        if old_key.status != ApiKeyStatus::Active {
-            return Err(anyhow!("Can only rotate active keys"));
+            let key = keys
+                .get(&key_id)
+                .ok_or_else(|| anyhow!("API key not found"))?;
+            if key.status != ApiKeyStatus::Active || !key.is_valid() {
+                return Err(anyhow!("Can only rotate active keys"));
+            }
         }
 
         let (secret, key_hash) = generate_api_key();
         let key_prefix = extract_prefix(&secret);
-        let grace_period = Duration::hours(self.config.rotation_grace_period_hours as i64);
+        let grace_period = Duration::try_hours(i64::from(self.config.rotation_grace_period_hours))
+            .ok_or_else(|| anyhow!("Invalid API key rotation grace period"))?;
+
+        // A revoke, expiry, scope change or another rotation can win while we
+        // generate the replacement. Read the live record under both locks.
+        let mut keys = self.keys.write().await;
+        let mut hashes = self.key_hashes.write().await;
+        let old_key = keys
+            .get_mut(&key_id)
+            .ok_or_else(|| anyhow!("API key not found"))?;
+        if old_key.status != ApiKeyStatus::Active || !old_key.is_valid() {
+            return Err(anyhow!("Can only rotate active keys"));
+        }
+        let now = Utc::now();
+        let deadline = now
+            .checked_add_signed(grace_period)
+            .ok_or_else(|| anyhow!("Invalid API key rotation grace period"))?;
 
         let new_key = ApiKey {
             id: Uuid::new_v4(),
@@ -222,7 +240,7 @@ impl ApiKeyManager {
             rate_limits: old_key.rate_limits.clone(),
             allowed_ips: old_key.allowed_ips.clone(),
             allowed_origins: old_key.allowed_origins.clone(),
-            created_at: Utc::now(),
+            created_at: now,
             expires_at: old_key.expires_at,
             last_used_at: None,
             rotated_from: Some(key_id),
@@ -232,21 +250,12 @@ impl ApiKeyManager {
 
         let new_key_id = new_key.id;
 
-        {
-            let mut keys = self.keys.write().await;
-
-            if let Some(old) = keys.get_mut(&key_id) {
-                old.status = ApiKeyStatus::Rotating;
-                old.rotation_deadline = Some(Utc::now() + grace_period);
-            }
-
-            keys.insert(new_key_id, new_key.clone());
-        }
-
-        {
-            let mut hashes = self.key_hashes.write().await;
-            hashes.insert(key_hash, new_key_id);
-        }
+        old_key.status = ApiKeyStatus::Rotating;
+        old_key.rotation_deadline = Some(deadline);
+        keys.insert(new_key_id, new_key.clone());
+        hashes.insert(key_hash, new_key_id);
+        drop(hashes);
+        drop(keys);
 
         info!(
             "Rotated API key {} to {} (grace period: {} hours)",
