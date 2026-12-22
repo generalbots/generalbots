@@ -118,9 +118,7 @@ function showToast(message, type = 'success') {
   }
 }
 
-function formatCurrency(value) {
-  return gbFormatCurrency(value, 'BRL', 'pt-BR');
-}
+function formatCurrency(value) { return gbFormatCurrency(Number(value), 'BRL', 'pt-BR'); }
 
 function formatDateTime(dateStr) {
   if (!dateStr) return '-';
@@ -185,27 +183,27 @@ function renderCteTable(data) {
 }
 
 function updateStats(nfeAvailable, nfseAvailable, cteAvailable) {
+  const today = new Date().toDateString();
+  const status = row => String(row.status || '').trim().toLowerCase();
   const nfeHoje = state.nfe.filter(n => {
-    if (!n.data_emissao) return false;
-    const d = new Date(n.data_emissao);
-    const today = new Date();
-    return d.toDateString() === today.toDateString();
+    const issued = n.authorized_at || n.data_emissao;
+    if (!issued || (n.status && !['authorized', 'autorizada', 'autorizado'].includes(status(n)))) return false;
+    return new Date(issued).toDateString() === today;
   }).length;
-
-  const valorTotal = state.nfe.reduce((sum, n) => sum + (Number(n.valor) || 0), 0);
-  const nfsePendentes = state.nfse.filter(n => n.status === 'pendente' || n.status === 'aguardando').length;
-  const erros = [...state.nfe, ...state.nfse, ...state.cte].filter(n => n.status === 'rejeitada' || n.status === 'erro').length;
-
+  const valorTotal = state.nfe.reduce((sum, n) => sum + Number(n.total ?? n.valor ?? NaN), 0);
+  const nfsePendentes = state.nfse.filter(n => ['pending', 'pendente', 'aguardando', 'processing', 'processando'].includes(status(n))).length;
+  const erros = [...state.nfe, ...state.nfse, ...state.cte].filter(n =>
+    ['rejected', 'rejeitada', 'refused', 'denied', 'error', 'erro'].includes(status(n))).length;
   const unavailable = t('status-unavailable', 'Unavailable');
-  document.getElementById('statNfeHoje').textContent = nfeAvailable ? nfeHoje : unavailable;
-  document.getElementById('statValorTotal').textContent = nfeAvailable ? formatCurrency(valorTotal) : unavailable;
-  document.getElementById('statNfsePendentes').textContent = nfseAvailable ? nfsePendentes : unavailable;
-  document.getElementById('statErros').textContent = nfeAvailable && nfseAvailable && cteAvailable ? erros : unavailable;
+  taxRoot.querySelector('#statNfeHoje').textContent = nfeAvailable ? nfeHoje : unavailable;
+  taxRoot.querySelector('#statValorTotal').textContent = nfeAvailable && Number.isFinite(valorTotal) ? formatCurrency(valorTotal) : unavailable;
+  taxRoot.querySelector('#statNfsePendentes').textContent = nfseAvailable ? nfsePendentes : unavailable;
+  taxRoot.querySelector('#statErros').textContent = nfeAvailable && nfseAvailable && cteAvailable ? erros : unavailable;
 }
 
 async function fetchData(endpoint) {
   try {
-    const resp = await fetch(`${API_BASE}/${endpoint}`);
+    const resp = await fetch(`${API_BASE}/${endpoint}`, { cache: "no-store" });
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     const data = await resp.json();
     const rows = Array.isArray(data) ? data : data && (data.items || data.data);
@@ -233,7 +231,8 @@ async function loadAll() {
       render(rows);
       continue;
     }
-    const container = document.getElementById(key + 'TableContainer');
+    state[key] = [];
+    const container = taxRoot.querySelector('#' + key + 'TableContainer');
     if (!container) continue;
     const notice = document.createElement('p');
     notice.setAttribute('role', 'status');
