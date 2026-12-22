@@ -216,10 +216,7 @@ pub async fn list_conversation_folders(
     Json(json!({ "folders": person_area::merge_same_conversation(out) })).into_response()
 }
 
-/// `filename*=` value of RFC 6266 / 5987 (UTF-8, percent-encoded).
-fn disposition(name: &str) -> String {
-    format!("inline; filename*=UTF-8''{}", urlencoding::encode(name))
-}
+use botsecurity_core::content_disposition::inline_disposition as disposition;
 
 /// Types a browser would run scripts in when opened directly.
 fn is_active_content(name: &str) -> bool {
@@ -310,10 +307,11 @@ pub async fn conversation_file(
                     (header::CONTENT_TYPE, "text/html; charset=utf-8".to_string()),
                     (
                         header::CONTENT_SECURITY_POLICY,
-                        "default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'".to_string(),
+                        "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'".to_string(),
                     ),
                     (header::CONTENT_DISPOSITION, disposition(&format!("{name}.html"))),
-                    (header::CACHE_CONTROL, "private, max-age=60".to_string()),
+                    (header::CACHE_CONTROL, "private, no-store".to_string()),
+                    (header::X_CONTENT_TYPE_OPTIONS, "nosniff".to_string()),
                     (header::X_FRAME_OPTIONS, "SAMEORIGIN".to_string()),
                 ],
                 html,
@@ -332,7 +330,7 @@ pub async fn conversation_file(
             drive_bridge::content_type(&name).to_string(),
         ),
         (header::CONTENT_DISPOSITION, disposition(&name)),
-        (header::CACHE_CONTROL, "private, max-age=60".to_string()),
+        (header::CACHE_CONTROL, "private, no-store".to_string()),
         (header::X_CONTENT_TYPE_OPTIONS, "nosniff".to_string()),
     ];
     if is_active_content(&name) {
@@ -356,14 +354,9 @@ mod tests {
 
     #[test]
     fn the_file_name_is_sent_percent_encoded() {
-        assert_eq!(
-            disposition("memorando vacinação.docx"),
-            "inline; filename*=UTF-8''memorando%20vacina%C3%A7%C3%A3o.docx"
-        );
-        assert_eq!(
-            disposition("a\"b\r\n.txt"),
-            "inline; filename*=UTF-8''a%22b%0D%0A.txt"
-        );
+        assert!(disposition("memorando vacinação.docx")
+            .ends_with("filename*=UTF-8''memorando%20vacina%C3%A7%C3%A3o.docx"));
+        assert_eq!(disposition("a\"b\r\n.txt"), "inline; filename=\"ab.txt\"");
     }
 
     #[test]
