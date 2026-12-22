@@ -27,6 +27,11 @@ fn drive_upload_source_contracts_and_decorator() {
     forbid_match(&upload, r#"scope: "bot""#, "no hardcoded bot scope in decorator");
     require_text(&upload, "scope: folder.scope", "body uses frozen picker scope");
     require_text(&upload, "body.bucket = folder.bucket", "upload forwards bucket");
+    require_text(&upload, "if (sameFolder(selection))", "picker keeps the native selection owner");
+    require_text(&upload, "folder.generation === now.generation", "reject replaced folders");
+    require_text(&upload, "if (!sameFolder(folder) || activeBatch !== folder)", "recheck after file read");
+    require_text(&picker, "if (!current(token) || !blob)", "reject late downloads");
+    require_text(&picker, "if (limit && blob.size > limit)", "check actual file size");
     for field in ["path:", "content:", "scope:"] {
         require_text(&upload, field, &format!("chat upload carries {field}"));
     }
