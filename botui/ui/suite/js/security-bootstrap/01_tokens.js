@@ -343,7 +343,7 @@
       this._probeBot = bot;
       var pending = fetch(
         "/api/auth?bot_name=" + encodeURIComponent(bot),
-        { credentials: "same-origin" },
+        { credentials: "same-origin", mode: "same-origin", cache: "no-store", redirect: "error" },
       )
         .then(function (response) {
           return response.ok ? response.json() : null;
@@ -442,6 +442,9 @@
     fetch: function (input, init) {
       var self = this;
       var version = S._credentialVersion;
+      var userId = this.isAuthenticated() && this.auth.user_id;
+      var botId = this.auth?.bot_id;
+      var botName = this._probeBot;
       var request = typeof Request !== "undefined" && input instanceof Request;
       try {
         var url = new URL(request ? input.url : input, document.baseURI || window.location.href);
@@ -473,8 +476,13 @@
         if (version !== S._credentialVersion || response.status !== 401 ||
             (request && input.bodyUsed) ||
             (options.body && typeof options.body.getReader === "function")) return response;
-        return self.probe(null, true).then(function () {
-          if (version !== S._credentialVersion) return response;
+        // Another tab can replace an HttpOnly cookie without touching our
+        // in-memory version. Do not replay an old action under its new owner.
+        if (!userId || self._probeBot !== botName || self.auth?.user_id !== userId) return response;
+        return self.probe(botName, true).then(function (auth) {
+          if (version !== S._credentialVersion || !self.isAuthenticated() ||
+              auth?.user_id !== userId || auth.bot_id !== botId ||
+              self._probeBot !== botName || self.auth !== auth) return response;
           var retry = Object.assign({}, options);
           var retryHeaders = new Headers(headers);
           var fresh = self.token();

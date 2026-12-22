@@ -159,6 +159,11 @@ fn session_fetch_checks_the_destination_before_attaching_credentials() {
         check(before_token.contains(guard), &format!("session request requires {guard}"));
     }
     check(retry.contains("input.bodyUsed"), "consumed requests are never replayed");
+    let (guards, _) = retry.split_once("var retry = Object.assign").expect("retry");
+    for guard in ["!userId", "auth?.user_id !== userId", "auth.bot_id !== botId",
+                  "self._probeBot !== botName", "self.auth !== auth", "!self.isAuthenticated()"] {
+        check(guards.contains(guard), &format!("reject stale 401 before replay: {guard}"));
+    }
     check(retry.contains("freshCsrf = GBSecurity.getCsrfToken()"), "retry renews CSRF");
     check(retry.contains(r#"retryHeaders.delete("X-CSRF-Token")"#), "retry drops stale nonce");
 }
