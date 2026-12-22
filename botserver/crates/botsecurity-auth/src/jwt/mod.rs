@@ -60,6 +60,41 @@ mod tests {
     }
 
     #[test]
+    fn test_refresh_tokens_keep_distinct_identifiers() -> anyhow::Result<()> {
+        let manager = create_test_manager();
+        let pair = manager.generate_token_pair(Uuid::new_v4())?;
+        let refresh = manager.validate_refresh_token(&pair.refresh_token)?;
+        let access = manager.validate_access_token(&pair.access_token)?;
+        assert!(refresh.jti != access.jti);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn test_refresh_token_has_one_consumer() -> anyhow::Result<()> {
+        let manager = create_test_manager();
+        let owner = Uuid::new_v4();
+        let pair = manager.generate_token_pair(owner)?;
+        let (first, second) = tokio::join!(
+            manager.refresh_tokens(&pair.refresh_token),
+            manager.refresh_tokens(&pair.refresh_token)
+        );
+        assert_ne!(first.is_ok(), second.is_ok());
+        let successor = first.or(second)?;
+        assert_eq!(
+            manager
+                .validate_access_token(&successor.access_token)?
+                .user_id()?,
+            owner
+        );
+        assert!(manager.refresh_tokens(&pair.refresh_token).await.is_err());
+        assert!(manager
+            .refresh_tokens(&successor.refresh_token)
+            .await
+            .is_ok());
+        Ok(())
+    }
+
+    #[test]
     fn test_generate_token_pair() {
         let manager = create_test_manager();
         let user_id = Uuid::new_v4();

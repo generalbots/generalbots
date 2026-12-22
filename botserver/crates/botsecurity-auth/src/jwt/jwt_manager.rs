@@ -239,13 +239,11 @@ impl JwtManager {
     pub async fn refresh_tokens(&self, refresh_token: &str) -> Result<TokenPair> {
         let claims = self.validate_refresh_token(refresh_token)?;
 
-        if self.blacklist.contains(&claims.jti).await {
+        let user_id = claims.user_id()?;
+        let entry = self.revocation_record(&claims.jti, claims.exp)?;
+        if !self.blacklist.insert_if_absent(entry).await? {
             return Err(anyhow!("Refresh token has been revoked"));
         }
-
-        let user_id = claims.user_id()?;
-
-        self.revoke_token_with_expiry(&claims.jti, claims.exp).await?;
 
         let new_pair = self.generate_token_pair_with_claims(
             user_id,

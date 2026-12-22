@@ -44,11 +44,8 @@ impl RedisBlacklistStore {
     fn key(jti: &str) -> String {
         format!("{}{}", BLACKLIST_KEY_PREFIX, jti)
     }
-}
 
-#[async_trait::async_trait]
-impl BlacklistStore for RedisBlacklistStore {
-    async fn insert(&self, entry: BlacklistEntry) -> Result<()> {
+    async fn store_entry(&self, entry: BlacklistEntry, only_if_new: bool) -> Result<bool> {
         let mut conn = self
             .client
             .get_multiplexed_async_connection()
@@ -60,13 +57,31 @@ impl BlacklistStore for RedisBlacklistStore {
         // deadline, even when the request arrives partway through a second.
         let ttl_ms = (entry.expires_at - Utc::now()).num_milliseconds().max(0) + 1;
 
-        redis::cmd("PSETEX")
+        let mut command = redis::cmd("SET");
+        command
             .arg(Self::key(&entry.jti))
-            .arg(ttl_ms)
-            .arg(&value)
-            .query_async::<()>(&mut conn)
+            .arg(value)
+            .arg("PX")
+            .arg(ttl_ms);
+        if only_if_new {
+            command.arg("NX");
+        }
+        command
+            .query_async::<Option<String>>(&mut conn)
             .await
+            .map(|reply| reply.is_some())
             .map_err(|e| anyhow::anyhow!("Failed to store revoked token ({:?})", e.kind()))
+    }
+}
+
+#[async_trait::async_trait]
+impl BlacklistStore for RedisBlacklistStore {
+    async fn insert(&self, entry: BlacklistEntry) -> Result<()> {
+        self.store_entry(entry, false).await.map(|_| ())
+    }
+
+    async fn insert_if_absent(&self, entry: BlacklistEntry) -> Result<bool> {
+        self.store_entry(entry, true).await
     }
 
     async fn contains(&self, jti: &str) -> bool {

@@ -63,6 +63,12 @@ pub trait BlacklistStore: Send + Sync {
     /// Stores a revocation entry.
     async fn insert(&self, entry: BlacklistEntry) -> Result<()>;
 
+    /// Consume a refresh token once. A backend must implement this as a
+    /// single conditional write. A separate lookup and insert can race.
+    async fn insert_if_absent(&self, _entry: BlacklistEntry) -> Result<bool> {
+        Err(anyhow::anyhow!("Atomic token consumption is unsupported"))
+    }
+
     /// Returns `true` when the given JTI is currently revoked.
     async fn contains(&self, jti: &str) -> bool;
 
@@ -116,6 +122,17 @@ impl BlacklistStore for InMemoryBlacklistStore {
         let mut entries = self.entries.write().await;
         entries.insert(entry.jti.clone(), entry);
         Ok(())
+    }
+
+    async fn insert_if_absent(&self, entry: BlacklistEntry) -> Result<bool> {
+        use std::collections::hash_map::Entry;
+
+        let mut entries = self.entries.write().await;
+        if let Entry::Vacant(slot) = entries.entry(entry.jti.clone()) {
+            slot.insert(entry);
+            return Ok(true);
+        }
+        Ok(false)
     }
 
     async fn contains(&self, jti: &str) -> bool {
@@ -175,6 +192,16 @@ mod tests {
         let revoked_at = now() - chrono::Duration::seconds(revoked_ago_secs);
         let expires_at = now() - chrono::Duration::seconds(expires_ago_secs);
         BlacklistEntry::new(jti.to_string(), revoked_at, expires_at)
+    }
+
+    #[tokio::test]
+    async fn a_conditional_write_cannot_replace_an_existing_revocation() -> Result<()> {
+        let store = InMemoryBlacklistStore::new();
+        let first = entry("fixture", 10, -300);
+        assert!(store.insert_if_absent(first.clone()).await?);
+        assert!(!store.insert_if_absent(entry("fixture", 1, 1)).await?);
+        assert_eq!(store.entries.read().await.get("fixture"), Some(&first));
+        Ok(())
     }
 
     #[tokio::test]
