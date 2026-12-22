@@ -46,41 +46,25 @@
     }
 
     init() {
-      this.loadStoredUser();
-      this.setupTokenRefresh();
+      this.generation = 0;
+      this.profileRequest = 0;
+      window.addEventListener("gb:session:cleared", () => this.resetLocalSession());
     }
 
-    loadStoredUser() {
-      try {
-        const userData = localStorage.getItem(AUTH_STORAGE_KEYS.USER_DATA);
-        if (userData) {
-          this.currentUser = JSON.parse(userData);
-        }
-      } catch (e) {
-        console.warn("Failed to load stored user data:", e);
-        this.clearAuth();
-      }
+    requestKey() {
+      return JSON.stringify([this.generation, window.GBSession?.credentialVersion?.()]);
     }
 
-    setupTokenRefresh() {
-      const expiresAt = localStorage.getItem(AUTH_STORAGE_KEYS.TOKEN_EXPIRES);
-      if (expiresAt) {
-        const expiresMs = parseInt(expiresAt, 10) - Date.now();
-        const refreshMs = expiresMs - 5 * 60 * 1000;
-
-        if (refreshMs > 0) {
-          this.tokenRefreshTimer = setTimeout(() => {
-            this.refreshToken();
-          }, refreshMs);
-        } else if (expiresMs > 0) {
-          this.refreshToken();
-        } else {
-          gbLog.debug(
-            "[AuthService] Token already expired at startup, clearing auth (no redirect)",
-          );
-          this.clearAuth();
-        }
-      }
+    setupTokenRefresh(expiresIn) {
+      clearTimeout(this.tokenRefreshTimer);
+      this.tokenRefreshTimer = null;
+      const ttl = Number(expiresIn) * 1000;
+      if (!Number.isFinite(ttl) || ttl <= 0) return;
+      const key = this.requestKey();
+      const delay = Math.min(ttl - Math.min(ttl / 5, 300000), 2147483647);
+      this.tokenRefreshTimer = setTimeout(() => {
+        if (this.requestKey() === key) this.refreshToken();
+      }, delay);
     }
 
     setupInterceptors() {

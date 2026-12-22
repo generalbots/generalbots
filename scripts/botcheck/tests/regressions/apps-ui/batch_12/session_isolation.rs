@@ -153,25 +153,19 @@ pub fn run_isolation() -> Checker {
     let root = repo_root();
     let auth = read_root_file(&root, "botui/ui/suite/js/auth-service/02_users.js");
     c.check(
-        auth.contains("const storage = remember ? localStorage : sessionStorage;"),
-        "storeTokens keeps the persistence choice",
+        auth.contains("this.remember = !!remember;")
+            && auth.contains("window.GBSecurity.setTokens(data.access_token, data.refresh_token, data.expires_in, this.remember)"),
+        "the shared resolver receives the persistence choice",
     );
-    let re_token_store = Regex::new(r"storage\.setItem\(\s*AUTH_STORAGE_KEYS\.ACCESS_TOKEN")
+    let credential_store = Regex::new(r"\.setItem\(\s*AUTH_STORAGE_KEYS\.(ACCESS_TOKEN|REFRESH_TOKEN)")
         .ok()
         .map(|re| re.is_match(&auth))
-        .unwrap_or(false);
-    let re_local_store =
-        Regex::new(r"localStorage\.setItem\(\s*AUTH_STORAGE_KEYS\.ACCESS_TOKEN")
-            .ok()
-            .map(|re| re.is_match(&auth))
-            .unwrap_or(true);
-    c.check(re_token_store, "access token goes to the chosen store");
+        .unwrap_or(true);
+    c.check(!credential_store, "credentials must stay out of browser storage");
+    c.check(auth.contains("transient.delete(this)"), "discard transient credentials");
+    c.check(auth.contains("key !== this.requestKey() || !data.access_token"), "reject late refreshes");
     c.check(
-        !re_local_store,
-        "access token is never forced into localStorage",
-    );
-    c.check(
-        auth.contains("GBSessionIsolation.clearAll"),
+        auth.contains("GBSessionIsolation?.clearAll"),
         "logout clears identity-scoped local state",
     );
     c.check(

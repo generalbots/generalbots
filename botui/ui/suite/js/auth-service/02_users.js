@@ -6,6 +6,8 @@
   var AUTH_STORAGE_KEYS = N.AUTH_STORAGE_KEYS;
   var AUTH_ENDPOINTS = N.AUTH_ENDPOINTS;
   var USER_ENDPOINTS = N.USER_ENDPOINTS;
+  // Standalone hosts without the shared bootstrap retain credentials only in memory.
+  const transient = new WeakMap();
 
   Object.assign(AuthService.prototype, {
     async logout() {
@@ -81,100 +83,75 @@
     },
 
     async refreshToken() {
-      const refreshToken =
-        localStorage.getItem(AUTH_STORAGE_KEYS.REFRESH_TOKEN) ||
-        sessionStorage.getItem(AUTH_STORAGE_KEYS.REFRESH_TOKEN);
-      if (!refreshToken) {
-        return false;
-      }
-
+      const refreshToken = window.GBSecurity?.getRefreshToken
+        ? window.GBSecurity.getRefreshToken() : transient.get(this)?.refresh;
+      if (!refreshToken) return false;
+      const key = this.requestKey();
       try {
         const response = await fetch(AUTH_ENDPOINTS.REFRESH, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            refresh_token: refreshToken,
-          }),
+          method: "POST", credentials: "same-origin", mode: "same-origin",
+          redirect: "error", cache: "no-store",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ refresh_token: refreshToken }),
         });
-
+        if (key !== this.requestKey()) return false;
         if (!response.ok) {
-          this.handleTokenExpired();
+          if (response.status === 401) this.handleTokenExpired();
           return false;
         }
-
         const data = await response.json();
-        if (data.access_token) {
-          this.storeTokens(
-            data,
-            !!localStorage.getItem(AUTH_STORAGE_KEYS.REMEMBER_ME),
-          );
-          return true;
-        }
-
-        return false;
-      } catch (error) {
-        console.error("Token refresh failed:", error);
-        this.handleTokenExpired();
+        if (key !== this.requestKey() || !data.access_token) return false;
+        this.storeTokens(data, this.remember);
+        return true;
+      } catch (_) {
+        gbLog.warn("[AuthService] Token refresh unavailable");
         return false;
       }
+    },
+
+    removeLegacyKeys() {
+      Object.values(AUTH_STORAGE_KEYS).forEach((key) => {
+        try { localStorage.removeItem(key); } catch (_) { /* private mode */ }
+        try { sessionStorage.removeItem(key); } catch (_) { /* private mode */ }
+      });
     },
 
     storeTokens(data, remember) {
-      // #3572 — honor the caller's persistence choice. The previous version
-      // computed `storage` and then wrote every token to localStorage, so a
-      // non-remembered login survived the browser session and crossed an
-      // account switch.
-      const storage = remember ? localStorage : sessionStorage;
-
-      if (data.access_token) {
-        storage.setItem(AUTH_STORAGE_KEYS.ACCESS_TOKEN, data.access_token);
-      }
-
-      if (data.refresh_token) {
-        storage.setItem(AUTH_STORAGE_KEYS.REFRESH_TOKEN, data.refresh_token);
-      }
-
-      if (data.expires_in) {
-        const expiresAt = Date.now() + data.expires_in * 1000;
-        storage.setItem(AUTH_STORAGE_KEYS.TOKEN_EXPIRES, expiresAt.toString());
-      }
-
-      if (remember) {
-        localStorage.setItem(AUTH_STORAGE_KEYS.REMEMBER_ME, "true");
+      this.generation++;
+      this.remember = !!remember;
+      this.removeLegacyKeys();
+      transient.delete(this);
+      if (window.GBSecurity?.setTokens) {
+        window.GBSecurity.setTokens(data.access_token, data.refresh_token, data.expires_in, this.remember);
       } else {
-        localStorage.removeItem(AUTH_STORAGE_KEYS.REMEMBER_ME);
+        transient.set(this, {
+          access: data.access_token, refresh: data.refresh_token,
+          expires: data.expires_in ? Date.now() + Number(data.expires_in) * 1000 : Infinity
+        });
       }
+      this.setupTokenRefresh(data.expires_in);
+    },
 
-      this.setupTokenRefresh();
+    resetLocalSession() {
+      this.generation++;
+      clearTimeout(this.tokenRefreshTimer);
+      this.tokenRefreshTimer = null;
+      this.remember = false;
+      transient.delete(this);
+      this.removeLegacyKeys();
+      this.currentUser = null;
+      document.body?.classList.remove("authenticated", "is-admin");
     },
 
     clearAuth() {
-      if (this.tokenRefreshTimer) {
-        clearTimeout(this.tokenRefreshTimer);
-        this.tokenRefreshTimer = null;
+      if (window.GBSecurity?.clearTokens) {
+        window.GBSecurity.clearTokens();
+        return;
       }
-
-      Object.values(AUTH_STORAGE_KEYS).forEach((key) => {
-        localStorage.removeItem(key);
-        sessionStorage.removeItem(key);
-      });
-      if (window.GBSessionIsolation &&
-          typeof window.GBSessionIsolation.clearAll === "function") {
-        window.GBSessionIsolation.clearAll();
-      }
-
-      this.currentUser = null;
-      // A cookie-only session has no token in storage; the in-memory boot
-      // probe is the only local marker, and leaving it set kept Drive
-      // hydrating after the credential was gone.
-      try {
-        window.__GB_SESSION__ = null;
-        window.__GB_COOKIE_SESSION__ = false;
-      } catch (error) {
-        console.warn("Could not clear the session probe:", error);
-      }
+      window.__GB_SESSION__ = null;
+      window.__GB_COOKIE_SESSION__ = false;
+      window.GBSessionIsolation?.clearAll?.();
+      window.dispatchEvent(new CustomEvent("gb:session:cleared"));
     },
 
     handleTokenExpired() {
@@ -195,38 +172,14 @@
     },
 
     getAccessToken() {
-      try {
-        if (window.GBSession && typeof window.GBSession.token === "function") {
-          const live = window.GBSession.token();
-          if (live) return live;
-        }
-      } catch (e) { /* core session unavailable */ }
-      return (
-        localStorage.getItem(AUTH_STORAGE_KEYS.ACCESS_TOKEN) ||
-        sessionStorage.getItem(AUTH_STORAGE_KEYS.ACCESS_TOKEN)
-      );
+      if (window.GBSession?.token) return window.GBSession.token();
+      if (window.GBSecurity?.getToken) return window.GBSecurity.getToken();
+      const credentials = transient.get(this);
+      return credentials && Date.now() < credentials.expires ? credentials.access : null;
     },
 
     isAuthenticated() {
-      try {
-        if (window.GBSession && typeof window.GBSession.isAuthenticated === "function" &&
-            window.GBSession.isAuthenticated()) {
-          return true;
-        }
-      } catch (e) { /* fall through to the cookie-session flag */ }
-      const token = this.getAccessToken();
-      const expiresAt = localStorage.getItem(AUTH_STORAGE_KEYS.TOKEN_EXPIRES);
-
-      if (!token) {
-        /* #SSO — the HttpOnly cookie is a session the page cannot read. */
-        return !!window.__GB_COOKIE_SESSION__;
-      }
-
-      if (expiresAt && Date.now() > parseInt(expiresAt, 10)) {
-        return false;
-      }
-
-      return true;
+      return !!(this.getAccessToken() || window.GBSession?.isAuthenticated?.() || window.__GB_COOKIE_SESSION__);
     },
 
     getCurrentUser() {
