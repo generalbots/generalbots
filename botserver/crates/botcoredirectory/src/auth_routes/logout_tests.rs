@@ -161,6 +161,45 @@ fn cookie_is_resolved_when_no_bearer_is_present() {
 }
 
 #[test]
+fn split_cookies_are_revoked_once_and_ambiguous_identity_is_refused() {
+    let mut headers = HeaderMap::new();
+    headers.append(header::COOKIE, HeaderValue::from_static("unrelated=1"));
+    headers.append(
+        header::COOKIE,
+        HeaderValue::from_static("gb-access-token=one"),
+    );
+    headers.append(
+        header::COOKIE,
+        HeaderValue::from_static("gb-access-token=one"),
+    );
+    assert_eq!(
+        super::current_session_token(&headers).as_deref(),
+        Some("one")
+    );
+    headers.append(
+        header::COOKIE,
+        HeaderValue::from_static("gb-access-token=two"),
+    );
+    assert!(super::current_session_token(&headers).is_none());
+    assert_eq!(presented_tokens(&headers), vec!["one", "two"]);
+    headers.append(
+        header::AUTHORIZATION,
+        HeaderValue::from_static("bearer two"),
+    );
+    assert_eq!(
+        super::current_session_token(&headers).as_deref(),
+        Some("two")
+    );
+    assert_eq!(presented_tokens(&headers), vec!["two", "one"]);
+    headers.append(
+        header::AUTHORIZATION,
+        HeaderValue::from_static("Bearer three"),
+    );
+    assert!(super::current_session_token(&headers).is_none());
+    assert_eq!(presented_tokens(&headers), vec!["two", "three", "one"]);
+}
+
+#[test]
 fn bearer_stays_canonical_and_distinct_cookie_is_also_revoked() {
     let headers = platform_headers(Some((
         "authorization",

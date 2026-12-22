@@ -51,22 +51,56 @@ async fn revoke_presented_tokens(
     }
 }
 
-/// Distinct credentials carried by the request, header first then cookie.
+/// Distinct credentials carried by the request, header first then cookies.
+/// A host-only and domain cookie can coexist during a scope migration.
 fn presented_tokens(headers: &axum::http::HeaderMap) -> Vec<String> {
-    let mut tokens: Vec<String> = Vec::new();
-    if let Some(header_token) = headers
-        .get(header::AUTHORIZATION)
-        .and_then(|v| v.to_str().ok())
-        .and_then(|auth| auth.strip_prefix("Bearer "))
-    {
-        tokens.push(header_token.to_string());
+    let mut seen = std::collections::HashSet::new();
+    bearer_tokens(headers)
+        .chain(access_token_cookies(headers))
+        .filter(|value| seen.insert(*value))
+        .map(str::to_owned)
+        .collect()
+}
+
+fn bearer_tokens(headers: &axum::http::HeaderMap) -> impl Iterator<Item = &str> {
+    headers
+        .get_all(header::AUTHORIZATION)
+        .into_iter()
+        .filter_map(|field| {
+            let (scheme, token) = field.to_str().ok()?.split_once(' ')?;
+            let token = token.trim();
+            (scheme.eq_ignore_ascii_case("Bearer") && !token.is_empty()).then_some(token)
+        })
+}
+
+fn access_token_cookies(headers: &axum::http::HeaderMap) -> impl Iterator<Item = &str> {
+    use botsecurity::botsecurity_auth::sso_cookie::ACCESS_TOKEN_COOKIE;
+
+    headers
+        .get_all(header::COOKIE)
+        .into_iter()
+        .filter_map(|field| field.to_str().ok())
+        .flat_map(|cookies| cookies.split(';'))
+        .filter_map(|pair| {
+            let (name, value) = pair.trim().split_once('=')?;
+            let value = value.trim();
+            (name == ACCESS_TOKEN_COOKIE && !value.is_empty()).then_some(value)
+        })
+}
+
+/// Logout consumes all distinct credentials. Identity resolution selects
+/// one unambiguous credential, with explicit Bearer authentication first.
+fn current_session_token(headers: &axum::http::HeaderMap) -> Option<String> {
+    fn unique<'a>(mut tokens: impl Iterator<Item = &'a str>) -> Option<String> {
+        let first = tokens.next()?;
+        tokens.all(|token| token == first).then(|| first.to_owned())
     }
-    if let Some(cookie_token) = access_token_cookie(headers) {
-        if !tokens.iter().any(|seen| seen == &cookie_token) {
-            tokens.push(cookie_token);
-        }
+
+    if headers.contains_key(header::AUTHORIZATION) {
+        unique(bearer_tokens(headers))
+    } else {
+        unique(access_token_cookies(headers))
     }
-    tokens
 }
 
 /// Revokes one credential: the opaque session (cache + persisted store) and,
@@ -132,53 +166,15 @@ async fn revoke_token(token_str: &str) -> Result<(), (StatusCode, Json<ErrorResp
     Ok(())
 }
 
-/// The `gb-access-token` cookie the login/SSO hop sets `HttpOnly`.
-///
-/// Page JavaScript cannot read it, so `/api/auth/me` has to resolve it here
-/// or a cookie-only browser session is reported as anonymous even though the
-/// auth middleware accepted the same cookie for the request.
-fn access_token_cookie(headers: &axum::http::HeaderMap) -> Option<String> {
-    headers
-        .get(header::COOKIE)
-        .and_then(|v| v.to_str().ok())
-        .and_then(|cookies| {
-            cookies.split(';').find_map(|pair| {
-                let (name, value) = pair.trim().split_once('=')?;
-                (name == "gb-access-token" && !value.is_empty()).then(|| value.to_string())
-            })
-        })
-}
-
 pub async fn get_current_user(
     State(_state): State<Arc<AppState>>,
     headers: axum::http::HeaderMap,
 ) -> Json<CurrentUserResponse> {
-    let header_token = headers
-        .get(header::AUTHORIZATION)
-        .and_then(|v| v.to_str().ok())
-        .and_then(|auth| auth.strip_prefix("Bearer "))
-        .map(str::to_string);
-    let session_token = header_token.or_else(|| access_token_cookie(&headers));
+    let session_token = current_session_token(&headers);
 
     match session_token.as_deref() {
         None => {
-            info!("get_current_user: no authorization header - returning anonymous user");
-            Json(CurrentUserResponse {
-                id: None,
-                username: None,
-                email: None,
-                first_name: None,
-                last_name: None,
-                display_name: None,
-                roles: None,
-                organization_id: None,
-                bucket: None,
-                avatar_url: None,
-                is_anonymous: true,
-            })
-        }
-        Some("") => {
-            info!("get_current_user: empty authorization token - returning anonymous user");
+            info!("get_current_user: no unambiguous credential, returning anonymous user");
             Json(CurrentUserResponse {
                 id: None,
                 username: None,
