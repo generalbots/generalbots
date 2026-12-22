@@ -16,7 +16,8 @@ function appScope(el) {
     (el.closest('[data-app-id], [data-gb-window-app], [id^="window-body-"], .gb-app'))) || document;
 }
 
-const taxRoot = appScope(document.currentScript);
+const taxScope = appScope(document.currentScript);
+const taxRoot = taxScope.querySelector('[data-gb-app="tax"]') || taxScope;
 const currentDate = taxRoot.querySelector('#currentDate');
 if (currentDate) {
   currentDate.textContent = gbFormatDate(new Date(), { locale: 'pt-BR',
@@ -63,19 +64,6 @@ taxRoot.querySelectorAll('.tab').forEach(tab => {
 });
 
 window.GBTaxActivateTab = activateTab;
-
-taxRoot.querySelectorAll('[data-close]').forEach(btn => {
-  btn.addEventListener('click', () => {
-    const modal = taxRoot.querySelector(`#${btn.dataset.close}`);
-    if (modal) modal.classList.remove('active');
-  });
-});
-
-taxRoot.querySelectorAll('.modal-overlay').forEach(overlay => {
-  overlay.addEventListener('click', (e) => {
-    if (e.target === overlay) overlay.classList.remove('active');
-  });
-});
 
 function t(key, fallback, params) {
   return window.gbT ? window.gbT(key, fallback, params) : fallback;
@@ -355,7 +343,7 @@ async function postNfe() {
     } else {
       throw new Error(t('tax-nfe-invalid-response', 'The server did not confirm the NF-e'));
     }
-    document.getElementById('nfeModal').classList.remove('active');
+    TaxValidation.closeDialog(taxRoot.querySelector('#nfeModal'));
     loadAll();
   } catch (err) {
     setSubmitState('rejected');
@@ -385,7 +373,7 @@ async function postNfse() {
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     setSubmitState('accepted', t('tax-nfse-issued', 'NFS-e issued successfully'));
     showToast(t('tax-nfse-issued', 'NFS-e issued successfully'));
-    document.getElementById('nfseModal').classList.remove('active');
+    TaxValidation.closeDialog(taxRoot.querySelector('#nfseModal'));
     loadAll();
   } catch (err) {
     setSubmitState('rejected');
@@ -417,7 +405,7 @@ async function postCte() {
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     setSubmitState('accepted', t('tax-cte-issued', 'CT-e issued successfully'));
     showToast(t('tax-cte-issued', 'CT-e issued successfully'));
-    document.getElementById('cteModal').classList.remove('active');
+    TaxValidation.closeDialog(taxRoot.querySelector('#cteModal'));
     loadAll();
   } catch (err) {
     setSubmitState('rejected');
@@ -426,17 +414,7 @@ async function postCte() {
   }
 }
 
-document.getElementById('btnEmitirNfe').addEventListener('click', () => {
-  document.getElementById('nfeModal').classList.add('active');
-});
-
-document.getElementById('btnEmitirNfse').addEventListener('click', () => {
-  document.getElementById('nfseModal').classList.add('active');
-});
-
-document.getElementById('btnEmitirCte').addEventListener('click', () => {
-  document.getElementById('cteModal').classList.add('active');
-});
+TaxValidation.bindDialogs(taxRoot);
 
 document.getElementById('btnSalvarNfe').addEventListener('click', postNfe);
 document.getElementById('btnSalvarNfse').addEventListener('click', postNfse);

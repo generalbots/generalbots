@@ -41,6 +41,48 @@
     return month + " " + now.getFullYear();
   }
 
+  function closeDialog(overlay) {
+    if (!overlay || !overlay.classList.contains("active")) return;
+    overlay.classList.remove("active");
+    clearErrors();
+    var trigger = overlay.returnFocus;
+    overlay.returnFocus = null;
+    if (trigger && trigger.isConnected) trigger.focus();
+  }
+
+  function bindDialogs(root) {
+    var summary = root.querySelector("#taxErrorSummary");
+    ["Nfe", "Nfse", "Cte"].forEach(function (kind) {
+      var trigger = root.querySelector("#btnEmitir" + kind);
+      var overlay = root.querySelector("#" + kind.toLowerCase() + "Modal");
+      if (!trigger || !overlay) return;
+      var dialog = overlay.querySelector(".modal");
+      trigger.addEventListener("click", function () {
+        overlay.returnFocus = trigger;
+        if (summary) dialog.querySelector(".modal-body").prepend(summary);
+        overlay.classList.add("active");
+        dialog.scrollTop = 0;
+        dialog.querySelector(".modal-close").focus();
+      });
+      overlay.addEventListener("click", function (event) {
+        if (event.target === overlay || event.target.closest("[data-close]")) closeDialog(overlay);
+      });
+      overlay.addEventListener("keydown", function (event) {
+        if (event.key === "Escape") {
+          event.stopPropagation();
+          closeDialog(overlay);
+        }
+        if (event.key !== "Tab") return;
+        var controls = dialog.querySelectorAll("button:enabled, input:enabled, select:enabled, textarea:enabled");
+        var first = controls[0], last = controls[controls.length - 1];
+        if (first && event.target === (event.shiftKey ? first : last)) {
+          event.preventDefault();
+          (event.shiftKey ? last : first).focus();
+        }
+      });
+    });
+  }
+
   function clearErrors() {
     document.querySelectorAll(".tax-field-error").forEach(function (node) { node.remove(); });
     document.querySelectorAll(".tax-field-invalid").forEach(function (node) {
@@ -305,6 +347,8 @@
   }
 
   window.GBTaxValidation = {
+    bindDialogs: bindDialogs,
+    closeDialog: closeDialog,
     label: label,
     period: period,
     validate: validate,
