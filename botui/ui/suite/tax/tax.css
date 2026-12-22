@@ -297,7 +297,16 @@
 @container tax-content (max-width: 768px) {
   [data-gb-app="tax"] .header{ flex-wrap: wrap; gap: 12px; padding: 12px 16px; }
   [data-gb-app="tax"] .header-actions{ flex-wrap: wrap; min-width: 0; }
-  [data-gb-app="tax"] .stats-grid{ grid-template-columns: 1fr 1fr; gap: 12px; padding: 12px; }
+  [data-gb-app="tax"] .stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--id-space-3);
+    padding: var(--id-space-3);
+  }
+  [data-gb-app="tax"] .stat-card { padding: var(--id-space-3); overflow-wrap: anywhere; }
+  [data-gb-app="tax"] .stat-card .value { font-size: var(--id-text-lg); }
+  [data-gb-app="tax"] .sped-card { min-width: 0; overflow-wrap: anywhere; }
+  [data-gb-app="tax"] .sped-card .actions { flex-wrap: wrap; }
+  [data-gb-app="tax"] :is(.tab, .btn) { min-height: 44px; }
   [data-gb-app="tax"] .content{ padding: 12px; }
   [data-gb-app="tax"] .tabs{ padding: 8px 12px; }
   [data-gb-app="tax"] .sped-grid{ grid-template-columns: 1fr; }
@@ -312,6 +321,10 @@
   [data-gb-app="tax"] .modal-header, [data-gb-app="tax"] .modal-footer{ flex-wrap: wrap; gap: 8px; }
   [data-gb-app="tax"] .modal-footer .btn{ flex: 1 1 auto; justify-content: center; min-height: 44px; }
 }
+@container tax-content (max-width: 360px) {
+  [data-gb-app="tax"] .stats-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   [data-gb-app="tax"] *, [data-gb-app="tax"] *::before, [data-gb-app="tax"] *::after{
     animation-duration: 0.01ms !important;
@@ -356,6 +369,7 @@
 }
 .tax-field-invalid { border-color: var(--id-danger) !important; }
 .tax-field-error { margin: 2px 0 0; color: var(--id-danger-text); font-size: var(--text-2xs); }
+.tax-submit-status[hidden] { display: none; }
 .tax-submit-status {
   margin-top: var(--id-space-2);
   display: flex;
