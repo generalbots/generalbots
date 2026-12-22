@@ -76,3 +76,21 @@
         grid-template-columns: 1fr;
     }
 }
+
+.products-table-scroll {
+    flex: none;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+}
+.products-table-scroll:focus-visible {
+    outline: 2px solid var(--id-accent);
+    outline-offset: -2px;
+}
+.products-table-scroll .products-table {
+    min-inline-size: 48rem;
+    overflow-wrap: anywhere;
+}
+#products-pricelists-view .products-table { min-inline-size: 56rem; }
+.products-table-scroll :is(button, a) { min-block-size: 44px; }

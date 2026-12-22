@@ -3,21 +3,20 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/products/products-catalog.css?v=2">
 <link rel="stylesheet" href="/suite/products/products-forms.css?v=2">
-<link rel="stylesheet" href="/suite/products/products-responsive.css?v=2">
+<link rel="stylesheet" href="/suite/products/products-responsive.css?v=3">
 <link rel="stylesheet" href="/suite/products/products-compare.css?v=3">
 <link rel="stylesheet" href="/suite/products/products-cloud.css?v=1">
 <div class="gb-state gb-state-loading" role="status" aria-live="polite" aria-atomic="true"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
 <div class="gb-state gb-state-error" role="alert" aria-live="assertive" aria-atomic="true"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
 <script src="/suite/js/vendor/htmx.min.js"></script>
 <div class="products-container">
-    <!-- Header -->
     <header class="products-header">
         <div class="products-header-left">
             <h1 data-i18n="products-title">Products</h1>
             <nav class="products-tabs">
                 <button class="products-tab active" data-view="catalog" data-i18n="products-catalog">Catalog</button>
-                <button class="products-tab" data-view="services" data-i18n="products-services">Services</button>
-                <button class="products-tab" data-view="pricelists" data-i18n="products-pricelists">Price Lists</button>
+                <button class="products-tab" id="products-tab-services" data-view="services" data-i18n="products-services">Services</button>
+                <button class="products-tab" id="products-tab-pricelists" data-view="pricelists" data-i18n="products-pricelists">Price Lists</button>
                 <button class="products-tab" data-view="cloud" data-i18n="products-sell-in-cloud">Sell in Cloud</button>
             </nav>
         </div>
@@ -43,14 +42,11 @@
             </button>
         </div>
     </header>
-    <!-- Search Results -->
     <div id="products-search-results" class="products-search-results" role="region" aria-live="polite" aria-atomic="false" aria-relevant="additions text" aria-label="Search results"></div>
 
-    <!-- Dynamic status/feedback announcements -->
     <div id="products-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
     <div id="products-alert" class="sr-only" role="alert" aria-live="assertive" aria-atomic="true"></div>
 
-    <!-- Summary Cards -->
     <div class="products-summary" role="region" aria-label="Product statistics">
         <div class="summary-card">
             <div class="summary-icon products">
@@ -154,7 +150,6 @@
         </div>
     </div>
 
-    <!-- Services View -->
     <div id="products-services-view" class="products-view">
         <div class="products-list-header">
             <div class="list-filters">
@@ -172,33 +167,34 @@
                 <span data-i18n="products-new-service">New Service</span>
             </button>
         </div>
-        <table class="products-table">
-            <thead>
-                <tr>
-                    <th data-i18n="products-col-name">Name</th>
-                    <th data-i18n="products-col-description">Description</th>
-                    <th data-i18n="products-col-type">Type</th>
-                    <th data-i18n="products-col-price">Price</th>
-                    <th data-i18n="products-col-unit">Unit</th>
-                    <th data-i18n="products-col-status">Status</th>
-                    <th data-i18n="products-col-actions">Actions</th>
-                </tr>
-            </thead>
-            <tbody id="services-table-body" hx-get="/api/ui/products/services" hx-trigger="load" aria-live="polite" aria-busy="true"
-                   data-gb-states="table"
-                   data-gb-empty-icon="settings"
-                   data-gb-empty-title="products-state-empty-services-title"
-                   data-gb-empty-title-fallback="No services yet"
-                   data-gb-empty-desc="products-state-empty-services-desc"
-                   data-gb-empty-desc-fallback="Services you offer appear here with their price and unit."
-                   data-gb-empty-action="products-state-empty-services-action"
-                   data-gb-empty-action-fallback="Add your first service"
-                   data-gb-empty-action-target="products-new-service-btn">
-            </tbody>
-        </table>
+        <div class="products-table-scroll" tabindex="0" role="region" aria-labelledby="products-tab-services">
+            <table class="products-table">
+                <thead>
+                    <tr>
+                        <th scope="col" data-i18n="products-col-name">Name</th>
+                        <th scope="col" data-i18n="products-col-description">Description</th>
+                        <th scope="col" data-i18n="products-col-type">Type</th>
+                        <th scope="col" data-i18n="products-col-price">Price</th>
+                        <th scope="col" data-i18n="products-col-unit">Unit</th>
+                        <th scope="col" data-i18n="products-col-status">Status</th>
+                        <th scope="col" data-i18n="products-col-actions">Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="services-table-body" hx-get="/api/ui/products/services" hx-trigger="load" aria-live="polite" aria-busy="true"
+                       data-gb-states="table"
+                       data-gb-empty-icon="settings"
+                       data-gb-empty-title="products-state-empty-services-title"
+                       data-gb-empty-title-fallback="No services yet"
+                       data-gb-empty-desc="products-state-empty-services-desc"
+                       data-gb-empty-desc-fallback="Services you offer appear here with their price and unit."
+                       data-gb-empty-action="products-state-empty-services-action"
+                       data-gb-empty-action-fallback="Add your first service"
+                       data-gb-empty-action-target="products-new-service-btn">
+                </tbody>
+            </table>
+        </div>
     </div>
 
-    <!-- Price Lists View -->
     <div id="products-pricelists-view" class="products-view">
         <div class="products-list-header">
             <div class="list-filters">
@@ -217,31 +213,33 @@
                 <span data-i18n="products-new-pricelist">New Price List</span>
             </button>
         </div>
-        <table class="products-table">
-            <thead>
-                <tr>
-                    <th data-i18n="products-col-name">Name</th>
-                    <th data-i18n="products-col-description">Description</th>
-                    <th data-i18n="products-col-currency">Currency</th>
-                    <th data-i18n="products-col-items">Items</th>
-                    <th data-i18n="products-col-valid-from">Valid From</th>
-                    <th data-i18n="products-col-valid-to">Valid To</th>
-                    <th data-i18n="products-col-default">Default</th>
-                    <th data-i18n="products-col-actions">Actions</th>
-                </tr>
-            </thead>
-            <tbody id="pricelists-table-body" hx-get="/api/ui/products/pricelists" hx-trigger="load" aria-live="polite" aria-busy="true"
-                   data-gb-states="table"
-                   data-gb-empty-icon="dollar"
-                   data-gb-empty-title="products-state-empty-pricelists-title"
-                   data-gb-empty-title-fallback="No price lists yet"
-                   data-gb-empty-desc="products-state-empty-pricelists-desc"
-                   data-gb-empty-desc-fallback="A price list groups products under one currency and validity window."
-                   data-gb-empty-action="products-state-empty-pricelists-action"
-                   data-gb-empty-action-fallback="Create a price list"
-                   data-gb-empty-action-target="products-new-pricelist-btn">
-            </tbody>
-        </table>
+        <div class="products-table-scroll" tabindex="0" role="region" aria-labelledby="products-tab-pricelists">
+            <table class="products-table">
+                <thead>
+                    <tr>
+                        <th scope="col" data-i18n="products-col-name">Name</th>
+                        <th scope="col" data-i18n="products-col-description">Description</th>
+                        <th scope="col" data-i18n="products-col-currency">Currency</th>
+                        <th scope="col" data-i18n="products-col-items">Items</th>
+                        <th scope="col" data-i18n="products-col-valid-from">Valid From</th>
+                        <th scope="col" data-i18n="products-col-valid-to">Valid To</th>
+                        <th scope="col" data-i18n="products-col-default">Default</th>
+                        <th scope="col" data-i18n="products-col-actions">Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="pricelists-table-body" hx-get="/api/ui/products/pricelists" hx-trigger="load" aria-live="polite" aria-busy="true"
+                       data-gb-states="table"
+                       data-gb-empty-icon="dollar"
+                       data-gb-empty-title="products-state-empty-pricelists-title"
+                       data-gb-empty-title-fallback="No price lists yet"
+                       data-gb-empty-desc="products-state-empty-pricelists-desc"
+                       data-gb-empty-desc-fallback="A price list groups products under one currency and validity window."
+                       data-gb-empty-action="products-state-empty-pricelists-action"
+                       data-gb-empty-action-fallback="Create a price list"
+                       data-gb-empty-action-target="products-new-pricelist-btn">
+                </tbody>
+            </table>
+        </div>
     </div>
 
     <!-- Sell in Cloud: seller-local offer drafts, preview and publication -->
