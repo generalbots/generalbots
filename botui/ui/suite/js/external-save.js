@@ -8,24 +8,18 @@ window.GBExternalSave = (function () {
   var cache = null;
   var cacheAt = 0;
 
-  function token() {
-    try {
-      return (
-        (window.getGBAccessToken && window.getGBAccessToken()) ||
-        localStorage.getItem("gb-access-token") ||
-        sessionStorage.getItem("gb-access-token") ||
-        ""
-      );
-    } catch (e) {
-      return "";
-    }
+  function request(path, options) {
+    var init = Object.assign({}, options, {
+      credentials: "same-origin", mode: "same-origin", cache: "no-store"
+    });
+    return window.GBSession && typeof window.GBSession.fetch === "function"
+      ? window.GBSession.fetch(path, init) : fetch(path, init);
   }
 
-  function authHeaders(extra) {
-    var headers = extra || {};
-    var value = token();
-    if (value) headers.Authorization = "Bearer " + value;
-    return headers;
+  function connectionScope() {
+    var session = window.__GB_SESSION__ || {};
+    return JSON.stringify([session.user_id, session.workspace_id, session.bot_id,
+      session.organization_id, session.branch_id]);
   }
 
   function toast(title, message, kind) {
@@ -56,16 +50,23 @@ window.GBExternalSave = (function () {
 
   function connections(force) {
     var now = Date.now();
-    if (!force && cache && now - cacheAt < 60000) return Promise.resolve(cache);
-    return fetch(CONNECTIONS_URL, { headers: authHeaders({}) })
+    var scope = connectionScope();
+    if (!force && cache && cache.scope === scope && now - cacheAt < 60000) {
+      return Promise.resolve(cache.providers);
+    }
+    return request(CONNECTIONS_URL)
       .then(function (res) {
         if (!res.ok) throw new Error("HTTP " + res.status);
         return res.json();
       })
       .then(function (data) {
-        cache = (data && data.providers) || [];
-        cacheAt = Date.now();
-        return cache;
+        if (scope !== connectionScope()) return [];
+        var providers = (data && data.providers) || [];
+        if (window.__GB_SESSION__ && window.__GB_SESSION__.user_id) {
+          cache = { scope: scope, providers: providers };
+          cacheAt = Date.now();
+        }
+        return providers;
       })
       .catch(function () {
         return [];
@@ -224,9 +225,9 @@ window.GBExternalSave = (function () {
     };
     if (options.parentId) body.folder_id = options.parentId;
     if (options.replaceRemoteId) body.replace_remote_id = options.replaceRemoteId;
-    return fetch(UPLOAD_URL, {
+    return request(UPLOAD_URL, {
       method: "POST",
-      headers: authHeaders({ "Content-Type": "application/json" }),
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     }).then(function (res) {
       return res.json().then(function (data) {
@@ -247,10 +248,8 @@ window.GBExternalSave = (function () {
       "&path=" +
       encodeURIComponent(path) +
       "&raw=1";
-    var value = token();
-    var headers = value ? { Authorization: "Bearer " + value } : {};
-    return fetch(url, { headers: headers, credentials: "same-origin" }).then(function (res) {
-      if (!res.ok) throw new Error("HTTP " + res.status + " reading " + path);
+    return request(url).then(function (res) {
+      if (!res.ok) throw new Error("HTTP " + res.status);
       return res.arrayBuffer();
     });
   }

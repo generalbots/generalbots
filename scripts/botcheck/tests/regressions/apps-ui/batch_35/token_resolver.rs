@@ -20,7 +20,6 @@ const SHARED_ONLY: &[&str] = &[
 ];
 
 const LEGACY_READERS: &[&str] = &[
-    "external-save.js",
     "gb-search.js",
     "network-security.js",
     "os-recovery.js",
