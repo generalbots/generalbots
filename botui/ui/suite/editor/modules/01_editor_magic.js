@@ -126,11 +126,22 @@
             window.magicImprovedCode = result.improved_code;
             var root = rootOf(content);
             if (root && root !== document) root.__magicImprovedCode = result.improved_code;
-        } else if (result.suggestions) {
-            content.innerHTML = result.suggestions.map(function (s) {
-                return '<div class="magic-result"><p><strong>' + s.title + "</strong></p>" +
-                    '<p style="color:var(--text-secondary, var(--id-muted));">' + s.description + "</p></div>";
-            }).join("");
+        } else if (Array.isArray(result.suggestions) && result.suggestions.length) {
+            content.replaceChildren();
+            result.suggestions.forEach(function (item) {
+                if (!item || typeof item !== "object") return;
+                var card = document.createElement("div");
+                card.className = "magic-result";
+                var heading = document.createElement("p");
+                var title = document.createElement("strong");
+                title.textContent = typeof item.title === "string" ? item.title : "";
+                heading.appendChild(title);
+                var description = document.createElement("p");
+                description.className = "magic-description";
+                description.textContent = typeof item.description === "string" ? item.description : "";
+                card.append(heading, description);
+                content.appendChild(card);
+            });
         } else {
             content.innerHTML = '<p style="padding:20px;">' + escapeHtml(t("editor-magic-no-suggestions", "Your code looks good! No suggestions at this time.")) + "</p>";
         }

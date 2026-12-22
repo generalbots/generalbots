@@ -7,3 +7,11 @@ fn magic_panel_reserves_space_for_dismissal() {
     assert!(js.contains("magicPanelInvoker.focus({ preventScroll: true })"));
     assert!(js.contains("e.key === 'Escape'"));
 }
+
+#[test]
+fn analysis_suggestions_render_as_text() {
+    let js = include_str!("../../../../../botui/ui/suite/editor/modules/01_editor_magic.js");
+    assert!(js.contains("title.textContent = typeof item.title"));
+    assert!(js.contains("description.textContent = typeof item.description"));
+    assert!(!js.contains("+ s.description +"));
+}
