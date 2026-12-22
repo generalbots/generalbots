@@ -20,6 +20,10 @@ fn issue_3503_meet_device_check_and_private_preview() {
     check(!recordings.contains("onclick="), "do not interpolate recording IDs into event handlers");
     check(recordings.contains("request !== transcription"), "discard transcripts after a room change");
     let files = read("botui/ui/suite/meet/modules/59_recording_files.js");
+    let capture = read("botui/ui/suite/meet/modules/58_recording_capture.js");
+    check(capture.contains("active === take && event.data?.size"), "each recorder owns its chunks");
+    check(capture.contains("if (take.resolve) take.resolve(null)"), "leaving discards a pending blob");
+    check(recordings.contains("pending === operation && active === owner()"), "bind uploads to the room");
     check(!recordings.contains("token=") && !files.contains("token="), "credentials stay out of recording URLs");
     check(files.contains("URL.revokeObjectURL(entry.url)"), "release local recording URLs");
     check(panels.contains("previewAttempt !== attempt"), "release late camera tests");

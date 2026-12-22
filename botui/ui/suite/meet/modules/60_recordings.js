@@ -8,11 +8,8 @@
         timerInterval: null
     };
 
-    var capture = {
-        media: null,
-        chunks: [],
-        audioContext: null
-    };
+    var capture = window.GBMeetInternal.createRecordingCapture();
+    var pending = null;
     function t(key, fallback, params) {
         return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
     }
@@ -90,113 +87,6 @@
         clearInterval(recording.timerInterval);
         recording.timerInterval = null;
     }
-    function closeContext(context) {
-        if (!context) return;
-        try { context.close(); } catch (e) { console.warn("Meet: close audio context", e); }
-    }
-    function mixMeetingAudio() {
-        var AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (!AudioCtx || typeof window.MediaRecorder !== "function") return null;
-        var state = window._meetState || {};
-        var context;
-        try {
-            context = new AudioCtx();
-        } catch (e) {
-            return null;
-        }
-        var destination = context.createMediaStreamDestination();
-        var sources = 0;
-        if (state.localStream && state.localStream.getAudioTracks().length) {
-            try {
-                context.createMediaStreamSource(state.localStream).connect(destination);
-                sources += 1;
-            } catch (e) {
-                console.warn("Meet: local audio could not be mixed", e);
-            }
-        }
-        var remotes = document.querySelectorAll("#video-grid .remote-video video");
-        Array.prototype.forEach.call(remotes, function (video) {
-            if (!video.srcObject) return;
-            try {
-                var source = context.createMediaElementSource(video);
-                source.connect(destination);
-                source.connect(context.destination);
-                sources += 1;
-            } catch (e) {
-                console.warn("Meet: remote audio could not be mixed", e);
-            }
-        });
-        if (!sources) {
-            closeContext(context);
-            return null;
-        }
-        return { context: context, stream: destination.stream };
-    }
-
-    function startCapture() {
-        var mixed = mixMeetingAudio();
-        if (!mixed) return false;
-        var mimeType = "";
-        if (window.MediaRecorder.isTypeSupported) {
-            mimeType = window.MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
-                ? "audio/webm;codecs=opus"
-                : (window.MediaRecorder.isTypeSupported("audio/webm") ? "audio/webm" : "");
-        }
-        try {
-            capture.media = mimeType
-                ? new window.MediaRecorder(mixed.stream, { mimeType: mimeType })
-                : new window.MediaRecorder(mixed.stream);
-        } catch (e) {
-            console.error("Meet: MediaRecorder unavailable", e);
-            closeContext(mixed.context);
-            return false;
-        }
-        capture.chunks = [];
-        capture.audioContext = mixed.context;
-        capture.media.ondataavailable = function (event) {
-            if (event.data && event.data.size) capture.chunks.push(event.data);
-        };
-        capture.media.start(1000);
-        return true;
-    }
-
-    function releaseCapture() {
-        var media = capture.media;
-        if (media && media.state !== "inactive") {
-            media.onstop = null;
-            try { media.stop(); } catch (e) { console.warn("Meet: recorder stop failed", e); }
-        }
-        capture.media = null;
-        capture.chunks = [];
-        closeContext(capture.audioContext);
-        capture.audioContext = null;
-    }
-
-    function stopCapture() {
-        return new Promise(function (resolve) {
-            var media = capture.media;
-            if (!media || media.state === "inactive") {
-                releaseCapture();
-                resolve(null);
-                return;
-            }
-            media.onstop = function () {
-                var blob = capture.chunks.length
-                    ? new Blob(capture.chunks, { type: "audio/webm" })
-                    : null;
-                releaseCapture();
-                resolve(blob);
-            };
-            try {
-                media.stop();
-            } catch (e) {
-                console.warn("Meet: recorder stop failed", e);
-                releaseCapture();
-                resolve(null);
-            }
-        });
-    }
-
     function uploadRecording(recordingId, blob) {
         return apiFetch(roomPath("/recordings/" + encodeURIComponent(recordingId) + "/upload"), {
             method: "POST",
@@ -259,54 +149,74 @@
         return row;
     }
 
+    function stopRequest(url, id) {
+        return apiFetch(url, { method: "POST", body: JSON.stringify({ recording_id: id }) });
+    }
+
+    function login() {
+        return JSON.stringify([window.GBSession?.credentialVersion?.(), window.__GB_SESSION__?.user_id]);
+    }
+
     window.toggleRecording = async function () {
-        var room = roomId();
-        if (!room) {
+        if (pending) return;
+        if (!roomId()) {
             announce(t("meet-recording-join-first", "Join a meeting to record"));
             return;
         }
-        if (!recording.active) {
-            try {
+        var active = owner(), account = login();
+        var operation = pending = {};
+        var stopUrl = roomPath("/recording/stop");
+        function current() { return pending === operation && active === owner(); }
+        try {
+            if (!recording.active) {
                 var result = await apiFetch(roomPath("/recording/start"), {
                     method: "POST",
                     body: JSON.stringify({ enable_transcription: true, transcription_language: "en-US" })
                 });
+                if (!result?.id) throw new Error("No recording ID");
+                if (!current() || !capture.start()) {
+                    if (account === login()) await stopRequest(stopUrl, result.id);
+                    if (current()) announce(t("meet-recording-capture-unavailable", "This browser cannot capture meeting audio"));
+                    return;
+                }
+                recording.owner = active;
                 recording.recordingId = result.id;
-                var capturing = startCapture();
                 setRecordingUI(true);
                 startRecordingTimer();
-                announce(capturing
-                    ? t("meet-recording-started", "Recording started")
-                    : t("meet-recording-capture-unavailable", "This browser cannot capture meeting audio"));
-            } catch (err) {
-                console.error("Failed to start recording:", err);
-                announce(t("meet-recording-failed", "Recording failed: { $error }", { error: err.message }));
+                announce(t("meet-recording-started", "Recording started"));
+                return;
             }
-            return;
-        }
-        var recordingId = recording.recordingId;
-        var blob = await stopCapture();
-        setRecordingUI(false);
-        stopRecordingTimer();
-        recording.recordingId = null;
-
-        try {
-            await apiFetch(roomPath("/recording/stop"), {
-                method: "POST",
-                body: JSON.stringify({ recording_id: recordingId })
-            });
+            if (recording.owner !== active) {
+                clearRecording();
+                return;
+            }
+            var recordingId = recording.recordingId;
+            var blob = await capture.stop();
+            if (!current()) return;
+            clearRecording();
+            await stopRequest(stopUrl, recordingId);
+            if (!current()) return;
             if (blob) {
                 await uploadRecording(recordingId, blob);
-                announce(t("meet-recording-saved", "Recording saved"));
+                if (current()) announce(t("meet-recording-saved", "Recording saved"));
             } else {
                 announce(t("meet-recording-capture-unavailable", "This browser cannot capture meeting audio"));
             }
-        } catch (err) {
-            console.error("Failed to stop recording:", err);
-            announce(t("meet-recording-failed", "Recording failed: { $error }", { error: err.message }));
+            if (current()) loadRecordings();
+        } catch (error) {
+            if (current()) announce(t("meet-recording-failed", "Recording failed: { $error }", { error: error.message }));
+        } finally {
+            if (pending === operation) pending = null;
         }
-        loadRecordings();
     };
+
+    function clearRecording() {
+        stopRecordingTimer();
+        capture.release();
+        setRecordingUI(false);
+        recording.recordingId = null;
+        recording.owner = null;
+    }
     window.openRecordingsPanel = function () {
         var panel = document.getElementById("recordings-panel");
         if (panel) panel.classList.remove("hidden");
@@ -426,19 +336,17 @@
 
     var _origLeaveRoom = window.leaveRoom;
     window.leaveRoom = function () {
+        var sameRoom = recording.owner === owner();
         generation++;
+        pending = null;
         document.getElementById("recordings-list")?.replaceChildren();
         document.getElementById("transcription-text")?.replaceChildren();
         window.GBMeetInternal.releaseRecordingFiles();
-        if (recording.active && recording.recordingId) {
-            var stoppedId = recording.recordingId;
-            apiFetch(roomPath("/recording/stop"), { method: "POST", body: JSON.stringify({ recording_id: stoppedId }) })
+        if (sameRoom && recording.active && recording.recordingId) {
+            stopRequest(roomPath("/recording/stop"), recording.recordingId)
                 .catch(function (err) { console.warn("Meet: stop on leave failed", err); });
         }
-        stopRecordingTimer();
-        releaseCapture();
-        recording.active = false;
-        recording.recordingId = null;
+        clearRecording();
         if (_origLeaveRoom) return _origLeaveRoom.apply(this, arguments);
     };
 })();
