@@ -136,3 +136,17 @@
 }
 .gb-window-narrow .gb-recycle .recycle-main { flex-basis: 100%; }
 .gb-window-narrow .gb-recycle .recycle-list { padding: var(--id-space-2) var(--id-space-3); }
+
+/* Let tall status messages leave the screen along with the toolbar. */
+.gb-window-narrow .gb-recycle {
+    display: block;
+    overflow-y: auto;
+}
+.gb-window-narrow .gb-recycle .recycle-list { overflow: visible; }
+@media (max-width: 600px), (max-height: 480px) {
+    .gb-recycle {
+        display: block;
+        overflow-y: auto;
+    }
+    .gb-recycle .recycle-list { overflow: visible; }
+}
