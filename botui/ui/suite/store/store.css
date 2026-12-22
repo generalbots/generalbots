@@ -335,15 +335,6 @@
   color: var(--id-danger-text);
 }
 
-@media (max-width: 720px) {
-  .store-body:has(.store-detail:not([hidden])) {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(14rem, 50vh);
-    grid-template-rows: auto minmax(14rem, 50dvh);
-    flex-basis: auto;
-  }
-  .store-detail { grid-row: 1; }
-}
 
 /* #4057 — matched task/action shown under the app name. */
 .store-match {
@@ -392,13 +383,26 @@
 }
 /* #4450 — the detail sheet stacks inside a narrow app pane, not just a narrow viewport. */
 @container store-content (max-width: 720px) {
-  .store-body:has(.store-detail:not([hidden])) {
+  .gb-store :is(.store-header, .store-cats, .store-body) { flex: none; }
+  .gb-store .store-body,
+  .gb-store .store-body:has(.store-detail:not([hidden])) {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(14rem, 50vh);
-    grid-template-rows: auto minmax(14rem, 50dvh);
-    flex-basis: auto;
+    grid-template-rows: auto;
+    grid-auto-rows: auto;
   }
-  .store-detail { grid-row: 1; }
+  .gb-store .store-detail { grid-row: 1; }
+  .gb-store :is(.store-detail, .store-grid) { overflow: visible; }
+  .gb-store .store-card { min-width: 0; overflow-wrap: anywhere; }
+  .gb-store .store-card-top > * { min-width: 0; }
+  .gb-store .store-app-icon { flex: none; }
+  .gb-store :is(.store-card-actions, .store-detail-actions, .store-match) button {
+    min-height: 44px;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .gb-store .store-detail-close { flex: 0 0 44px; height: 44px; }
+  .gb-store .store-search { box-sizing: border-box; min-height: 44px; }
 }
 @container store-content (max-width: 520px) {
   .gb-store .store-cats {
@@ -410,5 +414,4 @@
   .gb-store .store-header { align-items: stretch; }
   .gb-store .store-search { flex-basis: 100%; min-width: 0; max-width: none; }
   .gb-store .store-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); }
-  .gb-store .store-detail-close { width: 44px; height: 44px; }
 }
