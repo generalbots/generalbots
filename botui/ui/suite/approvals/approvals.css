@@ -90,7 +90,13 @@
   font-size: var(--text-2xs);
   font-family: inherit;
 }
-.gb-appr-table { width: 100%; border-collapse: collapse; font-size: var(--text-2xs); }
+#apprList {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+#apprList:focus-visible { box-shadow: var(--id-focus); outline: none; }
+.gb-appr-table { min-width: 40rem; width: 100%; border-collapse: collapse; font-size: var(--text-2xs); }
 .gb-appr-table th, .gb-appr-table td {
   text-align: left;
   padding: 6px 8px;
@@ -105,9 +111,9 @@
   background: var(--id-accent-soft);
   color: var(--id-accent-text);
 }
-.gb-appr-badge.signed, .gb-appr-badge.published { background: var(--id-success); }
-.gb-appr-badge.invalidated, .gb-appr-badge.rejected { background: var(--id-danger-text); }
-.gb-appr-badge.in_review, .gb-appr-badge.awaiting_signature { background: var(--id-warn); }
+.gb-appr-badge.signed, .gb-appr-badge.published { background: var(--id-success-soft); color: var(--id-success-text); }
+.gb-appr-badge.invalidated, .gb-appr-badge.rejected { background: var(--id-danger-soft); color: var(--id-danger-text); }
+.gb-appr-badge.in_review, .gb-appr-badge.awaiting_signature { background: var(--id-warn-soft); color: var(--id-warn-text); }
 .gb-appr-trail-row {
   border-left: 2px solid var(--id-accent);
   padding: 4px 8px;
