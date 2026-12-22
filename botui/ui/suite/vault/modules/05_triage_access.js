@@ -248,6 +248,7 @@
       state().pendingUpdate = null;
       return result;
     } catch (error) {
+      if (error?.name === "AbortError") throw error;
       state().pendingUpdate = id;
       Vault.notify(t("vault-update-failed",
         "The update failed and stays pending; no false save is shown."), "error");

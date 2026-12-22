@@ -361,12 +361,16 @@
     var dialog = document.getElementById("vault-dialog");
     var form = document.getElementById("vault-dialog-form");
     if (!dialog || !form) return;
+    Vault.dialog.owner = Vault.sessionKey();
+    Vault.dialog.node = dialog;
     form.innerHTML = html;
     if (typeof dialog.showModal === "function") dialog.showModal();
     else dialog.setAttribute("open", "open");
   };
 
   Vault.closeDialog = function () {
+    Vault.state.passwordPrompt?.abort();
+    Vault.dialog = { type: "", item: null };
     var dialog = document.getElementById("vault-dialog");
     var form = document.getElementById("vault-dialog-form");
     if (form) form.innerHTML = "";

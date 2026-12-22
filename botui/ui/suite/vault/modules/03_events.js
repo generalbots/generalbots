@@ -148,15 +148,22 @@
   };
 
   Vault.deleteItem = function (item) {
+    var owner = Vault.sessionKey(), state = Vault.state;
+    function valid() {
+      return state === Vault.state && owner === Vault.sessionKey() && currentItem(item.id) === item;
+    }
     var message = Vault.t("vault-delete-confirm", "Delete this credential from Vault and the database?");
     function remove() {
+      if (!valid() || document.hidden || state.selectedId !== item.id) return;
       Vault.remove(item.id).then(function () {
+        if (!valid()) return;
+        if (state.selectedId !== item.id) return Vault.refresh(true);
         Vault.state.selectedId = null;
         Vault.state.revealed = null;
         Vault.notify(Vault.t("vault-toast-deleted", "Credential deleted."), "info");
         Vault.refresh(true);
       }).catch(function () {
-        Vault.notify(Vault.t("vault-error-delete", "Could not delete this credential."), "error");
+        if (valid()) Vault.notify(Vault.t("vault-error-delete", "Could not delete this credential."), "error");
       });
     }
     if (window.GBModal && typeof window.GBModal.confirm === "function") {
@@ -189,8 +196,13 @@
     return has ? secret : undefined;
   }
 
-  Vault.submitItemForm = async function () {
-    var editing = Vault.dialog.item;
+  function active(dialog) {
+    return dialog === Vault.dialog && dialog.owner === Vault.sessionKey() && dialog.node?.open &&
+      dialog.node.isConnected && !document.hidden;
+  }
+
+  Vault.submitItemForm = async function (dialog) {
+    var editing = dialog.item;
     var payload = {
       name: formValue("name"),
       category: formValue("category") || "app",
@@ -206,39 +218,45 @@
     if (editing) {
       payload.status = formValue("status") || editing.status || "active";
       await Vault.update(editing.id, payload);
+      if (!active(dialog)) return;
       Vault.notify(Vault.t("vault-toast-updated", "Credential metadata updated."), "info");
     } else {
       var secret = secretPayload();
       if (secret) payload.secret = secret;
       await Vault.create(payload);
+      if (!active(dialog)) return;
       Vault.notify(Vault.t("vault-toast-created", "Credential created."), "info");
     }
     Vault.closeDialog();
     await Vault.refresh(true);
   };
 
-  Vault.submitShareForm = async function () {
+  Vault.submitShareForm = async function (dialog) {
     var userId = formValue("share_user_id");
     var role = formValue("share_role") || "viewer";
     if (!userId) {
       Vault.setDialogError(Vault.t("vault-share-user-required", "Enter the user ID to share with."));
       return;
     }
-    await Vault.share(Vault.dialog.item.id, userId, role);
+    await Vault.share(dialog.item.id, userId, role);
+    if (!active(dialog)) return;
     Vault.notify(Vault.t("vault-toast-shared", "Credential shared."), "info");
     Vault.closeDialog();
     await Vault.refresh(true);
   };
 
-  Vault.submitRotateForm = async function () {
+  Vault.submitRotateForm = async function (dialog) {
     var secret = secretPayload();
     if (!secret) {
       Vault.setDialogError(Vault.t("vault-rotate-secret-required", "Enter at least one new secret value."));
       return;
     }
-    var token = await Vault.ensureStepUp();
-    await Vault.rotate(Vault.dialog.item.id, token, secret);
-    Vault.state.revealed = null;
+    var id = dialog.item.id;
+    var token = await Vault.ensureStepUp(function () { return active(dialog); });
+    if (!active(dialog) || !token) return;
+    await Vault.rotate(id, token, secret);
+    if (!active(dialog)) return;
+    Vault.clearReveal();
     Vault.notify(Vault.t("vault-toast-rotated", "Secret rotated. The version was incremented."), "info");
     Vault.closeDialog();
     await Vault.refresh(true);
@@ -254,8 +272,9 @@
     return Promise.resolve(text);
   }
 
-  Vault.submitImportForm = async function () {
+  Vault.submitImportForm = async function (dialog) {
     var text = await readImportText();
+    if (!active(dialog)) return;
     if (!text) {
       Vault.setDialogError(Vault.t("vault-import-empty", "Paste JSON or choose a file."));
       return;
@@ -273,6 +292,7 @@
       return;
     }
     var result = await Vault.importItems(items);
+    if (!active(dialog)) return;
     Vault.closeDialog();
     Vault.notify(Vault.t("vault-import-result",
       "Imported: {inserted} new, {updated} updated, {skipped} skipped.",
@@ -281,19 +301,23 @@
   };
 
   function onDialogSubmit() {
+    var dialog = Vault.dialog;
+    if (!active(dialog) || dialog.pending) return;
+    dialog.pending = true;
     var handler = Vault.dialog.type === "share" ? Vault.submitShareForm
       : Vault.dialog.type === "rotate" ? Vault.submitRotateForm
         : Vault.dialog.type === "import" ? Vault.submitImportForm
           : Vault.submitItemForm;
-    Promise.resolve(handler()).catch(function (error) {
+    Promise.resolve(handler(dialog)).catch(function (error) {
+      if (!active(dialog) || error?.name === "AbortError") return;
       if (error && error.code === "step_up_cancelled") return;
       if (error && (error.status === 403 || error.status === 401)) {
         Vault.setDialogError(Vault.t("vault-error-denied",
           "You do not have access to Vault. Ask an administrator for the Vault role."));
         return;
       }
-      Vault.setDialogError((error && error.message) || Vault.t("vault-error-save", "Could not save this change."));
-    });
+      Vault.setDialogError(Vault.t("vault-error-save", "Could not save this change."));
+    }).finally(function () { dialog.pending = false; });
   }
 
   Vault.bind = function () {
@@ -311,6 +335,10 @@
       });
     });
 
+    var dialogNode = document.getElementById("vault-dialog");
+    dialogNode?.addEventListener("close", function () {
+      if (!dialogNode.open && Vault.dialog.node === dialogNode) Vault.closeDialog();
+    });
     var categorySelect = document.getElementById("vault-dialog-form");
     if (categorySelect) {
       categorySelect.addEventListener("change", function (event) {
