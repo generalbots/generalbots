@@ -269,3 +269,12 @@
     min-height: 36px;
   }
 }
+
+.designer-container .designer-align-toolbar {
+  max-width: calc(100% - var(--id-space-4));
+  overflow-x: auto;
+}
+
+.designer-container .designer-align-toolbar > * {
+  flex-shrink: 0;
+}
