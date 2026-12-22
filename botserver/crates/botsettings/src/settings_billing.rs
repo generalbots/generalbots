@@ -376,9 +376,7 @@ pub async fn data_export(
     let mut response = bytes.into_response();
     let h = response.headers_mut();
     h.insert(header::CONTENT_TYPE, HeaderValue::from_static("application/zip"));
-    if let Ok(v) = HeaderValue::from_str(&format!("attachment; filename=\"{filename}\"")) {
-        h.insert(header::CONTENT_DISPOSITION, v);
-    }
+    h.extend(botsecurity_core::content_disposition::private_attachment_headers(&filename));
     response
 }
 
