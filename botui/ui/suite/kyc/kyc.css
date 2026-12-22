@@ -102,8 +102,21 @@
 .kyc-form-group input,.kyc-form-group select,.kyc-form-group textarea{width:100%;padding:8px 10px;background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius:var(--id-radius-sm);color:var(--id-ink);font-size:var(--id-text-xs);font-family:inherit;outline:none}
 .kyc-form-group input:focus,.kyc-form-group select:focus,.kyc-form-group textarea:focus{border-color:var(--id-accent);box-shadow:0 0 0 3px var(--id-accent-soft)}
 .kyc-form-actions{display:flex;justify-content:flex-end;gap:8px;padding-top:12px;border-top:1px solid var(--id-line-soft);margin-top:12px}
-@media(max-width:768px){.kyc-stats{grid-template-columns:1fr 1fr}.kyc-grid{grid-template-columns:1fr}}
-@media(max-width:480px){.kyc-stats{grid-template-columns:1fr}.kyc-signature-head{flex-wrap:wrap;align-items:flex-start}.kyc-signature-actions{width:100%}.kyc-signature-actions .kyc-btn{flex:1 1 auto;justify-content:center}.kyc-signature-body{padding:12px}.kyc-signature-review-actions .kyc-btn{flex:1 1 auto;justify-content:center}}
+/* Allow the summary to scroll away when it would crowd out the queue. */
+@media (max-width: 768px), (max-height: 32rem) {
+  .kyc-container { overflow-y: auto; }
+  .kyc-content { flex: none; overflow: visible; }
+  .kyc-header, .kyc-header-actions, .kyc-card-header,
+  .kyc-card-actions, .kyc-review-actions { flex-wrap: wrap; gap: var(--id-space-2); }
+  .kyc-header, .kyc-content, .kyc-stats, .kyc-tabs { padding-inline: var(--id-space-3); }
+  .kyc-tab { flex: none; min-height: 44px; }
+  .kyc-card, .kyc-stat-card { min-width: 0; overflow-wrap: anywhere; }
+}
+@media (max-width: 768px) {
+  .kyc-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kyc-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media(max-width:480px){.kyc-signature-head{flex-wrap:wrap;align-items:flex-start}.kyc-signature-actions{width:100%}.kyc-signature-actions .kyc-btn{flex:1 1 auto;justify-content:center}.kyc-signature-body{padding:12px}.kyc-signature-review-actions .kyc-btn{flex:1 1 auto;justify-content:center}}
 @media (prefers-reduced-motion: reduce) {
   .kyc-container *, .kyc-container *::before, .kyc-container *::after,
   .kyc-modal-overlay *, .kyc-modal-overlay *::before, .kyc-modal-overlay *::after {
@@ -153,7 +166,7 @@
 .kyc-history-row{display:flex;flex-wrap:wrap;gap:6px;border-bottom:1px solid var(--id-line-soft);padding-bottom:4px}
 .kyc-review-actions{display:flex;gap:8px;margin-top:12px}
 .kyc-chat-host{margin:12px 20px}
-@media (max-width:900px){.kyc-review-layout{grid-template-columns:1fr}.kyc-review-detail{position:static}}
+@media (max-width:900px){.kyc-review-layout{grid-template-columns:minmax(0,1fr)}.kyc-review-detail{position:static}}
 @media (max-width:480px){
   .kyc-checklist-state{
     display:block;
