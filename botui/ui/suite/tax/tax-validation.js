@@ -45,7 +45,10 @@
     if (!overlay || !overlay.classList.contains("active")) return;
     overlay.classList.remove("active");
     var status = overlay.querySelector("#taxSubmitStatus");
-    var context = overlay.closest(".tax-app").querySelector("#taxContext");
+    var app = overlay.closest(".tax-app");
+    var context = app.querySelector("#taxContext");
+    var background = app.querySelector(".tax-scroll");
+    if (background) background.inert = false;
     if (status && context) context.after(status);
     clearErrors();
     var trigger = overlay.returnFocus;
@@ -61,7 +64,10 @@
       if (!trigger || !overlay) return;
       var dialog = overlay.querySelector(".modal");
       trigger.addEventListener("click", function () {
+        if (root.querySelector(".modal-overlay.active")) return;
         overlay.returnFocus = trigger;
+        var background = root.querySelector(".tax-scroll");
+        if (background) background.inert = true;
         if (summary) dialog.querySelector(".modal-body").prepend(summary);
         overlay.classList.add("active");
         dialog.scrollTop = 0;
@@ -72,11 +78,16 @@
       });
       overlay.addEventListener("keydown", function (event) {
         if (event.key === "Escape") {
+          event.preventDefault();
           event.stopPropagation();
           closeDialog(overlay);
         }
         if (event.key !== "Tab") return;
-        var controls = dialog.querySelectorAll("button:enabled, input:enabled, select:enabled, textarea:enabled");
+        var controls = Array.from(dialog.querySelectorAll(
+          "button:enabled, input:enabled, select:enabled, textarea:enabled"
+        )).filter(function (control) {
+          return control.tabIndex >= 0 && control.getClientRects().length > 0;
+        });
         var first = controls[0], last = controls[controls.length - 1];
         if (first && event.target === (event.shiftKey ? first : last)) {
           event.preventDefault();

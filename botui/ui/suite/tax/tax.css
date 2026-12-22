@@ -23,6 +23,17 @@
   overflow-y: auto;
 }
 
+[data-gb-app="tax"] .tax-scroll[inert] { overflow: hidden; }
+[data-gb-app="tax"] .modal-overlay { overscroll-behavior: contain; }
+[data-gb-app="tax"] .modal :is(button, input, textarea, select) {
+  scroll-margin-block: var(--id-space-3);
+}
+[data-gb-app="tax"] .modal :is(button, .tax-submit-status, .tax-error-summary) {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 [data-gb-app="tax"] .header{
   background: var(--id-surface-solid);
   border-bottom: 1px solid var(--id-line);
