@@ -2,6 +2,17 @@
 
 use rquickjs::{Context, Runtime};
 
+#[test]
+fn review_plans_require_a_matching_account_and_omit_credential_labels() {
+    let plans = include_str!("../../../../../botui/ui/suite/vault/modules/06_review_plan.js");
+    let view = include_str!("../../../../../botui/ui/suite/vault/modules/07_review_plan_render.js");
+    assert!(plans.contains("isolation.userIdOf(scope) !== String(session.user_id)"));
+    assert!(plans.contains("key !== state().reviewOwner"));
+    assert!(plans.contains("JSON.stringify([workspace, String(recordId), cycleId])"));
+    assert!(!view.contains("label: row.label"));
+    assert!(!view.contains("owner: row.owner"));
+}
+
 const STATE: &str = include_str!("../../../../../botui/ui/suite/vault/modules/01_state.js");
 const EVENTS: &str = include_str!("../../../../../botui/ui/suite/vault/modules/03_events.js");
 const SECRET: &str = include_str!("../../../../../botui/ui/suite/vault/modules/04_secret_access.js");

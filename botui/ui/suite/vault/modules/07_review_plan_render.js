@@ -49,7 +49,7 @@
 
   function groupRows(rows, groupBy) {
     var groups = [];
-    var index = {};
+    var index = Object.create(null);
     rows.forEach(function (row) {
       var key;
       var label;
@@ -190,8 +190,6 @@
       workspace: row.workspace,
       recordId: row.recordId,
       cycleId: row.cycleId,
-      label: row.label,
-      owner: row.owner || "",
       dueDate: row.dueDate || "",
       status: row.status === "completed" ? "completed" : "open",
       completedAt: row.completedAt || null,
@@ -254,7 +252,7 @@
 
   function retry() {
     var pending = state().reviewPending;
-    if (!pending) return;
+    if (!pending || !planner.rowByKey(pending.key) || state().reviewPending !== pending) return;
     state().reviewPending = null;
     clearError();
     commit(pending.key, pending.row, pending.mutate, pending.successMessage);
