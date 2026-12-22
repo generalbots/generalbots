@@ -79,7 +79,7 @@ fn hash_pin(pin: &str) -> Result<String, HandlerError> {
         })
 }
 
-pub(super) fn verify_pin(pin: &str, hash: &str) -> bool {
+fn verify_pin(pin: &str, hash: &str) -> bool {
     let Ok(parsed) = PasswordHash::new(hash) else {
         return false;
     };
@@ -153,7 +153,7 @@ pub async fn handle_lock_chat_history_session(
 }
 
 /// Unlocks a conversation after verifying the PIN. The listing stays filtered;
-/// the client passes the PIN when fetching the messages.
+/// the client supplies the short-lived grant in X-GB-Conversation-Grant.
 pub async fn handle_unlock_chat_history_session(
     State(state): State<Arc<AppState>>,
     Path(session_id): Path<Uuid>,

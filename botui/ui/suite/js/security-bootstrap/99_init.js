@@ -11,7 +11,7 @@
       var originalSetHeader = XMLHttpRequest.prototype.setRequestHeader;
 
       XMLHttpRequest.prototype.setRequestHeader = function (name, value) {
-        var sensitive = ["authorization", "x-session-id", "x-csrf-token"];
+        var sensitive = ["authorization", "x-session-id", "x-csrf-token", "x-gb-conversation-grant"];
         if (this._gbUrl && !self.isSameOrigin(this._gbUrl) &&
             sensitive.indexOf(String(name).toLowerCase()) !== -1) {
           return;

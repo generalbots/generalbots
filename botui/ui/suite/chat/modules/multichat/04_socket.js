@@ -126,15 +126,13 @@
   }
 
   function replayHistory(t) {
-    var headers = {};
-    var tok = MC.token();
-    if (tok) headers["Authorization"] = "Bearer " + tok;
-    var grant = sessionStorage.getItem("gb-unlock:" + t.sessionId);
+    var history = window.GBSidebarConvos;
     var url = "/api/chat/history/sessions/" + encodeURIComponent(t.sessionId) + "/messages";
-    if (grant) url += "?unlock_token=" + encodeURIComponent(grant);
-    fetch(url, {
-      headers: headers,
-    })
+    var init = { credentials: "same-origin", mode: "same-origin", cache: "no-store" };
+    var request = history && history.readMessages
+      ? history.readMessages(t.sessionId)
+      : (window.GBSession?.fetch ? window.GBSession.fetch(url, init) : fetch(url, init));
+    request
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (data) {
         if (!data || !Array.isArray(data.messages)) return;

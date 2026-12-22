@@ -19,7 +19,11 @@
       if (tabs[i].id === id) { idx = i; break; }
     }
     if (idx === -1) return;
+    var sessionId = tabs[idx].sessionId;
     tabs.splice(idx, 1);
+    if (sessionId && !tabs.some(function (tab) { return tab.sessionId === sessionId; })) {
+      window.GBSidebarConvos?.forgetGrant?.(sessionId);
+    }
     disposeChatRecord(id);
     delete GBTabs.unread[id];
     if (GBTabs.state.activeTabId === id) {

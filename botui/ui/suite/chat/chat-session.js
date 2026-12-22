@@ -218,22 +218,13 @@ window.ChatSwitchBot = function (botName) {
 
   var HISTORY_PAGE_TURNS = 500;
 
-  function getSessionToken() {
-    if (typeof window.getChatAccessToken === "function") return window.getChatAccessToken();
-    if (window.GBSecurity && window.GBSecurity.getToken) return window.GBSecurity.getToken();
-    try { return sessionStorage.getItem("gb-access-token"); } catch (e) { return null; }
-  }
-
   function fetchSessionHistory(sessionId, offsetTurns) {
-    var headers = {};
-    var tok = getSessionToken();
-    if (tok) headers["Authorization"] = "Bearer " + tok;
-    var url = "/api/chat/history/sessions/" + encodeURIComponent(sessionId) +
-      "/messages?limit=" + HISTORY_PAGE_TURNS + "&offset=" + (offsetTurns || 0);
-    var grant = null;
-    try { grant = sessionStorage.getItem("gb-unlock:" + sessionId); } catch (e) { window.gbLogError ? gbLogError(e, "fetchSessionHistory") : console.error("fetchSessionHistory", e); }
-    if (grant) url += "&unlock_token=" + encodeURIComponent(grant);
-    return fetch(url, { headers: headers });
+    var query = "?limit=" + HISTORY_PAGE_TURNS + "&offset=" + (offsetTurns || 0);
+    var history = window.GBSidebarConvos;
+    if (history && history.readMessages) return history.readMessages(sessionId, query);
+    var path = "/api/chat/history/sessions/" + encodeURIComponent(sessionId) + "/messages" + query;
+    var init = { credentials: "same-origin", mode: "same-origin", cache: "no-store" };
+    return window.GBSession?.fetch ? window.GBSession.fetch(path, init) : fetch(path, init);
   }
 
   function renderHistoryMessages(messages, pane) {

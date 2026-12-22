@@ -268,12 +268,13 @@
           init.headers.delete("Authorization");
           init.headers.delete("X-Session-ID");
           init.headers.delete("X-CSRF-Token");
+          init.headers.delete("X-GB-Conversation-Grant");
         } else {
           if (!self.isPublicEndpoint(new URL(url).pathname)) {
             self.buildAuthHeaders(init.headers);
           }
           if (init.headers.has("Authorization") || init.headers.has("X-Session-ID") ||
-              init.headers.has("X-CSRF-Token")) {
+              init.headers.has("X-CSRF-Token") || init.headers.has("X-GB-Conversation-Grant")) {
             init.mode = "same-origin";
           }
         }

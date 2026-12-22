@@ -249,6 +249,23 @@ fn conversation_history_drops_late_pages_on_identity_change() {
 }
 
 #[test]
+fn conversation_grants_stay_in_memory_and_out_of_history_urls() {
+    for path in [
+        "botui/ui/suite/chat/chat-session.js",
+        "botui/ui/suite/chat/modules/multichat/04_socket.js",
+        "botui/ui/suite/js/sidebar-convos-lock.js",
+    ] {
+        let text = read(path);
+        check(!text.contains("unlock_token="), "keep grants out of URLs");
+        check(!text.contains("gb-unlock:"), "keep grants out of storage");
+        check(text.contains("readMessages"), "use shared history request");
+    }
+    let lock = read("botui/ui/suite/js/sidebar-convos-lock.js");
+    check(lock.contains("X-GB-Conversation-Grant"), "use the grant header");
+    check(lock.contains("gb:session:cleared"), "revoke grants on logout");
+}
+
+#[test]
 fn shared_storage_keeps_legacy_fallbacks_and_is_the_only_sanctioned_reader() {
     let storage_text = read(STORAGE);
     let storage_keys = token_reads(&storage_text);

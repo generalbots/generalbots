@@ -1,6 +1,25 @@
 "use strict";
 
 (function (mod) {
+  // #1682: grants live only in this page. Never put one in the history
+  // URL, tab metadata, browser storage or an event payload.
+  var grants = new Map();
+  function clearGrants() { grants = new Map(); }
+  window.addEventListener("gb:session:cleared", clearGrants);
+  window.addEventListener("gb:auth:login", clearGrants);
+  window.addEventListener("pagehide", clearGrants);
+  document.addEventListener("gb-bot-changed", clearGrants);
+  mod.forgetGrant = function (sessionId) { grants.delete(sessionId); };
+  mod.readMessages = function (sessionId, query) {
+    var path = "/api/chat/history/sessions/" + encodeURIComponent(sessionId) + "/messages";
+    var grant = grants.get(sessionId);
+    var headers = grant ? { "X-GB-Conversation-Grant": grant } : {};
+    return mod.request(path + (query || ""), { headers: headers }).then(function (response) {
+      if (response.status === 423 && grant === grants.get(sessionId)) grants.delete(sessionId);
+      return response;
+    });
+  };
+
   function t(key, fallback) {
     return window.gbT ? window.gbT(key, fallback) : fallback;
   }
@@ -104,8 +123,9 @@
 
   mod.lockConversation = function (sessionId) {
     if (!sessionId) return;
+    var active = grants;
     mod.promptPin("Set a 4-8 digit PIN for this conversation", "Lock").then(function (pin) {
-      if (pin === null) return;
+      if (pin === null || active !== grants) return;
       mod.request("/api/chat/history/sessions/" + encodeURIComponent(sessionId) + "/lock", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -113,6 +133,7 @@
       })
         .then(function (r) {
           if (!r.ok) throw new Error("HTTP " + r.status);
+          active.delete(sessionId);
           mod.loadHistory();
         })
         .catch(function (err) {
@@ -181,8 +202,9 @@
 
   mod.unlockConversation = function (sessionId) {
     if (!sessionId) return;
+    var active = grants;
     mod.promptPin("Enter the conversation PIN", "Unlock").then(function (pin) {
-      if (pin === null) return;
+      if (pin === null || active !== grants) return;
       mod.request("/api/chat/history/sessions/" + encodeURIComponent(sessionId) + "/unlock", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -194,9 +216,9 @@
           return r.json();
         })
         .then(function (data) {
-          if (data && data.unlock_token) {
-            sessionStorage.setItem("gb-unlock:" + sessionId, data.unlock_token);
-          }
+          if (active !== grants) return;
+          if (!data || !data.unlocked || data.session_id !== sessionId || !data.unlock_token) return;
+          grants.set(sessionId, data.unlock_token);
           mod.loadHistory();
           mod.openConversation(sessionId);
         })

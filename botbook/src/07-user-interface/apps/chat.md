@@ -518,7 +518,7 @@ another account; `unlock` answers `403` for the same case:
 | Method | Path | Purpose | Auth |
 |---|---|---|---|
 | GET | `/api/chat/history/sessions?limit=&bot_name=&locked=1` | `{sessions: [{session_id, bot_id, title, created_at, updated_at, locked}]}`, newest first, conversations with at least one message; `locked=1` returns locked ids without titles | Session |
-| GET | `/api/chat/history/sessions/:session_id/messages?limit=&offset=&unlock_token=&pin=&include_activities=1` | `{session_id, messages, has_more, offset, limit, activities}`; a locked conversation answers `423` without a PIN or grant | Session |
+| GET | `/api/chat/history/sessions/:session_id/messages?limit=&offset=&include_activities=1` | Returns `{session_id, messages, has_more, offset, limit, activities}`. Locked conversations require the `X-GB-Conversation-Grant` header from the unlock step or return `423`. | Session |
 | DELETE | `/api/chat/history/sessions/:session_id/messages` | clear the messages, keep the session → `{cleared, deleted_count}` | Session |
 | PUT, PATCH | `/api/chat/history/sessions/:session_id` | rename `{title}` → `{renamed, title}` | Session |
 | DELETE | `/api/chat/history/sessions/:session_id` | delete the conversation and its agent workspace folder → `{deleted}` | Session |
@@ -668,8 +668,9 @@ stylesheets.
 
 1. A conversation that never stored a message is not listed: the history endpoint
    filters empty sessions out (`chat_history/sessions.rs`).
-2. A locked conversation answers `423` to the messages request until the PIN or a
-   short-lived unlock grant is supplied (`chat_history/messages.rs`).
+2. Send the PIN in the JSON body of `POST /unlock`. Send the returned
+   `unlock_token` in the `X-GB-Conversation-Grant` header when reading messages.
+   A locked conversation returns `423` without a valid grant (`chat_history/messages.rs`).
 3. A conversation owned by another account answers `404` by design; the handler
    never reveals that the session exists (`#2857`).
 
