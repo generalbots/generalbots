@@ -44,9 +44,16 @@
     catch (error) { /* ignore blocked storage */ }
   }
 
-  function getToken() {
-    return (typeof window.getAccessToken === "function" && window.getAccessToken()) ||
-      sessionStorage.getItem("gb_access_token") || localStorage.getItem("gb_access_token");
+  function owner() {
+    return JSON.stringify([window.GBSession?.credentialVersion?.(),
+      window.__GB_SESSION__?.user_id, window.__GB_SESSION__?.bot_id]);
+  }
+
+  function request(url, options) {
+    var init = Object.assign({}, options, {
+      mode: "same-origin", credentials: "same-origin", cache: "no-store", redirect: "error"
+    });
+    return window.GBSession?.fetch ? window.GBSession.fetch(url, init) : fetch(url, init);
   }
 
   function abortError() {
@@ -142,10 +149,10 @@
   async function apiFetch(url, options) {
     options = options || {};
     options.headers = Object.assign({ "Content-Type": "application/json" }, options.headers || {});
-    var token = getToken();
-    if (token) options.headers.Authorization = "Bearer " + token;
-    var response = await fetch(url, options);
+    var active = owner();
+    var response = await request(url, options);
     var body = await response.json().catch(function () { return {}; });
+    if (active !== owner()) throw abortError();
     if (!response.ok) throw new Error(body.detail || body.error || "Request failed (" + response.status + ")");
     return body;
   }
@@ -153,22 +160,24 @@
   async function audioBlob(path, options) {
     var signal = options && options.signal;
     var cancel = options && options.cancel;
-    var headers = {};
-    var token = getToken();
-    if (token) headers.Authorization = "Bearer " + token;
+    var active = owner();
     var url = "/api/jukebox/audio?path=" + encodeURIComponent(path);
     var lastError = null;
     function aborted() {
-      return !!(signal && signal.aborted) || !!(cancel && cancel.aborted);
+      return active !== owner() || !!(signal && signal.aborted) || !!(cancel && cancel.aborted);
     }
     for (var attempt = 0; attempt < 3; attempt += 1) {
       if (aborted()) throw abortError();
       try {
-        var response = await fetch(url, { headers: headers, cache: "no-store", signal: signal });
+        var response = await request(url, { signal: signal });
         if (!response.ok) {
           var body = await response.json().catch(function () { return {}; });
           var responseError = new Error(body.detail || body.error || "Generated audio is unavailable");
-          if (response.status < 500 || attempt === 2) throw responseError;
+          if (aborted()) throw abortError();
+          if (response.status < 500 || attempt === 2) {
+            responseError.permanent = true;
+            throw responseError;
+          }
           lastError = responseError;
         } else {
           if (aborted()) throw abortError();
@@ -179,7 +188,7 @@
       } catch (error) {
         if (isAbort(error, signal, cancel)) throw error && error.name === "AbortError" ? error : abortError();
         lastError = error;
-        if (attempt === 2) throw error;
+        if (error?.permanent || attempt === 2) throw error;
       }
       if (aborted()) throw abortError();
       try {

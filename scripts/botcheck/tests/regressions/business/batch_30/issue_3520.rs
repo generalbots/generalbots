@@ -7,6 +7,10 @@ fn issue_3520_jukebox_contract() -> Result<(), String> {
     let app = read_repo("botui/ui/suite/jukebox/jukebox.js")?;
     let helpers = read_repo("botui/ui/suite/jukebox/modules/01_helpers.js")?;
     let station = read_repo("botui/ui/suite/jukebox/modules/02_station.js")?;
+    assert!(helpers.contains("window.GBSession.fetch(url, init)"));
+    assert!(!helpers.contains("gb_access_token"));
+    assert!(helpers.contains("active !== owner()"));
+    assert!(helpers.contains("if (error?.permanent || attempt === 2)"));
     let playback = read_repo("botui/ui/suite/jukebox/modules/04_playback.js")?;
     let assistant = read_repo("botui/ui/suite/jukebox/modules/03_assistant.js")?;
 
