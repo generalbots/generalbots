@@ -174,7 +174,7 @@ pub async fn handle_chat_history_messages(
 
     // `limit`/`offset` are expressed in turns (a turn = user + assistant), so
     // compare against the raw row count to decide whether older pages remain.
-    let has_more = (offset + limit) * 2 < total;
+    let has_more = has_more_turns(offset, limit, total);
 
     // #2562 — the `include_activities` param asks for the persisted run events
     // (gb.activity custom events) alongside the messages, so a reopened
@@ -183,7 +183,10 @@ pub async fn handle_chat_history_messages(
         .get("include_activities")
         .is_some_and(|v| v == "1" || v == "true")
     {
-        load_activities(&state.conn, session_id)
+        let pool = state.conn.clone();
+        tokio::task::spawn_blocking(move || load_activities(&pool, session_id))
+            .await
+            .map_err(|error| db_error("load activities", error.to_string()))?
     } else {
         Vec::new()
     };
@@ -207,6 +210,10 @@ pub async fn handle_chat_history_messages(
 /// The check is pure: it never logs, reads state, or fails open.
 fn caller_owns_session(owner_id: &str, caller: Uuid) -> bool {
     resolve_chat_user_uuid(owner_id) == caller
+}
+
+fn has_more_turns(offset: i64, limit: i64, total_rows: i64) -> bool {
+    offset.saturating_add(limit).saturating_mul(2) < total_rows
 }
 
 /// Loads persisted `gb.activity` events for a session from `run_events`,
@@ -295,6 +302,14 @@ struct ActivityRow {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn paging_saturates_at_the_maximum_offset() {
+        assert!(has_more_turns(0, 10, 21));
+        assert!(!has_more_turns(0, 10, 20));
+        assert!(!has_more_turns(i64::MAX, 500, 50));
+        assert!(!has_more_turns(i64::MAX / 2, 1, i64::MAX));
+    }
 
     #[test]
     fn conversation_grant_requires_one_well_formed_header() {
