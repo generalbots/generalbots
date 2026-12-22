@@ -5,6 +5,26 @@
   var MC = window.GBMultiChat;
 
 
+  var sendOwners = new WeakMap();
+
+  function belongsToTab(t, payload) {
+    var original = sendOwners.get(payload);
+    return MC.tabs[t.id] === t && original && original.tab === t &&
+      original.owner === MC.socketOwner() &&
+      (!payload.session_id || payload.session_id === t.sessionId) &&
+      (!payload.bot_id || payload.bot_id === "default" || payload.bot_id === t.botId) &&
+      (!payload.user_id || payload.user_id === t.userId);
+  }
+
+  function ready(t, payload) {
+    if (!belongsToTab(t, payload) || !t.ws || t.ws !== t.boundSocket ||
+        t.boundOwner !== MC.socketOwner() || t.ws.readyState !== WebSocket.OPEN) return false;
+    payload.session_id = t.sessionId;
+    payload.user_id = t.userId;
+    payload.bot_id = t.botId;
+    return true;
+  }
+
   function clearTabAck(t) {
     if (!t) return;
     if (t.ackTimer) {
@@ -36,6 +56,11 @@
     t.pendingAck = ack;
     function expire() {
       if (t.pendingAck !== ack) return;
+      if (!belongsToTab(t, payload)) {
+        clearTabAck(t);
+        t.pending = (t.pending || []).filter(function (item) { return item !== payload; });
+        return;
+      }
       if (ack.attempts >= 3) {
         t.pendingAck = null;
         t.pending = (t.pending || []).filter(function (queued) { return queued !== ack.payload; });
@@ -98,12 +123,14 @@
         ? window.gbClientCapabilities()
         : undefined,
     };
+    sendOwners.set(payload, { tab: t, owner: MC.socketOwner() });
     var activeTurn = window.GBTurn && typeof GBTurn.active === "function"
       ? GBTurn.active({ tabId: t.id })
       : null;
     if (activeTurn) activeTurn.payload = payload;
     function dispatch() {
-      if (t.ws && t.ws.readyState === WebSocket.OPEN) {
+      if (!belongsToTab(t, payload)) return;
+      if (ready(t, payload)) {
         try {
           t.ws.send(JSON.stringify(payload));
         } catch (e) {
@@ -163,9 +190,10 @@
 
   MC.sendPending = function (t) {
     if (!t.pending || !t.pending.length) return;
-    if (!t.ws || t.ws.readyState !== WebSocket.OPEN) return;
+    if (!t.ws || t.ws !== t.boundSocket || t.ws.readyState !== WebSocket.OPEN) return;
     var qd = t.pending.splice(0, t.pending.length);
     qd.forEach(function (p) {
+      if (!ready(t, p)) return;
       try { t.ws.send(JSON.stringify(p)); }
       catch (e) { queueTabPayload(t, p); }
     });
@@ -173,9 +201,9 @@
 
   MC.resendInTab = function (tabId, payload) {
     var t = MC.tabs[tabId];
-    if (!t || !payload) return;
+    if (!t || !payload || !belongsToTab(t, payload)) return;
     if (!payload.message_id) payload.message_id = newMessageId();
-    if (t.ws && t.ws.readyState === WebSocket.OPEN) {
+    if (ready(t, payload)) {
       try {
         t.ws.send(JSON.stringify(payload));
       } catch (e) {

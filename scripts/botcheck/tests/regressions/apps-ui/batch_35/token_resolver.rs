@@ -380,3 +380,23 @@ fn chat_memory_and_job_controls_do_not_outlive_their_owner() {
     check(settings.contains("previous_scope:"), "scope changes update the original row");
     check(settings.contains("if (!ok || busy || active !== owner()"), "bind confirmation to login");
 }
+
+#[test]
+fn chat_tabs_require_live_ownership_for_restores_and_sends() {
+    let tabs = read("botui/ui/suite/chat/modules/20_tabs_render.js");
+    let state = read("botui/ui/suite/chat/modules/multichat/01_state.js");
+    let socket = read("botui/ui/suite/chat/modules/multichat/04_socket.js");
+    let send = read("botui/ui/suite/chat/modules/multichat/05_send.js");
+    for source in [&tabs, &state] {
+        check(source.contains("gb:auth:logout"), "clear tab ownership at logout");
+        check(source.contains("gb:session:cleared"), "clear tabs on session loss");
+    }
+    check(tabs.contains("if (active !== owner()) return;"), "ignore stale server restores");
+    check(!state.contains("scrollback: t.scrollback"), "never persist message bodies");
+    check(!state.contains("saved.scrollback"), "ignore older message caches");
+    check(socket.contains("data.session_id !== sessionId"), "validate welcome conversation");
+    check(socket.contains("t.wsGeneration !== generation || owner() !== active"), "reject stale history");
+    check(send.contains("t.ws !== t.boundSocket"), "wait for the verified socket");
+    check(send.contains("original.tab === t"), "do not retry into a replacement tab");
+    check(send.contains("original.owner === MC.socketOwner()"), "bind attachment reads to the login");
+}

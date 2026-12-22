@@ -13,13 +13,27 @@
     );
   }
 
+  function owner() {
+    return JSON.stringify([window.GBTabs?.currentScope?.(), window.GBSession?.credentialVersion?.(),
+      window.__GB_SESSION__?.user_id, resolveBotName()]);
+  }
+  MC.socketOwner = owner;
+
   function connectTab(t) {
-    if (!t) return;
+    if (!t || MC.tabs[t.id] !== t) return;
     if (t.ws && (t.ws.readyState === WebSocket.OPEN || t.ws.readyState === WebSocket.CONNECTING) && t.sessionId) {
       return;
     }
     var generation = (t.wsGeneration || 0) + 1;
     t.wsGeneration = generation;
+    t.boundSocket = null;
+    var active = owner();
+    var sessionId = t.sessionId;
+    var botName = resolveBotName();
+    function current() {
+      return MC.tabs[t.id] === t && t.wsGeneration === generation &&
+        t.sessionId === sessionId && owner() === active;
+    }
     if (t.ws) {
       try {
         t.ws.onmessage = null;
@@ -31,16 +45,16 @@
     var headers = {};
     var tok = MC.token();
     if (tok) headers["Authorization"] = "Bearer " + tok;
-    var authUrl = "/api/auth?bot_name=" + encodeURIComponent(resolveBotName());
+    var authUrl = "/api/auth?bot_name=" + encodeURIComponent(botName);
     if (t.sessionId) authUrl += "&session_id=" + encodeURIComponent(t.sessionId);
     else if (t.freshSession) authUrl += "&new=1";
-    fetch(authUrl, { headers: headers })
-      .then(function (r) { return r.json(); })
+    fetch(authUrl, { headers: headers, credentials: "same-origin", mode: "same-origin",
+      cache: "no-store", redirect: "error" })
+      .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (auth) {
-        if (!t || MC.tabs[t.id] !== t || t.wsGeneration !== generation) return;
-        if (t.sessionId && auth.session_id && requestedSessionRebind(t)) {
-        }
+        if (!current() || !auth || (!sessionId && !auth.session_id)) return;
         if (!t.sessionId) {
+          sessionId = auth.session_id;
           t.sessionId = auth.session_id;
           t.freshSession = false;
           GBTabs.state.tabs.forEach(function (st) {
@@ -50,22 +64,43 @@
             MC.syncActiveSession(t);
           }
         }
-        t.userId = auth.user_id;
-        t.botId = auth.bot_id || "default";
+        var requestedBot = auth.bot_id || "default";
 
         var proto = location.protocol === "https:" ? "wss://" : "ws://";
         var url =
           proto + location.host + "/ws?session_id=" + encodeURIComponent(t.sessionId) +
           "&user_id=" + encodeURIComponent(auth.user_id || "") +
-          "&bot_name=" + encodeURIComponent(resolveBotName());
+          "&bot_name=" + encodeURIComponent(botName);
         var ws = new WebSocket(url);
         t.ws = ws;
 
         ws.onmessage = function (event) {
-          if (t.wsGeneration !== generation) return;
+          if (!current() || t.ws !== ws) {
+            ws.close(1000);
+            return;
+          }
           try {
             var data = JSON.parse(event.data);
-            if (data.type === "connected") return;
+            if (data.type === "connected") {
+              if (t.boundSocket === ws || data.session_id !== sessionId || !data.user_id ||
+                  !data.bot_id || (requestedBot !== "default" && data.bot_id !== requestedBot) ||
+                  (window.__GB_SESSION__?.user_id && window.__GB_SESSION__.user_id !== data.user_id)) {
+                ws.close(1008, "Session mismatch");
+                return;
+              }
+              t.userId = data.user_id;
+              t.botId = data.bot_id;
+              t.boundSocket = ws;
+              t.boundOwner = active;
+              t.reconnects = 0;
+              if (t.needsHistoryReplay) {
+                t.needsHistoryReplay = false;
+                replayHistory(t);
+              }
+              MC.sendPending(t);
+              return;
+            }
+            if (t.boundSocket !== ws || (data.session_id && data.session_id !== sessionId)) return;
             if (data.type === "message_received") {
               var sent = t.pendingAck?.payload;
               if (sent && (!data.session_id || data.session_id === t.sessionId) &&
@@ -101,35 +136,26 @@
         };
 
         ws.onclose = function () {
-          if (t.wsGeneration !== generation) return;
-          if (MC.tabs[t.id] !== t) return;
+          if (t.ws !== ws || !current()) return;
+          t.boundSocket = null;
           t.reconnects = (t.reconnects || 0) + 1;
           if (t.reconnects <= 5) {
             setTimeout(function () {
-              if (MC.tabs[t.id] === t && (!t.ws || t.ws.readyState >= WebSocket.CLOSING)) {
+              if (current() && t.ws === ws && ws.readyState >= WebSocket.CLOSING) {
                 connectTab(t);
               }
             }, 1000 * t.reconnects);
           }
         };
 
-        ws.onopen = function () {
-          if (t.wsGeneration !== generation) return;
-          t.reconnects = 0;
-          if (t.needsHistoryReplay && t.sessionId) {
-            t.needsHistoryReplay = false;
-            replayHistory(t);
-          }
-        };
       })
       .catch(function () {   });
   }
 
-  function requestedSessionRebind() {
-    return false;
-  }
-
   function replayHistory(t) {
+    var sessionId = t.sessionId;
+    var generation = t.wsGeneration;
+    var active = owner();
     var history = window.GBSidebarConvos;
     var url = "/api/chat/history/sessions/" + encodeURIComponent(t.sessionId) + "/messages";
     var init = { credentials: "same-origin", mode: "same-origin", cache: "no-store" };
@@ -139,6 +165,8 @@
     request
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (data) {
+        if (MC.tabs[t.id] !== t || t.sessionId !== sessionId ||
+            t.wsGeneration !== generation || owner() !== active) return;
         if (!data || !Array.isArray(data.messages)) return;
         var msgs = t.pane && t.pane.querySelector(".chat-pane-messages");
         if (msgs) msgs.innerHTML = "";
