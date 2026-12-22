@@ -83,9 +83,23 @@
 }
 
 /* List view: the body is rendered client-side, one grid row per objective. */
-.goals-app .objectives-table .table-body .table-row {
+.goals-app .objectives-table {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    --objective-columns: minmax(0, 2fr) minmax(0, 1fr) 7rem 7rem 7rem 5rem;
+}
+
+.goals-app .objectives-table :is(.table-header, .table-row) {
     display: grid;
-    grid-template-columns: 2fr 1fr 120px 100px 80px 80px;
+    grid-template-columns: var(--objective-columns);
+    box-sizing: border-box;
+    min-width: 49rem;
+    padding-inline: var(--id-space-4);
+    gap: var(--id-space-2);
+    overflow-wrap: anywhere;
+}
+
+.goals-app .objectives-table .table-body .table-row {
     gap: var(--id-space-2);
     align-items: center;
     padding: var(--id-space-2) var(--id-space-4);
@@ -112,6 +126,8 @@
     color: var(--id-muted);
     cursor: pointer;
     padding: 0 var(--id-space-2);
+    min-width: 44px;
+    min-height: 44px;
 }
 
 /* The sidebar list renders its own empty state (no objectives, or no match
