@@ -29,15 +29,8 @@ function connectWebSocket() {
 }
 
 function getChatWsUrl() {
-  var base = WS_BASE_URL + window.location.host + "/ws";
-  var tok = null;
-  try {
-    if (typeof window.getChatAccessToken === "function") tok = window.getChatAccessToken();
-    else if (window.GBSecurity && window.GBSecurity.getToken) tok = window.GBSecurity.getToken();
-    else tok = sessionStorage.getItem("gb-access-token");
-  } catch (e) { tok = null; }
-  if (tok) base += "?token=" + encodeURIComponent(tok);
-  return base;
+  // The handshake carries the HttpOnly session cookie.
+  return WS_BASE_URL + window.location.host + "/ws";
 }
 
 function dialChatSocket(seq) {

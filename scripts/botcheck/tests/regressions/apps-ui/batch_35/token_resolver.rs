@@ -276,6 +276,13 @@ fn chat_boot_does_not_import_or_persist_url_credentials() {
 }
 
 #[test]
+fn chat_socket_keeps_credentials_out_of_urls() {
+    let text = read("botui/ui/suite/chat/chat-websocket_b.js");
+    check(token_reads(&text).is_empty(), "no independent credential reads");
+    check(!text.contains("token="), "no credential in the socket URL");
+}
+
+#[test]
 fn shared_storage_keeps_legacy_fallbacks_and_is_the_only_sanctioned_reader() {
     let storage_text = read(STORAGE);
     let storage_keys = token_reads(&storage_text);
