@@ -240,8 +240,8 @@ fn calculator_3868_convert_validates_typed_and_pasted_amounts() {
     require_text(&source, "input.setAttribute(\"aria-invalid\", String(invalid));", "aria-invalid wiring");
     require_text(&source, "out.textContent = \"—\";", "invalid marker");
     require_text(
-        &suite("calculator/modules/03_events.js"),
-        "if (amt) amt.addEventListener(\"input\", app.computeConverter);",
+        &suite("calculator/modules/99_init.js"),
+        "amount.addEventListener(\"input\", app.computeConverter);",
         "typed input wired to converter",
     );
 

@@ -199,6 +199,8 @@ mod batch_98;
 mod batch_99;
 #[path = "regressions/apps-ui/calculator_history_mobile.rs"]
 mod calculator_history_mobile;
+#[path = "regressions/apps-ui/calculator_entry.rs"]
+mod calculator_entry;
 #[path = "regressions/apps-ui/canvas_4482.rs"]
 mod canvas_4482;
 #[path = "regressions/apps-ui/canvas_4484_fit_to_screen.rs"]
