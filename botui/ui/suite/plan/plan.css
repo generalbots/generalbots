@@ -3,10 +3,14 @@
   display: flex;
   flex-direction: column;
   height: 100vh;
+  height: 100dvh;
+  min-height: 0;
   background: var(--bg-primary);
   color: var(--text-primary);
   font-family: var(--id-font-sans);
 }
+.gb-window-content .plan-app { height: 100%; }
+
 .plan-toolbar {
   display: flex;
   align-items: center;
@@ -15,11 +19,13 @@
   border-bottom: 1px solid var(--border-color);
   gap: 12px;
   min-height: 52px;
+  overflow-x: auto;
+  white-space: nowrap;
   flex-shrink: 0;
 }
-.plan-toolbar-left { display: flex; align-items: center; min-width: 280px; }
-.plan-toolbar-center { display: flex; align-items: center; gap: 6px; flex: 1; justify-content: center; }
-.plan-toolbar-right { display: flex; align-items: center; gap: 8px; }
+.plan-toolbar-left { display: flex; align-items: center; flex: none; }
+.plan-toolbar-center { display: flex; align-items: center; gap: var(--id-space-2); flex: 1 0 auto; justify-content: center; }
+.plan-toolbar-right { flex: none; display: flex; align-items: center; gap: 8px; }
 .plan-title-input {
   background: transparent;
   border: 1px solid transparent;
@@ -74,7 +80,12 @@
 .plan-btn-primary:hover { background: var(--id-accent-hover); border-color: var(--id-accent-hover); }
 .plan-btn-secondary { background: var(--bg-secondary); }
 
-.plan-content { flex: 1; overflow: hidden; }
+.plan-content { flex: 1; min-height: 0; overflow: auto; }
+
+@media (any-pointer: coarse), (max-width: 48rem) {
+  .plan-toolbar :is(.plan-btn, .plan-title-input, .plan-view-tab) { min-height: 44px; }
+  .plan-title-input { min-width: 0; width: 45vw; }
+}
 
 /* Kanban view */
 .plan-kanban { display: flex; gap: 12px; padding: 16px; height: 100%; overflow-x: auto; }
