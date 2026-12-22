@@ -338,16 +338,7 @@ fn clamp_score(value: i32) -> u8 {
     value.clamp(1, 5) as u8
 }
 
-fn csv_escape(value: &str) -> String {
-    let needs_quotes = value
-        .chars()
-        .any(|ch| matches!(ch, ',' | '"' | '\n' | '\r'));
-    if needs_quotes {
-        format!("\"{}\"", value.replace('"', "\"\""))
-    } else {
-        value.to_string()
-    }
-}
+use botsecurity_core::csv::csv_text_field as csv_escape;
 
 #[cfg(test)]
 #[path = "soa_tests.rs"]

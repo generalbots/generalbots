@@ -90,6 +90,7 @@ fn unknown_enum_values_fall_back_to_safe_defaults() {
 #[test]
 fn csv_values_with_separators_are_quoted_and_escaped() {
     assert_eq!(csv_escape("plain"), "plain");
+    assert_eq!(csv_escape("=1"), "'=1");
     assert_eq!(csv_escape("a,b"), "\"a,b\"");
     assert_eq!(csv_escape("say \"hi\""), "\"say \"\"hi\"\"\"");
     assert_eq!(csv_escape("line\nbreak"), "\"line\nbreak\"");
