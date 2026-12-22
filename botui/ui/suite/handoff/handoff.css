@@ -296,3 +296,26 @@
     #transcript-thread { max-height: none; overflow: visible; }
     #conversation-thread { max-height: min(22rem, 40dvh); }
 }
+
+.handoff-container .handoff-table-wrap {
+    flex: none;
+    box-sizing: border-box;
+    max-width: 100%;
+    min-width: 0;
+    padding: var(--id-space-5);
+    overscroll-behavior-x: contain;
+}
+.handoff-container .handoff-table-wrap:focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus);
+}
+.handoff-container #sla-view .handoff-table-wrap { margin-top: var(--id-space-4); }
+.handoff-table-wrap .handoff-section-title { position: sticky; inset-inline-start: 0; }
+@container handoff (max-width: 768px) {
+    .handoff-container .handoff-table-wrap { padding: var(--id-space-2); }
+    .handoff-container .sales-table :is(th, td) { padding: var(--id-space-2); }
+    .handoff-container .sales-table th { white-space: nowrap; }
+    .handoff-container .sales-table button { min-height: 44px; }
+    .handoff-container .handoff-view { min-width: 0; }
+    .handoff-container #transcripts-view .handoff-search { min-height: 44px; }
+}
