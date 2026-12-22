@@ -444,22 +444,8 @@ document.getElementById('btnSalvarCte').addEventListener('click', postCte);
 
 document.getElementById('btnAddProduto').addEventListener('click', () => {
   const container = document.getElementById('nfeProdutos');
-  const row = document.createElement('div');
-  row.className = 'form-row';
-  row.style.marginBottom = '8px';
-  row.innerHTML = `
-    <div class="form-group">
-      <label data-i18n="tax-placeholder-description"></label>
-      <input type="text" data-i18n-placeholder="tax-placeholder-description" class="produto-desc">
-    </div>
-    <div class="form-group">
-      <label data-i18n="tax-placeholder-value-brl"></label>
-      <input type="number" data-i18n-placeholder="tax-placeholder-value-brl" class="produto-valor">
-    </div>
-  `;
-  container.appendChild(row);
-  if (window.i18n && window.i18n.translatePage) window.i18n.translatePage(row);
-  if (window.GBFormFields) window.GBFormFields.scan(row);
+  const row = TaxValidation.appendProductRow(container);
+  row.querySelector('.produto-desc').focus();
 });
 
 const spedRetry = document.getElementById('btnRetrySped');

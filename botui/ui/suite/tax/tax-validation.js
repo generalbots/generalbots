@@ -202,6 +202,33 @@
     return data;
   }
 
+  function appendProductRow(container) {
+    var row = document.createElement("div");
+    row.className = "form-row";
+    var suffix = container.children.length ? "-" + (container.children.length + 1) : "";
+    function addField(id, className, type, labelKey, fallback, placeholder) {
+      var group = document.createElement("div");
+      group.className = "form-group";
+      var label = document.createElement("label");
+      label.htmlFor = id + suffix;
+      label.dataset.i18n = labelKey;
+      label.textContent = t(labelKey, fallback);
+      var input = document.createElement("input");
+      input.id = label.htmlFor;
+      input.type = type;
+      input.className = className;
+      input.dataset.i18nPlaceholder = placeholder;
+      group.append(label, input);
+      row.appendChild(group);
+    }
+    addField("nfeProdutosDesc", "produto-desc", "text", "tax-product-description", "Product description", "tax-placeholder-description");
+    addField("nfeProdutosValor", "produto-valor", "number", "tax-product-amount", "Product amount", "tax-placeholder-value-brl");
+    container.appendChild(row);
+    if (window.i18n && window.i18n.translatePage) window.i18n.translatePage(row);
+    if (window.GBFormFields) window.GBFormFields.scan(row);
+    return row;
+  }
+
   function restore(tab, data) {
     if (!data) return;
     var ids = (DRAFT_FIELDS[tab] || []).slice();
@@ -221,14 +248,7 @@
     if (!container) return;
     while (container.children.length > data.__products.length) container.removeChild(container.lastChild);
     data.__products.forEach(function (pair, index) {
-      var row = container.children[index];
-      if (!row) {
-        row = document.createElement("div");
-        row.className = "form-row";
-        row.style.marginBottom = "8px";
-        row.innerHTML = '<input type="text" class="produto-desc"><input type="number" class="produto-valor">';
-        container.appendChild(row);
-      }
+      var row = container.children[index] || appendProductRow(container);
       var desc = row.querySelector(".produto-desc");
       var value = row.querySelector(".produto-valor");
       if (desc) desc.value = pair[0] || "";
@@ -297,6 +317,7 @@
     spedRequestError: spedRequestError,
     offerStatusCheck: offerStatusCheck,
     snapshot: snapshot,
+    appendProductRow: appendProductRow,
     restore: restore,
     activate: activate,
     mountAssistant: mountAssistant
