@@ -11,6 +11,12 @@
     var doc = window.document;
     var SELECTOR = "[data-minutes-inline-form]";
 
+    // Meet and Minutes can load this module into the same desktop document.
+    if (typeof window.minutesInlineSubmit === "function") {
+        scanNotes(doc);
+        return;
+    }
+
     function tr(key, fallback) {
         return window.gbT ? window.gbT(key, fallback) : fallback;
     }
@@ -88,6 +94,7 @@
         var url = endpoint(form);
         if (!url) return;
         var button = form.querySelector('button[type="submit"]');
+        if (button && button.disabled) return;
         if (button) button.disabled = true;
         setStatus(form, tr("minutes-inline-saving", "Saving…"), true);
         var headers = { "Content-Type": "application/json" };
@@ -105,12 +112,12 @@
                 return response.text().then(function (text) {
                     var body = null;
                     try { body = JSON.parse(text); } catch (_) { body = null; }
-                    if (!response.ok) {
+                    if (!response.ok || !body || body.ok !== true) {
                         throw new Error((body && (body.error || body.message))
                             || (text && text.trim().slice(0, 160))
                             || ("HTTP " + response.status));
                     }
-                    return body || {};
+                    return body;
                 });
             })
             .then(function () {
@@ -119,9 +126,11 @@
                 refresh(form);
             })
             .catch(function (error) {
-                if (button) button.disabled = false;
                 setStatus(form, tr("minutes-inline-error", "Could not save. Try again."), false);
                 if (window.console && window.console.error) window.console.error(error);
+            })
+            .finally(function () {
+                if (button) button.disabled = false;
             });
     }
 
