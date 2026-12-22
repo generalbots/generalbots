@@ -65,23 +65,6 @@
     applyView();
   }
 
-  function token() {
-    try {
-      if (window.getGBAccessToken) {
-        var t = window.getGBAccessToken();
-        if (t) return t;
-      }
-      return (
-        localStorage.getItem("gb-access-token") ||
-        sessionStorage.getItem("gb-access-token") ||
-        localStorage.getItem("management_token") ||
-        ""
-      );
-    } catch (e) {
-      return "";
-    }
-  }
-
   function fileUrl(conversation, path) {
     return (
       "/api/agent/vm/file?conversation_id=" +
@@ -159,18 +142,16 @@
     }
   }
 
-  function authHeaders(base) {
-    var headers = Object.assign({}, base || {});
-    var t = token();
-    if (t) headers.Authorization = "Bearer " + t;
-    return headers;
+  function previewRequest(path, options) {
+    var init = Object.assign({}, options, {
+      credentials: "same-origin", mode: "same-origin", cache: "no-store"
+    });
+    return window.GBSession && typeof window.GBSession.fetch === "function"
+      ? window.GBSession.fetch(path, init) : fetch(path, init);
   }
 
   function fetchPreviewFile(conversation, path) {
-    return fetch(fileUrl(conversation, path), {
-      headers: authHeaders(),
-      credentials: "same-origin",
-    }).then(function (res) {
+    return previewRequest(fileUrl(conversation, path)).then(function (res) {
       if (!res.ok) throw new Error("HTTP " + res.status);
       return res.arrayBuffer().then(function (buffer) {
         return new Uint8Array(buffer);
@@ -335,8 +316,7 @@
   N.MAX_POLLS = MAX_POLLS;
   N.state = state;
   N.byId = byId;
-  N.token = token;
-  N.authHeaders = authHeaders;
+  N.previewRequest = previewRequest;
   N.fetchPreviewFile = fetchPreviewFile;
   N.fileUrl = fileUrl;
   N.mimeOf = mimeOf;
