@@ -1,0 +1,51 @@
+use super::*;
+
+#[test]
+fn remember_me_cookie_is_http_only_and_limited_to_one_day() {
+    let config = SessionConfig {
+        idle_timeout_minutes: 3 * 24 * 60,
+        cookie_http_only: false,
+        ..SessionConfig::default()
+    };
+    let mut session = Session::new(Uuid::new_v4(), &config).with_remember_me(true);
+    let manager = SessionManager::new(InMemorySessionStore::new(), config);
+    let cookie = manager.build_cookie(&session);
+    assert!(cookie.contains("; Max-Age=86400;"));
+    assert!(cookie.contains("; HttpOnly;"));
+    session.revoke();
+    assert_eq!(
+        manager.build_cookie(&session),
+        manager.build_logout_cookie()
+    );
+    assert!(!manager.build_cookie(&session).contains(&session.id));
+}
+
+#[test]
+fn cookie_creation_and_deletion_share_transport_and_scope_attributes() {
+    for (name, same_site, secure) in [
+        ("gb_session", SameSite::Lax, false),
+        ("gb_session", SameSite::None, true),
+        ("__Host-session", SameSite::Strict, true),
+        ("__Secure-session", SameSite::Lax, true),
+    ] {
+        let config = SessionConfig {
+            cookie_name: name.into(),
+            cookie_secure: false,
+            cookie_same_site: same_site,
+            ..SessionConfig::default()
+        };
+        let session = Session::new(Uuid::new_v4(), &config);
+        let manager = SessionManager::new(InMemorySessionStore::new(), config);
+        for cookie in [
+            manager.build_cookie(&session),
+            manager.build_logout_cookie(),
+        ] {
+            assert!(cookie.starts_with(&format!("{name}=")));
+            assert_eq!(cookie.contains("; Secure"), secure);
+            assert!(cookie.contains("; Path=/;"));
+            assert!(cookie.contains("; HttpOnly;"));
+            assert!(cookie.ends_with(same_site.as_str()));
+        }
+        assert!(manager.build_logout_cookie().contains("; Max-Age=0;"));
+    }
+}

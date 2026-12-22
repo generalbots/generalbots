@@ -177,41 +177,37 @@ impl<S: SessionStore> SessionManager<S> {
     }
 
     pub fn build_cookie(&self, session: &Session) -> String {
-        let max_age = session.time_until_expiry().num_seconds().max(0);
-        let secure = if self.config.cookie_secure {
-            "; Secure"
-        } else {
-            ""
-        };
-        let http_only = if self.config.cookie_http_only {
-            "; HttpOnly"
-        } else {
-            ""
-        };
-        let same_site = format!("; SameSite={}", self.config.cookie_same_site.as_str());
-
-        format!(
-            "{}={}; Path=/; Max-Age={max_age}{secure}{http_only}{same_site}",
-            self.config.cookie_name, session.id
-        )
+        if !session.is_valid() {
+            return self.build_logout_cookie();
+        }
+        // A longer server-side "remember me" deadline does not authorize a
+        // browser to keep the same credential for more than a day.
+        let max_age = session.time_until_expiry().num_seconds().clamp(0, 86_400);
+        if max_age == 0 {
+            return self.build_logout_cookie();
+        }
+        self.format_cookie(&session.id, max_age)
     }
 
     pub fn build_logout_cookie(&self) -> String {
-        let secure = if self.config.cookie_secure {
+        self.format_cookie("", 0)
+    }
+
+    fn format_cookie(&self, id: &str, max_age: i64) -> String {
+        let name = &self.config.cookie_name;
+        let same_site = self.config.cookie_same_site;
+        let secure = if self.config.cookie_secure
+            || same_site == SameSite::None
+            || name.starts_with("__Secure-")
+            || name.starts_with("__Host-")
+        {
             "; Secure"
         } else {
             ""
         };
-        let http_only = if self.config.cookie_http_only {
-            "; HttpOnly"
-        } else {
-            ""
-        };
-        let same_site = format!("; SameSite={}", self.config.cookie_same_site.as_str());
-
         format!(
-            "{}=; Path=/; Max-Age=0{secure}{http_only}{same_site}",
-            self.config.cookie_name
+            "{name}={id}; Path=/; Max-Age={max_age}{secure}; HttpOnly; SameSite={}",
+            same_site.as_str()
         )
     }
 

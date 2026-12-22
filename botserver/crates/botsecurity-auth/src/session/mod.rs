@@ -15,6 +15,8 @@ pub struct SessionConfig {
     pub session_id_length: usize,
     pub cookie_name: String,
     pub cookie_secure: bool,
+    /// Retained for configuration compatibility. Credential cookies are
+    /// always HttpOnly, including the logout response.
     pub cookie_http_only: bool,
     pub cookie_same_site: SameSite,
     pub enable_device_tracking: bool,
@@ -97,6 +99,9 @@ pub struct SessionManager<S: SessionStore> {
     store: S,
     config: SessionConfig,
 }
+
+#[cfg(test)]
+mod lifecycle_tests;
 
 #[cfg(test)]
 mod tests {
