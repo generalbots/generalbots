@@ -9,6 +9,7 @@ use tokio_tungstenite::{
     tungstenite::{self, protocol::Message as TungsteniteMessage},
 };
 
+use super::proxy::redacted_proxy_target;
 use super::ws::{OptionalWsQuery, WsQuery};
 use crate::shared::AppState;
 
@@ -16,11 +17,11 @@ use crate::shared::AppState;
 pub(crate) async fn handle_ws_passthrough(client_socket: WebSocket, backend_url: String) {
     let backend_socket = match tokio_tungstenite::connect_async(&backend_url).await {
         Ok((socket, _)) => socket,
-        Err(e) => {
+        Err(_) => {
             // #3622 — app WS routes preserve the raw query (including a legacy
             // `?token=`), so the failure log must go through redaction.
-            let redacted = botsecurity_core::redaction::redact_secrets(&backend_url);
-            error!("Failed to connect to app WebSocket {redacted}: {e}");
+            let redacted = redacted_proxy_target(&backend_url);
+            error!("Failed to connect to app WebSocket {redacted}");
             return;
         }
     };
@@ -68,7 +69,7 @@ pub(crate) async fn handle_ws_proxy(client_socket: WebSocket, state: AppState, p
         params.user_id.as_deref().unwrap_or(""),
     );
 
-    info!("Proxying WebSocket to: {backend_url}");
+    info!("Proxying chat WebSocket");
 
     let backend_socket = if backend_url.starts_with("wss://") {
         let mut tls_builder = native_tls::TlsConnector::builder();
@@ -88,16 +89,16 @@ pub(crate) async fn handle_ws_proxy(client_socket: WebSocket, state: AppState, p
         let connector = tokio_tungstenite::Connector::NativeTls(tls_connector);
         match connect_async_tls_with_config(&backend_url, None, false, Some(connector)).await {
             Ok((socket, _)) => socket,
-            Err(e) => {
-                error!("Failed to connect to backend WebSocket: {e}");
+            Err(_) => {
+                error!("Failed to connect to backend WebSocket");
                 return;
             }
         }
     } else {
         match tokio_tungstenite::connect_async(&backend_url).await {
             Ok((socket, _)) => socket,
-            Err(e) => {
-                error!("Failed to connect to backend WebSocket: {e}");
+            Err(_) => {
+                error!("Failed to connect to backend WebSocket");
                 return;
             }
         }
@@ -148,7 +149,7 @@ pub(crate) async fn handle_ws_proxy(client_socket: WebSocket, state: AppState, p
             }
         }
     }
-    info!("[WS_PROXY:{bot_name}] Proxy connection closed");
+    info!("[WS_PROXY] Proxy connection closed");
 }
 
 pub(crate) async fn handle_task_progress_ws_proxy(
@@ -173,10 +174,7 @@ pub(crate) async fn handle_task_progress_ws_proxy(
         backend_url = format!("{}?access_token={}", backend_url, encode_query_value(token));
     }
 
-    info!(
-        "Proxying task-progress WebSocket (task: {:?})",
-        params.task_id.as_deref().unwrap_or("-")
-    );
+    info!("Proxying task-progress WebSocket");
 
     let backend_socket = if backend_url.starts_with("wss://") {
         let mut tls_builder = native_tls::TlsConnector::builder();
@@ -196,16 +194,16 @@ pub(crate) async fn handle_task_progress_ws_proxy(
         let connector = tokio_tungstenite::Connector::NativeTls(tls_connector);
         match connect_async_tls_with_config(&backend_url, None, false, Some(connector)).await {
             Ok((socket, _)) => socket,
-            Err(e) => {
-                error!("Failed to connect to backend task-progress WebSocket: {e}");
+            Err(_) => {
+                error!("Failed to connect to backend task-progress WebSocket");
                 return;
             }
         }
     } else {
         match tokio_tungstenite::connect_async(&backend_url).await {
             Ok((socket, _)) => socket,
-            Err(e) => {
-                error!("Failed to connect to backend task-progress WebSocket: {e}");
+            Err(_) => {
+                error!("Failed to connect to backend task-progress WebSocket");
                 return;
             }
         }
@@ -265,8 +263,8 @@ pub(crate) async fn handle_task_progress_ws_proxy(
                     }
                     match client_tx.send(AxumMessage::Text(text)).await {
                         Ok(()) => if is_manifest {},
-                        Err(e) => {
-                            error!("[WS_PROXY] Failed to send message to client: {:?}", e);
+                        Err(_) => {
+                            error!("[WS_PROXY] Failed to send message to client");
                             break;
                         }
                     }

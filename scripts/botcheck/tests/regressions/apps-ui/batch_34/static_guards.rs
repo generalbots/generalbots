@@ -77,8 +77,14 @@ pub fn run_3622(root: &Path) -> Result<(), String> {
     present(
         root,
         WS_PROXY_RS,
-        r"redact_secrets\(&backend_url\)",
-        "redacted WS failure target",
+        r"redacted_proxy_target\(&backend_url\)",
+        "WS failure target without query or fragment",
+    )?;
+    present(
+        root,
+        "botui/src/ui_server/ws.rs",
+        r"redacted_proxy_target\(&backend_url\)",
+        "API WS target without query or fragment",
     )?;
     absent(
         root,
