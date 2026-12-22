@@ -6,7 +6,7 @@
 
   var POLL_MS = 60000;
   var AT = (window.GBAutotasks = {
-    state: { bySession: {}, timer: null, lastError: null, refreshing: false },
+    state: { bySession: Object.create(null), timer: null, lastError: null, refreshing: false },
   });
 
   function token() {
@@ -14,13 +14,13 @@
       (window.GBTabs && GBTabs.token && GBTabs.token()) ||
       (typeof window.getChatAccessToken === "function" && window.getChatAccessToken()) ||
       (window.GBSecurity && window.GBSecurity.getToken && window.GBSecurity.getToken()) ||
-      sessionStorage.getItem("gb-access-token") ||
       ""
     );
   }
 
   function hasSession() {
     try {
+      if (window.GBSession?.isAuthenticated?.() || window.__GB_COOKIE_SESSION__ === true) return true;
       return !!(typeof window.getGBAccessToken === "function" && window.getGBAccessToken());
     } catch (error) {
       return false;
@@ -56,6 +56,9 @@
     var summaries = AT.state.bySession;
     document.querySelectorAll(".gb-tab").forEach(function (el) {
       el.classList.remove("has-autotask", "has-autotask-persistent");
+      if (el.hasAttribute("data-autotask-title") && el.title === el.dataset.autotaskTitle) {
+        el.removeAttribute("title");
+      }
       el.removeAttribute("data-autotask-title");
     });
     var tabs = window.GBTabs && GBTabs.state ? GBTabs.state.tabs || [] : [];
@@ -134,35 +137,45 @@
 
   async function refresh(sessionId) {
     if (!sessionId || !hasSession()) return;
+    var owner = AT.state.bySession;
     try {
       var t = token();
       var headers = t ? { Authorization: "Bearer " + t } : {};
       var response = await fetch("/api/conversations/" + encodeURIComponent(sessionId) + "/autotasks", {
+        credentials: "same-origin", mode: "same-origin", cache: "no-store",
         headers: headers,
       });
       if (!response.ok) throw new Error("HTTP " + response.status);
-      apply(sessionId, await response.json());
+      var payload = await response.json();
+      if (owner !== AT.state.bySession || !hasSession()) return;
+      apply(sessionId, payload);
       AT.state.lastError = null;
     } catch (error) {
-      AT.state.lastError = error && error.message ? error.message : "unavailable";
+      if (owner === AT.state.bySession) AT.state.lastError = error && error.message ? error.message : "unavailable";
     }
   }
 
   async function stop(id) {
+    if (!hasSession()) return;
+    var owner = AT.state.bySession;
     try {
       var t = token();
       var headers = t ? { Authorization: "Bearer " + t } : {};
+      if (window.GBSecurity?.buildAuthHeaders) headers = window.GBSecurity.buildAuthHeaders(headers);
       var response = await fetch("/api/conversation-autotasks/" + encodeURIComponent(id) + "/cancel", {
-        method: "POST",
+        method: "POST", credentials: "same-origin", mode: "same-origin", redirect: "error",
         headers: headers,
       });
+      if (owner !== AT.state.bySession || !hasSession()) return;
       if (!response.ok) throw new Error("HTTP " + response.status);
       var sessionId = activeSessionId();
       await refresh(sessionId);
+      if (owner !== AT.state.bySession) return;
       if (window.GBToasts) {
         window.GBToasts.show("Background job stopped", "The schedule was removed from the workspace.", "success");
       }
     } catch (error) {
+      if (owner !== AT.state.bySession) return;
       if (window.GBToasts) {
         window.GBToasts.show(
           "Could not stop the job",
@@ -179,7 +192,10 @@
     var sessionId = activeSessionId();
     if (!sessionId) return;
     AT.state.refreshing = true;
-    refresh(sessionId).then(function () { AT.state.refreshing = false; });
+    var owner = AT.state.bySession;
+    refresh(sessionId).then(function () {
+      if (owner === AT.state.bySession) AT.state.refreshing = false;
+    });
   }
 
   function start() {
@@ -187,16 +203,31 @@
     AT.state.timer = setInterval(poll, POLL_MS);
   }
 
+  function clearJobs() {
+    if (AT.state.timer) clearInterval(AT.state.timer);
+    AT.state.timer = null;
+    AT.state.bySession = Object.create(null);
+    AT.state.refreshing = false;
+    AT.state.lastError = null;
+    decorateTabs();
+    var host = document.getElementById("gbAutotaskStatus");
+    if (host) {
+      host.hidden = true;
+      host.replaceChildren();
+    }
+  }
+
   window.addEventListener("gb:auth:login", function () {
+    clearJobs();
     poll();
     start();
   });
-  window.addEventListener("gb:auth:logout", function () {
-    if (AT.state.timer) clearInterval(AT.state.timer);
-    AT.state.timer = null;
-    AT.state.bySession = {};
-    decorateTabs();
+  window.addEventListener("gb:session:ready", function (event) {
+    if (!event.detail?.authenticated) clearJobs();
+    else start();
   });
+  window.addEventListener("gb:auth:logout", clearJobs);
+  window.addEventListener("gb:session:cleared", clearJobs);
 
   window.addEventListener("gb-tab-focused", poll);
   window.addEventListener("gb-chat-session-changed", poll);
