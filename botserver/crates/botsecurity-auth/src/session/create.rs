@@ -1,6 +1,6 @@
 use super::*;
 
-pub(super) fn evictions<'a>(
+pub(crate) fn evictions<'a>(
     sessions: impl Iterator<Item = &'a Session>,
     incoming: &Session,
     limit: usize,

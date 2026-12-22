@@ -3,6 +3,8 @@ use std::sync::Arc;
 
 use super::session::{Session, SessionStore};
 
+mod admission;
+
 const SESSION_KEY_PREFIX: &str = "session:";
 
 fn session_ttl_ms(session: &Session) -> Result<i64> {
@@ -62,35 +64,12 @@ impl RedisSessionStore {
 }
 
 impl SessionStore for RedisSessionStore {
-    fn create(&self, session: Session) -> impl std::future::Future<Output = Result<()>> + Send {
-        let client = self.client.clone();
-        let key = self.session_key(&session.id);
-        async move {
-            if !session.is_valid() || !is_session_key(&key) {
-                return Err(anyhow!("Invalid session"));
-            }
-            let mut conn = client
-                .get_multiplexed_async_connection()
-                .await
-                .map_err(|e| anyhow!("Redis connection error ({:?})", e.kind()))?;
+    async fn create(&self, session: Session) -> Result<()> {
+        self.admit(session, None).await
+    }
 
-            let value = serde_json::to_string(&session)?;
-
-            let created = redis::cmd("SET")
-                .arg(&key)
-                .arg(&value)
-                .arg("NX")
-                .arg("PX")
-                .arg(session_ttl_ms(&session)?)
-                .query_async::<Option<String>>(&mut conn)
-                .await
-                .map_err(|_| anyhow!("Failed to create session"))?;
-            if created.is_none() {
-                return Err(anyhow!("Duplicate session"));
-            }
-
-            Ok(())
-        }
+    async fn create_with_limit(&self, session: Session, limit: usize) -> Result<()> {
+        self.admit(session, Some(limit)).await
     }
 
     fn get(
@@ -208,13 +187,16 @@ impl SessionStore for RedisSessionStore {
             return Ok(false);
         }
         // Either key changing after WATCH aborts the entire transaction.
-        let result: Option<(String, usize)> = redis::pipe()
-            .atomic()
+        let mut transaction = redis::pipe();
+        transaction.atomic();
+        let ttl = session_ttl_ms(&replacement)?;
+        admission::mark_change(&mut transaction, &replacement, ttl);
+        let result: Option<(String, usize)> = transaction
             .cmd("SET")
             .arg(&new_key)
             .arg(serde_json::to_string(&replacement)?)
             .arg("PX")
-            .arg(session_ttl_ms(&replacement)?)
+            .arg(ttl)
             .cmd("DEL")
             .arg(&old_key)
             .query_async(&mut conn)

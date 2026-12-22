@@ -374,6 +374,8 @@ mod same_site;
 mod from_user_agent;
 mod with_ip;
 mod create;
+#[cfg(feature = "cache")]
+pub(crate) use create::evictions;
 mod create_session;
 
 pub use create_session::*;
