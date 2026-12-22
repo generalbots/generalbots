@@ -246,6 +246,7 @@
     hideStatus();
     setEmptyDisabled(loading || !currentItems.length);
     if (wasPending) {
+      document.getElementById("recycleEmpty")?.focus();
       toast("recycle-empty-cancelled", "Empty Trash cancelled. Nothing was deleted.", "info");
     }
   }
@@ -267,6 +268,7 @@
           },
         },
       ],
+      pending,
     );
   }
 
@@ -281,6 +283,10 @@
     renderCountdown();
     pending.timer = window.setInterval(function () {
       if (!pending) return;
+      if (!emptyButton?.isConnected) {
+        clearPending();
+        return;
+      }
       pending.seconds -= 1;
       if (pending.seconds <= 0) {
         var ids = pending.ids.slice();
@@ -298,6 +304,8 @@
       toast("recycle-empty-nothing", "There is nothing to delete.", "info");
       return;
     }
+    var confirmedItems = currentItems;
+    var origin = document.getElementById("recycleList");
     var count = currentItems.length;
     var question = count === 1
       ? t("recycle-empty-confirm-one", "Permanently delete this item? Nothing is deleted until the countdown ends.")
@@ -307,7 +315,7 @@
           { count: count },
         );
     confirmDialog(question).then(function (ok) {
-      if (ok) beginEmptyCountdown();
+      if (ok && origin?.isConnected && currentItems === confirmedItems) beginEmptyCountdown();
     });
   }
 
@@ -333,6 +341,7 @@
             },
           },
         ],
+        ids,
       );
     }
 
