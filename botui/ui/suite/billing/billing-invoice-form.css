@@ -313,32 +313,6 @@
 }
 
 @container gb-panes (max-width: 768px) {
-    .billing-header {
-        flex-direction: column;
-        gap: 16px;
-        align-items: stretch;
-    }
-    .billing-header-left {
-        flex-direction: column;
-        align-items: stretch;
-    }
-    .billing-tabs { overflow-x: auto; }
-    .billing-header-right .billing-search {
-        flex: 1 1 14rem;
-        min-width: 0;
-        min-height: 44px;
-        box-sizing: border-box;
-    }
-    .billing-header-right .btn-primary {
-        flex: 1 1 auto;
-        min-height: 44px;
-        justify-content: center;
-    }
-    .billing-container .billing-header,
-    .billing-container .billing-header-left {
-        gap: var(--id-space-2);
-    }
-    .billing-container .billing-header { padding: var(--id-space-3); }
     .billing-summary .summary-card { flex: 1 1 100%; }
     .billing-list-header { flex-direction: column; gap: 12px; align-items: stretch; }
     .list-filters { flex-wrap: wrap; }
@@ -436,7 +410,7 @@
         width: 100%;
         max-width: 100%;
         max-height: min(90dvh, calc(var(--gb-vv-height, 100dvh) - 8px));
-        max-height: min(100%, 90dvh, calc(var(--gb-vv-height, 100dvh) - 8px));
+        max-block-size: min(100%, 90dvh, calc(var(--gb-vv-height, 100dvh) - 8px));
         overscroll-behavior: contain;
     }
 }
