@@ -17,7 +17,7 @@ use crate::shared::AppState;
 
 #[derive(Deserialize)]
 pub struct WsQuery {
-    /// Forwarded verbatim to the backend WebSocket URL; not read here.
+    /// Forwarded as one encoded query parameter to the backend WebSocket.
     pub session_id: Option<String>,
     pub user_id: Option<String>,
     pub bot_name: Option<String>,
@@ -285,7 +285,8 @@ pub async fn ws_proxy(
                         && **part != "ws"
                         && **part != "cloud"
                 })
-                .map(|s| s.to_string())
+                // Unlike Axum Query, the original URI still has its escapes.
+                .map(|part| super::safe_path::percent_decode(part))
         })
         .unwrap_or_else(|| "default".to_string());
     let bot_name = normalize_ws_bot_name(&raw_bot_name);

@@ -55,19 +55,19 @@ pub(crate) async fn handle_ws_passthrough(client_socket: WebSocket, backend_url:
     }
 }
 
-pub(crate) async fn handle_ws_proxy(client_socket: WebSocket, state: AppState, params: WsQuery) {
-    let bot_name = params.bot_name.unwrap_or_else(|| "default".to_string());
-    let backend_url = format!(
+fn chat_backend_url(base: &str, params: &WsQuery) -> String {
+    format!(
         "{}/ws?bot_name={}&session_id={}&user_id={}",
-        state
-            .client
-            .base_url()
-            .replace("https://", "wss://")
+        base.replace("https://", "wss://")
             .replace("http://", "ws://"),
-        bot_name,
-        params.session_id.as_deref().unwrap_or(""),
-        params.user_id.as_deref().unwrap_or(""),
-    );
+        encode_query_value(params.bot_name.as_deref().unwrap_or("default")),
+        encode_query_value(params.session_id.as_deref().unwrap_or("")),
+        encode_query_value(params.user_id.as_deref().unwrap_or("")),
+    )
+}
+
+pub(crate) async fn handle_ws_proxy(client_socket: WebSocket, state: AppState, params: WsQuery) {
+    let backend_url = chat_backend_url(state.client.base_url(), &params);
 
     info!("Proxying chat WebSocket");
 
@@ -311,4 +311,41 @@ fn encode_query_value(value: &str) -> String {
         }
     }
     encoded
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn chat_url_round_trips_three_independent_fields() -> Result<(), url::ParseError> {
+        let params = WsQuery {
+            bot_name: Some("São + team&name".into()),
+            session_id: Some("abc=1&more=2#tail".into()),
+            user_id: Some("user+tag%40example".into()),
+        };
+        let url = url::Url::parse(&chat_backend_url("https://backend", &params))?;
+        assert_eq!(url.scheme(), "wss");
+        assert_eq!(url.path(), "/ws");
+        assert!(url.fragment().is_none());
+        let pairs: Vec<_> = url.query_pairs().collect();
+        assert_eq!(pairs.len(), 3);
+        assert_eq!(pairs[0].1, "São + team&name");
+        assert_eq!(pairs[1].1, "abc=1&more=2#tail");
+        assert_eq!(pairs[2].1, "user+tag%40example");
+        Ok(())
+    }
+
+    #[test]
+    fn chat_url_retains_defaults_without_identifiers() {
+        let params = WsQuery {
+            bot_name: None,
+            session_id: None,
+            user_id: None,
+        };
+        assert_eq!(
+            chat_backend_url("http://backend", &params),
+            "ws://backend/ws?bot_name=default&session_id=&user_id="
+        );
+    }
 }

@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 /// Decode `%XX` escapes once. Axum leaves percent-encoding intact in
 /// `Uri::path()`, so traversal such as `%2e%2e` must be decoded before the
 /// segment check. Malformed escapes are kept verbatim (they cannot traverse).
-fn percent_decode(input: &str) -> String {
+pub(super) fn percent_decode(input: &str) -> String {
     let bytes = input.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
     let mut index = 0;
