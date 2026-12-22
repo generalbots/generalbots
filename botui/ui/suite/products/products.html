@@ -160,7 +160,7 @@
                     <option value="recurring" data-i18n="products-type-recurring">Recurring</option>
                 </select>
             </div>
-            <button class="btn-primary" id="products-new-service-btn" hx-get="/suite/products/partials/service-form.html" hx-target="#products-modal-content" hx-on::after-request="openProductsModal()">
+            <button class="btn-primary" id="products-new-service-btn" hx-get="/suite/products/partials/service-form.html" hx-target="next .products-modal-content" hx-on::after-request="if(event.detail.successful) openProductsModal(this)">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
                 </svg>
@@ -206,7 +206,7 @@
                     <option value="GBP">GBP</option>
                 </select>
             </div>
-            <button class="btn-primary" id="products-new-pricelist-btn" hx-get="/suite/products/partials/pricelist-form.html" hx-target="#products-modal-content" hx-on::after-request="openProductsModal()">
+            <button class="btn-primary" id="products-new-pricelist-btn" hx-get="/suite/products/partials/pricelist-form.html" hx-target="next .products-modal-content" hx-on::after-request="if(event.detail.successful) openProductsModal(this)">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
                 </svg>
@@ -415,7 +415,7 @@
 <!-- Modal for forms -->
 <div id="products-modal" class="products-modal">
     <div class="products-modal-backdrop" onclick="closeProductsModal(this)"></div>
-    <div class="products-modal-content" id="products-modal-content">
+    <div class="products-modal-content" id="products-modal-content" tabindex="-1" role="dialog" aria-modal="true">
         <!-- Form content loaded via HTMX -->
     </div>
 </div>
@@ -424,7 +424,7 @@
 
 <script src="/suite/js/vendor/htmx-json-enc.js"></script>
 <script src="/suite/products/products-window.js?v=1"></script>
-<script src="/suite/products/products-app.js?v=2"></script>
+<script src="/suite/products/products-app.js?v=3"></script>
 <script>
 (function() {
     "use strict";
