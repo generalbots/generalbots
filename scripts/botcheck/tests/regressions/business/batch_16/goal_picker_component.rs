@@ -289,7 +289,7 @@ impl Picker {
             self.dom.set_text(item, &option.title);
             self.listen(
                 item,
-                "mousedown",
+                "click",
                 PickerAction::AttachOption {
                     objective_id: option.id.clone(),
                     title: option.title.clone(),

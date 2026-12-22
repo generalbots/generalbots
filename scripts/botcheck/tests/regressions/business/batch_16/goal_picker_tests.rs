@@ -120,6 +120,23 @@ mod tests {
     }
 
     #[test]
+    fn option_click_matches_the_browser_binding() -> Result<(), String> {
+        let source = super::super::common::read_repo_file(
+            "botui/ui/suite/goals/modules/11_goal_picker_dom.js"
+        )?;
+        let (_, handlers) = source.split_once("function renderOptions(")
+            .ok_or("missing objective options renderer")?;
+        let (press, click) = handlers.split_once(r#"item.addEventListener("click","#)
+            .ok_or("missing option click binding")?;
+        assert!(!press.contains("attachGoal("));
+        let (click, _) = click.split_once("list.appendChild(item)")
+            .ok_or("missing rendered option")?;
+        assert!(click.contains("attachGoal(state, option.id, option.title)"));
+        assert!(click.contains("list.contains(item)"));
+        Ok(())
+    }
+
+    #[test]
     fn attach_then_detach_round_trip() {
         let mut run = Picker::scenario(ScenarioOptions {
             objectives: vec![goal_a()],
@@ -140,6 +157,12 @@ mod tests {
             return;
         };
         run.fire(option, "mousedown");
+        assert!(
+            run.calls.iter().all(|call| call.method != "POST"),
+            "starting a scroll or cancelling a press must not link an objective"
+        );
+        run.click(option);
+        assert_eq!(run.calls.iter().filter(|call| call.method == "POST").count(), 1);
         let post = run.calls.iter().find(|call| call.method == "POST");
         let Some(post) = post else {
             assert!(false, "choosing an objective performs the attach POST");
