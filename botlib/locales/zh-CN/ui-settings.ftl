@@ -1368,3 +1368,4 @@ settings-profile-saved = 个人资料已更新
 
 # Hardcoded UI strings moved to the catalogue (#i18n gate)
 settings-theme-default = default
+error-save-failed = 无法保存更改。

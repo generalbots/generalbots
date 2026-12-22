@@ -1368,3 +1368,4 @@ settings-profile-saved = 프로필이 업데이트되었습니다
 
 # Hardcoded UI strings moved to the catalogue (#i18n gate)
 settings-theme-default = default
+error-save-failed = 변경 사항을 저장하지 못했습니다.

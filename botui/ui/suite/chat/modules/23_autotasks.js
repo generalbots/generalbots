@@ -119,8 +119,11 @@
       button.type = "button";
       button.className = "gb-autotask-cancel";
       button.dataset.autotaskId = id;
-      button.title = "Stop " + job.title;
-      button.textContent = "Stop";
+      var stopLabel = typeof window.gbT === "function"
+        ? window.gbT("chat-stop", "Stop")
+        : "Stop";
+      button.title = stopLabel + " " + job.title;
+      button.textContent = stopLabel;
       button.addEventListener("click", function () {
         if (sessionId === activeSessionId() && hasSession()) stop(id);
       });

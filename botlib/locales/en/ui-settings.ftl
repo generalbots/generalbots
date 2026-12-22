@@ -1368,3 +1368,4 @@ settings-profile-saved = Profile updated
 
 # Hardcoded UI strings moved to the catalogue (#i18n gate)
 settings-theme-default = default
+error-save-failed = Could not save changes.

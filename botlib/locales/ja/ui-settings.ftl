@@ -1368,3 +1368,4 @@ settings-profile-saved = プロフィールを更新しました
 
 # Hardcoded UI strings moved to the catalogue (#i18n gate)
 settings-theme-default = default
+error-save-failed = 変更を保存できませんでした。
