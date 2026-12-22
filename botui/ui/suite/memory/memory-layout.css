@@ -4,7 +4,7 @@
   flex-direction: column;
   height: 100%;
   min-height: 0;
-  padding: var(--id-space-4) var(--id-space-5);
+  padding: var(--id-space-4) clamp(var(--id-space-3), 4%, var(--id-space-5));
   gap: var(--id-space-3);
   overflow-y: auto;
   color: var(--id-text);
@@ -209,14 +209,25 @@
 }
 
 .mem-modal { display: none; position: fixed; inset: 0; z-index: var(--z-modal); }
-.mem-modal.open { display: block; }
+.mem-modal.open {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  padding: var(--id-space-3);
+  padding-bottom: max(var(--id-space-3), env(safe-area-inset-bottom, 0px));
+  max-height: 100dvh;
+  max-height: min(100dvh, var(--gb-vv-height, 100dvh));
+}
 .mem-backdrop { position: absolute; inset: 0; background: var(--id-overlay); }
 .mem-modal-box {
   position: relative;
-  margin: 10vh auto;
-  width: min(480px, calc(100vw - 2rem));
-  width: min(480px, calc(100cqw - 2rem));
-  max-height: min(80vh, calc(100dvh - 2rem));
+  width: min(480px, 100%);
+  width: min(480px, 100%, 100cqw);
+  min-width: 0;
+  max-height: 100%;
+  overscroll-behavior-y: contain;
+  overflow-wrap: anywhere;
   overflow-y: auto;
   background: var(--id-surface-solid);
   border: 1px solid var(--id-line);
@@ -284,8 +295,16 @@
 @container mem-app (max-width: 720px) {
   .mem-grid { grid-template-columns: 1fr; }
   .mem-header { flex-direction: column; align-items: flex-start; gap: .5rem; }
-  .mem-app { padding: var(--id-space-3); }
   .mem-modal-actions { flex-wrap: wrap; }
+  .mem-modal-actions .mem-btn {
+    flex: 1 1 8rem;
+    justify-content: center;
+    white-space: normal;
+  }
+  .mem-modal-box :is(select, input[type="file"], .mem-check-field label) {
+    min-height: 44px;
+    min-width: 0;
+  }
   .mem-btn { min-height: 44px; }
 }
 
