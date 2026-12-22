@@ -194,9 +194,18 @@
             if (button) button.disabled = !enabled;
         });
     }
+    function reveal(id) {
+        const node = byId(id);
+        if (!node || !isLive() || !belongs(node) || !node.getClientRects?.().length) return;
+        node.focus({ preventScroll: true });
+        node.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
     function resetForm() {
         const form = byId("products-cloud-offer-form");
-        if (form) form.reset();
+        if (form) {
+            form.reset();
+            form.querySelectorAll('[aria-invalid]').forEach(field => field.removeAttribute("aria-invalid"));
+        }
         state.offerId = "";
         state.expected = 0;
         const hiddenId = byId("cloud-offer-id"); if (hiddenId) hiddenId.value = "";
@@ -207,6 +216,7 @@
         renderItemOptions();
         const preview = byId("products-cloud-preview"); if (preview) preview.innerHTML = "";
         syncButtons();
+        reveal("cloud-offer-code");
     }
     function collectDraft() {
         return {
@@ -232,11 +242,17 @@
     }
     async function saveDraft(event) {
         if (event) event.preventDefault();
+        const form = byId("products-cloud-offer-form");
+        const missing = Array.from(form.querySelectorAll("[required]")).filter(field => !field.value.trim());
+        form.querySelectorAll('[aria-invalid]').forEach(field => field.removeAttribute("aria-invalid"));
+        missing.forEach(field => field.setAttribute("aria-invalid", "true"));
         const draft = collectDraft();
         if (!draft.offer_code || !draft.public_name || !draft.sku || !draft.product_id || !draft.price_list_id || !draft.price_list_item_id || !draft.entitlement_plan) {
             status(t("products-cloud-required", "Fill the required offer fields."));
+            if (missing.length) reveal(missing[0].id);
             return;
         }
+        if (!form.reportValidity()) return;
         if (state.offerId) {
             draft.offer_id = state.offerId;
             draft.expected_revision = state.expected;
@@ -278,6 +294,7 @@
         const result = await api("/api/products/cloud-offers/preview", { method: "POST", body: { offer_id: offerId } });
         if (!result.ok) { status(messageOf(result)); return; }
         renderPreview(result.data || {});
+        reveal("products-cloud-preview");
         status(t("products-cloud-preview-ready", "Offer preview updated."));
     }
     async function publishOffer(offerId, expected) {
@@ -342,6 +359,7 @@
         set("cloud-price-list-item-id", draft.price_list_item_id || "");
         syncButtons();
         status(t("products-cloud-loaded", "Offer loaded for editing."));
+        reveal("cloud-offer-code");
     }
     async function handleListAction(button) {
         const action = button.dataset.offerAction;
@@ -352,6 +370,10 @@
         else if (action === "retire") await retireOffer(offerId, button.dataset.revision);
     }
     function bind() {
+        listen(root, "input", function (event) {
+            const field = event.target;
+            if (field.closest?.("#products-cloud-offer-form") && field.value.trim()) field.removeAttribute("aria-invalid");
+        });
         listen(root, "click", function (event) {
             if (!isLive()) return;
             const target = event.target;

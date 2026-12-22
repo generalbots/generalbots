@@ -37,3 +37,7 @@
     .offer-cloud-card { padding: 12px; }
     .offer-cloud-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+.offer-cloud-card [aria-invalid="true"] { border-color: var(--id-danger); }
+.offer-cloud-card :is(input, select, textarea, .offer-preview) { scroll-margin-block: 16px; }
+.offer-cloud-card .offer-preview:focus-visible { outline: 2px solid var(--id-accent); outline-offset: 3px; }
