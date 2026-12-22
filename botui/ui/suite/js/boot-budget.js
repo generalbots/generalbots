@@ -82,7 +82,7 @@
       "/suite/chat/chat-drive-upload.js?v=4",
       "/suite/links/links.js?v=1",
       "/suite/goals/modules/10_goal_picker_model.js?v=1",
-      "/suite/goals/modules/11_goal_picker_dom.js?v=1",
+      "/suite/goals/modules/11_goal_picker_dom.js?v=2",
       "/suite/goals/modules/12_goal_picker_surfaces.js?v=1"
     ]
   };

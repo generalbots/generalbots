@@ -75,6 +75,7 @@
         if (state.input) {
             state.input.setAttribute("aria-expanded", state.open ? "true" : "false");
         }
+        state.add.setAttribute("aria-expanded", String(state.open));
         if (state.popover) state.popover.hidden = !state.open;
         if (state.list) state.list.hidden = !state.open;
     }
@@ -132,8 +133,10 @@
                 "aria-selected": index === state.active ? "true" : "false"
             });
             item.textContent = option.title;
-            item.addEventListener("mousedown", function (event) {
-                event.preventDefault();
+            // Keep focus on the combobox when dragging, commit only on click.
+            item.addEventListener("mousedown", function (event) { event.preventDefault(); });
+            item.addEventListener("click", function () {
+                if (!state.open || !list.contains(item)) return;
                 attachGoal(state, option.id, option.title);
             });
             item.addEventListener("mousemove", function () {
@@ -141,6 +144,12 @@
             });
             list.appendChild(item);
         });
+        list.scrollTop = 0;
+        if (state.open && options.length) {
+            state.input.setAttribute("aria-activedescendant", state.id + "-option-0");
+        } else {
+            state.input.removeAttribute("aria-activedescendant");
+        }
         if (state.emptyNode) {
             state.emptyNode.hidden = empty === "";
             state.emptyAction.hidden = empty !== "no-goals";
@@ -152,9 +161,16 @@
         }
     }
 
-    function setActive(state, index, options) {
+    function setActive(state, index, options, reveal) {
         var items = state.list ? state.list.querySelectorAll("[data-gb-goal-option]") : [];
+        if (!options[index] || !items[index]) return;
         state.active = index;
+        if (reveal) {
+            var bounds = state.list.getBoundingClientRect();
+            var row = items[index].getBoundingClientRect();
+            if (row.top < bounds.top) state.list.scrollTop += row.top - bounds.top;
+            else if (row.bottom > bounds.bottom) state.list.scrollTop += row.bottom - bounds.bottom;
+        }
         Array.prototype.forEach.call(items, function (item, position) {
             item.setAttribute("aria-selected", position === index ? "true" : "false");
         });
@@ -266,7 +282,10 @@
         chips.hidden = true;
         var add = el("button", "gb-goal-add", { type: "button", "data-i18n": "goals-link-add" });
         add.textContent = t("goals-link-add", "Link to objective");
-        var popover = el("div", "gb-goal-popover", { hidden: "" });
+        var popover = el("div", "gb-goal-popover", { hidden: "", id: state.id + "-popover" });
+        add.setAttribute("aria-controls", popover.id);
+        add.setAttribute("aria-expanded", "false");
+        state.add = add;
         var input = el("input", "gb-goal-search", {
             type: "search",
             role: "combobox",
@@ -317,24 +336,27 @@
             render(state);
         });
         input.addEventListener("keydown", function (event) {
-            var options = api.filterObjectives(state.objectives, state.query);
+            var options = api.pickerModel(state).options;
             if (event.key === "Escape") {
                 event.preventDefault();
                 closePicker(state);
+                add.focus({ preventScroll: true });
             } else if (event.key === "ArrowDown") {
                 event.preventDefault();
-                setActive(state, Math.min(state.active + 1, options.length - 1), options);
+                setActive(state, Math.min(state.active + 1, options.length - 1), options, true);
             } else if (event.key === "ArrowUp") {
                 event.preventDefault();
-                setActive(state, Math.max(state.active - 1, 0), options);
+                setActive(state, Math.max(state.active - 1, 0), options, true);
             } else if (event.key === "Enter") {
                 event.preventDefault();
                 var chosen = options[state.active];
                 if (chosen) attachGoal(state, chosen.id, chosen.title);
             }
         });
-        input.addEventListener("blur", function () {
-            window.setTimeout(function () { closePicker(state); }, 150);
+        root.addEventListener("focusout", function () {
+            window.setTimeout(function () {
+                if (state.open && !root.contains(document.activeElement)) closePicker(state);
+            }, 150);
         });
         return root;
     }
