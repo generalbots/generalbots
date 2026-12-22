@@ -6,20 +6,11 @@ fn download_bytes_response(
     body: Vec<u8>,
     extra_header: Option<(&'static str, &'static str)>,
 ) -> axum::response::Response {
-    let mut response = (
-        [
-            (
-                axum::http::header::CONTENT_TYPE,
-                content_type.to_string(),
-            ),
-            (
-                axum::http::header::CONTENT_DISPOSITION,
-                format!("attachment; filename=\"{filename}\""),
-            ),
-        ],
-        body,
-    )
-        .into_response();
+    let mut headers = botsecurity_core::content_disposition::private_attachment_headers(filename);
+    let media_type = axum::http::HeaderValue::from_str(content_type)
+        .unwrap_or_else(|_| axum::http::HeaderValue::from_static("application/octet-stream"));
+    headers.insert(axum::http::header::CONTENT_TYPE, media_type);
+    let mut response = (headers, body).into_response();
     if let Some((name, value)) = extra_header {
         if let (Ok(header_name), Ok(header_value)) = (
             axum::http::HeaderName::from_bytes(name.as_bytes()),
