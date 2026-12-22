@@ -474,7 +474,11 @@ generated reference; this page names what is mounted and who may call it.
 The browser opens `/ws` on the page host, using `wss` on HTTPS and `ws` on
 HTTP. It authenticates with the session cookie. The query carries `session_id`,
 `user_id` and `bot_name`. The server verifies conversation ownership and derives
-the signed-in identity from the credential. Legacy native clients can still use
+the signed-in identity from the credential. The server's `connected` frame
+identifies the verified login as `account_id` (null for guests) and the Chat
+UUID as `user_id`. These can differ for numeric identity provider subjects.
+The browser checks the login, conversation and bot before exposing the socket
+to message senders or tools. Legacy native clients can still use
 `access_token` or its alias `token` (`botserver/src/core/bot/ws/handler.rs`).
 
 Chat and live voice check the browser's Origin before upgrading the connection.

@@ -2,11 +2,19 @@ function parseThemeEventContent(c) {
   if (typeof c !== "string" || c.trim().charAt(0) !== "{") return null;
   try { var o = JSON.parse(c); return o && o.event === "change_theme" ? o : null; } catch (e) { return null; }
 }
-function endChatLogin() {
+function detachChatSocket() {
   chatDialSeq++;
   clearChatConnectTimeout();
-  var socket = ChatState.ws;
+  var socket = ChatState.pendingSocket || ChatState.ws;
+  ChatState.pendingSocket = null;
   ChatState.ws = null;
+  if (socket) {
+    socket.onopen = socket.onmessage = socket.onclose = socket.onerror = null;
+    try { socket.close(1000); } catch (e) { /* already closed */ }
+  }
+}
+function endChatLogin() {
+  detachChatSocket();
   ChatState.offlineQueue = [];
   ChatState.lastUserTurnPayload = null;
   ChatState.pendingSend = null;
@@ -15,10 +23,6 @@ function endChatLogin() {
   ChatState.currentUserId = null;
   ChatState.chatAccountId = null;
   if (typeof clearChatPending === "function") clearChatPending();
-  if (socket) {
-    socket.onopen = socket.onmessage = socket.onclose = socket.onerror = null;
-    try { socket.close(1000); } catch (e) { /* already closed */ }
-  }
 }
 window.addEventListener("gb:auth:logout", endChatLogin);
 window.addEventListener("gb:session:cleared", endChatLogin);
@@ -28,12 +32,8 @@ function connectWebSocket() {
     showBotUnavailable(ChatState.botUnavailableFor);
     return;
   }
-  var seq = ++chatDialSeq;
-  clearChatConnectTimeout();
-  if (ChatState.ws) {
-    try { ChatState.ws.onclose = null; ChatState.ws.onopen = null; ChatState.ws.onerror = null; } catch (e) { window.gbLogError ? gbLogError(e, "connectWebSocket") : console.error("connectWebSocket", e); }
-    try { ChatState.ws.close(); } catch (e) { window.gbLogError ? gbLogError(e, "connectWebSocket") : console.error("connectWebSocket", e); }
-  }
+  detachChatSocket();
+  var seq = chatDialSeq;
   updateConnectionStatus("connecting");
   probeBotAccess(function (state) {
     if (seq !== chatDialSeq) return;
@@ -69,13 +69,18 @@ function dialChatSocket(seq) {
     "&user_id=" + encodeURIComponent(ChatState.currentUserId || "") +
     "&bot_name=" + encodeURIComponent(ChatState.currentBotName || "default");
 
-  var ws = (ChatState.ws = new WebSocket(url));
-  if (window.GBAppLifecycle) GBAppLifecycle.socket("chat", ChatState.ws);
+  // Keep the socket private until the server confirms the binding. Every
+  // sender, including tool actions, reads only ChatState.ws.
+  var ws = (ChatState.pendingSocket = new WebSocket(url));
+  function current() {
+    return seq === chatDialSeq && (ChatState.pendingSocket === ws || ChatState.ws === ws);
+  }
+  if (window.GBAppLifecycle) GBAppLifecycle.socket("chat", ws);
   clearChatConnectTimeout();
   ChatState.wsConnectTimeout = setTimeout(function () {
     ChatState.wsConnectTimeout = null;
-    if (seq !== chatDialSeq || ChatState.ws !== ws) return;
-    if (ws.readyState !== WebSocket.CONNECTING) return;
+    if (seq !== chatDialSeq || ChatState.pendingSocket !== ws) return;
+    ChatState.pendingSocket = null;
     try { ws.onclose = null; ws.onerror = null; } catch (e) { window.gbLogError ? gbLogError(e, "dialChatSocket") : console.error("dialChatSocket", e); }
     try { ws.close(); } catch (e) { window.gbLogError ? gbLogError(e, "dialChatSocket") : console.error("dialChatSocket", e); }
     ChatState.ws = null;
@@ -86,10 +91,11 @@ function dialChatSocket(seq) {
       if (seq === chatDialSeq && !ChatState.ws) connectWebSocket();
     }, Math.min(1000 * ChatState.reconnectAttempts, 10000));
   }, CHAT_CONNECT_TIMEOUT_MS);
-  ChatState.ws.onmessage = function (event) {
-    if (seq !== chatDialSeq || ChatState.ws !== ws) return;
+  ws.onmessage = function (event) {
+    if (!current() || ws.readyState !== WebSocket.OPEN) return;
     try {
       var data = JSON.parse(event.data);
+      if (ChatState.pendingSocket === ws && data.type !== "connected") return;
       ChatState.lastFrameAt = Date.now();
 
       if (data.type === "message_received") {
@@ -100,7 +106,7 @@ function dialChatSocket(seq) {
       }
 
       if (data.type === "connected") {
-        if (!data.session_id || !data.user_id || !data.bot_id ||
+        if (ChatState.pendingSocket !== ws || !data.session_id || !data.user_id || !data.bot_id ||
             requested.account !== (data.account_id ?? null) ||
             (window.__GB_SESSION__?.user_id && window.__GB_SESSION__.user_id !== data.account_id) ||
             (requested.session && requested.session !== data.session_id) ||
@@ -108,9 +114,12 @@ function dialChatSocket(seq) {
           ws.close(1008, "Session mismatch");
           return;
         }
-        ChatState.reconnectAttempts = 0;
+        ChatState.pendingSocket = null;
+        ChatState.ws = ws;
         ChatState.currentUserId = data.user_id;
+        if (!ChatState.currentSessionId) ChatState.currentSessionId = data.session_id;
         flushQueued(data);
+        announceConnection();
         return;
       }
 
@@ -209,8 +218,10 @@ function dialChatSocket(seq) {
     } catch (e) { console.error("[WS] onmessage error:", e); }
   };
 
-  ChatState.ws.onclose = function () {
-    if (seq !== chatDialSeq || ChatState.ws !== ws) return;
+  ws.onclose = function () {
+    if (!current()) return;
+    ChatState.pendingSocket = null;
+    ChatState.ws = null;
     clearChatConnectTimeout();
     updateConnectionStatus("disconnected");
     if (!ChatState.disconnectNotified) {
@@ -221,11 +232,11 @@ function dialChatSocket(seq) {
     var delay = Math.min(1000 * ChatState.reconnectAttempts, 10000);
     updateConnectionStatus("connecting");
     setTimeout(function () {
-      if (seq === chatDialSeq && ChatState.ws === ws) connectWebSocket();
+      if (seq === chatDialSeq && !ChatState.ws && !ChatState.pendingSocket) connectWebSocket();
     }, delay);
   };
 
-  ChatState.ws.onopen = function () {
+  function announceConnection() {
     if (seq !== chatDialSeq || ChatState.ws !== ws) return;
     clearChatConnectTimeout();
     ChatState.reconnectAttempts = 0;
@@ -260,7 +271,7 @@ function dialChatSocket(seq) {
         detail: { session_id: ChatState.currentSessionId },
       }));
     } catch (e) {   }
-  };
+  }
 
   function flushQueued(welcome) {
     var queued = Array.isArray(ChatState.offlineQueue) ? ChatState.offlineQueue : [];
@@ -298,8 +309,8 @@ function dialChatSocket(seq) {
     }
   }
 
-  ChatState.ws.onerror = function () {
-    if (seq !== chatDialSeq || ChatState.ws !== ws) return;
+  ws.onerror = function () {
+    if (!current()) return;
     clearChatConnectTimeout();
     updateConnectionStatus("disconnected");
   };

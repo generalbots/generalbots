@@ -121,14 +121,7 @@ window.ChatSwitchBot = function (botName) {
       return r.json();
     })
     .then(function (auth) {
-      try {
-        if (ChatState.ws) {
-          ChatState.ws.onclose = null;
-          ChatState.ws.onerror = null;
-          ChatState.ws.onmessage = null;
-          ChatState.ws.close();
-        }
-      } catch (e) { window.gbLogError ? gbLogError(e, "ChatSwitchBot") : console.error("ChatSwitchBot", e); }
+      detachChatSocket();
 
       ChatState.reconnectAttempts = 0;
       ChatState.chatAccountId = auth.is_authenticated || auth.status === "authenticated" ? auth.user_id : null;

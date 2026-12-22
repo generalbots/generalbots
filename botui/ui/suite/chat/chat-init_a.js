@@ -19,14 +19,7 @@ function isLocalDesktopShell() {
 }
 
 function proceedWithChatInit() {
-  try {
-    if (ChatState.ws) {
-      ChatState.ws.onclose = null;
-      ChatState.ws.onerror = null;
-      ChatState.ws.onmessage = null;
-      ChatState.ws.close();
-    }
-  } catch (e) { window.gbLogError ? gbLogError(e, "proceedWithChatInit") : console.error("proceedWithChatInit", e); }
+  detachChatSocket();
 
   var botName = (typeof window.GBResolveActiveBot === "function")
     ? window.GBResolveActiveBot()

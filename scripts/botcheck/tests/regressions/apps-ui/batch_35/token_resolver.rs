@@ -293,6 +293,9 @@ fn chat_socket_keeps_credentials_out_of_urls() {
         check(source.contains("account !== (data.account_id ?? null)"), "match verified OIDC subjects");
         check(!source.contains("__GB_SESSION__.user_id !== data.user_id"), "chat UUID may differ");
     }
+    check(text.contains("ChatState.pendingSocket = new WebSocket(url)"), "hide unverified sockets");
+    check(!text.contains("ChatState.ws = new WebSocket(url)"), "publish after welcome only");
+    check(text.contains("ChatState.pendingSocket !== ws || !data.session_id"), "bind exactly once");
     check(text.contains("composer && !composer.value && q"), "preserve existing drafts");
     check(!text.contains("sendMessage(q)"), "URL prompts require review");
     for guard in ["flushQueued(data)", "payload.session_id !== welcome.session_id",

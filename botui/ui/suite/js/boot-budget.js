@@ -39,7 +39,7 @@
       "/suite/chat/modules/multichat/01_state.js?v=65",
       "/suite/chat/modules/multichat/02_dom.js?v=68",
       "/suite/chat/modules/multichat/03_tabs.js?v=64",
-      "/suite/chat/modules/multichat/04_socket.js?v=66",
+      "/suite/chat/modules/multichat/04_socket.js?v=67",
       "/suite/chat/modules/multichat/05_send.js?v=66",
       "/suite/chat/modules/multichat/06_events.js?v=65",
       "/suite/chat/modules/multichat/07_boot.js?v=67",

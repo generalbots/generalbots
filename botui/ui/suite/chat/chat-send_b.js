@@ -25,7 +25,7 @@ function ensureChatConnection() {
   if (typeof ChatState === "undefined") return;
   if (ChatState.botUnavailable || ChatState.botAccess === "auth_required") return;
   if (!ChatState.currentSessionId || !ChatState.currentBotName) return;
-  var ws = ChatState.ws;
+  var ws = ChatState.pendingSocket || ChatState.ws;
   if (ws && ws.readyState === WebSocket.OPEN) return;
   if (ws && ws.readyState === WebSocket.CONNECTING) return;
   if (typeof connectWebSocket === "function") connectWebSocket();
