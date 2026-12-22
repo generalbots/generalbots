@@ -12,12 +12,6 @@
     try { return localStorage.getItem(key) || ""; } catch (_) { return ""; }
   }
 
-  function isExpired() {
-    const exp = parseInt(read(KEYS.EXPIRES) || "0", 10);
-    if (!exp) return false;
-    return Date.now() > exp - 30000;
-  }
-
   function getUser() {
     try {
       const raw = read(KEYS.USER);
@@ -36,37 +30,29 @@
 
   function getToken() {
     try {
-      if (window.GBSession && typeof window.GBSession.token === "function") {
-        const live = window.GBSession.token();
-        if (live) return live;
-      }
-    } catch (_) { /* core session not available */ }
-    return read(KEYS.TOKEN);
-  }
-
-  function cookieSession() {
-    return !!(
-      (window.GBSession && typeof window.GBSession.isAuthenticated === "function" &&
-        window.GBSession.isAuthenticated()) ||
-      window.__GB_COOKIE_SESSION__ === true
-    );
+      if (window.GBSession?.token) return window.GBSession.token() || null;
+      return window.GBSecurity?.getToken?.() || window.AuthService?.getAccessToken?.() || null;
+    } catch (_) { return null; }
   }
 
   function isAuthenticated() {
-    try {
-      if (window.GBSession && typeof window.GBSession.isAuthenticated === "function" &&
-          window.GBSession.isAuthenticated()) {
-        return true;
-      }
-    } catch (_) { /* fall through to the readable-token path */ }
-    const t = getToken();
-    if (t && !isExpired()) return true;
-    return cookieSession();
+    if (window.GBSession?.isAuthenticated) return window.GBSession.isAuthenticated() || !!getToken();
+    return !!(window.__GB_COOKIE_SESSION__ || getToken());
   }
 
   function loginUrl(returnTo) {
-    const rt = returnTo || (window.location.pathname + window.location.search + window.location.hash);
-    return (window.GB_LOGIN_URL || "/login") + "?return_to=" + encodeURIComponent(rt);
+    let path = "/";
+    try {
+      const url = new URL(returnTo || window.location.href, window.location.href);
+      if (url.origin === window.location.origin && !url.pathname.startsWith("//")) {
+        const keys = ["token", "gb_token", "access_token", "gb-access-token", "refresh_token", "id_token", "management_token"];
+        const hash = new URLSearchParams(url.hash.slice(1));
+        keys.forEach(function (key) { url.searchParams.delete(key); });
+        if (keys.some(function (key) { return hash.has(key); })) url.hash = "";
+        path = url.pathname + url.search + url.hash;
+      }
+    } catch (_) { /* invalid return address */ }
+    return (window.GB_LOGIN_URL || "/login") + "?return_to=" + encodeURIComponent(path);
   }
 
   function require() {
@@ -81,26 +67,32 @@
   }
 
   function logout(returnTo) {
+    if (window.GBSecurity?.logoutSuite && !returnTo) return window.GBSecurity.logoutSuite();
     // Capture the bearer before clearing storage: it lets logout revoke the
     // token even if the request does not carry the HttpOnly cookie.
     const token = getToken();
     const target = loginUrl(returnTo);
-    try {
-      Object.values(KEYS).forEach(function (k) { localStorage.removeItem(k); });
-      sessionStorage.removeItem(KEYS.TOKEN);
-    } catch (_) { window.gbLogError ? gbLogError(_, "logout") : console.error("logout", _); }
-    try { sessionStorage.setItem("gb-signed-out", "true"); } catch (_) { /* private mode */ }
-    // The cookie-only session flags live in memory; leaving them set is what
-    // made Drive keep hydrating after a "signed-out" page.
-    try {
+    const headers = window.GBSecurity?.buildAuthHeaders?.({}) || {};
+    if (token) headers.Authorization = "Bearer " + token;
+    const options = {
+      method: "POST", credentials: "same-origin", mode: "same-origin", redirect: "error", cache: "no-store", headers
+    };
+    if (window.GBSecurity?.clearTokens) window.GBSecurity.clearTokens();
+    else {
+      Object.values(KEYS).forEach(function (key) {
+        try { localStorage.removeItem(key); } catch (_) { /* private mode */ }
+        try { sessionStorage.removeItem(key); } catch (_) { /* private mode */ }
+      });
       window.__GB_SESSION__ = null;
       window.__GB_COOKIE_SESSION__ = false;
-    } catch (_) { /* nothing to clear */ }
-
-    const options = { method: "POST", credentials: "same-origin" };
-    if (token) options.headers = { Authorization: "Bearer " + token };
+      window.GBSessionIsolation?.clearAll?.();
+      window.dispatchEvent(new CustomEvent("gb:session:cleared"));
+    }
+    const version = window.GBSession?.credentialVersion?.();
+    try { sessionStorage.setItem("gb-signed-out", "true"); } catch (_) { /* private mode */ }
 
     function leave() {
+      if (version !== window.GBSession?.credentialVersion?.()) return;
       if (window.GBSecurity && window.GBSecurity.broadcastLogout) {
         window.GBSecurity.broadcastLogout();
       }
