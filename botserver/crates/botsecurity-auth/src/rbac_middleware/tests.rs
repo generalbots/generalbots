@@ -106,13 +106,13 @@ async fn test_hr_writes_are_admin_only_and_reads_reach_authenticated_employees()
         );
     }
 
-    for path in ["/api/hr/candidates", "/api/hr/candidates/anything"] {
+    for path in ["/api/hr/candidates", "/api/hr/candidates/anything", "/api/hr/employees/123"] {
         assert!(
             !manager
                 .check_route_access(path, "GET", &user)
                 .await
                 .is_allowed(),
-            "GET {path} carries reviewer identity and must be admin-only"
+            "GET {path} carries restricted HR details and must be admin-only"
         );
         assert!(
             manager

@@ -278,11 +278,9 @@ pub(crate) fn admin_routes() -> Vec<RoutePermission> {
             .with_roles(vec!["Admin".into(), "SuperAdmin".into()]),
         RoutePermission::new("/api/people/**", "DELETE", "")
             .with_roles(vec!["Admin".into(), "SuperAdmin".into()]),
-        // HR — reads stay available to every authenticated employee; hiring,
-        // payroll and review decisions change records, so only an administrator
-        // may write. Review states also carry the reviewer's identity, so they
-        // are admin-only reads; the HR queue renders its "HR access required"
-        // state when that read is refused.
+        // Limit individual employee records (including salary) to HR administrators.
+        RoutePermission::new("/api/hr/employees/{id}", "GET", "")
+            .with_roles(vec!["Admin".into(), "SuperAdmin".into()]),
         RoutePermission::new("/api/hr/candidates", "GET", "")
             .with_roles(vec!["Admin".into(), "SuperAdmin".into()]),
         RoutePermission::new("/api/hr/candidates/**", "GET", "")
