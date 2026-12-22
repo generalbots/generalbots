@@ -121,7 +121,7 @@
 .loading-row{display:flex;align-items:center;justify-content:center;padding:40px;gap:8px;color:var(--id-muted);font-size:var(--id-text-xs)}
 @media(max-width:768px){.banking-header{flex-direction:column;gap:12px;align-items:stretch;padding:12px}.banking-header-left{flex-direction:column;align-items:stretch;gap:10px}.banking-tabs{width:100%;overflow:visible;flex-wrap:wrap}.banking-summary{flex-wrap:wrap}.banking-stats{grid-template-columns:repeat(2,minmax(0,1fr));padding:12px}.reconcile-container{flex-direction:column}.reports-grid{grid-template-columns:1fr}}
 
-/* Dialogs (banking.html mounts them inside the app) */
+/* The three banking dialogs are siblings of the app container. */
 .banking-modal{position:fixed;inset:0;background:var(--id-overlay);display:flex;align-items:center;justify-content:center;z-index:var(--z-modal);padding:16px;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}
 .banking-modal-dialog{background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius:var(--id-radius-card);width:min(460px,100%);max-height:min(90vh, calc(100vh - 32px));max-height:min(90dvh, calc(var(--gb-vv-height, 100dvh) - 32px));display:flex;flex-direction:column;overflow:hidden;overscroll-behavior:contain;box-shadow:var(--id-shadow-float);padding:0}
 .banking-modal-header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex:0 0 auto;padding:14px 18px;border-bottom:1px solid var(--id-line)}
@@ -187,6 +187,8 @@
   .reports-grid{grid-template-columns:1fr}
   .banking-statements{padding:12px}
   .banking-statements-head{align-items:flex-start}
+}
+@media (max-width: 768px) {
   .banking-modal{padding:8px;padding-bottom:calc(8px + var(--gb-vv-bottom,0px))}
   .banking-modal-dialog{width:100%;max-height:calc(var(--gb-vv-height,100dvh) - 16px)}
   .banking-modal-header,.banking-modal-body{padding:12px}
@@ -271,4 +273,34 @@
     overflow-wrap: anywhere;
   }
   .banking-orders-item .badge { justify-self: end; }
+}
+
+.banking-modal {
+  box-sizing: border-box;
+  container: banking-dialog / size;
+}
+.banking-modal-dialog {
+  min-width: 0;
+  box-sizing: border-box;
+  max-block-size: min(100%, 90dvh, calc(var(--gb-vv-height, 100dvh) - var(--id-space-4)));
+  overflow-wrap: anywhere;
+}
+.banking-modal-body > * { flex-shrink: 0; }
+.banking-modal :is(input, select, button) { min-height: 44px; max-width: 100%; }
+.banking-account-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--id-space-2);
+  margin-top: var(--id-space-4);
+}
+.banking-account-actions button { flex: 1 1 9rem; white-space: normal; }
+
+/* With the keyboard open, a fixed header and footer can leave no room for fields. */
+@container banking-dialog (max-height: 26rem) {
+  .banking-modal-dialog { overflow-y: auto; }
+  .banking-modal-dialog :is(.banking-statement-form, .banking-modal-body) {
+    flex: none;
+    overflow: visible;
+  }
+  .banking-modal-dialog .banking-modal-footer { position: static; }
 }
