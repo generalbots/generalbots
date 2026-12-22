@@ -16,6 +16,10 @@ fn issue_3503_meet_device_check_and_private_preview() {
     check(room.contains("state.signalingSocket !== socket"), "discard stale signaling callbacks");
     check(room.contains("gb:session:cleared"), "leave when the login ends");
     let panels = read("botui/ui/suite/meet/modules/50_panels.js");
+    let recordings = read("botui/ui/suite/meet/modules/60_recordings.js");
+    let files = read("botui/ui/suite/meet/modules/59_recording_files.js");
+    check(!recordings.contains("token=") && !files.contains("token="), "credentials stay out of recording URLs");
+    check(files.contains("URL.revokeObjectURL(entry.url)"), "release local recording URLs");
     check(panels.contains("previewAttempt !== attempt"), "release late camera tests");
     check(panels.contains("dialog.addEventListener(\"close\", stopVideoTest"), "release a hidden preview");
     let template = read("botui/ui/suite/meet/meet-templates.js");

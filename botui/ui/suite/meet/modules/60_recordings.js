@@ -16,29 +16,15 @@
     function t(key, fallback, params) {
         return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
     }
-    function accessToken() {
-        try {
-            if (typeof window.getGBAccessToken === "function") {
-                var fromShell = window.getGBAccessToken();
-                if (fromShell) return fromShell;
-            }
-            return (
-                window.localStorage.getItem("gb-access-token") ||
-                window.sessionStorage.getItem("gb-access-token") ||
-                ""
-            );
-        } catch (e) {
-            return "";
-        }
-    }
     function apiFetch(url, options) {
         options = options || {};
         options.headers = Object.assign({ "Content-Type": "application/json" }, options.headers || {});
-        var token = accessToken();
-        if (token) {
-            options.headers.Authorization = "Bearer " + token;
-        }
-        return fetch(url, options).then(function (resp) {
+        options.mode = "same-origin";
+        options.credentials = "same-origin";
+        options.redirect = "error";
+        options.cache = "no-store";
+        var request = window.GBSession?.fetch ? window.GBSession.fetch(url, options) : fetch(url, options);
+        return request.then(function (resp) {
             if (!resp.ok) {
                 return resp.json().catch(function () { return {}; }).then(function (body) {
                     throw new Error((body && body.error) || ("HTTP " + resp.status));
@@ -317,12 +303,11 @@
         panel.classList.add("hidden");
     };
 
-    function mediaUrl(recordingId, download) {
-        var token = accessToken();
-        var query = (download ? "download=1" : "");
-        if (token) query += (query ? "&" : "") + "token=" + encodeURIComponent(token);
-        var url = roomPath("/recordings/" + encodeURIComponent(recordingId) + "/file");
-        return query ? url + "?" + query : url;
+    function openFile(recordingId, popup) {
+        var path = roomPath("/recordings/" + encodeURIComponent(recordingId) + "/file");
+        return window.GBMeetInternal.openRecordingFile(path, popup, function (error) {
+            announce(t("meet-recording-failed", "Recording failed: { $error }", { error: error.message }));
+        });
     }
 
     window.loadRecordings = function () {
@@ -350,19 +335,12 @@
             announce(t("meet-recording-open-failed", "Allow pop-ups to play the recording"));
             return;
         }
-        try { win.opener = null; } catch (e) { if (window.gbLogError) gbLogError(e, "playRecording"); }
         win.document.title = t("meet-recording", "Recording");
-        var video = win.document.createElement("video");
-        video.src = mediaUrl(recordingId, false);
-        video.controls = true;
-        video.autoplay = true;
-        video.style.width = "100%";
-        video.style.height = "100vh";
-        win.document.body.appendChild(video);
+        return openFile(recordingId, win);
     };
 
     window.downloadRecording = function (recordingId) {
-        window.location.href = mediaUrl(recordingId, true);
+        return openFile(recordingId, null);
     };
 
     window.transcribeRecording = function (recordingId) {
@@ -419,6 +397,7 @@
 
     var _origLeaveRoom = window.leaveRoom;
     window.leaveRoom = function () {
+        window.GBMeetInternal.releaseRecordingFiles();
         if (recording.active && recording.recordingId) {
             var stoppedId = recording.recordingId;
             apiFetch(roomPath("/recording/stop"), { method: "POST", body: JSON.stringify({ recording_id: stoppedId }) })
