@@ -248,6 +248,27 @@
     }
   }
 
+  function focusSelection(id) {
+    var list = document.getElementById("apprList");
+    var heading = document.getElementById("apprDetailHeading");
+    if (!list || !heading) return;
+    var queue = list.closest(".gb-appr-panel");
+    var detail = heading.closest(".gb-appr-detail");
+    if (!queue || !detail) return;
+    var left = queue.getBoundingClientRect();
+    var right = detail.getBoundingClientRect();
+    // A short phone window can put the record before the queue.
+    if (left.left < right.right && right.left < left.right) {
+      heading.focus({ preventScroll: true });
+      detail.scrollIntoView({ block: "start", inline: "nearest" });
+      return;
+    }
+    var opened = Array.from(list.querySelectorAll('[data-action="view"]')).find(function (button) {
+      return button.getAttribute("data-id") === String(id);
+    });
+    if (opened) opened.focus({ preventScroll: true });
+  }
+
   function renderAll() {
     renderList(A.state.records);
     renderDetail(A.state.record);
@@ -258,6 +279,7 @@
   }
 
   A.render = {
+    focusSelection: focusSelection,
     renderList: renderList,
     renderDetail: renderDetail,
     renderTrail: renderTrail,

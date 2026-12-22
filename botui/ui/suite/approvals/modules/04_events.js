@@ -48,8 +48,7 @@
     announce(record);
     if (A.revision) A.revision.load(record);
     if (A.review) A.review.load(record, restored ? { restored: true } : undefined);
-    var opened = focusId && document.querySelector('#apprList [data-action="view"][data-id="' + focusId + '"]');
-    if (opened) opened.focus({ preventScroll: true });
+    if (focusId) A.render.focusSelection(focusId);
     return record;
   }
 
