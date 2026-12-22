@@ -257,5 +257,7 @@ fn rooms_and_send_modules_bind_drafts_to_origin_room() -> Result<(), String> {
     require_text(&rooms, "saveComposerDrafts", "room switch saves outgoing composer")?;
     require_text(&rooms, "restoreComposerDraft", "room switch restores destination draft")?;
     require_text(&threads, "MM.loadDraft(MM.state.roomId, MM.state.threadRoot)", "thread restores its own draft")?;
+    require_text(&threads, "thread !== MM.state.threadRoot", "late loads stay in the original thread")?;
+    require_text(&rooms, "if (room !== MM.state.roomId) return []", "do not import members from a former room")?;
     Ok(())
 }

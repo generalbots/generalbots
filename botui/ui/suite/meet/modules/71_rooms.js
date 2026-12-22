@@ -312,6 +312,12 @@
         if (MM.state.roomId !== roomId || MM.state.channelId) MM.clearStagedFiles();
         MM.state.channelId = null;
         MM.state.roomId = roomId;
+        var active = MM.composerKey();
+        MM.state.members = [];
+        MM.state.messages = [];
+        MM.state.threads = [];
+        MM.state.presence = {};
+        document.getElementById("mm-messages")?.replaceChildren();
         MM.state.threadRoot = null;
         MM.closeThread();
         MM.closeSearch();
@@ -328,30 +334,33 @@
         }
         return MM.loadMembers()
             .then(function () {
+                if (active !== MM.composerKey()) return;
                 if (typeof MM.updateChannelHeader === "function") {
                     MM.updateChannelHeader(MM.roomById(roomId));
                 }
                 return MM.loadMessages();
             })
             .then(function () {
-                MM.markRead();
+                if (active === MM.composerKey()) return MM.markRead();
             })
             .catch(function (error) {
-                MM.setStatus(MM.errorText(error));
+                if (active === MM.composerKey()) MM.setStatus(MM.errorText(error));
             });
     };
 
     MM.loadMembers = function () {
         if (!MM.state.roomId) return Promise.resolve([]);
-        return MM.api("/" + MM.state.roomId + "/members")
+        var room = MM.state.roomId;
+        return MM.api("/" + room + "/members")
             .then(function (members) {
+                if (room !== MM.state.roomId) return [];
                 MM.state.members = Array.isArray(members) ? members : [];
                 if (typeof MM.loadPresence === "function") MM.loadPresence();
                 if (typeof MM.heartbeat === "function") MM.heartbeat("online");
                 return MM.state.members;
             })
             .catch(function () {
-                MM.state.members = [];
+                if (room === MM.state.roomId) MM.state.members = [];
                 return [];
             });
     };

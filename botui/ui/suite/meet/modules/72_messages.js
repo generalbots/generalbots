@@ -43,8 +43,9 @@
         var room = MM.state.roomId;
         if (!room) return Promise.resolve();
         var version = ++loadVersion;
+        var active = MM.composerKey();
         function current() {
-            return version === loadVersion && room === MM.state.roomId;
+            return version === loadVersion && room === MM.state.roomId && active === MM.composerKey();
         }
         return MM.api("/" + room + "/messages")
             .then(function (messages) {
