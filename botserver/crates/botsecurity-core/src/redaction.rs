@@ -52,9 +52,12 @@ fn patterns() -> &'static [regex::Regex] {
     static CACHE: OnceLock<Vec<regex::Regex>> = OnceLock::new();
     CACHE.get_or_init(|| {
         const PATTERNS: [&str; 14] = [
+            // Process multiline keys before any rule can consume the opening
+            // delimiter. A truncated diagnostic ends inside the key.
+            r"-----BEGIN [A-Z0-9 -]*PRIVATE KEY-----(?s:.*?)(?:-----END [A-Z0-9 -]*PRIVATE KEY-----|\z)",
             // Consume the entire field before masking individual assignments.
             // Some schemes have spaces and comma-separated parameters.
-            r"(?i)\b(?:proxy-)?authorization[ \t]*:[^\r\n]+",
+            r"(?i)\b(?:(?:proxy-)?authorization|(?:set-)?cookie|x-(?:api-key|(?:auth|csrf|xsrf|vault)-token))[ \t]*:[^\r\n]+",
             // Key=value / Key: value credential assignments.
             r"(?i)\b(password|passwd|pwd|secret|token|api[_-]?key|apikey|access[_-]?token|refresh[_-]?token|client[_-]?secret)\s*[=:]\s*[^\s,;]+",
             // Bare bearer/basic schemes.
@@ -70,8 +73,6 @@ fn patterns() -> &'static [regex::Regex] {
             // Connection strings with inline credentials.
             r"(?i)\b(postgres|postgresql|mysql|mariadb|mongodb\+srv|mongodb|redis|rediss|valkey|amqps?|kafka(\+ssl)?|ldaps?|ftps?|sftp|smb|https?)://[^\s/:@]+:[^\s@]+@[^\s]+",
             r"(?i)\bjdbc:[^\s]+",
-            // PEM private keys.
-            r"-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----",
             // `gb_`-prefixed platform tokens (session cookies) and query tokens.
             r"\bgb_[A-Za-z0-9_\-]{8,}",
             r"(?i)[?&](token|access_token|link)=[^&#\s]+",
@@ -144,6 +145,32 @@ mod tests {
             "[REDACTED]\r\nX-Status: ok\r\n[REDACTED]\n[REDACTED]"
         );
         assert_eq!(redact_secrets_with_marker("token=example", "$0"), "$0");
+    }
+
+    #[test]
+    fn headers_are_masked_as_whole_fields_including_short_cookies() {
+        for header in [
+            "Cookie",
+            "set-cookie",
+            "X-Api-Key",
+            "X-CSRF-Token",
+            "X-Vault-Token",
+        ] {
+            let line = format!("{header}: sid=short; other=second\r\nstatus: ok");
+            assert!(contains_secret(&line));
+            assert_eq!(redact_secrets(&line), "[REDACTED]\r\nstatus: ok");
+        }
+    }
+
+    #[test]
+    fn private_key_masking_precedes_assignments_and_handles_truncation() {
+        let partial = "secret=-----BEGIN OPENSSH PRIVATE KEY-----\nfixture-body\n";
+        assert_masked(partial, "fixture-body");
+        let whole = format!("{partial}-----END OPENSSH PRIVATE KEY-----\nstatus: ok");
+        assert_eq!(redact_secrets(&whole), "[REDACTED]\nstatus: ok");
+        let double = format!("{whole}\n{whole}");
+        assert_eq!(redact_secrets(&double).matches("status: ok").count(), 2);
+        assert!(!redact_secrets(&double).contains("fixture-body"));
     }
 
     #[test]
