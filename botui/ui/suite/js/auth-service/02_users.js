@@ -155,7 +155,7 @@
       if (!window.location.pathname.startsWith("/auth/")) {
         window.location.href =
           (window.GB_LOGIN_URL || "/login") + "?expired=1&redirect=" +
-          encodeURIComponent(window.location.href);
+          encodeURIComponent(this.localRedirect(window.location.href.split("#")[0]));
       }
     },
 

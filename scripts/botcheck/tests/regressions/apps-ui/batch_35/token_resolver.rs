@@ -211,6 +211,16 @@ fn credentials_cannot_be_restored_by_stale_responses() -> Result<(), &'static st
 }
 
 #[test]
+fn session_expiry_cannot_redirect_a_replacement_login() {
+    let bootstrap = read("botui/ui/suite/js/security-bootstrap/99_init.js");
+    check(bootstrap.contains("pendingExpiry !== expiry"), "one expiry completion");
+    check(bootstrap.contains("N.GBSession.credentialVersion() !== version"), "check expiry owner");
+    check(bootstrap.contains("target.hash = \"\""), "omit private fragments");
+    check(bootstrap.contains("target.searchParams.delete(key)"), "drop query credentials");
+    check(!bootstrap.contains("encodeURIComponent(window.location.href)"), "never forward the raw URL");
+}
+
+#[test]
 fn fetch_interceptor_normalizes_credentials_and_limits_unauthorized_events() {
     let text = read("botui/ui/suite/js/security-bootstrap/02_interceptors.js");
     for required in [
