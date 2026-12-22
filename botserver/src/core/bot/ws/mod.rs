@@ -2,6 +2,7 @@ mod agent_turn;
 pub mod handler;
 pub mod message;
 mod origin_guard;
+pub(crate) use origin_guard::upgrade_allowed;
 pub mod prompt;
 #[cfg(feature = "agent-vm")]
 mod roster_route;

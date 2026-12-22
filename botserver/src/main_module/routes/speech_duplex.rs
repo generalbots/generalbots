@@ -15,7 +15,7 @@ use axum::extract::ws::{
     CloseFrame as AxumCloseFrame, Message as AxumMessage, WebSocket, WebSocketUpgrade,
 };
 use axum::extract::{Query, State};
-use axum::http::StatusCode;
+use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::Json;
 use futures_util::{SinkExt, StreamExt};
@@ -102,14 +102,17 @@ fn upstream_url(base: &str, key: &str) -> String {
     url
 }
 
-/// Authenticated upgrade; the auth middleware has already validated the
-/// `?token=` query parameter (browsers cannot set an Authorization header on
-/// a WebSocket) or the session cookie.
+/// The authentication middleware verifies the session. Apply the same
+/// browser-origin policy as Chat before spending resources on a voice stream.
 pub async fn duplex(
     ws: WebSocketUpgrade,
     State(state): State<Arc<AppState>>,
     Query(query): Query<DuplexQuery>,
+    headers: HeaderMap,
 ) -> Response {
+    if !crate::core::bot::ws::upgrade_allowed(&headers) {
+        return (StatusCode::FORBIDDEN, "Forbidden origin").into_response();
+    }
     let bot_uuid = query
         .bot_id
         .as_deref()
