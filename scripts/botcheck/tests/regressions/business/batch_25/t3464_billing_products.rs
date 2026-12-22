@@ -265,9 +265,14 @@ fn issue_3464_products_compare_and_filters() {
     let products_html = suite_file("products/products.html");
     let search = regex(r#"<input\b[^>]*hx-get="/api/ui/products/search"[^>]*>"#);
     let matched = search.find(&products_html).map(|m| m.as_str()).unwrap_or("");
-    check(!matched.is_empty() && matched.contains("hx-trigger=\"keyup changed delay:300ms\"")
-        && matched.contains("hx-target=\"#products-search-results\""),
-        "search wired to /api/ui/products/search with debounced target");
+    check(matched.contains(r#"name="q""#),
+        "the search field sends the query parameter expected by the catalog handler");
+    check(matched.contains(r#"hx-trigger="input changed delay:300ms""#)
+        && matched.contains(r#"hx-sync="this:replace""#),
+        "typing and pasting debounce the query and supersede the previous request");
+    check(matched.contains(r#"hx-target="next .products-search-results""#)
+        && matched.contains(r#"aria-controls="products-search-results""#),
+        "search targets the results region following the field in the same window");
     check(regex(r#"id="products-search-results"[^>]*aria-live="polite""#).is_match(&products_html),
         "search results announced in live region");
     check(regex(r#"id="products-grid"[^>]*hx-get="/api/ui/products/items"[^>]*hx-trigger="load""#)
