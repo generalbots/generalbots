@@ -13,15 +13,15 @@
     modal.innerHTML = "";
     const prioOpts = PRIORITIES.map(function (p) { return '<option value="' + p.id + '"' + (task.priority === p.id ? " selected" : "") + '>' + p.label + '</option>'; }).join("");
     const stOpts = STATUSES.map(function (s) { return '<option value="' + s.id + '"' + (task.status === s.id ? " selected" : "") + '>' + s.label + '</option>'; }).join("");
-    // Local components, not `toISOString()`: a date input is a civil day, so
-    // east of UTC a local midnight would otherwise render as the previous day.
+    // #4487 — date inputs show the stored UTC civil day; this is stable across
+    // negative/positive offsets and DST boundaries.
     const toDateInput = function (ts) {
       if (!ts) return "";
-      if (window.GBDateTime && window.GBDateTime.dateOnly) return window.GBDateTime.dateOnly(ts);
+      if (typeof app.dateInputValue === "function") return app.dateInputValue(ts);
       const d = new Date(ts);
       if (isNaN(d.getTime())) return "";
       const pad = function (n) { return String(n).padStart(2, "0"); };
-      return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+      return d.getUTCFullYear() + "-" + pad(d.getUTCMonth() + 1) + "-" + pad(d.getUTCDate());
     };
     modal.innerHTML = '<div class="plan-modal-backdrop" id="plan-modal-backdrop"></div>' +
       '<div class="plan-modal">' +
@@ -52,13 +52,13 @@
     $("#plan-cancel").onclick = close;
     function inputToTime(value) {
       if (!value) return null;
-      if (window.GBDateTime && window.GBDateTime.toDate) {
-        const date = window.GBDateTime.toDate(value);
-        return isNaN(date.getTime()) ? null : date.getTime();
+      if (typeof app.parseDateInput === "function") {
+        const parsed = app.parseDateInput(value, null);
+        return parsed == null ? null : parsed;
       }
       const parts = value.split("-");
-      const date = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]), 12, 0, 0, 0);
-      return isNaN(date.getTime()) ? null : date.getTime();
+      const parsed = Date.UTC(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]), 12, 0, 0, 0);
+      return isNaN(parsed) ? null : parsed;
     }
     $("#plan-save").onclick = function () {
       const parseDateInput = function (value, current) {

@@ -12,7 +12,12 @@ fn frozen(year: i32, month: u32, day: u32, hour: i64) -> i64 {
 fn plan_calendar_day_offsets_match_offline_regression() {
     let helpers = suite("plan/modules/01_state_helpers.js");
     require_text(&helpers, "function startOfDay(timestamp)", "start of day helper");
-    require_text(&helpers, "function today() { return startOfDay(Date.now()); }", "today helper");
+    require_text(&helpers, "function today() {", "today helper");
+    require_text(
+        &helpers,
+        "Date.UTC(now.getFullYear(), now.getMonth(), now.getDate(), 12, 0, 0, 0)",
+        "today anchors the local civil day at noon UTC",
+    );
     require_text(&helpers, "function addDays(timestamp, count)", "calendar addDays helper");
     require_text(&helpers, "function daysBetween(a, b) { return dayNumber(b) - dayNumber(a); }", "civil daysBetween");
     require_text(&helpers, "function timelineBounds(tasks, currentDay = today())", "timeline bounds helper");

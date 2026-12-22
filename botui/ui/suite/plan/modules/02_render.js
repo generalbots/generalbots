@@ -104,15 +104,15 @@
 
   function weekdayLetter(day) {
     if (typeof window.gbFormatDate === "function") {
-      try { return window.gbFormatDate(day, { weekday: "narrow" }); }
+      try { return window.gbFormatDate(day, { weekday: "narrow", timeZone: "UTC" }); }
       catch (e) { console.error("plan gantt weekday", e); }
     }
-    return ["D", "S", "T", "Q", "Q", "S", "S"][day.getDay()];
+    return ["D", "S", "T", "Q", "Q", "S", "S"][day.getUTCDay()];
   }
 
   function dayTitle(day) {
     if (typeof window.gbFormatDate === "function") {
-      try { return window.gbFormatDate(day, { weekday: "long", day: "numeric", month: "long" }); }
+      try { return window.gbFormatDate(day, { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }); }
       catch (e) { console.error("plan gantt day label", e); }
     }
     return day.toDateString();
@@ -174,7 +174,7 @@
     header.appendChild(el("div", { class: "plan-gantt-corner", style: { width: leftW + "px" } }));
     for (let i = 0; i < totalDays; i++) {
       const d = new Date(addDays(minS, i));
-      const isWeekend = d.getDay() === 0 || d.getDay() === 6;
+      const isWeekend = d.getUTCDay() === 0 || d.getUTCDay() === 6;
       const isToday = i === todayOffset;
       const label = dayTitle(d);
       header.appendChild(el("div", {
@@ -183,7 +183,7 @@
         title: label,
         "aria-label": label
       }, [
-        el("span", { class: "plan-gantt-day-num", "aria-hidden": "true" }, String(d.getDate())),
+        el("span", { class: "plan-gantt-day-num", "aria-hidden": "true" }, String(d.getUTCDate())),
         el("span", { class: "plan-gantt-day-name", "aria-hidden": "true" }, weekdayLetter(d))
       ]));
     }
