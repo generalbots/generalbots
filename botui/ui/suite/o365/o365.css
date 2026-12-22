@@ -52,7 +52,8 @@
 .o365-link-btn:focus-visible{outline:none;box-shadow:var(--id-focus)}
 .o365-breadcrumb-current{padding:4px 10px;font-size:var(--text-2xs);font-weight:600;color:var(--id-accent-text)}
 .o365-breadcrumb-sep{color:var(--id-muted);margin:0 2px}
-.o365-table-wrapper{background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius:var(--id-radius-control);overflow:hidden;box-shadow:var(--id-shadow-card)}
+.o365-table-wrapper{background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius:var(--id-radius-control);overflow-x:auto;overscroll-behavior-x:contain;box-shadow:var(--id-shadow-card)}
+.o365-table-wrapper:focus-visible { box-shadow: var(--id-focus); }
 .o365-table{width:100%;border-collapse:collapse;font-size:var(--id-text-xs)}
 .o365-table thead{background:var(--id-fill)}
 .o365-table th{padding:10px 12px;text-align:left;font-weight:600;color:var(--id-muted);text-transform:uppercase;letter-spacing:.5px;font-size:var(--text-2xs)}
