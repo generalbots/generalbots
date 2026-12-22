@@ -191,6 +191,19 @@ fn bootstrap_keeps_new_credentials_in_memory() {
 }
 
 #[test]
+fn credentials_cannot_be_restored_by_stale_responses() {
+    let text = read(RESOLVER);
+    let (_, refresh) = text.split_once("refreshTokenFromStorage: async").expect("refresh");
+    let (refresh, logout) = refresh.split_once("clearTokens: function").expect("logout");
+    check(refresh.matches("version !== S._credentialVersion").count() == 2,
+          "guard refresh after both fetch and parsing");
+    check(logout.contains("S._credentialVersion++"), "logout invalidates pending requests");
+    check(logout.contains("N.tokenStorage.clearReadable()"), "logout clears legacy aliases");
+    check(read(STORAGE).matches("if (S._credentialVersion) return null").count() == 3,
+          "old storage cannot override a new or cleared session");
+}
+
+#[test]
 fn shared_storage_keeps_legacy_fallbacks_and_is_the_only_sanctioned_reader() {
     let storage_text = read(STORAGE);
     let storage_keys = token_reads(&storage_text);

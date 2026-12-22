@@ -11,6 +11,7 @@
 
   var storage = (N.tokenStorage = {
     readAccessToken: function () {
+      if (S._credentialVersion) return null;
       try {
         var stored =
           localStorage.getItem("gb-access-token") ||
@@ -38,6 +39,7 @@
     },
 
     readSessionId: function () {
+      if (S._credentialVersion) return null;
       try {
         return (
           localStorage.getItem(AUTH_KEYS.SESSION_ID) ||
@@ -55,6 +57,7 @@
     },
 
     readRefreshToken: function () {
+      if (S._credentialVersion) return null;
       try {
         return (
           sessionStorage.getItem(AUTH_KEYS.REFRESH_TOKEN) ||
@@ -94,6 +97,7 @@
     },
 
     clearReadableTokens: function () {
+      S._credentialVersion++;
       storage.clearReadable();
       S._accessToken = null;
       S._refreshToken = null;

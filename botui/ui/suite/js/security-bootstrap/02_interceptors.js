@@ -147,7 +147,9 @@
       if (storedRefresh) {
         S._refreshToken = storedRefresh;
       }
-      var storedExpires = sessionStorage.getItem(AUTH_KEYS.TOKEN_EXPIRES);
+      var storedExpires;
+      try { storedExpires = sessionStorage.getItem(AUTH_KEYS.TOKEN_EXPIRES); }
+      catch (e) { /* cookie sessions also work with storage disabled */ }
       if (storedExpires) {
         var expires = parseInt(storedExpires, 10);
         if (!isNaN(expires)) {

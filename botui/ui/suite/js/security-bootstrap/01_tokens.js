@@ -33,6 +33,8 @@
   };
 
   N.AUTH_KEYS = AUTH_KEYS;
+  // Never let a response from an earlier login restore or clear its successor.
+  S._credentialVersion = 0;
 
   var GBSecurity = (N.GBSecurity = {});
   Object.assign(GBSecurity, {
@@ -73,7 +75,9 @@
       // rotates the pair independently. The token format carries its issue
       // timestamp, so pick the newest one instead of whichever cookie the
       // browser happens to list first.
-      var cookies = document.cookie.split(';');
+      var cookies;
+      try { cookies = document.cookie.split(';'); }
+      catch (e) { return null; }
       var best = null;
       var bestIssued = -1;
       for (var i = 0; i < cookies.length; i++) {
@@ -92,6 +96,7 @@
     },
 
     setTokens: function (accessToken, refreshToken, expiresIn, persistent) {
+      S._credentialVersion++;
       S._accessToken = accessToken || null;
       S._refreshToken = refreshToken || null;
       if (expiresIn) {
@@ -109,6 +114,7 @@
     },
 
     refreshTokenFromStorage: async function () {
+      var version = S._credentialVersion;
       var refreshToken = this.getRefreshToken();
       if (!refreshToken) {
         gbLog.debug("[GBSecurity] No refresh token found, skipping refresh");
@@ -116,10 +122,14 @@
       }
       try {
         var response = await fetch("/api/auth/refresh", {
+          credentials: "same-origin",
+          mode: "same-origin",
+          redirect: "error",
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ refresh_token: refreshToken }),
         });
+        if (version !== S._credentialVersion) return false;
         if (!response.ok) {
           console.warn("[GBSecurity] Token refresh failed:", response.status);
           if (response.status === 401) {
@@ -128,6 +138,7 @@
           return false;
         }
         var data = await response.json();
+        if (version !== S._credentialVersion) return false;
         if (data.access_token) {
           this.setTokens(
             data.access_token,
@@ -141,12 +152,14 @@
         console.warn("[GBSecurity] Refresh response missing access_token");
         return false;
       } catch (e) {
-        console.warn("[GBSecurity] Token refresh error:", e);
+        console.warn("[GBSecurity] Token refresh failed");
         return false;
       }
     },
 
     clearTokens: function () {
+      S._credentialVersion++;
+      if (N.tokenStorage) N.tokenStorage.clearReadable();
       S._accessToken = null;
       S._refreshToken = null;
       S._tokenExpires = null;
@@ -157,31 +170,24 @@
         N.GBSession._probe = null;
         N.GBSession._probeBot = "";
       }
-      try {
-        window.__GB_COOKIE_SESSION__ = false;
-        window.__GB_SESSION__ = null;
-        window.dispatchEvent(new CustomEvent("gb:session:cleared"));
-      } catch (e) { /* no window in a non-browser harness */ }
-      Object.keys(AUTH_KEYS).forEach(function (key) {
-        sessionStorage.removeItem(AUTH_KEYS[key]);
-        // #3572 — a legacy profile may still hold the token in localStorage;
-        // clearing only sessionStorage left it readable after logout.
-        localStorage.removeItem(AUTH_KEYS[key]);
-      });
+      window.__GB_COOKIE_SESSION__ = false;
+      window.__GB_SESSION__ = null;
+      if (N.tokenStorage) {
+        [AUTH_KEYS.USER_DATA, "gb-persistent", "management_email",
+          "management_name", "management_is_admin"].forEach(N.tokenStorage.clearKey);
+      }
       if (window.GBSessionIsolation && typeof window.GBSessionIsolation.clearAll === "function") {
         window.GBSessionIsolation.clearAll();
       }
-      sessionStorage.removeItem("gb-persistent");
-      localStorage.removeItem("management_token");
-      localStorage.removeItem("management_email");
-      localStorage.removeItem("management_name");
-      localStorage.removeItem("management_is_admin");
-      var i = 0, keys = [];
-      for (i = 0; i < localStorage.length; i++) {
-        var k = localStorage.key(i);
-        if (k && k.indexOf("gb_chat_") === 0) keys.push(k);
-      }
-      keys.forEach(function (k) { localStorage.removeItem(k); });
+      try {
+        for (var i = localStorage.length - 1; i >= 0; i--) {
+          var key = localStorage.key(i);
+          if (key && key.indexOf("gb_chat_") === 0) localStorage.removeItem(key);
+        }
+      } catch (e) { /* blocked storage */ }
+      try {
+        window.dispatchEvent(new CustomEvent("gb:session:cleared"));
+      } catch (e) { /* no CustomEvent in a non-browser harness */ }
     },
 
     buildAuthHeaders: function (existingHeaders) {
@@ -429,6 +435,7 @@
 
     fetch: function (input, init) {
       var self = this;
+      var version = S._credentialVersion;
       var request = typeof Request !== "undefined" && input instanceof Request;
       try {
         var url = new URL(request ? input.url : input, document.baseURI || window.location.href);
@@ -457,9 +464,11 @@
       options.headers = headers;
       return window.fetch(input, options).then(function (response) {
         // Fetch consumes a Request body or an explicit ReadableStream once.
-        if (response.status !== 401 || (request && input.bodyUsed) ||
+        if (version !== S._credentialVersion || response.status !== 401 ||
+            (request && input.bodyUsed) ||
             (options.body && typeof options.body.getReader === "function")) return response;
         return self.probe(null, true).then(function () {
+          if (version !== S._credentialVersion) return response;
           var retry = Object.assign({}, options);
           var retryHeaders = new Headers(headers);
           var fresh = self.token();
