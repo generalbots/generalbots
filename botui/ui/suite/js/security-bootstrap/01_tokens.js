@@ -314,6 +314,10 @@
     _probe: null,
     _probeBot: "",
 
+    credentialVersion: function () {
+      return S._credentialVersion;
+    },
+
     botName: function () {
       try {
         return (

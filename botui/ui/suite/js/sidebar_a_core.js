@@ -348,6 +348,11 @@
 
   // Keep the in-flight request, never the credential, as the cache key.
   var identityRequest = null;
+  var identityVersion = null;
+  function currentVersion() {
+    var session = window.GBSession;
+    return session && session.credentialVersion ? session.credentialVersion() : 0;
+  }
   function clearIdentityCache() {
     identityRequest = null;
     var menu = document.getElementById("user-menu");
@@ -360,6 +365,10 @@
       (session && session.isAuthenticated && session.isAuthenticated()) ||
       (window.getGBAccessToken && window.getGBAccessToken());
     if (!signedIn) { clearIdentityCache(); renderUserSignedOut(); return; }
+    if (identityVersion !== currentVersion()) {
+      clearIdentityCache();
+      identityVersion = currentVersion();
+    }
     if (!identityRequest) {
       // A profile check must not trigger a second session probe from the
       // gb:session:ready listener on a 401.
@@ -371,7 +380,7 @@
           return resp.json();
         })
         .then(function (user) {
-          if (identityRequest !== pending) return;
+          if (identityRequest !== pending || identityVersion !== currentVersion()) return;
           // #3572 — the desktop shell never loaded auth-service/02_users.js,
           // so no boot path called applyIdentity and an account switch on the
           // same profile kept the previous chat/draft/notification state.
@@ -382,7 +391,7 @@
           renderUserSignedIn(user);
         })
         .catch(function () {
-          if (identityRequest !== pending) return;
+          if (identityRequest !== pending || identityVersion !== currentVersion()) return;
           clearIdentityCache();
           renderUserSignedOut();
         });
