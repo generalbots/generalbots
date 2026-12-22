@@ -83,6 +83,7 @@
     font-size: var(--id-text-sm);
 }
 
+.goals-app .progress-bar[role="progressbar"],
 :where(.goals-app) .progress-bar-container {
     height: 8px;
     background: var(--border-color);
@@ -90,6 +91,7 @@
     overflow: hidden;
 }
 
+.goals-app .progress-bar[role="progressbar"] .progress-fill,
 :where(.goals-app) .progress-bar-fill {
     height: 100%;
     background: var(--accent-color);
@@ -232,3 +234,44 @@
     scroll-behavior: auto !important;
   }
 }
+
+.goals-app .objective-card {
+    display: grid;
+    gap: var(--id-space-3);
+    padding: var(--id-space-4);
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    background: var(--id-surface-solid);
+    border-radius: var(--id-radius-card);
+    cursor: pointer;
+}
+.goals-app .objective-card.selected { border-color: var(--id-accent); }
+.goals-app #objectives-list {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    padding: var(--id-space-2);
+    gap: var(--id-space-2);
+}
+.goals-app .objective-card :is(.objective-header, .objective-meta, .objective-progress) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--id-space-2);
+    flex-wrap: wrap;
+    padding: 0;
+    border: 0;
+}
+.goals-app .objective-header h3 { margin: 0; font-size: var(--id-text-md); }
+.goals-app .objective-meta { color: var(--id-muted); font-size: var(--id-text-xs); }
+.goals-app .objective-header .status-badge {
+    font-size: var(--id-text-xs);
+    padding: var(--id-space-1) var(--id-space-2);
+    border-radius: var(--id-radius-pill);
+    background: var(--id-fill);
+    color: var(--id-ink);
+}
+.goals-app .objective-header .at_risk { background: var(--id-warn-soft); color: var(--id-warn-text); }
+.goals-app .objective-header .on_track { background: var(--id-success-soft); color: var(--id-success-text); }
+.goals-app .objective-header .behind { background: var(--id-danger-soft); color: var(--id-danger-text); }
+.goals-app .objective-progress .progress-bar { flex: 1; }
+.goals-app .progress-text { font-variant-numeric: tabular-nums; font-size: var(--id-text-sm); }
