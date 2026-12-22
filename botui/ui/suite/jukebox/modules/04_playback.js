@@ -336,13 +336,13 @@
     }
 
     async function retryStation() {
-      if (disposed) return;
-      if (state.retrying) return;
+      if (disposed || state.retrying) return;
+      var owner = state.token;
       state.retrying = true;
       setControls();
       try {
         if (typeof deps.checkEngine === "function") await deps.checkEngine();
-        if (disposed || (!state.engineReady && !state.current)) return;
+        if (disposed || owner !== state.token || (!state.engineReady && !state.current)) return;
         var genre = state.retryGenre || state.highlighted || state.genre;
         if (!GENRES[genre]) genre = state.genre;
         state.retryGenre = null;
@@ -416,9 +416,9 @@
       setControls();
     }
 
-    function dispose() {
-      if (disposed) return;
-      disposed = true;
+    function clearSession() {
+      state.queue = [];
+      state.primed = false;
       state.token += 1;
       state.stationActive = false;
       state.pending = null;
@@ -439,7 +439,8 @@
       stopStation: stopStation,
       retryStation: retryStation,
       activateGenre: activateGenre,
-      dispose: dispose
+      clearSession: clearSession,
+      dispose: function () { if (!disposed) { disposed = true; clearSession(); } }
     };
   }
 

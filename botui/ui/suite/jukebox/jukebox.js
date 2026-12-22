@@ -322,9 +322,22 @@
         else setControls();
     });
 
+    function clearSession() {
+        if (disposed || !playback) return;
+        if (engineController) engineController.abort();
+        engineController = null;
+        playback.clearSession();
+        playback.stopStation();
+        showMessage("");
+    }
+    window.addEventListener("gb:session:cleared", clearSession);
+    window.addEventListener("gb:auth:logout", clearSession);
+
     function disposeJukebox() {
         if (disposed) return;
         disposed = true;
+        window.removeEventListener("gb:session:cleared", clearSession);
+        window.removeEventListener("gb:auth:logout", clearSession);
         if (offDispose) {
             try { offDispose(); } catch (error) { /* already disposed */ }
             offDispose = null;
