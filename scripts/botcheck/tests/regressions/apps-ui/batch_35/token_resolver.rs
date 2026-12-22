@@ -3,7 +3,10 @@ use regex::Regex;
 use std::fs;
 use std::path::Path;
 
-const TOKEN_KEY: &str = "(?:gb-access-token|gb-ws-token|management_token|gb-refresh-token|token|id_token|gb_token)";
+const TOKEN_KEY: &str = concat!(
+    "(?:gb-access-token|gb_access_token|access_token|gb-ws-token|management_token|",
+    "gb-refresh-token|refresh_token|token|id_token|gb_token)"
+);
 
 const DELEGATING: &[&str] = &[
     "botui/ui/suite/js/api-client.js",
@@ -50,7 +53,7 @@ fn regex_matches(pattern: &str, text: &str) -> bool {
     }
 }
 
-fn relative_js_files(dir: &Path, prefix: &str) -> Vec<String> {
+fn suite_sources(dir: &Path, prefix: &str) -> Vec<String> {
     let entries = match fs::read_dir(dir) {
         Ok(entries) => entries,
         Err(error) => {
@@ -73,17 +76,16 @@ fn relative_js_files(dir: &Path, prefix: &str) -> Vec<String> {
         }
         let relative = if prefix.is_empty() { name.clone() } else { format!("{prefix}/{name}") };
         let full = entry.path();
+        if full.is_symlink() {
+            continue;
+        }
         if full.is_dir() {
-            found.extend(relative_js_files(&full, &relative));
-        } else if name.ends_with(".js") {
+            found.extend(suite_sources(&full, &relative));
+        } else if name.ends_with(".js") || name.ends_with(".html") {
             found.push(relative);
         }
     }
     found
-}
-
-fn suite_js_relative_path(relative: &str) -> String {
-    format!("botui/ui/suite/js/{relative}")
 }
 
 fn check(condition: bool, label: &str) {
@@ -340,35 +342,21 @@ fn shared_storage_keeps_legacy_fallbacks_and_is_the_only_sanctioned_reader() {
             &format!("#3670 shared resolver keeps legacy fallback {key}"),
         );
     }
-    let suite_js = root().join("botui/ui/suite/js");
-    let readers: Vec<(String, Vec<String>)> = relative_js_files(&suite_js, "")
-        .into_iter()
-        .map(|rel| {
-            let path = suite_js_relative_path(&rel);
-            let hits = token_reads(&read(&path));
-            (rel, hits)
-        })
-        .filter(|entry| !entry.1.is_empty())
-        .collect();
-    let unsanctioned: Vec<String> = readers
-        .iter()
-        .filter(|entry| entry.0.as_str() != "security-bootstrap/01a_token_storage.js")
-        .map(|entry| entry.0.clone())
-        .collect();
-    check(
-        unsanctioned.is_empty(),
-        &format!("#3670 no new independent credential lookup: {}", unsanctioned.join(", ")),
-    );
-    let canonical = readers
-        .iter()
-        .filter(|entry| entry.0.as_str() == "security-bootstrap/01a_token_storage.js")
-        .count();
-    check(canonical == 1, "#3670 shared storage module is the one sanctioned token-key reader");
+    let files = suite_sources(&root().join("botui/ui/suite"), "botui/ui/suite");
+    let pattern = storage_read_regex();
+    for required in [STORAGE, "botui/ui/suite/partials/minibar.html", "botui/ui/suite/meet/modules/70_state.js"] {
+        check(files.iter().any(|name| name == required), &format!("missing source {required}"));
+    }
+    for path in files {
+        if path != STORAGE {
+            check(!pattern.is_match(&read(&path)), &format!("#3670 independent credential lookup in {path}"));
+        }
+    }
 }
 
 #[test]
 fn chat_modules_use_shared_credential_storage() {
-    let files = relative_js_files(&root().join("botui/ui/suite/chat"), "");
+    let files = suite_sources(&root().join("botui/ui/suite/chat"), "");
     check(files.iter().any(|name| name == "chat-state.js"), "chat tree was read");
     let pattern = storage_read_regex();
     for relative in files {
