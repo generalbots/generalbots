@@ -13,3 +13,6 @@ hr-payroll-note = Save the current month’s active headcount. No pay is calcula
 hr-cycle-name = Cycle name
 hr-start-date = Start date
 hr-end-date = End date
+hr-field-salary-brl = Salary (BRL)
+hr-terminate-employee = Terminate
+hr-confirm-termination = Are you sure you want to terminate this employee?

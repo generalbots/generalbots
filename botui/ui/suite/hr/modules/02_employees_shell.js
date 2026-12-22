@@ -1,7 +1,7 @@
 
 (function (app) {
 'use strict';
-const { fetchApi, nameParts, esc, openModal, closeModal, showFeedback } = app;
+const { fetchApi, nameParts, esc, showFeedback } = app;
 
 // #3673 — several app windows share one document. Resolve the window that
 // owns this module so tab work never reaches into a sibling window.
@@ -14,10 +14,13 @@ const moduleRoot = appScope(document.currentScript);
 
 let currentTab = 'employees';
 let employeesData = [];
-let employeeDraft = null;
+let canManage = false;
+let employeeTicket = 0;
 
 const dashboardRoot = moduleRoot.querySelector('[data-gb-app="hr"]');
 const dashboardEvents = new AbortController();
+const { editEmployee, openEmployeeForm, closeEmployeeForm, handleEmpSubmit } =
+  app.createEmployeeEditor(moduleRoot, () => { loadEmployees(); loadStats(); }, dashboardEvents.signal);
 let snapshot = null;
 let lastRefreshAt = null;
 let statsStatus = 'idle';
@@ -90,15 +93,15 @@ dashboardRoot?.querySelector('#refreshBtn').addEventListener('click', () => {
   loadStats();
   loadTab(currentTab);
 }, { signal: dashboardEvents.signal });
-document.getElementById('addEmployeeBtn').addEventListener('click', () => openEmployeeForm(null));
-document.getElementById('closeEmpModal').addEventListener('click', closeEmployeeForm);
-document.getElementById('cancelEmpBtn').addEventListener('click', closeEmployeeForm);
-document.getElementById('empForm').addEventListener('submit', handleEmpSubmit);
-document.getElementById('empSearch').addEventListener('input', filterEmployees);
-document.getElementById('empDeptFilter').addEventListener('change', filterEmployees);
-document.getElementById('empStatusFilter').addEventListener('change', filterEmployees);
+moduleRoot.querySelector('#addEmployeeBtn').addEventListener('click', () => openEmployeeForm(null));
+moduleRoot.querySelector('#closeEmpModal').addEventListener('click', closeEmployeeForm);
+moduleRoot.querySelector('#cancelEmpBtn').addEventListener('click', closeEmployeeForm);
+moduleRoot.querySelector('#empForm').addEventListener('submit', handleEmpSubmit);
+moduleRoot.querySelector('#empSearch').addEventListener('input', filterEmployees);
+moduleRoot.querySelector('#empDeptFilter').addEventListener('change', filterEmployees);
+moduleRoot.querySelector('#empStatusFilter').addEventListener('change', filterEmployees);
 document.getElementById('postJobBtn').addEventListener('click', postJob);
-document.getElementById('exportEmployeesBtn').addEventListener('click', exportEmployees);
+moduleRoot.querySelector('#exportEmployeesBtn').addEventListener('click', exportEmployees);
 document.getElementById('runPayrollBtn').addEventListener('click', runPayroll);
 document.getElementById('startReviewBtn').addEventListener('click', startReview);
 document.getElementById('addCourseBtn').addEventListener('click', addCourse);
@@ -138,6 +141,9 @@ function bindDashboard() {
 }
 
 function reloadDashboard() {
+  closeEmployeeForm();
+  setDirectory([], false);
+  loadEmployees();
   clearSnapshot();
   statsStatus = 'idle';
   renderDashboard();
@@ -261,29 +267,48 @@ console.error('Failed to load ' + tab, e);
 }
 }
 
+function setDirectory(items, manage) {
+  employeesData = items;
+  canManage = manage;
+  const add = moduleRoot.querySelector('#addEmployeeBtn');
+  add.hidden = !canManage;
+  add.disabled = !canManage;
+  filterEmployees();
+}
+
 async function loadEmployees() {
-const data = await fetchApi('/employees');
-employeesData = data.items || [];
-filterEmployees();
+  const ticket = ++employeeTicket;
+  const { signal } = dashboardEvents;
+  try {
+    const data = await fetchApi('/employees', { signal });
+    if (ticket !== employeeTicket || signal.aborted) return;
+    setDirectory(app.list(data.items), data.can_manage === true);
+  } catch (error) {
+    if (ticket !== employeeTicket || signal.aborted) return;
+    setDirectory([], false);
+    if (error.status === 401 || error.status === 403) closeEmployeeForm();
+    moduleRoot.querySelector('#employeeGrid').textContent =
+      hrT('hr-load-failed', 'Some HR data could not be loaded. Refresh to retry.');
+  }
 }
 
 function renderEmployees(employees) {
-const grid = document.getElementById('employeeGrid');
+const grid = moduleRoot.querySelector('#employeeGrid');
 grid.innerHTML = employees.map((e, i) => {
 const np = nameParts(e.name);
 return `
 <div class="employee-card">
-<div class="avatar avatar-${(i % 5) + 1}">${getInitials(np.first, np.last)}</div>
+<div class="avatar avatar-${(i % 5) + 1}">${esc(getInitials(np.first, np.last))}</div>
 <div class="emp-info">
 <div class="emp-name">${esc(e.name)}</div>
 <div class="emp-role">${esc(e.role)}</div>
 <div class="emp-dept">${esc(e.department)}</div>
 <span class="badge ${empStatusBadge(e.status)}">${esc(e.status)}</span>
 </div>
-<div class="emp-actions">
-<button class="btn-sm btn-edit" data-id="${esc(e.id)}">Edit</button>
-<button class="btn-sm btn-terminate" data-id="${esc(e.id)}">Terminate</button>
-</div>
+${canManage ? `<div class="emp-actions">
+<button class="btn-sm btn-edit" data-id="${esc(e.id)}">${esc(hrT('action-edit', 'Edit'))}</button>
+<button class="btn-sm btn-terminate" data-id="${esc(e.id)}">${esc(hrT('hr-terminate-employee', 'Terminate'))}</button>
+</div>` : ''}
 </div>
 `;
 }).join('');
@@ -299,9 +324,9 @@ return map[(s || '').toLowerCase()] || 'badge-neutral';
 }
 
 function filterEmployees() {
-const q = document.getElementById('empSearch').value.toLowerCase();
-const dept = document.getElementById('empDeptFilter').value;
-const status = document.getElementById('empStatusFilter').value;
+const q = moduleRoot.querySelector('#empSearch').value.toLowerCase();
+const dept = moduleRoot.querySelector('#empDeptFilter').value;
+const status = moduleRoot.querySelector('#empStatusFilter').value;
 let filtered = employeesData;
 if (q) filtered = filtered.filter(e => (e.name || '').toLowerCase().includes(q) || (e.role || '').toLowerCase().includes(q));
 if (dept) filtered = filtered.filter(e => e.department === dept);
@@ -309,80 +334,8 @@ if (status) filtered = filtered.filter(e => e.status === status);
 renderEmployees(filtered);
 }
 
-function editEmployee(id) {
-const emp = employeesData.find(e => e.id === id);
-if (emp) openEmployeeForm(emp);
-}
-
-function closeEmployeeForm() {
-employeeDraft = null;
-closeModal('empModal');
-}
-
-function openEmployeeForm(emp) {
-const form = document.getElementById('empForm');
-const title = document.getElementById('empModalTitle');
-employeeDraft = { employee: emp, saving: false };
-form.reset();
-form.querySelector('button[type="submit"]').disabled = false;
-document.getElementById('empFormStatus').textContent = '';
-if (emp) {
-const np = nameParts(emp.name);
-title.removeAttribute('data-i18n');
-title.textContent = hrT('action-edit', 'Edit') + ' · ' + emp.name;
-document.getElementById('empFirstName').value = np.first;
-document.getElementById('empLastName').value = np.last;
-document.getElementById('empEmail').value = emp.email || '';
-document.getElementById('empRole').value = emp.role || '';
-document.getElementById('empDept').value = emp.department || '';
-document.getElementById('empHireDate').value = (emp.hired_at || '').slice(0, 10);
-} else {
-title.setAttribute('data-i18n', 'hr-add-employee');
-title.textContent = hrT('hr-add-employee', 'Add Employee');
-}
-openModal('empModal');
-}
-
-async function handleEmpSubmit(e) {
-e.preventDefault();
-const draft = employeeDraft;
-if (!draft || draft.saving) return;
-const submit = e.target.querySelector('button[type="submit"]');
-const status = document.getElementById('empFormStatus');
-status.textContent = '';
-draft.saving = true;
-submit.disabled = true;
-const first = document.getElementById('empFirstName').value;
-const last = document.getElementById('empLastName').value;
-const payload = {
-name: (first + ' ' + last).trim(),
-email: document.getElementById('empEmail').value,
-role: document.getElementById('empRole').value,
-department: document.getElementById('empDept').value
-};
-try {
-const employee = draft.employee;
-if (employee) payload.status = employee.status;
-await fetchApi(employee ? '/employees/' + employee.id : '/employees', {
-method: employee ? 'PUT' : 'POST',
-headers: { 'Content-Type': 'application/json' },
-body: JSON.stringify(payload)
-});
-// A delayed response belongs to the original dialog, even if another is open.
-if (draft === employeeDraft) closeEmployeeForm();
-loadEmployees();
-loadStats();
-} catch (err) {
-if (draft === employeeDraft) status.textContent = hrT('hr-save-failed', 'Could not save. Check the fields and try again.');
-console.error('Save failed', err);
-} finally {
-draft.saving = false;
-if (draft === employeeDraft) submit.disabled = false;
-}
-}
-
 function terminateEmployee(id) {
-GBModal.confirm('Are you sure you want to terminate this employee?', async function () {
+GBModal.confirm(hrT('hr-confirm-termination', 'Are you sure you want to terminate this employee?'), async function () {
 const emp = employeesData.find(e => e.id === id);
 if (!emp) return;
 try {
@@ -391,16 +344,13 @@ method: 'PUT',
 headers: { 'Content-Type': 'application/json' },
 body: JSON.stringify({
 name: emp.name,
-email: emp.email || '',
-role: emp.role || '',
-department: emp.department || '',
 status: 'terminated'
 })
 });
 loadEmployees();
 loadStats();
 } catch (e) {
-console.error('Terminate failed', e);
+showFeedback(hrT('hr-save-failed', 'Could not save. Check the fields and try again.'), 'error');
 }
 });
 }

@@ -20,7 +20,8 @@ if (window.GBSecurity && typeof window.GBSecurity.buildAuthHeaders === 'function
   }
 }
 const request = Object.assign({}, opts, { headers, credentials: 'same-origin' });
-const res = path === '/dashboard' && window.GBSession
+const useSession = path === '/dashboard' || path === '/employees' || path.startsWith('/employees/');
+const res = useSession && typeof window.GBSession?.fetch === 'function'
   ? await window.GBSession.fetch(API_BASE + path, request)
   : await fetch(API_BASE + path, request);
 if (res.status === 401 && path !== '/dashboard') {

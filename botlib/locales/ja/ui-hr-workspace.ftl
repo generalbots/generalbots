@@ -13,3 +13,6 @@ hr-payroll-note = 今月の在籍者数を保存します。給与の計算や�
 hr-cycle-name = サイクル名
 hr-start-date = 開始日
 hr-end-date = 終了日
+hr-field-salary-brl = 給与 (BRL)
+hr-terminate-employee = 雇用を終了
+hr-confirm-termination = この従業員の雇用を終了しますか？
