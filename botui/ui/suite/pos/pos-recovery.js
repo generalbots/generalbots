@@ -46,8 +46,9 @@
     function applyPaymentMethod(target) {
         var buttons = document.querySelectorAll ? document.querySelectorAll('.pos-pay-btn') : [];
         Array.prototype.forEach.call(buttons, function (button) {
-            button.classList.toggle('active',
-                button.getAttribute('data-method') === target.state.paymentMethod);
+            var selected = button.getAttribute('data-method') === target.state.paymentMethod;
+            button.classList.toggle('active', selected);
+            button.setAttribute('aria-pressed', String(selected));
         });
     }
 

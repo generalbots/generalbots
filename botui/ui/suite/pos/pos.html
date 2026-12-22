@@ -67,15 +67,15 @@
                 <div class="pos-cart-total-row grand"><span data-i18n="pos-total">Total</span><span id="cart-total" role="status" aria-live="polite" aria-atomic="true">$0.00</span></div>
             </div>
             <div class="pos-payment-methods">
-                <button class="pos-pay-btn active" data-method="cash" type="button" onclick="PosApp.setPayment('cash',this)">
+                <button class="pos-pay-btn active" data-method="cash" aria-pressed="true" type="button" onclick="PosApp.setPayment('cash',this)">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 10h20"/></svg>
                     <span data-i18n="pos-cash">Cash</span>
                 </button>
-                <button class="pos-pay-btn" data-method="card" type="button" onclick="PosApp.setPayment('card',this)">
+                <button class="pos-pay-btn" data-method="card" aria-pressed="false" type="button" onclick="PosApp.setPayment('card',this)">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
                     <span data-i18n="pos-card">Card</span>
                 </button>
-                <button class="pos-pay-btn" data-method="pix" type="button" onclick="PosApp.setPayment('pix',this)">
+                <button class="pos-pay-btn" data-method="pix" aria-pressed="false" type="button" onclick="PosApp.setPayment('pix',this)">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
                     <span data-i18n="pos-pix">Pix</span>
                 </button>
@@ -96,9 +96,9 @@
 <div class="gb-state gb-state-error" role="alert" aria-live="assertive"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
 <script src="/suite/js/gb-app-kit.js?v=1"></script>
 <script src="/suite/js/entity-chat.js"></script>
-<script src="/suite/pos/pos.js?v=4"></script>
+<script src="/suite/pos/pos.js?v=5"></script>
 <script src="/suite/pos/pos-checkout.js?v=5"></script>
 <script src="/suite/pos/pos-quantity.js"></script>
-<script src="/suite/pos/pos-recovery.js?v=3"></script>
+<script src="/suite/pos/pos-recovery.js?v=4"></script>
 <script src="/suite/pos/pos-customer.js?v=2"></script>
 <script src="/suite/pos/pos-layout.js?v=1"></script>

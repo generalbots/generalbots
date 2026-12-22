@@ -179,15 +179,22 @@ const PosApp = {
     buildCategories() {
         const cats = new Set(this.state.products.map(p => p.category).filter(Boolean));
         this.state.categories = ['all', ...cats];
-        document.getElementById('pos-categories').innerHTML = this.state.categories.map(c =>
-            `<button class="pos-cat-btn ${c === 'all' ? 'active' : ''}" type="button" onclick="PosApp.filterCategory('${c}',this)">${c === 'all' ? this.esc(this.t('label-all', 'All')) : this.esc(c)}</button>`
-        ).join('');
+        if (!cats.has(this.state.activeCategory)) this.state.activeCategory = 'all';
+        const host = document.getElementById('pos-categories');
+        host.innerHTML = this.state.categories.map((category, index) => {
+            const selected = category === this.state.activeCategory;
+            const name = index === 0 ? this.t('label-all', 'All') : category;
+            return `<button type="button" class="pos-cat-btn${selected ? ' active' : ''}" aria-pressed="${selected}"
+                onclick="PosApp.filterCategory(PosApp.state.categories[${index}],this)">${this.esc(name)}</button>`;
+        }).join('');
     },
 
     filterCategory(cat, el) {
         this.state.activeCategory = cat;
-        document.querySelectorAll('.pos-cat-btn').forEach(b => b.classList.remove('active'));
-        el.classList.add('active');
+        el.parentElement.querySelectorAll('.pos-cat-btn').forEach(button => {
+            button.classList.toggle('active', button === el);
+            button.setAttribute('aria-pressed', String(button === el));
+        });
         this.renderProducts();
     },
 
@@ -294,8 +301,11 @@ const PosApp = {
 
     setPayment(method, el) {
         this.state.paymentMethod = method;
-        document.querySelectorAll('.pos-pay-btn').forEach(b => b.classList.remove('active'));
-        el.classList.add('active');
+        const group = el.parentElement || document;
+        group.querySelectorAll('.pos-pay-btn').forEach(button => {
+            button.classList.toggle('active', button === el);
+            button.setAttribute('aria-pressed', String(button === el));
+        });
     },
 
     buildOrder() {
