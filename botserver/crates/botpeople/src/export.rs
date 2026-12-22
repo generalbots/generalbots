@@ -255,6 +255,7 @@ fn csv_header() -> String {
 /// RFC 4180 quoting: always quoted, `"` doubled. Always quoting also covers
 /// commas, CR/LF and leading/trailing spaces without a per-field decision.
 pub(crate) fn csv_field(value: &str) -> String {
+    let value = botsecurity_core::csv::spreadsheet_text(value);
     format!("\"{}\"", value.replace('"', "\"\""))
 }
 
