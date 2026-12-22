@@ -19,23 +19,6 @@ impl<S: SessionStore> SessionManager<S> {
         if !session.is_valid() {
             return Err(anyhow!("Invalid session timeout"));
         }
-        let existing_sessions = self.store.get_user_sessions(user_id).await?;
-        let active_count = existing_sessions.iter().filter(|s| s.is_valid()).count();
-
-        if active_count >= self.config.max_concurrent_sessions {
-            let mut oldest_sessions: Vec<_> = existing_sessions
-                .into_iter()
-                .filter(|s| s.is_valid())
-                .collect();
-            oldest_sessions.sort_by_key(|s| s.last_accessed_at);
-
-            let sessions_to_remove = active_count - self.config.max_concurrent_sessions + 1;
-            for session in oldest_sessions.iter().take(sessions_to_remove) {
-                self.store.delete(&session.id).await?;
-                debug!("Removed oldest session for user {user_id}");
-            }
-        }
-
         if let Some(ip) = ip_address {
             session = session.with_ip(ip);
         }
@@ -46,7 +29,9 @@ impl<S: SessionStore> SessionManager<S> {
             }
         }
 
-        self.store.create(session.clone()).await?;
+        self.store
+            .create_with_limit(session.clone(), self.config.max_concurrent_sessions)
+            .await?;
         info!("Created session for user {user_id}");
 
         Ok(session)

@@ -76,15 +76,38 @@ impl std::fmt::Debug for Session {
 
 pub trait SessionStore: Send + Sync {
     fn create(&self, session: Session) -> impl std::future::Future<Output = Result<()>> + Send;
+    /// Backends with an atomic eviction primitive can override the default
+    /// list-and-delete sequence used by remote stores.
+    fn create_with_limit(
+        &self,
+        session: Session,
+        limit: usize,
+    ) -> impl std::future::Future<Output = Result<()>> + Send {
+        async move {
+            if limit == 0 || session.id.is_empty() || !session.is_valid() {
+                return Err(anyhow!("Invalid session or concurrency limit"));
+            }
+            let existing = self.get_user_sessions(session.user_id).await?;
+            if existing.iter().any(|stored| stored.id == session.id) {
+                return Err(anyhow!("Duplicate session"));
+            }
+            for id in create::evictions(existing.iter(), &session, limit) {
+                self.delete(&id).await?;
+            }
+            self.create(session).await
+        }
+    }
     fn get(&self, session_id: &str) -> impl std::future::Future<Output = Result<Option<Session>>> + Send;
     fn update(&self, session: &Session) -> impl std::future::Future<Output = Result<()>> + Send;
     /// Consume one active session and publish its replacement atomically.
     /// A missing or no longer valid source returns false.
     fn replace_active(
         &self,
-        old_id: &str,
-        replacement: Session,
-    ) -> impl std::future::Future<Output = Result<bool>> + Send;
+        _old_id: &str,
+        _replacement: Session,
+    ) -> impl std::future::Future<Output = Result<bool>> + Send {
+        async { Err(anyhow!("Atomic session replacement is unsupported")) }
+    }
     fn delete(&self, session_id: &str) -> impl std::future::Future<Output = Result<()>> + Send;
     fn get_user_sessions(&self, user_id: Uuid) -> impl std::future::Future<Output = Result<Vec<Session>>> + Send;
     fn delete_user_sessions(&self, user_id: Uuid) -> impl std::future::Future<Output = Result<usize>> + Send;

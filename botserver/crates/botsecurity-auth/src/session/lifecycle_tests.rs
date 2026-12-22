@@ -178,3 +178,30 @@ async fn replacement_is_refused_after_revocation_or_on_owner_change() -> Result<
     assert!(store.get(&next.id).await?.is_none());
     Ok(())
 }
+
+#[tokio::test]
+async fn shared_managers_enforce_one_limit_and_never_evict_another_owner() -> Result<()> {
+    let store = InMemorySessionStore::new();
+    let config = SessionConfig {
+        max_concurrent_sessions: 1,
+        ..SessionConfig::default()
+    };
+    let first = SessionManager::new(store.clone(), config.clone());
+    let second = SessionManager::new(store.clone(), config);
+    let owner = Uuid::new_v4();
+    let other = first
+        .create_session(Uuid::new_v4(), None, None, false)
+        .await?;
+    let (a, b) = tokio::join!(
+        first.create_session(owner, None, None, false),
+        second.create_session(owner, None, None, false)
+    );
+    let (a, b) = (a?, b?);
+    let live = store.get_user_sessions(owner).await?;
+    assert_eq!(live.len(), 1);
+    assert!(live[0].id == a.id || live[0].id == b.id);
+    assert!(store.get(&other.id).await?.is_some());
+    assert!(store.create_with_limit(live[0].clone(), 1).await.is_err());
+    assert!(store.get(&live[0].id).await?.is_some());
+    Ok(())
+}
