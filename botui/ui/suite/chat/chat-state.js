@@ -33,13 +33,10 @@ var ChatState = {
 
 function getChatAccessToken() {
   try {
-    if (window.GBSecurity && typeof window.GBSecurity.getToken === "function") {
-      var t = window.GBSecurity.getToken();
-      if (t) return t;
+    if (window.GBSession && typeof window.GBSession.token === "function") {
+      return window.GBSession.token() || "";
     }
-  } catch (e) { window.gbLogError ? gbLogError(e, "getChatAccessToken") : console.error("getChatAccessToken", e); }
-  try {
-    return sessionStorage.getItem("gb-access-token") || "";
+    return window.GBSecurity?.getToken?.() || "";
   } catch (e) {
     return "";
   }
