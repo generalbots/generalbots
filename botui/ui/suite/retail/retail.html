@@ -142,59 +142,59 @@
             </div>
         </div>
     </div>
-</div>
 
-<div id="retailBranchModal" class="retail-modal" style="display:none">
-    <div class="retail-modal-dialog">
-        <header class="retail-modal-header"><h2 data-i18n="retail-branch-modal-title">Branch</h2><button type="button" data-retail-close="'retailBranchModal')" aria-label="Close" data-i18n-aria-label="action-close">&times;</button></header>
-        <form class="retail-modal-body" onsubmit="window._retail.submitBranch(event)">
-            <label><span data-i18n="research-code">Code</span><input type="text" id="branchCode" data-i18n-placeholder="retail-placeholder-branch-code"></label>
-            <label><span data-i18n="label-name">Name</span><input type="text" id="branchName" required data-i18n-placeholder="retail-placeholder-branch-name"></label>
-            <label><span data-i18n="retail-address">Address</span><input type="text" id="branchAddress"></label>
-            <label><span data-i18n="retail-manager">Manager</span><input type="text" id="branchManager"></label>
-            <label>Stock value (R$)<input type="number" id="branchStock" step="0.01" min="0" value="0"></label>
-            <label>Status<select id="branchStatus"><option value="active" data-i18n="label-active">Active</option><option value="inactive" data-i18n="label-inactive">Inactive</option></select></label>
-            <div class="retail-modal-actions">
-                <button type="button" class="retail-btn" data-retail-close="'retailBranchModal')" data-i18n="action-cancel">Cancel</button>
-                <button type="submit" class="retail-btn retail-btn-primary" data-i18n="action-save">Save</button>
-            </div>
-        </form>
+    <div id="retailBranchModal" class="retail-modal" style="display:none">
+        <div class="retail-modal-dialog">
+            <header class="retail-modal-header"><h2 data-i18n="retail-branch-modal-title">Branch</h2><button type="button" data-retail-close aria-label="Close" data-i18n-aria-label="action-close">&times;</button></header>
+            <form class="retail-modal-body" onsubmit="window._retail.submitBranch(event)">
+                <label><span data-i18n="research-code">Code</span><input type="text" id="branchCode" data-i18n-placeholder="retail-placeholder-branch-code"></label>
+                <label><span data-i18n="label-name">Name</span><input type="text" id="branchName" required data-i18n-placeholder="retail-placeholder-branch-name"></label>
+                <label><span data-i18n="retail-address">Address</span><input type="text" id="branchAddress"></label>
+                <label><span data-i18n="retail-manager">Manager</span><input type="text" id="branchManager"></label>
+                <label>Stock value (R$)<input type="number" id="branchStock" step="0.01" min="0" value="0"></label>
+                <label>Status<select id="branchStatus"><option value="active" data-i18n="label-active">Active</option><option value="inactive" data-i18n="label-inactive">Inactive</option></select></label>
+                <div class="retail-modal-actions">
+                    <button type="button" class="retail-btn" data-retail-close data-i18n="action-cancel">Cancel</button>
+                    <button type="submit" class="retail-btn retail-btn-primary" data-i18n="action-save">Save</button>
+                </div>
+            </form>
+        </div>
     </div>
-</div>
 
-<div id="retailPromoModal" class="retail-modal" style="display:none">
-    <div class="retail-modal-dialog">
-        <header class="retail-modal-header"><h2 data-i18n="retail-promotion-modal-title">Promotion</h2><button type="button" data-retail-close="'retailPromoModal')" aria-label="Close" data-i18n-aria-label="action-close">&times;</button></header>
-        <form class="retail-modal-body" onsubmit="window._retail.submitPromo(event)">
-            <label><span data-i18n="label-name">Name</span><input type="text" id="promoName" required></label>
-            <label>Type<select id="promoType"><option value="percent" data-i18n="retail-promo-type-percent">Percent</option><option value="fixed" data-i18n="retail-promo-type-fixed">Fixed</option><option value="bogo" data-i18n="retail-promo-type-bogo">BOGO</option></select></label>
-            <label><span data-i18n="billing-discount">Discount</span><input type="text" id="promoDiscount" data-i18n-placeholder="retail-placeholder-discount"></label>
-            <label><span data-i18n="retail-valid-from">Valid from</span><input type="date" id="promoFrom"></label>
-            <label><span data-i18n="retail-valid-to">Valid to</span><input type="date" id="promoTo"></label>
-            <label>Status<select id="promoStatus"><option value="active" data-i18n="label-active">Active</option><option value="paused" data-i18n="tasks-status-paused">Paused</option></select></label>
-            <div class="retail-modal-actions">
-                <button type="button" class="retail-btn" data-retail-close="'retailPromoModal')" data-i18n="action-cancel">Cancel</button>
-                <button type="submit" class="retail-btn retail-btn-primary" data-i18n="action-save">Save</button>
-            </div>
-        </form>
+    <div id="retailPromoModal" class="retail-modal" style="display:none">
+        <div class="retail-modal-dialog">
+            <header class="retail-modal-header"><h2 data-i18n="retail-promotion-modal-title">Promotion</h2><button type="button" data-retail-close aria-label="Close" data-i18n-aria-label="action-close">&times;</button></header>
+            <form class="retail-modal-body" onsubmit="window._retail.submitPromo(event)">
+                <label><span data-i18n="label-name">Name</span><input type="text" id="promoName" required></label>
+                <label>Type<select id="promoType"><option value="percent" data-i18n="retail-promo-type-percent">Percent</option><option value="fixed" data-i18n="retail-promo-type-fixed">Fixed</option><option value="bogo" data-i18n="retail-promo-type-bogo">BOGO</option></select></label>
+                <label><span data-i18n="billing-discount">Discount</span><input type="text" id="promoDiscount" data-i18n-placeholder="retail-placeholder-discount"></label>
+                <label><span data-i18n="retail-valid-from">Valid from</span><input type="date" id="promoFrom"></label>
+                <label><span data-i18n="retail-valid-to">Valid to</span><input type="date" id="promoTo"></label>
+                <label>Status<select id="promoStatus"><option value="active" data-i18n="label-active">Active</option><option value="paused" data-i18n="tasks-status-paused">Paused</option></select></label>
+                <div class="retail-modal-actions">
+                    <button type="button" class="retail-btn" data-retail-close data-i18n="action-cancel">Cancel</button>
+                    <button type="submit" class="retail-btn retail-btn-primary" data-i18n="action-save">Save</button>
+                </div>
+            </form>
+        </div>
     </div>
-</div>
 
-<div id="retailSupplierModal" class="retail-modal" style="display:none">
-    <div class="retail-modal-dialog">
-        <header class="retail-modal-header"><h2 data-i18n="retail-supplier-modal-title">Supplier</h2><button type="button" data-retail-close="'retailSupplierModal')" aria-label="Close" data-i18n-aria-label="action-close">&times;</button></header>
-        <form class="retail-modal-body" onsubmit="window._retail.submitSupplier(event)">
-            <label>CNPJ<input type="text" id="supplierCnpj"></label>
-            <label><span data-i18n="label-name">Name</span><input type="text" id="supplierName" required></label>
-            <label><span data-i18n="billing-contact">Contact</span><input type="text" id="supplierContact"></label>
-            <label><span data-i18n="attendant-channel-email">Email</span><input type="email" id="supplierEmail"></label>
-            <label><span data-i18n="retail-lead-time-days">Lead time (days)</span><input type="number" id="supplierLead" min="0" value="0"></label>
-            <label><span data-i18n="retail-rating">Rating (0-5)</span><input type="number" id="supplierRating" step="0.1" min="0" max="5" value="0"></label>
-            <div class="retail-modal-actions">
-                <button type="button" class="retail-btn" data-retail-close="'retailSupplierModal')" data-i18n="action-cancel">Cancel</button>
-                <button type="submit" class="retail-btn retail-btn-primary" data-i18n="action-save">Save</button>
-            </div>
-        </form>
+    <div id="retailSupplierModal" class="retail-modal" style="display:none">
+        <div class="retail-modal-dialog">
+            <header class="retail-modal-header"><h2 data-i18n="retail-supplier-modal-title">Supplier</h2><button type="button" data-retail-close aria-label="Close" data-i18n-aria-label="action-close">&times;</button></header>
+            <form class="retail-modal-body" onsubmit="window._retail.submitSupplier(event)">
+                <label>CNPJ<input type="text" id="supplierCnpj"></label>
+                <label><span data-i18n="label-name">Name</span><input type="text" id="supplierName" required></label>
+                <label><span data-i18n="billing-contact">Contact</span><input type="text" id="supplierContact"></label>
+                <label><span data-i18n="attendant-channel-email">Email</span><input type="email" id="supplierEmail"></label>
+                <label><span data-i18n="retail-lead-time-days">Lead time (days)</span><input type="number" id="supplierLead" min="0" value="0"></label>
+                <label><span data-i18n="retail-rating">Rating (0-5)</span><input type="number" id="supplierRating" step="0.1" min="0" max="5" value="0"></label>
+                <div class="retail-modal-actions">
+                    <button type="button" class="retail-btn" data-retail-close data-i18n="action-cancel">Cancel</button>
+                    <button type="submit" class="retail-btn retail-btn-primary" data-i18n="action-save">Save</button>
+                </div>
+            </form>
+        </div>
     </div>
 </div>
 
@@ -205,7 +205,8 @@
 <script src="/suite/retail/retail-states.js?v=1"></script>
 <script src="/suite/retail/retail-dashboard.js?v=1"></script>
 <script src="/suite/retail/retail-layout.js?v=1"></script>
-<script src="/suite/retail/retail.js?v=5"></script>
+<script src="/suite/retail/retail-events.js?v=1"></script>
+<script src="/suite/retail/retail.js?v=6"></script>
 <script src="/suite/retail/retail-workflow.js?v=1"></script>
 <script src="/suite/retail/retail-replenishment-model.js?v=1"></script>
 <script src="/suite/retail/retail-replenishment.js?v=2"></script>

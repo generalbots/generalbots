@@ -390,92 +390,23 @@ async function submitSupplier(e){
     if(res.ok){closeModal('retailSupplierModal');showFeedback('Supplier created','success');loadSuppliers();}
 }
 
-function bindDelegated(){
-    var root = document.querySelector('[data-gb-app="retail"]') || document;
-    if (root.__retailBound) return;
-    root.__retailBound = true;
-    root.addEventListener('click', function(e){
-        var tab = e.target.closest('.retail-tabs [data-tab]');
-        if (tab) { switchTab(tab.getAttribute('data-tab'), tab); return; }
-        var btn = e.target.closest('[data-retail-action]');
-        if (btn) {
-            var action = btn.getAttribute('data-retail-action');
-            if (action === 'load-all') loadAll();
-            else if (action === 'show-create-branch') showCreateBranch();
-            else if (action === 'show-create-promo') showCreatePromo();
-            else if (action === 'show-create-supplier') showCreateSupplier();
-            else if (action === 'ask-chat') askChat();
-            else if (action === 'back-to-alerts') backToAlerts();
-            return;
-        }
-        var stockLink = e.target.closest('[data-retail-stock-link]');
-        if (stockLink) { drillIntoStock(stockLink.getAttribute('data-retail-stock-link'), stockLink.getAttribute('data-retail-stock-branch')); return; }
-        var goalBtn = e.target.closest('[data-retail-goal]');
-        if (goalBtn) { openGoalPicker(goalBtn.getAttribute('data-retail-goal')); return; }
-        var closeBtn = e.target.closest('[data-retail-close]');
-        if (closeBtn) {
-            var id = closeBtn.getAttribute('data-retail-close');
-            if (id) closeModal(id.replace(/[')"]/g,'').trim());
-        }
-    });
-    if (root !== document) {
-        document.addEventListener('click', function(e){
-            var modalClose = e.target && e.target.closest ? e.target.closest('.retail-modal [data-retail-close]') : null;
-            if (modalClose) {
-                var modalId = modalClose.getAttribute('data-retail-close');
-                if (modalId) closeModal(modalId.replace(/[')"]/g,'').trim());
-                return;
-            }
-            if (e.target && e.target.classList && e.target.classList.contains('retail-modal') && e.target.id) {
-                closeModal(e.target.id);
-            }
-        });
-    }
-    root.addEventListener('change', function(e){
-        var sel = e.target.closest('[data-retail-filter="branch"]');
-        if (sel) { filterBranch(sel.value); return; }
-        var period = e.target.closest('[data-retail-filter="period"]');
-        if (period) {
-            state.currentPeriod = period.value || 'today';
-            state.stockTicket += 1; state.ordersTicket += 1;
-            loadStock(); loadTopProducts(); loadOrders(); loadPromos(); updateStats(); renderDashboard(); renderPricing();
-            var note = document.getElementById('retail-stock-scope');
-            if (note) note.textContent = branchLabel(state.currentBranch) + ' · ' + periodLabel(state.currentPeriod);
-        }
-    });
-    root.addEventListener('input', function(e){
-        var inp = e.target.closest('[data-retail-input="stock-search"]');
-        if (inp) searchStock(inp.value);
-    });
-    document.addEventListener('keydown', function(e){
-        var tab = e.target.closest('.retail-tabs [data-tab]');
-        if (!tab) return;
-        var tabs = Array.prototype.slice.call(document.querySelectorAll('.retail-tabs [data-tab]'));
-        var idx = tabs.indexOf(tab);
-        if (idx === -1) return;
-        var next = null;
-        if (e.key === 'ArrowRight') next = tabs[(idx + 1) % tabs.length];
-        else if (e.key === 'ArrowLeft') next = tabs[(idx - 1 + tabs.length) % tabs.length];
-        else if (e.key === 'Home') next = tabs[0];
-        else if (e.key === 'End') next = tabs[tabs.length - 1];
-        if (next) {
-            e.preventDefault();
-            switchTab(next.getAttribute('data-tab'), next);
-            next.focus();
-        }
-    });
+function filterPeriod(value){
+    state.currentPeriod = value || 'today';
+    filterBranch(state.currentBranch);
 }
 
 function loadAll(){loadBranches();loadStock();loadPromos();loadSuppliers();loadTopProducts();loadOrders();renderPricing()}
 
 function init(){
-    bindDelegated();
-    var tabs = Array.prototype.slice.call(document.querySelectorAll('.retail-tabs [data-tab]'));
+    var root = document.querySelector('[data-gb-app="retail"]');
+    if (!root) return;
+    window.GBRetailEvents.bind(root, window._retail);
+    var tabs = Array.prototype.slice.call(root.querySelectorAll('.retail-tabs [data-tab]'));
     var active = tabs.filter(function(t){ return t.classList.contains('active') || t.getAttribute('aria-selected') === 'true'; })[0] || tabs[0];
     if (active) switchTab(active.getAttribute('data-tab') || 'dashboard', active);
     loadAll();
 }
 
-window._retail={state:state,switchTab:switchTab,filterBranch:filterBranch,loadBranches:loadBranches,loadStock:loadStock,loadPromos:loadPromos,loadSuppliers:loadSuppliers,loadTopProducts:loadTopProducts,loadOrders:loadOrders,searchStock:searchStock,updateStats:updateStats,renderDashboard:renderDashboard,renderBranches:renderBranches,renderStock:renderStock,renderPromos:renderPromos,renderSuppliers:renderSuppliers,renderPricing:renderPricing,drillIntoStock:drillIntoStock,backToAlerts:backToAlerts,branchKeys:branchKeys,showCreateBranch:showCreateBranch,showCreatePromo:showCreatePromo,showCreateSupplier:showCreateSupplier,editBranch:editBranch,loadAll:loadAll,submitBranch:submitBranch,submitPromo:submitPromo,submitSupplier:submitSupplier,openModal:openModal,closeModal:closeModal};
+window._retail={state:state,askChat:askChat,openGoalPicker:openGoalPicker,filterPeriod:filterPeriod,switchTab:switchTab,filterBranch:filterBranch,loadBranches:loadBranches,loadStock:loadStock,loadPromos:loadPromos,loadSuppliers:loadSuppliers,loadTopProducts:loadTopProducts,loadOrders:loadOrders,searchStock:searchStock,updateStats:updateStats,renderDashboard:renderDashboard,renderBranches:renderBranches,renderStock:renderStock,renderPromos:renderPromos,renderSuppliers:renderSuppliers,renderPricing:renderPricing,drillIntoStock:drillIntoStock,backToAlerts:backToAlerts,branchKeys:branchKeys,showCreateBranch:showCreateBranch,showCreatePromo:showCreatePromo,showCreateSupplier:showCreateSupplier,editBranch:editBranch,loadAll:loadAll,submitBranch:submitBranch,submitPromo:submitPromo,submitSupplier:submitSupplier,openModal:openModal,closeModal:closeModal};
 init();
 })();
