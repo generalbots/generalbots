@@ -54,6 +54,11 @@ function getChatWsUrl() {
 }
 
 function dialChatSocket(seq) {
+  var requested = {
+    session: ChatState.currentSessionId,
+    bot: ChatState.currentBotId,
+    user: ChatState.currentUserId,
+  };
   var base = getChatWsUrl();
   var url = base +
     (base.indexOf("?") === -1 ? "?" : "&") +
@@ -84,9 +89,25 @@ function dialChatSocket(seq) {
       var data = JSON.parse(event.data);
       ChatState.lastFrameAt = Date.now();
 
-      if (data.type === "message_received") { if (ChatState.pendingSend) ChatState.pendingSend.acked = true; return; }
+      if (data.type === "message_received") {
+        var pending = ChatState.pendingSend;
+        if (pending && pending.payload && (!data.session_id || data.session_id === pending.payload.session_id) &&
+            (!data.message_id || data.message_id === pending.payload.message_id)) pending.acked = true;
+        return;
+      }
 
-      if (data.type === "connected") { ChatState.reconnectAttempts = 0; ChatState.currentUserId = data.user_id || ChatState.currentUserId; return; }
+      if (data.type === "connected") {
+        if (!data.session_id || !data.user_id || !data.bot_id ||
+            (requested.session && requested.session !== data.session_id) ||
+            (requested.bot && requested.bot !== "default" && requested.bot !== data.bot_id)) {
+          ws.close(1008, "Session mismatch");
+          return;
+        }
+        ChatState.reconnectAttempts = 0;
+        ChatState.currentUserId = data.user_id;
+        flushQueued(data);
+        return;
+      }
 
       if (data.event) { if (data.event === "change_theme") applyThemeData(data.data || {}); return; }
 
@@ -234,27 +255,43 @@ function dialChatSocket(seq) {
         detail: { session_id: ChatState.currentSessionId },
       }));
     } catch (e) {   }
+  };
+
+  function flushQueued(welcome) {
     var queued = Array.isArray(ChatState.offlineQueue) ? ChatState.offlineQueue : [];
     ChatState.offlineQueue = [];
-    queued.forEach(function (payload) {
+    for (var index = 0; index < queued.length; index++) {
+      if (seq !== chatDialSeq || ChatState.ws !== ws) return;
+      var payload = queued[index];
+      if (!payload || (payload.user_id && payload.user_id !== requested.user &&
+          payload.user_id !== welcome.user_id)) continue;
+      if ((payload.bot_id && payload.bot_id !== "default" && payload.bot_id !== welcome.bot_id) ||
+          (payload.session_id && payload.session_id !== welcome.session_id)) {
+        ChatState.offlineQueue.push(payload);
+        continue;
+      }
       try {
-        if (!payload.bot_id) payload.bot_id = ChatState.currentBotId;
-        if (!payload.user_id) payload.user_id = ChatState.currentUserId;
+        if (!payload.bot_id || payload.bot_id === "default") payload.bot_id = welcome.bot_id;
+        if (!payload.user_id) payload.user_id = welcome.user_id;
         if (!payload.session_id) payload.session_id = ChatState.currentSessionId;
+        if (payload.session_id !== welcome.session_id) {
+          ChatState.offlineQueue.push(payload);
+          continue;
+        }
         if (!payload.client_id) payload.client_id = ChatState.clientId;
         if (!Array.isArray(payload.active_switchers)) {
           payload.active_switchers = Array.from(ChatState.activeSwitchers || []);
         }
-        ChatState.ws.send(JSON.stringify(payload));
-        window.dispatchEvent(new CustomEvent("gb-chat-message-sent", {
-          detail: { session_id: payload.session_id || ChatState.currentSessionId, queued: true },
-        }));
+        ws.send(JSON.stringify(payload));
       } catch (e) {
-        ChatState.offlineQueue = [payload].concat(queued.slice(queued.indexOf(payload) + 1));
-        return;
+        ChatState.offlineQueue = ChatState.offlineQueue.concat(queued.slice(index));
+        break;
       }
-    });
-  };
+      window.dispatchEvent(new CustomEvent("gb-chat-message-sent", {
+        detail: { session_id: payload.session_id || ChatState.currentSessionId, queued: true },
+      }));
+    }
+  }
 
   ChatState.ws.onerror = function () {
     if (seq !== chatDialSeq || ChatState.ws !== ws) return;

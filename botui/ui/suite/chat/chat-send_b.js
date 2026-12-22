@@ -44,6 +44,11 @@ window.sendMessage = sendMessage;
 
 window.gbResendChatPayload = function (originalPayload) {
   if (!originalPayload || typeof originalPayload !== "object") return;
+  if ((originalPayload.session_id && originalPayload.session_id !== ChatState.currentSessionId) ||
+      (originalPayload.bot_id && originalPayload.bot_id !== "default" &&
+       originalPayload.bot_id !== ChatState.currentBotId) ||
+      (originalPayload.user_id && originalPayload.user_id !== ChatState.currentUserId &&
+       originalPayload.user_id !== window.__GB_SESSION__?.user_id)) return;
   var payload = {};
   try {
     payload = JSON.parse(JSON.stringify(originalPayload));
