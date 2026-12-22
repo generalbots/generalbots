@@ -142,8 +142,13 @@
       inputs.dayOfWeek.appendChild(option(String(value), DAY_KEYS[value], DAY_FALLBACKS[value]));
     });
     inputs.dayOfWeek.value = "1";
-    inputs.dayOfMonth = text("sheet-rpt-sched-dom-ph", "1", "number");
-    inputs.dayOfMonth.value = "1";
+    inputs.dayOfMonth = C.element("select", "ss-rpt-input");
+    // nextRun supports the days that occur in every month.
+    for (var day = 1; day <= 28; day++) {
+      var dayOption = C.element("option", "", String(day));
+      dayOption.value = String(day);
+      inputs.dayOfMonth.appendChild(dayOption);
+    }
     inputs.enabled = C.element("input", "ss-rpt-checkbox");
     inputs.enabled.type = "checkbox";
     inputs.enabled.checked = true;
@@ -175,7 +180,8 @@
         recipientList: inputs.recipientList.value,
         enabled: inputs.enabled.checked,
       });
-      ctx.setStatus(t(result.key, result.fallback), !result.ok);
+      var message = result.ok ? result : result.errors[0];
+      ctx.setStatus(t(message.key, message.fallback), !result.ok);
       if (result.ok) ctx.rerender();
     });
     form.appendChild(save);
@@ -185,16 +191,22 @@
     preview.setAttribute("role", "status");
     preview.setAttribute("aria-live", "polite");
     function updatePreview() {
+      inputs.dayOfWeek.disabled = inputs.frequency.value !== "weekly";
+      inputs.dayOfMonth.disabled = inputs.frequency.value !== "monthly";
       var when = nextRun({
         frequency: inputs.frequency.value,
         dayOfWeek: inputs.dayOfWeek.value,
         dayOfMonth: inputs.dayOfMonth.value,
       }, new Date());
-      preview.textContent = when
-        ? t("sheet-rpt-sched-next", "Next run (local preview): {when}", { when: when.toISOString().slice(0, 16).replace("T", " ") })
-        : "";
+      if (!when || !inputs.enabled.checked) {
+        preview.textContent = "";
+        return;
+      }
+      var local = typeof window.gbFormatDateTime === "function"
+        ? window.gbFormatDateTime(when) : when.toLocaleString();
+      preview.textContent = t("sheet-rpt-sched-next", "Next run (local preview): {when}", { when: local });
     }
-    [inputs.frequency, inputs.dayOfWeek, inputs.dayOfMonth].forEach(function (control) {
+    [inputs.frequency, inputs.dayOfWeek, inputs.dayOfMonth, inputs.enabled].forEach(function (control) {
       control.addEventListener("change", updatePreview);
     });
     updatePreview();
