@@ -1,6 +1,8 @@
 /* GB Clock app — world time, stopwatch and timer (suite/clock) */
 
 .gb-clock {
+  container: clock-panel / inline-size;
+  min-width: 0;
   height: 100%;
   min-height: 0;
   box-sizing: border-box;
@@ -181,6 +183,10 @@
 }
 
 .gb-clock-laps li {
+  flex: none;
+  flex-wrap: wrap;
+  gap: var(--id-space-1);
+  font-variant-numeric: tabular-nums;
   display: flex;
   justify-content: space-between;
   padding: 5px var(--id-space-3);
@@ -307,7 +313,7 @@
 .gb-clock-cursor,.gb-clock-exact{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:var(--text-2xs);color:var(--id-muted)}
 .gb-clock-cursor input[type="range"]{flex:1;min-width:120px;accent-color:var(--id-accent)}
 .gb-clock-exact input{box-sizing:border-box;max-width:100%;padding:5px 8px;border:1px solid var(--id-line);border-radius:var(--id-radius-sm);background:var(--id-surface-solid);color:var(--id-ink);font:inherit;font-size:var(--id-text-xs)}
-.gb-clock-zones{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.gb-clock-zones{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:8px}
 .gb-clock-zone{padding:8px;border:1px solid var(--id-line);border-radius:var(--id-radius-sm);background:var(--id-surface-solid);min-width:0}
 .gb-clock-zone-head{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:var(--text-2xs);color:var(--id-muted)}
 .gb-clock-zone-head strong{color:var(--id-ink);font-size:var(--id-text-xs);overflow-wrap:anywhere}
@@ -329,3 +335,26 @@
 
 /* #3684 — concise working-hours band under the shared zones. */
 .gb-clock-workband { margin: 0; padding: var(--id-space-1) var(--id-space-2); border: 1px solid var(--id-line); border-radius: var(--id-radius-sm); background: var(--id-fill); color: var(--id-muted); font-size: var(--id-text-xs); overflow-wrap: anywhere; }
+
+@container clock-panel (max-width: 34rem) {
+  .gb-clock-panel { min-width: 0; overflow-wrap: anywhere; }
+  .gb-clock-laps { max-height: none; overflow: visible; }
+  .gb-clock :is(.gb-clock-btn, .gb-clock-select, .gb-clock-exact input, .gb-clock-timer-inputs input) {
+    min-height: 44px;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+  .gb-clock-btn { white-space: normal; max-width: 100%; }
+  .gb-clock-zone-remove { min-width: 44px; min-height: 44px; }
+  .gb-clock-compare-head { align-items: stretch; flex-direction: column; }
+  .gb-clock-compare-actions .gb-clock-btn { flex: 1 1 8rem; }
+  .gb-clock-timer-inputs {
+    display: grid;
+    grid-template-columns: minmax(0, 5rem) auto minmax(0, 5rem) auto;
+  }
+  .gb-clock-timer-inputs input { width: 100%; padding-inline: var(--id-space-1); }
+  .gb-clock:not(.gb-clock-compact-view) .gb-clock-digital {
+    font-size: clamp(var(--id-text-lg), 14cqi, var(--id-text-5xl));
+    text-align: center;
+  }
+}
