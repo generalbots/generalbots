@@ -139,6 +139,7 @@ function renderStock(){
     if(!tbody)return;
     var filtered=getFilteredStock();
     if(filtered.length===0){
+        document.querySelector('#retail-stock-results p').hidden = true;
         if(state.branchDenied || state.stockDenied) states.denied(tbody,loadStock,'table');
         else if(state.stockError) states.error(tbody,loadStock,'table');
         else if(state.currentBranch && state.currentBranch!=='all') states.filtered(tbody,{onAction:function(){filterBranch('all');}});
@@ -166,6 +167,7 @@ function renderStock(){
             +'<td><button class="retail-btn" type="button" data-retail-goal="'+escapeHtml(String(subject))+'">'+escapeHtml(goalLabel())+'</button></td>'
             +'</tr>';
     }).join('');
+    searchStock(document.getElementById('stock-search').value);
 }
 
 function goalLabel(){ return (window.gbT ? window.gbT('goals-link-add','Link to objective') : 'Link to objective'); }
@@ -258,6 +260,7 @@ async function loadBranches(){
 
 async function loadStock(){
     var ticket=++state.stockTicket;
+    document.querySelector('#retail-stock-results p').hidden = true;
     states.loading(document.getElementById('stock-tbody'),'table');
     var result=await apiCall('/api/retail/stock'+scopeQuery());
     if(ticket!==state.stockTicket) return;
@@ -334,8 +337,15 @@ function askChat(){
 }
 
 function searchStock(q){
-    var term=String(q||'').toLowerCase();
-    Array.prototype.slice.call(document.querySelectorAll('#stock-tbody tr')).forEach(function(r){var text=(r.textContent+' '+(r.getAttribute('data-retail-key')||'')+' '+(r.getAttribute('data-retail-sku')||'')+' '+(r.getAttribute('data-retail-product')||'')).toLowerCase();r.style.display=!term||text.indexOf(term)!==-1?'':'none';});
+    const term = String(q || '').trim().toLowerCase();
+    const rows = document.querySelectorAll('#stock-tbody tr[data-retail-key]');
+    let found = false;
+    rows.forEach(row => {
+        const text = [row.textContent, row.dataset.retailKey, row.dataset.retailSku, row.dataset.retailProduct].join(' ');
+        row.hidden = !text.toLowerCase().includes(term);
+        if (!row.hidden) found = true;
+    });
+    document.querySelector('#retail-stock-results p').hidden = !rows.length || found;
 }
 
 async function apiPost(url, body){ return apiCall(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}); }

@@ -91,7 +91,10 @@
         <div class="retail-panel" id="panel-stock" role="tabpanel" aria-labelledby="retail-tab-stock" hidden>
             <div class="retail-search">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
-                <input type="text" id="stock-search" data-i18n-placeholder="retail-placeholder-stock-search" data-i18n-aria-label="action-search" data-retail-input="stock-search">
+                <input type="search" id="stock-search" aria-describedby="retail-stock-results" data-i18n-placeholder="retail-placeholder-stock-search" data-i18n-aria-label="action-search" data-retail-input="stock-search">
+            </div>
+            <div id="retail-stock-results" role="status" aria-live="polite">
+                <p class="retail-scope-note" data-i18n="label-no-results" hidden>No results found</p>
             </div>
             <p class="retail-scope-note" id="retail-stock-scope" role="status" aria-live="polite"></p>
             <button type="button" class="retail-btn" id="retail-alerts-back" data-retail-action="back-to-alerts" hidden data-i18n="retail-back-to-alerts">Back to stock alerts</button>
@@ -206,7 +209,7 @@
 <script src="/suite/retail/retail-dashboard.js?v=1"></script>
 <script src="/suite/retail/retail-layout.js?v=1"></script>
 <script src="/suite/retail/retail-events.js?v=2"></script>
-<script src="/suite/retail/retail.js?v=8"></script>
+<script src="/suite/retail/retail.js?v=9"></script>
 <script src="/suite/retail/retail-workflow.js?v=1"></script>
 <script src="/suite/retail/retail-replenishment-model.js?v=1"></script>
 <script src="/suite/retail/retail-replenishment.js?v=2"></script>
