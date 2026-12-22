@@ -35,7 +35,8 @@
   function esc(value) {
     var d = document.createElement("div");
     d.textContent = value == null ? "" : String(value);
-    return d.innerHTML;
+    // Paths and identifiers also appear in quoted title and data attributes.
+    return d.innerHTML.replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
 
   function el(id) {
@@ -133,7 +134,7 @@
           '<div class="drive-sync-paths"><code>' + esc(job.local_path) + "</code> → <code>" + esc(job.drive_path) + "</code></div>" +
           '<div class="drive-sync-meta">' +
           (job.last_run ? "last run " + esc(gbFormatDateTime(new Date(job.last_run))) : "never ran") +
-          (job.last_duration_ms != null ? " · " + job.last_duration_ms + " ms" : "") +
+          (job.last_duration_ms != null ? " · " + esc(job.last_duration_ms) + " ms" : "") +
           (job.last_summary ? " · " + esc(job.last_summary) : "") +
           "</div>" +
           (job.last_error ? '<div class="drive-sync-error" role="alert">' + esc(job.last_error) + "</div>" : "") +
