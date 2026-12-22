@@ -11,6 +11,7 @@
   fileInput.multiple = true;
 
   function showFileChip(files) {
+    window.GBChatStagedFiles?.dismiss?.();
     var list = Array.prototype.slice.call(files || []);
     if (!list.length) {
       chip.style.display = "none";
@@ -22,6 +23,7 @@
     if (tooBig) {
       notify(gbT("chat-notify-file-too-large-max-25-mb", "File too large (max 25 MB): ") + tooBig.name, "warning");
       fileInput.value = "";
+      showFileChip([]);
       return;
     }
     var total = list.reduce(function (sum, file) { return sum + file.size; }, 0);
@@ -40,10 +42,17 @@
     showFileChip(fileInput.files);
   });
 
-  chip.addEventListener("click", function () {
+  function clearFiles() {
     fileInput.value = "";
-    chip.style.display = "none";
-    chip.textContent = "";
+    showFileChip([]);
+  }
+  chip.addEventListener("click", clearFiles);
+  ["gb:auth:login", "gb:auth:logout", "gb:session:cleared", "gb-chat-session-changed",
+    "gb-bot-changed", "gb-tab-focused", "pagehide"].forEach(function (name) {
+    window.addEventListener(name, clearFiles);
+  });
+  document.addEventListener("gb-window-close", function (event) {
+    if (event.detail?.id === "chat") clearFiles();
   });
 
   var chatArea = document.getElementById("chatContentWrapper") || document.getElementById("chat-app");
@@ -67,13 +76,10 @@
     });
   }
 
-  document.addEventListener("paste", function (e) {
-    if (
-      e.target &&
-      e.target.id !== "messageInput" &&
-      (e.target.tagName === "TEXTAREA" ||
-        (e.target.tagName === "INPUT" && e.target.type === "text"))
-    ) return;
+  var composer = fileInput.closest("#chatForm");
+  if (!composer) return;
+  composer.addEventListener("paste", function (e) {
+    if (e.defaultPrevented || e.target !== composer.querySelector("#messageInput")) return;
     var items = e.clipboardData && e.clipboardData.items;
     if (!items) return;
     var pasted = [];
