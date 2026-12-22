@@ -16,13 +16,14 @@
 .pos-cat-btn.active{background:var(--id-accent);color:var(--id-on-accent);border-color:var(--id-accent)}
 .pos-cat-btn:focus-visible,.pos-cart-qty button:focus-visible,.pos-pay-btn:focus-visible,.pos-confirm-btn:focus-visible,.pos-clear-btn:focus-visible,.pos-goal-btn:focus-visible{outline:none;box-shadow:var(--id-focus)}
 .pos-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;padding:20px;overflow-y:auto;flex:1;min-height:160px;align-content:start}
-.pos-product-card{background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius:var(--id-radius-sm);padding:12px;cursor:pointer;transition:border-color var(--id-dur-fast) var(--id-ease),box-shadow var(--id-dur-fast) var(--id-ease),transform var(--id-dur-fast) var(--id-ease);display:flex;flex-direction:column;position:relative}
+.pos-product{position:relative;min-width:0}
+.pos-product-card{width:100%;height:100%;box-sizing:border-box;font:inherit;text-align:start;overflow-wrap:anywhere;background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius:var(--id-radius-sm);padding:12px;cursor:pointer;transition:border-color var(--id-dur-fast) var(--id-ease),box-shadow var(--id-dur-fast) var(--id-ease),transform var(--id-dur-fast) var(--id-ease);display:flex;flex-direction:column;position:relative}
 .pos-product-card:hover{border-color:var(--id-accent);transform:translateY(-2px);box-shadow:var(--id-shadow-card-hover)}
 .pos-product-card:focus-visible{outline:none;box-shadow:var(--id-focus)}
 .pos-product-card.out-of-stock{opacity:var(--id-disabled-opacity);cursor:not-allowed}
 .pos-product-card.out-of-stock:hover{border-color:var(--id-line);transform:none;box-shadow:none}
 .pos-product-img{width:100%;aspect-ratio:1;background:var(--id-fill);border-radius:var(--id-radius-sm);display:flex;align-items:center;justify-content:center;margin-bottom:10px;color:var(--id-muted)}
-.pos-product-name{font-size:var(--id-text-xs);font-weight:500;color:var(--id-ink);margin-bottom:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pos-product-name{max-width:100%;font-size:var(--id-text-xs);font-weight:500;color:var(--id-ink);margin-bottom:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pos-product-price{font-size:var(--id-text-md);font-weight:700;color:var(--id-accent-text)}
 .pos-product-stock{font-size:var(--text-2xs);margin-top:4px}
 .pos-product-stock.in{color:var(--id-success-text)}
@@ -192,8 +193,8 @@
     position: absolute;
     top: 6px;
     right: 6px;
-    width: 26px;
-    height: 26px;
+    width: 44px;
+    height: 44px;
     border-radius: var(--id-radius-pill);
     border: 1px solid var(--id-line);
     background: var(--id-surface-solid);

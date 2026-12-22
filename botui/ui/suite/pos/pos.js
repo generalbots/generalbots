@@ -191,45 +191,6 @@ const PosApp = {
         this.renderProducts();
     },
 
-    renderProducts() {
-        const products = this.visibleProducts();
-        const grid = document.getElementById('pos-grid');
-        if (!grid) return;
-        grid.setAttribute('role', 'status');
-        grid.setAttribute('aria-live', 'polite');
-        if (!products.length) {
-            const empty = this.state.catalogState === 'error'
-                ? this.t('pos-empty-error', 'The catalog could not be loaded.')
-                : this.state.products.length
-                    ? this.t('pos-empty-filter', 'No products match this search or category.')
-                    : this.t('pos-empty-setup', 'No products are configured for this branch. Add products before selling.');
-            grid.innerHTML = '<div class="loading-row">' + this.esc(empty) + '</div>';
-            return;
-        }
-        const goalLabel = this.t('goals-link-add', 'Link to objective');
-        grid.innerHTML = products.map(p => {
-            const stock = p.stock || 0;
-            const unavailable = p.active === false || p.availability === 'unavailable';
-            const unlimited = this.isUnlimited(p);
-            const stockClass = unavailable || (!unlimited && stock <= 0) ? 'out' : unlimited ? 'in' : stock <= 5 ? 'low' : 'in';
-            const stockText = unavailable
-                ? this.t('pos-unavailable', 'Unavailable')
-                : unlimited
-                    ? this.t('pos-unlimited', 'Unlimited')
-                    : stock <= 0 ? this.t('pos-out-of-stock', 'Out of stock') : stock <= 5 ? this.t('pos-left', '{count} left', { count: stock }) : this.t('pos-in-stock', '{count} in stock', { count: stock });
-            return `
-                <div class="pos-product-card ${unavailable || (!unlimited && stock <= 0) ? 'out-of-stock' : ''}" role="button" tabindex="0" data-product-id="${this.esc(p.id)}" onclick="PosApp.addToCart('${this.escAttr(p.id)}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();PosApp.addToCart('${this.escAttr(p.id)}')}">
-                    <div class="pos-product-img">
-                        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
-                    </div>
-                    <span class="pos-product-name">${this.esc(p.name)}</span>
-                    <span class="pos-product-price">${this.fmt(p.price)}</span>
-                    <span class="pos-product-stock ${stockClass}">${this.esc(stockText)}</span>
-                    <button class="pos-goal-btn" type="button" title="${this.esc(goalLabel)}" aria-label="${this.esc(goalLabel)}" onclick="event.stopPropagation();PosApp.linkGoal('${this.escAttr(p.id)}')">&#9678;</button>
-                </div>
-            `;
-        }).join('');
-    },
     linkGoal(id) {
         const panel = document.getElementById('pos-goal-panel');
         if (!panel || !id) return;
