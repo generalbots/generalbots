@@ -62,11 +62,6 @@ function initCampStudio() {
     }
   });
 
-  var newBtn = document.getElementById("campaign-new-btn");
-  if (newBtn) {
-    newBtn.addEventListener("click", function () { window.CampStudio.actions.showModal(); });
-  }
-
   window.CampStudio.monitor.bindFilters();
   window.CampStudio.events.emit("content-changed", st.content);
   window.CampStudio.monitor.load();

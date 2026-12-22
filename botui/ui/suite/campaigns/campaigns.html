@@ -63,7 +63,7 @@
             </nav>
         </div>
         <div class="xrm-header-right">
-            <button class="btn-primary" id="campaign-new-btn" onclick="showCampaignModal()">
+            <button class="btn-primary" id="campaigns-new-btn" onclick="showCampaignModal()">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
                 </svg>
@@ -113,12 +113,12 @@
     <!-- Lists Grid -->
     <div id="lists-view" class="xrm-view">
         <div class="xrm-view-header" style="padding: 16px 24px; display: flex; justify-content: flex-end;">
-            <button class="btn-primary" onclick="showListModal()">
+            <button class="btn-primary" onclick="GBCampaignLists.open()">
                 <span data-i18n="campaigns-new-list">New List</span>
             </button>
         </div>
         <p class="campaigns-status" id="lists-status" role="status" aria-live="polite" aria-atomic="true"></p>
-        <div class="campaigns-grid" id="listsList">
+        <div class="campaigns-grid" id="campaigns-list-grid">
             <div class="pipeline-column" style="grid-column: 1 / -1;">
                 <div style="padding: 40px; text-align: center; color: var(--text-secondary);" data-i18n="campaigns-loading-lists">
                     Loading lists...
@@ -264,14 +264,14 @@
 </div>
 
 <!-- Create List Modal -->
-<div id="list-modal" class="xrm-modal" style="display: none;">
-    <div class="xrm-modal-overlay" onclick="closeListModal()"></div>
+<div id="campaigns-list-modal" class="xrm-modal" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="campaigns-list-title">
+    <div class="xrm-modal-overlay" onclick="GBCampaignLists.close()"></div>
     <div class="xrm-modal-content" style="max-width:520px;">
         <div class="xrm-modal-header">
-            <h2 id="list-modal-title" data-i18n="campaigns-new-list">New List</h2>
-            <button class="xrm-modal-close" onclick="closeListModal()" data-i18n-aria-label="action-close" aria-label="Close">×</button>
+            <h2 id="campaigns-list-title" data-i18n="campaigns-new-list">New List</h2>
+            <button class="xrm-modal-close" onclick="GBCampaignLists.close()" data-i18n-aria-label="action-close" aria-label="Close">×</button>
         </div>
-        <form id="list-form">
+        <form id="campaigns-list-form" novalidate onsubmit="event.preventDefault(); GBCampaignLists.save()">
             <div class="xrm-form-group">
                 <label for="list-name" data-i18n="campaigns-list-name">List Name</label>
                 <input type="text" id="list-name" required placeholder="e.g., Newsletter subscribers" data-i18n-placeholder="campaigns-list-name-placeholder" aria-describedby="list-modal-status">
@@ -289,16 +289,16 @@
             </div>
             <div class="xrm-form-actions">
                 <p id="list-modal-status" class="field-error" role="alert" aria-live="polite" hidden></p>
-                <button type="button" class="btn-secondary" onclick="closeListModal()" data-i18n="action-cancel">Cancel</button>
-                <button type="button" class="btn-primary" id="list-save-btn" onclick="saveList()" data-i18n="campaigns-create-list">Create List</button>
+                <button type="button" class="btn-secondary" onclick="GBCampaignLists.close()" data-i18n="action-cancel">Cancel</button>
+                <button type="submit" class="btn-primary" id="list-save-btn" data-i18n="campaigns-create-list">Create List</button>
             </div>
         </form>
     </div>
 </div>
 
-<!-- Create Template Modal lives in the shared templates module (Campaigns Templates tab). -->
-
 <script>
+window.GBCampaignLists = (function () {
+"use strict";
 function escHtml(s) {
     var d = document.createElement('div');
     d.textContent = s == null ? '' : s;
@@ -307,11 +307,7 @@ function escHtml(s) {
 
 var t = function(k,d){return (typeof window.gbT==='function')?window.gbT(k,d):d;};
 
-// #3186 — this fragment's external scripts are injected asynchronously by the
-// desktop shell, so loadLists() below can run before
-// js/campaigns/00_api.js has executed and published `window.apiFetch`.
-// campaignsApi() waits for that helper (up to ~5 s) instead of throwing
-// ReferenceError and painting the hard "Failed to load" states.
+// #3186 — the desktop can inject this fragment before campaigns/00_api.js.
 function campaignsApi(path, opts) {
     if (typeof window.apiFetch === 'function') return window.apiFetch(path, opts);
     return new Promise(function (resolve, reject) {
@@ -332,16 +328,14 @@ function campaignsApi(path, opts) {
 }
 
 function showListModal() {
-    document.getElementById('list-modal').style.display = 'flex';
-    document.getElementById('list-modal-title').textContent = t('campaigns-new-list','New List');
-    document.getElementById('list-form').reset();
+    document.getElementById('campaigns-list-modal').style.display = 'flex';
+    document.getElementById('list-name').focus();
 }
 
 function closeListModal() {
-    document.getElementById('list-modal').style.display = 'none';
+    document.getElementById('campaigns-list-modal').style.display = 'none';
     showListStatus('', false);
-    var form = document.getElementById('list-form');
-    if (form) form.reset();
+    document.getElementById('campaigns-list-form').reset();
 }
 
 function showListStatus(message, isError) {
@@ -431,7 +425,7 @@ async function deleteList(id, trigger) {
 }
 
 async function loadLists() {
-    var grid = document.getElementById('listsList');
+    var grid = document.getElementById('campaigns-list-grid');
     if (!grid) return;
     try {
         var lists = await campaignsApi('/api/xrm/lists');
@@ -440,7 +434,7 @@ async function loadLists() {
             return;
         }
         grid.innerHTML = lists.map(function (l) {
-            return '<div class="campaign-card"><div class="campaign-card-header"><span class="campaign-card-title">' + escHtml(l.name) + '</span><span class="campaign-card-badge">' + escHtml(l.list_type || 'static') + '</span></div><div class="campaign-card-meta">' + (l.member_count || l.contact_count || 0) + ' ' + escHtml(t('campaigns-members','members')) + '</div><div class="campaign-card-actions"><button class="btn-secondary" onclick="deleteList(\'' + l.id + '\', this)">' + escHtml(t('action-delete','Delete')) + '</button></div></div>';
+            return '<div class="campaign-card"><div class="campaign-card-header"><span class="campaign-card-title">' + escHtml(l.name) + '</span><span class="campaign-card-badge">' + escHtml(l.list_type || 'static') + '</span></div><div class="campaign-card-meta">' + (l.member_count || l.contact_count || 0) + ' ' + escHtml(t('campaigns-members','members')) + '</div><div class="campaign-card-actions"><button class="btn-secondary" data-list-id="' + escHtml(l.id).replace(/"/g, '&quot;') + '" onclick="GBCampaignLists.remove(this.dataset.listId, this)">' + escHtml(t('action-delete','Delete')) + '</button></div></div>';
         }).join('');
     } catch (err) {
         grid.innerHTML = '<div class="pipeline-column" style="grid-column: 1 / -1;"><div style="padding: 40px; text-align: center; color: var(--text-secondary);">' + escHtml(t('campaigns-failed-load-lists','Failed to load lists')) + '</div></div>';
@@ -448,9 +442,8 @@ async function loadLists() {
     }
 }
 
-if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', loadLists);
-} else {
-    loadLists();
-}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', loadLists);
+else loadLists();
+return { open: showListModal, close: closeListModal, save: saveList, remove: deleteList };
+})();
 </script><script src="/suite/campaigns/campaigns-tabs.js?v=2"></script>
