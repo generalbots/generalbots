@@ -220,16 +220,19 @@ pub(super) fn constant_time_compare(a: &str, b: &str) -> bool {
     botsecurity_core::constant_time::eq_str(a, b)
 }
 pub fn extract_csrf_from_cookie(cookie_header: &str, cookie_name: &str) -> Option<String> {
-    for cookie in cookie_header.split(';') {
-        let cookie = cookie.trim();
-        if let Some((name, value)) = cookie.split_once('=') {
-            if name.trim() == cookie_name {
-                return Some(value.trim().to_string());
-            }
-        }
-    }
-    None
+    crate::credential_fields::cookie_value([cookie_header], cookie_name)
 }
+
+/// HTTP/2 may split the browser's cookie jar into several Cookie fields.
+pub fn extract_csrf_from_headers(headers: &axum::http::HeaderMap, name: &str) -> Option<String> {
+    let fields = headers.get_all(header::COOKIE);
+    let values = fields
+        .iter()
+        .map(|value| value.to_str().ok())
+        .collect::<Option<Vec<_>>>()?;
+    crate::credential_fields::cookie_value(values, name)
+}
+
 pub fn extract_csrf_from_form(body: &str, field_name: &str) -> Option<String> {
     for pair in body.split('&') {
         if let Some((name, value)) = pair.split_once('=') {

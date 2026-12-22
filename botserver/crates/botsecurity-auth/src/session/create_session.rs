@@ -249,13 +249,5 @@ pub fn generate_session_id(length: usize) -> String {
         .collect()
 }
 pub fn extract_session_id_from_cookie(cookie_header: &str, cookie_name: &str) -> Option<String> {
-    for cookie in cookie_header.split(';') {
-        let cookie = cookie.trim();
-        if let Some((name, value)) = cookie.split_once('=') {
-            if name.trim() == cookie_name {
-                return Some(value.trim().to_string());
-            }
-        }
-    }
-    None
+    crate::credential_fields::cookie_value([cookie_header], cookie_name)
 }

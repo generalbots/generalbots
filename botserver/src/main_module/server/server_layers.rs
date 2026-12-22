@@ -47,14 +47,9 @@ pub(super) fn apply_middleware(
         // Reuse only a nonce this process can still verify: the signing secret
         // is per-process, so a cookie minted before a restart is stale and
         // would fail `validate_double_submit` with "token invalid" forever.
-        let existing = request
-            .headers()
-            .get(axum::http::header::COOKIE)
-            .and_then(|v| v.to_str().ok())
-            .and_then(|raw| {
-                botsecurity_auth::csrf::extract_csrf_from_cookie(raw, &cookie_name)
-            })
-            .filter(|token| manager.verify_signed_token(token));
+        let existing =
+            botsecurity_auth::csrf::extract_csrf_from_headers(request.headers(), &cookie_name)
+                .filter(|token| manager.verify_signed_token(token));
         let session_id = request
             .extensions()
             .get::<botsecurity_auth::AuthenticatedUser>()
@@ -64,7 +59,8 @@ pub(super) fn apply_middleware(
             .headers()
             .get_all(axum::http::header::SET_COOKIE)
             .iter()
-            .any(|v| v.to_str().ok().is_some_and(|s| s.contains("csrf_token")));
+            .filter_map(|field| field.to_str().ok()?.split_once('='))
+            .any(|(name, _)| name.trim() == cookie_name);
         if !has_csrf {
             let (token, is_new) = match existing {
                 Some(token) => (token, false),
@@ -91,7 +87,8 @@ pub(super) fn apply_middleware(
                 }
             }
             let cookie = manager.build_cookie(&token);
-            if let Ok(cv) = cookie.parse::<axum::http::HeaderValue>() {
+            if let Ok(mut cv) = cookie.parse::<axum::http::HeaderValue>() {
+                cv.set_sensitive(true);
                 response
                     .headers_mut()
                     .append(axum::http::header::SET_COOKIE, cv);

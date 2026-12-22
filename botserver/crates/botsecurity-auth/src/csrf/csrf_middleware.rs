@@ -335,17 +335,8 @@ pub async fn csrf_middleware(
         CsrfDecision::Validate => {}
     }
 
-    let header_token = request
-        .headers()
-        .get(&config.header_name)
-        .and_then(|v| v.to_str().ok())
-        .map(String::from);
-
-    let cookie_token = request
-        .headers()
-        .get(header::COOKIE)
-        .and_then(|v| v.to_str().ok())
-        .and_then(|c| extract_csrf_from_cookie(c, &config.cookie_name));
+    let header_token = crate::credential_fields::single_header(request.headers(), &config.header_name);
+    let cookie_token = extract_csrf_from_headers(request.headers(), &config.cookie_name);
 
     let mut validation_result = if config.double_submit_cookie {
         match (cookie_token.as_ref(), header_token.as_ref()) {
