@@ -64,12 +64,12 @@
         if (!response.ok) throw new Error("switch failed");
         return response.json().catch(function () { return {}; });
     }
-    async function serverPut(key, value, botId) {
+    async function serverPut(key, value, botId, oldBot) {
         if (!isAuthenticated()) throw new Error("no session");
         var response = await fetch("/api/user/memory", {
             method: "PUT", mode: "same-origin", redirect: "error",
             headers: headers({ "Content-Type": "application/json" }),
-            body: JSON.stringify({ key: key, value: value, bot_id: botId || null }),
+            body: JSON.stringify({ key: key, value: value, bot_id: botId || null, previous_scope: oldBot || "global" }),
         });
         if (!response.ok) throw new Error("save failed");
     }
@@ -318,12 +318,19 @@
             var value = valueEl ? valueEl.value.trim() : "";
             if (!value) return;
             var newBotId = null;
-            if (scopeEl && scopeEl.value === "bot") newBotId = oldBot || null;
+            if (!scopeEl || !editing || editing.key !== key || (editing.botId || "") !== oldBot) return;
+            if (scopeEl.value === "bot") {
+                newBotId = oldBot || window.__GB_SESSION__?.bot_id || window.ChatState?.currentBotId;
+                if (!newBotId || newBotId === "default") {
+                    setSyncStatus(t("error-save-failed", "Could not save changes."));
+                    return;
+                }
+            }
             revision++;
             busy = true;
             setSyncStatus(t("memory-syncing", "Syncing…"));
             try {
-                await serverPut(key, value.substring(0, 2000), newBotId);
+                await serverPut(key, value.substring(0, 2000), newBotId, oldBot);
                 if (active !== owner()) return;
                 var idx = entries.findIndex(function (en) {
                     return en.key === key && String(en.bot_id || "") === String(oldBot || "");
@@ -332,8 +339,6 @@
                     entries[idx].value = value.substring(0, 2000);
                     entries[idx].bot_id = newBotId;
                     entries[idx].updated_at = new Date().toISOString();
-                } else {
-                    entries.push({ key: key, value: value.substring(0, 2000), bot_id: newBotId, updated_at: new Date().toISOString() });
                 }
                 document.dispatchEvent(new CustomEvent("gb-memory-changed"));
                 editing = null;
@@ -341,7 +346,7 @@
                 renderList();
             } catch (err) {
                 if (active !== owner()) return;
-                setSyncStatus(t("status-offline", "Offline"));
+                setSyncStatus(t("error-save-failed", "Could not save changes."));
             } finally {
                 if (active === owner()) busy = false;
             }

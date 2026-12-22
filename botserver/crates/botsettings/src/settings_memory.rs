@@ -31,6 +31,8 @@ pub struct MemoryUpsert {
     pub value: String,
     #[serde(default)]
     pub bot_id: Option<Uuid>,
+    #[serde(default)]
+    pub previous_scope: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -93,7 +95,7 @@ pub async fn list(State(state): State<Arc<AppState>>, headers: HeaderMap) -> imp
     }
 }
 
-/// PUT /api/user/memory `{ key?, value, bot_id? }` → `{ success, key }`
+/// PUT /api/user/memory `{ key?, value, bot_id?, previous_scope? }` → `{ success, key }`
 pub async fn upsert(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
@@ -111,6 +113,23 @@ pub async fn upsert(
         Ok(found) => found,
         Err(reply) => return reply,
     };
+    if body.bot_id.is_some_and(|id| id.is_nil()) {
+        return error(StatusCode::BAD_REQUEST, "Invalid memory scope");
+    }
+    if let Some(scope) = body.previous_scope.as_deref() {
+        let Some(key) = given_key else {
+            return error(StatusCode::BAD_REQUEST, "A memory key is required for edits");
+        };
+        let previous = match parse_scope(scope) {
+            Ok(bot) => bot,
+            Err(reply) => return reply,
+        };
+        return match memory_store::edit_one(&mut conn, user_id, previous, body.bot_id, key, value) {
+            Ok(true) => Reply(StatusCode::OK, AxumJson(json!({ "success": true, "key": key }))),
+            Ok(false) => error(StatusCode::CONFLICT, "The selected memory has changed"),
+            Err(_) => error(StatusCode::INTERNAL_SERVER_ERROR, "Memory could not be updated"),
+        };
+    }
     let key = given_key.map_or_else(|| memory_store::fact_key(user_id, value), str::to_string);
     match memory_store::save(&mut conn, user_id, body.bot_id, &key, value) {
         Ok(_) => Reply(StatusCode::OK, AxumJson(json!({ "success": true, "key": key }))),
