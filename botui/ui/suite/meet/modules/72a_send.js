@@ -65,10 +65,14 @@
             return Promise.resolve(false);
         }
         var roomId = MM.state.roomId;
-        var submittedDraft = MM.loadDraft(roomId, draftThread);
+        var channel = MM.state.channelId || null;
+        var account = MM.sessionKey();
+        var submittedDraft = MM.loadDraft(roomId, draftThread, channel);
         var retrying =
             lastFailedSend &&
             lastFailedSend.roomId === roomId &&
+            lastFailedSend.account === account && lastFailedSend.payload.channel_id === channel &&
+            lastFailedSend.payload.reply_to === (replyTo || null) &&
             lastFailedSend.threadRoot === draftThread &&
             lastFailedSend.payload.content === content &&
             sameReferences(lastFailedSend.payload.attachments, attachments);
@@ -89,41 +93,44 @@
             body: JSON.stringify(payload)
         })
             .then(function () {
+                if (account !== MM.sessionKey()) return false;
                 lastFailedSend = null;
-                MM.state.pendingAttachments = MM.state.pendingAttachments.filter(
-                    function (reference) {
-                        return attachments.indexOf(reference) === -1;
-                    }
-                );
-                if (MM.loadDraft(roomId, draftThread) === submittedDraft) {
-                    MM.clearDraft(roomId, draftThread);
+                if (MM.loadDraft(roomId, draftThread, channel) === submittedDraft) {
+                    MM.clearDraft(roomId, draftThread, channel);
                 }
+                if (roomId !== MM.state.roomId) return null;
+                if (channel !== (MM.state.channelId || null)) return null;
+                MM.state.pendingAttachments = MM.state.pendingAttachments.filter(
+                    function (reference) { return attachments.indexOf(reference) === -1; }
+                );
                 MM.setStatus(MM.t("meet-msg-sent", "Message sent"));
                 MM.loadMentionCount();
-                if (roomId !== MM.state.roomId) return null;
-                if (threadRoot) {
-                    return MM.refreshThread().then(function () {
-                        return MM.loadMessages();
-                    });
-                }
-                return MM.loadMessages();
-            })
-            .catch(function (error) {
-                if (MM.loadDraft(roomId, draftThread) === submittedDraft) {
-                    MM.saveDraft(roomId, draftThread, content);
+                var active = MM.composerKey();
+                var reload = threadRoot && MM.state.threadRoot === threadRoot
+                    ? MM.refreshThread() : Promise.resolve();
+                // A failed list refresh cannot turn an accepted post into a retry.
+                return reload.then(function () {
+                    if (active === MM.composerKey()) return MM.loadMessages();
+                }).catch(function (error) {
+                    if (active === MM.composerKey()) MM.setStatus(MM.errorText(error));
+                });
+            }, function (error) {
+                if (account !== MM.sessionKey()) return false;
+                if (MM.loadDraft(roomId, draftThread, channel) === submittedDraft) {
+                    MM.saveDraft(roomId, draftThread, content, channel);
                 }
                 lastFailedSend = {
-                    roomId: roomId,
-                    threadRoot: draftThread,
-                    payload: payload
+                    account: account, roomId: roomId, threadRoot: draftThread, payload: payload
                 };
-                restoreFailedText(roomId, draftThread, content);
-                MM.setStatus(MM.errorText(error));
+                if (roomId === MM.state.roomId && channel === (MM.state.channelId || null)) {
+                    restoreFailedText(roomId, draftThread, content);
+                    MM.setStatus(MM.errorText(error));
+                }
                 return false;
             })
-            .then(function (accepted) {
-                MM.state.sending = false;
-                return accepted !== false;
+            .then(function (accepted) { return accepted !== false; })
+            .finally(function () {
+                if (account === MM.sessionKey()) MM.state.sending = false;
             });
     };
 

@@ -90,27 +90,28 @@
         return MM.t(key, fallback);
     };
 
-    MM.draftKey = function (roomId, threadRoot) {
+    MM.draftKey = function (roomId, threadRoot, channel) {
         var user = window.__GB_SESSION__?.user_id || MM.state.me?.user_id || MM.state.me?.id;
         var scope = window.GBSessionIsolation?.currentScope?.();
         if (!user || !scope || !roomId) return "";
-        return "meet:draft:" + JSON.stringify([user, scope, window.__GB_SESSION__?.bot_id, roomId, threadRoot || null]);
+        if (channel === undefined) channel = MM.state.channelId;
+        return "meet:draft:" + JSON.stringify([user, scope, window.__GB_SESSION__?.bot_id, roomId, channel || null, threadRoot || null]);
     };
 
-    MM.saveDraft = function (roomId, threadRoot, text) {
-        var key = MM.draftKey(roomId, threadRoot);
+    MM.saveDraft = function (roomId, threadRoot, text, channel) {
+        var key = MM.draftKey(roomId, threadRoot, channel);
         if (!key) return;
         if (text && text.trim()) window.GBOfflineDraft?.save(key, text);
         else window.GBOfflineDraft?.clear(key);
     };
 
-    MM.loadDraft = function (roomId, threadRoot) {
-        var key = MM.draftKey(roomId, threadRoot);
+    MM.loadDraft = function (roomId, threadRoot, channel) {
+        var key = MM.draftKey(roomId, threadRoot, channel);
         return key && window.GBOfflineDraft?.load(key)?.c || "";
     };
 
-    MM.clearDraft = function (roomId, threadRoot) {
-        MM.saveDraft(roomId, threadRoot, "");
+    MM.clearDraft = function (roomId, threadRoot, channel) {
+        MM.saveDraft(roomId, threadRoot, "", channel);
     };
 
     if (MM.endLogin) {

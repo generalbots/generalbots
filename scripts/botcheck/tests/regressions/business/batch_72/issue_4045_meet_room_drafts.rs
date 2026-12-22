@@ -251,6 +251,9 @@ fn rooms_and_send_modules_bind_drafts_to_origin_room() -> Result<(), String> {
     require_text(&rooms, "MM.clearStagedFiles()", "release attachments on room switch")?;
     require_text(&send, "if (roomId !== MM.state.roomId) return null;", "off-room ack skips reload")?;
     require_text(&send, "lastFailedSend.payload.client_message_id", "retry reuses client id")?;
+    require_text(&send, "lastFailedSend.payload.channel_id === channel", "retry stays in the original channel")?;
+    require_text(&send, "MM.clearDraft(roomId, draftThread, channel)", "ack clears only the submitted draft")?;
+    require_text(&state, "roomId, channel || null, threadRoot || null", "keep channel drafts distinct")?;
     require_text(&rooms, "saveComposerDrafts", "room switch saves outgoing composer")?;
     require_text(&rooms, "restoreComposerDraft", "room switch restores destination draft")?;
     require_text(&threads, "MM.loadDraft(MM.state.roomId, MM.state.threadRoot)", "thread restores its own draft")?;

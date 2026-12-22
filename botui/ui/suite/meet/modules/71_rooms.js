@@ -304,6 +304,8 @@
         if (thread) thread.value = "";
     }
 
+    MM.saveComposerDrafts = saveComposerDrafts;
+    MM.restoreComposerDraft = restoreComposerDraft;
     MM.selectRoom = function (roomId) {
         if (!roomId) return;
         saveComposerDrafts();

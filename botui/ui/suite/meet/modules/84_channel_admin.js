@@ -151,8 +151,15 @@
     }
 
     function selectChannel(channelId) {
-        if (channelId !== MM.state.channelId) MM.clearStagedFiles();
-        MM.state.channelId = channelId;
+        if (channelId !== MM.state.channelId) {
+            MM.saveComposerDrafts();
+            MM.clearStagedFiles();
+            MM.closeThread();
+            MM.state.channelId = channelId;
+            MM.restoreComposerDraft(MM.state.roomId);
+            MM.state.messages = [];
+            MM.renderMessages();
+        }
         MM.renderRooms();
         updateHeader(currentChannel());
         var chain = Promise.resolve();
