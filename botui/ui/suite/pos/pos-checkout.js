@@ -53,7 +53,7 @@
                         <span class="pos-product-stock ${stockClass}">${this.esc(stockText)}</span>
                     </button>
                     <button class="pos-goal-btn" type="button" title="${this.escAttr(goalLabel)}"
-                        aria-label="${this.escAttr(goalLabel + ' — ' + p.name)}" onclick="PosApp.linkGoal(this.parentElement.dataset.productId)">&#9678;</button>
+                        aria-label="${this.escAttr(goalLabel + ' — ' + p.name)}" onclick="PosApp.linkGoal(this.parentElement.dataset.productId, this)">&#9678;</button>
                 </div>
             `;
         }).join('');

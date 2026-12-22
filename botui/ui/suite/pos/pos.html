@@ -1,6 +1,6 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/css/entity-chat.css" />
-<link rel="stylesheet" href="/suite/pos/pos.css?v=8">
+<link rel="stylesheet" href="/suite/pos/pos.css?v=9">
 <link rel="stylesheet" href="/suite/goals/goal-picker.css?v=1" />
 <script src="/suite/goals/modules/10_goal_picker_model.js?v=1"></script>
 <script src="/suite/goals/modules/11_goal_picker_dom.js?v=1"></script>
@@ -25,6 +25,12 @@
         </div>
         <div id="pos-chat-host" class="pos-chat-host" aria-live="polite"></div>
         <div class="pos-categories" id="pos-categories"></div>
+        <section id="pos-goal-panel" class="pos-goal-panel" aria-labelledby="pos-goal-product" hidden>
+            <div class="pos-goal-heading">
+                <strong id="pos-goal-product"></strong>
+                <button class="pos-clear-btn" type="button" data-i18n="action-close">Close</button>
+            </div>
+        </section>
         <div class="pos-grid" id="pos-grid" role="status" aria-live="polite">
             <div class="loading-row"><div class="spinner"></div> Loading products...</div>
         </div>
@@ -86,13 +92,12 @@
         </div>
     </div>
 </div>
-<div id="pos-goal-panel" class="pos-goal-panel" hidden></div>
 <div class="gb-state gb-state-loading" role="status" aria-live="polite"><span class="gb-state-msg" data-i18n="status-loading">Loading…</span></div>
 <div class="gb-state gb-state-error" role="alert" aria-live="assertive"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
 <script src="/suite/js/gb-app-kit.js?v=1"></script>
 <script src="/suite/js/entity-chat.js"></script>
-<script src="/suite/pos/pos.js?v=3"></script>
-<script src="/suite/pos/pos-checkout.js?v=4"></script>
+<script src="/suite/pos/pos.js?v=4"></script>
+<script src="/suite/pos/pos-checkout.js?v=5"></script>
 <script src="/suite/pos/pos-quantity.js"></script>
 <script src="/suite/pos/pos-recovery.js?v=2"></script>
 <script src="/suite/pos/pos-customer.js?v=2"></script>

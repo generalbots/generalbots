@@ -191,13 +191,24 @@ const PosApp = {
         this.renderProducts();
     },
 
-    linkGoal(id) {
+    linkGoal(id, trigger) {
         const panel = document.getElementById('pos-goal-panel');
         if (!panel || !id) return;
         if (!window.GBGoalPicker || typeof window.GBGoalPicker.mount !== 'function') return;
+        const picker = window.GBGoalPicker.mount(panel, 'product:' + id);
+        if (!picker) return;
+        const product = this.state.products.find(item => String(item.id) === id);
+        panel.querySelector('#pos-goal-product').textContent = product?.name || id;
         panel.hidden = false;
-        window.GBGoalPicker.mount(panel, 'product:' + id);
-        if (typeof panel.scrollIntoView === 'function') panel.scrollIntoView({ block: 'nearest' });
+        panel.querySelector('.pos-goal-heading button').onclick = () => {
+            panel.hidden = true;
+            window.GBGoalPicker.unmount(panel);
+            const target = trigger?.isConnected ? trigger : document.getElementById('posSearch');
+            target?.focus();
+        };
+        const add = picker.querySelector('.gb-goal-add');
+        if (picker.querySelector('.gb-goal-popover')?.hidden) add?.click();
+        picker.querySelector('.gb-goal-search')?.focus();
     },
 
     filterProducts() {

@@ -217,7 +217,15 @@
 
 .pos-goal-btn:hover { background: var(--id-accent-soft); border-color: var(--id-accent); }
 
+.pos-goal-panel [hidden] { display: none; }
+.pos-goal-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.pos-goal-heading button { width:auto; flex:none; }
+.pos-goal-panel :is(.gb-goal-popover,.gb-goal-chips,.gb-goal-chip-item) { min-width:0; max-width:100%; }
+.pos-goal-panel :is(.gb-goal-search,.gb-goal-add) { min-height:44px; }
+.pos-goal-panel .gb-goal-option { white-space:normal; padding:12px 8px; }
 .pos-goal-panel {
+    flex:none;
+    overflow-wrap:anywhere;
     margin: 12px 16px 16px;
     padding: 12px;
     border: 1px solid var(--id-line);
