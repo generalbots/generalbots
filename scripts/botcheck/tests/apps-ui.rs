@@ -197,6 +197,8 @@ mod batch_97;
 mod batch_98;
 #[path = "regressions/apps-ui/batch_99/folder_root.rs"]
 mod batch_99;
+#[path = "regressions/apps-ui/browser_navigation.rs"]
+mod browser_navigation;
 #[path = "regressions/apps-ui/calculator_history_mobile.rs"]
 mod calculator_history_mobile;
 #[path = "regressions/apps-ui/calculator_entry.rs"]
