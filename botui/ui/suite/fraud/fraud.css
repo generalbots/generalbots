@@ -409,3 +409,14 @@
   [data-gb-app="fraud"] .modal-footer .btn { flex: 1 1 auto; justify-content: center; min-height: 44px; }
   [data-gb-app="fraud"] .toast { left: 12px; right: 12px; bottom: 12px; max-width: none; }
 }
+
+[data-gb-app="fraud"] .fraud-condition {
+  display: inline-block;
+  max-width: 30ch;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: var(--id-text-xs);
+  background: var(--id-fill);
+  padding: var(--id-space-1);
+  border-radius: var(--id-radius-sm);
+}

@@ -68,6 +68,7 @@ function t(key, fallback) {
 }
 
 const states = window.GBFraudStates || null;
+const tables = window.GBFraudTables(t);
 
 /* #3674 — tables share the suite loading/empty/denied contract. */
 function tableFailure(container, key, retry, shape) {
@@ -96,39 +97,12 @@ function showLoading(id, shape) {
   if (states) states.loading(document.getElementById(id), shape || 'table');
 }
 
-function tableHtml(headers, rows) {
-  return '<table><thead><tr>' + headers.map(head => '<th>' + escapeHtml(head) + '</th>').join('') +
-    '</tr></thead><tbody>' + rows.join('') + '</tbody></table>';
-}
-
 function showToast(message, type = 'success') {
   const toast = fraudRoot.querySelector('#toast');
   if (!toast || !toast.isConnected) return;
   toast.textContent = message;
   toast.className = `toast ${type} show`;
   setTimeout(() => toast.classList.remove('show'), 3000);
-}
-
-function formatCurrency(value) {
-  return gbFormatCurrency(value, 'BRL', 'pt-BR');
-}
-
-function formatDateTime(dateStr) {
-  if (!dateStr) return '-';
-  return gbFormatDateTime(new Date(dateStr), { locale: 'pt-BR' });
-}
-
-function getRiskClass(score) {
-  if (score >= 70) return 'high';
-  if (score >= 40) return 'medium';
-  return 'low';
-}
-
-function getStatusBadge(status) {
-  const map = { approved: 'approved', aprovado: 'approved', review: 'review', revisao: 'review', blocked: 'blocked', bloqueado: 'blocked' };
-  const cls = map[status] || 'review';
-  const label = { approved: t('fraud-status-approved', 'Approved'), review: t('fraud-status-review', 'Review'), blocked: t('fraud-status-blocked', 'Blocked') };
-  return `<span class="status-badge ${cls}">${label[status] || status}</span>`;
 }
 
 function renderTransactions(data) {
@@ -153,19 +127,7 @@ function renderTransactions(data) {
     }
     return;
   }
-  container.innerHTML = tableHtml(
-    [t('fraud-col-id', 'ID'), t('fraud-col-value', 'Value'), t('fraud-col-risk', 'Risk'),
-      t('fraud-col-status', 'Status'), t('fraud-col-date', 'Date')],
-    data.map(row => '<tr>'
-      + '<td>' + (row.id || '-') + '</td>'
-      + '<td>' + formatCurrency(row.amount || row.valor) + '</td>'
-      + '<td><div class="risk-bar"><div class="risk-fill ' + getRiskClass(row.risk_score || row.score || 0) +
-        '" style="width:' + (row.risk_score || row.score || 0) + '%"></div></div>' +
-        '<span class="risk-text">' + (row.risk_score || row.score || 0) + '</span></td>'
-      + '<td>' + getStatusBadge(row.status) + '</td>'
-      + '<td>' + formatDateTime(row.timestamp || row.created_at) + '</td>'
-      + '</tr>')
-  );
+  container.innerHTML = tables.transactions(data);
 }
 
 function renderRules(data) {
@@ -176,19 +138,7 @@ function renderRules(data) {
     emptyTable(container, 'fraud-empty-rules', 'No rules configured');
     return;
   }
-  container.innerHTML = tableHtml(
-    [t('fraud-col-name', 'Name'), t('fraud-col-condition', 'Condition'), t('fraud-col-action', 'Action'),
-      t('fraud-col-priority', 'Priority'), t('fraud-col-active', 'Active')],
-    data.map(rule => '<tr>'
-      + '<td>' + (rule.name || rule.nome || '-') + '</td>'
-      + '<td><code style="font-size: var(--id-text-xs);background:var(--bg-primary);padding:2px 6px;border-radius: var(--id-radius-sm);">' +
-        (rule.condition || rule.condicao || '-') + '</code></td>'
-      + '<td>' + (rule.action || rule.acao || '-') + '</td>'
-      + '<td>' + (rule.priority || rule.prioridade || '-') + '</td>'
-      + '<td><label class="toggle-switch"><input type="checkbox" ' + (rule.enabled !== false ? 'checked' : '') +
-        ' data-rule-id="' + rule.id + '" class="rule-toggle"><span class="toggle-slider"></span></label></td>'
-      + '</tr>')
-  );
+  container.innerHTML = tables.rules(data);
 
   container.querySelectorAll('.rule-toggle').forEach(toggle => {
     toggle.addEventListener('change', async (e) => {
@@ -215,22 +165,7 @@ function renderBlocklist(data) {
     emptyTable(container, 'fraud-empty-blocklist', 'Blocklist is empty');
     return;
   }
-  container.innerHTML = tableHtml(
-    [t('fraud-col-type', 'Type'), t('fraud-col-value', 'Value'), t('fraud-col-reason', 'Reason'),
-      t('fraud-col-date', 'Date'), t('fraud-col-actions', 'Actions')],
-    data.map(item => {
-      const blockId = String(item.id);
-      const pending = pendingBlocklistRemovals.has(blockId);
-      return '<tr data-blocklist-row="' + escapeHtml(blockId) + '">'
-        + '<td>' + (item.type || item.tipo || '-') + '</td>'
-        + '<td>' + (item.value || item.valor || '-') + '</td>'
-        + '<td>' + (item.reason || item.motivo || '-') + '</td>'
-        + '<td>' + formatDateTime(item.created_at || item.timestamp) + '</td>'
-        + '<td><button class="btn btn-danger btn-sm" data-delete-block="' + escapeHtml(blockId) + '"' +
-          (pending ? ' disabled aria-busy="true"' : '') + '>' + escapeHtml(t('fraud-remove', 'Remove')) + '</button></td>'
-        + '</tr>';
-    })
-  );
+  container.innerHTML = tables.blocklist(data, pendingBlocklistRemovals);
 
   container.querySelectorAll('[data-delete-block]').forEach(btn => {
     btn.addEventListener('click', async () => {
@@ -300,7 +235,7 @@ function renderReports(data) {
       escapeHtml(t('fraud-error-refresh-reports', 'Reports could not be refreshed; showing the last loaded report list')) +
       '</span></div>'
     : '';
-  container.innerHTML = staleBanner + tableHtml(
+  container.innerHTML = staleBanner + tables.tableHtml(
     [t('fraud-col-period', 'Period'), t('fraud-col-transactions', 'Transactions'), t('fraud-col-blocked', 'Blocked'),
       t('fraud-col-review', 'Review'), t('fraud-col-false-positive', 'False Positive'), t('fraud-col-actions', 'Actions')],
     data.map(report => '<tr>'
