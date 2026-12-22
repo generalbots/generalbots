@@ -99,7 +99,25 @@
     return Promise.all(pending);
   }
 
-  function openDraft(id) {
+  function revealReview(trigger) {
+    if (!trigger || !trigger.isConnected) return;
+    var app = trigger.closest(".gb-translation");
+    var panel = app && app.querySelector(".gb-tr-review");
+    var compose = app && app.querySelector(".gb-tr-compose");
+    if (!panel || !compose) return;
+    var active = document.activeElement;
+    if (active && active !== document.body && active !== trigger) return;
+    var reviewBox = panel.getBoundingClientRect();
+    var composeBox = compose.getBoundingClientRect();
+    // The short phone layout moves the review above the composer.
+    if (reviewBox.left >= composeBox.right || composeBox.left >= reviewBox.right) return;
+    var layout = panel.closest(".gb-tr-layout");
+    var scroller = layout && getComputedStyle(layout).overflowY === "auto" ? layout : app;
+    panel.focus({ preventScroll: true });
+    scroller.scrollTop += reviewBox.top - scroller.getBoundingClientRect().top - scroller.clientTop;
+  }
+
+  function openDraft(id, trigger) {
     var request = { draftId: String(id), sequence: ++A.state.loadSequence };
     A.state.activeDraftId = request.draftId;
     setBusy(true);
@@ -111,6 +129,7 @@
         A.state.draft = data.draft;
         render.draftMeta(data.draft);
         render.segments(data.draft);
+        revealReview(trigger);
         if (data.draft && data.draft.target_language) {
           var target = document.getElementById("trTargetLang");
           if (target) target.value = data.draft.target_language;
@@ -156,6 +175,7 @@
         render.draftMeta(data.draft);
         render.segments(data.draft);
         A.setStatus(A.t("translation-notice-started"), "busy");
+        revealReview(document.getElementById("trStart"));
         return api.listDrafts().then(function (list) {
           render.drafts(list.drafts);
           return openDraft(data.draft.id);

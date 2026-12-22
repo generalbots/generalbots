@@ -69,7 +69,7 @@
       drafts.addEventListener("click", function (event) {
         var button = event.target.closest("[data-draft-id]");
         if (!button) return;
-        run("openDraft", button.getAttribute("data-draft-id"));
+        run("openDraft", button.getAttribute("data-draft-id"), button);
       });
     }
 
