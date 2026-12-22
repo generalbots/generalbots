@@ -99,7 +99,9 @@ moduleRoot.querySelector('#cancelEmpBtn').addEventListener('click', closeEmploye
 moduleRoot.querySelector('#empForm').addEventListener('submit', handleEmpSubmit);
 moduleRoot.querySelector('#empSearch').addEventListener('input', filterEmployees);
 moduleRoot.querySelector('#empDeptFilter').addEventListener('change', filterEmployees);
-moduleRoot.querySelector('#empStatusFilter').addEventListener('change', filterEmployees);
+for (const id of ['empStatusFilter', 'empLocationFilter']) {
+  moduleRoot.querySelector('#' + id).addEventListener('change', filterEmployees);
+}
 document.getElementById('postJobBtn').addEventListener('click', postJob);
 moduleRoot.querySelector('#exportEmployeesBtn').addEventListener('click', exportEmployees);
 document.getElementById('runPayrollBtn').addEventListener('click', runPayroll);
@@ -122,7 +124,10 @@ function bindDashboard() {
       auth?.org_id, auth?.branch_id]);
   };
   let session = sessionKey();
-  window.addEventListener('i18n:localeChanged', renderDashboard, options);
+  window.addEventListener('i18n:localeChanged', () => {
+    renderDashboard();
+    if (employeesData.length) filterEmployees();
+  }, options);
   window.addEventListener('gb:session:ready', () => {
     const next = sessionKey();
     if (next === session) return;
@@ -294,6 +299,12 @@ async function loadEmployees() {
 
 function renderEmployees(employees) {
 const grid = moduleRoot.querySelector('#employeeGrid');
+if (!employees.length) {
+  grid.textContent = hrT('label-no-results', 'No results found');
+  return;
+}
+const labels = new Map(Array.from(moduleRoot.querySelectorAll('.emp-toolbar select option[value]:not([value=""])'),
+  option => [option.value, option.textContent]));
 grid.innerHTML = employees.map((e, i) => {
 const np = nameParts(e.name);
 return `
@@ -302,8 +313,8 @@ return `
 <div class="emp-info">
 <div class="emp-name">${esc(e.name)}</div>
 <div class="emp-role">${esc(e.role)}</div>
-<div class="emp-dept">${esc(e.department)}</div>
-<span class="badge ${empStatusBadge(e.status)}">${esc(e.status)}</span>
+<div class="emp-dept">${esc([e.department, e.location].filter(Boolean).map(code => labels.get(code) || code).join(' · '))}</div>
+<span class="badge ${empStatusBadge(e.status)}">${esc(labels.get(e.status) || e.status)}</span>
 </div>
 ${canManage ? `<div class="emp-actions">
 <button class="btn-sm btn-edit" data-id="${esc(e.id)}">${esc(hrT('action-edit', 'Edit'))}</button>
@@ -324,10 +335,12 @@ return map[(s || '').toLowerCase()] || 'badge-neutral';
 }
 
 function filterEmployees() {
-const q = moduleRoot.querySelector('#empSearch').value.toLowerCase();
+const q = moduleRoot.querySelector('#empSearch').value.trim().toLowerCase();
 const dept = moduleRoot.querySelector('#empDeptFilter').value;
 const status = moduleRoot.querySelector('#empStatusFilter').value;
+const location = moduleRoot.querySelector('#empLocationFilter').value;
 let filtered = employeesData;
+if (location) filtered = filtered.filter(e => e.location === location);
 if (q) filtered = filtered.filter(e => (e.name || '').toLowerCase().includes(q) || (e.role || '').toLowerCase().includes(q));
 if (dept) filtered = filtered.filter(e => e.department === dept);
 if (status) filtered = filtered.filter(e => e.status === status);
