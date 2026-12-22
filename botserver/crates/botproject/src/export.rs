@@ -898,13 +898,7 @@ pub fn export_csv(project: &Project, tasks: &[ProjectTask]) -> String {
     out
 }
 
-fn csv_escape(s: &str) -> String {
-    if s.contains(',') || s.contains('"') || s.contains('\n') || s.contains('\r') {
-        format!("\"{}\"", s.replace('"', "\"\""))
-    } else {
-        s.to_string()
-    }
-}
+use botsecurity_core::csv::csv_text_field as csv_escape;
 
 /// JSON export matching [`crate::import`]'s JSON importer shape.
 pub fn export_json(project: &Project, tasks: &[ProjectTask]) -> String {
