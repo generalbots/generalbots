@@ -132,16 +132,11 @@ pub async fn handle_export_soa_csv(
             .map(|ch| if ch.is_ascii_alphanumeric() || ch == '-' { ch } else { '_' })
             .collect();
         let fname = format!("soa-{slug}-{}.csv", framework.version);
-        let headers = [
-            (
-                axum::http::header::CONTENT_TYPE,
-                "text/csv; charset=utf-8".to_string(),
-            ),
-            (
-                axum::http::header::CONTENT_DISPOSITION,
-                format!("attachment; filename=\"{fname}\""),
-            ),
-        ];
+        let mut headers = botsecurity_core::content_disposition::private_attachment_headers(&fname);
+        headers.insert(
+            axum::http::header::CONTENT_TYPE,
+            axum::http::HeaderValue::from_static("text/csv; charset=utf-8"),
+        );
         Ok::<_, ComplianceError>((headers, csv))
     })
     .await

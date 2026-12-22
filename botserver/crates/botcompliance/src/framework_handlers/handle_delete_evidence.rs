@@ -155,16 +155,11 @@ pub async fn handle_export_framework_csv(
         csv.push_str(&format!("Coverage,{coverage}\n"));
 
         let fname = format!("compliance-{}-{}.csv", fw.framework_key, fw.version);
-        let headers = [
-            (
-                axum::http::header::CONTENT_TYPE,
-                "text/csv; charset=utf-8".to_string(),
-            ),
-            (
-                axum::http::header::CONTENT_DISPOSITION,
-                format!("attachment; filename=\"{fname}\""),
-            ),
-        ];
+        let mut headers = botsecurity_core::content_disposition::private_attachment_headers(&fname);
+        headers.insert(
+            axum::http::header::CONTENT_TYPE,
+            axum::http::HeaderValue::from_static("text/csv; charset=utf-8"),
+        );
 
         Ok::<_, ComplianceError>((
             headers,
