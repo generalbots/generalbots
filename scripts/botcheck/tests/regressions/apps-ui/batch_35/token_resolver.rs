@@ -204,6 +204,22 @@ fn credentials_cannot_be_restored_by_stale_responses() {
 }
 
 #[test]
+fn fetch_interceptor_normalizes_credentials_and_limits_unauthorized_events() {
+    let text = read("botui/ui/suite/js/security-bootstrap/02_interceptors.js");
+    for required in [
+        "init.headers = new Headers(",
+        r#"init.headers.delete("Authorization")"#,
+        r#"init.headers.delete("X-Session-ID")"#,
+        r#"init.headers.delete("X-CSRF-Token")"#,
+        r#"init.mode = "same-origin""#,
+        "sameOrigin && response.status === 401",
+    ] {
+        check(text.contains(required), &format!("fetch interceptor requires {required}"));
+    }
+    check(!text.contains("fetch intercepted:"), "no raw fetch URL logging");
+}
+
+#[test]
 fn shared_storage_keeps_legacy_fallbacks_and_is_the_only_sanctioned_reader() {
     let storage_text = read(STORAGE);
     let storage_keys = token_reads(&storage_text);

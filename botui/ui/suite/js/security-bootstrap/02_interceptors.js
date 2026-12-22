@@ -60,7 +60,8 @@
   var announced = {};
 
   function announceNotSignedIn(url) {
-    var key = String(url || "");
+    url = String(url || "").split(/[?#]/, 1)[0];
+    var key = url;
     if (announced[key]) return;
     announced[key] = true;
     try {
@@ -238,9 +239,16 @@
       var originalFetch = window.fetch;
 
       window.fetch = function (input, init) {
-        var url = typeof input === "string" ? input : input.url;
-        init = init || {};
-        init.headers = init.headers || {};
+        var request = typeof Request !== "undefined" && input instanceof Request;
+        var url;
+        try {
+          url = new URL(request ? input.url : input, document.baseURI || window.location.href).href;
+          if (!request) input = url;
+          init = Object.assign({}, init || {});
+          init.headers = new Headers(init.headers || (request ? input.headers : {}));
+        } catch (error) {
+          return Promise.reject(error);
+        }
 
         // #3313 — announce the signed-out state, then send the request anyway.
         // Nothing here may synthesise an HTTP response: a page that cannot see
@@ -252,48 +260,31 @@
           announceNotSignedIn(url);
         }
 
-        gbLog.debug(
-          "[GBSecurity] fetch intercepted:",
-          url,
-          "token:",
-          self.getToken() ? "EXISTS" : "NONE",
-        );
-
-        if (typeof init.headers.entries === "function") {
-          var headerObj = {};
-          init.headers.forEach(function (value, key) {
-            headerObj[key] = value;
-          });
-          init.headers = headerObj;
-        }
-
-        if (init.headers instanceof Headers) {
-          var headerObj = {};
-          init.headers.forEach(function (value, key) {
-            headerObj[key] = value;
-          });
-          init.headers = headerObj;
-        }
-
-        var resolvedUrl = typeof input === "string" ? input : input.url;
-        if (!self.isSameOrigin(resolvedUrl)) {
-          ["Authorization", "authorization", "X-Session-ID", "x-session-id",
-            "X-CSRF-Token", "x-csrf-token"].forEach(function (name) {
-            delete init.headers[name];
-          });
-        } else if (!self.isPublicEndpoint(resolvedUrl)) {
-          init.headers = self.buildAuthHeaders(init.headers);
+        // Headers handles every casing and all RequestInit header formats.
+        // Do not edit the caller's headers or carry suite credentials through
+        // a redirect to another origin.
+        var sameOrigin = self.isSameOrigin(url);
+        if (!sameOrigin) {
+          init.headers.delete("Authorization");
+          init.headers.delete("X-Session-ID");
+          init.headers.delete("X-CSRF-Token");
+        } else {
+          if (!self.isPublicEndpoint(new URL(url).pathname)) {
+            self.buildAuthHeaders(init.headers);
+          }
+          if (init.headers.has("Authorization") || init.headers.has("X-Session-ID") ||
+              init.headers.has("X-CSRF-Token")) {
+            init.mode = "same-origin";
+          }
         }
 
         return originalFetch
           .call(window, input, init)
           .then(function (response) {
-            var url = typeof input === "string" ? input : input.url;
-
-            if (response.status === 401) {
+            if (sameOrigin && response.status === 401) {
               self.handleUnauthorized(url);
             } else if (!response.ok && window.ErrorReporter && window.ErrorReporter.reportNetworkError) {
-              window.ErrorReporter.reportNetworkError(url, response.status, response.statusText);
+              window.ErrorReporter.reportNetworkError(new URL(url).pathname, response.status, "");
             }
 
             return response;

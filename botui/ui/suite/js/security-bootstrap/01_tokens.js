@@ -255,15 +255,17 @@
     isSameOrigin: function (url) {
       if (typeof url !== "string" || url.length === 0) return false;
       try {
-        return new URL(url, window.location.href).origin === window.location.origin;
+        var parsed = new URL(url, document.baseURI || window.location.href);
+        return parsed.origin === window.location.origin && !parsed.username && !parsed.password;
       } catch (e) {
         return false;
       }
     },
 
     handleUnauthorized: function (url) {
-      if (window.__BOT_IS_PUBLIC__) return;
-      console.warn("[GBSecurity] Unauthorized response from:", url);
+      if (window.__BOT_IS_PUBLIC__ || !this.isSameOrigin(url)) return;
+      url = new URL(url, document.baseURI || window.location.href).pathname;
+      console.warn("[GBSecurity] Unauthorized response");
 
       var hasCookieSession =
         N.GBSession &&
@@ -286,7 +288,7 @@
           /\/api\/product/.test(url) ||
           /\/api\/bot\/public/.test(url))
       ) {
-        gbLog.debug("[GBSecurity] Skipping 401 redirect for cosmetic endpoint:", url);
+        gbLog.debug("[GBSecurity] Skipping 401 redirect for cosmetic endpoint");
         return;
       }
 
