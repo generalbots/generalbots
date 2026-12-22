@@ -168,18 +168,24 @@ function renderNfeTable(data) {
 }
 
 function renderNfseTable(data) {
+  const customer = data.some(n => n.tomador);
   renderTable('nfseTableContainer', 'tax-empty-nfse', 'No NFS-e found', 'clipboard',
-    [t('billing-col-number', 'Número'), 'CNPJ', t('label-description', 'Descrição'), t('tax-value-label', 'Valor'), t('label-status', 'Status')],
-    data.map(n => documentCells([n.number || n.numero, n.provider_cnpj || n.tomador,
+    [t('billing-col-number', 'Número'), t('integrations-source-col-provider', 'Prestador') + ' · CNPJ',
+      ...(customer ? [t('xrm-col-customer', 'Tomador')] : []), t('label-description', 'Descrição'),
+      t('tax-value-label', 'Valor'), t('label-status', 'Status')],
+    data.map(n => documentCells([n.number || n.numero, n.provider_cnpj, ...(customer ? [n.tomador] : []),
       n.descricao || n.service_code], n.total ?? n.valor, n.status)));
 }
 
 function renderCteTable(data) {
+  const route = data.some(c => c.cidade_origem || c.cidade_destino);
   renderTable('cteTableContainer', 'tax-empty-cte', 'No CT-e found', 'truck',
     [t('billing-col-number', 'Número'), t('tax-sender-label', 'Remetente'), t('tax-recipient-label', 'Destinatário'),
+      ...(route ? [t('tax-origin-city-label', 'Origem'), t('tax-destination-city-label', 'Destino')] : []),
       t('tax-mode-label', 'Modalidade'), t('tax-value-label', 'Valor'), t('label-status', 'Status')],
     data.map(c => documentCells([c.number || c.numero, c.sender_cnpj || c.remetente,
-      c.recipient_cnpj || c.destinatario, c.modality || c.modalidade], c.total ?? c.valor_frete, c.status)));
+      c.recipient_cnpj || c.destinatario, ...(route ? [c.cidade_origem, c.cidade_destino] : []),
+      c.modality || c.modalidade], c.total ?? c.valor_frete, c.status)));
 }
 
 function updateStats(nfeAvailable, nfseAvailable, cteAvailable) {
