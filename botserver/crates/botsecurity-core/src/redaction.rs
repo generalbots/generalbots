@@ -31,7 +31,11 @@ pub fn redact_secrets(text: &str) -> String {
 pub fn redact_secrets_with_marker(text: &str, marker: &str) -> String {
     let mut result = text.to_string();
     for pattern in patterns() {
-        result = pattern.replace_all(&result, marker).into_owned();
+        if let std::borrow::Cow::Owned(masked) =
+            pattern.replace_all(&result, regex::NoExpand(marker))
+        {
+            result = masked;
+        }
     }
     result
 }
@@ -48,10 +52,12 @@ fn patterns() -> &'static [regex::Regex] {
     static CACHE: OnceLock<Vec<regex::Regex>> = OnceLock::new();
     CACHE.get_or_init(|| {
         const PATTERNS: [&str; 14] = [
+            // Consume the entire field before masking individual assignments.
+            // Some schemes have spaces and comma-separated parameters.
+            r"(?i)\b(?:proxy-)?authorization[ \t]*:[^\r\n]+",
             // Key=value / Key: value credential assignments.
             r"(?i)\b(password|passwd|pwd|secret|token|api[_-]?key|apikey|access[_-]?token|refresh[_-]?token|client[_-]?secret)\s*[=:]\s*[^\s,;]+",
-            // HTTP authorization values and bare bearer/basic schemes.
-            r"(?i)\bauthorization\s*:\s*[^\s,;]+",
+            // Bare bearer/basic schemes.
             r"(?i)\bbearer\s+[A-Za-z0-9\-._~+/]+=*",
             r"(?i)\bbasic\s+[A-Za-z0-9+/]{8,}=*",
             // JWTs (header.payload.signature).
@@ -126,6 +132,18 @@ mod tests {
             "jwt eyJhbGciOiJIUzI1NiJ9.cGF5bG9hZA.c2ln",
             "eyJhbGciOiJIUzI1NiJ9",
         );
+    }
+
+    #[test]
+    fn test_complete_authorization_fields_are_masked_independently() {
+        let headers = "Authorization: Bearer sample-value\r\nX-Status: ok\r\n\
+                       proxy-Authorization: Basic dGVzdA==\n\
+                       Authorization: Digest username=\"sample\", response=\"other\"";
+        assert_eq!(
+            redact_secrets(headers),
+            "[REDACTED]\r\nX-Status: ok\r\n[REDACTED]\n[REDACTED]"
+        );
+        assert_eq!(redact_secrets_with_marker("token=example", "$0"), "$0");
     }
 
     #[test]
