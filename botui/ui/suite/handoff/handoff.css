@@ -261,3 +261,38 @@
 .gb-window-narrow .handoff-modal-header, .gb-window-narrow .handoff-modal-footer { flex-wrap: wrap; gap: 8px; }
 .gb-window-narrow .handoff-modal-footer .btn { flex: 1 1 auto; justify-content: center; min-height: 44px; }
 .gb-window-narrow .handoff-modal-header button { min-width: 44px; min-height: 44px; }
+
+.handoff-modal {
+    box-sizing: border-box;
+    padding: var(--id-space-3);
+    padding-bottom: max(var(--id-space-3), env(safe-area-inset-bottom, 0px));
+    max-height: min(100dvh, var(--gb-vv-height, 100dvh));
+}
+.handoff-modal .handoff-modal-dialog {
+    container: handoff-dialog / inline-size;
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+    max-height: 100%;
+    overscroll-behavior-y: contain;
+    overflow-wrap: anywhere;
+}
+.handoff-modal .handoff-modal-footer { flex-wrap: wrap; }
+.handoff-modal .handoff-modal-header button { flex: 0 0 44px; }
+.handoff-modal :is(select, textarea, button) {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+    min-height: 44px;
+}
+.handoff-modal .handoff-message { flex: none; box-sizing: border-box; }
+@container handoff-dialog (max-width: 36rem) {
+    .handoff-modal :is(.handoff-modal-header, .handoff-modal-body, .handoff-modal-footer) {
+        padding: var(--id-space-3);
+    }
+    .handoff-modal-footer button { flex: 1 1 8rem; white-space: normal; }
+    .handoff-reply, .handoff-resolve { grid-template-columns: minmax(0, 1fr); }
+    .handoff-modal .handoff-reply textarea { width: 100%; }
+    #transcript-thread { max-height: none; overflow: visible; }
+    #conversation-thread { max-height: min(22rem, 40dvh); }
+}

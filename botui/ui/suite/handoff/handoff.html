@@ -1,6 +1,6 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/css/entity-chat.css" />
-<link rel="stylesheet" href="/suite/handoff/handoff.css?v=5">
+<link rel="stylesheet" href="/suite/handoff/handoff.css?v=6">
 <div class="handoff-container gb-app" data-gb-app="handoff">
     <header class="handoff-header">
         <div class="handoff-header-left">
@@ -176,10 +176,10 @@
     </div>
 </div>
 
-<div id="handoffTransferModal" class="handoff-modal" style="display:none">
+<div id="handoffTransferModal" class="handoff-modal" role="dialog" aria-modal="true" aria-labelledby="handoff-transfer-title" style="display:none">
     <div class="handoff-modal-dialog">
         <header class="handoff-modal-header">
-            <h2 data-i18n="handoff-transfer-title">Transfer conversation</h2>
+            <h2 id="handoff-transfer-title" data-i18n="handoff-transfer-title">Transfer conversation</h2>
             <button onclick="HandoffApp.closeTransferModal()" aria-label="Close" data-i18n-aria-label="action-close">&times;</button>
         </header>
         <div class="handoff-modal-body">
@@ -233,7 +233,7 @@
             <div id="conversation-thread" class="handoff-thread" role="log" aria-live="polite" aria-relevant="additions"></div>
             <div id="conversation-status" role="status" aria-live="polite" class="handoff-status"></div>
             <form id="conversation-reply-form" class="handoff-reply">
-                <textarea id="conversation-reply" rows="2" data-i18n-placeholder="handoff-reply-placeholder"></textarea>
+                <textarea id="conversation-reply" rows="2" aria-label="Write a reply" data-i18n-aria-label="handoff-reply-placeholder" data-i18n-placeholder="handoff-reply-placeholder"></textarea>
                 <button class="btn-primary" type="submit" data-i18n="handoff-reply-send">Send reply</button>
             </form>
             <div id="conversation-resolve" class="handoff-resolve">
