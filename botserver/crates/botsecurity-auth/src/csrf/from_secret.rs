@@ -27,8 +27,8 @@ impl CsrfManager {
     }
 
     pub async fn generate_token_with_session(&self, session_id: &str) -> CsrfToken {
-        let token = CsrfToken::new(self.config.token_expiry_minutes)
-            .with_session(session_id.to_string());
+        let token =
+            CsrfToken::new(self.config.token_expiry_minutes).with_session(session_id.to_string());
 
         let mut tokens = self.tokens.write().await;
         tokens.insert(token.token.clone(), token.clone());
@@ -95,28 +95,35 @@ impl CsrfManager {
     }
 
     pub fn verify_signed_token(&self, signed_token: &str) -> bool {
-        let parts: Vec<&str> = signed_token.split('.').collect();
-        if parts.len() != 3 {
+        let Some((data, signature)) = signed_token.rsplit_once('.') else {
+            return false;
+        };
+        let Some((nonce, issued)) = data.split_once('.') else {
+            return false;
+        };
+        // The existing wire format uses 32-byte base64url nonces and MACs.
+        if nonce.len() != 43 || signature.len() != 43 || issued.len() > 20 {
             return false;
         }
-
-        let data = format!("{}.{}", parts[0], parts[1]);
-        let provided_signature = parts[2];
-
-        let expected_signature = self.sign_data(&data);
-        if !constant_time_compare(&expected_signature, provided_signature) {
+        let Ok(signature) = BASE64.decode(signature) else {
+            return false;
+        };
+        let Ok(mut mac) = HmacSha256::new_from_slice(&self.secret) else {
+            return false;
+        };
+        mac.update(data.as_bytes());
+        if mac.verify_slice(&signature).is_err() {
             return false;
         }
-
-        if let Ok(timestamp) = parts[1].parse::<i64>() {
-            let created = DateTime::from_timestamp(timestamp, 0);
-            if let Some(created_time) = created {
-                let expiry = created_time + Duration::minutes(self.config.token_expiry_minutes);
-                return Utc::now() <= expiry;
-            }
-        }
-
-        false
+        let Some(created) = issued
+            .parse::<i64>()
+            .ok()
+            .and_then(|timestamp| DateTime::from_timestamp(timestamp, 0))
+        else {
+            return false;
+        };
+        let now = Utc::now();
+        created <= now && CsrfToken::expiry(created, self.config.token_expiry_minutes) > now
     }
 
     pub(super) fn sign_data(&self, data: &str) -> String {
@@ -143,7 +150,10 @@ impl CsrfManager {
     pub async fn revoke_session_tokens(&self, session_id: &str) {
         let mut tokens = self.tokens.write().await;
         tokens.retain(|_, t| {
-            t.session_id.as_ref().map(|s| s != session_id).unwrap_or(true)
+            t.session_id
+                .as_ref()
+                .map(|s| s != session_id)
+                .unwrap_or(true)
         });
     }
 
@@ -155,8 +165,14 @@ impl CsrfManager {
     }
 
     pub fn build_cookie(&self, token: &str) -> String {
-        let max_age = self.config.token_expiry_minutes * 60;
-        let secure = if self.config.cookie_secure {
+        let now = Utc::now();
+        let expiry = CsrfToken::expiry(now, self.config.token_expiry_minutes);
+        let max_age = (expiry - now).num_seconds().max(0);
+        let secure = if self.config.cookie_secure
+            || self.config.cookie_same_site == SameSite::None
+            || self.config.cookie_name.starts_with("__Secure-")
+            || self.config.cookie_name.starts_with("__Host-")
+        {
             "; Secure"
         } else {
             ""
@@ -201,15 +217,7 @@ pub(super) fn generate_token() -> String {
     BASE64.encode(&bytes)
 }
 pub(super) fn constant_time_compare(a: &str, b: &str) -> bool {
-    if a.len() != b.len() {
-        return false;
-    }
-
-    let mut result = 0u8;
-    for (x, y) in a.bytes().zip(b.bytes()) {
-        result |= x ^ y;
-    }
-    result == 0
+    botsecurity_core::constant_time::eq_str(a, b)
 }
 pub fn extract_csrf_from_cookie(cookie_header: &str, cookie_name: &str) -> Option<String> {
     for cookie in cookie_header.split(';') {

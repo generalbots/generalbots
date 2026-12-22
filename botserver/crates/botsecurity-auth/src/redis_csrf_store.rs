@@ -1,6 +1,6 @@
+use super::csrf::{CsrfConfig, CsrfToken, CsrfValidationResult};
 use anyhow::{anyhow, Result};
 use std::sync::Arc;
-use super::csrf::{CsrfToken, CsrfValidationResult, CsrfConfig};
 
 const CSRF_KEY_PREFIX: &str = "csrf:";
 
@@ -47,49 +47,39 @@ impl RedisCsrfManager {
     }
 
     pub async fn generate_token(&self) -> Result<CsrfToken> {
-        let token = CsrfToken::new(self.store.config.token_expiry_minutes);
-        let key = self.store.token_key(&token.token);
-        let value = serde_json::to_string(&token)?;
-        let ttl_secs = self.store.config.token_expiry_minutes * 60;
-
-        let client = self.store.client.clone();
-        let mut conn = client
-            .get_multiplexed_async_connection()
+        self.store_token(CsrfToken::new(self.store.config.token_expiry_minutes))
             .await
-            .map_err(|e| anyhow!("Redis connection error: {}", e))?;
-
-        redis::cmd("SETEX")
-            .arg(&key)
-            .arg(ttl_secs)
-            .arg(&value)
-            .query_async::<()>(&mut conn)
-            .await
-            .map_err(|e| anyhow!("Failed to create CSRF token: {}", e))?;
-
-        Ok(token)
     }
 
     pub async fn generate_token_with_session(&self, session_id: &str) -> Result<CsrfToken> {
+        if session_id.is_empty() {
+            return Err(anyhow!("CSRF session is missing"));
+        }
         let token = CsrfToken::new(self.store.config.token_expiry_minutes)
             .with_session(session_id.to_string());
+        self.store_token(token).await
+    }
+
+    async fn store_token(&self, token: CsrfToken) -> Result<CsrfToken> {
         let key = self.store.token_key(&token.token);
         let value = serde_json::to_string(&token)?;
-        let ttl_secs = self.store.config.token_expiry_minutes * 60;
-
-        let client = self.store.client.clone();
-        let mut conn = client
+        let mut conn = self
+            .store
+            .client
             .get_multiplexed_async_connection()
             .await
-            .map_err(|e| anyhow!("Redis connection error: {}", e))?;
-
-        redis::cmd("SETEX")
+            .map_err(|_| anyhow!("Redis CSRF connection failed"))?;
+        let ttl = (token.expires_at - chrono::Utc::now()).num_milliseconds();
+        if ttl <= 0 {
+            return Err(anyhow!("CSRF token expired before storage"));
+        }
+        redis::cmd("PSETEX")
             .arg(&key)
-            .arg(ttl_secs)
+            .arg(ttl)
             .arg(&value)
             .query_async::<()>(&mut conn)
             .await
-            .map_err(|e| anyhow!("Failed to create CSRF token: {}", e))?;
-
+            .map_err(|_| anyhow!("Failed to create CSRF token"))?;
         Ok(token)
     }
 

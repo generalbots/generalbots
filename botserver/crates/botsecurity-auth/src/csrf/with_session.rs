@@ -1,6 +1,12 @@
 use super::*;
 
 impl CsrfToken {
+    pub(super) fn expiry(created: DateTime<Utc>, minutes: i64) -> DateTime<Utc> {
+        Duration::try_minutes(minutes)
+            .and_then(|ttl| created.checked_add_signed(ttl))
+            .unwrap_or(created)
+    }
+
     pub fn new(expiry_minutes: i64) -> Self {
         let token = generate_token();
         let now = Utc::now();
@@ -9,7 +15,7 @@ impl CsrfToken {
             token,
             session_id: None,
             created_at: now,
-            expires_at: now + Duration::minutes(expiry_minutes),
+            expires_at: Self::expiry(now, expiry_minutes),
         }
     }
 
@@ -39,7 +45,7 @@ impl CsrfToken {
     }
 
     pub fn is_expired(&self) -> bool {
-        Utc::now() > self.expires_at
+        Utc::now() >= self.expires_at
     }
 
     pub fn is_valid(&self) -> bool {

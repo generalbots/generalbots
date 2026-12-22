@@ -164,6 +164,28 @@ mod tests {
     }
 
     #[test]
+    fn test_invalid_csrf_lifetimes_expire_without_overflow() {
+        for minutes in [0, -1, i64::MAX, i64::MIN] {
+            let mut manager = create_test_manager();
+            manager.config.token_expiry_minutes = minutes;
+            assert!(!CsrfToken::new(minutes).is_valid());
+            assert!(!manager.verify_signed_token(&manager.generate_signed_token()));
+            assert!(manager.build_cookie("sample").contains("Max-Age=0;"));
+        }
+    }
+
+    #[test]
+    fn test_signed_token_requires_current_time_and_complete_fields() {
+        let manager = create_test_manager();
+        let data = format!("{}.{}", generate_token(), Utc::now().timestamp() + 3600);
+        assert!(!manager.verify_signed_token(&format!("{data}.{}", manager.sign_data(&data))));
+        let token = manager.generate_signed_token();
+        assert!(!manager.verify_signed_token(&format!("{token}.")));
+        assert!(!manager.verify_signed_token(&format!("extra.{token}")));
+        assert!(manager.verify_signed_token(&token));
+    }
+
+    #[test]
     fn test_signed_token() {
         let manager = create_test_manager();
 
