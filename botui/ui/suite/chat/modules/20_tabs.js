@@ -27,7 +27,7 @@ function tabText(key, fallback) {
         var st = window.GBSecurity.getToken();
         if (st) return st;
       }
-      return sessionStorage.getItem("gb-access-token") || "";
+      return "";
     } catch (e) {
       return "";
     }

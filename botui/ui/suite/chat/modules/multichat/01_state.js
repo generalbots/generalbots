@@ -31,7 +31,6 @@
       (window.GBTabs && GBTabs.token && GBTabs.token()) ||
       (typeof window.getChatAccessToken === "function" && window.getChatAccessToken()) ||
       (window.GBSecurity && window.GBSecurity.getToken && window.GBSecurity.getToken()) ||
-      sessionStorage.getItem("gb-access-token") ||
       ""
     );
   }
