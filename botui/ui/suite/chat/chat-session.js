@@ -105,19 +105,15 @@ window.getChatSessionInfo = function () {
 
 window.ChatSwitchBot = function (botName) {
   if (!botName) return Promise.resolve();
-  var headers = {};
-  var tok = null;
-  if (typeof window.getChatAccessToken === "function") {
-    tok = window.getChatAccessToken();
-  } else if (window.GBSecurity && window.GBSecurity.getToken) {
-    tok = window.GBSecurity.getToken();
-  } else {
-    try { tok = sessionStorage.getItem("gb-access-token"); } catch (e) { tok = null; }
-  }
-  if (tok) headers["Authorization"] = "Bearer " + tok;
-
-  return fetch("/api/auth?bot_name=" + encodeURIComponent(botName), { headers: headers })
-    .then(function (r) { return r.json(); })
+  var path = "/api/auth?bot_name=" + encodeURIComponent(botName);
+  var init = { credentials: "same-origin", mode: "same-origin", cache: "no-store" };
+  var request = window.GBSession?.fetch
+    ? window.GBSession.fetch(path, init) : fetch(path, init);
+  return request
+    .then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    })
     .then(function (auth) {
       try {
         if (ChatState.ws) {
