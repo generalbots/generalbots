@@ -343,18 +343,25 @@ async function apiPost(url, body){ return apiCall(url,{method:'POST',headers:{'C
 function openModal(id){ if(window.GBRetailLayout) window.GBRetailLayout.beforeModal(); return kit.showModal(id); }
 function closeModal(id){ var result=kit.hideModal(id); if(window.GBRetailLayout) window.GBRetailLayout.afterModal(); return result; }
 
-function showCreateBranch(){state.editingBranchId=null;['branchCode','branchName','branchAddress','branchManager','branchStock','branchStatus'].forEach(function(i){var e=document.getElementById(i);if(e)e.value=(i==='branchStatus')?'active':'';});openModal('retailBranchModal');}
-function showCreatePromo(){state.editingPromoId=null;['promoName','promoType','promoDiscount','promoFrom','promoTo','promoStatus'].forEach(function(i){var e=document.getElementById(i);if(e)e.value=(i==='promoStatus')?'active':'';});openModal('retailPromoModal');}
-function showCreateSupplier(){['supplierCnpj','supplierName','supplierContact','supplierEmail','supplierLead','supplierRating'].forEach(function(i){var e=document.getElementById(i);if(e)e.value='';});openModal('retailSupplierModal');}
+function openNewRecord(id){
+    const form = document.querySelector('#' + id + ' form');
+    if (!form) return;
+    form.reset();
+    openModal(id);
+}
+
+function showCreateBranch(){state.editingBranchId=null;openNewRecord('retailBranchModal');}
+function showCreatePromo(){state.editingPromoId=null;openNewRecord('retailPromoModal');}
+function showCreateSupplier(){openNewRecord('retailSupplierModal');}
 
 async function editBranch(id){
     var result=await apiCall('/api/retail/branches');
     var data=result.ok?result.data:null;
     var list=Array.isArray(data)?data:(data&&data.items)||[];
-    var b=list.find(function(x){return x.id===id;});
+    var b=list.find(function(x){return String(x.id)===String(id);});
     if(!b){showFeedback(result.ok?'Branch not found':'Branch unavailable','error');return;}
     state.editingBranchId=id;
-    var set=function(i,v){var e=document.getElementById(i);if(e)e.value=v||'';};
+    var set=function(i,v){var e=document.getElementById(i);if(e)e.value=v == null ? '' : v;};
     set('branchCode',b.code);set('branchName',b.name);set('branchAddress',b.address);set('branchManager',b.manager);
     set('branchStock',b.stock_value);set('branchStatus',b.status);
     openModal('retailBranchModal');

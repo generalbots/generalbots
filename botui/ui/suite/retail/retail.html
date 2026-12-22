@@ -166,7 +166,7 @@
             <header class="retail-modal-header"><h2 data-i18n="retail-promotion-modal-title">Promotion</h2><button type="button" data-retail-close aria-label="Close" data-i18n-aria-label="action-close">&times;</button></header>
             <form class="retail-modal-body" onsubmit="window._retail.submitPromo(event)">
                 <label><span data-i18n="label-name">Name</span><input type="text" id="promoName" required></label>
-                <label>Type<select id="promoType"><option value="percent" data-i18n="retail-promo-type-percent">Percent</option><option value="fixed" data-i18n="retail-promo-type-fixed">Fixed</option><option value="bogo" data-i18n="retail-promo-type-bogo">BOGO</option></select></label>
+                <label>Type<select id="promoType" required><option value="percent" data-i18n="retail-promo-type-percent">Percent</option><option value="fixed" data-i18n="retail-promo-type-fixed">Fixed</option><option value="bogo" data-i18n="retail-promo-type-bogo">BOGO</option></select></label>
                 <label><span data-i18n="billing-discount">Discount</span><input type="text" id="promoDiscount" data-i18n-placeholder="retail-placeholder-discount"></label>
                 <label><span data-i18n="retail-valid-from">Valid from</span><input type="date" id="promoFrom"></label>
                 <label><span data-i18n="retail-valid-to">Valid to</span><input type="date" id="promoTo"></label>
@@ -206,7 +206,7 @@
 <script src="/suite/retail/retail-dashboard.js?v=1"></script>
 <script src="/suite/retail/retail-layout.js?v=1"></script>
 <script src="/suite/retail/retail-events.js?v=1"></script>
-<script src="/suite/retail/retail.js?v=6"></script>
+<script src="/suite/retail/retail.js?v=7"></script>
 <script src="/suite/retail/retail-workflow.js?v=1"></script>
 <script src="/suite/retail/retail-replenishment-model.js?v=1"></script>
 <script src="/suite/retail/retail-replenishment.js?v=2"></script>
