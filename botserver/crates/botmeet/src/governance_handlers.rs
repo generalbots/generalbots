@@ -123,12 +123,8 @@ pub async fn export_room(
         governance_store::export_room(&state.conn, room, query.channel_id, member.user_id)
             .await
             .map_err(|error| error_response(&error))?;
-    let mut headers = HeaderMap::new();
-    headers.insert(
-        header::CONTENT_DISPOSITION,
-        format!("attachment; filename=\"meet-room-{room}.json\"")
-            .parse()
-            .map_err(|_| error_response(&ConversationError::Internal))?,
+    let mut headers = botsecurity_core::content_disposition::private_attachment_headers(
+        &format!("meet-room-{room}.json"),
     );
     headers.insert(
         header::CONTENT_TYPE,
