@@ -11,12 +11,15 @@ use std::{future::poll_fn, pin::Pin, sync::OnceLock};
 
 use crate::shared::AppState;
 
-/// #3622 — proxy targets can carry `?token=` / `?access_token=` (legacy
-/// hand-offs and app previews). The raw target still goes to the backend, but
-/// the log line must never contain the credential, so it passes through the
-/// shared redaction pass first.
-fn redacted_proxy_target(target_url: &str) -> String {
-    botsecurity_core::redaction::redact_secrets(target_url)
+/// #3622 — strip the entire query and fragment, including provider-specific
+/// hand-off parameters. Only the original target goes to the backend.
+pub(super) fn redacted_proxy_target(target_url: &str) -> String {
+    let end = target_url.find(['?', '#']).unwrap_or(target_url.len());
+    let mut target = botsecurity_core::redaction::redact_secrets(&target_url[..end]);
+    if end < target_url.len() {
+        target.push_str(botsecurity_core::redaction::REDACTED);
+    }
+    target
 }
 
 /// Default cap (64 MiB) for a request body the UI proxy buffers before
@@ -71,7 +74,7 @@ enum BodyReadError {
     /// Cap exceeded — the caller answers 413.
     TooLarge,
     /// Transport failure while reading — the caller answers 500.
-    Source(String),
+    Source,
 }
 
 /// Reads at most `limit` bytes, stopping at the first chunk that would
@@ -95,7 +98,7 @@ async fn read_limited_body(mut body: Body, limit: usize) -> Result<Bytes, BodyRe
                     bytes.extend_from_slice(&chunk);
                 }
             }
-            Some(Err(source)) => return Err(BodyReadError::Source(source.to_string())),
+            Some(Err(_)) => return Err(BodyReadError::Source),
             None => break,
         }
     }
@@ -159,8 +162,9 @@ pub async fn proxy_api(
 
     let target_url = format!("{}{path}{query}", state.client.base_url());
     debug!(
-        "Proxying {method} {path} to {} (app: {app_context:?})",
-        redacted_proxy_target(&target_url)
+        "Proxying {method} to {} (app context present: {})",
+        redacted_proxy_target(&target_url),
+        app_context.is_some()
     );
 
     let client = crate::ui_server::tls_policy::backend_http_client(state.client.base_url());
@@ -194,7 +198,7 @@ pub async fn proxy_api(
         .and_then(|value| value.trim().parse::<u64>().ok())
     {
         if declared > limit as u64 {
-            warn!("Rejecting oversized request body: {method} {path} declares {declared} bytes (limit {limit})");
+            warn!("Rejecting oversized request body: {method} declares {declared} bytes (limit {limit})");
             return build_error_response(StatusCode::PAYLOAD_TOO_LARGE, "Request body too large");
         }
     }
@@ -202,11 +206,11 @@ pub async fn proxy_api(
     let body_bytes = match read_limited_body(req.into_body(), limit).await {
         Ok(bytes) => bytes,
         Err(BodyReadError::TooLarge) => {
-            warn!("Rejecting oversized request body: {method} {path} exceeded {limit} bytes");
+            warn!("Rejecting oversized request body: {method} exceeded {limit} bytes");
             return build_error_response(StatusCode::PAYLOAD_TOO_LARGE, "Request body too large");
         }
-        Err(BodyReadError::Source(source)) => {
-            error!("Failed to read request body: {source}");
+        Err(BodyReadError::Source) => {
+            error!("Failed to read proxied {method} request body");
             return build_error_response(
                 StatusCode::INTERNAL_SERVER_ERROR,
                 "Failed to read request body",
@@ -222,9 +226,10 @@ pub async fn proxy_api(
         Ok(resp) => build_proxy_response(resp).await,
         Err(e) => {
             error!(
-                "Proxy request failed for {}: {}",
+                "Proxy request failed for {} (connect: {}, timeout: {})",
                 redacted_proxy_target(&target_url),
-                redacted_proxy_target(&e.to_string())
+                e.is_connect(),
+                e.is_timeout()
             );
             proxy_unavailable_response()
         }
@@ -235,7 +240,7 @@ pub async fn proxy_api(
 ///
 /// The browser receives a stable machine code and a user-safe message, never
 /// the raw reqwest error or the internal upstream URL (loopback host/port,
-/// container IPs, …). The full detail stays in the server log.
+/// container IPs, …). Server logs record only the failure category and safe target.
 fn proxy_unavailable_body() -> String {
     serde_json::json!({
         "error": "proxy_error",
@@ -294,7 +299,10 @@ async fn build_proxy_response(resp: reqwest::Response) -> Response<Body> {
             })
         }
         Err(e) => {
-            error!("Failed to read response body: {e}");
+            error!(
+                "Failed to read proxy response (status: {status}, timeout: {})",
+                e.is_timeout()
+            );
             proxy_unavailable_response()
         }
     }
@@ -379,6 +387,18 @@ mod tests {
         assert!(!logged.contains("SENTINEL-2"), "{logged}");
         assert!(logged.starts_with("http://backend/api/app"), "{logged}");
         assert!(logged.contains("[REDACTED]"), "{logged}");
+    }
+
+    #[test]
+    fn logged_target_drops_unknown_parameters_and_fragments() {
+        for suffix in ["?state=sample&custom=x", "#handoff", "?a%20b=value#next"] {
+            let url = format!("https://backend/path{suffix}");
+            assert_eq!(
+                redacted_proxy_target(&url),
+                "https://backend/path[REDACTED]"
+            );
+        }
+        assert_eq!(redacted_proxy_target("/api/app"), "/api/app");
     }
 
     #[test]
