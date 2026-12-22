@@ -91,7 +91,12 @@ fn row(cells: Cells) -> Vec<String> {
     let mut values = vec![String::new(); CSV_COLUMNS.len()];
     for (name, value) in cells {
         if let Some(index) = CSV_COLUMNS.iter().position(|column| *column == name) {
-            values[index] = value;
+            values[index] = match name {
+                "objective_weight" | "progress" | "objective_score" | "pace"
+                | "start_value" | "target_value" | "current_value" | "key_result_weight"
+                | "key_result_score" | "check_in_previous_value" | "check_in_new_value" => value,
+                _ => botsecurity_core::csv::spreadsheet_text(&value).into_owned(),
+            };
         }
     }
     values
