@@ -31,7 +31,8 @@
     function el(id) { return document.getElementById(id); }
 
     function setStatus(message, level) {
-        var status = el('plugins-status');
+        var preview = el('plugin-preview');
+        var status = preview && !preview.hidden ? el('plugin-preview-status') : el('plugins-status');
         if (!status) return;
         status.textContent = '';
         if (!message) return;
@@ -193,12 +194,17 @@
             pendingFile = file;
             pendingName = String(result.manifest.name);
             pendingVersion = String(result.manifest.version);
-            lastFocus = document.activeElement;
+            lastFocus = el('pluginUploadBtn') || document.activeElement;
             renderPreview(result.manifest);
             var preview = el('plugin-preview');
-            if (preview) preview.hidden = false;
+            if (!preview) return;
+            preview.hidden = false;
+            setStatus('', 'success');
             var install = installButton();
-            if (install) { install.disabled = false; install.focus(); }
+            if (install) install.disabled = false;
+            var dialog = preview.querySelector('.plugin-preview-dialog');
+            dialog.scrollTop = 0;
+            dialog.focus();
         };
         reader.onerror = function () {
             setStatus(t('plugins-upload-failed', 'Upload failed'), 'error');
@@ -214,7 +220,8 @@
         pendingVersion = '';
         var input = el('fileInput');
         if (input) input.value = '';
-        if (lastFocus && lastFocus.isConnected) lastFocus.focus();
+        if (lastFocus && lastFocus.isConnected && !lastFocus.disabled) lastFocus.focus();
+        else if (el('plugins-find')) el('plugins-find').focus();
     }
 
     /* Parse the server fragment without touching the page; the caller decides

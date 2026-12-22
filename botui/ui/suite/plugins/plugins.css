@@ -126,6 +126,14 @@ body:has(> .container[data-gb-app="plugins"]) { background: var(--id-paper); col
 .container[data-gb-app="plugins"] .plugin-preview-body h3{margin:0 0 6px;font-size:var(--id-text-lg)}
 .container[data-gb-app="plugins"] .plugin-preview-foot{display:flex;justify-content:flex-end;gap:8px;border-top:1px solid var(--id-line-soft);padding-top:12px}
 .container[data-gb-app="plugins"] .plugins-preview-note{color:var(--pm-text-secondary);font-size:var(--text-2xs)}
+.container[data-gb-app="plugins"] .plugin-preview-dialog:focus-visible { box-shadow: var(--id-focus); }
+.container[data-gb-app="plugins"] .plugin-preview-body { overflow-wrap: anywhere; }
+.container[data-gb-app="plugins"] .alert-error {
+  color: var(--id-danger-text);
+  background: var(--id-danger-soft);
+  border-color: var(--id-danger-line);
+  overflow-wrap: anywhere;
+}
 .container[data-gb-app="plugins"] .plugins-chat-host{margin-top:16px}
 
 .container[data-gb-app="plugins"] .plugin-detail { max-width: 100%; }
