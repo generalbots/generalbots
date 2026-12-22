@@ -60,9 +60,40 @@ pub fn inline_disposition(name: &str) -> String {
     disposition("inline", name)
 }
 
+/// Baseline response policy for downloads restricted to the current user.
+/// Callers set their own media type, size and any application metadata.
+pub fn private_attachment_headers(name: &str) -> axum::http::HeaderMap {
+    use axum::http::{header, HeaderMap, HeaderValue};
+    let mut headers = HeaderMap::new();
+    let disposition = HeaderValue::from_str(&attachment_disposition(name))
+        .unwrap_or_else(|_| HeaderValue::from_static("attachment"));
+    headers.insert(header::CONTENT_DISPOSITION, disposition);
+    headers.insert(
+        header::CACHE_CONTROL,
+        HeaderValue::from_static("private, no-store"),
+    );
+    headers.insert(
+        header::X_CONTENT_TYPE_OPTIONS,
+        HeaderValue::from_static("nosniff"),
+    );
+    headers
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn user_downloads_have_a_safe_disposition_and_no_cache_or_sniffing() {
+        use axum::http::header;
+        let headers = private_attachment_headers("notes\r\n.pdf");
+        assert_eq!(
+            headers[header::CONTENT_DISPOSITION],
+            "attachment; filename=\"notes.pdf\""
+        );
+        assert_eq!(headers[header::CACHE_CONTROL], "private, no-store");
+        assert_eq!(headers[header::X_CONTENT_TYPE_OPTIONS], "nosniff");
+    }
 
     #[test]
     fn unusable_download_names_have_a_bounded_fallback() {
