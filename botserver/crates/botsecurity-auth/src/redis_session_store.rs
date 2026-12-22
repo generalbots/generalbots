@@ -28,20 +28,28 @@ fn decode_session(key: &str, value: &str) -> Result<Session> {
     Ok(session)
 }
 
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct RedisSessionStore {
     client: Arc<redis::Client>,
+}
+
+impl std::fmt::Debug for RedisSessionStore {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("RedisSessionStore")
+            .finish_non_exhaustive()
+    }
 }
 
 impl RedisSessionStore {
     pub async fn new(redis_url: &str) -> Result<Self> {
         let client = redis::Client::open(redis_url)
-            .map_err(|e| anyhow!("Failed to create Redis client: {}", e))?;
+            .map_err(|e| anyhow!("Failed to create Redis client ({:?})", e.kind()))?;
 
         let _ = client
             .get_multiplexed_async_connection()
             .await
-            .map_err(|e| anyhow!("Redis connection error: {}", e))?;
+            .map_err(|e| anyhow!("Redis connection error ({:?})", e.kind()))?;
 
         Ok(Self {
             client: Arc::new(client),
@@ -64,7 +72,7 @@ impl SessionStore for RedisSessionStore {
             let mut conn = client
                 .get_multiplexed_async_connection()
                 .await
-                .map_err(|e| anyhow!("Redis connection error: {}", e))?;
+                .map_err(|e| anyhow!("Redis connection error ({:?})", e.kind()))?;
 
             let value = serde_json::to_string(&session)?;
 
@@ -99,13 +107,13 @@ impl SessionStore for RedisSessionStore {
             let mut conn = client
                 .get_multiplexed_async_connection()
                 .await
-                .map_err(|e| anyhow!("Redis connection error: {}", e))?;
+                .map_err(|e| anyhow!("Redis connection error ({:?})", e.kind()))?;
 
             let value: Option<String> = redis::cmd("GET")
                 .arg(&key)
                 .query_async(&mut conn)
                 .await
-                .map_err(|e| anyhow!("Failed to get session: {}", e))?;
+                .map_err(|e| anyhow!("Failed to get session ({:?})", e.kind()))?;
 
             value
                 .as_deref()
@@ -226,13 +234,13 @@ impl SessionStore for RedisSessionStore {
             let mut conn = client
                 .get_multiplexed_async_connection()
                 .await
-                .map_err(|e| anyhow!("Redis connection error: {}", e))?;
+                .map_err(|e| anyhow!("Redis connection error ({:?})", e.kind()))?;
 
             redis::cmd("DEL")
                 .arg(&key)
                 .query_async::<()>(&mut conn)
                 .await
-                .map_err(|e| anyhow!("Failed to delete session: {}", e))?;
+                .map_err(|e| anyhow!("Failed to delete session ({:?})", e.kind()))?;
 
             Ok(())
         }
@@ -323,6 +331,18 @@ impl SessionStore for RedisSessionStore {
 mod tests {
     use super::*;
     use crate::session::SessionConfig;
+
+    #[test]
+    fn store_debug_excludes_connection_coordinates() -> Result<()> {
+        let client = redis::Client::open(("example.invalid", 6379_u16))?;
+        let store = RedisSessionStore {
+            client: Arc::new(client),
+        };
+        let diagnostic = format!("{store:#?}");
+        assert!(diagnostic.contains("RedisSessionStore"));
+        assert!(!diagnostic.contains("example.invalid"));
+        Ok(())
+    }
 
     #[test]
     fn scan_ignores_non_auth_session_fields() {

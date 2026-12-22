@@ -4,21 +4,29 @@ use std::sync::Arc;
 
 const CSRF_KEY_PREFIX: &str = "csrf:";
 
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct RedisCsrfStore {
     client: Arc<redis::Client>,
     config: CsrfConfig,
 }
 
+impl std::fmt::Debug for RedisCsrfStore {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("RedisCsrfStore")
+            .finish_non_exhaustive()
+    }
+}
+
 impl RedisCsrfStore {
     pub async fn new(redis_url: &str, config: CsrfConfig) -> Result<Self> {
         let client = redis::Client::open(redis_url)
-            .map_err(|e| anyhow!("Failed to create Redis client: {}", e))?;
+            .map_err(|e| anyhow!("Failed to create Redis client ({:?})", e.kind()))?;
 
         let _ = client
             .get_multiplexed_async_connection()
             .await
-            .map_err(|e| anyhow!("Redis connection error: {}", e))?;
+            .map_err(|e| anyhow!("Redis connection error ({:?})", e.kind()))?;
 
         Ok(Self {
             client: Arc::new(client),
@@ -134,13 +142,13 @@ impl RedisCsrfManager {
         let mut conn = client
             .get_multiplexed_async_connection()
             .await
-            .map_err(|e| anyhow!("Redis connection error: {}", e))?;
+            .map_err(|e| anyhow!("Redis connection error ({:?})", e.kind()))?;
 
         redis::cmd("DEL")
             .arg(&key)
             .query_async::<()>(&mut conn)
             .await
-            .map_err(|e| anyhow!("Failed to revoke CSRF token: {}", e))?;
+            .map_err(|e| anyhow!("Failed to revoke CSRF token ({:?})", e.kind()))?;
 
         Ok(())
     }

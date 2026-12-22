@@ -28,7 +28,6 @@ impl std::fmt::Debug for RedisBlacklistStore {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("RedisBlacklistStore")
-            .field("client", &self.client)
             .finish_non_exhaustive()
     }
 }
@@ -54,7 +53,7 @@ impl BlacklistStore for RedisBlacklistStore {
             .client
             .get_multiplexed_async_connection()
             .await
-            .map_err(|e| anyhow::anyhow!("Redis connection error: {e}"))?;
+            .map_err(|e| anyhow::anyhow!("Redis connection error ({:?})", e.kind()))?;
 
         let value = serde_json::to_string(&entry)?;
         // TTL bounds growth: an entry can never outlive the original token
@@ -68,22 +67,32 @@ impl BlacklistStore for RedisBlacklistStore {
             .arg(&value)
             .query_async::<()>(&mut conn)
             .await
-            .map_err(|e| anyhow::anyhow!("Failed to store revoked token: {e}"))
+            .map_err(|e| anyhow::anyhow!("Failed to store revoked token ({:?})", e.kind()))
     }
 
     async fn contains(&self, jti: &str) -> bool {
         let mut conn = match self.client.get_multiplexed_async_connection().await {
             Ok(conn) => conn,
             Err(e) => {
-                tracing::warn!("Redis connection error while checking token blacklist: {e}");
+                tracing::warn!(
+                    "Redis connection error while checking token blacklist ({:?})",
+                    e.kind()
+                );
                 return false;
             }
         };
         let key = Self::key(jti);
-        match redis::cmd("EXISTS").arg(&key).query_async::<i64>(&mut conn).await {
+        match redis::cmd("EXISTS")
+            .arg(&key)
+            .query_async::<i64>(&mut conn)
+            .await
+        {
             Ok(count) => count > 0,
             Err(e) => {
-                tracing::warn!("Redis EXISTS failed for token blacklist key: {e}");
+                tracing::warn!(
+                    "Redis EXISTS failed for token blacklist key ({:?})",
+                    e.kind()
+                );
                 false
             }
         }
@@ -105,19 +114,23 @@ impl BlacklistStore for RedisBlacklistStore {
             match self.client.get_connection() {
                 Ok(connection) => *guard = Some(connection),
                 Err(e) => {
-                    tracing::warn!("Redis connection error during sync blacklist check: {e}");
+                    tracing::warn!(
+                        "Redis connection error during sync blacklist check ({:?})",
+                        e.kind()
+                    );
                     return None;
                 }
             }
         }
         let key = Self::key(jti);
-        let result = redis::cmd("EXISTS")
-            .arg(&key)
-            .query::<i64>(guard.as_mut()?);
+        let result = redis::cmd("EXISTS").arg(&key).query::<i64>(guard.as_mut()?);
         match result {
             Ok(count) => Some(count > 0),
             Err(e) => {
-                tracing::warn!("Redis sync EXISTS failed for token blacklist key: {e}");
+                tracing::warn!(
+                    "Redis sync EXISTS failed for token blacklist key ({:?})",
+                    e.kind()
+                );
                 *guard = None; // force a reconnect on the next check
                 None
             }
@@ -131,7 +144,10 @@ impl BlacklistStore for RedisBlacklistStore {
         let mut conn = match self.client.get_multiplexed_async_connection().await {
             Ok(conn) => conn,
             Err(e) => {
-                tracing::warn!("Redis connection error during token blacklist cleanup: {e}");
+                tracing::warn!(
+                    "Redis connection error during token blacklist cleanup ({:?})",
+                    e.kind()
+                );
                 return 0;
             }
         };
@@ -141,30 +157,35 @@ impl BlacklistStore for RedisBlacklistStore {
         let mut cursor = 0i64;
 
         loop {
-            let (next_cursor, keys): (i64, Vec<String>) =
-                match redis::cmd("SCAN").arg(cursor).arg("MATCH").arg(&pattern)
-                    .query_async(&mut conn)
-                    .await
-                {
-                    Ok(result) => result,
-                    Err(e) => {
-                        tracing::warn!("Redis SCAN failed during token blacklist cleanup: {e}");
-                        break;
-                    }
-                };
+            let (next_cursor, keys): (i64, Vec<String>) = match redis::cmd("SCAN")
+                .arg(cursor)
+                .arg("MATCH")
+                .arg(&pattern)
+                .query_async(&mut conn)
+                .await
+            {
+                Ok(result) => result,
+                Err(e) => {
+                    tracing::warn!(
+                        "Redis SCAN failed during token blacklist cleanup ({:?})",
+                        e.kind()
+                    );
+                    break;
+                }
+            };
 
             for key in keys {
-                let value: Option<String> = match redis::cmd("GET")
-                    .arg(&key)
-                    .query_async(&mut conn)
-                    .await
-                {
-                    Ok(value) => value,
-                    Err(e) => {
-                        tracing::warn!("Redis GET failed during token blacklist cleanup: {e}");
-                        continue;
-                    }
-                };
+                let value: Option<String> =
+                    match redis::cmd("GET").arg(&key).query_async(&mut conn).await {
+                        Ok(value) => value,
+                        Err(e) => {
+                            tracing::warn!(
+                                "Redis GET failed during token blacklist cleanup ({:?})",
+                                e.kind()
+                            );
+                            continue;
+                        }
+                    };
 
                 let expired = match value {
                     Some(raw) => match serde_json::from_str::<BlacklistEntry>(&raw) {
@@ -175,8 +196,15 @@ impl BlacklistStore for RedisBlacklistStore {
                 };
 
                 if expired {
-                    if let Err(e) = redis::cmd("DEL").arg(&key).query_async::<()>(&mut conn).await {
-                        tracing::warn!("Redis DEL failed during token blacklist cleanup: {e}");
+                    if let Err(e) = redis::cmd("DEL")
+                        .arg(&key)
+                        .query_async::<()>(&mut conn)
+                        .await
+                    {
+                        tracing::warn!(
+                            "Redis DEL failed during token blacklist cleanup ({:?})",
+                            e.kind()
+                        );
                     }
                     removed += 1;
                 }
@@ -198,7 +226,10 @@ impl BlacklistStore for RedisBlacklistStore {
         let mut conn = match self.client.get_multiplexed_async_connection().await {
             Ok(conn) => conn,
             Err(e) => {
-                tracing::warn!("Redis connection error while sizing token blacklist: {e}");
+                tracing::warn!(
+                    "Redis connection error while sizing token blacklist ({:?})",
+                    e.kind()
+                );
                 return 0;
             }
         };
@@ -207,14 +238,16 @@ impl BlacklistStore for RedisBlacklistStore {
         let mut cursor = 0i64;
 
         loop {
-            let (next_cursor, keys): (i64, Vec<String>) =
-                match redis::cmd("SCAN").arg(cursor).arg("MATCH").arg(&pattern)
-                    .query_async(&mut conn)
-                    .await
-                {
-                    Ok(result) => result,
-                    Err(_) => break,
-                };
+            let (next_cursor, keys): (i64, Vec<String>) = match redis::cmd("SCAN")
+                .arg(cursor)
+                .arg("MATCH")
+                .arg(&pattern)
+                .query_async(&mut conn)
+                .await
+            {
+                Ok(result) => result,
+                Err(_) => break,
+            };
             count += keys.len();
             cursor = next_cursor;
             if cursor == 0 {
