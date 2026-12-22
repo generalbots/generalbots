@@ -8,8 +8,8 @@
 use std::sync::Arc;
 
 use axum::extract::{Json, Path, State};
-use axum::http::{HeaderMap, StatusCode};
-use axum::response::IntoResponse;
+use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
+use axum::response::{IntoResponse, Response};
 use axum::Json as AxumJson;
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -38,10 +38,21 @@ pub struct MemorySwitch {
     pub enabled: bool,
 }
 
-type Reply = (StatusCode, AxumJson<Value>);
+struct Reply(StatusCode, AxumJson<Value>);
+
+impl IntoResponse for Reply {
+    fn into_response(self) -> Response {
+        let mut response = (self.0, self.1).into_response();
+        response.headers_mut().insert(
+            header::CACHE_CONTROL,
+            HeaderValue::from_static("private, no-store"),
+        );
+        response
+    }
+}
 
 fn error(status: StatusCode, message: &str) -> Reply {
-    (status, AxumJson(json!({ "error": message })))
+    Reply(status, AxumJson(json!({ "error": message })))
 }
 
 type Conn = diesel::r2d2::PooledConnection<diesel::r2d2::ConnectionManager<diesel::PgConnection>>;
@@ -73,7 +84,7 @@ pub async fn list(State(state): State<Arc<AppState>>, headers: HeaderMap) -> imp
     match memory_store::list(&mut conn, user_id, None, LIST_LIMIT) {
         Ok(rows) => {
             let memories: Vec<Value> = rows.into_iter().map(entry_json).collect();
-            (StatusCode::OK, AxumJson(json!({ "memories": memories, "enabled": enabled })))
+            Reply(StatusCode::OK, AxumJson(json!({ "memories": memories, "enabled": enabled })))
         }
         Err(failure) => {
             log::warn!("user memory list failed: {failure}");
@@ -102,7 +113,7 @@ pub async fn upsert(
     };
     let key = given_key.map_or_else(|| memory_store::fact_key(user_id, value), str::to_string);
     match memory_store::save(&mut conn, user_id, body.bot_id, &key, value) {
-        Ok(_) => (StatusCode::OK, AxumJson(json!({ "success": true, "key": key }))),
+        Ok(_) => Reply(StatusCode::OK, AxumJson(json!({ "success": true, "key": key }))),
         Err(failure) => {
             log::warn!("user memory upsert failed: {failure}");
             error(StatusCode::INTERNAL_SERVER_ERROR, "Memory could not be saved")
@@ -121,7 +132,7 @@ pub async fn delete(
         Err(reply) => return reply,
     };
     match memory_store::delete_keys(&mut conn, user_id, None, &[key]) {
-        Ok(count) => (StatusCode::OK, AxumJson(json!({ "success": true, "removed": count }))),
+        Ok(count) => Reply(StatusCode::OK, AxumJson(json!({ "success": true, "removed": count }))),
         Err(failure) => {
             log::warn!("user memory delete failed: {failure}");
             error(StatusCode::INTERNAL_SERVER_ERROR, "Memory could not be deleted")
@@ -136,7 +147,7 @@ pub async fn clear(State(state): State<Arc<AppState>>, headers: HeaderMap) -> im
         Err(reply) => return reply,
     };
     match memory_store::clear(&mut conn, user_id) {
-        Ok(count) => (StatusCode::OK, AxumJson(json!({ "success": true, "removed": count }))),
+        Ok(count) => Reply(StatusCode::OK, AxumJson(json!({ "success": true, "removed": count }))),
         Err(failure) => {
             log::warn!("user memory clear failed: {failure}");
             error(StatusCode::INTERNAL_SERVER_ERROR, "Memory could not be deleted")
@@ -151,7 +162,7 @@ pub async fn get_switch(State(state): State<Arc<AppState>>, headers: HeaderMap) 
         Err(reply) => return reply,
     };
     let enabled = memory_store::is_enabled(&mut conn, user_id);
-    (StatusCode::OK, AxumJson(json!({ "enabled": enabled })))
+    Reply(StatusCode::OK, AxumJson(json!({ "enabled": enabled })))
 }
 
 /// PUT /api/user/memory-settings `{ enabled }` → `{ success, enabled }`
@@ -165,7 +176,7 @@ pub async fn put_switch(
         Err(reply) => return reply,
     };
     match memory_store::set_enabled(&mut conn, user_id, body.enabled) {
-        Ok(_) => (StatusCode::OK, AxumJson(json!({ "success": true, "enabled": body.enabled }))),
+        Ok(_) => Reply(StatusCode::OK, AxumJson(json!({ "success": true, "enabled": body.enabled }))),
         Err(failure) => {
             log::warn!("user memory switch failed: {failure}");
             error(StatusCode::INTERNAL_SERVER_ERROR, "Memory setting could not be saved")
