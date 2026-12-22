@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="/suite/hr/hr-timeline.css?v=1">
 <link rel="stylesheet" href="/suite/hr/hr-review-progress.css?v=1">
 <link rel="stylesheet" href="/suite/css/gb-frame.css?v=1">
-<link rel="stylesheet" href="/suite/hr/hr-frame.css?v=2">
+<link rel="stylesheet" href="/suite/hr/hr-frame.css?v=3">
 <script src="/suite/js/gb-frame.js?v=1"></script>
 <script src="/suite/js/gb-frame-apps.js?v=1"></script>
 <div class="hr-app gb-app" data-gb-app="hr" data-gb-frame="hr">
@@ -218,10 +218,12 @@
 <h2 id="hr-attendance-heading" data-i18n="hr-todays-attendance">Today's Attendance</h2>
 <div class="attendance-stats" id="attendanceStats"></div>
 </div>
+<div class="hr-table-scroll attendance-table-wrap" tabindex="0" role="region" aria-labelledby="hr-attendance-heading">
 <table class="data-table" id="attendanceTable" data-gb-table aria-labelledby="hr-attendance-heading">
 <thead><tr><th data-i18n="hr-col-employee">Employee</th><th data-i18n="contacts-field-department">Department</th><th data-i18n="hr-col-clock-in">Clock In</th><th data-i18n="hr-col-clock-out">Clock Out</th><th data-i18n="hr-col-hours" data-unit="hours">Hours</th><th data-i18n="label-status">Status</th></tr></thead>
 <tbody></tbody>
 </table>
+</div>
 <div class="section-header" style="margin-top:24px">
 <h2 data-i18n="hr-department-summary">Department Summary</h2>
 </div>
@@ -253,7 +255,7 @@
 <h2 id="hr-payroll-heading" data-i18n="hr-payroll-runs">Payroll runs</h2>
 <button class="btn-primary" id="runPayrollBtn" data-i18n="hr-run-payroll">Run payroll</button>
 </div>
-<div class="banking-table-wrap" style="padding:24px">
+<div class="hr-table-scroll" tabindex="0" role="region" aria-labelledby="hr-payroll-heading">
 <table class="data-table" data-gb-table aria-labelledby="hr-payroll-heading">
 <thead><tr><th data-i18n="hr-col-period">Period</th><th data-i18n="xrm-account-employees">Employees</th><th data-i18n="hr-col-gross" data-unit="BRL">Gross</th><th data-unit="BRL">Net</th><th data-i18n="hr-col-taxes" data-unit="BRL">Taxes</th><th data-i18n="label-status">Status</th><th data-i18n="billing-col-actions">Actions</th></tr></thead>
 <tbody id="payrollBody"></tbody>
@@ -264,7 +266,7 @@
 <div class="section-header">
 <h2 id="hr-benefits-heading" data-i18n="hr-benefits-enrollment">Benefits enrollment</h2>
 </div>
-<div class="banking-table-wrap" style="padding:24px">
+<div class="hr-table-scroll" tabindex="0" role="region" aria-labelledby="hr-benefits-heading">
 <table class="data-table" data-gb-table aria-labelledby="hr-benefits-heading">
 <thead><tr><th data-i18n="hr-col-plan">Plan</th><th data-i18n="sources-model-provider">Provider</th><th data-i18n="label-type">Type</th><th data-i18n="hr-col-enrolled">Enrolled</th><th data-i18n="hr-col-monthly-cost" data-unit="BRL">Monthly cost</th><th data-i18n="label-status">Status</th></tr></thead>
 <tbody id="benefitsBody"></tbody>
@@ -276,7 +278,7 @@
 <h2 id="hr-training-heading" data-i18n="hr-training-certifications">Training & certifications</h2>
 <button class="btn-primary" id="addCourseBtn" data-i18n="hr-add-course">+ Add course</button>
 </div>
-<div class="banking-table-wrap" style="padding:24px">
+<div class="hr-table-scroll" tabindex="0" role="region" aria-labelledby="hr-training-heading">
 <table class="data-table" data-gb-table aria-labelledby="hr-training-heading">
 <thead><tr><th data-i18n="hr-col-course">Course</th><th data-i18n="sources-model-provider">Provider</th><th data-i18n="hr-col-duration" data-unit="hours">Duration</th><th data-i18n="hr-col-assigned">Assigned</th><th data-i18n="learn-completed">Completed</th><th data-i18n="label-status">Status</th></tr></thead>
 <tbody id="trainingBody"></tbody>

@@ -53,3 +53,36 @@
     max-height: 40dvh;
     overflow-y: auto;
 }
+
+.hr-app .hr-table-scroll {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    border-radius: var(--id-radius-sm);
+}
+
+.hr-app .hr-table-scroll:focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus);
+}
+
+.hr-app .hr-table-scroll .data-table {
+    min-width: 40rem;
+    overflow-wrap: anywhere;
+}
+
+.hr-app .hr-table-scroll [data-unit],
+.hr-app .hr-table-scroll .data-table td:has(button) {
+    white-space: nowrap;
+}
+
+.hr-app :is(.section-header, .attendance-stats, .dept-meta) {
+    flex-wrap: wrap;
+    gap: var(--id-space-2);
+}
+
+.hr-app .dept-summary-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+}
