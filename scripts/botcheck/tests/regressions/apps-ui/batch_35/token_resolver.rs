@@ -25,7 +25,6 @@ const LEGACY_READERS: &[&str] = &[
     "sidebar-convos.js",
     "sidebar-enhance.js",
     "sidebar_a_core.js",
-    "usage-stats.js",
 ];
 
 fn storage_read_regex() -> Regex {
