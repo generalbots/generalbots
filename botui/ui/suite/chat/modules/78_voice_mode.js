@@ -5,6 +5,7 @@
   var frame = null;
   var bars = [];
   var built = false;
+  var transcript = "";
 
   function tr(key, fallback) {
     if (window.i18n && typeof window.i18n.t === "function") {
@@ -60,15 +61,17 @@
     overlay.setAttribute("aria-modal", "true");
     overlay.innerHTML =
       '<div class="gb-voice-mode-card">' +
-      '<button type="button" class="gb-voice-mode-close" aria-label="' +
-      tr("voice-mode-end", "End voice conversation") + '">' + (window.GBIcons ? window.GBIcons.html("close", 16) : "") + '</button>' +
-      '<div class="gb-voice-mode-eyebrow">' + tr("voice-mode-title", "Voice conversation") + "</div>" +
+      '<button type="button" class="gb-voice-mode-close">' +
+      (window.GBIcons ? window.GBIcons.html("close", 16) : "") + '</button>' +
+      '<div class="gb-voice-mode-eyebrow"></div>' +
       '<div class="gb-voice-mode-wave" aria-hidden="true"></div>' +
       '<div class="gb-voice-mode-status" role="status" aria-live="polite"></div>' +
       '<div class="gb-voice-mode-transcript"></div>' +
-      '<button type="button" class="gb-voice-mode-end">' +
-      tr("voice-mode-end", "End voice conversation") + "</button>" +
-      "</div>";
+      '<button type="button" class="gb-voice-mode-end"></button></div>';
+    var endLabel = tr("voice-mode-end", "End voice conversation");
+    overlay.querySelector(".gb-voice-mode-close").setAttribute("aria-label", endLabel);
+    overlay.querySelector(".gb-voice-mode-end").textContent = endLabel;
+    overlay.querySelector(".gb-voice-mode-eyebrow").textContent = tr("voice-mode-title", "Voice conversation");
     document.body.appendChild(overlay);
 
     var wave = overlay.querySelector(".gb-voice-mode-wave");
@@ -93,17 +96,12 @@
     });
   }
 
-  function updateTranscript() {
+  function updateTranscript(text) {
     var overlay = document.getElementById("gbVoiceMode");
-    if (!overlay) return;
-    var box = overlay.querySelector(".gb-voice-mode-transcript");
-    var live = overlay.dataset.transcript;
-    var bot = document.querySelectorAll("#chat-app .message.bot");
-    var last = bot.length ? bot[bot.length - 1] : null;
-    var text = live || (last ? (last.innerText || "").trim() : "");
-    if (text) {
-      box.textContent = text.length > 280 ? text.slice(0, 280) + "…" : text;
-    }
+    if (!overlay || !overlay.classList.contains("visible")) return;
+    var value = typeof text === "string" ? text.trim() : "";
+    transcript = value.length > 280 ? value.slice(0, 280) + "…" : value;
+    overlay.querySelector(".gb-voice-mode-transcript").textContent = transcript;
   }
 
   function paint() {
@@ -131,7 +129,6 @@
       }
       bars[i].style.transform = "scaleY(" + Math.min(1, value).toFixed(3) + ")";
     }
-    updateTranscript();
     frame = requestAnimationFrame(paint);
   }
 
@@ -147,7 +144,8 @@
     var overlay = document.getElementById("gbVoiceMode");
     if (overlay) {
       overlay.classList.remove("visible");
-      overlay.dataset.transcript = "";
+      transcript = "";
+      overlay.querySelector(".gb-voice-mode-transcript").textContent = "";
     }
     if (frame) {
       cancelAnimationFrame(frame);
@@ -161,15 +159,13 @@
   });
 
   window.addEventListener("gb-voice-transcript", function (event) {
-    var overlay = document.getElementById("gbVoiceMode");
-    if (!overlay || !event.detail || !event.detail.text) return;
-    overlay.dataset.transcript = event.detail.text;
+    updateTranscript(event.detail?.text);
   });
-
-  window.addEventListener("gb-chat-bot-complete", function () {
-    var overlay = document.getElementById("gbVoiceMode");
-    if (overlay) overlay.dataset.transcript = "";
+  window.addEventListener("gb-chat-bot-complete", function (event) {
+    updateTranscript(event.detail?.content);
   });
+  window.addEventListener("gb:session:cleared", close);
+  window.addEventListener("gb:auth:logout", close);
 
   window.GBVoiceMode = { open: open, close: close };
 })();
