@@ -18,12 +18,18 @@
     "use strict";
     var root = document.querySelector("[data-run-quality]");
     if (!root) return;
-    function token() {
-        try {
-            return (window.getGBAccessToken && window.getGBAccessToken()) ||
-                localStorage.getItem("gb-access-token") || "";
-        } catch (e) { return ""; }
+    var revision = 0;
+    function owner() {
+        return JSON.stringify([window.GBSession?.credentialVersion?.(),
+            window.__GB_SESSION__?.user_id, window.__GB_SESSION__?.bot_id]);
     }
+    function clear() {
+        revision++;
+        root.querySelector("[data-run-quality-metrics]").replaceChildren();
+        root.querySelector("[data-run-quality-status]").textContent = "";
+    }
+    window.addEventListener("gb:session:cleared", clear, { once: true });
+    window.addEventListener("gb:auth:logout", clear, { once: true });
     function card(label, value, hint) {
         var box = document.createElement("article");
         box.className = "gb-admin-metric-card";
@@ -47,14 +53,18 @@
         var status = root.querySelector("[data-run-quality-status]");
         var grid = root.querySelector("[data-run-quality-metrics]");
         status.textContent = "Loading…";
-        var headers = { Accept: "application/json" };
-        if (token()) headers.Authorization = "Bearer " + token();
-        fetch("/api/runs/quality", { credentials: "same-origin", headers: headers })
+        var request = ++revision, active = owner();
+        var url = "/api/runs/quality";
+        var init = { credentials: "same-origin", mode: "same-origin", cache: "no-store",
+            redirect: "error", headers: { Accept: "application/json" } };
+        var response = window.GBSession?.fetch ? window.GBSession.fetch(url, init) : fetch(url, init);
+        response
             .then(function (response) {
                 if (!response.ok) throw new Error("HTTP " + response.status);
                 return response.json();
             })
             .then(function (data) {
+                if (!root.isConnected || active !== owner() || request !== revision) return;
                 status.textContent = "Updated " + (data.generated_at || "");
                 grid.textContent = "";
                 grid.appendChild(card("Frames", data.frames || 0, "Persisted run events"));
@@ -67,6 +77,8 @@
                 grid.appendChild(card("Tokens out", data.tokens_out || 0, "agent_spans total"));
             })
             .catch(function (error) {
+                if (!root.isConnected || active !== owner() || request !== revision) return;
+                grid.replaceChildren();
                 status.textContent = "Quality metrics unavailable: " + error.message;
             });
     }
