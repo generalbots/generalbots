@@ -299,7 +299,7 @@ impl JwtManager {
             .unwrap_or_else(|| now + Duration::days(self.config.refresh_token_expiry_days));
         let entry = BlacklistEntry::new(jti.to_string(), now, expires_at);
         self.blacklist.insert(entry).await?;
-        info!("Token revoked: {}", jti);
+        info!("Token revoked");
         Ok(())
     }
 

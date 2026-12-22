@@ -39,7 +39,7 @@ impl Default for JwkSet {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct TokenIntrospectionResponse {
     pub active: bool,
     pub scope: Option<String>,
@@ -53,6 +53,15 @@ pub struct TokenIntrospectionResponse {
     pub aud: Option<String>,
     pub iss: Option<String>,
     pub typ: Option<String>,
+}
+
+impl std::fmt::Debug for TokenIntrospectionResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("TokenIntrospectionResponse")
+            .field("active", &self.active)
+            .field("exp", &self.exp)
+            .finish_non_exhaustive()
+    }
 }
 
 impl TokenIntrospectionResponse {
