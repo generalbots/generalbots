@@ -92,7 +92,7 @@
 .min-badge.draft{background:color-mix(in srgb, var(--id-warn) 15%, transparent);color:var(--id-warn-text)}
 .min-badge.signed{background:color-mix(in srgb, var(--id-accent) 15%, transparent);color:var(--id-accent-text)}
 .min-badge.pending{background:color-mix(in srgb, var(--id-warn) 15%, transparent);color:var(--id-warn-text)}
-.min-table-wrapper{background:var(--bg-secondary,var(--id-surface-solid));border:1px solid var(--border-color,var(--id-line));border-radius:var(--id-radius-control);overflow:hidden;box-shadow:var(--id-shadow-card)}
+.min-table-wrapper{background:var(--bg-secondary,var(--id-surface-solid));border:1px solid var(--border-color,var(--id-line));border-radius:var(--id-radius-control);overflow-x:auto;overscroll-behavior-x:contain;box-shadow:var(--id-shadow-card)}
 .min-table{width:100%;border-collapse:collapse}
 .min-table thead{background:color-mix(in srgb, var(--id-surface-solid) 3%, transparent)}
 .min-table th{padding:10px 14px;text-align:left;font-size:var(--text-2xs);font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:var(--text-secondary,var(--id-muted));border-bottom:1px solid var(--border-color,var(--id-line))}
@@ -199,7 +199,7 @@
 .min-container .gb-badge.warn{background:var(--id-warn-soft);border-color:var(--id-warn);color:var(--id-warn-text)}
 .min-container .gb-badge.err{background:var(--id-danger-soft);border-color:var(--id-danger-line);color:var(--id-danger-text)}
 .min-container .gb-badge.purple{background:var(--id-accent-soft);border-color:var(--id-selected-line);color:var(--id-accent-text)}
-.min-container .gb-table-wrapper{background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius:var(--id-radius-control);overflow:hidden;box-shadow:var(--id-shadow-card)}
+.min-container .gb-table-wrapper{background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius:var(--id-radius-control);overflow-x:auto;overscroll-behavior-x:contain;box-shadow:var(--id-shadow-card)}
 .min-container .gb-table{width:100%;border-collapse:collapse}
 .min-container .gb-table th{padding:10px 14px;text-align:left;font-size:var(--text-2xs);font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:var(--id-muted);border-bottom:1px solid var(--id-line)}
 .min-container .gb-table td{padding:10px 14px;font-size:var(--id-text-xs);color:var(--id-text);border-bottom:1px solid var(--id-line-soft)}
@@ -221,7 +221,7 @@
 .min-meeting-panels li{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px;font-size:var(--id-text-xs);color:var(--id-text)}
 .min-meeting-panels li time{font-size:var(--text-2xs);color:var(--id-muted)}
 .min-meeting .min-card-actions{margin-top:0}
-.min-meeting .gb-table-wrapper{overflow:hidden;background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius:var(--id-radius-control)}
+.min-meeting .gb-table-wrapper{overflow-x:auto;overscroll-behavior-x:contain;background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius:var(--id-radius-control)}
 .min-meeting .gb-table{width:100%;border-collapse:collapse}
 .min-meeting .gb-table th{padding:8px 10px;text-align:left;font-size:var(--text-2xs);font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:var(--id-muted);border-bottom:1px solid var(--id-line)}
 .min-meeting .gb-table td{padding:8px 10px;font-size:var(--id-text-xs);color:var(--id-text);border-bottom:1px solid var(--id-line-soft)}
