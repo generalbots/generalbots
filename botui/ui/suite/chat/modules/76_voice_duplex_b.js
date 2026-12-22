@@ -8,7 +8,7 @@
   function connect() {
     var socket;
     try {
-      socket = new WebSocket(websocketUrl());
+      socket = new WebSocket(_I.websocketUrl());
     } catch (e) {
       fail(tr("chat-voice-duplex-connect", "could not open the duplex connection"));
       return;
@@ -223,6 +223,7 @@
 
   function start(options) {
     stop();
+    if (document.hidden) return false;
     d.active = true;
     d.mode = "turn_based";
     d.reason = "";
@@ -255,6 +256,7 @@
   function control(enabled) {
     var c = core();
     if (!c || !c.state) return;
+    if (enabled && (document.hidden || c.state.starting || c.state.recording || c.state.duplex)) return;
     c.state.duplex = enabled === true;
     if (enabled) {
       c.state.mode = "turn_based";
@@ -276,7 +278,7 @@
         clearTimeout(c.state.restartTimer);
         c.state.restartTimer = null;
       }
-      if (c.state.recording && c.stopOneShot) c.stopOneShot();
+      if (c.stopOneShot) c.stopOneShot(true);
       if (window.speechSynthesis) window.speechSynthesis.cancel();
       c.state.mode = "turn_based";
       c.state.fallbackReason = "";

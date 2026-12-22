@@ -255,6 +255,7 @@
   }
 
   function stop(discard) {
+    if (state.starting) { requestSeq++; state.starting = false; }
     if (!state.recording || !state.recorder) return;
     state.discard = state.discard || discard === true;
     if (state.recorder.state !== "inactive") {
@@ -412,6 +413,7 @@
       paint();
     }
     if (state.duplex) setDuplex(false);
+    else if (window.__GBVoiceDuplexInternal?.d?.active) window.GBVoiceDuplex?.stop();
   }
   document.addEventListener("visibilitychange", function () {
     if (document.hidden || document.visibilityState === "hidden") stopForPrivacy();

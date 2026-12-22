@@ -93,6 +93,8 @@
     d.bargeHits = 0;
     d.level = 0;
     d.sayToken += 1;
+    d.lastTranscript = d.lastSpoken = "";
+    d.lastTranscriptAt = d.lastSpokenAt = 0;
   }
 
   function stop() {
@@ -162,6 +164,7 @@
 
   var _I = window.__GBVoiceDuplexInternal = window.__GBVoiceDuplexInternal || {};
   _I.d = d;
+  _I.websocketUrl = websocketUrl;
   _I.tr = tr; _I.core = core; _I.dispatch = dispatch; _I.setPhase = setPhase; _I.sendJson = sendJson;
   _I.teardown = teardown; _I.stop = stop; _I.fail = fail; _I.enterFallback = enterFallback; _I.applyLive = applyLive;
   _I.BARGE_RMS = BARGE_RMS; _I.BARGE_HITS = BARGE_HITS; _I.CONNECT_TIMEOUT_MS = CONNECT_TIMEOUT_MS;

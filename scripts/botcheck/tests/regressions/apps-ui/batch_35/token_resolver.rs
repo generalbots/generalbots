@@ -295,6 +295,10 @@ fn voice_socket_keeps_credentials_out_of_urls() {
     let text = read("botui/ui/suite/chat/modules/76_voice_duplex_a.js");
     check(token_reads(&text).is_empty(), "no independent credential reads");
     check(!text.contains("token="), "no credential in the socket URL");
+    check(text.contains("_I.websocketUrl = websocketUrl;"), "export the private URL helper");
+    let client = read("botui/ui/suite/chat/modules/76_voice_duplex_b.js");
+    check(client.contains("new WebSocket(_I.websocketUrl())"), "connect using the shared URL");
+    check(client.contains("socket !== d.ws"), "ignore events from a previous socket");
 }
 
 #[test]
