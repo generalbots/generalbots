@@ -208,20 +208,8 @@ fn render_sped_table(items: &[tax_models::Sped]) -> String {
     )
 }
 
-async fn history() -> Result<Html<String>, (StatusCode, String)> {
-    Ok(Html(r##"<div class="gb-history" hx-get="/suite/brazil/fragments/history" hx-trigger="every 60s" hx-swap="outerHTML">
-  <form class="gb-toolbar" hx-get="/suite/brazil/fragments/history" hx-trigger="change, keyup delay:300ms from:input" hx-target="#gb-history-body" hx-swap="innerHTML">
-<input type="search" name="q" placeholder="Buscar por número, CNPJ ou status…" class="gb-search">
-<select name="type" class="gb-select"><option value="">Todos os tipos</option><option>NFe</option><option>NFSe</option><option>CTe</option></select>
-<select name="status" class="gb-select"><option value="">Todos os status</option><option>pending</option><option>authorized</option><option>rejected</option><option>cancelled</option></select>
-<input type="date" name="from" class="gb-date">
-<input type="date" name="to" class="gb-date">
-<button type="button" class="gb-btn">Exportar CSV</button>
-  </form>
-  <div id="gb-history-body" hx-get="/suite/brazil/fragments/nfe" hx-trigger="load delay:200ms" hx-swap="innerHTML">
-<p class="gb-loading">Carregando histórico…</p>
-  </div>
-</div>"##.to_string()))
+async fn history() -> Html<&'static str> {
+    Html(include_str!("brazil_history.html"))
 }
 
 async fn sefaz() -> Result<Html<String>, (StatusCode, String)> {
