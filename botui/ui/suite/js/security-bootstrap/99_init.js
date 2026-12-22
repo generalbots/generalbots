@@ -201,7 +201,7 @@
   function forceRedirectToLogin() {
     if (redirectingToLogin) return;
     redirectingToLogin = true;
-    sessionStorage.setItem("gb-signed-out", "true");
+    try { sessionStorage.setItem("gb-signed-out", "true"); } catch (_) { /* private mode */ }
     window.location.replace(window.GB_LOGIN_URL || "/login");
   }
 
@@ -220,5 +220,37 @@
       console.warn("[GBSecurity] Failed to broadcast logout signal:", e);
     }
   };
+  var logoutPending;
+  GBSecurity.logoutSuite = function () {
+    if (logoutPending) return logoutPending;
+    var options = {
+      method: "POST", credentials: "same-origin", mode: "same-origin",
+      redirect: "error", cache: "no-store", headers: GBSecurity.buildAuthHeaders({})
+    };
+    if (window.AbortSignal?.timeout) options.signal = window.AbortSignal.timeout(15000);
+    // Send the original credential once. Only the server can expire the HttpOnly cookie.
+    var request;
+    try {
+      request = window.fetch("/api/auth/logout", options);
+    } catch (_) {
+      request = Promise.reject(new Error("Unable to send logout request"));
+    }
+    var version;
+    logoutPending = request.catch(function () {
+      gbLog.warn("[GBSecurity] Server logout could not be confirmed");
+    }).then(function () {
+      logoutPending = null;
+      if (window.GBSecurity !== GBSecurity || N.GBSession.credentialVersion() !== version) return;
+      GBSecurity.broadcastLogout();
+      forceRedirectToLogin();
+    });
+    // Invalidate in-flight refreshes and remove private UI even on network failure.
+    try { GBSecurity.clearTokens(); } finally {
+      version = N.GBSession.credentialVersion();
+      try { localStorage.removeItem("gb_selected_bot"); } catch (_) { /* private mode */ }
+    }
+    return logoutPending;
+  };
+
   delete document.__gb_mod_security_bootstrap;
 })(window, document);
