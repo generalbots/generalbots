@@ -203,6 +203,8 @@ mod browser_navigation;
 mod calculator_history_mobile;
 #[path = "regressions/apps-ui/calculator_entry.rs"]
 mod calculator_entry;
+#[path = "regressions/apps-ui/memory_dialogs.rs"]
+mod memory_dialogs;
 #[path = "regressions/apps-ui/database_grid_navigation.rs"]
 mod database_grid_navigation;
 #[path = "regressions/apps-ui/approvals_window_actions.rs"]

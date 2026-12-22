@@ -160,10 +160,10 @@ function memRowHtml(item) {
 function renderList() {
     const list = document.getElementById("mem-list");
     if (!list) return;
+    renderSourceOptions();
     const items = filteredItems();
     const count = document.getElementById("mem-count");
-    if (count) count.textContent = MemState.items.length + " " + memT("memory-count-label", "memories");
-    renderSourceOptions();
+    if (count) count.textContent = items.length + " " + memT("memory-count-label", "memories");
     renderKindChips();
     list.setAttribute("aria-busy", MemState.loading || MemState.loadingMore ? "true" : "false");
     if (MemState.loading) {
@@ -177,13 +177,13 @@ function renderList() {
         return;
     }
     if (!items.length) {
-        const message = MemState.items.length
+        const message = MemState.items.length || MemState.query || MemState.kindFilter || MemState.dateFilter
             ? memT("memory-empty-filtered", "No memories match these filters.")
             : memT("memory-empty", "Nothing remembered yet. The assistant adds facts as you chat; search or filter above.");
         list.innerHTML = '<div class="mem-empty" role="status">' + memEsc(message) + "</div>";
-        return;
+    } else {
+        list.innerHTML = items.map(memRowHtml).join("");
     }
-    list.innerHTML = items.map(memRowHtml).join("");
     if (MemState.hasMore) {
         const more = document.createElement("button");
         more.type = "button";
@@ -242,9 +242,6 @@ async function loadItems(reset) {
     const query = MemState.query;
     const kind = MemState.kindFilter;
     const offset = replace ? 0 : MemState.offset;
-    const previousSelection = MemState.selectedId;
-    const previousDraft = MemState.draft;
-    const previousRevision = MemState.draftRevision;
     const isCurrentRequest = function () {
         return requestVersion === MemState.requestVersion && filterVersion === MemState.filterVersion;
     };
@@ -263,13 +260,17 @@ async function loadItems(reset) {
         MemState.hasMore = page.length > 0 && page.length >= MemState.limit;
         MemState.kinds = [...new Set(MemState.items.map(i => i.kind).filter(Boolean))];
         const preferred = MemState.pendingSelection || memStoredSelection();
+        const previousSelection = MemState.selectedId;
         MemState.selectedId = memResolveSelection(MemState.items, MemState.selectedId, preferred);
+        if (previousSelection !== MemState.selectedId) {
+            MemState.forgetOpen = false;
+            MemState.selectionRevision += 1;
+        }
         MemState.pendingSelection = MemState.selectedId === preferred ? "" : MemState.pendingSelection;
         memStoreSelection(MemState.selectedId);
         const selected = MemState.items.find(i => i.id === MemState.selectedId);
         const keepDirtyDraft = selected && selected.id === previousSelection &&
-            MemState.draftRevision === previousRevision &&
-            String(previousDraft || "") !== String(selected.content || "");
+            MemState.draftRevision !== MemState.appliedDraftRevision;
         if (!keepDirtyDraft) {
             MemState.draft = selected ? String(selected.content || "") : "";
             MemState.appliedDraftRevision = MemState.draftRevision;
@@ -308,46 +309,6 @@ function memInvalidateFilter() {
     MemState.loadingMoreVersion = 0;
     MemState.loadFailed = false;
     renderAll();
-}
-
-function openAddModal() {
-    const modal = document.getElementById("mem-modal");
-    if (!modal) return;
-    MemState.lastFocus = document.activeElement;
-    const form = document.getElementById("mem-form");
-    if (form && typeof form.reset === "function") form.reset();
-    modal.classList.add("open");
-    const content = document.getElementById("mem-f-content");
-    if (content && typeof content.focus === "function") content.focus();
-}
-
-async function saveNewItem() {
-    const contentEl = document.getElementById("mem-f-content");
-    const kindEl = document.getElementById("mem-f-kind");
-    const content = contentEl ? contentEl.value.trim() : "";
-    const kind = kindEl ? kindEl.value : "fact";
-    if (!content) {
-        memSetState(memT("memory-content-required", "Content is required."), true);
-        if (contentEl && contentEl.focus) contentEl.focus();
-        return;
-    }
-    try {
-        const data = await memApi("/api/memory/items", {
-            method: "POST",
-            body: JSON.stringify({ kind: kind, content: content })
-        });
-        const modal = document.getElementById("mem-modal");
-        if (modal) modal.classList.remove("open");
-        const created = data && data.memory;
-        if (created && created.id) {
-            MemState.selectedId = created.id;
-            MemState.pendingSelection = created.id;
-        }
-        await loadItems();
-    } catch (err) {
-        memSetState(memT("memory-save-failed", "Save failed: {error}", { error: err.message }), true);
-        if (contentEl && contentEl.focus) contentEl.focus();
-    }
 }
 
 function memMountAssistant() {
@@ -398,7 +359,12 @@ function memDocumentClick(event) {
     const review = window.GBMemoryReview;
     if (!review) return;
     const row = target.closest("[data-mem-row]");
-    if (row) { review.select(row.getAttribute("data-mem-row")); return; }
+    if (row) {
+        const id = row.getAttribute("data-mem-row");
+        if (id !== MemState.selectedId) review.select(id);
+        else document.getElementById("mem-detail-text")?.focus();
+        return;
+    }
     if (target.closest("[data-mem-save]")) { review.save(); return; }
     if (target.closest("[data-mem-cancel]")) { review.cancel(); return; }
     if (target.closest("[data-mem-forget-confirm]")) { review.forget(); return; }
@@ -410,8 +376,6 @@ function memAttach() {
     const root = document.getElementById("memory-app");
     if (!root) return;
     memApplyIcons(root);
-    memBind(document.getElementById("mem-add"), "click", openAddModal);
-    memBind(document.getElementById("mem-save-item"), "click", saveNewItem);
     const search = document.getElementById("mem-search");
     memBind(search, "input", function () {
         clearTimeout(MemState.searchTimer);
