@@ -10,9 +10,12 @@
   function openTaskEditor(task) {
     const modal = $("#plan-modal-container");
     if (!modal) return;
+    const previous = document.activeElement;
+    const escape = value => String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+    const tr = (key, fallback) => escape(window.gbT ? window.gbT(key, fallback) : fallback);
     modal.innerHTML = "";
-    const prioOpts = PRIORITIES.map(function (p) { return '<option value="' + p.id + '"' + (task.priority === p.id ? " selected" : "") + '>' + p.label + '</option>'; }).join("");
-    const stOpts = STATUSES.map(function (s) { return '<option value="' + s.id + '"' + (task.status === s.id ? " selected" : "") + '>' + s.label + '</option>'; }).join("");
+    const prioOpts = PRIORITIES.map(function (p) { return '<option value="' + p.id + '"' + (task.priority === p.id ? " selected" : "") + '>' + escape(p.label) + '</option>'; }).join("");
+    const stOpts = STATUSES.map(function (s) { return '<option value="' + s.id + '"' + (task.status === s.id ? " selected" : "") + '>' + escape(s.label) + '</option>'; }).join("");
     // #4487 — date inputs show the stored UTC civil day; this is stable across
     // negative/positive offsets and DST boundaries.
     const toDateInput = function (ts) {
@@ -24,20 +27,20 @@
       return d.getUTCFullYear() + "-" + pad(d.getUTCMonth() + 1) + "-" + pad(d.getUTCDate());
     };
     modal.innerHTML = '<div class="plan-modal-backdrop" id="plan-modal-backdrop"></div>' +
-      '<div class="plan-modal">' +
-        '<div class="plan-modal-header"><h3>Editar Tarefa</h3><button class="plan-modal-close" id="plan-modal-close">×</button></div>' +
+      '<div class="plan-modal" role="dialog" aria-modal="true" aria-labelledby="plan-edit-heading">' +
+        '<div class="plan-modal-header"><h3 id="plan-edit-heading" tabindex="-1" data-i18n="tasks-edit-task">' + tr("tasks-edit-task", "Edit Task") + '</h3><button class="plan-modal-close" id="plan-modal-close" aria-label="' + tr("action-close", "Close") + '" data-i18n-aria-label="action-close">×</button></div>' +
         '<div class="plan-modal-body">' +
-          '<label>Título<input id="f-title" value="' + (task.title || "").replace(/"/g, "&quot;") + '" /></label>' +
-          '<label>Status<select id="f-status">' + stOpts + '</select></label>' +
-          '<label>Prioridade<select id="f-priority">' + prioOpts + '</select></label>' +
-          '<label>Responsável<input id="f-assignee" value="' + (task.assignee || "").replace(/"/g, "&quot;") + '" /></label>' +
-          '<label>Início<input type="date" id="f-start" value="' + toDateInput(task.start) + '" /></label>' +
-          '<label>Prazo<input type="date" id="f-end" value="' + toDateInput(task.end) + '" /></label>' +
-          '<label>Progresso (%)<input type="number" min="0" max="100" id="f-progress" value="' + (task.progress || 0) + '" /></label>' +
-          '<label>Tags (vírgula)<input id="f-tags" value="' + (task.tags || []).join(", ").replace(/"/g, "&quot;") + '" /></label>' +
+          '<label><span data-i18n="label-title">' + tr("label-title", "Title") + '</span><input id="f-title" value="' + escape((task.title || "")) + '" /></label>' +
+          '<label><span data-i18n="label-status">' + tr("label-status", "Status") + '</span><select id="f-status">' + stOpts + '</select></label>' +
+          '<label><span data-i18n="label-priority">' + tr("label-priority", "Priority") + '</span><select id="f-priority">' + prioOpts + '</select></label>' +
+          '<label><span data-i18n="tasks-assignee">' + tr("tasks-assignee", "Assignee") + '</span><input id="f-assignee" value="' + escape((task.assignee || "")) + '" /></label>' +
+          '<label><span data-i18n="mail-dialog-start-date">' + tr("mail-dialog-start-date", "Start date") + '</span><input type="date" id="f-start" value="' + toDateInput(task.start) + '" /></label>' +
+          '<label><span data-i18n="mail-dialog-end-date">' + tr("mail-dialog-end-date", "End date") + '</span><input type="date" id="f-end" value="' + toDateInput(task.end) + '" /></label>' +
+          '<label><span><span data-i18n="goals-progress-label">' + tr("goals-progress-label", "Progress") + '</span> (%)</span><input type="number" min="0" max="100" id="f-progress" value="' + escape(task.progress || 0) + '" /></label>' +
+          '<label><span data-i18n="contacts-field-tags">' + tr("contacts-field-tags", "Tags") + '</span><input id="f-tags" value="' + escape((task.tags || []).join(", ")) + '" /></label>' +
         '</div>' +
         '<div class="plan-modal-footer">' +
-          '<button class="plan-btn plan-btn-secondary" id="plan-comment" onclick="openPlanTaskComments(\'' + task.id + '\', \'' + (task.title || "").replace(/'/g, "\\'") + '\')">' + (window.GBIcons ? window.GBIcons.html("chat", 14) : "") + '</button>' +
+          '<button class="plan-btn plan-btn-secondary" id="plan-comment" aria-label="' + tr("tasks-comments-button", "Comments") + '" data-i18n-aria-label="tasks-comments-button">' + (window.GBIcons ? window.GBIcons.html("chat", 14) : tr("tasks-comments-button", "Comments")) + '</button>' +
           '<button class="plan-btn plan-btn-secondary" id="plan-cancel" data-i18n="action-cancel">' + (window.gbT ? window.gbT("action-cancel", "Cancel") : "Cancel") + '</button>' +
           '<button class="plan-btn plan-btn-primary" id="plan-save" data-i18n="action-save">' + (window.gbT ? window.gbT("action-save", "Save") : "Save") + '</button>' +
         '</div>' +
@@ -45,8 +48,17 @@
     if (modal.dataset) modal.dataset.taskId = task.id;
     function close() {
       modal.innerHTML = "";
+      if (previous && previous.isConnected) previous.focus({ preventScroll: true });
       if (modal.removeAttribute) modal.removeAttribute("data-task-id");
     }
+    $("#plan-comment").onclick = function () { openPlanTaskComments(task.id, task.title || ""); };
+    const dialog = modal.querySelector(".plan-modal");
+    dialog.addEventListener("keydown", function (event) {
+      if (event.key !== "Escape") return;
+      event.stopPropagation();
+      close();
+    });
+    $("#plan-edit-heading").focus({ preventScroll: true });
     $("#plan-modal-close").onclick = close;
     $("#plan-modal-backdrop").onclick = close;
     $("#plan-cancel").onclick = close;
