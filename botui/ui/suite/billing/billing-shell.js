@@ -23,6 +23,18 @@
 
     var results = document.getElementById("billing-search-results");
     var search = document.getElementById("billing-search");
+    search.addEventListener("input", function () {
+        results.replaceChildren();
+        document.getElementById("billing-review-status").textContent = "";
+    });
+    search.addEventListener("htmx:beforeRequest", function (event) {
+        if (!search.value.trim()) event.preventDefault();
+    });
+    results.addEventListener("htmx:beforeSwap", function (event) {
+        var params = event.detail.requestConfig?.parameters;
+        var sent = params?.get ? params.get("q") : params?.q;
+        if (!search.value.trim() || (sent != null && sent !== search.value)) event.detail.shouldSwap = false;
+    });
     results.addEventListener("click", function (event) {
         var result = event.target.closest("[data-billing-review-id]");
         if (!result || !window.BillingBalance) return;

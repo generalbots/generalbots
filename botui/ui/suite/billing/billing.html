@@ -77,7 +77,7 @@
                     data-i18n-aria-label="billing-search-placeholder"
                     data-i18n-placeholder="billing-search-placeholder"
                     hx-get="/api/ui/billing/search"
-                    hx-trigger="input changed delay:300ms"
+                    hx-trigger="input delay:300ms"
                     hx-sync="this:replace"
                     hx-target="#billing-search-results"
                 />
@@ -107,6 +107,8 @@
 
     <!-- Search Results -->
     <div id="billing-search-results" class="billing-search-results" role="status" aria-live="polite" aria-atomic="true"></div>
+
+    <div id="billing-review-status" role="alert"></div>
 
     <!-- Summary Cards -->
 <div id="billingSummarySlot"></div>

@@ -175,3 +175,10 @@
 .billing-search-results .result-number { font-weight: 600; }
 .billing-search-results .result-status { color: var(--id-muted); }
 .billing-search-results .search-results-empty { padding: var(--id-space-3); }
+
+.billing-container #billing-review-status:not(:empty) {
+    padding: var(--id-space-3);
+    background: var(--id-danger-soft);
+    color: var(--id-danger-text);
+    overflow-wrap: anywhere;
+}
