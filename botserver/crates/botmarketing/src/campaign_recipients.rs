@@ -30,7 +30,7 @@ pub struct AddRecipientsRequest {
     pub list_id: Option<Uuid>,
 }
 
-fn normalize_email(raw: &str) -> Option<String> {
+pub(crate) fn normalized_email(raw: &str) -> Option<String> {
     let value = raw.trim();
     if value.is_empty() || value.len() > 255 || !value.contains('@') {
         return None;
@@ -79,7 +79,7 @@ pub async fn add_recipients(
     let mut candidates: Vec<(Option<Uuid>, Option<Uuid>, Option<String>, String)> = Vec::new();
     if let Some(emails) = req.emails.as_ref() {
         for raw in emails {
-            if let Some(email) = normalize_email(raw) {
+            if let Some(email) = normalized_email(raw) {
                 candidates.push((None, None, None, email));
             }
         }
@@ -96,7 +96,7 @@ pub async fn add_recipients(
             .load(&mut conn)
             .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Query error: {e}")))?;
         for (contact_id, email, name) in rows {
-            if let Some(email) = normalize_email(&email) {
+            if let Some(email) = normalized_email(&email) {
                 candidates.push((Some(contact_id), None, name, email));
             }
         }
@@ -117,7 +117,7 @@ pub async fn add_recipients(
             .load(&mut conn)
             .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Query error: {e}")))?;
         for (contact_id, email, name) in rows {
-            if let Some(email) = normalize_email(&email) {
+            if let Some(email) = normalized_email(&email) {
                 candidates.push((Some(contact_id), Some(list_id), name, email));
             }
         }
@@ -131,7 +131,7 @@ pub async fn add_recipients(
     let mut seen: HashSet<String> = existing_emails
         .into_iter()
         .flatten()
-        .filter_map(|email| normalize_email(&email))
+        .filter_map(|email| normalized_email(&email))
         .collect();
     let total_before = marketing_recipients::table
         .filter(marketing_recipients::campaign_id.eq(id))
@@ -189,4 +189,28 @@ pub async fn add_recipients(
         "recipients": total_before + added,
         "status": campaign.status,
     })))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::normalized_email;
+
+    #[test]
+    fn normalized_email_deduplicates_case_and_whitespace() {
+        assert_eq!(
+            normalized_email("  Investor@Example.COM "),
+            Some("investor@example.com".to_string())
+        );
+        assert_eq!(
+            normalized_email("investor@example.com"),
+            normalized_email(" INVESTOR@example.com ")
+        );
+    }
+
+    #[test]
+    fn normalized_email_rejects_empty_or_oversized_values() {
+        assert_eq!(normalized_email("   "), None);
+        assert_eq!(normalized_email("missing-at"), None);
+        assert_eq!(normalized_email(&format!("{}@example.com", "a".repeat(250))), None);
+    }
 }

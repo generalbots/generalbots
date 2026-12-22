@@ -12,6 +12,7 @@ use axum::{
 };
 use diesel::prelude::*;
 use serde::Deserialize;
+use std::collections::HashSet;
 use std::sync::Arc;
 use uuid::Uuid;
 
@@ -101,15 +102,30 @@ pub async fn publish_campaign(
         return Ok(Json(prior));
     }
 
-    // Rewrite tracking rows for this send: fresh queued state per recipient.
-    diesel::delete(
-        marketing_recipients::table.filter(marketing_recipients::campaign_id.eq(campaign_id)),
-    )
-    .execute(&mut conn)
-    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Reset recipients: {e}")))?;
+    // #4640 — publishing again is an append operation. Preserve terminal and
+    // pending rows so a long-running campaign never loses delivery history or
+    // re-sends an existing recipient.
+    let existing_emails: Vec<Option<String>> = marketing_recipients::table
+        .filter(marketing_recipients::campaign_id.eq(campaign_id))
+        .select(marketing_recipients::email)
+        .load(&mut conn)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Recipient query: {e}")))?;
+    let mut existing = HashSet::new();
+    for email in existing_emails.into_iter().flatten() {
+        if let Some(normalized) = crate::campaign_recipients::normalized_email(&email) {
+            existing.insert(normalized);
+        }
+    }
 
+    let mut publish_contacts: Vec<crate::publish_support::RecipientRow> = Vec::new();
     let now = chrono::Utc::now();
-    for (cid, email, name, _phone, _, _) in &contacts {
+    for (cid, email, name, phone, subscribed, metadata) in &contacts {
+        let Some(normalized) = crate::campaign_recipients::normalized_email(email) else {
+            continue;
+        };
+        if !existing.insert(normalized) {
+            continue;
+        }
         diesel::insert_into(marketing_recipients::table)
             .values((
                 marketing_recipients::id.eq(Uuid::new_v4()),
@@ -124,6 +140,14 @@ pub async fn publish_campaign(
             ))
             .execute(&mut conn)
             .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Queue recipients: {e}")))?;
+        publish_contacts.push((
+            *cid,
+            email.clone(),
+            name.clone(),
+            phone.clone(),
+            *subscribed,
+            metadata.clone(),
+        ));
     }
 
     let mut totals = serde_json::Map::new();
@@ -138,7 +162,7 @@ pub async fn publish_campaign(
         let mut transport_unavailable = false;
         match channel.as_str() {
             "email" => {
-                for (cid, email, name, _phone, subscribed, metadata) in &contacts {
+                for (cid, email, name, _phone, subscribed, metadata) in &publish_contacts {
                     if email.trim().is_empty() {
                         skipped += 1;
                         continue;
@@ -197,7 +221,7 @@ pub async fn publish_campaign(
                 }
             }
             "whatsapp" => {
-                for (cid, _email, name, phone, subscribed, metadata) in &contacts {
+                for (cid, _email, name, phone, subscribed, metadata) in &publish_contacts {
                     let number = phone.as_deref().unwrap_or("").trim();
                     if number.is_empty() {
                         skipped += 1;
@@ -250,7 +274,7 @@ pub async fn publish_campaign(
                 let eligible = audience_has_consent(
                     campaign.branch_id,
                     MarketingChannel::Instagram,
-                    contacts.iter().map(|(_, email, _, phone, subscribed, metadata)| {
+                    publish_contacts.iter().map(|(_, email, _, phone, subscribed, metadata)| {
                         (
                             email.as_str(),
                             phone.as_deref(),

@@ -27,6 +27,13 @@ use uuid::Uuid;
 /// Default inter-send delay (seconds) used to throttle campaign sends.
 const DEFAULT_EMAIL_INTERVAL_SECS: u64 = 43;
 
+fn stays_open_after_drain(
+    ends_at: Option<chrono::DateTime<Utc>>,
+    now: chrono::DateTime<Utc>,
+) -> bool {
+    ends_at.map(|end| end > now).unwrap_or(true)
+}
+
 pub struct CampaignWorker {
     state: Arc<AppState>,
     global_pause: Arc<AtomicBool>,
@@ -150,9 +157,7 @@ impl CampaignWorker {
                     // #4640 — an open-ended campaign (no ends_at or future
                     // ends_at) stays active after the current queue drains so
                     // newly appended recipients are picked up on later passes.
-                    let open_ended = ends_at
-                        .map(|end| end > Utc::now())
-                        .unwrap_or(true);
+                    let open_ended = stays_open_after_drain(ends_at, Utc::now());
                     if open_ended {
                         if current_status.as_deref() != Some("running") {
                             self.set_campaign_status(id, "running").await?;
@@ -609,5 +614,23 @@ impl CampaignWorker {
             .execute(&mut conn)
             .map_err(|e| format!("Insert error: {e}"))?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::stays_open_after_drain;
+    use chrono::{Duration, Utc};
+
+    #[test]
+    fn a_campaign_without_end_date_stays_active_after_queue_drain() {
+        assert!(stays_open_after_drain(None, Utc::now()));
+    }
+
+    #[test]
+    fn a_future_end_date_stays_active_but_an_expired_one_completes() {
+        let now = Utc::now();
+        assert!(stays_open_after_drain(Some(now + Duration::hours(1)), now));
+        assert!(!stays_open_after_drain(Some(now - Duration::seconds(1)), now));
     }
 }
