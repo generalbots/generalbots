@@ -102,7 +102,8 @@
     panel.appendChild(el(
       "div",
       "gb-voice-settings-privacy",
-      t("gb-voice-privacy", "Microphone access starts only after you choose. A recording is attached to your draft; nothing is sent until you press Send."),
+      t("gb-voice-privacy", "Voice messages stay in your draft until you press Send. Live voice streams microphone audio and sends transcribed messages automatically."),
+      "gbVoicePrivacy",
     ));
 
     var done = el("button", "gb-intake-cancel", t("gb-intake-cancel", "Cancel"));
@@ -151,7 +152,9 @@
       return;
     }
     if (els.consentTitle) els.consentTitle.textContent = t("gb-intake-mic-title", "Allow microphone access?");
-    if (els.consentDetail) els.consentDetail.textContent = t("gb-intake-mic-detail", "Chat needs your microphone to record a voice message.");
+    if (els.consentDetail) els.consentDetail.textContent = action === startDuplex
+      ? t("gb-intake-live-detail", "Start live voice? Microphone audio will stream to the server and transcribed messages will be sent automatically until you stop.")
+      : t("gb-intake-mic-detail", "Chat needs your microphone to record a voice message.");
     els.consent.hidden = false;
     setStatus("");
     var allow = els.consent.querySelector("[data-gb-voice-allow]");
@@ -282,7 +285,7 @@
     }
     if (closest(target, "#voiceDuplexBtn")) {
       open();
-      if (!micAllowed()) {
+      if (!window.GBVoice?.isDuplex?.()) {
         event.preventDefault();
         event.stopPropagation();
         showConsent(startDuplex);
@@ -298,8 +301,8 @@
       event.preventDefault();
       if (!pendingAction || els.voice?.hidden || !els.consent || els.consent.hidden ||
           !els.consent.contains(target) || pendingOwner !== window.GBMediaInputs?.consentOwner?.()) return;
-      rememberMic();
       var action = pendingAction;
+      if (action === startDictation) rememberMic();
       hideConsent();
       if (action) action();
       return;

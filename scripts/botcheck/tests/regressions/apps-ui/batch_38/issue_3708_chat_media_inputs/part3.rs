@@ -140,9 +140,14 @@ fn chat_media_inputs_offline_contract() {
         assert!(false, "voice privacy");
         return;
     };
-    assert!(f.doc.text_content(privacy).to_ascii_lowercase().contains("nothing is sent"));
-    f.remove_storage("gb-intake-consent-mic");
+    let note = f.doc.text_content(privacy);
+    assert!(note.contains("until you press Send") && note.contains("automatically"));
+    assert_eq!(f.get_storage("gb-intake-consent-mic"), Some("allowed"));
     f.duplex_btn_click();
+    assert!(!f.doc.nodes[voice_consent].hidden, "dictation approval never starts streaming");
+    assert!(f.doc.text_content(f.doc.one_id("gbVoiceConsentDetail")).contains("stream to the server"));
+    let shipped = suite("chat/modules/79b_voice_settings.js");
+    assert!(shipped.contains("gb-intake-live-detail") && shipped.contains("if (action === startDictation) rememberMic()"));
     assert!(!f.duplex, "continuous voice does not start before consent");
     f.voice_allow_click();
     assert!(f.duplex, "Allow starts continuous voice");
