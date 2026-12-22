@@ -220,6 +220,20 @@ fn fetch_interceptor_normalizes_credentials_and_limits_unauthorized_events() {
 }
 
 #[test]
+fn xhr_reuse_resets_headers_and_uses_shared_csrf() {
+    let text = read("botui/ui/suite/js/security-bootstrap/99_init.js");
+    for required in [
+        "this._gbHeaders = Object.create(null)",
+        "self.buildAuthHeaders({})",
+        "!headers[name.toLowerCase()]",
+        "!this._gbSkipAuth && self.isSameOrigin(this._gbUrl)",
+    ] {
+        check(text.contains(required), &format!("XHR requires {required}"));
+    }
+    check(!text.contains("toLowerCase()] = value"), "only track header presence");
+}
+
+#[test]
 fn shared_storage_keeps_legacy_fallbacks_and_is_the_only_sanctioned_reader() {
     let storage_text = read(STORAGE);
     let storage_keys = token_reads(&storage_text);

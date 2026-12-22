@@ -16,41 +16,37 @@
             sensitive.indexOf(String(name).toLowerCase()) !== -1) {
           return;
         }
-        this._gbHeaders = this._gbHeaders || {};
-        this._gbHeaders[String(name).toLowerCase()] = value;
-        return originalSetHeader.apply(this, arguments);
+        var result = originalSetHeader.apply(this, arguments);
+        this._gbHeaders = this._gbHeaders || Object.create(null);
+        this._gbHeaders[String(name).toLowerCase()] = true;
+        return result;
       };
 
       XMLHttpRequest.prototype.open = function (method, url, async, user, password) {
-        this._gbUrl = url;
-        this._gbMethod = method;
+        var target = new URL(url, document.baseURI || window.location.href);
+        arguments[1] = target.href;
+        this._gbUrl = self.isSameOrigin(target.href) ? target.origin + target.pathname : "about:blank";
+        this._gbHeaders = Object.create(null);
+        if (!this._gbListening) {
+          this.addEventListener("load", function () {
+            if (this.status === 401 && self.isSameOrigin(this._gbUrl)) {
+              self.handleUnauthorized(this._gbUrl);
+            }
+          });
+          this._gbListening = true;
+        }
         return originalOpen.apply(this, arguments);
       };
 
       XMLHttpRequest.prototype.send = function (body) {
-        var xhr = this;
-        var token = self.getToken();
-        var sessionId = self.getSessionId();
-        var headers = xhr._gbHeaders || {};
-        var sameOrigin = self.isSameOrigin(xhr._gbUrl);
-
-        if (sameOrigin && token && !this._gbSkipAuth && !headers["authorization"]) {
-          try {
-            this.setRequestHeader("Authorization", "Bearer " + token);
-          } catch (e) { window.gbLogError ? gbLogError(e, "send") : console.error("send", e); }
+        if (!this._gbSkipAuth && self.isSameOrigin(this._gbUrl)) {
+          var headers = this._gbHeaders || {};
+          var auth = self.buildAuthHeaders({});
+          var xhr = this;
+          Object.keys(auth).forEach(function (name) {
+            if (!headers[name.toLowerCase()]) xhr.setRequestHeader(name, auth[name]);
+          });
         }
-        if (sameOrigin && sessionId && !this._gbSkipAuth && !headers["x-session-id"]) {
-          try {
-            this.setRequestHeader("X-Session-ID", sessionId);
-          } catch (e) { window.gbLogError ? gbLogError(e, "send") : console.error("send", e); }
-        }
-
-        this.addEventListener("load", function () {
-          if (xhr.status === 401) {
-            self.handleUnauthorized(xhr._gbUrl);
-          }
-        });
-
         return originalSend.apply(this, arguments);
       };
 
