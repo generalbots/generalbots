@@ -307,6 +307,11 @@
     }
 }
 
+/* The form overlay is a sibling of the list, so it needs its own container. */
+.billing-modal.gb-pane-detail {
+    container: gb-panes / inline-size;
+}
+
 @container gb-panes (max-width: 768px) {
     .billing-header {
         flex-direction: column;
@@ -337,7 +342,14 @@
     .billing-summary .summary-card { flex: 1 1 100%; }
     .billing-list-header { flex-direction: column; gap: 12px; align-items: stretch; }
     .list-filters { flex-wrap: wrap; }
-    .form-row { grid-template-columns: 1fr; }
+    .billing-modal .form-row { grid-template-columns: minmax(0, 1fr); }
+    .billing-modal .form-group { min-width: 0; }
+    .billing-modal :is(.form-input, .form-select) {
+        min-width: 0;
+        max-width: 100%;
+        min-height: 44px;
+        box-sizing: border-box;
+    }
     .invoice-form {
         max-width: 100%;
         padding: 16px;
@@ -419,10 +431,12 @@
         text-align: right;
         overflow-wrap: anywhere;
     }
-    .billing-container .billing-modal-content {
+    .billing-modal .billing-modal-content {
+        box-sizing: border-box;
         width: 100%;
         max-width: 100%;
         max-height: min(90dvh, calc(var(--gb-vv-height, 100dvh) - 8px));
+        max-height: min(100%, 90dvh, calc(var(--gb-vv-height, 100dvh) - 8px));
         overscroll-behavior: contain;
     }
 }
