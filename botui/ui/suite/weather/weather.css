@@ -1,5 +1,7 @@
 /* Weather (#1154) */
 .gb-weather {
+    box-sizing: border-box;
+    container: weather / inline-size;
     display: flex;
     flex-direction: column;
     height: 100%;
@@ -247,3 +249,22 @@
     font: inherit;
 }
 .gb-weather .weather-hourly-summary:focus-visible { box-shadow: var(--id-focus); }
+
+@container weather (max-width: 480px) {
+    .gb-weather .weather-search {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+    .gb-weather .weather-search :is(input, select, button) {
+        min-inline-size: 0;
+        box-sizing: border-box;
+        padding-inline: var(--id-space-2);
+    }
+    .gb-weather .weather-search :is(input, #weatherSavedPlaces, #weatherGo) {
+        grid-column: 1 / -1;
+    }
+    .gb-weather :is(.weather-status, .weather-meta-bar, .weather-city, .ww-day) {
+        overflow-wrap: anywhere;
+    }
+    .gb-weather .weather-meta { flex-wrap: wrap; }
+}
