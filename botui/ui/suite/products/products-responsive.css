@@ -94,3 +94,54 @@
 }
 #products-pricelists-view .products-table { min-inline-size: 56rem; }
 .products-table-scroll :is(button, a) { min-block-size: 44px; }
+
+/* The header and totals can be taller than the window with a keyboard open. */
+.products-container {
+    max-block-size: var(--gb-vv-height, 100dvh);
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    scroll-padding-block: 12px;
+}
+.products-container .products-summary,
+.products-container .products-view,
+.products-container .products-grid {
+    flex: none;
+    min-inline-size: 0;
+    overflow: visible;
+}
+.products-container .products-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+}
+.products-container .products-grid.list-view { grid-template-columns: minmax(0, 1fr); }
+.products-container.products-comparing .products-header,
+.products-container.products-comparing .products-search-results { display: none; }
+.products-container .products-search-results {
+    position: static;
+    flex: none;
+    box-sizing: border-box;
+    align-self: flex-end;
+    max-inline-size: 100%;
+    max-block-size: min(24rem, 50dvh);
+}
+.products-container .summary-info { min-inline-size: 0; overflow-wrap: anywhere; }
+
+@container catalog (max-width: 860px) {
+    .products-container :is(.products-header, .products-summary, .products-list-header, .products-grid) {
+        padding: 12px;
+        gap: 12px;
+    }
+    .products-container .products-search-results { width: 100%; }
+    .products-container .list-filters { width: 100%; }
+    .products-container .list-filters select {
+        flex: 1 1 10rem;
+        min-width: 0;
+        max-width: 100%;
+        min-height: 44px;
+    }
+    .products-container .view-btn { min-width: 44px; min-height: 44px; }
+    .products-container :is(.products-tab, .btn-primary) {
+        max-width: 100%;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+}
