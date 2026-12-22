@@ -11,17 +11,12 @@ window.GBSidebarConvos = window.GBSidebarConvos || {};
   var historyLoading = false;
   var historyPending = false;
 
-  function authHeaders() {
-    var token = window.getGBAccessToken ? window.getGBAccessToken() : "";
-    if (!token) {
-      try {
-        token = localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token") ||
-          localStorage.getItem("management_token") || "";
-      } catch (e) {
-        token = "";
-      }
-    }
-    return token ? { Authorization: "Bearer " + token } : {};
+  function request(url, options) {
+    var init = Object.assign({}, options, {
+      mode: "same-origin", credentials: "same-origin", redirect: "error", cache: "no-store"
+    });
+    return window.GBSession && typeof window.GBSession.fetch === "function"
+      ? window.GBSession.fetch(url, init) : fetch(url, init);
   }
 
   function resolveBot() {
@@ -61,7 +56,7 @@ window.GBSidebarConvos = window.GBSidebarConvos || {};
   }
 
   mod.highlightActive = highlightActive;
-  mod.authHeaders = authHeaders;
+  mod.request = request;
   mod.resolveBot = resolveBot;
   mod.currentActiveSession = currentActiveSession;
 
@@ -79,9 +74,8 @@ window.GBSidebarConvos = window.GBSidebarConvos || {};
     if (!await (window.GBModal||{confirm:confirm}).confirm("Delete this conversation and its workspace files?")) {
       return;
     }
-    fetch("/api/chat/history/sessions/" + encodeURIComponent(sessionId), {
+    request("/api/chat/history/sessions/" + encodeURIComponent(sessionId), {
       method: "DELETE",
-      headers: authHeaders(),
     })
       .then(function (r) {
         if (!r.ok) throw new Error("HTTP " + r.status);
@@ -105,9 +99,9 @@ window.GBSidebarConvos = window.GBSidebarConvos || {};
     if (next === null) return;
     next = String(next).trim();
     if (!next) return;
-    fetch("/api/chat/history/sessions/" + encodeURIComponent(sessionId), {
+    request("/api/chat/history/sessions/" + encodeURIComponent(sessionId), {
       method: "PUT",
-      headers: Object.assign({ "Content-Type": "application/json" }, authHeaders()),
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ title: next }),
     })
       .then(function (r) {
@@ -172,7 +166,7 @@ window.GBSidebarConvos = window.GBSidebarConvos || {};
       "&" + ROUTE.bot + "=" + encodeURIComponent(resolveBot());
     if (ROUTE.offset && more && listed) url += "&" + ROUTE.offset + "=" + listed;
     if (ROUTE.search && needle()) url += "&" + ROUTE.search + "=" + encodeURIComponent(query());
-    return fetch(url, { headers: authHeaders() })
+    return request(url)
       .then(function (r) {
         if (!r.ok) throw Object.assign(new Error("HTTP " + r.status), { status: r.status });
         return r.json();

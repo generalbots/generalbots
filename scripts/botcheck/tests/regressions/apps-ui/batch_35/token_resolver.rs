@@ -20,7 +20,6 @@ const SHARED_ONLY: &[&str] = &[
 ];
 
 const LEGACY_READERS: &[&str] = &[
-    "sidebar-convos.js",
     "sidebar_a_core.js",
 ];
 

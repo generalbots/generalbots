@@ -106,9 +106,9 @@
     if (!sessionId) return;
     mod.promptPin("Set a 4-8 digit PIN for this conversation", "Lock").then(function (pin) {
       if (pin === null) return;
-      fetch("/api/chat/history/sessions/" + encodeURIComponent(sessionId) + "/lock", {
+      mod.request("/api/chat/history/sessions/" + encodeURIComponent(sessionId) + "/lock", {
         method: "POST",
-        headers: Object.assign({ "Content-Type": "application/json" }, mod.authHeaders()),
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ pin: pin }),
       })
         .then(function (r) {
@@ -124,10 +124,9 @@
   mod.showLocked = function () {
     var list = document.getElementById("chatConversations");
     if (!list) return;
-    fetch(
+    mod.request(
       "/api/chat/history/sessions?locked=1&limit=50&bot_name=" +
-        encodeURIComponent(mod.resolveBot()),
-      { headers: mod.authHeaders() }
+        encodeURIComponent(mod.resolveBot())
     )
       .then(function (r) {
         if (!r.ok) throw new Error("HTTP " + r.status);
@@ -182,9 +181,9 @@
     if (!sessionId) return;
     mod.promptPin("Enter the conversation PIN", "Unlock").then(function (pin) {
       if (pin === null) return;
-      fetch("/api/chat/history/sessions/" + encodeURIComponent(sessionId) + "/unlock", {
+      mod.request("/api/chat/history/sessions/" + encodeURIComponent(sessionId) + "/unlock", {
         method: "POST",
-        headers: Object.assign({ "Content-Type": "application/json" }, mod.authHeaders()),
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ pin: String(pin).trim() }),
       })
         .then(function (r) {
