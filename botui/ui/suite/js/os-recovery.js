@@ -13,10 +13,14 @@
   function id(x) { return document.getElementById(x); }
 
   function download() {
-    var token = localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token");
-    var headers = { Accept: "application/json" };
-    if (token) headers.Authorization = "Bearer " + token;
-    fetch("/api/os/diagnostics/bundle", { headers: headers, credentials: "same-origin" })
+    var url = "/api/os/diagnostics/bundle";
+    var init = {
+      headers: { Accept: "application/json" }, credentials: "same-origin",
+      mode: "same-origin", cache: "no-store", redirect: "error"
+    };
+    var response = window.GBSession && typeof window.GBSession.fetch === "function"
+      ? window.GBSession.fetch(url, init) : fetch(url, init);
+    response
       .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
       .then(function (bundle) {
         var blob = new Blob([JSON.stringify(bundle, null, 2)], { type: "application/json" });
