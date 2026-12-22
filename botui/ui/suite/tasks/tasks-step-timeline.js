@@ -192,6 +192,10 @@
 
   function load(taskId) {
     if (!taskId) return Promise.resolve();
+    // #4304 — this module replaces the global loadTaskDetails; keep loading the
+    // deadline follow-up section outside the swapped detail fragment so reply,
+    // ETA, blocker and escalation controls stay reachable for the selected task.
+    if (window.GBTasksDeadlineResponse) window.GBTasksDeadlineResponse.load(taskId);
     if (STATE.taskId && STATE.taskId !== String(taskId)) {
       STATE.stepId = "";
       STATE.notice = "";

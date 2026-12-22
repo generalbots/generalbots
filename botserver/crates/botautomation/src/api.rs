@@ -325,9 +325,15 @@ pub async fn trigger_run(
     State(state): State<Arc<AutomationService>>,
     Path(schedule_id): Path<Uuid>,
     headers: HeaderMap,
+    user: Option<Extension<AuthenticatedUser>>,
 ) -> Result<(StatusCode, Json<serde_json::Value>), (StatusCode, String)> {
     // Never trigger a run for a schedule the verified caller does not own.
-    let schedule = assert_owned_schedule(&state, &headers, "", schedule_id)?;
+    let schedule = match user.as_ref() {
+        Some(Extension(user)) => {
+            assert_owned_schedule_for_user(&state, &headers, user, schedule_id)?
+        }
+        None => assert_owned_schedule(&state, &headers, "", schedule_id)?,
+    };
     let mut conn = state.pool().get().map_err(|e| db_err("trigger run", e))?;
     let new_run = NewAgentRun {
         id: Uuid::new_v4(),
@@ -353,12 +359,21 @@ pub async fn trigger_run(
 pub async fn list_runs(
     State(state): State<Arc<AutomationService>>,
     headers: HeaderMap,
+    user: Option<Extension<AuthenticatedUser>>,
     Query(query): Query<ListRunsQuery>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     // Runs inherit their owner/org/branch from the parent schedule. Derive the
     // set of schedules the verified caller owns and scope the listing to those;
     // a caller without a verified owner/org sees no runs at all (fail closed).
-    let owned_ids = match caller_identity(&headers, "") {
+    // Cookie sessions have no JWT branch claim, so fall back to the middleware
+    // principal with the same org/owner rule used by update/delete (#3349).
+    let jwt_caller = caller_identity(&headers, "");
+    let cookie_caller = match (jwt_caller, user.as_ref()) {
+        (None, Some(Extension(principal))) => caller_from_user(&headers, principal),
+        _ => None,
+    };
+    let caller = jwt_caller.or(cookie_caller);
+    let owned_ids = match caller {
         Some(caller) if caller.is_admin => None,
         Some(caller) => {
             if caller.owner.is_nil() {
@@ -376,10 +391,18 @@ pub async fn list_runs(
                 .filter(s::org_id.eq(org_id))
                 .load::<AgentSchedule>(&mut scope_conn)
                 .map_err(|e| db_err("list runs scope", e))?;
+            let cookie_session = cookie_caller.is_some();
             Some(
                 schedules
                     .iter()
-                    .filter(|sc| is_owned(&caller, &OwnedResource::from(*sc)))
+                    .filter(|sc| {
+                        let resource = OwnedResource::from(*sc);
+                        if cookie_session {
+                            is_owned_without_branch(&caller, &resource)
+                        } else {
+                            is_owned(&caller, &resource)
+                        }
+                    })
                     .map(|sc| sc.id)
                     .collect::<Vec<_>>(),
             )
@@ -413,9 +436,13 @@ pub async fn cancel_run(
     State(state): State<Arc<AutomationService>>,
     Path(run_id): Path<Uuid>,
     headers: HeaderMap,
+    user: Option<Extension<AuthenticatedUser>>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     // Resolve ownership through the run's parent schedule before touching it.
-    let existing = assert_owned_run(&state, &headers, "", run_id)?;
+    let existing = match user.as_ref() {
+        Some(Extension(user)) => assert_owned_run_for_user(&state, &headers, user, run_id)?,
+        None => assert_owned_run(&state, &headers, "", run_id)?,
+    };
     if is_terminal(&existing.status) {
         return Ok(Json(
             json!({ "status": "already_finished", "run_status": existing.status }),
@@ -455,12 +482,14 @@ pub async fn run_events(
     Path(run_id): Path<Uuid>,
     Query(query): Query<std::collections::HashMap<String, String>>,
     headers: HeaderMap,
+    user: Option<Extension<AuthenticatedUser>>,
 ) -> Result<Sse<impl futures::Stream<Item = Result<Event, Infallible>>>, (StatusCode, String)> {
     let token_param = match query.get("token") {
         Some(token) => token.as_str(),
         None => "",
     };
-    if !sse_authorized(&headers, token_param) {
+    let principal = user.as_ref().map(|Extension(u)| u);
+    if !sse_authorized_for_user(&headers, token_param, principal) {
         return Err((
             StatusCode::UNAUTHORIZED,
             "Authentication required".to_string(),
@@ -468,7 +497,14 @@ pub async fn run_events(
     }
     // Ownership is checked against the run's parent schedule BEFORE the stream
     // is opened: a foreign or unknown run must not emit a single span (#2823).
-    assert_owned_run(&state, &headers, token_param, run_id)?;
+    match user.as_ref() {
+        Some(Extension(user)) if caller_identity(&headers, token_param).is_none() => {
+            assert_owned_run_for_user(&state, &headers, user, run_id)?;
+        }
+        _ => {
+            assert_owned_run(&state, &headers, token_param, run_id)?;
+        }
+    }
     let stream = async_stream::stream! {
         let mut emitted: usize = 0;
         for _ in 0..SSE_MAX_TICKS {

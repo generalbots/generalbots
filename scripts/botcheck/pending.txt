@@ -43,3 +43,5 @@ botui/ui/suite/tests/issue_4242_docs_selection_offline.js
 botui/ui/suite/tests/issue_4363_terminal_offline.js
 botui/ui/cloud/tests/issue_4228_shell_offline.js
 botui/ui/cloud/tests/issue_4231_home_offline.js
+botui/ui/suite/tests/issue_4304_tasks_deadline_load_offline.js
+botui/ui/suite/tests/issue_4294_goals_chat_goal_offline.js

@@ -67,6 +67,12 @@ pub(super) fn routes() -> Vec<RoutePermission> {
         RoutePermission::new("/api/ui/learn/**", "GET", ""),
         RoutePermission::new("/api/ui/social/**", "GET", ""),
         RoutePermission::new("/api/ui/settings/**", "GET", ""),
+        // #4555 — Settings → Model/Knowledge/Limits/Media save with PUT to
+        // `/api/ui/settings/*`, but the default-deny catalogue only listed GET.
+        // Every admin save was rejected with 403 "No matching route permission
+        // found" before the handler (which itself calls require_admin) ran.
+        RoutePermission::new("/api/ui/settings/**", "PUT", "")
+            .with_roles(vec!["Admin".into(), "SuperAdmin".into()]),
         RoutePermission::new("/api/ui/autotask/**", "GET", ""),
         // Task creation from the suite's quick-intent box POSTs here; without
         // this rule default-deny returned 403 before the handler ran.
@@ -206,4 +212,44 @@ mod tests {
             assert!(!route.matches_path("/api/ui/pluginsx/upload"));
         }
     }
+    /// #4555 — signed-in admins must reach Settings saves; ordinary users and
+    /// anonymous callers must remain denied by the role/session gate.
+    #[tokio::test]
+    async fn settings_put_routes_allow_admin_and_deny_user_and_anonymous() {
+        let manager = RbacManager::with_defaults();
+        manager
+            .register_routes(build_default_route_permissions())
+            .await;
+        let admin = AuthenticatedUser::new(Uuid::new_v4(), "admin@example.com".to_string())
+            .with_role(Role::Admin);
+        let super_admin = AuthenticatedUser::new(Uuid::new_v4(), "root@example.com".to_string())
+            .with_role(Role::SuperAdmin);
+        let user = AuthenticatedUser::new(Uuid::new_v4(), "user@example.com".to_string())
+            .with_role(Role::User);
+        let anonymous = AuthenticatedUser::anonymous();
+
+        for path in [
+            "/api/ui/settings/model",
+            "/api/ui/settings/knowledge",
+            "/api/ui/settings/limits",
+            "/api/ui/settings/media",
+        ] {
+            for privileged in [&admin, &super_admin] {
+                let allowed = manager.check_route_access(path, "PUT", privileged).await;
+                assert!(
+                    allowed.is_allowed(),
+                    "PUT {path} must be allowed for an admin: {}",
+                    allowed.reason
+                );
+            }
+            let denied = manager.check_route_access(path, "PUT", &user).await;
+            assert!(!denied.is_allowed(), "PUT {path} must deny ordinary users");
+            let anonymous_denied = manager.check_route_access(path, "PUT", &anonymous).await;
+            assert!(
+                !anonymous_denied.is_allowed(),
+                "PUT {path} must stay closed to anonymous callers"
+            );
+        }
+    }
+
 }
