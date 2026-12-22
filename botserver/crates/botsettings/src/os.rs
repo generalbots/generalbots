@@ -265,30 +265,14 @@ pub async fn os_logs_download(
         },
     };
 
-    let filename = format!("attachment; filename=\"{service}.log\"");
-    let disposition = match axum::http::HeaderValue::from_str(&filename) {
-        Ok(value) => value,
-        Err(e) => {
-            log::error!("os_logs_download invalid filename for {service}: {e}");
-            return (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(serde_json::json!({ "error": "log_file_unreadable" })),
-            )
-                .into_response();
-        }
-    };
-    (
-        StatusCode::OK,
-        [
-            (
-                header::CONTENT_TYPE,
-                axum::http::HeaderValue::from_static("text/plain; charset=utf-8"),
-            ),
-            (header::CONTENT_DISPOSITION, disposition),
-        ],
-        body,
-    )
-        .into_response()
+    let mut headers = botsecurity_core::content_disposition::private_attachment_headers(
+        &format!("{service}.log"),
+    );
+    headers.insert(
+        header::CONTENT_TYPE,
+        axum::http::HeaderValue::from_static("text/plain; charset=utf-8"),
+    );
+    (StatusCode::OK, headers, body).into_response()
 }
 
 pub async fn restart_service(
