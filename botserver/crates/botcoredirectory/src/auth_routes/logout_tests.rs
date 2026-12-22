@@ -155,6 +155,18 @@ async fn clearing_headers_are_kept_even_when_revocation_fails() {
 }
 
 #[test]
+fn partial_revocation_reports_failure_and_still_expires_browser_cookies() {
+    let response = logout_response(super::revocation_result(false), &platform_headers(None));
+    assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
+    let cookies = response.headers().get_all(header::SET_COOKIE);
+    assert_eq!(cookies.iter().count(), 2);
+    assert!(cookies.iter().all(|cookie| {
+        cookie.to_str().is_ok_and(|text| text.contains("Max-Age=0"))
+    }));
+    assert!(super::revocation_result(true).is_ok());
+}
+
+#[test]
 fn cookie_is_resolved_when_no_bearer_is_present() {
     let tokens = presented_tokens(&cookie_headers("cookie-token"));
     assert_eq!(tokens, vec!["cookie-token".to_string()]);

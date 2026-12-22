@@ -103,6 +103,20 @@ fn current_session_token(headers: &axum::http::HeaderMap) -> Option<String> {
     }
 }
 
+fn revocation_result(complete: bool) -> Result<(), (StatusCode, Json<ErrorResponse>)> {
+    if complete {
+        Ok(())
+    } else {
+        Err((
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(ErrorResponse {
+                error: "Could not revoke token".to_string(),
+                details: None,
+            }),
+        ))
+    }
+}
+
 /// Revokes one credential: the opaque session (cache + persisted store) and,
 /// for a cloud JWT, its `jti` on the shared blacklist.
 ///
@@ -111,24 +125,24 @@ fn current_session_token(headers: &axum::http::HeaderMap) -> Option<String> {
 /// blacklist with the token's remaining TTL so a stolen copy is rejected
 /// immediately, on this and every other instance.
 async fn revoke_token(token_str: &str) -> Result<(), (StatusCode, Json<ErrorResponse>)> {
-    let mut cache = SESSION_CACHE.write().await;
-    if cache.remove(token_str).is_some() {
+    if SESSION_CACHE.write().await.remove(token_str).is_some() {
         info!("User logged out, session removed from cache");
     } else {
         info!("User logged out (session was not in cache)");
     }
-    remove_persisted_session(token_str);
-    drop(cache);
+    let persisted = super::set_external_token_verifier::revoke_persisted_session(token_str);
+    // A concurrent cache miss may have reloaded the session before deletion.
+    SESSION_CACHE.write().await.remove(token_str);
 
     if token_str.split('.').count() != 3 {
-        return Ok(());
+        return revocation_result(persisted);
     }
 
     use botsecurity::botsecurity_auth::jwt::revocation;
 
     let verified = botsecurity::botsecurity_core::verified_jwt::verify_saas_jwt(token_str)
-        .map_err(|reason| {
-            warn!("logout: presented JWT could not be verified: {reason}");
+        .map_err(|_| {
+            warn!("logout: presented JWT could not be verified");
             (
                 StatusCode::UNAUTHORIZED,
                 Json(ErrorResponse {
@@ -140,21 +154,13 @@ async fn revoke_token(token_str: &str) -> Result<(), (StatusCode, Json<ErrorResp
     match verified.jti.as_deref() {
         Some(jti) => {
             let entry = revocation::revocation_entry(jti, verified.exp, chrono::Utc::now());
-            revocation::global_blacklist().insert(entry).await.map_err(|e| {
-                // Honest failure: the caller must not believe logout
-                // succeeded while the token is still usable.
-                log::error!("logout: failed to blacklist JWT jti: {e}");
-                (
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    Json(ErrorResponse {
-                        error: "Could not revoke token".to_string(),
-                        details: None,
-                    }),
-                )
-            })?;
-            // Also mirror it for synchronous resolvers that cannot await Redis
-            // (e.g. /api/auth/me's cloud-JWT fallback).
+            let stored = revocation::global_blacklist().insert(entry).await;
+            // Refuse the credential here even if the shared write failed.
             revocation::record_local_revocation(jti);
+            if stored.is_err() {
+                log::error!("logout: failed to persist JWT revocation");
+                return revocation_result(false);
+            }
             info!("logout: revoked JWT (jti on shared blacklist)");
         }
         None => {
@@ -163,7 +169,7 @@ async fn revoke_token(token_str: &str) -> Result<(), (StatusCode, Json<ErrorResp
             warn!("logout: JWT has no jti claim; it stays valid until exp");
         }
     }
-    Ok(())
+    revocation_result(persisted)
 }
 
 pub async fn get_current_user(
