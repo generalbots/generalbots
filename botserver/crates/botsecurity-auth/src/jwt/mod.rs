@@ -33,6 +33,18 @@ mod tests {
     }
 
     #[test]
+    fn test_invalid_lifetimes_return_errors_before_issuance() {
+        let mut manager = create_test_manager();
+        manager.config.access_token_expiry_minutes = i64::MAX;
+        assert!(manager.generate_token_pair(Uuid::new_v4()).is_err());
+        manager.config.access_token_expiry_minutes = 30;
+        manager.config.refresh_token_expiry_days = i64::MAX;
+        assert!(manager
+            .generate_token_pair_with_claims(Uuid::new_v4(), None, None, None, None)
+            .is_err());
+    }
+
+    #[test]
     fn test_generate_token_pair() {
         let manager = create_test_manager();
         let user_id = Uuid::new_v4();
