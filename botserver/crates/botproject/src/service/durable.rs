@@ -1,6 +1,37 @@
 use std::collections::HashSet;
 
+use super::with_pool::compare_wbs;
 use super::*;
+
+fn sort_snapshot_tasks(tasks: &mut [ProjectTask]) {
+    tasks.sort_by(|left, right| {
+        compare_wbs(&left.wbs, &right.wbs)
+            .then_with(|| left.created_at.cmp(&right.created_at))
+            .then_with(|| left.id.cmp(&right.id))
+    });
+}
+
+fn sort_snapshot_resources(resources: &mut [Resource]) {
+    resources.sort_by(|left, right| {
+        left.meta
+            .source
+            .sibling_order
+            .unwrap_or(u32::MAX)
+            .cmp(&right.meta.source.sibling_order.unwrap_or(u32::MAX))
+            .then_with(|| left.id.cmp(&right.id))
+    });
+}
+
+fn sort_snapshot_assignments(assignments: &mut [ResourceAssignment]) {
+    assignments.sort_by(|left, right| {
+        left.meta
+            .source
+            .sibling_order
+            .unwrap_or(u32::MAX)
+            .cmp(&right.meta.source.sibling_order.unwrap_or(u32::MAX))
+            .then_with(|| left.id.cmp(&right.id))
+    });
+}
 
 pub(super) type Maps = (
     HashMap<Uuid, Project>,
@@ -151,10 +182,163 @@ impl ProjectService {
             .map(|project| project.organization_id)
             .or(pre_org);
         if let Some(org_id) = org_id {
-            self.persist_staged_org(&staged, org_id).await?;
+            if let Err(error) = self.persist_staged_org(&staged, org_id).await {
+                if matches!(&error, ProjectStoreError::StaleSnapshot { .. }) {
+                    self.refresh_org_from_store(org_id).await;
+                }
+                return Err(error);
+            }
         }
         self.publish_staged(staged).await;
         Ok(value)
+    }
+
+    /// Replace one organization's in-memory rows with its latest durable
+    /// snapshot after a stale-write rejection so readers never keep serving
+    /// the superseded revision.
+    async fn replace_org_snapshot(&self, org_id: Uuid, mut snapshot: OrgSnapshot) {
+        crate::resource_units::normalize_snapshot_units(
+            &mut snapshot.projects,
+            &mut snapshot.resources,
+            &mut snapshot.assignments,
+        );
+        let snapshot_revision = snapshot.revision;
+        let stale_project_ids: HashSet<Uuid> = {
+            let projects = self.projects.read().await;
+            projects
+                .values()
+                .filter(|project| project.organization_id == org_id)
+                .map(|project| project.id)
+                .collect()
+        };
+        let stale_task_ids: HashSet<Uuid> = {
+            let tasks = self.tasks.read().await;
+            tasks
+                .values()
+                .filter(|task| stale_project_ids.contains(&task.project_id))
+                .map(|task| task.id)
+                .collect()
+        };
+        {
+            let mut projects = self.projects.write().await;
+            projects.retain(|_, project| project.organization_id != org_id);
+            for project in snapshot.projects {
+                projects.insert(project.id, project);
+            }
+        }
+        {
+            let mut tasks = self.tasks.write().await;
+            tasks.retain(|id, task| {
+                !stale_task_ids.contains(id)
+                    && !stale_project_ids.contains(&task.project_id)
+            });
+            for task in snapshot.tasks {
+                tasks.insert(task.id, task);
+            }
+        }
+        {
+            let mut resources = self.resources.write().await;
+            resources.retain(|_, resource| {
+                !stale_project_ids.contains(&resource.project_id)
+            });
+            for resource in snapshot.resources {
+                resources.insert(resource.id, resource);
+            }
+        }
+        {
+            let mut assignments = self.assignments.write().await;
+            assignments.retain(|_, assignment| {
+                !stale_task_ids.contains(&assignment.task_id)
+            });
+            for assignment in snapshot.assignments {
+                assignments.insert(assignment.id, assignment);
+            }
+        }
+        let mut revisions = self.org_revisions.write().await;
+        let slot = revisions.entry(org_id).or_insert(0);
+        if snapshot_revision > *slot {
+            *slot = snapshot_revision;
+        }
+    }
+
+    /// Read the newest durable snapshot for one organization so a service
+    /// whose conditional write lost a race can replace its stale in-memory
+    /// state with the committed revision.
+    async fn load_org_snapshot(
+        pool: DbPool,
+        org_id: Uuid,
+    ) -> Result<Option<OrgSnapshot>, ProjectStoreError> {
+        #[derive(QueryableByName)]
+        struct PayloadRow {
+            #[diesel(sql_type = diesel::sql_types::Jsonb)]
+            payload: serde_json::Value,
+        }
+
+        let loaded = tokio::task::spawn_blocking(
+            move || -> Result<Option<serde_json::Value>, ProjectStoreError> {
+                let mut conn = pool.get().map_err(|error| {
+                    ProjectStoreError::TransientStorage(format!(
+                        "connection error: {error}"
+                    ))
+                })?;
+                let mut rows = diesel::sql_query(
+                    "SELECT payload FROM project_snapshots WHERE org_id = $1",
+                )
+                .bind::<diesel::sql_types::Uuid, _>(org_id)
+                .load::<PayloadRow>(&mut conn)?;
+                Ok(rows.pop().map(|row| row.payload))
+            },
+        )
+        .await
+        .map_err(|error| {
+            ProjectStoreError::Storage(format!("project snapshot worker failed: {error}"))
+        })??;
+
+        let Some(payload) = loaded else {
+            return Ok(None);
+        };
+        let mut snapshot: OrgSnapshot = serde_json::from_value(payload).map_err(|error| {
+            ProjectStoreError::Storage(format!("snapshot parse failed: {error}"))
+        })?;
+        crate::resource_units::normalize_snapshot_units(
+            &mut snapshot.projects,
+            &mut snapshot.resources,
+            &mut snapshot.assignments,
+        );
+        Ok(Some(snapshot))
+    }
+
+    async fn refresh_org_from_store(&self, org_id: Uuid) {
+        #[cfg(test)]
+        if let Some(store) = &self.test_store {
+            let payload = store
+                .load_rows()
+                .into_iter()
+                .find(|(row_org, _)| *row_org == org_id)
+                .map(|(_, payload)| payload);
+            if let Some(payload) = payload {
+                match serde_json::from_value::<OrgSnapshot>(payload) {
+                    Ok(snapshot) => {
+                        self.replace_org_snapshot(org_id, snapshot).await;
+                    }
+                    Err(error) => {
+                        warn!("project snapshot refresh parse failed: {error}");
+                    }
+                }
+            }
+            return;
+        }
+        if let Some(pool) = self.pool.clone() {
+            match Self::load_org_snapshot(pool, org_id).await {
+                Ok(Some(snapshot)) => {
+                    self.replace_org_snapshot(org_id, snapshot).await;
+                }
+                Ok(None) => {}
+                Err(error) => {
+                    warn!("project snapshot refresh failed: {error}");
+                }
+            }
+        }
     }
 
     pub async fn create_project_durable(
@@ -257,24 +441,27 @@ impl ProjectService {
                     .filter(|task| task.project_id == existing.id)
                     .map(|task| task.id)
                     .collect();
-                let tasks = maps
+                let mut tasks: Vec<ProjectTask> = maps
                     .1
                     .values()
                     .filter(|task| task.project_id == existing.id)
                     .cloned()
                     .collect();
-                let resources = maps
+                sort_snapshot_tasks(&mut tasks);
+                let mut resources: Vec<Resource> = maps
                     .2
                     .values()
                     .filter(|resource| resource.project_id == existing.id)
                     .cloned()
                     .collect();
-                let assignments = maps
+                sort_snapshot_resources(&mut resources);
+                let mut assignments: Vec<ResourceAssignment> = maps
                     .3
                     .values()
                     .filter(|assignment| task_ids.contains(&assignment.task_id))
                     .cloned()
                     .collect();
+                sort_snapshot_assignments(&mut assignments);
                 let mut replay = result;
                 replay.project = existing;
                 replay.tasks = tasks;
@@ -606,30 +793,33 @@ impl ProjectService {
                 .iter()
                 .any(|key| key == &apply_key)
             {
-                let tasks = maps
+                let mut tasks: Vec<ProjectTask> = maps
                     .1
                     .values()
                     .filter(|task| task.project_id == project_id)
                     .cloned()
                     .collect();
-                let resources = maps
+                sort_snapshot_tasks(&mut tasks);
+                let mut resources: Vec<Resource> = maps
                     .2
                     .values()
                     .filter(|resource| resource.project_id == project_id)
                     .cloned()
                     .collect();
+                sort_snapshot_resources(&mut resources);
                 let task_ids: HashSet<Uuid> = maps
                     .1
                     .values()
                     .filter(|task| task.project_id == project_id)
                     .map(|task| task.id)
                     .collect();
-                let assignments = maps
+                let mut assignments: Vec<ResourceAssignment> = maps
                     .3
                     .values()
                     .filter(|assignment| task_ids.contains(&assignment.task_id))
                     .cloned()
                     .collect();
+                sort_snapshot_assignments(&mut assignments);
                 return Ok((
                     crate::revision::RevisionApplyResult {
                         project: existing.clone(),

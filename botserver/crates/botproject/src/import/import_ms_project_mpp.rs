@@ -47,9 +47,9 @@ impl ProjectImportService {
                 Err(super::mpp_plan::unsupported_generation_message(&found))
             }
             Err(MppError::PasswordProtected) => Err(MPP_PASSWORD_MESSAGE.to_string()),
-            Err(MppError::Malformed(_)) | Err(MppError::MissingStream(_)) => {
-                Err(MPP_PARSE_FAILED_MESSAGE.to_string())
-            }
+            Err(MppError::Malformed(_))
+            | Err(MppError::MissingStream(_))
+            | Err(MppError::NotCompound(_)) => Err(MPP_PARSE_FAILED_MESSAGE.to_string()),
             Err(error) => {
                 let supported = MPP_SUPPORT_MATRIX
                     .iter()

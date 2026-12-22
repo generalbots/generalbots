@@ -1070,12 +1070,12 @@ pub struct EarnedValueReport {
     pub calendar_delay_working_days: i64,
 }
 
-fn progress_fraction(task: &ProjectTask) -> f32 {
+fn progress_fraction(task: &ProjectTask) -> f64 {
     let pct = task
         .physical_percent_complete
         .or(task.percent_work_complete)
         .unwrap_or(task.percent_complete);
-    (f32::from(pct) / 100.0).clamp(0.0, 1.0)
+    (f64::from(pct) / 100.0).clamp(0.0, 1.0)
 }
 
 struct RateProfile {
@@ -1397,8 +1397,12 @@ pub fn calculate_earned_value(
         let current_task = current;
         let (physical_pct, percent_complete, physical_fraction) = match current_task {
             Some(task) => {
-                let fraction = f64::from(progress_fraction(task));
-                (progress_fraction(task) * 100.0, task.percent_complete, fraction)
+                let fraction = progress_fraction(task);
+                (
+                    (fraction as f32) * 100.0,
+                    task.percent_complete,
+                    fraction,
+                )
             }
             None => {
                 let pct = base_task
