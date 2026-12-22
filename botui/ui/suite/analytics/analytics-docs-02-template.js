@@ -27,7 +27,7 @@
             .join("");
         var colspan = table.columns.length;
         return (
-            '<article class="docs-card">' +
+            '<article class="docs-card" tabindex="0" data-i18n-aria-label="' + table.captionKey + '">' +
             '<table class="docs-table" data-docs-table="' + table.id + '">' +
             '<caption data-i18n=' + table.captionKey + '></caption>' +
             "<thead><tr>" + headers + "</tr></thead>" +

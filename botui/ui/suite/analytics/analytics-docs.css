@@ -29,6 +29,8 @@
 }
 
 .docs-field {
+    min-width: 0;
+    max-width: 100%;
     display: flex;
     flex-direction: column;
     gap: 0.25rem;
@@ -42,7 +44,10 @@
 }
 
 .docs-field select {
-    min-width: 9rem;
+    min-width: min(100%, 9rem);
+    max-width: 100%;
+    min-height: 44px;
+    box-sizing: border-box;
     padding: 0.35rem 0.5rem;
     border: 1px solid var(--border-color);
     border-radius: var(--id-radius-sm);
@@ -53,6 +58,7 @@
 
 .docs-actions {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 0.5rem;
     margin-left: auto;
@@ -96,7 +102,8 @@
 .docs-freshness {
     font-size: 0.75rem;
     color: var(--text-secondary);
-    white-space: nowrap;
+    white-space: normal;
+    overflow-wrap: anywhere;
 }
 
 .docs-freshness.docs-stale {
@@ -112,7 +119,7 @@
 
 .docs-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17.5rem), 1fr));
     gap: 0.75rem;
 }
 
@@ -202,4 +209,15 @@
     .docs-loading {
         animation: none !important;
     }
+}
+
+.analytics-docs :is(.docs-card, button, select):focus-visible {
+    box-shadow: var(--id-focus);
+    outline: none;
+}
+@container analytics (max-width: 45rem) {
+    #analytics-documents-pane { padding: var(--id-space-3); }
+    .analytics-docs .docs-field { flex: 1 1 12rem; }
+    .analytics-docs .docs-actions { width: 100%; margin: 0; }
+    .analytics-docs .docs-actions button { flex: 1 1 auto; min-height: 44px; }
 }

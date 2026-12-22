@@ -309,7 +309,7 @@
 /* Two-column block ------------------------------------------------------ */
 .ops-columns {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17.5rem), 1fr));
     gap: 1.25rem;
 }
 
@@ -327,7 +327,7 @@
 
 .ops-runbooks ul {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13.75rem), 1fr));
     gap: 0.35rem 1rem;
     margin: 0;
     padding-left: 1rem;
@@ -341,4 +341,15 @@
 
 .ops-runbooks a:hover {
     text-decoration: underline;
+}
+
+#analytics-operations-pane .ops-columns > * { min-width: 0; }
+@container analytics (max-width: 45rem) {
+    #analytics-operations-pane.active { padding: var(--id-space-3); }
+    #analytics-operations-pane .ops-toolbar :is(select, button) {
+        max-width: 100%;
+        min-height: 44px;
+        box-sizing: border-box;
+    }
+    #analytics-operations-pane :is(.ops-meta, .ops-stat, .ops-runbooks) { overflow-wrap: anywhere; }
 }
