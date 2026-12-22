@@ -128,11 +128,9 @@
     MM.goOffline = function () {
         if (!MM.state.roomId) return;
         try {
-            fetch(MM.base + "/" + MM.state.roomId + "/presence", {
+            MM.request(MM.base + "/" + MM.state.roomId + "/presence", {
                 method: "DELETE",
-                keepalive: true,
-                credentials: "same-origin",
-                headers: MM.authHeaders()
+                keepalive: true
             }).catch(function (error) {
                 void error;
             });
@@ -209,14 +207,13 @@
     };
 
     MM.loadNotifications = function () {
-        return fetch("/api/meet/notifications?unread=true", {
-            credentials: "same-origin",
-            headers: MM.authHeaders()
-        })
+        var active = MM.sessionKey();
+        return MM.request("/api/meet/notifications?unread=true")
             .then(function (response) {
                 return response.ok ? response.json() : [];
             })
             .then(function (items) {
+                if (active !== MM.sessionKey()) return [];
                 MM.state.notifications = Array.isArray(items) ? items : [];
                 renderNotificationBadge();
                 var panel = document.getElementById("mm-mentions-panel");
@@ -279,7 +276,7 @@
 
     MM.openNotification = function (item) {
         if (!item || !item.conversation_id) return;
-        fetch(
+        MM.request(
             MM.base +
                 "/" +
                 item.conversation_id +
@@ -289,7 +286,7 @@
             {
                 method: "POST",
                 credentials: "same-origin",
-                headers: MM.authHeaders({ "Content-Type": "application/json" }),
+                headers: { "Content-Type": "application/json" },
                 body: "{}"
             }
         ).catch(function (error) {
@@ -367,6 +364,10 @@
         });
     }
 
+    function updateVisibility() {
+        MM.heartbeat(document.hidden ? "away" : "online");
+    }
+
     MM.startAttention = function () {
         bindPreference();
         MM.heartbeat("online");
@@ -382,13 +383,13 @@
             MM.heartbeat();
             MM.loadNotifications();
         }, HEARTBEAT_MS);
-        document.addEventListener("visibilitychange", function () {
-            MM.heartbeat(document.hidden ? "away" : "online");
-        });
+        document.addEventListener("visibilitychange", updateVisibility);
         window.addEventListener("pagehide", MM.goOffline);
     };
 
     MM.stopAttention = function () {
+        document.removeEventListener("visibilitychange", updateVisibility);
+        window.removeEventListener("pagehide", MM.goOffline);
         if (presenceTimer) window.clearInterval(presenceTimer);
         if (notificationTimer) window.clearInterval(notificationTimer);
         presenceTimer = null;
