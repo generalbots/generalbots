@@ -152,31 +152,53 @@ pub(crate) async fn handle_ws_proxy(client_socket: WebSocket, state: AppState, p
     info!("[WS_PROXY] Proxy connection closed");
 }
 
+/// The backend accepts a Bearer header on both task-progress routes. Never
+/// put the browser session in a URL, even on the internal WebSocket hop.
+fn task_progress_request(
+    base: &str,
+    task_id: Option<&str>,
+    access_token: Option<&str>,
+) -> Option<tungstenite::handshake::client::Request> {
+    use tungstenite::{client::IntoClientRequest, http::header};
+
+    let mut target = format!(
+        "{}/ws/task-progress",
+        base.replace("https://", "wss://")
+            .replace("http://", "ws://")
+    );
+    if let Some(id) = task_id {
+        if matches!(id, "" | "." | "..") {
+            return None;
+        }
+        target.push('/');
+        target.push_str(&encode_query_value(id));
+    }
+    let mut request = target.into_client_request().ok()?;
+    let token = access_token.filter(|value| !value.trim().is_empty())?;
+    let mut bearer = header::HeaderValue::from_str(&format!("Bearer {token}")).ok()?;
+    bearer.set_sensitive(true);
+    request.headers_mut().insert(header::AUTHORIZATION, bearer);
+    Some(request)
+}
+
 pub(crate) async fn handle_task_progress_ws_proxy(
     client_socket: WebSocket,
     state: AppState,
     params: OptionalWsQuery,
     access_token: Option<String>,
 ) {
-    let mut backend_url = format!(
-        "{}/ws/task-progress",
-        state
-            .client
-            .base_url()
-            .replace("https://", "wss://")
-            .replace("http://", "ws://"),
-    );
-
-    if let Some(task_id) = &params.task_id {
-        backend_url = format!("{}/{}", backend_url, task_id);
-    }
-    if let Some(token) = access_token.as_deref() {
-        backend_url = format!("{}?access_token={}", backend_url, encode_query_value(token));
-    }
+    let Some(request) = task_progress_request(
+        state.client.base_url(),
+        params.task_id.as_deref(),
+        access_token.as_deref(),
+    ) else {
+        warn!("Could not build authenticated task-progress request");
+        return;
+    };
 
     info!("Proxying task-progress WebSocket");
 
-    let backend_socket = if backend_url.starts_with("wss://") {
+    let backend_socket = if request.uri().scheme_str() == Some("wss") {
         let mut tls_builder = native_tls::TlsConnector::builder();
         let ca_path = botlib::security::ca_cert_path();
         if let Ok(pem) = std::fs::read(&ca_path) {
@@ -192,7 +214,7 @@ pub(crate) async fn handle_task_progress_ws_proxy(
             return;
         };
         let connector = tokio_tungstenite::Connector::NativeTls(tls_connector);
-        match connect_async_tls_with_config(&backend_url, None, false, Some(connector)).await {
+        match connect_async_tls_with_config(request, None, false, Some(connector)).await {
             Ok((socket, _)) => socket,
             Err(_) => {
                 error!("Failed to connect to backend task-progress WebSocket");
@@ -200,7 +222,7 @@ pub(crate) async fn handle_task_progress_ws_proxy(
             }
         }
     } else {
-        match tokio_tungstenite::connect_async(&backend_url).await {
+        match tokio_tungstenite::connect_async(request).await {
             Ok((socket, _)) => socket,
             Err(_) => {
                 error!("Failed to connect to backend task-progress WebSocket");
@@ -296,10 +318,7 @@ pub(crate) async fn handle_task_progress_ws_proxy(
     }
 }
 
-/// Percent-encode a query-string value (RFC 3986 unreserved characters stay).
-///
-/// The forwarded session token can contain `+`, `/` and `=`, which would be
-/// reinterpreted by the backend's query parser if appended verbatim.
+/// Encode a query value or one path segment, keeping RFC 3986 unreserved bytes.
 fn encode_query_value(value: &str) -> String {
     let mut encoded = String::with_capacity(value.len());
     for byte in value.bytes() {
@@ -316,6 +335,33 @@ fn encode_query_value(value: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn progress_handshake_keeps_credentials_in_a_sensitive_header() -> Result<(), &'static str> {
+        let request = task_progress_request("https://backend", Some("a/b?c"), Some("sample+/="))
+            .ok_or("handshake missing")?;
+        assert_eq!(request.uri().scheme_str(), Some("wss"));
+        assert_eq!(request.uri().path(), "/ws/task-progress/a%2Fb%3Fc");
+        assert!(request.uri().query().is_none());
+        let header = request.headers().get("authorization").ok_or("no bearer")?;
+        assert!(header.is_sensitive());
+        assert_eq!(header, "Bearer sample+/=");
+        assert!(!format!("{request:?}").contains("sample+/="));
+        let all = task_progress_request("http://backend", None, Some("sample"))
+            .ok_or("missing unfiltered handshake")?;
+        assert_eq!(all.uri().to_string(), "ws://backend/ws/task-progress");
+        Ok(())
+    }
+
+    #[test]
+    fn progress_handshake_rejects_missing_or_malformed_credentials_and_dot_segments() {
+        for token in [None, Some(" "), Some("sample\r\ninvalid")] {
+            assert!(task_progress_request("http://backend", None, token).is_none());
+        }
+        for id in ["", ".", ".."] {
+            assert!(task_progress_request("http://backend", Some(id), Some("abc")).is_none());
+        }
+    }
 
     #[test]
     fn chat_url_round_trips_three_independent_fields() -> Result<(), url::ParseError> {

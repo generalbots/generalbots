@@ -12,10 +12,9 @@ use uuid::Uuid;
 
 use botcore::shared::state::AppState;
 
-/// Query parameters accepted by the progress stream. The suite proxies the
-/// browser's session token here; a direct client may send it in the cookie or
-/// as a Bearer header instead.
-#[derive(Debug, Default, Deserialize)]
+/// Legacy direct clients can supply a query token. The suite proxy forwards
+/// the browser session in the Bearer header, which takes precedence here.
+#[derive(Default, Deserialize)]
 pub struct ProgressQuery {
     #[serde(alias = "token")]
     pub access_token: Option<String>,
