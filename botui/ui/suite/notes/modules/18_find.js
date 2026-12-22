@@ -127,6 +127,13 @@
   function scrollToCard(board, card) {
     if (!board || !card || typeof board.getBoundingClientRect !== "function") return false;
     if (typeof card.getBoundingClientRect !== "function") return false;
+    // Reveal the editor through both the free-position board and the window.
+    var field = card.querySelector && card.querySelector("textarea[data-key]");
+    var target = field || card;
+    if (typeof target.scrollIntoView === "function") {
+      target.scrollIntoView({ block: "nearest", inline: "nearest" });
+      return true;
+    }
     var boardBox = board.getBoundingClientRect();
     var cardBox = card.getBoundingClientRect();
     if (!boardBox || !cardBox) return false;
