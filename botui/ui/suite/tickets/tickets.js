@@ -9,6 +9,27 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("tickets");
         });
     });
 
+    const search = document.querySelector('.tickets-search input[name="q"]');
+    const results = document.getElementById("tickets-search-results");
+    if (search && results) {
+        let requested = "";
+        function clearResults() {
+            requested = "";
+            results.replaceChildren();
+        }
+        search.addEventListener("input", clearResults);
+        search.addEventListener("keydown", function (event) {
+            if (event.key === "Escape") clearResults();
+        });
+        search.addEventListener("htmx:beforeRequest", function (event) {
+            requested = search.value;
+            if (!requested.trim()) event.preventDefault();
+        });
+        results.addEventListener("htmx:beforeSwap", function (event) {
+            if (!requested || requested !== search.value) event.detail.shouldSwap = false;
+        });
+    }
+
     const __dl = window.__gbAppParams__ || {};
     let selectedTicketId = null;
     let latestDetailPath = "";

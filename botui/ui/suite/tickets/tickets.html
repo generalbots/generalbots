@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="/suite/tickets/tickets-list.css?v=2" />
 <link rel="stylesheet" href="/suite/tickets/tickets-conversation.css?v=2" />
 <link rel="stylesheet" href="/suite/tickets/tickets-triage.css?v=2" />
-<link rel="stylesheet" href="/suite/tickets/tickets-responsive.css?v=3" />
+<link rel="stylesheet" href="/suite/tickets/tickets-responsive.css?v=4" />
 <link rel="stylesheet" href="/suite/tickets/tickets-escalation.css?v=1" />
 
 <div class="gb-app tickets-container" data-gb-app="tickets">
@@ -65,10 +65,12 @@
                     <path d="m21 21-4.35-4.35" />
                 </svg>
                 <input
-                    type="text"
+                    type="search" name="q" aria-label="Search cases" aria-controls="tickets-search-results"
+                    data-i18n-aria-label="tickets-search-placeholder"
                     data-i18n-placeholder="tickets-search-placeholder"
                     hx-get="/api/ui/tickets/search"
-                    hx-trigger="keyup changed delay:300ms"
+                    hx-trigger="input changed delay:300ms"
+                    hx-sync="this:replace"
                     hx-target="#tickets-search-results"
                 />
             </div>
@@ -102,7 +104,7 @@
     <div id="tickets-sla-panel"></div>
 
     <!-- Search Results -->
-    <div id="tickets-search-results" class="tickets-search-results"></div>
+    <div id="tickets-search-results" class="tickets-search-results" aria-live="polite"></div>
 
     <!-- ITSM Navigation (CMDB / KB / Records) -->
     <nav class="tickets-itsm-tabs">
@@ -371,7 +373,7 @@
 <script src="/suite/tickets/tickets-escalation-model.js?v=1"></script>
 <script src="/suite/tickets/tickets-escalation.js?v=1"></script>
 <script src="/suite/tickets/tickets-queue.js?v=2"></script>
-<script src="/suite/tickets/tickets.js?v=2"></script>
+<script src="/suite/tickets/tickets.js?v=3"></script>
 <link rel="stylesheet" href="/suite/links/links.css?v=1" />
 <link rel="stylesheet" href="/suite/goals/goal-picker.css?v=1" />
 <script src="/suite/links/links.js?v=1"></script>

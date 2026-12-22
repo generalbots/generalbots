@@ -183,3 +183,27 @@
         padding-bottom: max(var(--id-space-4), env(safe-area-inset-bottom, 0px));
     }
 }
+
+[data-gb-app="tickets"] .tickets-search { box-sizing: border-box; }
+[data-gb-app="tickets"] .tickets-search input { min-width: 0; }
+[data-gb-app="tickets"] .tickets-search-results .ticket-card {
+    padding: var(--id-space-3);
+    border-bottom: var(--id-stroke) solid var(--id-line);
+    overflow-wrap: anywhere;
+}
+[data-gb-app="tickets"] .tickets-search-results :is(.ticket-card-header, .ticket-card-footer) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--id-space-2);
+}
+[data-gb-app="tickets"] .tickets-search-results button { min-height: 44px; }
+@container tickets-content (max-width: 900px) {
+    [data-gb-app="tickets"] .tickets-search-results {
+        position: static;
+        flex: none;
+        width: auto;
+        max-width: 100%;
+        margin: var(--id-space-3);
+        max-height: min(24rem, 50dvh);
+    }
+}
