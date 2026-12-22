@@ -26,6 +26,8 @@ function clearCached(){
     state.services={};
     state.servicesLoaded=false;
     state.status={};
+    applySyncSettings();
+    renderSettings({});
     ['sharepoint','calendar','onedrive','teams'].forEach(function(tab){renderConnBar(tab)});
     updateStats();
 }
@@ -201,8 +203,11 @@ async function loadOneDrive(folderId,candidateStack){
     } else {setTabStatus('onedrive','error');updateStats()}
 }
 
+var serviceReadSeq=0, settingsReadSeq=0;
 async function loadServices(){
+    var readSeq=++serviceReadSeq;
     var data=await apiCall('/api/o365/services');
+    if(readSeq!==serviceReadSeq)return;
     state.services={};
     if(data&&Array.isArray(data.services)){
         data.services.forEach(function(s){if(s&&s.service)state.services[s.service]=s});
@@ -219,25 +224,32 @@ async function loadServices(){
 function applySyncSettings(){
     var drive=state.services.onedrive||null;
     var driveSel=document.getElementById('sync-onedrive');
-    if(!driveSel||!drive||!drive.sync_minutes)return;
+    var syncBtn=document.querySelector('[data-gb-app="o365"] [data-o365-action="sync-now"]');
+    var canSync=drive&&(drive.state==='connected'||drive.state==='error');
+    if(syncBtn)syncBtn.disabled=!canSync;
+    if(!driveSel)return;
+    driveSel.disabled=!canSync;
+    if(!canSync||!drive.sync_minutes)return;
     var wanted=String(drive.sync_minutes);
-    Array.prototype.forEach.call(driveSel.options||[],function(option){
-        if(option.value===wanted)driveSel.value=wanted;
-    });
+    if(Array.from(driveSel.options).some(function(option){return option.value===wanted}))driveSel.value=wanted;
 }
-
 async function loadSettings(){
-    var data=await apiCall('/api/o365/settings');
+    var readSeq=++settingsReadSeq;
+    var result=await kit.apiCallDetailed('o365','/api/o365/settings');
+    // A successful null response means this workspace has no account.
+    if(readSeq===settingsReadSeq&&result.ok)renderSettings(result.data||{});
+}
+function renderSettings(data){
     var accountEl=document.getElementById('settings-account');
-    var badgeEl=document.getElementById('settings-status');
-    var syncEl=document.getElementById('settings-sync');
-    if(!data) return;
+    var badgeEl=document.getElementById('settings-status'), syncEl=document.getElementById('settings-sync');
     var connected=!!data.connected;
+    var disconnect=document.querySelector('[data-gb-app="o365"] [data-o365-action="disconnect"]');
+    if(disconnect)disconnect.disabled=!connected;
     if(accountEl)accountEl.textContent=connected?(data.account||'o365'):t('oauth-not-connected','Not connected');
     if(badgeEl){
         badgeEl.textContent=connected?t('o365-status-connected','Connected'):t('o365-status-not-connected','Not connected');
         badgeEl.className='o365-badge '+(connected?'o365-badge-connected':'o365-badge-disconnected');
-        badgeEl.style.display='inline-block';
+        badgeEl.style.display=connected?'inline-block':'none';
     }
     if(syncEl)syncEl.textContent=data.last_sync?gbFormatDateTime(new Date(data.last_sync)):t('o365-never','Never');
 }

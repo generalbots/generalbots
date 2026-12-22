@@ -269,6 +269,8 @@ mod meet_4495;
 mod minutes_4498_locale_workflow;
 #[path = "regressions/apps-ui/o365_calendar_create_unavailable_4492.rs"]
 mod o365_calendar_create_unavailable_4492;
+#[path = "regressions/apps-ui/o365_settings.rs"]
+mod o365_settings;
 #[path = "regressions/apps-ui/offline_scripts.rs"]
 mod offline_scripts;
 #[path = "regressions/apps-ui/paper_4489_slash_commands.rs"]
