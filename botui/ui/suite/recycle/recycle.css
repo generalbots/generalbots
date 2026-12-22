@@ -1,5 +1,6 @@
 /* Recycle Bin (#1154) */
 .gb-recycle {
+    container: recycle / inline-size;
     display: flex;
     flex-direction: column;
     height: 100%;
@@ -129,12 +130,27 @@
     padding: var(--id-space-2) var(--id-space-3);
     gap: var(--id-space-2);
 }
-.gb-window-narrow .gb-recycle .recycle-item {
-    flex-wrap: wrap;
-    gap: var(--id-space-2);
-    padding: var(--id-space-2);
+@container recycle (max-width: 600px) {
+    .gb-recycle .recycle-item {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        align-items: start;
+        gap: var(--id-space-2);
+        padding: var(--id-space-2);
+        overflow-wrap: anywhere;
+    }
+    .gb-recycle .recycle-name,
+    .gb-recycle .recycle-dest {
+        white-space: normal;
+        overflow: visible;
+    }
+    .gb-recycle .recycle-time,
+    .gb-recycle .recycle-restore { grid-column: 2; }
+    .gb-recycle .recycle-status-text {
+        min-width: min(12rem, 100%);
+        overflow-wrap: anywhere;
+    }
 }
-.gb-window-narrow .gb-recycle .recycle-main { flex-basis: 100%; }
 .gb-window-narrow .gb-recycle .recycle-list { padding: var(--id-space-2) var(--id-space-3); }
 
 /* Let tall status messages leave the screen along with the toolbar. */
