@@ -177,28 +177,18 @@ function renderBlocklist(data) {
       try {
         const response = await fetch(API_BASE + '/blocklist/' + blockId, { method: 'DELETE' });
         if (!response.ok) throw new Error('HTTP ' + response.status);
+        pendingBlocklistRemovals.delete(blockId);
         state.blocklist = state.blocklist.filter(item => String(item.id) !== blockId);
         showToast(t('fraud-item-removed', 'Item removed from list'));
         await loadBlocklist({ focusIndex: originalIndex, notifyRefreshFailure: true });
       } catch (err) {
         showToast(t('fraud-error-remove-item', 'Error removing item'), 'error');
-        renderBlocklist(state.blocklist);
-        focusBlocklistAction(blockId, originalIndex);
-      } finally {
         pendingBlocklistRemovals.delete(blockId);
+        renderBlocklist(state.blocklist);
+        tables.focusBlocklistAction(fraudRoot, blockId, originalIndex);
       }
     });
   });
-}
-
-function focusBlocklistAction(blockId, index) {
-  const container = document.getElementById('blocklistTableContainer');
-  if (!container) return;
-  const buttons = Array.from(container.querySelectorAll('[data-delete-block]'));
-  const target = buttons.find(button => button.dataset.deleteBlock === String(blockId)) ||
-    (Number.isInteger(index) ? buttons[index] : null) ||
-    container.querySelector('.empty-state');
-  if (target) target.focus();
 }
 
 function renderReports(data) {
@@ -396,7 +386,7 @@ async function loadBlocklist({ focusIndex, notifyRefreshFailure = false } = {}) 
     return false;
   }
   renderBlocklist(state.blocklist);
-  focusBlocklistAction(null, focusIndex);
+  tables.focusBlocklistAction(fraudRoot, null, focusIndex);
   return true;
 }
 

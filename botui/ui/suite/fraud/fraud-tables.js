@@ -67,7 +67,6 @@ window.GBFraudTables = function (t) {
           ' data-rule-id="' + cell(rule.id) + '" aria-label="' + cell(rule.name || rule.nome || t('fraud-col-active', 'Active')) + '" class="rule-toggle"><span class="toggle-slider"></span></label></td>'
         + '</tr>')
     );
-
   }
 
   function blocklist(data, pendingBlocklistRemovals) {
@@ -87,8 +86,20 @@ window.GBFraudTables = function (t) {
           + '</tr>';
       })
     );
-
   }
 
-  return { tableHtml, transactions, rules, blocklist };
+  function focusBlocklistAction(root, blockId, index) {
+    const container = root.querySelector('#blocklistTableContainer');
+    if (!container) return;
+    const buttons = Array.from(container.querySelectorAll('[data-delete-block]'));
+    if (blockId == null && !Number.isInteger(index)) return;
+    const target = buttons.find(button => button.dataset.deleteBlock === String(blockId)) ||
+      (Number.isInteger(index) ? buttons[Math.min(index, buttons.length - 1)] : null) ||
+      container.querySelector('.empty-state');
+    if (!target) return;
+    if (target.classList.contains('empty-state')) target.tabIndex = -1;
+    target.focus();
+  }
+
+  return { tableHtml, transactions, rules, blocklist, focusBlocklistAction };
 };
