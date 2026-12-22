@@ -1179,6 +1179,7 @@ tasks-deadline-blocked-by = { $task } によりブロック中（{ $status }）
 tasks-deadline-actor-owner = タスク担当者
 tasks-deadline-actor-lead = 指定リーダー
 tasks-deadline-actor-blocker = ブロック元タスクの担当者
+tasks-deadline-actor-blocker_owner = ブロック元タスクの担当者
 tasks-deadline-actor-reviewer = レビュー担当者
 tasks-deadline-actor-unassigned = 未割り当て
 tasks-deadline-action-acknowledge = 受領を確認
