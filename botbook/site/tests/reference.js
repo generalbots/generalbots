@@ -53,6 +53,19 @@ for (const { href, pageSlug } of refs) {
   backlinks.set(href, links(page));
 }
 
+// A valid domain page may still be the wrong part of a split schema.
+const tables = read("/12-ecosystem-reference/tables.html");
+const rows = Array.from(tables.matchAll(/<tbody>([\s\S]*?)<\/tbody>/g))
+  .flatMap(([, body]) => Array.from(body.matchAll(/<tr>([\s\S]*?)<\/tr>/g), m => m[1]));
+assert.ok(rows.length > 0, "Database tables index is empty");
+for (const row of rows) {
+  const name = row.match(/<td><code>(\w+)<\/code>/)?.[1];
+  const [target] = links(row);
+  assert.ok(name && target?.startsWith("/12-ecosystem-reference/schema/"), row);
+  const [path, fragment] = target.split("#");
+  assert.ok(fragment === name && ids.get(path)?.has(name), `Wrong definition for ${name}: ${target}`);
+}
+
 let pairs = 0;
 for (const guide of guides) {
   const cover = `/${guide.book}/en/`;

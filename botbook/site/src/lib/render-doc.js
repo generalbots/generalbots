@@ -1,12 +1,30 @@
-import { render } from "astro:content";
+import { getCollection, render } from "astro:content";
+
+// The generated table list links a whole domain to one page. Some domains
+// span several pages, so resolve each table against its published heading.
+async function linkTableDefinitions(html) {
+  const pages = await getCollection("docs", ({ data }) =>
+    data.book === "legacy" && data.pageSlug.startsWith("12-ecosystem-reference/schema/"));
+  const definitions = new Map();
+  for (const { data } of pages) {
+    for (const { depth, text, id } of data.headings) {
+      if (depth === 3) definitions.set(text, `/${data.pageSlug}.html#${id}`);
+    }
+  }
+  return html.replace(/<tr>\s*<td><code>(\w+)<\/code>[\s\S]*?<\/tr>/g, (row, name) => {
+    const target = definitions.get(name);
+    if (!target) throw new Error(`Missing schema definition for ${name}`);
+    return row.replace(/href="[^"]+"/, `href="${target}"`);
+  });
+}
 
 // The shared generators still emit the names of the former Python tools.
 // Keep their output reproducible and show the equivalent commands in Astro.
-export function renderDoc(entry) {
+export async function renderDoc(entry) {
   if (!entry.rendered) return render(entry);
   const ids = new Set(Array.from(entry.rendered.html.matchAll(/\bid="([^"]+)"/g), match => match[1]));
   const cargo = "cargo run --locked --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features";
-  const html = entry.rendered.html
+  let html = entry.rendered.html
     .replace(/python3 scripts\/(gen_(?:api_reference|basic_reference|schema_reference|catalogs))\.py/g,
       `${cargo} tools,audit --bin content-tools -- $1`)
     .replace(/scripts\/(gen_(?:api_reference|basic_reference|schema_reference|catalogs))\.py/g, "content-tools $1")
@@ -25,5 +43,8 @@ export function renderDoc(entry) {
       ids.add(alias);
       return `${heading}<span id="${alias}"></span>`;
     });
+  if (entry.data.pageSlug === "12-ecosystem-reference/tables") {
+    html = await linkTableDefinitions(html);
+  }
   return render({ ...entry, rendered: { ...entry.rendered, html } });
 }
