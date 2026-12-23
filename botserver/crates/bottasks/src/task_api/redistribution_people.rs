@@ -191,7 +191,7 @@ pub(crate) fn default_candidate(user_id: Uuid) -> RedistributionCandidateInput {
         skills_known: false,
         team_id: None,
         project_ids: Vec::new(),
-        weekly_hours: Some(40.0),
+        weekly_hours: None,
         committed_hours: None,
         available_hours: None,
         hours_before_deadline: None,
@@ -202,10 +202,25 @@ pub(crate) fn default_candidate(user_id: Uuid) -> RedistributionCandidateInput {
     }
 }
 
-pub(crate) fn all_active_users(conn: &mut PgConnection) -> Result<Vec<Uuid>, String> {
+pub(crate) fn all_active_users(
+    conn: &mut PgConnection,
+    branch_id: Uuid,
+) -> Result<Vec<Uuid>, String> {
     diesel::sql_query(
-        "SELECT id FROM users WHERE is_active = true ORDER BY id ASC LIMIT 500",
+        "SELECT DISTINCT u.id \
+           FROM people p \
+           JOIN users u \
+             ON u.id = p.user_id \
+             OR (p.user_id IS NULL AND p.email IS NOT NULL \
+                 AND lower(p.email) = lower(u.email)) \
+          WHERE p.branch_id = $1 \
+            AND p.is_active = true \
+            AND u.is_active = true \
+            AND u.id <> '00000000-0000-0000-0000-000000000000' \
+            AND u.email NOT ILIKE 'guest\\_%@anonymous.local' \
+          ORDER BY u.id ASC LIMIT 500",
     )
+    .bind::<SqlUuid, _>(branch_id)
     .load::<UserIdRow>(conn)
     .map(|rows| rows.into_iter().map(|row| row.id).collect())
     .map_err(|error| format!("Active users query error: {error}"))

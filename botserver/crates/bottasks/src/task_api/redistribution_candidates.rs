@@ -203,7 +203,7 @@ pub(crate) fn load_authoritative_candidates(
     now: DateTime<Utc>,
 ) -> Result<Vec<RedistributionCandidateInput>, String> {
     let ids: Vec<Uuid> = if requested.is_empty() {
-        all_active_users(conn)?
+        all_active_users(conn, branch_id)?
     } else {
         requested.iter().map(|candidate| candidate.user_id).collect()
     };
@@ -245,16 +245,12 @@ pub(crate) fn load_authoritative_candidates(
             });
             candidate.skills = skills;
             candidate.skills_known = true;
-            candidate.weekly_hours = Some(
-                parse_weekly_hours(person.custom_fields_text.as_deref()).unwrap_or(40.0),
-            );
+            candidate.weekly_hours =
+                parse_weekly_hours(person.custom_fields_text.as_deref());
             candidate.team_id = person_primary_team(conn, person.person_id)?;
             candidate.on_leave = person_on_leave(conn, branch_id, person.person_id, today)?
                 || (deadline_day != today
                     && person_on_leave(conn, branch_id, person.person_id, deadline_day)?);
-        } else if let Some(input) = input.as_ref() {
-            candidate.on_leave = input.on_leave;
-            candidate.weekly_hours = input.weekly_hours.or(Some(40.0));
         }
         candidate.project_ids = user_projects(conn, user_id)?;
         let mut committed = 0.0;
@@ -271,20 +267,20 @@ pub(crate) fn load_authoritative_candidates(
                 None => unknown = true,
             }
         }
-        let weekly = candidate.weekly_hours.unwrap_or(40.0).max(0.0);
-        let free = (weekly - committed).max(0.0);
+        let available = match candidate.weekly_hours {
+            Some(weekly) if weekly.is_finite() && weekly >= 0.0 && !unknown => {
+                Some((((weekly.max(0.0) - committed).max(0.0)) * 10.0).round() / 10.0)
+            }
+            _ => None,
+        };
         candidate.committed_hours = if unknown {
             None
         } else {
             Some((committed * 10.0).round() / 10.0)
         };
         candidate.active_work_unknown = unknown;
-        candidate.available_hours = if unknown {
-            None
-        } else {
-            Some((free * 10.0).round() / 10.0)
-        };
-        candidate.hours_before_deadline = candidate.available_hours;
+        candidate.available_hours = available;
+        candidate.hours_before_deadline = available;
         candidate.blocked = input.as_ref().is_some_and(|row| row.blocked);
         let owns_successor = branch_tasks.iter().any(|row| {
             row.assignee_id == Some(user_id)

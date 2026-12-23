@@ -15,8 +15,6 @@
     actorId: null,
     selectedBackupId: null,
     users: [],
-    people: [],
-    timeOff: [],
     teams: [],
     projects: [],
     busy: false,
@@ -164,32 +162,36 @@
 
   function loadReferenceData() {
     return Promise.all([
-      fetchJson("/api/directory/users").catch(function () { return { users: [] }; }),
       fetchJson("/api/people?limit=200").catch(function () { return []; }),
-      fetchJson("/api/people/time-off?limit=200").catch(function () { return []; }),
       fetchJson("/api/auth/me").catch(function () { return null; }),
       fetchJson("/api/people/teams").catch(function () { return []; }),
       fetchJson("/api/projects").catch(function () { return []; }),
     ]).then(function (results) {
-      var usersPayload = results[0];
-      var rows = usersPayload && Array.isArray(usersPayload.users) ? usersPayload.users : [];
-      state.users = rows.filter(function (row) {
-        return row && typeof row.id === "string" && row.id;
-      }).map(function (row) {
-        return {
-          id: row.id,
-          username: row.username || "",
-          email: row.email || "",
-          is_active: row.is_active !== false,
-          label: row.username && row.email ? row.username + " · " + row.email : (row.username || row.email || ""),
-        };
-      });
-      state.people = Array.isArray(results[1]) ? results[1] : (results[1] && results[1].people) || [];
-      state.timeOff = Array.isArray(results[2]) ? results[2] : (results[2] && results[2].time_off) || [];
-      var me = results[3];
+      var people = Array.isArray(results[0]) ? results[0] : (results[0] && results[0].people) || [];
+      var me = results[1];
       state.actorId = me && (me.id || me.user_id || me.sub) || null;
-      state.teams = Array.isArray(results[4]) ? results[4] : [];
-      state.projects = Array.isArray(results[5]) ? results[5] : [];
+      state.teams = Array.isArray(results[2]) ? results[2] : [];
+      state.projects = Array.isArray(results[3]) ? results[3] : [];
+      var labels = {};
+      function addLabel(id, name, email, active) {
+        var key = String(id || "");
+        if (!key || labels[key]) return;
+        var display = name && email ? name + " · " + email : (name || email || key);
+        labels[key] = {
+          id: id,
+          username: name || email || "",
+          email: email || "",
+          is_active: active !== false,
+          label: display,
+        };
+      }
+      people.forEach(function (person) {
+        if (!person || !person.user_id) return;
+        var name = [person.first_name, person.last_name].filter(Boolean).join(" ").trim();
+        addLabel(person.user_id, name, person.email, person.is_active);
+      });
+      if (state.actorId) addLabel(state.actorId, "", "", true);
+      state.users = Object.keys(labels).map(function (key) { return labels[key]; });
       DATA.fillOptions("task-redistribute-teams", state.teams, function (team) {
         return team.name || team.id;
       });

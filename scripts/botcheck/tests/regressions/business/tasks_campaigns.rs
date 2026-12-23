@@ -130,6 +130,15 @@ fn redistribution_preview_and_delegated_handoff_are_revision_safe() {
     assert_contains(&people, "people_person_skills", "authoritative skills");
     assert_contains(&people, "people_time_off", "authoritative leave");
     assert_contains(&people, "project_members", "authoritative project membership");
+    assert_contains(&people, "weekly_hours: None", "unknown availability starts unknown");
+    assert_absent(&people, "Some(40.0)", "no fabricated 40h default availability");
+    assert_contains(&candidates, "all_active_users(conn, branch_id)?", "branch-scoped expansion");
+    assert_contains(&people, "u.id <> '00000000-0000-0000-0000-000000000000'", "nil user excluded");
+    assert_contains(&people, "NOT ILIKE 'guest\\\\_%@anonymous.local'", "anonymous guests excluded");
+    assert_absent(&candidates, "unwrap_or(40.0)", "unknown weekly hours not defaulted to 40");
+    assert_absent(&candidates, "or(Some(40.0))", "candidate input never invents capacity");
+    assert_contains(&candidates, "parse_weekly_hours(person.custom_fields_text.as_deref())", "weekly hours from person record only");
+    assert_absent(&types, "default_weekly_hours", "candidate hint default removed");
 
     let handlers = repo_file("botserver/crates/bottasks/src/task_api/redistribution_handlers.rs");
     let support = repo_file("botserver/crates/bottasks/src/task_api/redistribution_support.rs");
@@ -167,6 +176,11 @@ fn redistribution_preview_and_delegated_handoff_are_revision_safe() {
     assert_contains(&ui, "deferTaskRedistribution", "lead can defer");
     assert_contains(&ui, "rejectTaskRedistribution", "lead can reject");
     assert_contains(&ui, "task-redistribute-backup", "candidate selection explained");
+    assert_absent(&ui, "/api/directory/users", "redistribution never loads the full directory");
+    assert_contains(&ui, "addLabel(person.user_id", "labels derived from scoped people");
+    let data = repo_file("botui/ui/suite/tasks/tasks-redistribution-data.js");
+    assert_contains(&data, "return [];", "client sends no directory-sized candidate list");
+    assert_absent(&data, "GBTasksCapacity", "client does not synthesize candidate capacity");
     let html = repo_file("botui/ui/suite/tasks/tasks.html");
     assert_contains(&html, "task-redistribute-modal", "redistribution modal included");
     assert_contains(&html, "tasks-redistribution.js", "redistribution module loaded");
