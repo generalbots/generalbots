@@ -28,6 +28,25 @@ END $$;
 
 DROP INDEX IF EXISTS products_org_id_sku_key;
 
+-- Production may carry duplicate legacy SKUs in one branch (seed/UAT rows).
+-- Normalize blank SKUs and suffix every duplicate after the oldest row so the
+-- branch-scoped unique index always builds without losing catalog rows.
+UPDATE products
+   SET sku = NULL
+ WHERE sku IS NOT NULL AND btrim(sku) = '';
+
+WITH ranked AS (
+    SELECT id,
+           row_number() OVER (PARTITION BY branch_id, sku ORDER BY created_at, id) AS rn
+    FROM products
+    WHERE sku IS NOT NULL
+)
+UPDATE products p
+   SET sku = left(p.sku, 80) || '-dup-' || substr(p.id::text, 1, 8)
+  FROM ranked r
+ WHERE p.id = r.id
+   AND r.rn > 1;
+
 CREATE UNIQUE INDEX IF NOT EXISTS idx_products_branch_sku
     ON products (branch_id, sku)
     WHERE sku IS NOT NULL;
