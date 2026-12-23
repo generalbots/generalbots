@@ -1,0 +1,17 @@
+[package]
+name = "botooxml"
+version.workspace = true
+edition = "2021"
+description = "General Bots pure-Rust OOXML/XML core: envelopes, OPC inventory, source maps, splices, verification and commits"
+license = "MIT"
+authors = ["General Bots"]
+repository = "https://github.com/generalbots/generalbots"
+
+[dependencies]
+# Raw DEFLATE (ZIP method 8) only. flate2's default backend is the pure-Rust
+# miniz_oxide implementation. No renderer, app crate, network, database or
+# native codec dependency.
+flate2 = { workspace = true }
+
+[lints]
+workspace = true
