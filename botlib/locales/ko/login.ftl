@@ -159,3 +159,5 @@ signup-review-summary-intent = 청구 또는 견적 의도
 signup-review-summary-next = 다음 단계
 signup-review-summary-consequence = 진행 내용
 signup-review-password-hidden = 비밀번호는 입력되며 계정 요청과 함께 안전하게 전송됩니다.
+signup-seller-label = 호스트
+signup-offers-label = 게시된 오퍼

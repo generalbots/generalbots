@@ -159,3 +159,5 @@ signup-review-summary-next = Next step
 signup-review-summary-consequence = What happens
 signup-review-password-hidden = Password is entered and will be sent securely with the account request.
 language-switcher-label = Language
+signup-seller-label = Host
+signup-offers-label = Published offers

@@ -159,3 +159,5 @@ signup-review-summary-intent = Intention de facturation ou de devis
 signup-review-summary-next = Étape suivante
 signup-review-summary-consequence = Ce qui se passe
 signup-review-password-hidden = Le mot de passe est saisi et envoyé de manière sécurisée avec la demande de compte.
+signup-seller-label = Hôte
+signup-offers-label = Offres publiées

@@ -159,3 +159,5 @@ signup-review-summary-intent = Намерение оплаты или сметы
 signup-review-summary-next = Следующий шаг
 signup-review-summary-consequence = Что произойдет
 signup-review-password-hidden = Пароль вводится и безопасно отправляется с запросом на создание учетной записи.
+signup-seller-label = Хост
+signup-offers-label = Опубликованные предложения

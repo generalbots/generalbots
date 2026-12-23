@@ -159,3 +159,5 @@ signup-review-summary-intent = Zahlungs- oder Angebotsabsicht
 signup-review-summary-next = Nächster Schritt
 signup-review-summary-consequence = Was passiert
 signup-review-password-hidden = Das Passwort wird eingegeben und sicher mit der Kontoanfrage gesendet.
+signup-seller-label = Host
+signup-offers-label = Veröffentlichte Angebote

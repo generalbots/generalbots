@@ -159,3 +159,5 @@ signup-review-summary-intent = 請求または見積りの内容
 signup-review-summary-next = 次のステップ
 signup-review-summary-consequence = 行われること
 signup-review-password-hidden = パスワードは入力され、アカウント申請とともに安全に送信されます。
+signup-seller-label = ホスト
+signup-offers-label = 公開オファー

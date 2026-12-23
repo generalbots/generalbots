@@ -159,3 +159,5 @@ signup-review-summary-intent = 收费或报价意图
 signup-review-summary-next = 下一步
 signup-review-summary-consequence = 将会发生什么
 signup-review-password-hidden = 密码已输入，并将随账户请求安全发送。
+signup-seller-label = 主机
+signup-offers-label = 已发布的优惠
