@@ -71,7 +71,8 @@ impl TokenSink for Sink {
                     "h1" => state.page.h1 += 1,
                     "a" => {
                         if let Some(href) = tag.attrs.iter().find(|attr| {
-                            attr.name.local.as_ref() == "href" && !attr.value.is_empty()
+                            let local: &str = attr.name.local.as_ref();
+                            local == "href" && !attr.value.is_empty()
                         }) {
                             state.page.hrefs.insert(href.value.to_string());
                         }
@@ -80,7 +81,10 @@ impl TokenSink for Sink {
                         if tag
                             .attrs
                             .iter()
-                            .any(|attr| attr.name.local.as_ref() == "data-pagefind-body")
+                            .any(|attr| {
+                                let local: &str = attr.name.local.as_ref();
+                                local == "data-pagefind-body"
+                            })
                         {
                             state.in_body += 1;
                         }
