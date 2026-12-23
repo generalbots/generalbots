@@ -254,8 +254,13 @@
       }
       if (statOrg) statOrg.replaceChildren(orgLink);
 
-      // Plan badge
-      const currentPlan = orgs.length ? (orgs[0].plan || 'free') : 'free';
+      // Plan badge — prefer the enforced/resolved org plan for the signed-in org.
+      let stats = null;
+      try {
+        const statsRes = await cloudFetch('/api/organizations/current/stats');
+        if (statsRes.ok) stats = await statsRes.json();
+      } catch (_) {}
+      const currentPlan = (stats && stats.plan_id) || (orgs.length ? (orgs[0].plan || 'free') : 'free');
       const badge = document.getElementById('stat-plan-badge');
       const planLabels = {
         free: window.gbT ? gbT('cloud-plan-free', 'Free Plan') : 'Free Plan',
@@ -328,48 +333,40 @@
         if (orgNote) orgNote.textContent = t('cloud-usage-tenant-orgs', 'Tenant admin: unlimited organizations.');
       }
 
-      // Usage bars with plan-aware limits
-      const wsCount = 0;
+      // Usage bars from the same persisted counters and plan limits enforced (#4645).
+      const unlimitedLabel = t('cloud-unlimited', 'Unlimited');
+      const limitValue = function (value) { return value === null || value === undefined ? unlimitedLabel : String(value); };
+      const pctValue = function (used, limit) { return limit === null || limit === undefined || !Number(limit) ? 0 : Math.min((used / Number(limit)) * 100, 100); };
+      const paintBar = function (barId, pct) {
+        const bar = document.getElementById(barId);
+        if (!bar) return;
+        bar.style.width = pct + '%';
+        bar.className = 'usage-bar-fill' + (pct >= 100 ? ' danger' : (pct > 80 ? ' warning' : ''));
+      };
+      const statsValue = function (section, key) {
+        return stats && stats[section] && stats[section][key] !== null && stats[section][key] !== undefined ? stats[section][key] : 0;
+      };
+      const statsLimit = function (section) {
+        return stats && stats[section] ? stats[section].limit : null;
+      };
+      const msgUsed = statsValue('messages', 'used');
+      const msgLimit = statsLimit('messages');
+      document.getElementById('usage-msgs-label').textContent = msgUsed + ' / ' + limitValue(msgLimit);
+      paintBar('usage-msgs-bar', pctValue(msgUsed, msgLimit));
+      const storageUsedMb = statsValue('storage_mb', 'used');
+      const storageLimitMb = statsLimit('storage_mb');
+      const storageLimitLabel = storageLimitMb === null || storageLimitMb === undefined
+        ? unlimitedLabel : Number((Number(storageLimitMb) / 1024).toFixed(2)) + ' GB';
+      document.getElementById('usage-storage-label').textContent = Number((storageUsedMb / 1024).toFixed(2)) + ' GB / ' + storageLimitLabel;
+      paintBar('usage-storage-bar', pctValue(storageUsedMb, storageLimitMb));
+      const wsUsed = statsValue('workspaces', 'used');
+      const wsLimit = statsLimit('workspaces');
+      document.getElementById('usage-ws-label').textContent = wsUsed + ' / ' + limitValue(wsLimit);
+      paintBar('usage-ws-bar', pctValue(wsUsed, wsLimit));
       const orgCount = orgs.length;
-      const storageGB = 0;
-
-      // Load plan limits
-      let planLimits = { messages: 'Unlimited', storage: 50, workspaces: 5, orgs: 5 };
-      try {
-        const plansRes = await cloudFetch('/api/cloud/plans');
-        if (plansRes.ok) {
-          const plansData = await plansRes.json();
-          const planDef = plansData.plans && plansData.plans[currentPlan];
-          if (planDef && planDef.limits) {
-            planLimits = {
-              messages: planDef.limits.messages_per_day == null || planDef.limits.messages_per_day === 0 ? 'Unlimited' : String(planDef.limits.messages_per_day),
-              storage: planDef.limits.storage_mb == null ? 'Unlimited' : String(planDef.limits.storage_mb / 1024),
-              workspaces: planDef.limits.bots == null ? 'Unlimited' : planDef.limits.bots,
-              orgs: planDef.limits.users == null ? 'Unlimited' : planDef.limits.users,
-            };
-          }
-        }
-      } catch(_) {}
-
-      const msgLimit = planLimits.messages;
-      document.getElementById('usage-msgs-label').textContent = '0 / ' + msgLimit;
-      document.getElementById('usage-msgs-bar').style.width = '5%';
-      document.getElementById('usage-msgs-bar').className = 'usage-bar-fill';
-
-      document.getElementById('usage-storage-label').textContent = planLimits.storage === 'Unlimited' ? '0 GB / ' + t('cloud-unlimited', 'Unlimited') : '0 GB / ' + planLimits.storage + ' GB';
-      const storagePct = planLimits.storage === 'Unlimited' ? 0 : Math.min((storageGB / planLimits.storage) * 100, 100);
-      document.getElementById('usage-storage-bar').style.width = storagePct + '%';
-      document.getElementById('usage-storage-bar').className = 'usage-bar-fill' + (storagePct > 80 ? ' warning' : '');
-
-      document.getElementById('usage-ws-label').textContent = planLimits.workspaces === 'Unlimited' ? '0 / ' + t('cloud-unlimited', 'Unlimited') : wsCount + ' / ' + planLimits.workspaces;
-      const wsPct = planLimits.workspaces === 'Unlimited' ? 0 : Math.min((wsCount / planLimits.workspaces) * 100, 100);
-      document.getElementById('usage-ws-bar').style.width = wsPct + '%';
-      document.getElementById('usage-ws-bar').className = 'usage-bar-fill' + (wsPct > 80 ? ' warning' : '');
-
-      document.getElementById('usage-org-label').textContent = planLimits.orgs === 'Unlimited' ? orgCount + ' / ' + t('cloud-unlimited', 'Unlimited') : orgCount + ' / ' + planLimits.orgs;
-      const orgPct = planLimits.orgs === 'Unlimited' ? 0 : Math.min((orgCount / planLimits.orgs) * 100, 100);
-      document.getElementById('usage-org-bar').style.width = orgPct + '%';
-      document.getElementById('usage-org-bar').className = 'usage-bar-fill' + (orgPct > 80 ? ' warning' : '');
+      const orgLimit = statsLimit('users');
+      document.getElementById('usage-org-label').textContent = orgCount + ' / ' + limitValue(orgLimit);
+      paintBar('usage-org-bar', pctValue(orgCount, orgLimit));
 
       // Recent services
       if (services.length > 0) {

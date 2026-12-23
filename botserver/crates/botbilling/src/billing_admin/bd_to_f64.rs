@@ -31,36 +31,76 @@ pub fn configure_admin_billing_routes() -> Router<Arc<BillingApiState>> {
         .route("/api/ui/billing/dashboard/bot-usage", get(handle_dashboard_bot_usage))
         .route("/api/ui/billing/dashboard/recent-invoices", get(handle_dashboard_recent_invoices))
 }
-pub async fn handle_usage(State(state): State<Arc<BillingApiState>>) -> impl IntoResponse {
+pub async fn handle_usage(
+    State(state): State<Arc<BillingApiState>>,
+    headers: axum::http::HeaderMap,
+    auth_user: Option<axum::Extension<botsecurity_auth::AuthenticatedUser>>,
+) -> impl IntoResponse {
     let branch = branch_id(&state);
     let manager = crate::quotas::QuotaManager::new_persistent((*state.pool).clone());
-    let scope = manager
-        .resolve_organization_scope(None, Some(branch))
-        .await
-        .unwrap_or_else(|_| crate::quotas::ResolvedQuotaScope {
-            org_id: Uuid::nil(),
-            branch_id: Some(branch),
-            plan_id: "free".to_string(),
-            limits: crate::quotas::resolve_plan(None).1,
-        });
+    let user_org = auth_user
+        .as_ref()
+        .and_then(|axum::Extension(user)| user.organization_id);
+    let current_bot = auth_user
+        .as_ref()
+        .and_then(|axum::Extension(user)| user.current_bot_id);
+    let resolved = crate::quotas::resolve_request_org_branch(
+        &state.pool,
+        user_org,
+        current_bot,
+        &headers,
+    )
+    .ok();
+    let scoped = match resolved {
+        Some((org_id, branch_id)) => manager
+            .resolve_organization_scope(Some(org_id), branch_id)
+            .await
+            .ok(),
+        None => manager
+            .resolve_organization_scope(None, Some(branch))
+            .await
+            .ok(),
+    };
+    let scope = scoped.unwrap_or_else(|| crate::quotas::ResolvedQuotaScope {
+        org_id: Uuid::nil(),
+        branch_id: Some(branch),
+        plan_id: "free".to_string(),
+        limits: crate::quotas::resolve_plan(None).1,
+    });
     let usage = manager
         .get_quotas(scope.org_id)
         .await
         .map(|quotas| quotas.usage)
         .unwrap_or_default();
 
-    let bots: i64 = state
+    let (bots, storage_bytes_db): (i64, i64) = state
         .pool
         .get()
         .ok()
-        .and_then(|mut conn| {
-            diesel::sql_query("SELECT COUNT(*)::bigint AS count FROM bots WHERE branch_id = $1")
-                .bind::<diesel::sql_types::Uuid, _>(branch)
-                .get_result::<CountRow>(&mut conn)
-                .ok()
-                .map(|r| r.count)
+        .map(|mut conn| {
+            let bots = diesel::sql_query(
+                "SELECT COUNT(*)::bigint AS count FROM bots \
+                 WHERE org_id = $1 AND COALESCE(is_active, true) = true",
+            )
+            .bind::<diesel::sql_types::Uuid, _>(scope.org_id)
+            .get_result::<CountRow>(&mut conn)
+            .ok()
+            .map(|r| r.count)
+            .unwrap_or(0);
+            let storage = diesel::sql_query(
+                "SELECT COALESCE(SUM(df.file_size), 0)::bigint AS count FROM drive_files df \
+                 JOIN branches b ON b.id = df.branch_id \
+                 WHERE b.org_id = $1 AND df.file_size IS NOT NULL",
+            )
+            .bind::<diesel::sql_types::Uuid, _>(scope.org_id)
+            .get_result::<CountRow>(&mut conn)
+            .ok()
+            .map(|r| r.count)
+            .unwrap_or(0);
+            (bots, storage)
         })
-        .unwrap_or(0);
+        .unwrap_or((0, 0));
+    let storage_bytes = usage.storage_bytes.max(storage_bytes_db.max(0) as u64);
 
     let label = |value: crate::LimitValue| -> String {
         match value {
@@ -68,7 +108,7 @@ pub async fn handle_usage(State(state): State<Arc<BillingApiState>>) -> impl Int
             crate::LimitValue::Unlimited => "Unlimited".to_string(),
         }
     };
-    let storage_gb = usage.storage_bytes as f64 / 1_073_741_824.0;
+    let storage_gb = storage_bytes as f64 / 1_073_741_824.0;
     let storage_limit_label = match scope.limits.storage_bytes {
         crate::LimitValue::Limited(bytes) => format!("{:.2} GB", bytes as f64 / 1_073_741_824.0),
         crate::LimitValue::Unlimited => "Unlimited".to_string(),
@@ -85,6 +125,7 @@ pub async fn handle_usage(State(state): State<Arc<BillingApiState>>) -> impl Int
         message_limit = label(scope.limits.messages_per_day),
         api_calls = usage.api_calls_today,
         api_limit = label(scope.limits.api_calls_per_day),
+        bots = bots,
         bot_limit = label(scope.limits.bots),
     ))
 }

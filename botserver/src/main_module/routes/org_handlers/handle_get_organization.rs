@@ -66,50 +66,33 @@ pub async fn handle_get_org_stats(
 ) -> Result<Json<serde_json::Value>, (axum::http::StatusCode, Json<serde_json::Value>)> {
     let mut users_total: i64 = 0;
     let mut bots_total: i64 = 0;
-
-    if let Some(auth) = state.auth_service.as_ref() {
-        let auth_service = auth.lock().await;
-        if let Ok(data) = auth_service.list_users(1000, 0).await {
-            users_total = data.as_array().map(|a| a.len() as i64).unwrap_or(0);
-        }
-    }
-
-    if let Ok(mut conn) = state.conn.get() {
-        use botcore::shared::models::schema::bots::dsl::*;
-        if let Ok(count) = bots.count().get_result::<i64>(&mut conn) {
-            bots_total = count;
-        }
-    }
-
+    let mut workspaces_total: i64 = 0;
     let mut kb_total: i64 = 0;
     let mut storage_bytes: i64 = 0;
+    let mut messages_used: u64 = 0;
+    let mut api_calls_used: u64 = 0;
+    let plan_id: String;
+    let users_limit: serde_json::Value;
+    let bots_limit: serde_json::Value;
+    let kb_limit: serde_json::Value;
+    let storage_limit: serde_json::Value;
+    let messages_limit: serde_json::Value;
+    let api_calls_limit: serde_json::Value;
 
-    if let Ok(mut conn) = state.conn.get() {
-        use botcore::shared::models::schema::drive_files::dsl::*;
-        if let Ok(count) = drive_files
-            .filter(file_type.eq("gbkb"))
-            .count()
-            .get_result::<i64>(&mut conn)
-        {
-            kb_total = count;
-        }
-        if let Ok(bytes) = drive_files
-            .filter(file_size.is_not_null())
-            .select(diesel::dsl::sql::<diesel::sql_types::BigInt>(
-                "COALESCE(SUM(file_size), 0)",
-            ))
-            .first::<i64>(&mut conn)
-        {
-            storage_bytes = bytes;
-        }
-    }
-
-    let storage_mb_val = storage_bytes / 1_048_576;
-
-    // #4645 — report the same plan-derived limits the quota middleware
-    // enforces (including billing_quota_settings overrides), not constants.
     #[cfg(feature = "billing")]
-    let (plan_id, users_limit, bots_limit, kb_limit, storage_limit) = {
+    {
+        #[derive(diesel::QueryableByName)]
+        struct CountRow {
+            #[diesel(sql_type = diesel::sql_types::BigInt)]
+            count: i64,
+        }
+        #[derive(diesel::QueryableByName)]
+        struct BytesRow {
+            #[diesel(sql_type = diesel::sql_types::BigInt)]
+            total: i64,
+        }
+        use diesel::RunQueryDsl;
+
         let manager = botbilling::quotas::QuotaManager::new_persistent(state.conn.clone());
         let user_org = auth_user
             .as_ref()
@@ -117,55 +100,150 @@ pub async fn handle_get_org_stats(
         let current_bot = auth_user
             .as_ref()
             .and_then(|axum::Extension(user)| user.current_bot_id);
-        let resolved = match botbilling::quotas::resolve_request_org_branch(
+        let resolved = botbilling::quotas::resolve_request_org_branch(
             &state.conn,
             user_org,
             current_bot,
             &headers,
-        ) {
-            Ok((org_id, branch_id)) => manager
+        )
+        .ok();
+        let (org_id, scope) = match resolved {
+            Some((org_id, branch_id)) => match manager
                 .resolve_organization_scope(Some(org_id), branch_id)
                 .await
-                .ok(),
-            Err(_) => None,
+            {
+                Ok(scope) => (org_id, Some(scope)),
+                Err(_) => (org_id, None),
+            },
+            None => (uuid::Uuid::nil(), None),
         };
-        let (plan_id, limits) = match resolved {
+        let (effective_plan, limits) = match scope {
             Some(scope) => (scope.plan_id, scope.limits),
             None => botbilling::quotas::resolve_plan(None),
         };
+        plan_id = effective_plan;
+
+        if let Ok(mut conn) = state.conn.get() {
+            if let Ok(row) = diesel::sql_query(
+                "SELECT COUNT(*)::bigint AS count FROM user_organizations WHERE org_id = $1",
+            )
+            .bind::<diesel::sql_types::Uuid, _>(org_id)
+            .get_result::<CountRow>(&mut conn)
+            {
+                users_total = row.count;
+            }
+            if let Ok(row) = diesel::sql_query(
+                "SELECT COUNT(*)::bigint AS count FROM bots \
+                 WHERE org_id = $1 AND COALESCE(is_active, true) = true",
+            )
+            .bind::<diesel::sql_types::Uuid, _>(org_id)
+            .get_result::<CountRow>(&mut conn)
+            {
+                bots_total = row.count;
+            }
+            if let Ok(row) = diesel::sql_query(
+                "SELECT COUNT(*)::bigint AS count FROM cloud_workspaces WHERE org_id = $1",
+            )
+            .bind::<diesel::sql_types::Uuid, _>(org_id)
+            .get_result::<CountRow>(&mut conn)
+            {
+                workspaces_total = row.count;
+            }
+            if let Ok(row) = diesel::sql_query(
+                "SELECT COUNT(*)::bigint AS count FROM drive_files df \
+                 JOIN branches b ON b.id = df.branch_id \
+                 WHERE b.org_id = $1 AND df.file_type = 'gbkb' \
+                   AND COALESCE(df.file_path, '') NOT LIKE '.trash/%'",
+            )
+            .bind::<diesel::sql_types::Uuid, _>(org_id)
+            .get_result::<CountRow>(&mut conn)
+            {
+                kb_total = row.count;
+            }
+            if let Ok(row) = diesel::sql_query(
+                "SELECT COALESCE(SUM(df.file_size), 0)::bigint AS total FROM drive_files df \
+                 JOIN branches b ON b.id = df.branch_id \
+                 WHERE b.org_id = $1 AND df.file_size IS NOT NULL",
+            )
+            .bind::<diesel::sql_types::Uuid, _>(org_id)
+            .get_result::<BytesRow>(&mut conn)
+            {
+                storage_bytes = row.total.max(0);
+            }
+        }
+        if let Some(quotas) = manager.get_quotas(org_id).await {
+            messages_used = quotas.usage.messages_today;
+            api_calls_used = quotas.usage.api_calls_today;
+        }
+
         let limit_json = |value: botbilling::LimitValue| -> serde_json::Value {
             match value {
                 botbilling::LimitValue::Limited(limit) => serde_json::json!(limit),
                 botbilling::LimitValue::Unlimited => serde_json::Value::Null,
             }
         };
-        let storage_mb = match limits.storage_bytes {
-            botbilling::LimitValue::Limited(bytes) => {
-                serde_json::json!(bytes / 1_048_576)
-            }
+        users_limit = limit_json(limits.users);
+        bots_limit = limit_json(limits.bots);
+        kb_limit = limit_json(limits.kb_documents);
+        storage_limit = match limits.storage_bytes {
+            botbilling::LimitValue::Limited(bytes) => serde_json::json!(bytes / 1_048_576),
             botbilling::LimitValue::Unlimited => serde_json::Value::Null,
         };
-        (
-            plan_id,
-            limit_json(limits.users),
-            limit_json(limits.bots),
-            limit_json(limits.kb_documents),
-            storage_mb,
-        )
-    };
+        messages_limit = limit_json(limits.messages_per_day);
+        api_calls_limit = limit_json(limits.api_calls_per_day);
+    }
+
     #[cfg(not(feature = "billing"))]
-    let (plan_id, users_limit, bots_limit, kb_limit, storage_limit) = (
-        "unknown".to_string(),
-        serde_json::Value::Null,
-        serde_json::Value::Null,
-        serde_json::Value::Null,
-        serde_json::Value::Null,
-    );
+    {
+        if let Some(auth) = state.auth_service.as_ref() {
+            let auth_service = auth.lock().await;
+            if let Ok(data) = auth_service.list_users(1000, 0).await {
+                users_total = data.as_array().map(|a| a.len() as i64).unwrap_or(0);
+            }
+        }
+        if let Ok(mut conn) = state.conn.get() {
+            use botcore::shared::models::schema::bots::dsl::*;
+            if let Ok(count) = bots.count().get_result::<i64>(&mut conn) {
+                bots_total = count;
+            }
+        }
+        if let Ok(mut conn) = state.conn.get() {
+            use botcore::shared::models::schema::drive_files::dsl::*;
+            if let Ok(count) = drive_files
+                .filter(file_type.eq("gbkb"))
+                .count()
+                .get_result::<i64>(&mut conn)
+            {
+                kb_total = count;
+            }
+            if let Ok(bytes) = drive_files
+                .filter(file_size.is_not_null())
+                .select(diesel::dsl::sql::<diesel::sql_types::BigInt>(
+                    "COALESCE(SUM(file_size), 0)",
+                ))
+                .first::<i64>(&mut conn)
+            {
+                storage_bytes = bytes;
+            }
+        }
+        plan_id = "unknown".to_string();
+        users_limit = serde_json::Value::Null;
+        bots_limit = serde_json::Value::Null;
+        kb_limit = serde_json::Value::Null;
+        storage_limit = serde_json::Value::Null;
+        messages_limit = serde_json::Value::Null;
+        api_calls_limit = serde_json::Value::Null;
+    }
+
+    let storage_mb_val = storage_bytes / 1_048_576;
 
     Ok(Json(serde_json::json!({
         "plan_id": plan_id,
+        "messages": { "used": messages_used, "limit": messages_limit },
+        "api_calls": { "used": api_calls_used, "limit": api_calls_limit },
         "users": { "used": users_total, "limit": users_limit },
-        "bots": { "used": bots_total, "limit": bots_limit },
+        "bots": { "used": bots_total, "limit": bots_limit.clone() },
+        "workspaces": { "used": workspaces_total, "limit": bots_limit },
         "kb_documents": { "used": kb_total, "limit": kb_limit },
         "storage_mb": { "used": storage_mb_val, "limit": storage_limit }
     })))
