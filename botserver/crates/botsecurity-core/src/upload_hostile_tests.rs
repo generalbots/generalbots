@@ -16,6 +16,19 @@ fn zip_with(entries: &[(&str, Vec<u8>)]) -> Vec<u8> {
     writer.finish().expect("test zip must finish").into_inner()
 }
 
+fn zip_with_stored(entries: &[(&str, Vec<u8>)]) -> Vec<u8> {
+    let mut writer = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    for (name, body) in entries {
+        let options = zip::write::FileOptions::<()>::default()
+            .compression_method(zip::CompressionMethod::Stored);
+        writer
+            .start_file(*name, options)
+            .expect("test zip entry must start");
+        writer.write_all(body).expect("test zip entry must write");
+    }
+    writer.finish().expect("test zip must finish").into_inner()
+}
+
 fn docx() -> Vec<u8> {
     zip_with(&[
         ("[Content_Types].xml", b"<Types/>".to_vec()),
@@ -279,6 +292,132 @@ fn malformed_and_truncated_zip_streams_are_typed_refusals() {
             "{label}: unexpected refusal {error:?}"
         );
     }
+}
+
+#[test]
+fn duplicate_and_case_folded_member_aliases_are_refused_typed() {
+    for (label, entries) in [
+        (
+            "case-folded",
+            vec![
+                ("word/document.xml", b"<w:document/>".to_vec()),
+                ("WORD/Document.xml", b"<w:document/>".to_vec()),
+            ],
+        ),
+        (
+            "dot-prefix-and-backslash",
+            vec![
+                ("word/document.xml", b"<w:document/>".to_vec()),
+                ("./word\\document.xml", b"<w:document/>".to_vec()),
+            ],
+        ),
+    ] {
+        let bytes = zip_with(&entries);
+        let error = inspect_hostile_upload_with(&bytes, "alias.docx", &policy_allowing_unscanned())
+            .expect_err("duplicate member alias must be refused");
+        assert!(
+            matches!(
+                error,
+                UploadError::ArchiveUnsafe {
+                    reason: "duplicate entry alias"
+                }
+            ),
+            "{label}: unexpected refusal {error:?}"
+        );
+    }
+}
+
+#[test]
+fn deep_xml_over_the_depth_budget_is_refused_typed() {
+    let depth = 300;
+    let xml = format!(
+        "<root>{}payload{}</root>",
+        "<x>".repeat(depth),
+        "</x>".repeat(depth)
+    );
+    let bytes = zip_with_stored(&[("word/document.xml", xml.into_bytes())]);
+    let error = inspect_hostile_upload_with(&bytes, "deep.docx", &policy_allowing_unscanned())
+        .expect_err("deep XML must be refused");
+    assert!(
+        matches!(
+            error,
+            UploadError::ArchiveUnsafe {
+                reason: "xml depth"
+            }
+        ),
+        "unexpected refusal {error:?}"
+    );
+}
+
+#[test]
+fn relationship_cycles_beyond_the_budget_are_refused_typed() {
+    let three_cycle = zip_with(&[
+        ("[Content_Types].xml", b"<Types/>".to_vec()),
+        ("word/a.xml", b"<a/>".to_vec()),
+        ("word/b.xml", b"<b/>".to_vec()),
+        ("word/c.xml", b"<c/>".to_vec()),
+        (
+            "word/_rels/a.xml.rels",
+            br#"<Relationships><Relationship Id="rId1" Target="b.xml"/></Relationships>"#.to_vec(),
+        ),
+        (
+            "word/_rels/b.xml.rels",
+            br#"<Relationships><Relationship Id="rId1" Target="c.xml"/></Relationships>"#.to_vec(),
+        ),
+        (
+            "word/_rels/c.xml.rels",
+            br#"<Relationships><Relationship Id="rId1" Target="a.xml"/></Relationships>"#.to_vec(),
+        ),
+    ]);
+    let error = inspect_hostile_upload_with(&three_cycle, "cycle.docx", &policy_allowing_unscanned())
+        .expect_err("three-node relationship cycle must be refused");
+    assert!(
+        matches!(
+            error,
+            UploadError::ArchiveUnsafe {
+                reason: "relationship cycle"
+            }
+        ),
+        "unexpected refusal {error:?}"
+    );
+
+    let self_loop = zip_with(&[
+        ("word/a.xml", b"<a/>".to_vec()),
+        (
+            "word/_rels/a.xml.rels",
+            br#"<Relationships><Relationship Id="rId1" Target="a.xml"/></Relationships>"#.to_vec(),
+        ),
+    ]);
+    let error = inspect_hostile_upload_with(&self_loop, "self.docx", &policy_allowing_unscanned())
+        .expect_err("self relationship cycle must be refused");
+    assert!(
+        matches!(
+            error,
+            UploadError::ArchiveUnsafe {
+                reason: "relationship cycle"
+            }
+        ),
+        "unexpected refusal {error:?}"
+    );
+}
+
+#[test]
+fn valid_presentation_master_layout_two_cycle_is_accepted() {
+    let valid = zip_with(&[
+        ("[Content_Types].xml", b"<Types/>".to_vec()),
+        ("ppt/slideMasters/slideMaster1.xml", b"<p:sldMaster/>".to_vec()),
+        (
+            "ppt/slideMasters/_rels/slideMaster1.xml.rels",
+            br#"<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/></Relationships>"#.to_vec(),
+        ),
+        ("ppt/slideLayouts/slideLayout1.xml", b"<p:sldLayout/>".to_vec()),
+        (
+            "ppt/slideLayouts/_rels/slideLayout1.xml.rels",
+            br#"<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" Target="../slideMasters/slideMaster1.xml"/></Relationships>"#.to_vec(),
+        ),
+    ]);
+    inspect_hostile_upload_with(&valid, "valid.pptx", &policy_allowing_unscanned())
+        .expect("valid master/layout two-node relationship cycle must stay accepted");
 }
 
 #[test]

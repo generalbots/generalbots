@@ -282,7 +282,9 @@ fn verify_one_package(
     if id.is_empty() {
         errors.push(format!("{}: missing case id", label));
     }
-    if !matches!(format.as_str(), "docx" | "xlsx" | "pptx") {
+    if !matches!(format.as_str(), "docx" | "xlsx" | "pptx")
+        && !super::project_xml::is_project_kind(&format)
+    {
         errors.push(format!("{}: unsupported format {:?}", label, format));
     }
     let source = case.get("source").cloned().unwrap_or(Value::Null);
@@ -353,6 +355,59 @@ fn verify_one_package(
                 bytes.len()
             ));
         }
+    }
+    if super::project_xml::is_project_kind(&format) {
+        let snapshot = match super::project_xml::snapshot_from_bytes(&bytes) {
+            Ok(snapshot) => snapshot,
+            Err(error) => {
+                errors.push(format!(
+                    "{}: unreadable project XML {}: {}",
+                    label, id, error
+                ));
+                info.insert("status".to_string(), Value::String("unreadable".to_string()));
+                return Ok((info, errors));
+            }
+        };
+        info.insert("parts".to_string(), Value::from(1_u64));
+        info.insert("relationships".to_string(), Value::from(0_u64));
+        info.insert("external_relationships".to_string(), Value::from(0_u64));
+        if require_structure {
+            if let Some(expected) = case.get("expected_structure") {
+                let structure_errors =
+                    super::project_xml::validate_expected_structure(&bytes, expected);
+                if !structure_errors.is_empty() {
+                    for err in &structure_errors {
+                        errors.push(format!("{}: {}: {}", label, id, err));
+                    }
+                    info.insert(
+                        "structure_errors".to_string(),
+                        Value::Array(
+                            structure_errors
+                                .iter()
+                                .map(|e| Value::String(e.clone()))
+                                .collect(),
+                        ),
+                    );
+                }
+            } else {
+                errors.push(format!("{}: {}: missing expected_structure", label, id));
+            }
+            let mut count_map = Map::new();
+            for (key, value) in &snapshot {
+                if let Some(tag) = key.strip_prefix("count.") {
+                    if let Ok(count) = value.parse::<i64>() {
+                        count_map.insert(tag.to_string(), Value::Number(count.into()));
+                    }
+                }
+            }
+            info.insert("counts".to_string(), Value::Object(count_map));
+        }
+        if errors.is_empty() {
+            info.insert("status".to_string(), Value::String("pinned-ok".to_string()));
+        } else {
+            info.insert("status".to_string(), Value::String("failed".to_string()));
+        }
+        return Ok((info, errors));
     }
     let pkg = match load_package_bytes(&bytes, &format) {
         Ok(p) => p,
@@ -699,7 +754,20 @@ fn run_verify_manifest(opts: &CliOpts) -> i32 {
         }
     };
     let root = resolve_root(opts, manifest_path);
-    let report = match build_verify_report(manifest_path, &root, opts.cache.as_deref(), true) {
+    let require_corpus_completeness = read_manifest(manifest_path)
+        .ok()
+        .and_then(|manifest| {
+            manifest
+                .get("require_corpus_completeness")
+                .and_then(Value::as_bool)
+        })
+        .unwrap_or(true);
+    let report = match build_verify_report(
+        manifest_path,
+        &root,
+        opts.cache.as_deref(),
+        require_corpus_completeness,
+    ) {
         Ok(r) => r,
         Err(e) => {
             eprintln!("error: {}", e);
@@ -2568,7 +2636,8 @@ fn run_negative_controls(opts: &CliOpts) -> i32 {
 pub fn self_test() -> bool {
     let controls = builtin_negative_controls();
     let harmless = harmless_controls();
-    let mut ok = true;
+    let project_ok = super::project_xml_self_test::self_test();
+    let mut ok = project_ok;
     for control in &controls {
         let passed = control.passed();
         println!(

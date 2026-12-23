@@ -133,6 +133,36 @@ pub fn cases() -> Vec<MaliciousCase> {
     )]);
     let nested_inner = zip_with(&[("inner.txt", b"inner".to_vec())]);
     let nested = zip_with(&[("embedded.zip", nested_inner)]);
+    let alias = zip_with(&[
+        ("word/document.xml", b"<w:document/>".to_vec()),
+        ("WORD/Document.xml", b"<w:document/>".to_vec()),
+    ]);
+    let deep_xml = zip_with_stored(&[(
+        "word/document.xml",
+        format!(
+            "<root>{}payload{}</root>",
+            "<x>".repeat(300),
+            "</x>".repeat(300)
+        )
+        .into_bytes(),
+    )]);
+    let relationship_cycle = zip_with(&[
+        ("word/a.xml", b"<a/>".to_vec()),
+        ("word/b.xml", b"<b/>".to_vec()),
+        ("word/c.xml", b"<c/>".to_vec()),
+        (
+            "word/_rels/a.xml.rels",
+            br#"<Relationships><Relationship Id="rId1" Target="b.xml"/></Relationships>"#.to_vec(),
+        ),
+        (
+            "word/_rels/b.xml.rels",
+            br#"<Relationships><Relationship Id="rId1" Target="c.xml"/></Relationships>"#.to_vec(),
+        ),
+        (
+            "word/_rels/c.xml.rels",
+            br#"<Relationships><Relationship Id="rId1" Target="a.xml"/></Relationships>"#.to_vec(),
+        ),
+    ]);
     let malware = zip_with_stored(&[(
         "word/document.xml",
         b"X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*".to_vec(),
@@ -199,6 +229,27 @@ pub fn cases() -> Vec<MaliciousCase> {
             bytes: nested,
             policy: HostileFilePolicy::default(),
             expected: ExpectedRefusal::Nested,
+            use_scanner: false,
+        },
+        MaliciousCase {
+            name: "duplicate-entry-alias",
+            bytes: alias,
+            policy: HostileFilePolicy::default(),
+            expected: ExpectedRefusal::ArchiveUnsafe,
+            use_scanner: false,
+        },
+        MaliciousCase {
+            name: "xml-depth-budget",
+            bytes: deep_xml,
+            policy: HostileFilePolicy::default(),
+            expected: ExpectedRefusal::ArchiveUnsafe,
+            use_scanner: false,
+        },
+        MaliciousCase {
+            name: "relationship-cycle-budget",
+            bytes: relationship_cycle,
+            policy: HostileFilePolicy::default(),
+            expected: ExpectedRefusal::ArchiveUnsafe,
             use_scanner: false,
         },
         MaliciousCase {
