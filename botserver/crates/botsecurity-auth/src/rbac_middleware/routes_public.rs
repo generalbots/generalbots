@@ -156,6 +156,13 @@ pub(crate) fn anonymous_routes() -> Vec<RoutePermission> {
         RoutePermission::new("/api/cloud/provider/offers", "POST", ""),
         RoutePermission::new("/api/cloud/provider/offers/**", "PUT", ""),
         RoutePermission::new("/api/cloud/provider/offers/**", "POST", ""),
+        // #4239 — delegated provider workspace/customer operations. Every
+        // handler resolves the caller's provider grant and required scope, so
+        // RBAC admits authenticated callers instead of returning 403 before
+        // the handler can answer with a typed provider error.
+        RoutePermission::new("/api/cloud/provider/workspaces", "GET", ""),
+        RoutePermission::new("/api/cloud/provider/workspaces/**", "GET", ""),
+        RoutePermission::new("/api/cloud/provider/workspaces/**", "POST", ""),
         RoutePermission::new("/api/cloud/payment-cards", "GET", ""),
         RoutePermission::new("/api/cloud/payment-cards", "POST", ""),
         RoutePermission::new("/api/cloud/payment-cards/setup", "POST", ""),

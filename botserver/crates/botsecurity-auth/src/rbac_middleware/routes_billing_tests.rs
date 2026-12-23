@@ -116,3 +116,51 @@ async fn quote_checkout_routes_are_registered_and_scoped() {
         "the verified return page endpoint stays readable for signed-in buyers"
     );
 }
+
+/// #4239 — delegated provider workspace routes were mounted without RBAC
+/// entries, so every provider staff request hit "No matching route permission
+/// found" before the grant check ran. RBAC admits authenticated callers; the
+/// handlers still enforce provider grants/scopes and deny anonymous requests.
+#[tokio::test]
+async fn provider_workspace_routes_are_registered_for_authenticated_staff() {
+    let manager = RbacManager::with_defaults();
+    manager.register_routes(build_default_route_permissions()).await;
+    let anonymous = AuthenticatedUser::anonymous();
+    let provider_id = Uuid::new_v4();
+    let reads = [
+        "/api/cloud/provider/workspaces".to_string(),
+        format!("/api/cloud/provider/workspaces/{provider_id}/overview"),
+        format!("/api/cloud/provider/workspaces/{provider_id}/onboarding"),
+        format!("/api/cloud/provider/workspaces/{provider_id}/customers"),
+        format!("/api/cloud/provider/workspaces/{provider_id}/grants"),
+        format!("/api/cloud/provider/workspaces/{provider_id}/products"),
+        format!("/api/cloud/provider/workspaces/{provider_id}/billing/invoices"),
+    ];
+    for path in &reads {
+        assert!(
+            manager.check_route_access(path, "GET", &user()).await.is_allowed(),
+            "GET {path} must reach the provider grant check for an authenticated user"
+        );
+        assert!(
+            !manager.check_route_access(path, "GET", &anonymous).await.is_allowed(),
+            "GET {path} must deny anonymous callers"
+        );
+    }
+    let writes = [
+        format!("/api/cloud/provider/workspaces/{provider_id}/grants"),
+        format!("/api/cloud/provider/workspaces/{provider_id}/offers"),
+        format!("/api/cloud/provider/workspaces/{provider_id}/quotes"),
+        format!("/api/cloud/provider/workspaces/{provider_id}/financial-actions"),
+        format!("/api/cloud/provider/workspaces/{provider_id}/customers/{}/retry", Uuid::new_v4()),
+    ];
+    for path in &writes {
+        assert!(
+            manager.check_route_access(path, "POST", &user()).await.is_allowed(),
+            "POST {path} must reach provider scope enforcement for an authenticated user"
+        );
+        assert!(
+            !manager.check_route_access(path, "POST", &anonymous).await.is_allowed(),
+            "POST {path} must deny anonymous callers"
+        );
+    }
+}

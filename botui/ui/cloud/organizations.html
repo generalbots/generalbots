@@ -75,6 +75,7 @@
 <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/suite/assets/icons/apple-touch-icon.png">
   <link rel="stylesheet" href="/cloud/css/cloud-responsive.css?v=1">
+  <link rel="stylesheet" href="/cloud/css/cloud-provider-workspace.css?v=1">
 </head>
 <body class="mgmt-layout">
 
@@ -86,6 +87,7 @@
         <button class="btn btn-primary btn-sm" onclick="showCreateOrg()" data-i18n="cloud-orgs-new">+ New Organization</button>
       </div>
     </div>
+    <section id="provider-workspace" class="provider-workspace" data-provider-workspace hidden aria-label="Provider workspace" data-i18n-aria-label="cloud-provider-title"></section>
     <div style="padding:2rem" id="page-content">
       <div class="org-grid" id="org-list"></div>
     </div>
@@ -232,5 +234,10 @@
 <script src="/suite/js/gb-open.js?v=1"></script>
 <script src="/cloud/js/gb-shared.js"></script>
 <script src="/cloud/js/cloud.js?v=20260801-2"></script>
+<script src="/cloud/js/cloud-provider-workspace-core.js?v=1"></script>
+<script src="/cloud/js/cloud-provider-workspace-render.js?v=1"></script>
+<script src="/cloud/js/cloud-provider-workspace-data.js?v=1"></script>
+<script src="/cloud/js/cloud-provider-workspace-actions.js?v=1"></script>
+<script src="/cloud/js/cloud-provider-workspace.js?v=1"></script>
 </body>
 </html>
