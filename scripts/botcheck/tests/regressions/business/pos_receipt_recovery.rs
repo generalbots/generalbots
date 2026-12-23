@@ -223,3 +223,84 @@ fn client_recovery_uses_exact_reference_and_guards_late_results() {
         "POS uses the ordinary branch catalog instead of a local sample mode (#4633)"
     );
 }
+
+#[test]
+fn pos_sale_branch_isolation_is_enforced_in_schema_catalog_and_writes() {
+    let migration = read(
+        "botserver/migrations/6.10.20-products-branch-sku-unique/up.sql",
+    );
+    for needle in [
+        "DROP INDEX IF EXISTS idx_products_org_sku;",
+        "CREATE UNIQUE INDEX IF NOT EXISTS idx_products_branch_sku",
+        "ON products (branch_id, sku)",
+        "WHERE sku IS NOT NULL;",
+    ] {
+        contains(&migration, needle, "branch-scoped products SKU migration");
+    }
+    assert!(
+        !migration.contains("CREATE UNIQUE INDEX IF NOT EXISTS idx_products_org_sku"),
+        "legacy org-wide SKU uniqueness must not be recreated"
+    );
+    let down = read(
+        "botserver/migrations/6.10.20-products-branch-sku-unique/down.sql",
+    );
+    contains(&down, "DROP INDEX IF EXISTS idx_products_branch_sku;", "down drops branch index");
+    contains(&down, "idx_products_org_sku", "down restores legacy index");
+
+    let storage = read("botserver/crates/botpos/src/storage.rs");
+    contains(
+        &storage,
+        "CREATE UNIQUE INDEX IF NOT EXISTS idx_pos_products_branch_sku\n         ON pos_products (branch_id, sku)",
+        "register SKUs are unique per branch",
+    );
+    contains(
+        &storage,
+        "ALTER TABLE pos_products DROP CONSTRAINT IF EXISTS pos_products_sku_key",
+        "legacy global register SKU constraint is removed",
+    );
+
+    let product_map = read("botserver/crates/botpos/src/product_map.rs");
+    for needle in [
+        "FROM pos_products WHERE branch_id = $1 ORDER BY name ASC",
+        "FROM pos_products \\\n         WHERE id = $1 AND branch_id = $2 FOR UPDATE",
+        "FROM products \\\n         WHERE id = $1 AND branch_id = $2 FOR UPDATE",
+        "FROM products \\\n         WHERE branch_id = $1 AND sku = $2 FOR UPDATE",
+        "FROM products WHERE branch_id = $1",
+    ] {
+        contains(&product_map, needle, "catalog and mapping lookup stays branch-scoped");
+    }
+
+    let validation = read("botserver/crates/botpos/src/validation.rs");
+    for needle in [
+        "lock_pos_product(tx, branch, item.product_id)?",
+        "lock_product_by_id(tx, branch, product_id)?",
+        "lock_products_by_sku(tx, branch, &pos.sku)?",
+    ] {
+        contains(&validation, needle, "checkout authority resolves inside the sale branch");
+    }
+
+    let checkout = read("botserver/crates/botpos/src/checkout.rs");
+    for needle in [
+        "UPDATE products SET stock_quantity = $3, updated_at = $4 \\\n                             WHERE id = $1 AND branch_id = $2",
+        "UPDATE pos_products SET stock = $3 \\\n                             WHERE id = $1 AND branch_id = $2",
+        "INSERT INTO inventory_movements",
+    ] {
+        contains(&checkout, needle, "stock updates and movements stay in the sale branch");
+    }
+    assert!(
+        checkout.matches(".bind::<SqlUuid, _>(branch)").count() >= 5,
+        "order, stock updates, movements and register mirrors bind the verified branch"
+    );
+
+    let catalog = read("botserver/crates/botpos/src/catalog.rs");
+    contains(
+        &catalog,
+        "crate::product_map::load_products_for_branch(&mut conn, branch)",
+        "register catalog loads only the verified branch's products",
+    );
+    contains(
+        &catalog,
+        "crate::product_map::find_product_by_id(&mut conn, branch, product_id)",
+        "explicit mapping is resolved inside the verified branch",
+    );
+}
