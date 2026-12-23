@@ -76,7 +76,7 @@ mod platform {
         if !pdf {
             return read_picture(&engine, &source);
         }
-        let document = PdfDocument::LoadFromStreamAsync(&source)?.get()?;
+        let document = PdfDocument::LoadFromStreamAsync(&source)?.join()?;
         let pages = document.PageCount()?.min(super::MAX_PDF_PAGES);
         let largest = OcrEngine::MaxImageDimension()?;
         let mut text = String::new();
@@ -88,7 +88,7 @@ mod platform {
             let width = (page.Size()?.Width * 2.0).max(1.0) as u32;
             options.SetDestinationWidth(width.min(largest))?;
             page.RenderWithOptionsToStreamAsync(&rendered, &options)?
-                .get()?;
+                .join()?;
             let page_text = read_image(&engine, &rendered, 1.0)?;
             if !page_text.trim().is_empty() {
                 if !text.is_empty() {
@@ -122,8 +122,8 @@ mod platform {
         let stream = InMemoryRandomAccessStream::new()?;
         let writer = DataWriter::CreateDataWriter(&stream)?;
         writer.WriteBytes(data)?;
-        writer.StoreAsync()?.get()?;
-        writer.FlushAsync()?.get()?;
+        writer.StoreAsync()?.join()?;
+        writer.FlushAsync()?.join()?;
         writer.DetachStream()?;
         stream.Seek(0)?;
         Ok(stream)
@@ -148,7 +148,7 @@ mod platform {
         scale: f64,
     ) -> Result<String> {
         stream.Seek(0)?;
-        let decoder = BitmapDecoder::CreateAsync(stream)?.get()?;
+        let decoder = BitmapDecoder::CreateAsync(stream)?.join()?;
         let largest = f64::from(OcrEngine::MaxImageDimension()?);
         let (width, height) = (
             f64::from(decoder.PixelWidth()?),
@@ -170,8 +170,8 @@ mod platform {
                 ExifOrientationMode::RespectExifOrientation,
                 ColorManagementMode::DoNotColorManage,
             )?
-            .get()?;
-        let result = engine.RecognizeAsync(&bitmap)?.get()?;
+            .join()?;
+        let result = engine.RecognizeAsync(&bitmap)?.join()?;
         let lines = result.Lines()?;
         let mut out = Vec::new();
         for index in 0..lines.Size()? {
