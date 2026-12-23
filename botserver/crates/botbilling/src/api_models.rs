@@ -157,6 +157,7 @@ pub struct BillingRecurring {
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
     pub branch_id: Uuid,
+    pub plan_key: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Queryable, Insertable)]

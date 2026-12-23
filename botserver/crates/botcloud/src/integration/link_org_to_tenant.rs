@@ -143,6 +143,13 @@ pub fn create_branch_inner(conn: &mut PgConnection, org_id: Uuid, tenant_id: Uui
     Ok(id)
 }
 pub fn create_bot_inner(conn: &mut PgConnection, org_id: Uuid, branch_id: Uuid, name: &str) -> Result<(Uuid, String), String> {
+    botbilling::entitlements::assert_org_entitlement_tx(
+        conn,
+        org_id,
+        Some(branch_id),
+        botbilling::entitlements::EntitlementResource::Bots,
+    )
+    .map_err(|e| e.to_string())?;
     let bot_id = Uuid::new_v4();
     let slug = slugify(name);
     let org_slug = slug.clone();
@@ -186,6 +193,13 @@ pub fn create_workspace_bot_with_id_inner(
     name: &str,
     slug: &str,
 ) -> Result<(), String> {
+    botbilling::entitlements::assert_org_entitlement_tx(
+        conn,
+        org_id,
+        Some(branch_id),
+        botbilling::entitlements::EntitlementResource::Bots,
+    )
+    .map_err(|e| e.to_string())?;
     let now = Utc::now();
     let database_name = format!("cloud_{slug}");
     diesel::sql_query(
@@ -268,9 +282,9 @@ pub fn create_free_subscription_inner(
         r#"INSERT INTO billing_recurring
            (id, org_id, bot_id, branch_id, customer_name, customer_email, status, frequency, interval_count,
             amount, currency, description, next_invoice_date, start_date, last_invoice_id,
-            invoices_generated, created_at, updated_at)
+            invoices_generated, created_at, updated_at, plan_key)
            VALUES ($1, $2, $3, $4, $5, $6, 'active', 'monthly', 1, 0.0, 'USD',
-                   'Free Plan', $9, $7, NULL, 0, $8, $8)"#,
+                   'Free Plan', $9, $7, NULL, 0, $8, $8, 'free')"#,
     )
     .bind::<DieselUuid, _>(sub_id)
     .bind::<DieselUuid, _>(branch_id)
@@ -299,13 +313,19 @@ pub fn create_trial_subscription_inner(
     let now = Utc::now();
     let trial_end = now.date_naive() + Duration::days(trial_days as i64);
 
+    let plan_key = botbilling::entitlements::resolve_plan_key_for_contract(
+        Some(plan),
+        None,
+        0,
+    )
+    .map_err(|e| e.to_string())?;
     diesel::sql_query(
         r#"INSERT INTO billing_recurring
            (id, org_id, bot_id, branch_id, customer_name, customer_email, status, frequency, interval_count,
             amount, currency, description, next_invoice_date, start_date, last_invoice_id,
-            invoices_generated, created_at, updated_at)
+            invoices_generated, created_at, updated_at, plan_key)
            VALUES ($1, $2, $3, $4, $5, $6, 'trialing', 'monthly', 1, 0.0, 'USD',
-                   $7, $8, $9, NULL, 0, $10, $10)"#,
+                   $7, $8, $9, NULL, 0, $10, $10, $11)"#,
     )
     .bind::<DieselUuid, _>(sub_id)
     .bind::<DieselUuid, _>(branch_id)
@@ -317,6 +337,7 @@ pub fn create_trial_subscription_inner(
     .bind::<Date, _>(trial_end)
     .bind::<Date, _>(now.date_naive())
     .bind::<Timestamptz, _>(now)
+    .bind::<Text, _>(&plan_key)
     .execute(conn)
     .map_err(|e| format!("Insert trial subscription: {e}"))?;
 

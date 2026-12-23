@@ -15,15 +15,16 @@ pub async fn handle_upgrade(State(state): State<Arc<BillingApiState>>, axum::ext
         "INSERT INTO billing_recurring
          (id, org_id, bot_id, branch_id, customer_name, status, frequency, interval_count,
           amount, currency, description, next_invoice_date, start_date, invoices_generated,
-          created_at, updated_at)
+          created_at, updated_at, plan_key)
          VALUES ($1, $2, $3, $4, 'Organization', 'trialing', 'monthly', 1, 0, 'USD',
-                 $5, CURRENT_DATE + 30, CURRENT_DATE, 0, NOW(), NOW())",
+                 $5, CURRENT_DATE + 30, CURRENT_DATE, 0, NOW(), NOW(), $6)",
     )
     .bind::<diesel::sql_types::Uuid, _>(Uuid::new_v4())
     .bind::<diesel::sql_types::Uuid, _>(org_id)
     .bind::<diesel::sql_types::Uuid, _>(bot_id)
     .bind::<diesel::sql_types::Uuid, _>(branch)
     .bind::<diesel::sql_types::Text, _>(format!("{plan} - 14 Day Trial"))
+    .bind::<diesel::sql_types::Text, _>(&plan)
     .execute(&mut conn)
     {
         tracing::warn!("Failed to insert upgraded billing subscription: {e}");

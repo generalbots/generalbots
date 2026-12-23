@@ -366,6 +366,22 @@ pub async fn handle_bot_create(
     // bots (`WS access denied` / close 1006). Bots created by a signed-in
     // user must be chattable immediately, exactly like the drive-discovered
     // ones on dev.
+    #[cfg(feature = "billing")]
+    if let Err(error) = botbilling::entitlements::assert_org_entitlement_tx(
+        &mut conn,
+        org_id,
+        None,
+        botbilling::entitlements::EntitlementResource::Bots,
+    ) {
+        return (
+            StatusCode::PAYMENT_REQUIRED,
+            Json(serde_json::json!({
+                "error": "entitlement_exceeded",
+                "message": error.to_string(),
+            })),
+        )
+            .into_response();
+    }
     let result = diesel::sql_query(
         "INSERT INTO bots (id, name, description, parent_bot_id, org_id, branch_id, llm_provider, llm_config, \
                 context_provider, context_config, enabled_tabs_json, is_active, is_public, created_at, updated_at) \

@@ -32,7 +32,10 @@ fn parse_utc(value: Option<&str>) -> Option<DateTime<Utc>> {
 
 fn snapshot_from_recurring(subscription: &BillingRecurring) -> SubscriptionSnapshot {
     let amount_minor = bd_to_f64(&subscription.amount).max(0.0).round() as u64;
-    let plan_id = infer_plan_id_from_recurring(subscription.description.as_deref(), amount_minor);
+    let plan_id = match subscription.plan_key.as_deref() {
+        Some(raw) if !raw.trim().is_empty() => raw.trim().to_ascii_lowercase(),
+        _ => infer_plan_id_from_recurring(subscription.description.as_deref(), amount_minor),
+    };
     let description = subscription.description.as_deref().unwrap_or("").to_ascii_lowercase();
     let trial_end = if subscription.status == "trialing" {
         subscription
@@ -358,6 +361,7 @@ pub(crate) async fn perform_subscription_upgrade(
                 billing_recurring::description.eq(Some(description)),
                 billing_recurring::next_invoice_date.eq(mutation.next_invoice_at.date_naive()),
                 billing_recurring::end_date.eq(end_date),
+                billing_recurring::plan_key.eq(Some(mutation.to_plan_id.clone())),
                 billing_recurring::updated_at.eq(mutation.new_revision.clone()),
             ))
             .execute(&mut conn);
