@@ -98,10 +98,24 @@ pub(crate) fn determine_quota_metric(request: &Request<Body>) -> Option<UsageMet
         return Some(UsageMetric::ApiCalls);
     }
 
+    let mutating = matches!(method, "POST" | "PUT" | "PATCH" | "DELETE");
     match determine_metric_from_request(request) {
         // Byte accounting is owned by the Drive storage ledger (#4646); the
         // generic middleware must not treat every storage GET as one byte.
         UsageMetric::StorageBytes => Some(UsageMetric::ApiCalls),
+        // Creation/ingestion/gauge metrics are only charged for mutating
+        // requests. Reads stay plain API calls instead of inflating a gauge
+        // (or blocking a Standard org after five app/KB list requests).
+        UsageMetric::Bots
+        | UsageMetric::Users
+        | UsageMetric::Apps
+        | UsageMetric::KbDocuments
+        | UsageMetric::EmailsPerDay
+        | UsageMetric::BuildsPerDay
+            if !mutating =>
+        {
+            Some(UsageMetric::ApiCalls)
+        }
         metric => Some(metric),
     }
 }
