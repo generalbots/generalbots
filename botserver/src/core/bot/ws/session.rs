@@ -146,6 +146,12 @@ pub async fn handle_ws(
     // metered here so one socket cannot drive an unbounded number of turns.
     let message_limiter = message_limit::MessageLimiter::new();
 
+    // #4645 — the HTTP quota middleware never sees post-upgrade frames, so
+    // each chat turn is admitted against the bot organization's persisted plan
+    // quota here. Control frames (resume/cancel/takeover) do not consume quota.
+    #[cfg(feature = "billing")]
+    let quota_manager = botbilling::quotas::QuotaManager::new_persistent(state.conn.clone());
+
     loop {
         tokio::select! {
             frame = bus_rx.recv() => {
@@ -292,6 +298,56 @@ pub async fn handle_ws(
                                     }
                                     continue;
                                 }
+                            }
+                        }
+                        // #4645 — direct WebSocket clients must not bypass the
+                        // per-organization message quota enforced on HTTP paths.
+                        #[cfg(feature = "billing")]
+                        if !is_control && !super::handler::desktop_no_security() {
+                            let quota_frame = match quota_manager
+                                .admit_bot_metric(
+                                    bot_uuid,
+                                    botbilling::UsageMetric::Messages,
+                                    1,
+                                )
+                                .await
+                            {
+                                Ok(result) if result.allowed => None,
+                                Ok(result) => Some(serde_json::json!({
+                                    "type": "quota_exceeded",
+                                    "error": "quota_exceeded",
+                                    "code": "QUOTA_EXCEEDED",
+                                    "metric": "Messages",
+                                    "session_id": session_id,
+                                    "current": result.current,
+                                    "limit": result.limit,
+                                    "remaining": result.remaining,
+                                    "message": "Message quota exceeded for the organization's plan.",
+                                })),
+                                Err(error) => {
+                                    botlog::safe_warn!(
+                                        "WS quota resolution failed; failing closed: {error}"
+                                    );
+                                    Some(serde_json::json!({
+                                        "type": "quota_unavailable",
+                                        "error": "quota_unavailable",
+                                        "code": "QUOTA_UNAVAILABLE",
+                                        "metric": "Messages",
+                                        "session_id": session_id,
+                                        "message": "Unable to verify plan quota; message refused.",
+                                    }))
+                                }
+                            };
+                            if let Some(frame) = quota_frame {
+                                if let Err(e) = ws_sender
+                                    .lock()
+                                    .await
+                                    .send(Message::Text(frame.to_string()))
+                                    .await
+                                {
+                                    botlog::safe_warn!("WS quota notice send failed: {e}");
+                                }
+                                continue;
                             }
                         }
                         let msg_text = parsed_msg

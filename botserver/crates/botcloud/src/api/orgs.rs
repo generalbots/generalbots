@@ -164,10 +164,35 @@ pub(crate) async fn get_organization(
         (StatusCode::NOT_FOUND, "Organization not found".to_string())
     })?;
 
+    #[derive(diesel::QueryableByName)]
+    struct PlanRow {
+        #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+        description: Option<String>,
+        #[diesel(sql_type = diesel::sql_types::BigInt)]
+        amount_minor: i64,
+    }
+    let plan_id = diesel::sql_query(
+        "SELECT br.description, COALESCE(br.amount, 0)::bigint AS amount_minor \
+         FROM billing_recurring br \
+         JOIN branches b ON b.id = br.branch_id \
+         WHERE b.org_id = $1 AND br.status IN ('active', 'trialing') \
+         ORDER BY br.updated_at DESC, br.created_at DESC LIMIT 1",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(org_id)
+    .get_result::<PlanRow>(&mut conn)
+    .ok()
+    .map(|row| {
+        botbilling::plans::infer_plan_id_from_recurring(
+            row.description.as_deref(),
+            row.amount_minor.max(0) as u64,
+        )
+    })
+    .unwrap_or_else(|| "free".to_string());
+
     Ok(Json(serde_json::json!({
         "id": org.id,
         "name": org.name,
-        "plan": "free",
+        "plan": plan_id,
         "status": "active",
     })))
 }

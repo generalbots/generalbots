@@ -156,7 +156,7 @@ where
 }
 
 /// Single-user desktop edition (`no_security=true`), which binds loopback.
-fn desktop_no_security() -> bool {
+pub(crate) fn desktop_no_security() -> bool {
     botcore::product::ProductConfig::load()
         .map(|product| product.no_security)
         .unwrap_or_else(|_| {

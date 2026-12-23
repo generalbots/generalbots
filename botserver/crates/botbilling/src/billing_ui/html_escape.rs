@@ -299,19 +299,48 @@ pub(super) async fn handle_dashboard_quotas(
         quota_limits.insert(row.quota_key, row.quota_limit);
     }
 
-    let invoice_limit = quota_limits.get("invoices").copied().unwrap_or(100);
-    let team_limit = quota_limits.get("team").copied().unwrap_or(50);
-    let bot_limit = quota_limits.get("bots").copied().unwrap_or(10);
+    let invoice_limit = quota_limits.get("invoices").copied().unwrap_or(100).max(0) as u64;
+    let default_team_limit = quota_limits.get("team").copied().unwrap_or(50).max(0) as u64;
+    let default_bot_limit = quota_limits.get("bots").copied().unwrap_or(10).max(0) as u64;
+    drop(conn);
 
-    let bot_pct = (bot_count as f64 / bot_limit as f64 * 100.0).min(100.0);
-    let team_pct = (contact_count as f64 / team_limit as f64 * 100.0).min(100.0);
-    let invoice_pct = (invoice_count as f64 / invoice_limit as f64 * 100.0).min(100.0);
+    // #4645 — the dashboard bars report the same plan limits the middleware
+    // enforces, with billing_quota_settings overrides already applied by the
+    // scope resolver. Fall back to Free (fail closed), never fake defaults.
+    let manager = crate::quotas::QuotaManager::new_persistent((*state.pool).clone());
+    let limits = manager
+        .resolve_organization_scope(None, Some(branch_id))
+        .await
+        .map(|scope| scope.limits)
+        .unwrap_or_else(|_| crate::quotas::resolve_plan(None).1);
+    let team_limit = limits.users.value().unwrap_or(default_team_limit);
+    let bot_limit = limits.bots.value().unwrap_or(default_bot_limit);
+    let team_label = limits
+        .users
+        .value()
+        .map(|v| v.to_string())
+        .unwrap_or_else(|| "Unlimited".to_string());
+    let bot_label = limits
+        .bots
+        .value()
+        .map(|v| v.to_string())
+        .unwrap_or_else(|| "Unlimited".to_string());
+
+    let percent = |used: i64, limit: u64| -> f64 {
+        if limit == 0 {
+            0.0
+        } else {
+            (used.max(0) as f64 / limit as f64 * 100.0).min(100.0)
+        }
+    };
+    let bot_pct = percent(bot_count, bot_limit);
+    let team_pct = percent(contact_count, team_limit);
+    let invoice_pct = percent(invoice_count, invoice_limit);
 
     let html = format!(
         r#"<div class="quota-item"><div class="quota-header"><span class="quota-name">Invoices</span><span class="quota-usage">{invoice_count} / {invoice_limit}</span></div><div class="quota-bar"><div class="quota-fill" style="width: {invoice_pct:.1}%"></div></div></div>
-        <div class="quota-item"><div class="quota-header"><span class="quota-name">Team Members</span><span class="quota-usage">{} / {}</span></div><div class="quota-bar"><div class="quota-fill" style="width: {:.1}%"></div></div></div>
-        <div class="quota-item"><div class="quota-header"><span class="quota-name">Bots</span><span class="quota-usage">{} / {}</span></div><div class="quota-bar"><div class="quota-fill" style="width: {:.1}%"></div></div></div>"#,
-        contact_count, team_limit, team_pct, bot_count, bot_limit, bot_pct
+        <div class="quota-item"><div class="quota-header"><span class="quota-name">Team Members</span><span class="quota-usage">{contact_count} / {team_label}</span></div><div class="quota-bar"><div class="quota-fill" style="width: {team_pct:.1}%"></div></div></div>
+        <div class="quota-item"><div class="quota-header"><span class="quota-name">Bots</span><span class="quota-usage">{bot_count} / {bot_label}</span></div><div class="quota-bar"><div class="quota-fill" style="width: {bot_pct:.1}%"></div></div></div>"#
     );
     Html(html)
 }

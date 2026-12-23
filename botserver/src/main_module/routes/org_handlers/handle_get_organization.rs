@@ -61,6 +61,8 @@ pub async fn handle_get_org_settings(
 }
 pub async fn handle_get_org_stats(
     State(state): State<Arc<AppState>>,
+    headers: axum::http::HeaderMap,
+    auth_user: Option<axum::Extension<crate::security::auth::AuthenticatedUser>>,
 ) -> Result<Json<serde_json::Value>, (axum::http::StatusCode, Json<serde_json::Value>)> {
     let mut users_total: i64 = 0;
     let mut bots_total: i64 = 0;
@@ -104,11 +106,68 @@ pub async fn handle_get_org_stats(
 
     let storage_mb_val = storage_bytes / 1_048_576;
 
+    // #4645 — report the same plan-derived limits the quota middleware
+    // enforces (including billing_quota_settings overrides), not constants.
+    #[cfg(feature = "billing")]
+    let (plan_id, users_limit, bots_limit, kb_limit, storage_limit) = {
+        let manager = botbilling::quotas::QuotaManager::new_persistent(state.conn.clone());
+        let user_org = auth_user
+            .as_ref()
+            .and_then(|axum::Extension(user)| user.organization_id);
+        let current_bot = auth_user
+            .as_ref()
+            .and_then(|axum::Extension(user)| user.current_bot_id);
+        let resolved = match botbilling::quotas::resolve_request_org_branch(
+            &state.conn,
+            user_org,
+            current_bot,
+            &headers,
+        ) {
+            Ok((org_id, branch_id)) => manager
+                .resolve_organization_scope(Some(org_id), branch_id)
+                .await
+                .ok(),
+            Err(_) => None,
+        };
+        let (plan_id, limits) = match resolved {
+            Some(scope) => (scope.plan_id, scope.limits),
+            None => botbilling::quotas::resolve_plan(None),
+        };
+        let limit_json = |value: botbilling::LimitValue| -> serde_json::Value {
+            match value {
+                botbilling::LimitValue::Limited(limit) => serde_json::json!(limit),
+                botbilling::LimitValue::Unlimited => serde_json::Value::Null,
+            }
+        };
+        let storage_mb = match limits.storage_bytes {
+            botbilling::LimitValue::Limited(bytes) => {
+                serde_json::json!(bytes / 1_048_576)
+            }
+            botbilling::LimitValue::Unlimited => serde_json::Value::Null,
+        };
+        (
+            plan_id,
+            limit_json(limits.users),
+            limit_json(limits.bots),
+            limit_json(limits.kb_documents),
+            storage_mb,
+        )
+    };
+    #[cfg(not(feature = "billing"))]
+    let (plan_id, users_limit, bots_limit, kb_limit, storage_limit) = (
+        "unknown".to_string(),
+        serde_json::Value::Null,
+        serde_json::Value::Null,
+        serde_json::Value::Null,
+        serde_json::Value::Null,
+    );
+
     Ok(Json(serde_json::json!({
-        "users": { "used": users_total, "limit": 50 },
-        "bots": { "used": bots_total, "limit": 20 },
-        "kb_documents": { "used": kb_total, "limit": 500 },
-        "storage_mb": { "used": storage_mb_val, "limit": 5120 }
+        "plan_id": plan_id,
+        "users": { "used": users_total, "limit": users_limit },
+        "bots": { "used": bots_total, "limit": bots_limit },
+        "kb_documents": { "used": kb_total, "limit": kb_limit },
+        "storage_mb": { "used": storage_mb_val, "limit": storage_limit }
     })))
 }
 pub async fn handle_delete_organization(

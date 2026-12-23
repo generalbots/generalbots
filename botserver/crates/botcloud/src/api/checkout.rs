@@ -315,6 +315,9 @@ pub(crate) async fn list_plans(
                 "api_calls_per_day": plan.limits.api_calls_per_day.value(),
                 "kb_documents": plan.limits.kb_documents.value(),
                 "apps": plan.limits.apps.value(),
+                "emails_per_day": plan.limits.emails_per_day.value(),
+                "builds_per_day": plan.limits.builds_per_day.value(),
+                "uploads_per_hour": plan.limits.uploads_per_hour.value(),
             },
         }));
     }
@@ -369,6 +372,9 @@ pub(crate) async fn get_plan_detail(
             "api_calls_per_day": plan.limits.api_calls_per_day.value(),
             "kb_documents": plan.limits.kb_documents.value(),
             "apps": plan.limits.apps.value(),
+            "emails_per_day": plan.limits.emails_per_day.value(),
+            "builds_per_day": plan.limits.builds_per_day.value(),
+            "uploads_per_hour": plan.limits.uploads_per_hour.value(),
         },
     })))
 }

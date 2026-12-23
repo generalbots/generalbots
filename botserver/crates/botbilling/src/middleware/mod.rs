@@ -48,6 +48,6 @@ mod create_quota_middleware_state;
 pub use set_enabled::*;
 pub(crate) use set_enabled::extract_organization_id;
 pub use enforce_quota::*;
-use determine_metric_from_request::*;
+pub(crate) use determine_metric_from_request::*;
 pub use organization_context_middleware::*;
 pub use create_quota_middleware_state::*;

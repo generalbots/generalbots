@@ -18,6 +18,9 @@ pub(super) struct ServerLayers {
     pub rate_limit: axum::Extension<Arc<CombinedRateLimiter>>,
     pub rbac_manager: Arc<crate::security::rbac_middleware::RbacManager>,
     pub auth_middleware_state: crate::security::auth::AuthMiddlewareState,
+    /// #4645 — live plan-quota enforcement (DB-backed counters).
+    #[cfg(feature = "billing")]
+    pub quota_state: Arc<botbilling::middleware::QuotaMiddlewareState>,
 }
 
 pub(super) fn apply_middleware(
@@ -33,6 +36,8 @@ pub(super) fn apply_middleware(
         rate_limit: rate_limit_extension,
         rbac_manager,
         auth_middleware_state,
+        #[cfg(feature = "billing")]
+        quota_state,
     } = layers;
     async fn csrf_cookie_injector(
         manager: Arc<CsrfManager>,
@@ -147,7 +152,20 @@ pub(super) fn apply_middleware(
         // Runs after auth (outer) and before rbac (inner) by layer order.
         .layer(axum::middleware::from_fn(
             crate::security::rbac_role_resolver_middleware,
+        ));
+    // #4645 — quota resolution/enforcement run after auth (outer) and before
+    // the route handlers so every live API path is metered.
+    #[cfg(feature = "billing")]
+    let app = app
+        .layer(axum::middleware::from_fn_with_state(
+            quota_state.clone(),
+            botbilling::middleware::enforce_quota_middleware,
         ))
+        .layer(axum::middleware::from_fn_with_state(
+            quota_state,
+            botbilling::middleware::organization_context_middleware,
+        ));
+    let app = app
         .layer(axum::middleware::from_fn(
             move |req: axum::http::Request<axum::body::Body>, next: axum::middleware::Next| {
                 let state = auth_middleware_state.clone();

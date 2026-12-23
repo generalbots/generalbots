@@ -4,9 +4,36 @@ impl QuotaManager {
     pub fn new() -> Self {
         Self {
             usage_cache: Arc::new(RwLock::new(HashMap::new())),
+            db_pool: None,
+            branch_ids: Arc::new(RwLock::new(HashMap::new())),
             alert_thresholds: vec![80.0, 90.0, 100.0],
             locale: botlib::i18n::Locale::default(),
         }
+    }
+
+    /// Use PostgreSQL (`billing_quota_usage`) as the durable, shared counter
+    /// store (#4645). Plan and limit metadata stays cached per process.
+    #[must_use]
+    pub fn with_database(mut self, pool: DbPool) -> Self {
+        self.db_pool = Some(pool);
+        self
+    }
+
+    /// Construct a quota manager backed by the shared database counters.
+    pub fn new_persistent(pool: DbPool) -> Self {
+        Self::new().with_database(pool)
+    }
+
+    pub fn has_database(&self) -> bool {
+        self.db_pool.is_some()
+    }
+
+    pub fn database_pool(&self) -> Option<&DbPool> {
+        self.db_pool.as_ref()
+    }
+
+    pub(super) async fn branch_for(&self, organization_id: Uuid) -> Option<Uuid> {
+        self.branch_ids.read().await.get(&organization_id).copied()
     }
 
     /// Sets the language used for generated quota alerts.
@@ -19,6 +46,8 @@ impl QuotaManager {
     pub fn with_thresholds(thresholds: Vec<f64>) -> Self {
         Self {
             usage_cache: Arc::new(RwLock::new(HashMap::new())),
+            db_pool: None,
+            branch_ids: Arc::new(RwLock::new(HashMap::new())),
             alert_thresholds: thresholds,
             locale: botlib::i18n::Locale::default(),
         }
@@ -30,21 +59,48 @@ impl QuotaManager {
     }
 
     pub async fn get_quotas(&self, organization_id: Uuid) -> Option<OrganizationQuotas> {
-        let cache = self.usage_cache.read().await;
-        cache.get(&organization_id).cloned()
+        let cached = {
+            let cache = self.usage_cache.read().await;
+            cache.get(&organization_id).cloned()
+        };
+        match (cached, &self.db_pool) {
+            (Some(mut quotas), Some(_)) => {
+                match self.db_usage_snapshot(organization_id) {
+                    Ok(usage) => {
+                        quotas.usage = usage;
+                        Some(quotas)
+                    }
+                    Err(error) => {
+                        tracing::warn!("Failed to read persistent quota usage: {error}");
+                        None
+                    }
+                }
+            }
+            (cached, _) => cached,
+        }
     }
 
+    /// Check a metric against the current usage without consuming quota.
+    ///
+    /// Kept for the storage admission helper and legacy callers (#4645).
     pub async fn check_quota(
         &self,
         organization_id: Uuid,
         metric: UsageMetric,
         increment: u64,
     ) -> Result<QuotaCheckResult, BillingError> {
+        if self.db_pool.is_some() {
+            let quotas = self
+                .get_quotas(organization_id)
+                .await
+                .ok_or(BillingError::SubscriptionNotFound)?;
+            let (current, limit) = self.get_metric_values(&quotas, metric);
+            return Ok(self.build_check_result(metric, increment, current, limit));
+        }
         let cache = self.usage_cache.read().await;
         let quotas = cache
             .get(&organization_id)
             .ok_or(BillingError::SubscriptionNotFound)?;
-
         let (current, limit) = self.get_metric_values(quotas, metric);
         Ok(self.build_check_result(metric, increment, current, limit))
     }
@@ -61,12 +117,24 @@ impl QuotaManager {
         metric: UsageMetric,
         amount: u64,
     ) -> Result<QuotaCheckResult, BillingError> {
+        if self.db_pool.is_some() {
+            let limit = {
+                let cache = self.usage_cache.read().await;
+                let quotas = cache
+                    .get(&organization_id)
+                    .ok_or(BillingError::SubscriptionNotFound)?;
+                self.get_metric_values(quotas, metric).1
+            };
+            let branch_id = self.branch_for(organization_id).await;
+            return self.db_reserve_metric(organization_id, branch_id, metric, amount, limit);
+        }
+
         let mut cache = self.usage_cache.write().await;
         let quotas = cache
             .get_mut(&organization_id)
             .ok_or(BillingError::SubscriptionNotFound)?;
 
-        let (current, limit) = self.get_metric_values(quotas, metric);
+        let (current, limit) = self.get_metric_values(&quotas, metric);
         let check_result = self.build_check_result(metric, amount, current, limit);
 
         if check_result.allowed {
@@ -82,6 +150,10 @@ impl QuotaManager {
         metric: UsageMetric,
         amount: u64,
     ) -> Result<(), BillingError> {
+        if self.db_pool.is_some() {
+            return self.db_decrement_metric(organization_id, metric, amount);
+        }
+
         let mut cache = self.usage_cache.write().await;
         let quotas = cache
             .get_mut(&organization_id)
@@ -97,6 +169,18 @@ impl QuotaManager {
         metric: UsageMetric,
         value: u64,
     ) -> Result<(), BillingError> {
+        if self.db_pool.is_some() {
+            let exists = {
+                let cache = self.usage_cache.read().await;
+                cache.contains_key(&organization_id)
+            };
+            if !exists {
+                return Err(BillingError::SubscriptionNotFound);
+            }
+            let branch_id = self.branch_for(organization_id).await;
+            return self.db_set_metric(organization_id, branch_id, metric, value);
+        }
+
         let mut cache = self.usage_cache.write().await;
         let quotas = cache
             .get_mut(&organization_id)
@@ -107,6 +191,9 @@ impl QuotaManager {
     }
 
     pub async fn reset_daily_quotas(&self, organization_id: Uuid) -> Result<(), BillingError> {
+        if self.db_pool.is_some() {
+            self.db_reset_daily(Some(organization_id))?;
+        }
         let mut cache = self.usage_cache.write().await;
         let quotas = cache
             .get_mut(&organization_id)
@@ -114,26 +201,37 @@ impl QuotaManager {
 
         quotas.usage.messages_today = 0;
         quotas.usage.api_calls_today = 0;
+        quotas.usage.emails_today = 0;
+        quotas.usage.builds_today = 0;
+        quotas.usage.uploads_this_hour = 0;
         quotas.usage.last_reset = Some(chrono::Utc::now());
 
         Ok(())
     }
 
     pub async fn reset_all_daily_quotas(&self) {
+        if self.db_pool.is_some() {
+            if let Err(error) = self.db_reset_daily(None) {
+                tracing::warn!("Failed to reset persistent quota usage: {error}");
+            }
+        }
         let mut cache = self.usage_cache.write().await;
         let now = chrono::Utc::now();
 
         for quotas in cache.values_mut() {
             quotas.usage.messages_today = 0;
             quotas.usage.api_calls_today = 0;
+            quotas.usage.emails_today = 0;
+            quotas.usage.builds_today = 0;
+            quotas.usage.uploads_this_hour = 0;
             quotas.usage.last_reset = Some(now);
         }
     }
 
     pub async fn get_usage_summary(&self, organization_id: Uuid) -> Result<UsageSummary, BillingError> {
-        let cache = self.usage_cache.read().await;
-        let quotas = cache
-            .get(&organization_id)
+        let quotas = self
+            .get_quotas(organization_id)
+            .await
             .ok_or(BillingError::SubscriptionNotFound)?;
 
         let metrics = vec![
@@ -152,7 +250,7 @@ impl QuotaManager {
         let items: Vec<UsageSummaryItem> = metrics
             .into_iter()
             .map(|metric| {
-                let (current, limit) = self.get_metric_values(quotas, metric);
+                let (current, limit) = self.get_metric_values(&quotas, metric);
                 let (remaining, percentage) = match limit {
                     LimitValue::Unlimited => (None, 0.0),
                     LimitValue::Limited(max) => {
