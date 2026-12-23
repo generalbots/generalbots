@@ -1,4 +1,4 @@
-# Chapter 2: Architecture & Packages 🟡 BETA
+# Server components and package formats 🟡 BETA
 
 Architecture and deployment reference for developers.
 
@@ -46,7 +46,7 @@ A custom keyword, its registration and the rebuild step are documented once, in
 Intent compilation, generated HTMX apps and the approval gates are documented in
 [Autonomous Task AI](./autonomous-tasks.md).
 
-## Chapter Contents
+## Architecture resources
 
 - [Architecture Overview](./architecture.md) - System design
 - [Building from Source](./building.md) - Compilation guide
@@ -77,7 +77,7 @@ Each package type has its own page. All of them live inside a `.gbai` folder:
 - [Installation](../01-getting-started/installation.md) - Getting started
 - [BASIC Reference](../04-basic-scripting/) - Scripting language
 
-## More pages in this chapter
+## Server components
 
 - [Kubernetes Deployment](./kubernetes-deployment.md)
 - [The gbapp Philosophy: Let Machines Do Machine Work](./philosophy.md)

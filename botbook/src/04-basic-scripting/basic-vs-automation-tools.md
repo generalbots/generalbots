@@ -1,6 +1,6 @@
 # BASIC and Automation Tools 🟡 BETA
 
-This chapter used to print a feature matrix for Zapier, n8n, Make and Power
+This page used to print a feature matrix for Zapier, n8n, Make and Power
 Automate. Those products change on their own release cycle, nothing in this
 repository pins their capabilities, and a comparison here would be marketing
 rather than documentation. This page instead states what General Bots BASIC

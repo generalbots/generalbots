@@ -498,7 +498,7 @@ listed here previously are not read by the server.
 | `episodic-memory-retention-days` | Days to retain episodes | `365` | Number |
 | `episodic-memory-auto-summarize` | Enable automatic summarization | `true` | Boolean |
 
-Episodic memory automatically manages conversation context to stay within LLM token limits. When conversation exchanges exceed `episodic-memory-threshold`, older messages are summarized and only the last `episodic-memory-history` exchanges are kept in full. See [Chapter 03 - Episodic Memory](../03-knowledge-ai/episodic-memory.md) for details.
+Episodic memory automatically manages conversation context to stay within LLM token limits. When conversation exchanges exceed `episodic-memory-threshold`, older messages are summarized and only the last `episodic-memory-history` exchanges are kept in full. See [Episodic Memory](../03-knowledge-ai/episodic-memory.md) for details.
 
 ## Model Routing Parameters
 

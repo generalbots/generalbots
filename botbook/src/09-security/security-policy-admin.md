@@ -285,7 +285,7 @@ Two obligations are concrete and already documented elsewhere:
   and escalation to CERT.br / CTIR Gov are defined in
   [Incident Response and Publication Authority](./incident-response.md).
 - **Vulnerability reporting** — `generalbots.org/.well-known/security.txt`
-  (RFC 9116), `SECURITY.md` and the advisory pages under this chapter. Reports
+  (RFC 9116), `SECURITY.md` and the security advisories. Reports
   go to `security@generalbots.org`; acknowledgement is within 3 business days
   (`incident-response.md:130`).
 
@@ -338,6 +338,6 @@ cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-defa
 
 ## Related
 
-- [Security](./) — the chapter overview
+- [Security](./) — controls and settings
 - [Production readiness](../10-configuration-deployment/production-readiness.md) — the checklist that applies this policy
 - [User authentication](./user-auth.md) — the enforcement point

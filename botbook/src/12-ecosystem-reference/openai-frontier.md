@@ -1,10 +1,10 @@
 # OpenAI Frontier (historical) 🟡 BETA
 
-> **Historical chapter.** Retired on 2026-12-10. Competitor capabilities change;
+> **Historical page.** Retired on 2026-12-10. Competitor capabilities change;
 > this page is not a support statement, and the absence of a capability here is
 > not a product limitation.
 
-This chapter described OpenAI Frontier as a platform to migrate from. No
+This page described OpenAI Frontier as a platform to migrate from. No
 OpenAI Frontier integration is registered in this repository, and the page is
 not a statement of support.
 

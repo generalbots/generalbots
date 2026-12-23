@@ -1,5 +1,5 @@
 [book]
-title = "General Bots Documentation"
+title = "General Bots Reference"
 authors = ["General Bots Team"]
 language = "en"
 
@@ -9,6 +9,7 @@ src = "src"
 build-dir = "book"
 
 [output.html]
+no-section-label = true
 default-theme = "light"
 preferred-dark-theme = "navy"
 smart-punctuation = true

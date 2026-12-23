@@ -5,7 +5,7 @@
 
 The platform has one catalogue, one `Locale` type and three consumers: the
 server (`botcore::i18n`), the suite shell (`/suite/js/i18n.js`) and the
-login/cloud pages (`/cloud/js/i18n-lite.js`). This chapter covers the catalogue
+login/cloud pages (`/cloud/js/i18n-lite.js`). This page covers the catalogue
 and the tooling; the two sub-pages cover the
 [server surface](./server.md) and the [client runtime](./client.md).
 

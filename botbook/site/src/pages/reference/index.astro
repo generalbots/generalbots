@@ -4,8 +4,7 @@ import { lookupTerms } from "../../lib/reference-terms";
 import { guidesFor } from "../../lib/guide-links";
 import Shell from "../../layouts/Shell.astro";
 import { books, bookMeta } from "../../lib/books";
-import { legacyNav } from "../../lib/nav";
-import { referenceUrl, shortcuts, topics } from "../../lib/reference";
+import { archive, referenceCount, referenceUrl, shortcuts, topics } from "../../lib/reference";
 
 const entries = await getCollection("docs", ({ data }) => data.book === "legacy");
 const tasks = { lite: "Chat and local files", standard: "Use the apps", ops: "Run a server", dev: "Build and extend" };
@@ -14,7 +13,7 @@ const terms = new Map(entries.map(({ data, rendered }) => {
   return [data.pageSlug, { labels, headings }];
 }));
 
-// Suggest a chapter only when it actually links to a majority of this topic.
+// Suggest a guide only when it actually links to a majority of this topic.
 function topicGuide(pages: { pageSlug: string }[]) {
   const counts = new Map();
   for (const { pageSlug } of pages) {
@@ -31,7 +30,7 @@ function topicGuide(pages: { pageSlug: string }[]) {
     <span class="anchor" id="part-0"></span><span class="anchor" id="part-1"></span>
     <div class="mast">
       <h1>Reference index</h1>
-      <span>{topics.length} topics · {legacyNav.pageCount} pages</span>
+      <span>{topics.length} topics · {referenceCount} references</span>
     </div>
 
     <div id="lookup" hidden>
@@ -88,12 +87,13 @@ function topicGuide(pages: { pageSlug: string }[]) {
             <a href={`#${id}`}>{title}<span>{pages.length} <b aria-hidden="true">›</b></span></a>
           ))}
         </nav>
+        <a class="top" href="#archive">Historical links ({archive.pages.length})</a>
       </div>
 
-      {topics.map(({ id, title, pages, aliases }) => {
+      {[...topics, archive].map(({ id, title, pages, aliases }) => {
         const guide = id === "archive" ? undefined : topicGuide(pages);
         return (
-          <section data-topic={title}>
+          <section data-topic={title} data-archive={id === "archive" ? "" : undefined}>
             <span class="anchor" id={id}></span>
             {aliases.map(alias => <span class="anchor" id={alias}></span>)}
             <div class="caption">

@@ -1,8 +1,8 @@
-# Chapter 8: REST API & Tools 🟡 BETA
+# REST conventions and response formats 🟡 BETA
 
 HTTP API for integrating with botserver. The canonical port and prefix table
 lives in [Network Contract](../02-architecture-packages/network-contract.md);
-this chapter covers the endpoint families and their response shapes.
+this page covers the endpoint families and their response shapes.
 
 ## Table of Contents
 
@@ -18,7 +18,7 @@ this chapter covers the endpoint families and their response shapes.
 - [Approvals and e-signature API (issue #2501)](#approvals-and-e-signature-api-issue-2501)
   - [Acceptance criteria — honest status](#acceptance-criteria--honest-status)
 - [Quick example](#quick-example)
-- [Chapter contents](#chapter-contents)
+- [API resources](#api-resources)
 - [See also](#see-also)
 
 ## Base URL
@@ -304,7 +304,7 @@ curl -s http://localhost:8080/api/product \
   -H "Authorization: Bearer $TOKEN"
 ```
 
-## Chapter contents
+## API resources
 
 - [Generated REST reference](./generated/) — every route, from the code
 - [Files API](./files-api.md) — `/api/files/*`
@@ -323,7 +323,7 @@ curl -s http://localhost:8080/api/product \
 - [Complete Permissions Reference](../09-security/permissions-reference.md)
 - [WebSocket protocol](../07-user-interface/ws-protocol.md)
 
-## More pages in this chapter
+## Endpoint references
 
 - [OAuth API](./oauth-api.md)
 - [DNS API](./dns-api.md)

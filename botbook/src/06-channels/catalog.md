@@ -7,4 +7,4 @@ the generated connector reference instead of maintaining a second provider list
 here.
 
 Infrastructure services (database, storage, cache, directory) are described in
-the Ops edition; channel setup is in Part 10.
+the [Ops guide](/ops/en/). See the [channel model](/dev/en/07-channels/channel-model.html) for setup.

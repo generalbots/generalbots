@@ -44,7 +44,11 @@ const archived = new Set();
 const listed = new Set();
 for (const [, section] of body.matchAll(/<section [^>]*data-topic="[^"]+"[^>]*>([\s\S]*?)<\/section>/g)) {
   const id = section.match(/\bid="([^"]+)"/)?.[1];
-  assert.ok(topics.delete("#" + id), `Unreachable or duplicate topic ${id}`);
+  if (id === "archive") {
+    assert.ok(found.has("#archive") && !topics.has("#archive"), "History must be separate from current topics");
+  } else {
+    assert.ok(topics.delete("#" + id), `Unreachable or duplicate topic ${id}`);
+  }
   assert.ok(links(section).has("#main"), `No return link from ${id}`);
   assert.ok(section.includes("<li"), `Empty topic ${id}`);
   for (const [, href] of section.matchAll(/<li\b[^>]*>\s*<a href="([^"]+)"/g)) {
@@ -61,9 +65,17 @@ for (const url of destinations.slice(0, -1)) assert.ok(found.has(url), `No direc
 for (const href of found) {
   if (href.startsWith("#")) assert.ok(index.includes(`id="${href.slice(1)}"`), `Broken topic ${href}`);
 }
-for (const part of books.legacy.parts) {
-  assert.ok(body.includes(`id="part-${part.index}"`), `Missing old part link for ${part.title}`);
+for (let number = 0; number <= 16; number++) {
+  assert.ok(body.includes(`id="part-${number}"`), `Missing bookmark ${number}`);
 }
+
+function checkReference(html, path) {
+  const visible = html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
+  const obsolete = visible.match(/\b(?:chapters?|part (?:[ivx]+|\d+))\b/i);
+  assert.ok(!obsolete, `Book label "${obsolete?.[0]}" in reference ${path}`);
+  assert.doesNotMatch(html, /href="(?:\/reference\/index\.html)?#part-\d+"/);
+}
+checkReference(body, indexUrl);
 for (const term of ["GET /api/chat/models", "drive_files", "HEAR", "VAULT_TOKEN", "Plaid", "agent-browser"]) {
   assert.ok(body.match(/data-terms="[^"]+"/g)?.some(attr => attr.includes(term)), `Missing lookup term ${term}`);
 }
@@ -74,6 +86,8 @@ for (const { href, pageSlug } of refs) {
   assert.ok(listed.has(href), `No topic for ${href}`);
   const page = read(href);
   checkPage(page, href);
+  checkReference(page.match(/<main\b[\s\S]*?<\/main>/)[0], href);
+  assert.equal(page.includes("data-pagefind-body"), !archived.has(href), href);
   assert.ok(page.includes(`data-page-slug="${pageSlug}"`), `Wrong page at ${href}`);
   backlinks.set(href, links(page));
 }

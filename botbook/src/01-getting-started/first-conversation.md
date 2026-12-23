@@ -188,7 +188,10 @@ Let the LLM work without trying to control every aspect of the conversation. All
 
 ## Next Steps
 
-The Quick Start guide walks you through building your first bot. The Packages chapter explains the package structure in detail. The Tool Definition documentation covers creating sophisticated tools. The Knowledge Base chapter describes document management and indexing.
+- [Quick start](./quick-start.md)
+- [Package layout](../02-architecture-packages/gbai.md)
+- [BASIC dialogs](../02-architecture-packages/gbdialog.md)
+- [Knowledge base files](../02-architecture-packages/gbkb.md)
 
 Remember: Just add documents and tools, and the LLM does the rest!
 

@@ -12,8 +12,7 @@ Authority: `botserver/crates/botmemory/` (feature `memory-os`, listed in
 
 ## Two stores, one reader
 
-The chat pipeline reads two unrelated tables, and a chapter that treats them as
-one system is wrong:
+The chat pipeline reads two independent stores.
 
 | Store | Table | Written by | Read by |
 |---|---|---|---|

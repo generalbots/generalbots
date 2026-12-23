@@ -48,6 +48,11 @@ export async function renderDoc(entry) {
     html = await linkTableDefinitions(html);
   }
   if (entry.data.book === "legacy") {
+    if (entry.data.pageSlug === "08-rest-api-tools/generated/index") {
+      // The shared generator still describes the old linear navigation.
+      html = html.replace(/Prose belongs\s+in the hand-written pages of this chapter; this directory is a table\./,
+        '<a href="/08-rest-api-tools/index.html">REST conventions and response formats</a>.');
+    }
     html = lookupTerms(entry.data.pageSlug, html).html;
   }
   return render({ ...entry, rendered: { ...entry.rendered, html } });

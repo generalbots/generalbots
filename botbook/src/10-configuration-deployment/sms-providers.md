@@ -602,7 +602,7 @@ provider's own dashboard.
 - [Universal Messaging](../04-basic-scripting/universal-messaging.md) — Multi-channel messaging
 - [Secrets Management](./secrets-management.md) — Secure credential storage
 - [WhatsApp Channel](../06-channels/whatsapp-channel.md) — WhatsApp setup guide
-- [Teams Channel](../06-channels/teams-channel.md) — Microsoft Teams setup (owned by the Channels chapter)
+- [Teams Channel](../06-channels/teams-channel.md) — Microsoft Teams setup
 
 ---
 

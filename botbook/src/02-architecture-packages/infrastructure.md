@@ -1,6 +1,6 @@
 # Infrastructure Design 🟡 BETA
 
-This chapter covers the complete infrastructure design for General Bots, including scaling, security, secrets management, observability, and high availability.
+This page covers the complete infrastructure design for General Bots, including scaling, security, secrets management, observability, and high availability.
 
 ## Architecture Overview
 
@@ -466,4 +466,6 @@ PostgreSQL, Redis, Qdrant, OtterIO, and Zitadel are required components. Vault, 
 
 ## Next Steps
 
-The Scaling and Load Balancing chapter provides a detailed scaling guide. The Container Deployment chapter covers Incus setup. The Security Features chapter offers a security deep dive. The LLM Providers appendix helps with model selection.
+- [Scaling and load balancing](./scaling.md)
+- [Incus deployment](./containers.md)
+- [Security controls](../09-security/)

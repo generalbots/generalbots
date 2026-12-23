@@ -1,6 +1,6 @@
 # Incident Response and Publication Authority
 
-Issue #2721. This chapter documents how a security report becomes a public
+Issue #2721. This page documents how a security report becomes a public
 advisory, who owns each decision, and how we escalate to Brazilian government
 CSIRTs. It is an operations runbook: progress and open work live in the
 security-bulletin epic (#2712), not in this file.
@@ -98,7 +98,7 @@ Escalation steps:
    notice.
 
 No private e-mail address, internal IP, token or credential is stored in the
-status page, the incident index, the hall of fame registry or this chapter.
+status page, the incident index, the hall of fame registry or this page.
 Addresses used for escalation live in the private operator record only.
 
 ## Incident history and the status page
@@ -152,7 +152,7 @@ three links:
 PT-BR is the authoritative locale for these labels; the site i18n layer maps
 the keys on every locale (#2716). The bulletin index is owned by the forum
 boundary workstream (#2727); the main site footer is owned by the website
-repository. This chapter records the requirement; the live link check is part
+repository. This page records the requirement; the live link check is part
 of browser UAT.
 
 ## Acceptance mapping (issue #2721)
@@ -161,10 +161,10 @@ of browser UAT.
 |-----------|----------|
 | Status page lists resolved advisories with dates, severity, affected versions | `security/pages/security/status.html` table, generated from `security/incidents/index.json` |
 | No exploit detail before embargo ends | `security/incidents/README.md` publication rules; `embargo`/`example` checks in `scripts/check_security_status_pages.py` |
-| Hall of fame requires explicit opt-in and a removal process | `hall-of-fame.json` `entry_schema.opt_in`, page opt-in/removal sections, this chapter |
+| Hall of fame requires explicit opt-in and a removal process | `hall-of-fame.json` `entry_schema.opt_in`, page opt-in/removal sections, this page |
 | Owners and escalation contacts named as roles | Roles table and CTIR Gov / CERT.br escalation table above |
 | No internal IP, token or reporter email published | No-IP/no-email/no-token gate in `scripts/check_security_status_pages.py` |
-| No bug bounty, reward budget 0 | Explicit statement in both pages, the JSON registry, this chapter and `security/advisories/CHECKLIST.md` |
+| No bug bounty, reward budget 0 | Explicit statement in both pages, the JSON registry, this page and `security/advisories/CHECKLIST.md` |
 | Linked from bulletin and main site footer | "Site integration" section above; live link check needs browser UAT |
 
 Part of the security bulletin epic (#2712). Related: reporter data (#2722),

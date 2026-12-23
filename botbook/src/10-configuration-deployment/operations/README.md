@@ -1,6 +1,6 @@
 # Operations: on-call, SLOs and runbooks 🟡 BETA
 
-This chapter is the operating manual for the platform: who is on call, which
+This page is the operating manual for the platform: who is on call, which
 service levels are promised, how alerts reach a human and what to do when one
 fires. The numbers live in `ops/slo.yaml`; the dashboards that read them live
 in the Analytics app (**Analytics → Operations** tab).
@@ -23,7 +23,7 @@ numbers from `llm_metrics`, queues from `agent_runs`, `subagent_runs`,
 `ops_deploy_markers`.
 
 Monitoring (host CPU, memory, disk, process health) stays in the Monitoring
-app. This chapter does not duplicate it: Analytics owns service levels and
+app. This page does not duplicate it: Analytics owns service levels and
 business-facing operations, Monitoring owns the host.
 
 ## Ownership

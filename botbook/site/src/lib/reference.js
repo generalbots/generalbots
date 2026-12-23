@@ -2,69 +2,59 @@ import { legacyNav } from "./nav";
 
 export const referenceUrl = "/reference/index.html";
 
-// Match the most specific paths first. Every published page gets one home,
-// including future SUMMARY entries that have no edition owner yet.
+// SUMMARY owns the directory. These stable fragments also accept bookmarks
+// created before the directory was organized by subject.
 const subjects = [
-  ["routes", "API routes", /^08-rest-api-tools\/generated\//],
-  ["keywords", "BASIC keywords", /^04-basic-scripting\/(generated\/|keywords?-)/],
-  ["schema", "Database schema", /^12-ecosystem-reference\/(schema(\/|$)|tables$|relationships$)/],
-  ["templates", "Templates", /^(02-architecture-packages|04-basic-scripting)\/templates?[-/]/],
-  ["connectors", "Connectors", /^06-channels\/connectors\//],
-  ["apps", "Suite apps", /^07-user-interface\/apps\//],
-  ["runbooks", "Operations runbooks", /^10-configuration-deployment\/operations\//],
-  ["channels", "Channels & providers", /^(06-channels\/|07-user-interface\/how-to\/connect-whatsapp$|08-rest-api-tools\/whatsapp-api$|10-configuration-deployment\/sms-providers$)/],
-  ["api", "APIs, WebSockets & tools", /^(08-rest-api-tools\/|07-user-interface\/ws-protocol$)/],
-  ["agents", "Agents & orchestration", /^(05-multi-agent|13-ai-os)\//],
-  ["architecture", "Architecture & packages", /^02-architecture-packages\//],
-  ["basic", "BASIC scripting", /^04-basic-scripting\//],
-  ["configuration", "Configuration & deployment", /^10-configuration-deployment\//],
-  ["ecosystem", "Development & migrations", /^12-ecosystem-reference\//],
-  ["hardware", "Hardware & scaling", /^11-hardware-scaling\//],
-  ["knowledge", "Knowledge & AI", /^03-knowledge-ai\//],
-  ["office", "Office files", /^14-office\//],
-  ["security", "Security & access", /^09-security\//],
-  ["setup", "Setup & sessions", /^01-getting-started\//],
-  ["interface", "Suite interface", /^07-user-interface\//],
-  ["archive", "Project history & retired pages", /^(ROADMAP|assets\/roadmap-complete|VERIFICATION-CHECKLIST|executive-vision)$/],
-  ["general", "General information", /.*/],
+  ["agents", "Agents & orchestration", 6, 14],
+  ["routes", "API routes"],
+  ["api", "APIs, WebSockets & tools", 9],
+  ["architecture", "Architecture & packages", 3],
+  ["keywords", "BASIC keywords"],
+  ["basic", "BASIC scripting", 5],
+  ["channels", "Channels & providers", 7],
+  ["configuration", "Configuration & deployment", 11],
+  ["connectors", "Connectors"],
+  ["schema", "Database schema"],
+  ["ecosystem", "Development & migrations", 13],
+  ["general", "General information", 16],
+  ["hardware", "Hardware & scaling", 12],
+  ["knowledge", "Knowledge & AI", 4],
+  ["office", "Office files", 15],
+  ["runbooks", "Operations runbooks"],
+  ["security", "Security & access", 10],
+  ["setup", "Setup & sessions", 2],
+  ["apps", "Suite apps"],
+  ["interface", "Suite interface", 8],
+  ["templates", "Templates"],
 ];
 
-export const topics = subjects.map(([id, title, pattern]) => ({
-  id, title, pattern, pages: [], aliases: [],
+export const topics = subjects.map(([id, title, ...bookmarks]) => ({
+  id, title, pages: [], aliases: bookmarks.map(number => `part-${number}`),
 }));
+export const archive = { id: "archive", title: "Historical links", pages: [], aliases: [] };
 const bySlug = new Map();
+const groups = new Map([...topics, archive].map(topic => [topic.title, topic]));
+groups.set("Front matter", groups.get("General information"));
 
-function label(page) {
-  switch (page.pageSlug) {
-    case "04-basic-scripting/generated/index": return "BASIC registrations & aliases";
-    case "08-rest-api-tools/generated/index": return "REST route families";
-    case "08-rest-api-tools/generated/api-ws": return "WebSocket routes";
-    case "12-ecosystem-reference/schema/index": return "Database tables by domain";
-    case "10-configuration-deployment/context-config": return "Context, retrieval and cache settings";
-    case "02-architecture-packages/gbot": return "Bot settings and imported keys";
-    default: return page.title.replace(/^Chapter \d+:\s*/, "").replace(/^api-/, "API / ");
-  }
+function label(item) {
+  if (item.pageSlug === "08-rest-api-tools/generated/index") return "REST route families";
+  if (item.pageSlug === "08-rest-api-tools/generated/api-ws") return "WebSocket routes";
+  return item.title.replace(/^api-/, "API / ");
 }
 
-// Keep old bookmarks and inbound links without presenting a retired stub as
-// a current answer. Match explicit notices, not incidental mentions of retirement.
-const archive = topics.find(topic => topic.id === "archive");
-const notice = /^(?:Historical chapter\.|This (?:page|chapter) is (?:retired|historical)\b|This (?:page|chapter) has been (?:redistributed|consolidated)\b|The maintained version of this page is )/;
-for (const part of legacyNav.parts) {
-  for (const [index, item] of part.pages.entries()) {
-    const subject = topics.find(({ pattern }) => pattern.test(item.pageSlug));
-    const topic = notice.test(item.description) ? archive : subject;
+for (const { title, pages } of legacyNav.parts) {
+  const topic = groups.get(title);
+  if (!topic) throw new Error(`Missing reference topic for SUMMARY heading: ${title}`);
+  for (const item of pages) {
     const page = { ...item, title: label(item), archived: topic === archive };
     topic.pages.push(page);
-    // Front matter and Historical are entry bookmarks, not technical topics.
-    if (index === 0 && part.index > 1) subject.aliases.push(`part-${part.index}`);
     bySlug.set(item.pageSlug, { page, topic });
   }
 }
+export const referenceCount = bySlug.size - archive.pages.length;
 
 const collator = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
-topics.sort((a, b) => collator.compare(a.title, b.title));
-for (const topic of topics) {
+for (const topic of [...topics, archive]) {
   topic.pages.sort((a, b) => collator.compare(a.title, b.title));
 }
 

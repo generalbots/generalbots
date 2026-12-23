@@ -6,7 +6,7 @@ server-side code, no database and no admin panel, published to independent
 hosting providers. There is no dynamic path an attacker can exploit to silence
 an advisory, and no single provider whose failure can take the bulletin down.
 
-This chapter documents the hosting model, the named roles, the verification
+This page documents the hosting model, the named roles, the verification
 commands and the break-glass path. It is an operations runbook; the code that
 implements it is `scripts/bulletin_mirror.py` and
 `.github/workflows/bulletin-mirror.yml`, with an independent probe from

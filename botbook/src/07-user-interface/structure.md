@@ -217,8 +217,8 @@ Remember: The UI is just HTML/CSS/JS talking to the bot via WebSocket. You have 
 ## See Also
 
 - [CSS Customization](./css.md) - Detailed CSS guide
-- [Chapter 4: User Interface](../07-user-interface/) - UI templates
-- [Chapter 6: BASIC](../04-basic-scripting/) - Theme switching in dialogs
+- [User Interface](../07-user-interface/) - UI templates
+- [BASIC](../04-basic-scripting/) - Theme switching in dialogs
 - [GitHub Repository](https://github.com/generalbots/generalbots) - Contribute to the project
 
 ## Next Step

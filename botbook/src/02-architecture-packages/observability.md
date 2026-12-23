@@ -1,6 +1,6 @@
 # Observability 🟡 BETA
 
-This chapter describes the observability infrastructure that General Bots provides for monitoring system health, collecting logs, and tracking metrics. The observability system operates automatically without requiring code changes, giving administrators visibility into platform behavior and helping identify issues before they impact users.
+This page describes the observability infrastructure that General Bots provides for monitoring system health, collecting logs, and tracking metrics. The observability system operates automatically without requiring code changes, giving administrators visibility into platform behavior and helping identify issues before they impact users.
 
 ## Understanding the Observability System
 
@@ -83,4 +83,5 @@ Establishing observability early in deployment ensures that baseline data exists
 
 ## Related Documentation
 
-For additional context on operating General Bots at scale, the Scaling and Load Balancing chapter explains how observability integrates with clustered deployments. The Infrastructure Design chapter provides the full architectural overview showing how observability fits into the complete system. The Monitoring Dashboard section describes the built-in monitoring interface available through the administrative UI.
+- [Scaling and load balancing](./scaling.md)
+- [Infrastructure design](./infrastructure.md)

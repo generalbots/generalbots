@@ -1,5 +1,6 @@
 ---
-import { totalPages, legacyNav } from "../lib/nav";
+import { totalPages } from "../lib/nav";
+import { referenceCount } from "../lib/reference";
 ---
 
 <dialog class="search" id="gb-search" aria-label="Search the book">
@@ -19,7 +20,7 @@ import { totalPages, legacyNav } from "../lib/nav";
     <li class="search-empty">Type at least two characters.</li>
   </ul>
   <div class="search-foot">
-    <span>{totalPages} guide pages · {legacyNav.pageCount} references</span>
+    <span>{totalPages} guide pages · {referenceCount} references</span>
     <span>Enter to open</span>
     <span>↑ ↓ to move</span>
   </div>
@@ -127,8 +128,8 @@ import { totalPages, legacyNav } from "../lib/nav";
         const link = document.createElement("a");
         link.href = item.url;
         const book = item.meta && item.meta.book ? item.meta.book : "BotBook";
-        const part = item.meta && item.meta.part ? item.meta.part : "";
-        const label = part ? book + " · " + part : book;
+        const subject = item.meta?.topic || item.meta?.part;
+        const label = subject ? book + " · " + subject : book;
         link.innerHTML =
           '<span class="part">' + label + "</span>" +
           '<span class="title">' + (item.meta && item.meta.title ? item.meta.title : item.url) + "</span>" +

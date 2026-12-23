@@ -2,7 +2,7 @@
 
 Issue #2720. Brazilian government deployments often run in networks with **no
 outbound internet**. An advisory that can only be read online is useless to the
-operators who need it. This chapter documents the v1 offline bundle: what it
+operators who need it. This page documents the v1 offline bundle: what it
 contains, how it is named and signed, and how to verify and mirror it on a
 machine with networking disabled. The implementation is
 `scripts/security/build_offline_bundle.py` (CLI) and

@@ -99,7 +99,7 @@ TALK "Welcome to the training module!"
 PLAY "intro-video.mp4" WITH OPTIONS "controls"
 
 HEAR ready AS TEXT "Type 'next' when ready:"
-PLAY "chapter-1.pptx"
+PLAY "lesson-1.pptx"
 
 HEAR quiz AS TEXT "What did you learn?"
 ' Process quiz response

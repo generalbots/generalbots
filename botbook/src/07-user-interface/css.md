@@ -419,9 +419,5 @@ Consistent button styling:
 ## See Also
 
 - [Theme Structure](./structure.md) - File organization
-- [Chapter 4: User Interface](../07-user-interface/) - Applying themes to templates
-- [Chapter 6: BASIC](../04-basic-scripting/) - Dynamic theme switching
-
-## Next Step
-
-Return to [Chapter 5 Overview](./) or continue to [Chapter 6: BASIC Dialogs](../04-basic-scripting/).
+- [User Interface](../07-user-interface/) - Applying themes to templates
+- [BASIC](../04-basic-scripting/) - Dynamic theme switching

@@ -1,4 +1,4 @@
-# Chapter 5: Multi-Agent Orchestration 🟡 BETA
+# Multi-agent orchestration 🟡 BETA
 
 Build complete applications through natural conversation. Describe what you want, and the system creates it automatically.
 
@@ -192,14 +192,14 @@ discovery filter (`api.find`) and the executor (`api.exec`) both enforce it, so
 regular users can list tasks but cannot generate or execute automation scripts.
 Read-only `GET` endpoints remain open.
 
-## Next Steps
+## Application resources
 
 - [Designer](../07-user-interface/apps/designer.md) — Dialog node editor
 - [Data Model](./data-model.md) — Understanding tables
 - [Task Workflow](./workflow.md) — How tasks execute
 - [Examples](./examples.md) — Real-world applications
 
-## More pages in this chapter
+## Workspace and API
 
 - [Agent Workspaces](./agent-workspaces.md)
 - [API Reference](./api-reference.md)

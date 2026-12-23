@@ -1,12 +1,11 @@
 # Calendar API 🟡 BETA
 
-This chapter is retired. Its route material was either never mounted or is
+This page is retired. Its route material was either never mounted or is
 already generated from the code, so the maintained version is the
 [API / calendar](./generated/api-calendar.md).
 
-The legacy chapter stays at this address for link stability; the Dev REST
-reference is the owner page. Do not add hand-written endpoint tables here —
-regenerate the reference instead:
+See the [REST API guide](/dev/en/12-reference/rest-api.html) for usage.
+Check the generated routes against the server with the following command.
 
 ```bash
 python3 scripts/gen_api_reference.py --check

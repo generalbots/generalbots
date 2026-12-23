@@ -2,7 +2,7 @@
 
 Work top to bottom: the first cause that matches is almost always the cause.
 This page is the reference kept at the legacy address; the Ops edition's
-troubleshooting chapters own the full runbooks.
+troubleshooting guides own the full runbooks.
 
 ## 1. What does the service manager say?
 

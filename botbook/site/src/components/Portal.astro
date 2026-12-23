@@ -1,6 +1,7 @@
 ---
 import { books } from "../lib/books";
-import { bookNav, legacyNav } from "../lib/nav";
+import { bookNav } from "../lib/nav";
+import { referenceCount } from "../lib/reference";
 const live = books.reduce((sum, book) => sum + bookNav[book.id].pageCount, 0);
 const screens: Record<string, string> = {
   lite: "lite-assistant-chat.svg",
@@ -127,7 +128,7 @@ const screens: Record<string, string> = {
       </div>
       <p>
         Look up API routes, BASIC keywords, database tables and configuration
-        settings across {legacyNav.pageCount} pages. Each topic links back to its guides.
+        settings across {referenceCount} pages. Each topic links back to its guides.
       </p>
     </div>
   </section>

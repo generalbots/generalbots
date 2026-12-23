@@ -1,6 +1,6 @@
-# Chapter 11: Hardware & Scaling 🟡 BETA
+# Hardware requirements and scaling 🟡 BETA
 
-This chapter covers hardware requirements and horizontal scaling strategies for General Bots.
+This page covers hardware requirements and horizontal scaling strategies for General Bots.
 
 ## Overview
 
@@ -11,7 +11,7 @@ General Bots is designed from the ground up to scale horizontally. The architect
 - **Database partitioning**: Efficient handling of high-volume tables
 - **Stateless services**: Easy horizontal pod autoscaling
 
-## Chapter Contents
+## Hardware and performance
 
 - [Sharding Architecture](./sharding.md) - How data is distributed across shards
 - [Hyperscale Cells and Regions](./hyperscale-cells.md) - Cell boundaries, partitioned outbox, connection tier and per-cell/region capacity model (#4617)
@@ -78,7 +78,7 @@ To enable sharding in your deployment:
 
 See [Sharding Architecture](./sharding.md) for detailed setup instructions.
 
-## More pages in this chapter
+## Capacity planning
 
 - [Beginner's Guide: Buying Your First SBC](./buying-guide.md)
 - [Mobile Deployment - Android & HarmonyOS](./mobile.md)

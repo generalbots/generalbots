@@ -1,6 +1,6 @@
 # Platform Comparison Matrix 🟡 BETA
 
-This chapter is retired as historical material. The competitor comparison it
+This page is retired as historical material. The competitor comparison it
 used to carry was frozen on **2026-09-13**, was not checked against the vendors
 after that date, and is not a statement of current product support.
 
@@ -10,7 +10,7 @@ marketing page. The authority is:
 - `botserver/.product.matrix` — the build tier and its app set,
 - `botserver/src/apps/registry/ownership.rs` — the owner and status of each app,
 - `botserver/.product` / `.product.desktop-local` — the per-tier classification,
-- the Standard edition's **App support matrix** chapter, which renders those
+- the Standard edition's **App support matrix** guide, which renders those
   sources.
 
 To compare a capability, read the registry entry and the generated API

@@ -1,8 +1,8 @@
-# Office in the Suite 🟡 PREVIEW — IN TEST
+# Office file formats and editors
 
-General Bots ships three office applications in the Suite: **Docs** for documents, **Sheet** for spreadsheets and **Slides** for presentations. All three are preview applications: they work, but they are not part of the supported surface, and their behaviour and interface can change. The detailed per-app capability lists live in [Docs](../07-user-interface/apps/docs.md), [Sheet](../07-user-interface/apps/sheet.md) and [Slides](../07-user-interface/apps/slides.md). This chapter describes the path that connects them: asking the assistant for a file, opening the result in an editor, and getting a downloadable file back.
+General Bots ships three office applications in the Suite: **Docs** for documents, **Sheet** for spreadsheets and **Slides** for presentations. All three are preview applications: they work, but they are not part of the supported surface, and their behaviour and interface can change. The detailed per-app capability lists live in [Docs](../07-user-interface/apps/docs.md), [Sheet](../07-user-interface/apps/sheet.md) and [Slides](../07-user-interface/apps/slides.md). This page describes the path that connects them: asking the assistant for a file, opening the result in an editor, and getting a downloadable file back.
 
-> **In test.** Do not use these apps as the only copy of a document you cannot afford to lose. Some of the controls described in the app chapters are browser-only previews and are labelled as such in the UI.
+> **In test.** Do not use these apps as the only copy of a document you cannot afford to lose. Some of the controls described in the app references are browser-only previews and are labelled as such in the UI.
 
 ## The three applications
 
@@ -37,7 +37,7 @@ Turn on **Preview** mode and open Docs, Sheet or Slides from the app menu. You c
 
 Realtime presence — seeing cursors and typing indicators — is separate from true co-editing. Several people can already work in one workbook: each accepted edit is stamped with a sheet-wide sequence, a stale write is surfaced for **keep mine / take theirs / merge** instead of overwriting, a reconnecting client replays only the operations it missed, and undo is per author on the server, so a step reverts only your own work and skips a cell a peer has overwritten since. Text co-editing merge in Docs and Slides is still not implemented, and a document or a deck has neither a per-user server undo nor an offline merge. Enterprise controls such as protected ranges, range-to-role write rules, classification labels, export gating, audit retention and signed snapshots are stored in the workbook JSON and enforced by the sheet handlers; hiding a range from reading, the external-link allowlist and scheduled delivery are still browser-only. See [Current limitations](./current-limitations.md) for the exact split.
 
-## Chapter contents
+## Editor resources
 
 - [Creating office files from chat](./from-chat.md) — the verbs, the reply buttons and exports from the conversation.
 - [Working in the editors](./editors.md) — opening files, editing cells, validation, outlines and sorting, and the export menus.

@@ -69,6 +69,6 @@ CLEAR KB "policies"
 
 ## Learn More
 
-- [Chapter 03: Knowledge Base System](../03-knowledge-ai/) - Technical deep-dive on indexing, vectors, and search
+- [Retrieval and cache settings](../10-configuration-deployment/context-config.md)
 - [USE KB Keyword](../04-basic-scripting/keyword-use-kb.md) - Complete keyword reference
 - [CLEAR KB Keyword](../04-basic-scripting/keyword-clear-kb.md) - Managing active collections

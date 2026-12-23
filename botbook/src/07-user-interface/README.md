@@ -1,4 +1,4 @@
-# Chapter 7: User Interface 🟡 BETA
+# Interface themes and customization 🟡 BETA
 
 Customize your bot's appearance and build complete productivity suites.
 
@@ -53,7 +53,7 @@ Create `style.css` in your `.gbtheme` folder:
 }
 ```
 
-## Chapter Contents
+## Theme resources
 
 - [Theme Structure](./structure.md) - File organization
 - [CSS Customization](./css.md) - Styling reference
@@ -63,7 +63,7 @@ Create `style.css` in your `.gbtheme` folder:
 - [UI Reference](../07-user-interface/) - Interface options
 - [.gbot Configuration](../10-configuration-deployment/) - All settings
 
-## More pages in this chapter
+## Interface resources
 
 - [UI Structure](./ui-structure.md)
 - [Conversation Workspace](./conversation-workspace.md)

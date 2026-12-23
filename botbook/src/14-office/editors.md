@@ -1,6 +1,6 @@
 # Working in the editors
 
-This page covers the parts of the office editors you use after a file exists — whether it was created in chat, opened from Drive or started from the app menu. The full capability lists for each app are in the app chapters linked at the end.
+This page covers the parts of the office editors you use after a file exists — whether it was created in chat, opened from Drive or started from the app menu. The full capability lists for each app are in the app references linked at the end.
 
 ## Opening a generated file
 

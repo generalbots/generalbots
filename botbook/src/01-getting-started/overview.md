@@ -1,6 +1,6 @@
 # Overview 🟡 BETA
 
-botserver is an open-source conversational AI platform built in Rust that enables developers to create, deploy, and manage intelligent bots with minimal configuration. This chapter provides a comprehensive introduction to the platform's architecture, capabilities, and design philosophy.
+botserver is an open-source conversational AI platform built in Rust that enables developers to create, deploy, and manage intelligent bots with minimal configuration. This page provides a comprehensive introduction to the platform's architecture, capabilities, and design philosophy.
 
 
 ## Core Philosophy
@@ -103,7 +103,7 @@ Embedded deployment integrates botserver into existing applications as a library
 
 Installation begins by downloading and running the botserver binary. The bootstrap process automatically downloads all required components to the `botserver-stack/` directory, including database binaries, the object storage server, cache server, LLM runtime, and other dependencies.
 
-Bot deployment uses object storage buckets. Each bot receives its own bucket for file storage. Bots are deployed to the drive rather than the work folder, which is reserved for internal operations as documented in the gbapp chapter.
+Bot deployment uses object storage buckets. Each bot receives its own bucket for file storage. Bots are deployed to the drive rather than the work folder, which is reserved for internal operations.
 
 After startup, access the UI interface at `http://localhost:3000` to interact with your bots and monitor their operation.
 

@@ -1,6 +1,6 @@
 # Service Level Objectives (SLOs) 📊 STABLE
 
-"High performance" is only a claim until it is measured. This chapter defines the
+"High performance" is only a claim until it is measured. This page defines the
 service level objectives for the conversational path and the HTTP surface, the
 exact point where each number is measured, and the CI gate that fails a build
 when a budget is breached.
@@ -202,7 +202,7 @@ can hold while it runs. It is not a user count: it is the admission ceiling of
 the three gates that refuse work — the PostgreSQL connection ledger
 (`GB_DB_*`), the local-engine gate (`GB_LLM_*`) and the Drive grounding permit
 pool. `ops-tools capacity_envelope` reads those constants out of the source
-and prints the envelope, so this table, the operations chapter and the code
+and prints the envelope, so this table, the operations reference and the code
 cannot drift apart. The derived ceilings are also ratcheted: a change that
 shrinks one of them fails the guard until a reviewed pull request refreshes
 `scripts/capacity_envelope_baseline.json`.
@@ -249,7 +249,7 @@ one generation), and on a multi-slot profile it is the tenant connection
 budget. A soak replaces that expectation with the resource that actually failed
 first. The numbered limit table, the soak recipe, the pass/fail thresholds and
 the two telemetry routes to watch are in the
-[operations chapter](../10-configuration-deployment/operations/README.md).
+[operations reference](../10-configuration-deployment/operations/README.md).
 
 ## How the gate works
 

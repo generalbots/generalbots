@@ -253,7 +253,7 @@ Or continue reading for the full journey:
 |------|------|----------|
 | [Quick Start](./01-getting-started/quick-start.md) | 5 min | Developers who want to dive in immediately |
 | [Introduction](./introduction.md) | 10 min | Understanding the "No Forms" philosophy |
-| [Chapter 01](./01-getting-started/) | 15 min | Complete installation and first conversation |
+| [Installation and sessions](./01-getting-started/) | 15 min | Complete installation and first conversation |
 
 ---
 
@@ -277,4 +277,4 @@ Or continue reading for the full journey:
   </div>
 </div>
 
-[Chapter 01: Run and Talk →](./01-getting-started/)
+[Run and Talk →](./01-getting-started/)

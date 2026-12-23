@@ -1,10 +1,10 @@
 # n8n Migration (historical) 🟡 BETA
 
-> **Historical chapter.** Retired on 2026-12-10. Competitor capabilities change;
+> **Historical page.** Retired on 2026-12-10. Competitor capabilities change;
 > this page is not a support statement, and the absence of a capability here is
 > not a product limitation.
 
-This chapter used to describe a migration from n8n. n8n is not a
+This page used to describe a migration from n8n. n8n is not a
 registered app in this repository, and the code does not contain a native
 n8n importer.
 

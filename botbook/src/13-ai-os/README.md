@@ -1,7 +1,7 @@
-# AI OS 🟡 BETA
+# AI OS capabilities 🟡 BETA
 
 The platform is evolving from a conversational bot server into an autonomous
-personal operating system. This chapter documents the AI OS capability set:
+personal operating system. This page documents the AI OS capability set:
 always-on agent workspaces, the tabbed suite shell, adaptive scheduled agents,
 the skills marketplace, durable memory, real-time voice, consented desktop
 automation, the hardened browsing control plane and enterprise connectors.
@@ -11,7 +11,7 @@ when disabled. Backend entry points are additive namespaces (`/api/agent/*`,
 `/api/automations/*`, `/api/marketplace/*`, `/api/memory/*`, `/api/browser/*`,
 `/api/consent/*`, `/api/connectors/*`, `/api/v2/sandbox/*`).
 
-## In this chapter
+## Capabilities
 
 - [Agent Mode & Snapshots](./agent-mode.md)
 - [Model Routing and Fallback](./model-routing.md)
@@ -43,7 +43,7 @@ Model routing (multi-profile fallback, circuit breakers, council mode) lives in
 the `botllm` crate and activates when `GB_LLM_PROFILES` (env or JSON file) is
 present; single-provider deployments continue to work unchanged.
 
-## More pages in this chapter
+## Runtime resources
 
 - [Goal Runs](./goal-runs.md)
 

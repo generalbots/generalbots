@@ -1,6 +1,6 @@
 # Scaling and Load Balancing 🟡 BETA
 
-General Bots is designed to scale from a single instance to a distributed cluster using Incus containers. This chapter covers auto-scaling, load balancing, sharding strategies, and failover systems.
+General Bots is designed to scale from a single instance to a distributed cluster using Incus containers. This page covers auto-scaling, load balancing, sharding strategies, and failover systems.
 
 ## Scaling Architecture
 

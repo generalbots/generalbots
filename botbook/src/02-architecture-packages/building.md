@@ -1040,7 +1040,7 @@ After building:
 3. Start botserver and access web interface
 4. Create your first bot from templates
 
-See [Chapter 01: Run and Talk](../01-getting-started/) for next steps.
+See [Installation and session resources](../01-getting-started/).
 
 ## Related
 

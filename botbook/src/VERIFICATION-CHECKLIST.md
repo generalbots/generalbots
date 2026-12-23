@@ -1,14 +1,14 @@
-# Chapter Verification Checklist — September 2026 sweep
+# Reference verification checklist — September 2026 sweep
 
 Tracked checklist for the verify-or-remove sweep ([#1378](https://github.com/generalbots/generalbots/issues/1378)).
-One row per chapter. A chapter is **Done** when every page in it has been read
+Each source directory is **Done** when every page in it has been read
 against its authority (see `botbook/AGENTS.md` → "Where the truth lives") and
 either left as verified, corrected, or stripped of unverifiable claims.
 
 Counts are generated from the repository (`find botbook/src -name '*.md'`) —
 regenerate them rather than editing by hand.
 
-| Chapter | Pages | Status | Last verified | Notes |
+| Directory | Pages | Status | Last verified | Notes |
 |---|---|---|---|---|
 | 01-getting-started | 7 | ✅ Done | 2026-09 | Install, first bot, channels — steps re-run against the current bootstrap |
 | 02-architecture-packages | 44 | ✅ Done | 2026-09 | Crate layout audited against `botserver/crates/*/`; component diagrams regenerated |

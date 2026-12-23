@@ -1,6 +1,6 @@
-# Chapter 9: Security 🟡 BETA
+# Security controls 🟡 BETA
 
-This chapter covers advanced security topics for General Bots.
+This page covers advanced security topics for General Bots.
 
 ## Overview
 
@@ -78,7 +78,7 @@ KB folders can have individual permission settings:
 
 These permissions are enforced during vector search, ensuring users only see content they're authorized to access.
 
-## In This Chapter
+## Access controls and limits
 
 - [RBAC & Security Design](./rbac-design.md) - Complete RBAC architecture and security matrix
 - [Role-Based Tool Access](./role-based-tools.md) - Restrict bot tools to admins via the `role` runtime variable
@@ -89,7 +89,7 @@ These permissions are enforced during vector search, ensuring users only see con
 - [Security Policy](./security-policy-admin.md)
 - [Security policy: what it means for you](./security-policy-users.md) - What the platform enforces, and what the operator must provide
 - [Peer Network Privacy Model](../13-ai-os/peer-network.md) - What the opt-in P2P mesh carries, what helpers can observe, and the no-retention guarantees
-- [System Limits & Rate Limiting](../10-configuration-deployment/system-limits.md) - The enforced limits, the rate-limiter API and the 429 body (owned by the deployment chapter)
+- [System Limits & Rate Limiting](../10-configuration-deployment/system-limits.md) - The enforced limits, the rate-limiter API and the 429 body
 
 ## Quick Links
 
@@ -430,7 +430,7 @@ lookup.
 | Watermark / DRM | No document watermark, copy/print restriction or DRM enforcement. The only `brand_watermark` field is a cosmetic option on the generated image-card `CARD` keyword (`botserver/src/basic/keywords/card.rs:155-166`). |
 | Full access audit | `collab_activity` records sharing and editing actions, and a generic `access_logs` table is used by cleanup and SOC 2 evidence queries, but a share-link read (`handle_shared_document`) writes no per-read record. There is no complete "who read what" audit for shared resources. |
 
-## More pages in this chapter
+## Security policies and evidence
 
 - [Initial Setup & Admin Bootstrap](./initial-setup.md)
 - [Signed Offline Advisory Bundle (air-gapped deployments)](./offline-advisory-bundle.md)

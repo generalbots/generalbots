@@ -1,6 +1,6 @@
 # Testing Architecture 🟡 BETA
 
-This chapter is historical. The test framework it diagrammed — a fixed
+This page is historical. The test framework it diagrammed — a fixed
 execution layer, a mocked harness and a temporary stack — has been replaced by
 the test tree and gates the repository uses today:
 
@@ -18,7 +18,7 @@ The current descriptions are in
 [End-to-end testing](./e2e-testing.md),
 [Unit coverage](./unit-coverage.md) and
 [CI/CD integration](./ci-cd.md). The ASCII diagram and the
-`bottest/tests/unit/` path map that this chapter used to carry are retired;
+`bottest/tests/unit/` path map that this page used to carry are retired;
 they described a harness the tree no longer has.
 
 ## See also

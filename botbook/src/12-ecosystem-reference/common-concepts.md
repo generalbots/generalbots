@@ -1,6 +1,6 @@
 # Common Migration Concepts 🟡 BETA
 
-This chapter establishes the foundational concepts that apply across all migration scenarios, regardless of which cloud platform you're leaving or which specific services you're transitioning. Understanding these common patterns helps plan effective migrations and avoid pitfalls that derail projects.
+This page establishes the foundational concepts that apply across all migration scenarios, regardless of which cloud platform you're leaving or which specific services you're transitioning. Understanding these common patterns helps plan effective migrations and avoid pitfalls that derail projects.
 
 ## Understanding the Fundamental Shift
 
@@ -70,8 +70,8 @@ Document everything about your migration—the process, the decisions, the excep
 
 Maintain rollback plans even if you hope never to use them. Know how you would restore service if migration fails partway through. Having this plan reduces pressure during execution and provides a safety net that enables confident decision-making.
 
-## Moving Forward
+## Migration references
 
-With these common concepts established, subsequent chapters address platform-specific migration guidance. The Microsoft 365 Migration chapter details extracting data from Microsoft's ecosystem. The Google Workspace Migration chapter covers Google-specific considerations. The Knowledge Base Migration chapter explains how to transform documents from any source into searchable bot knowledge.
-
-Each platform-specific guide builds on the concepts covered here, applying them to particular tools, APIs, and data formats while following the same fundamental migration philosophy.
+- [Connector actions](../06-channels/connectors/index.md)
+- [Knowledge base files](../02-architecture-packages/gbkb.md)
+- [Configuration sources](../10-configuration-deployment/README.md)

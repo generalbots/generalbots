@@ -153,7 +153,7 @@ redirect notes. Each states what it is at the top of the page.
 | `admin` | redirect note — the settings shell is the registry app `settings` |
 | `auth` | login and authentication surface, served by the login UI on port 5000 |
 | `biometry` | biometric capture surface with no catalogue entry |
-| `compliance-api` | REST API reference — belongs with the API chapter, not the app catalogue |
+| `compliance-api` | REST API reference — belongs with the API reference, not the app catalogue |
 | `dashboards` | not in the launcher catalogue; dashboard content is reached through Analytics |
 | `erp` | redirect note — ERP is unified into Billing |
 | `itsm` | redirect note — ITSM is unified into Tickets |

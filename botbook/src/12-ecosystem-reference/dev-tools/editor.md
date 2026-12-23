@@ -4,8 +4,7 @@
 
 The suite's file and code editor, built on Monaco. It opens the workspace files
 the assistant edits through chat, so a person can review a change before it is
-committed or deployed. It is a developer tool (registry `category: "dev"`), which
-is why this page lives in the reference chapter.
+committed or deployed. It is a developer tool (registry `category: "dev"`).
 
 Authority: `botui/ui/suite/editor.html`, `botui/ui/suite/js/editor.js`,
 `botui/ui/suite/editor/modules/`, and `botserver/crates/boteditor/src/`.

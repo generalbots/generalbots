@@ -1,10 +1,10 @@
 # Microsoft 365 Migration (historical) 🟡 BETA
 
-> **Historical chapter.** Retired on 2026-12-10. Competitor capabilities change;
+> **Historical page.** Retired on 2026-12-10. Competitor capabilities change;
 > this page is not a support statement, and the absence of a capability here is
 > not a product limitation.
 
-This chapter used to describe a full Microsoft 365 migration. The current
+This page used to describe a full Microsoft 365 migration. The current
 product is narrower and is documented on its owner page:
 
 **o365** (preview) is one Microsoft connection with three resource views —

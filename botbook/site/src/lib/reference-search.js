@@ -10,14 +10,13 @@ const directory = document.querySelector("#directory");
 const normalize = text => text.toLowerCase().replace(/[-_./\s]+/g, " ").trim();
 const entries = [];
 
-for (const section of directory.querySelectorAll("[data-topic]")) {
+for (const section of directory.querySelectorAll("[data-topic]:not([data-archive])")) {
   const topic = section.dataset.topic;
-  const archived = section.querySelector("#archive") !== null;
   for (const item of section.querySelectorAll("li")) {
     const link = item.querySelector("a");
     const title = link.textContent;
     entries.push({
-      label: title, description: topic, href: link.pathname, archived,
+      label: title, description: topic, href: link.pathname,
       key: normalize(title), context: normalize(topic + " " + link.pathname), priority: 1,
     });
     if (!item.dataset.terms) continue;
@@ -73,7 +72,7 @@ function search() {
     if (path) return (technical ? label : href).toLowerCase().includes(literal);
     return (!technical || words.some(word => key.includes(word))) &&
       words.every(word => key.includes(word) || context.includes(word));
-  }).map(entry => ({ ...entry, rank: score(entry) + (entry.archived ? 10 : 0) }))
+  }).map(entry => ({ ...entry, rank: score(entry) }))
     .sort((a, b) => a.rank - b.rank || a.priority - b.priority || a.label.length - b.label.length) : [];
   shown = 0;
   list.replaceChildren();
@@ -95,6 +94,15 @@ function update() {
 }
 
 function restore() {
+  // Upgrade old links in place, so copied URLs use the current subject.
+  if (/^#part-\d+$/.test(location.hash)) {
+    const target = document.getElementById(location.hash.slice(1));
+    if (target) {
+      const url = new URL(location.href);
+      url.hash = target.closest("section")?.querySelector(".anchor").id ?? "";
+      history.replaceState(history.state, "", url);
+    }
+  }
   input.value = new URLSearchParams(location.search).get("q") ?? "";
   search();
 }

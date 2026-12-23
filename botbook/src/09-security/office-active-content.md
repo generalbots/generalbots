@@ -190,7 +190,7 @@ including the bounded receipt and package relationship reading; they run with
 
 ## See also
 
-- [Security overview](./) — where the assurance controls sit in the chapter
+- [Security overview](./) — assurance controls
 - [Input Guardrails: SSRF, DLP, Injection, Files](./input-guardrails.md) — the
   upload gate and hostile-file scanning that run before a converter
 - [Office Accessibility Conformance Baseline](./office-a11y-conformance.md) —

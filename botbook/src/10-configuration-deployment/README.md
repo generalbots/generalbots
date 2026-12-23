@@ -1,6 +1,6 @@
-# Chapter 10: Configuration & Deployment 🟡 BETA
+# Configuration sources and installer checks 🟡 BETA
 
-The chapter covers how a running installation is configured and deployed.
+Use the table to find where to change each setting.
 Nothing here is a file an operator edits by hand: every value has an owner, and
 the owner is the only place that changes it.
 
@@ -20,7 +20,7 @@ The old `config.csv` key/value file is **retired**: it is imported once per bot
 and then ignored. [Where Each Setting Lives Now](./config-csv.md) is the map,
 including which key belongs to which Settings screen.
 
-## In this chapter
+## Settings and deployment
 
 - [Where Each Setting Lives Now](./config-csv.md) — the five owners and the retired CSV
 - [LLM Configuration](./llm-config.md) — model, endpoint and cache settings
@@ -228,7 +228,7 @@ of these: it uses synthetic stub rows and no live target is contacted.
   <img src="../assets/gb-logo.svg" alt="General Bots" width="120">
 </div>
 
-## More pages in this chapter
+## Deployment resources
 
 - [Multimodal Configuration](./multimodal.md)
 - [Domains & Bot Subdomains](./domains-and-subdomains.md)

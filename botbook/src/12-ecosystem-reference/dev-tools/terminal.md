@@ -4,9 +4,7 @@
 
 The suite console: a browser terminal attached to a virtual machine, for the
 work that is easier to type than to click — inspecting files, running a build,
-checking a service. It is a developer tool (registry `category: "dev"`), not a
-task a suite user performs, which is why the app page lives in this reference
-chapter rather than in the user guide.
+checking a service. It is a developer tool (registry `category: "dev"`).
 
 Authority: `botui/ui/suite/terminal/` (shell and modules),
 `botserver/src/api/terminal/routes/` (create/list/kill/WebSocket), and

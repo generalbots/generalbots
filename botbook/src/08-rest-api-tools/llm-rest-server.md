@@ -5,7 +5,7 @@ General Bots does not run an "LLM REST server" and has no
 on port 1111. A `.bas` file with `PARAM`/`DESCRIPTION` headers becomes a tool
 definition in the `basic_tools` table; the model calls it during a chat turn,
 and the pipeline executes it. The only HTTP transports are the normal REST and
-WebSocket surfaces described in this chapter.
+WebSocket surfaces described in this page.
 
 ## What the header compiles to
 

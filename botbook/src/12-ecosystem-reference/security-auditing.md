@@ -2,7 +2,7 @@
 
 An audit is evidence, not a checklist of scanners. This page names the checks
 the repository actually runs and the evidence each produces. The Ops edition's
-**Compliance and audit** chapter owns the control mapping.
+**Compliance and audit** guide owns the control mapping.
 
 ## The gates
 

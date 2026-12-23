@@ -37,7 +37,7 @@ What is still approximate:
 
 Microsoft Project binary import reads only MPP14 (Project 2010 and later). MPP12/9/8 plans, password-protected files and damaged containers are refused with an inline explanation and the XML alternative, and no project is created. Baselines, calendar exceptions, additional or resource calendars, custom fields, time-phased data, priority, cost and work hours are disclosed as import warnings, not applied. Native Microsoft Project (`.mpp`) write is unavailable on Windows, Linux and macOS in this build: `format=mpp` returns `unsupported_format` instead of XML, `format=mpp-legacy-xml`/`mpp_xml_v1` preserves the versioned XML transition, and the preflight endpoint discloses unsupported fields with task links before any save copy. Capabilities publish per-version `version_results` and mark MPP12 through MPP19 as unavailable. A licensed local writer or Microsoft Project desktop integration on Windows is only a candidate until a create/reopen/compare round trip is recorded for the build and passes the independent-reader and unique-ID verification contract.
 
-Export what you need and open the exported file in a desktop office application before treating it as final. The per-app chapters and the [Office Fidelity Contract](./../07-user-interface/apps/office-fidelity.md) list the individual gaps.
+Export what you need and open the exported file in a desktop office application before treating it as final. The app references and the [Office Fidelity Contract](./../07-user-interface/apps/office-fidelity.md) list the individual gaps.
 
 ## Large-file and long-document paths are experimental
 

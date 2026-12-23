@@ -4,8 +4,7 @@
 
 A schema browser, data grid and SQL console for the bot's PostgreSQL database,
 inside the suite. It is a developer tool (registry `category: "dev"`) used to
-inspect tables while building a bot, not a task an office user performs — hence
-this reference chapter instead of the app guide.
+inspect tables while building a bot.
 
 Authority: `botui/ui/suite/database/` (`database.html` plus
 `modules/01_state.js` … `04_actions.js`), `botserver/crates/botdatabase/src/`

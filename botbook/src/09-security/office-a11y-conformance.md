@@ -88,7 +88,6 @@ missing per editor.
 
 ## See also
 
-- [Security overview](./) — where conformance evidence sits in the
-  chapter
+- [Security overview](./) — conformance evidence
 - [Office Fidelity Contract](../07-user-interface/apps/office-fidelity.md) — the
   DOCX/PPTX/XLSX format contract these editors implement

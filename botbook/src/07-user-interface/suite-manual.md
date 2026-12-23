@@ -1,122 +1,32 @@
-# General Bots Suite - User Manual 🟡 BETA
+# Suite controls and shortcuts 🟡 BETA
 
-> **The Complete Productivity Workspace**
-> 
-> *AI-native productivity suite for modern teams*
+Find controls by app or jump to [keyboard shortcuts](#keyboard-shortcuts-reference).
+For task instructions, open the [Standard guide](/standard/en/).
 
-## Table of Contents
+## Apps and settings
 
-- [Welcome to General Bots Suite](#welcome-to-general-bots-suite)
-- [Part I: Getting Started](#part-i-getting-started)
-  - [Opening the Suite](#opening-the-suite)
-  - [Your First Look](#your-first-look)
-  - [The Apps Menu](#the-apps-menu)
-- [Part II: Chat - Your AI Assistant](#part-ii-chat---your-ai-assistant)
-  - [What Chat Does](#what-chat-does)
-  - [How to Use Chat](#how-to-use-chat)
-  - [Voice Input](#voice-input)
-  - [Quick Suggestions](#quick-suggestions)
-  - [Keyboard Shortcuts for Chat](#keyboard-shortcuts-for-chat)
-- [Part III: Drive - File Management](#part-iii-drive---file-management)
-  - [What Drive Does](#what-drive-does)
-  - [The Drive Interface](#the-drive-interface)
-  - [Creating and Uploading](#creating-and-uploading)
-  - [Working with Files](#working-with-files)
-  - [View Options](#view-options)
-  - [Keyboard Shortcuts for Drive](#keyboard-shortcuts-for-drive)
-- [Part IV: Tasks - LLM-Powered Execution](#part-iv-tasks---llm-powered-execution)
-  - [What Tasks Does](#what-tasks-does)
-  - [The Tasks Interface](#the-tasks-interface)
-  - [Creating an Task](#creating-an-task)
-  - [Understanding the Plan](#understanding-the-plan)
-  - [Execution Modes](#execution-modes)
-  - [Monitoring Tasks](#monitoring-tasks)
-  - [Approvals & Decisions](#approvals--decisions)
-  - [Creating Tasks from Chat](#creating-tasks-from-chat)
-- [Part V: Mail - Email Management](#part-v-mail---email-management)
-  - [What Mail Does](#what-mail-does)
-  - [The Mail Interface](#the-mail-interface)
-  - [Reading Email](#reading-email)
-  - [Composing Email](#composing-email)
-  - [Email Folders](#email-folders)
-  - [Email Actions](#email-actions)
-- [Part VI: Calendar - Scheduling](#part-vi-calendar---scheduling)
-  - [What Calendar Does](#what-calendar-does)
-  - [The Calendar Interface](#the-calendar-interface)
-  - [Creating an Event](#creating-an-event)
-  - [Event Details](#event-details)
-  - [Calendar Views](#calendar-views)
-  - [Keyboard Navigation](#keyboard-navigation)
-- [Part VII: Meet - Video Calls](#part-vii-meet---video-calls)
-  - [What Meet Does](#what-meet-does)
-  - [Starting a Meeting](#starting-a-meeting)
-  - [The Meeting Interface](#the-meeting-interface)
-  - [Meeting Controls](#meeting-controls)
-  - [Screen Sharing](#screen-sharing)
-  - [AI Features in Meetings](#ai-features-in-meetings)
-- [Part VIII: Paper - AI Writing](#part-viii-paper---ai-writing)
-  - [What Paper Does](#what-paper-does)
-  - [The Paper Interface](#the-paper-interface)
-  - [Creating a Document](#creating-a-document)
-  - [Formatting Toolbar](#formatting-toolbar)
-  - [AI Writing Assistant ✨](#ai-writing-assistant-)
-  - [Auto-Save](#auto-save)
-- [Part IX: Research - AI Search](#part-ix-research---ai-search)
-  - [What Research Does](#what-research-does)
-  - [The Research Interface](#the-research-interface)
-  - [Search Modes](#search-modes)
-  - [Using Research](#using-research)
-  - [Collections](#collections)
-  - [Pro Tips](#pro-tips)
-- [Part X: Analytics - Reports & Insights](#part-x-analytics---reports--insights)
-  - [What Analytics Does](#what-analytics-does)
-  - [The Analytics Interface](#the-analytics-interface)
-  - [Key Metrics](#key-metrics)
-  - [Time Ranges](#time-ranges)
-  - [Exporting Data](#exporting-data)
-- [Part XI: Designer - Visual Dialog Builder](#part-xi-designer---visual-dialog-builder)
-  - [What Designer Does](#what-designer-does)
-  - [The Designer Interface](#the-designer-interface)
-  - [Building a Dialog](#building-a-dialog)
-  - [Block Types](#block-types)
-  - [Example: Simple Greeting Dialog](#example-simple-greeting-dialog)
-  - [Keyboard Shortcuts in Designer](#keyboard-shortcuts-in-designer)
-- [Part XII: Sources - Prompts & Templates](#part-xii-sources---prompts--templates)
-  - [What Sources Does](#what-sources-does)
-  - [The Sources Interface](#the-sources-interface)
-  - [Tabs Explained](#tabs-explained)
-  - [Using a Prompt](#using-a-prompt)
-  - [Installing a Template](#installing-a-template)
-  - [Available Models](#available-models)
-- [Part XIII: Tools - System Utilities](#part-xiii-tools---system-utilities)
-- [Part XIV: Settings](#part-xiv-settings)
-  - [Accessing Settings](#accessing-settings)
-  - [Setting Categories](#setting-categories)
-- [Part XV: Keyboard Shortcuts Reference](#part-xv-keyboard-shortcuts-reference)
-  - [Global Shortcuts](#global-shortcuts)
-  - [Common Shortcuts](#common-shortcuts)
-- [Part XVI: Tips & Best Practices](#part-xvi-tips--best-practices)
-  - [Daily Workflow](#daily-workflow)
-  - [Productivity Tips](#productivity-tips)
-  - [Getting Help](#getting-help)
-- [Appendix A: Troubleshooting](#appendix-a-troubleshooting)
-  - [Common Issues](#common-issues)
-  - [Error Messages](#error-messages)
-- [Appendix B: Glossary](#appendix-b-glossary)
+- [Getting Started](#getting-started)
+- [Chat - Your AI Assistant](#chat---your-ai-assistant)
+- [Drive - File Management](#drive---file-management)
+- [Tasks - LLM-Powered Execution](#tasks---llm-powered-execution)
+- [Mail - Email Management](#mail---email-management)
+- [Calendar - Scheduling](#calendar---scheduling)
+- [Meet - Video Calls](#meet---video-calls)
+- [Paper - AI Writing](#paper---ai-writing)
+- [Research - AI Search](#research---ai-search)
+- [Analytics - Reports & Insights](#analytics---reports--insights)
+- [Designer - Visual Dialog Builder](#designer---visual-dialog-builder)
+- [Sources - Prompts & Templates](#sources---prompts--templates)
+- [Tools - System Utilities](#tools---system-utilities)
+- [Settings](#settings)
+- [Keyboard Shortcuts Reference](#keyboard-shortcuts-reference)
+- [Tips & Best Practices](#tips--best-practices)
+- [Troubleshooting](#troubleshooting)
+- [Glossary](#glossary)
 
-## Welcome to General Bots Suite
+<span id="part-i-getting-started"></span>
 
-General Bots Suite is your all-in-one workspace that combines communication, productivity, and AI assistance. All your productivity tools in one place - simple and powerful.
-
-**What makes it special:**
-- Everything works together seamlessly
-- AI helps you with every task
-- No complex setup required
-- Works in your browser
-
----
-
-## Part I: Getting Started
+## Getting Started
 
 ### Opening the Suite
 
@@ -155,7 +65,9 @@ Click the **nine-dot grid** (⋮⋮⋮) in the top right to see all applications
 
 ---
 
-## Part II: Chat - Your AI Assistant
+<span id="part-ii-chat---your-ai-assistant"></span>
+
+## Chat - Your AI Assistant
 
 ### What Chat Does
 
@@ -222,7 +134,9 @@ Below the message box, you'll see **suggestion chips** - common actions you can 
 
 ---
 
-## Part III: Drive - File Management
+<span id="part-iii-drive---file-management"></span>
+
+## Drive - File Management
 
 ### What Drive Does
 
@@ -285,7 +199,9 @@ Drive is your file storage - like Google Drive or OneDrive. Store documents, ima
 
 ---
 
-## Part IV: Tasks - LLM-Powered Execution
+<span id="part-iv-tasks---llm-powered-execution"></span>
+
+## Tasks - LLM-Powered Execution
 
 ### What Tasks Does
 
@@ -361,7 +277,9 @@ Bot: 🚀 Task started!
 
 ---
 
-## Part V: Mail - Email Management
+<span id="part-v-mail---email-management"></span>
+
+## Mail - Email Management
 
 ### What Mail Does
 
@@ -427,7 +345,9 @@ Bot: Here's a draft:
 
 ---
 
-## Part VI: Calendar - Scheduling
+<span id="part-vi-calendar---scheduling"></span>
+
+## Calendar - Scheduling
 
 ### What Calendar Does
 
@@ -484,7 +404,9 @@ When creating an event, you can set:
 
 ---
 
-## Part VII: Meet - Video Calls
+<span id="part-vii-meet---video-calls"></span>
+
+## Meet - Video Calls
 
 ### What Meet Does
 
@@ -564,7 +486,9 @@ Bot: Meeting Summary:
 
 ---
 
-## Part VIII: Paper - AI Writing
+<span id="part-viii-paper---ai-writing"></span>
+
+## Paper - AI Writing
 
 ### What Paper Does
 
@@ -631,7 +555,9 @@ Paper saves automatically as you type. Look for:
 
 ---
 
-## Part IX: Research - AI Search
+<span id="part-ix-research---ai-search"></span>
+
+## Research - AI Search
 
 ### What Research Does
 
@@ -682,7 +608,9 @@ Follow-up: What are practical business applications?
 
 ---
 
-## Part X: Analytics - Reports & Insights
+<span id="part-x-analytics---reports--insights"></span>
+
+## Analytics - Reports & Insights
 
 ### What Analytics Does
 
@@ -721,7 +649,9 @@ Click **Export** to download reports as:
 
 ---
 
-## Part XI: Designer - Visual Dialog Builder
+<span id="part-xi-designer---visual-dialog-builder"></span>
+
+## Designer - Visual Dialog Builder
 
 ### What Designer Does
 
@@ -790,7 +720,9 @@ TALK "Nice to meet you, " + name + "!"
 
 ---
 
-## Part XII: Sources - Prompts & Templates
+<span id="part-xii-sources---prompts--templates"></span>
+
+## Sources - Prompts & Templates
 
 ### What Sources Does
 
@@ -836,7 +768,9 @@ Sources is your library of prompts, templates, tools, and AI models. Find and us
 
 ---
 
-## Part XIII: Tools - System Utilities
+<span id="part-xiii-tools---system-utilities"></span>
+
+## Tools - System Utilities
 
 ### Code audit
 
@@ -850,7 +784,9 @@ to administrator tools; it is not a launcher app.
 
 ---
 
-## Part XIV: Settings
+<span id="part-xiv-settings"></span>
+
+## Settings
 
 ### Accessing Settings
 
@@ -953,7 +889,9 @@ by `css/assistant-skin.css` and to chat by `chat/chat-assistant-look.css`.
 
 ---
 
-## Part XV: Keyboard Shortcuts Reference
+<span id="part-xv-keyboard-shortcuts-reference"></span>
+
+## Keyboard Shortcuts Reference
 
 ### Global Shortcuts
 
@@ -1005,7 +943,9 @@ never written to the URL, storage or telemetry.
 
 ---
 
-## Part XVI: Tips & Best Practices
+<span id="part-xvi-tips--best-practices"></span>
+
+## Tips & Best Practices
 
 ### Daily Workflow
 
@@ -1064,7 +1004,9 @@ You: Help me with tasks
 
 ---
 
-## Appendix A: Troubleshooting
+<span id="appendix-a-troubleshooting"></span>
+
+## Troubleshooting
 
 ### Common Issues
 
@@ -1099,7 +1041,9 @@ You: Help me with tasks
 
 ---
 
-## Appendix B: Glossary
+<span id="appendix-b-glossary"></span>
+
+## Glossary
 
 | Term | Definition |
 |------|------------|
@@ -1123,4 +1067,4 @@ You: Help me with tasks
 
 - [Suite apps](./apps/) — the app catalog behind the shell
 - [Permissions reference](../09-security/permissions-reference.md) — what each role sees
-- [User interface](./) — the chapter overview
+- [User interface](./) — controls and settings

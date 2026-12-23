@@ -210,7 +210,7 @@ Use tables for structured data where comparison or quick reference is useful, su
 
 ### Links
 
-Use relative links for internal documentation to ensure links work regardless of where the documentation is hosted. For example, link to authentication documentation as `../chapter-11/README.md` rather than using absolute URLs.
+Use relative links for internal documentation to ensure links work regardless of where the documentation is hosted. For example, link to authentication documentation as `../09-security/user-auth.md` rather than using absolute URLs.
 
 ## Writing Style
 

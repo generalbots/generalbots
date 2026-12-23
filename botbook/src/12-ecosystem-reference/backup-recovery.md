@@ -2,7 +2,7 @@
 
 A backup is a hypothesis until it has been restored. This page lists what to
 copy, the verified command per store, and the rule that keeps a restore honest.
-The Ops edition's **Backup and restore** chapter owns the operational runbook;
+The Ops edition's **Backup and restore** guide owns the operational runbook;
 this is the reference kept at the legacy address.
 
 ## What to copy

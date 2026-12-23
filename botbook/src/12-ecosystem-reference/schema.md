@@ -92,7 +92,7 @@ claims, not by the pool.
 
 Database backup is a `pg_dump`/restore runbook, not a feature of the schema.
 The operational procedure, retention and the restore drill live in the Ops
-edition's backup and restore chapter; the legacy copy is
+edition's backup and restore guide. See also
 [Backup and recovery](./backup-recovery.md).
 
 ## See also
