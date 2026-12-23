@@ -170,15 +170,18 @@
     return bindSingleRange(text, options);
   }
   function bindSingleRange(text, options) {
+    const opts = options || {};
     const range = parseSeriesRange(text);
     if (!range) return { range: text || "", labels: [], series: [] };
-    const read = options?.readCell || cellValue;
+    const read = opts.readCell || cellValue;
     const rowCount = range.end.row - range.start.row + 1;
     const labelColumnIsData = (function () {
       // A single column is always the data candidate. With more than one
       // column, a text value below the header row marks the first column as
       // categories; a text only in the top row is a series header instead.
       if (range.start.col === range.end.col) return true;
+      if (opts.labelColumn === false) return true;
+      if (opts.labelColumn === true) return false;
       for (let r = range.start.row + 1; r <= range.end.row; r++) {
         const value = read(r, range.start.col, range.sheet);
         if (value !== "" && !isNumeric(value)) return false;
@@ -187,13 +190,15 @@
     })();
     const firstDataCol = labelColumnIsData ? range.start.col : range.start.col + 1;
     if (firstDataCol > range.end.col) return { range: text, labels: [], series: [] };
-    const firstRowHasHeader = (function () {
+    let firstRowHasHeader = (function () {
       for (let c = firstDataCol; c <= range.end.col; c++) {
         const value = read(range.start.row, c, range.sheet);
         if (value !== "" && !isNumeric(value)) return true;
       }
       return false;
     })();
+    if (opts.header === true) firstRowHasHeader = true;
+    else if (opts.header === false) firstRowHasHeader = false;
     const firstDataRow = range.start.row + (firstRowHasHeader ? 1 : 0);
     const labels = [];
     const rows = [];
@@ -438,6 +443,8 @@
     parseRef: parseRef,
     cellValue: cellValue,
     rangeLabels: rangeLabels,
+    seriesRangeValues: seriesRangeValues,
+    seriesRangeLabels: seriesRangeLabels,
     clamp: clamp,
     model: model,
     stats: stats,

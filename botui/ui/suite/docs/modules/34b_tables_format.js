@@ -338,6 +338,148 @@
     }
     return applied;
   };
+  function refSetStyleProp(ref, prop, value) {
+    if (!ref) return;
+    var pair = null, at = -1;
+    for (var i = 0; i < ref.attrs.length; i++) if (ref.attrs[i][0] === "style") { pair = ref.attrs[i]; at = i; break; }
+    if (!pair) {
+      if (value == null || String(value) === "") return;
+      pair = ["style", ""];
+      ref.attrs.push(pair);
+    }
+    var target = String(prop).toLowerCase();
+    var decls = String(pair[1] || "").split(";").map(function (d) { return d.trim(); }).filter(function (d) {
+      var idx = d.indexOf(":");
+      return d && (idx < 0 || d.slice(0, idx).trim().toLowerCase() !== target);
+    });
+    if (value != null && String(value) !== "") decls.push(target + ":" + value);
+    pair[1] = decls.join(";");
+    if (!pair[1]) ref.attrs.splice(ref.attrs.indexOf(pair), 1);
+  }
+  function setTableStyleVar(table, name, value) {
+    if (!table || !table.getAttribute) return;
+    // Operate directly on the table's style attribute.
+    var raw = String(table.getAttribute("style") || "");
+    var decls = raw.split(";").map(function (d) { return d.trim(); }).filter(function (d) {
+      var idx = d.indexOf(":");
+      return d && (idx < 0 || d.slice(0, idx).trim() !== name);
+    });
+    if (value != null && String(value) !== "") decls.push(name + ":" + value);
+    if (decls.length) table.setAttribute("style", decls.join(";"));
+    else table.removeAttribute("style");
+  }
+  OPS.clearFormatting = function () {
+    var table = NS.activeTable();
+    if (!table) { say("docs-tables-no-table", "Place the cursor in a table to edit it"); return false; }
+    var applied = cloneCommit(table, function (clone) {
+      stripInlineDesignProps(clone, "full");
+      (NS.STYLE_CLASSES || []).forEach(function (name) { NS.toggleClass(clone, name, false); });
+      ["docs-tbl-banded", "docs-tbl-noborders", "docs-tbl-borders", "docs-tbl-pad-compact", "docs-tbl-pad-relaxed"].forEach(function (name) {
+        NS.toggleClass(clone, name, false);
+      });
+      ["data-docs-tbl-style", "data-docs-tbl-borders", "data-docs-tbl-banded", "data-docs-tbl-total-row", "data-docs-tbl-first-col", "data-docs-tbl-last-col", "data-docs-tbl-col-banded", "data-docs-tbl-line-color", "data-docs-tbl-line-width", "data-docs-tbl-line-style", "data-docs-tbl-edges"].forEach(function (attr) {
+        clone.removeAttribute(attr);
+      });
+      var rawStyle = String(clone.getAttribute("style") || "");
+      var kept = rawStyle.split(";").map(function (d) { return d.trim(); }).filter(function (d) { return d && !/^--gb-dtbl-/.test(d); });
+      if (kept.length) clone.setAttribute("style", kept.join(";")); else clone.removeAttribute("style");
+      ownNodes(clone, "td,th").forEach(function (cell) {
+        ["docs-cell-shade", "docs-cell-valign-top", "docs-cell-valign-middle", "docs-cell-valign-bottom"].forEach(function (name) { NS.toggleClass(cell, name, false); });
+        stripStyleDeclarations(cell, function (prop) {
+          return /^(background|background-color|color|border|border-(top|right|bottom|left)(-(width|style|color))?|vertical-align|padding|padding-(top|right|bottom|left))$/.test(prop);
+        });
+      });
+      NS.setDesignState(clone, { style: "plain", borders: false, banded: false });
+    });
+    if (applied) say("docs-tables-formatting-cleared", "Table formatting cleared");
+    return applied;
+  };
+  OPS.setCellFill = function (color) {
+    var sel = refsForSelection();
+    if (!sel) return false;
+    var value = color == null ? "" : String(color).trim();
+    if (/^(none|transparent)$/i.test(value)) value = "";
+    sel.model.placements.forEach(function (p) {
+      if (sel.indexes.indexOf(p.ref._idx) < 0) return;
+      refSetStyleProp(p.ref, "background-color", value);
+    });
+    var applied = commit(sel.model);
+    if (applied) say("docs-tables-fill-applied", value ? "Cell fill applied" : "Cell fill cleared");
+    return applied;
+  };
+  OPS.setBorders = function (options) {
+    var sel = refsForSelection();
+    if (!sel) return false;
+    var opts = options || {};
+    var table = sel.model.table;
+    var width = Math.max(1, Math.min(12, parseInt(opts.width, 10) || 1)) + "px";
+    var style = /^(solid|dashed|dotted|double)$/i.test(String(opts.style || "")) ? String(opts.style).toLowerCase() : "solid";
+    var color = String(opts.color || "").trim() || "var(--gb-border, var(--id-line))";
+    var requested = (Array.isArray(opts.edges) ? opts.edges : String(opts.edges || "all").split(",")).map(function (e) { return String(e).trim().toLowerCase(); }).filter(Boolean);
+    if (!requested.length || requested.indexOf("all") >= 0) requested = ["outer", "inner"];
+    var selectedSet = sel.indexes;
+    var multiple = NS.selectedCells ? NS.selectedCells(table).length > 1 : false;
+    var model = sel.model;
+    var occ = NS.layout(model);
+    var targets = model.placements.filter(function (p) { return multiple ? selectedSet.indexOf(p.ref._idx) >= 0 : true; });
+    var minRow = Infinity, maxRow = -1, minCol = Infinity, maxCol = -1;
+    targets.forEach(function (p) {
+      var rs = p.ref.rowSpan || 1, cs = p.ref.colSpan || 1;
+      minRow = Math.min(minRow, p.row); maxRow = Math.max(maxRow, p.row + rs - 1);
+      minCol = Math.min(minCol, p.col); maxCol = Math.max(maxCol, p.col + cs - 1);
+    });
+    targets.forEach(function (p) {
+      var rs = p.ref.rowSpan || 1, cs = p.ref.colSpan || 1;
+      var isTop = p.row === minRow, isBottom = p.row + rs - 1 === maxRow;
+      var isLeft = p.col === minCol, isRight = p.col + cs - 1 === maxCol;
+      ["top", "right", "bottom", "left"].forEach(function (side) {
+        var edgeOuter = (side === "top" && isTop) || (side === "bottom" && isBottom) ||
+          (side === "left" && isLeft) || (side === "right" && isRight);
+        var want = requested.indexOf(side) >= 0 ||
+          (requested.indexOf("outer") >= 0 && edgeOuter) ||
+          (requested.indexOf("inner") >= 0 && !edgeOuter);
+        if (!want) return;
+        refSetStyleProp(p.ref, "border-" + side + "-width", width);
+        refSetStyleProp(p.ref, "border-" + side + "-style", style);
+        refSetStyleProp(p.ref, "border-" + side + "-color", color);
+      });
+    });
+    if (table && table.setAttribute) {
+      table.setAttribute("data-docs-tbl-line-color", color);
+      table.setAttribute("data-docs-tbl-line-width", width);
+      table.setAttribute("data-docs-tbl-line-style", style);
+      table.setAttribute("data-docs-tbl-edges", requested.join(" "));
+      setTableStyleVar(table, "--gb-dtbl-line-color", color);
+      setTableStyleVar(table, "--gb-dtbl-line-width", width);
+      setTableStyleVar(table, "--gb-dtbl-line-style", style);
+    }
+    var applied = commit(sel.model);
+    if (applied) say("docs-tables-borders-applied", "Table borders applied");
+    return applied;
+  };
+  OPS.setRegions = function (options) {
+    var table = NS.activeTable();
+    if (!table) { say("docs-tables-no-table", "Place the cursor in a table to edit it"); return false; }
+    var opts = options || {};
+    var attrs = {
+      totalRow: "data-docs-tbl-total-row",
+      firstCol: "data-docs-tbl-first-col",
+      lastCol: "data-docs-tbl-last-col",
+      bandCols: "data-docs-tbl-col-banded",
+    };
+    var applied = cloneCommit(table, function (clone) {
+      Object.keys(attrs).forEach(function (name) {
+        if (!Object.prototype.hasOwnProperty.call(opts, name)) return;
+        if (opts[name]) clone.setAttribute(attrs[name], "1");
+        else clone.removeAttribute(attrs[name]);
+      });
+      if (Object.prototype.hasOwnProperty.call(opts, "bandRows")) {
+        NS.setDesignState(clone, { banded: !!opts.bandRows });
+      }
+    });
+    if (applied) say("docs-tables-regions-applied", "Table regions updated");
+    return applied;
+  };
   OPS.sort = function (descOrOptions, maybeOptions) {
     var opts = {}, descending = false;
     if (descOrOptions && typeof descOrOptions === "object") {

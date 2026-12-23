@@ -31,6 +31,9 @@
         ["banded", "docs-tables-banded-rows", "Toggle banded rows", "M3 4h18v5H3zM3 10h18v5H3zM3 16h18v5H3z", true],
         ["borders", "docs-tables-borders", "Toggle borders", "M3 3h18v18H3zM3 12h18M12 3v18", true],
         ["shading", "docs-tables-shading", "Toggle cell shading", "M4 4h16v16H4zM4 12h16"],
+        ["cellFill", "docs-tables-cell-fill", "Cell fill", "M4 4h16v16H4z"],
+        ["bordersOptions", "docs-tables-border-options", "Borders and lines", "M3 3h18v18H3zM3 12h18"],
+        ["regions", "docs-tables-regions", "Table regions", "M3 4h18v16H3zM9 4v16M15 4v16"],
         ["styles", "docs-tables-styles", "Table styles", "M12 3l3 5 6 1-4 4 1 6-6-3-6 3 1-6-4-4 6-1z", true],
       ],
     },
@@ -315,6 +318,22 @@
     var shaded = 0;
     selected.forEach(function (cell) { if (cellHasClass(cell, "docs-cell-shade")) shaded += 1; });
     setPressed("shading", shaded === 0 ? false : (shaded === selected.length ? true : "mixed"));
+    var fills = selected.map(function (cell) {
+      var raw = String(cell.getAttribute("style") || "");
+      var match = raw.match(/(?:^|;)\s*background-color\s*:\s*([^;]+)/i);
+      var value = match ? match[1].trim().toLowerCase() : "";
+      return /^(transparent|none)$/.test(value) ? "" : value;
+    });
+    var distinctFills = fills.filter(function (value, index) { return fills.indexOf(value) === index; });
+    if (selected.length && distinctFills.length > 1) setPressed("cellFill", "mixed");
+    else setPressed("cellFill", distinctFills.length === 1 && distinctFills[0] !== "");
+    var lineVals = selected.map(function (cell) {
+      try { return typeof getComputedStyle === "function" ? getComputedStyle(cell).borderTopColor : ""; }
+      catch (error) { return ""; }
+    });
+    var distinctLines = lineVals.filter(function (value, index) { return lineVals.indexOf(value) === index; });
+    if (selected.length && distinctLines.length > 1) setPressed("bordersOptions", "mixed");
+    else setPressed("bordersOptions", distinctLines.length === 1 && distinctLines[0] !== "rgba(0, 0, 0, 0)");
     var align = [];
     selected.forEach(function (cell) {
       var found = "";
@@ -407,6 +426,9 @@
       case "banded": ops.toggleBanded && ops.toggleBanded(); break;
       case "borders": ops.toggleBorders && ops.toggleBorders(); break;
       case "shading": ops.toggleShading && ops.toggleShading(); break;
+      case "cellFill": if (UI.openFillDialog) UI.openFillDialog(); break;
+      case "bordersOptions": if (UI.openBorderDialog) UI.openBorderDialog(); break;
+      case "regions": if (UI.openRegionsDialog) UI.openRegionsDialog(); break;
       case "padInc": ops.cellPadding && ops.cellPadding(1); break;
       case "padDec": ops.cellPadding && ops.cellPadding(-1); break;
       case "valignTop": ops.vAlign && ops.vAlign("top"); break;
