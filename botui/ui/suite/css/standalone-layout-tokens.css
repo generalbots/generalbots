@@ -1,0 +1,48 @@
+/*
+ * Layout tokens used by standalone Docs and Sheets pages.
+ *
+ * The desktop shell loads css/app/01_root.css, which aliases the identity
+ * palette and defines the suite z-index/type scales. Direct navigation to
+ * /suite/sheet/sheet.html or /suite/docs/docs.html skipped that layer, leaving
+ * --z-modal/--z-dropdown/--text-2xs empty: advanced chart and pivot dialogs
+ * fell behind the grid (z-index: auto) and their controls could not be
+ * clicked. Keep the values in sync with css/app/01_root.css.
+ */
+:root {
+  --z-below: -1;
+  --z-base: 0;
+  --z-raised: 10;
+  --z-content: 20;
+  --z-sticky: 100;
+  --z-header: 200;
+  --z-fixed: 300;
+  --z-window: 400;
+  --z-dropdown: 1000;
+  --z-popover: 1100;
+  --z-context-menu: 1100;
+  --z-modal-backdrop: 1200;
+  --z-modal: 1300;
+  --z-toast: 1400;
+  --z-tooltip: 1500;
+  --z-overlay: 1600;
+  --z-system: 2000;
+  --z-blocker: 3000;
+  --z-top: 4000;
+
+  --success: var(--id-success);
+  --error: var(--id-danger);
+  --surface-hover: var(--id-fill);
+  --id-shadow-btn: var(--id-shadow-card);
+
+  --text-2xs: var(--id-text-xs);
+  --text-xs: var(--id-text-base);
+  --text-sm: var(--id-text-base);
+  --text-md: var(--id-text-lg);
+  --text-lg: var(--id-text-xl);
+  --text-xl: var(--id-text-2xl);
+  --text-2xl: var(--id-text-3xl);
+  --text-3xl: var(--id-text-4xl);
+  --text-4xl: 2.5rem;
+  --text-5xl: 3rem;
+  --text-6xl: 4.5rem;
+}

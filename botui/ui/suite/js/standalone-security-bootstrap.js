@@ -8,6 +8,7 @@
 (function (window, document) {
   if (window.GBSecurity) return;
   if (!window.GBThemeState) {
+    document.write('<link rel="stylesheet" href="/suite/css/standalone-layout-tokens.css">');
     document.write('<script src="/suite/identity/theme.js?v=2" data-suite-appearance><\/script>');
     document.write('<script src="/suite/identity/accent.js?v=2"><\/script>');
     document.write('<script>if(window.GBThemeState){window.GBThemeState.boot();}<\/script>');
