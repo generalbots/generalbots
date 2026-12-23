@@ -7,20 +7,20 @@ Part of the [generated database reference](./index.md).
 ## Table of Contents
 
 - [billing_alert_history](#billing_alert_history)
+- [billing_credit_discrepancies](#billing_credit_discrepancies)
+- [billing_credit_reviews](#billing_credit_reviews)
 - [billing_grace_periods](#billing_grace_periods)
 - [billing_invoice_items](#billing_invoice_items)
+- [billing_invoice_operations](#billing_invoice_operations)
 - [billing_invoices](#billing_invoices)
 - [billing_notification_preferences](#billing_notification_preferences)
+- [billing_payment_allocations](#billing_payment_allocations)
+- [billing_payment_duplicate_audit](#billing_payment_duplicate_audit)
+- [billing_payment_operations](#billing_payment_operations)
+- [billing_payment_reversals](#billing_payment_reversals)
 - [billing_payments](#billing_payments)
 - [billing_quote_items](#billing_quote_items)
 - [billing_quotes](#billing_quotes)
-- [billing_recurring](#billing_recurring)
-- [billing_tax_rates](#billing_tax_rates)
-- [billing_usage_alerts](#billing_usage_alerts)
-- [inventory_movements](#inventory_movements)
-- [pos_sales](#pos_sales)
-- [pos_sessions](#pos_sessions)
-- [price_list_items](#price_list_items)
 
 ### billing_alert_history
 
@@ -45,6 +45,55 @@ Part of the [generated database reference](./index.md).
 | resolution_type | VARCHAR(255) | yes | — | — | — |
 | created_at | TIMESTAMPTZ | no | NOW() | — | — |
 | branch_id | UUID | yes | — | FK | branches.id |
+
+### billing_credit_discrepancies
+
+- Domain: `billing` · Feature gate: `#[cfg(feature = "billing")]` · Migration: `6.10.4-billing-credit-review`
+- Rust source: `botschema/src/billing/integrity.rs`
+
+| Column | SQL type | Null | Default | Key | References |
+|---|---|---|---|---|---|
+| id | UUID | no | — | PK | — |
+| branch_id | UUID | no | — | — | — |
+| allocation_id | UUID | no | — | — | — |
+| credit_id | UUID | no | — | — | — |
+| invoice_id | UUID | yes | — | — | — |
+| reason | TEXT | no | — | — | — |
+| original_amount | NUMERIC(15,2) | no | — | — | — |
+| corrected_amount | NUMERIC(15,2) | yes | — | — | — |
+| corrected_status | VARCHAR(20) | yes | — | — | — |
+| raised_at | TIMESTAMPTZ | no | NOW() | — | — |
+| resolved | BOOLEAN | no | FALSE | — | — |
+| resolution | TEXT | yes | — | — | — |
+| resolved_by | TEXT | yes | — | — | — |
+| resolved_at | TIMESTAMPTZ | yes | — | — | — |
+
+Indexes: `idx_billing_credit_discrepancies_invoice(branch_id, invoice_id, raised_at)`, `uq_billing_credit_discrepancies_open(branch_id, allocation_id)`
+
+### billing_credit_reviews
+
+- Domain: `billing` · Feature gate: `#[cfg(feature = "billing")]` · Migration: `6.10.4-billing-credit-review`
+- Rust source: `botschema/src/billing/integrity.rs`
+
+| Column | SQL type | Null | Default | Key | References |
+|---|---|---|---|---|---|
+| id | UUID | no | — | PK | — |
+| branch_id | UUID | no | — | — | — |
+| invoice_id | UUID | no | — | — | — |
+| credit_id | UUID | no | — | — | — |
+| action | VARCHAR(30) | no | — | — | — |
+| reviewer | TEXT | no | — | — | — |
+| reason | TEXT | yes | — | — | — |
+| idempotency_key | TEXT | no | — | — | — |
+| request_fingerprint | TEXT | no | — | — | — |
+| before_due | NUMERIC(15,2) | no | 0 | — | — |
+| after_due | NUMERIC(15,2) | no | 0 | — | — |
+| allocation_id | UUID | yes | — | — | — |
+| payment_id | UUID | yes | — | — | — |
+| response | JSONB | yes | — | — | — |
+| created_at | TIMESTAMPTZ | no | NOW() | — | — |
+
+Indexes: `idx_billing_credit_reviews_credit(branch_id, credit_id, created_at)`, `idx_billing_credit_reviews_invoice(branch_id, invoice_id, created_at)`, `uq_billing_credit_reviews_key(branch_id, idempotency_key)`
 
 ### billing_grace_periods
 
@@ -87,6 +136,22 @@ Part of the [generated database reference](./index.md).
 | amount | NUMERIC | no | — | — | — |
 | sort_order | INTEGER | no | 0 | — | — |
 | created_at | TIMESTAMPTZ | no | NOW() | — | — |
+
+### billing_invoice_operations
+
+- Domain: `billing` · Feature gate: `#[cfg(feature = "billing")]` · Migration: `6.10.3-banking-billing-integrity`
+- Rust source: `botschema/src/billing/integrity.rs`
+
+| Column | SQL type | Null | Default | Key | References |
+|---|---|---|---|---|---|
+| branch_id | UUID | no | — | PK | — |
+| operation_id | TEXT | no | — | PK | — |
+| invoice_id | UUID | no | — | — | — |
+| request_fingerprint | TEXT | no | — | — | — |
+| actor | TEXT | yes | — | — | — |
+| created_at | TIMESTAMPTZ | no | NOW() | — | — |
+
+Indexes: `idx_billing_invoice_operations_invoice(invoice_id)`
 
 ### billing_invoices
 
@@ -153,6 +218,86 @@ Part of the [generated database reference](./index.md).
 | updated_at | TIMESTAMPTZ | no | NOW() | — | — |
 | branch_id | UUID | yes | — | FK | branches.id |
 
+### billing_payment_allocations
+
+- Domain: `billing` · Feature gate: `#[cfg(feature = "billing")]` · Migration: `6.10.3-banking-billing-integrity`
+- Rust source: `botschema/src/billing/integrity.rs`
+
+| Column | SQL type | Null | Default | Key | References |
+|---|---|---|---|---|---|
+| id | UUID | no | — | PK | — |
+| branch_id | UUID | no | — | — | — |
+| invoice_id | UUID | yes | — | — | — |
+| payment_id | UUID | no | — | — | — |
+| allocation_identity | TEXT | no | — | — | — |
+| source_type | VARCHAR(30) | no | 'manual' | — | — |
+| source_transaction_id | TEXT | yes | — | — | — |
+| amount | NUMERIC(15,2) | no | — | — | — |
+| currency | VARCHAR(3) | no | — | — | — |
+| status | VARCHAR(20) | no | 'posted' | — | — |
+| actor | TEXT | yes | — | — | — |
+| reason | TEXT | yes | — | — | — |
+| old_amount_paid | NUMERIC(15,2) | no | 0 | — | — |
+| new_amount_paid | NUMERIC(15,2) | no | 0 | — | — |
+| old_amount_due | NUMERIC(15,2) | no | 0 | — | — |
+| new_amount_due | NUMERIC(15,2) | no | 0 | — | — |
+| created_at | TIMESTAMPTZ | no | NOW() | — | — |
+
+Indexes: `idx_billing_payment_allocations_invoice(branch_id, invoice_id)`, `uq_billing_payment_allocations_identity(branch_id, allocation_identity)`, `uq_billing_payment_allocations_payment(payment_id)`, `uq_billing_payment_allocations_source(branch_id, source_type, source_transaction_id)`
+
+### billing_payment_duplicate_audit
+
+- Domain: `billing` · Feature gate: `#[cfg(feature = "billing")]` · Migration: `6.10.7-billing-payment-posting`
+- Rust source: `botschema/src/billing/integrity.rs`
+
+| Column | SQL type | Null | Default | Key | References |
+|---|---|---|---|---|---|
+| branch_id | UUID | no | — | PK | — |
+| duplicate_kind | VARCHAR(40) | no | — | PK | — |
+| duplicate_key | TEXT | no | — | PK | — |
+| row_ids | TEXT | no | — | PK | — |
+| details | TEXT | yes | — | — | — |
+| detected_at | TIMESTAMPTZ | no | NOW() | — | — |
+
+### billing_payment_operations
+
+- Domain: `billing` · Feature gate: `#[cfg(feature = "billing")]` · Migration: `6.10.7-billing-payment-posting`
+- Rust source: `botschema/src/billing/integrity.rs`
+
+| Column | SQL type | Null | Default | Key | References |
+|---|---|---|---|---|---|
+| branch_id | UUID | no | — | PK | — |
+| operation_key | TEXT | no | — | PK | — |
+| payment_id | UUID | no | — | — | — |
+| allocation_id | UUID | yes | — | — | — |
+| invoice_id | UUID | yes | — | — | — |
+| request_fingerprint | TEXT | no | — | — | — |
+| actor | TEXT | no | — | — | — |
+| created_at | TIMESTAMPTZ | no | NOW() | — | — |
+
+Indexes: `idx_billing_payment_operations_invoice(branch_id, invoice_id)`, `idx_billing_payment_operations_payment(branch_id, payment_id)`
+
+### billing_payment_reversals
+
+- Domain: `billing` · Feature gate: `#[cfg(feature = "billing")]` · Migration: `6.10.3-banking-billing-integrity`
+- Rust source: `botschema/src/billing/integrity.rs`
+
+| Column | SQL type | Null | Default | Key | References |
+|---|---|---|---|---|---|
+| id | UUID | no | — | PK | — |
+| branch_id | UUID | no | — | — | — |
+| payment_id | UUID | no | — | — | — |
+| allocation_id | UUID | yes | — | — | — |
+| invoice_id | UUID | yes | — | — | — |
+| operation_key | TEXT | yes | — | — | — |
+| amount | NUMERIC(15,2) | no | — | — | — |
+| currency | VARCHAR(3) | no | — | — | — |
+| reason | TEXT | yes | — | — | — |
+| actor | TEXT | yes | — | — | — |
+| created_at | TIMESTAMPTZ | no | NOW() | — | — |
+
+Indexes: `idx_billing_payment_reversals_payment(branch_id, payment_id)`, `uq_billing_payment_reversals_key(branch_id, operation_key)`
+
 ### billing_payments
 
 - Domain: `billing` · Feature gate: `#[cfg(feature = "billing")]` · Migration: `6.5.23-branch-scope-cleanup`
@@ -178,6 +323,8 @@ Part of the [generated database reference](./index.md).
 | refund_amount | NUMERIC | yes | — | — | — |
 | created_at | TIMESTAMPTZ | no | NOW() | — | — |
 | branch_id | UUID | yes | — | FK | branches.id |
+
+Indexes: `uq_billing_payments_reference_normalized(branch_id, lower(btrim(payment_reference)`
 
 ### billing_quote_items
 
@@ -232,151 +379,3 @@ Part of the [generated database reference](./index.md).
 | created_at | TIMESTAMPTZ | no | NOW() | — | — |
 | updated_at | TIMESTAMPTZ | no | NOW() | — | — |
 | branch_id | UUID | yes | — | FK | branches.id |
-
-### billing_recurring
-
-- Domain: `billing` · Feature gate: `#[cfg(feature = "billing")]` · Migration: `6.5.23-branch-scope-cleanup`
-- Rust source: `botschema/src/billing/payments.rs`
-
-| Column | SQL type | Null | Default | Key | References |
-|---|---|---|---|---|---|
-| id | UUID | no | gen_random_uuid() | PK | — |
-| org_id | UUID | no | — | FK | branches.id |
-| bot_id | UUID | no | — | — | — |
-| customer_id | UUID | yes | — | — | — |
-| customer_name | VARCHAR(255) | no | — | — | — |
-| customer_email | VARCHAR(255) | yes | — | — | — |
-| status | VARCHAR(255) | no | 'active' | — | — |
-| frequency | VARCHAR(255) | no | 'monthly' | — | — |
-| interval_count | INTEGER | no | 1 | — | — |
-| amount | NUMERIC | no | — | — | — |
-| currency | VARCHAR(255) | no | 'USD' | — | — |
-| description | TEXT | yes | — | — | — |
-| next_invoice_date | VARCHAR(255) | no | — | — | — |
-| last_invoice_date | VARCHAR(255) | yes | — | — | — |
-| last_invoice_id | UUID | yes | — | FK | billing_invoices.id |
-| start_date | VARCHAR(255) | no | — | — | — |
-| end_date | VARCHAR(255) | yes | — | — | — |
-| invoices_generated | INTEGER | no | 0 | — | — |
-| created_at | TIMESTAMPTZ | no | NOW() | — | — |
-| updated_at | TIMESTAMPTZ | no | NOW() | — | — |
-| branch_id | UUID | yes | — | FK | branches.id |
-
-### billing_tax_rates
-
-- Domain: `billing` · Feature gate: `#[cfg(feature = "billing")]` · Migration: `6.5.23-branch-scope-cleanup`
-- Rust source: `botschema/src/billing/payments.rs`
-
-| Column | SQL type | Null | Default | Key | References |
-|---|---|---|---|---|---|
-| id | UUID | no | gen_random_uuid() | PK | — |
-| org_id | UUID | no | — | FK | organizations.org_id |
-| bot_id | UUID | no | — | — | — |
-| name | VARCHAR(255) | no | — | — | — |
-| rate | NUMERIC | no | — | — | — |
-| description | TEXT | yes | — | — | — |
-| region | VARCHAR(255) | yes | — | — | — |
-| is_default | BOOLEAN | no | FALSE | — | — |
-| is_active | BOOLEAN | no | TRUE | — | — |
-| created_at | TIMESTAMPTZ | no | NOW() | — | — |
-| branch_id | UUID | yes | — | FK | branches.id |
-
-### billing_usage_alerts
-
-- Domain: `billing` · Feature gate: `#[cfg(feature = "billing")]` · Migration: `6.5.23-branch-scope-cleanup`
-- Rust source: `botschema/src/billing/alerts.rs`
-
-| Column | SQL type | Null | Default | Key | References |
-|---|---|---|---|---|---|
-| id | UUID | no | gen_random_uuid() | PK | — |
-| org_id | UUID | no | — | FK | organizations.org_id |
-| bot_id | UUID | no | — | — | — |
-| metric | VARCHAR(255) | no | — | — | — |
-| severity | VARCHAR(255) | no | — | — | — |
-| current_usage | BIGINT | no | — | — | — |
-| usage_limit | BIGINT | no | — | — | — |
-| percentage | NUMERIC | no | — | — | — |
-| threshold | NUMERIC | no | — | — | — |
-| message | TEXT | no | — | — | — |
-| acknowledged_at | TIMESTAMPTZ | yes | — | — | — |
-| acknowledged_by | UUID | yes | — | — | — |
-| notification_sent | BOOLEAN | no | FALSE | — | — |
-| notification_channels | JSONB | no | '[]'::jsonb | — | — |
-| created_at | TIMESTAMPTZ | no | NOW() | — | — |
-| updated_at | TIMESTAMPTZ | no | NOW() | — | — |
-| branch_id | UUID | yes | — | FK | branches.id |
-
-### inventory_movements
-
-- Domain: `billing` · Feature gate: `#[cfg(feature = "billing")]` · Migration: `6.5.23-branch-scope-cleanup`
-- Rust source: `botschema/src/billing/inventory.rs`
-
-| Column | SQL type | Null | Default | Key | References |
-|---|---|---|---|---|---|
-| id | UUID | no | gen_random_uuid() | PK | — |
-| org_id | UUID | no | — | FK | organizations.org_id |
-| bot_id | UUID | no | — | — | — |
-| product_id | UUID | no | — | FK | products.id |
-| movement_type | VARCHAR(255) | no | — | — | — |
-| quantity | INTEGER | no | — | — | — |
-| reference_type | VARCHAR(255) | yes | — | — | — |
-| reference_id | UUID | yes | — | — | — |
-| notes | TEXT | yes | — | — | — |
-| created_by | UUID | yes | — | — | — |
-| created_at | TIMESTAMPTZ | no | NOW() | — | — |
-| branch_id | UUID | yes | — | FK | branches.id |
-
-Drift: in migrations only: `item_id`
-
-### pos_sales
-
-- Domain: `billing` · Feature gate: `#[cfg(feature = "billing")]` · Migration: `6.5.23-branch-scope-cleanup`
-- Rust source: `botschema/src/billing/pos.rs`
-
-| Column | SQL type | Null | Default | Key | References |
-|---|---|---|---|---|---|
-| id | UUID | no | gen_random_uuid() | PK | — |
-| bot_id | UUID | no | — | — | — |
-| session_id | UUID | no | — | FK | pos_sessions.id |
-| sale_number | INTEGER | no | — | — | — |
-| items | JSONB | no | — | — | — |
-| subtotal | NUMERIC(12,2) | no | — | — | — |
-| discount | NUMERIC(12,2) | yes | — | — | — |
-| tax | NUMERIC(12,2) | yes | — | — | — |
-| total | NUMERIC(12,2) | no | — | — | — |
-| payment_method | VARCHAR(50) | no | — | — | — |
-| nfse_id | UUID | yes | — | — | — |
-| created_at | TIMESTAMPTZ | no | NOW() | — | — |
-| branch_id | UUID | yes | — | FK | branches.id |
-
-### pos_sessions
-
-- Domain: `billing` · Feature gate: `#[cfg(feature = "billing")]` · Migration: `6.5.23-branch-scope-cleanup`
-- Rust source: `botschema/src/billing/pos.rs`
-
-| Column | SQL type | Null | Default | Key | References |
-|---|---|---|---|---|---|
-| id | UUID | no | gen_random_uuid() | PK | — |
-| bot_id | UUID | no | — | — | — |
-| branch_id | UUID | no | — | FK | branches.id |
-| operator_id | UUID | no | — | — | — |
-| started_at | TIMESTAMPTZ | no | NOW() | — | — |
-| closed_at | TIMESTAMPTZ | yes | — | — | — |
-| opening_amount | NUMERIC(12,2) | no | 0 | — | — |
-| closing_amount | NUMERIC(12,2) | yes | — | — | — |
-| status | VARCHAR(20) | no | 'open' | — | — |
-
-### price_list_items
-
-- Domain: `billing` · Feature gate: `#[cfg(feature = "billing")]` · Migration: `6.5.15.1-consolidated`
-- Rust source: `botschema/src/billing/catalog.rs`
-
-| Column | SQL type | Null | Default | Key | References |
-|---|---|---|---|---|---|
-| id | UUID | no | gen_random_uuid() | PK | — |
-| price_list_id | UUID | no | — | FK | price_lists.id |
-| product_id | UUID | yes | — | FK | products.id |
-| service_id | UUID | yes | — | FK | services.id |
-| price | NUMERIC | no | — | — | — |
-| min_quantity | INTEGER | no | 1 | — | — |
-| created_at | TIMESTAMPTZ | no | NOW() | — | — |

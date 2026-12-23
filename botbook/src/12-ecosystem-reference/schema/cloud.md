@@ -4,6 +4,25 @@
 
 Part of the [generated database reference](./index.md).
 
+## Table of Contents
+
+- [billing_customers](#billing_customers)
+- [billing_payment_methods](#billing_payment_methods)
+- [bot_domains](#bot_domains)
+- [cloud_audit_log](#cloud_audit_log)
+- [cloud_bot_provisions](#cloud_bot_provisions)
+- [cloud_voucher_redemptions](#cloud_voucher_redemptions)
+- [cloud_vouchers](#cloud_vouchers)
+- [cloud_workspaces](#cloud_workspaces)
+- [private_cloud_deployments](#private_cloud_deployments)
+- [private_cloud_quote_requests](#private_cloud_quote_requests)
+- [provider_audit_log](#provider_audit_log)
+- [provider_commercial_events](#provider_commercial_events)
+- [provider_commercial_links](#provider_commercial_links)
+- [provider_offers](#provider_offers)
+- [provider_review_items](#provider_review_items)
+- [provider_workspace_grants](#provider_workspace_grants)
+
 ### billing_customers
 
 - Domain: `cloud` · Feature gate: `#[cfg(feature = "cloud")]` · Migration: `6.5.71-billing-payment-cards`
@@ -74,6 +93,35 @@ Indexes: `idx_billing_payment_methods_branch(branch_id)`, `idx_billing_payment_m
 
 Indexes: `idx_cloud_audit_log_branch(branch_id, created_at DESC)`
 
+### cloud_bot_provisions
+
+- Domain: `cloud` · Feature gate: `#[cfg(feature = "cloud")]` · Migration: `6.9.100-cloud-bot-provisions`
+- Rust source: `botschema/src/cloud.rs`
+
+| Column | SQL type | Null | Default | Key | References |
+|---|---|---|---|---|---|
+| id | UUID | no | — | PK | — |
+| org_id | UUID | no | — | — | — |
+| branch_id | UUID | no | — | — | — |
+| subscription_id | UUID | yes | — | — | — |
+| requested_by | UUID | yes | — | — | — |
+| bot_id | UUID | no | — | — | — |
+| bot_name | VARCHAR(255) | no | — | — | — |
+| bot_slug | VARCHAR(255) | no | — | — | — |
+| workspace_id | UUID | yes | — | — | — |
+| template | VARCHAR(255) | yes | — | — | — |
+| fingerprint | VARCHAR(64) | no | — | — | — |
+| status | VARCHAR(24) | no | 'pending' | — | — |
+| error_code | VARCHAR(64) | yes | — | — | — |
+| reserved_slot | BOOLEAN | no | TRUE | — | — |
+| attempts | INTEGER | no | 0 | — | — |
+| last_attempt_at | TIMESTAMPTZ | yes | — | — | — |
+| ready_at | TIMESTAMPTZ | yes | — | — | — |
+| created_at | TIMESTAMPTZ | no | NOW() | — | — |
+| updated_at | TIMESTAMPTZ | no | NOW() | — | — |
+
+Indexes: `idx_cloud_bot_provisions_branch_slug_live(branch_id, bot_slug)`, `idx_cloud_bot_provisions_org_status(org_id, status, created_at DESC)`, `idx_cloud_bot_provisions_subscription_status(subscription_id, status)`
+
 ### cloud_voucher_redemptions
 
 - Domain: `cloud` · Feature gate: `#[cfg(feature = "cloud")]` · Migration: `6.5.17-cloud-vouchers`
@@ -125,21 +173,229 @@ Indexes: `cloud_voucher_redemptions_voucher_contact_uniq(voucher_id, contact_id)
 | created_at | TIMESTAMPTZ | no | NOW() | — | — |
 | updated_at | TIMESTAMPTZ | no | NOW() | — | — |
 
-### workspace_resources
+### private_cloud_deployments
 
-- Domain: `cloud` · Feature gate: `#[cfg(feature = "cloud")]` · Migration: `6.5.14-cloud-workspaces`
+- Domain: `cloud` · Feature gate: `#[cfg(feature = "cloud")]` · Migration: `6.9.101-private-cloud-quote-delivery`
 - Rust source: `botschema/src/cloud.rs`
 
 | Column | SQL type | Null | Default | Key | References |
 |---|---|---|---|---|---|
 | id | UUID | no | gen_random_uuid() | PK | — |
-| workspace_id | UUID | no | — | FK | cloud_workspaces.id |
 | org_id | UUID | no | — | — | — |
-| store_item_id | VARCHAR(255) | no | — | — | — |
-| name | VARCHAR(255) | no | — | — | — |
-| resource_type | VARCHAR(50) | no | — | — | — |
-| status | VARCHAR(50) | no | 'provisioning' | — | — |
-| config | JSONB | yes | — | — | — |
-| provisioned_at | TIMESTAMPTZ | yes | — | — | — |
+| branch_id | UUID | no | — | — | — |
+| workspace_id | UUID | yes | — | — | — |
+| quote_request_id | UUID | yes | — | FK | private_cloud_quote_requests.id |
+| provider | VARCHAR(120) | no | — | — | — |
+| seller | VARCHAR(120) | no | — | — | — |
+| offer_id | VARCHAR(120) | no | — | — | — |
+| purchase_mode | VARCHAR(32) | no | 'fixed_order' | — | — |
+| deployment_mode | VARCHAR(32) | no | — | — | — |
+| ownership | VARCHAR(32) | no | — | — | — |
+| operator | VARCHAR(255) | no | — | — | — |
+| data_location | VARCHAR(120) | no | — | — | — |
+| billing_start | VARCHAR(64) | no | — | — | — |
+| status | VARCHAR(32) | no | 'requested' | — | — |
+| sku | VARCHAR(120) | no | — | — | — |
+| region | VARCHAR(120) | no | — | — | — |
+| cost_cents | BIGINT | yes | — | — | — |
+| currency | VARCHAR(3) | no | 'USD' | — | — |
+| approved_by | UUID | yes | — | — | — |
+| approved_at | TIMESTAMPTZ | yes | — | — | — |
+| external_resource_id | VARCHAR(255) | yes | — | — | — |
+| infrastructure_ready | BOOLEAN | no | FALSE | — | — |
+| workspace_ready | BOOLEAN | no | FALSE | — | — |
+| validated_at | TIMESTAMPTZ | yes | — | — | — |
+| support_trail | JSONB | no | '[]'::jsonb | — | — |
+| config | JSONB | no | '{}'::jsonb | — | — |
 | created_at | TIMESTAMPTZ | no | NOW() | — | — |
 | updated_at | TIMESTAMPTZ | no | NOW() | — | — |
+
+Indexes: `idx_pc_deployments_org_branch(org_id, branch_id, created_at DESC)`, `idx_pc_deployments_quote(quote_request_id)`
+
+### private_cloud_quote_requests
+
+- Domain: `cloud` · Feature gate: `#[cfg(feature = "cloud")]` · Migration: `6.9.101-private-cloud-quote-delivery`
+- Rust source: `botschema/src/cloud.rs`
+
+| Column | SQL type | Null | Default | Key | References |
+|---|---|---|---|---|---|
+| id | UUID | no | gen_random_uuid() | PK | — |
+| org_id | UUID | no | — | — | — |
+| branch_id | UUID | no | — | — | — |
+| provider | VARCHAR(120) | no | — | — | — |
+| seller | VARCHAR(120) | no | — | — | — |
+| reference | VARCHAR(64) | no | — | UQ | — |
+| owner | VARCHAR(255) | no | — | — | — |
+| status | VARCHAR(32) | no | 'submitted' | — | — |
+| purchase_mode | VARCHAR(32) | no | 'request_quote' | — | — |
+| deployment_mode | VARCHAR(32) | no | — | — | — |
+| offer_id | VARCHAR(120) | no | — | — | — |
+| contact_name | VARCHAR(255) | no | — | — | — |
+| contact_email | VARCHAR(255) | no | — | — | — |
+| company | VARCHAR(255) | yes | — | — | — |
+| region | VARCHAR(120) | no | — | — | — |
+| capacity | VARCHAR(120) | yes | — | — | — |
+| data_residency | VARCHAR(120) | yes | — | — | — |
+| network_requirements | TEXT | yes | — | — | — |
+| notes | TEXT | yes | — | — | — |
+| contact_consent | BOOLEAN | no | FALSE | — | — |
+| idempotency_key | VARCHAR(128) | yes | — | — | — |
+| billing_quote_id | UUID | yes | — | FK | billing_quotes.id |
+| xrm_contact_id | UUID | yes | — | — | — |
+| created_at | TIMESTAMPTZ | no | NOW() | — | — |
+| updated_at | TIMESTAMPTZ | no | NOW() | — | — |
+
+Indexes: `idx_pc_quote_branch(branch_id, created_at DESC)`, `idx_pc_quote_org_provider(org_id, provider, created_at DESC)`, `uq_pc_quote_branch_idempotency(branch_id, idempotency_key)`
+
+### provider_audit_log
+
+- Domain: `cloud` · Feature gate: `#[cfg(feature = "cloud")]` · Migration: `6.10.0-provider-commercial-workspace`
+- Rust source: `botschema/src/cloud.rs`
+
+| Column | SQL type | Null | Default | Key | References |
+|---|---|---|---|---|---|
+| id | UUID | no | gen_random_uuid() | PK | — |
+| provider_org_id | UUID | no | — | FK | organizations.org_id |
+| actor_user_id | UUID | yes | — | — | — |
+| actor_email | VARCHAR(255) | yes | — | — | — |
+| action | VARCHAR(100) | no | — | — | — |
+| entity | VARCHAR(64) | no | — | — | — |
+| entity_id | VARCHAR(255) | yes | — | — | — |
+| reason | TEXT | yes | — | — | — |
+| details | JSONB | no | '{}'::jsonb | — | — |
+| created_at | TIMESTAMPTZ | no | NOW() | — | — |
+
+Indexes: `idx_provider_audit_provider_created(provider_org_id, created_at DESC)`
+
+### provider_commercial_events
+
+- Domain: `cloud` · Feature gate: `#[cfg(feature = "cloud")]` · Migration: `6.10.0-provider-commercial-workspace`
+- Rust source: `botschema/src/cloud.rs`
+
+| Column | SQL type | Null | Default | Key | References |
+|---|---|---|---|---|---|
+| id | UUID | no | gen_random_uuid() | PK | — |
+| provider_org_id | UUID | no | — | FK | branches.org_id |
+| provider_branch_id | UUID | yes | — | — | — |
+| customer_relationship_id | UUID | no | — | — | — |
+| customer_org_id | UUID | no | — | — | — |
+| customer_branch_id | UUID | yes | — | — | — |
+| source_event_id | VARCHAR(255) | no | — | — | — |
+| source | VARCHAR(64) | no | — | — | — |
+| event_kind | VARCHAR(64) | no | — | — | — |
+| purchase_intent_key | VARCHAR(255) | yes | — | — | — |
+| stable_identity | VARCHAR(255) | yes | — | — | — |
+| customer_name | VARCHAR(255) | no | '' | — | — |
+| customer_email | VARCHAR(255) | no | '' | — | — |
+| quote_id | UUID | yes | — | — | — |
+| invoice_id | UUID | yes | — | — | — |
+| order_id | UUID | yes | — | — | — |
+| offer_revision | VARCHAR(120) | yes | — | — | — |
+| amount | NUMERIC(14, 2) | yes | — | — | — |
+| currency | VARCHAR(3) | yes | — | — | — |
+| requirements | JSONB | no | '[]'::jsonb | — | — |
+| consent_email | BOOLEAN | no | false | — | — |
+| consent_whatsapp | BOOLEAN | no | false | — | — |
+| verified_email | BOOLEAN | no | false | — | — |
+| responsible_owner_id | UUID | yes | — | — | — |
+| payload | JSONB | no | '{}'::jsonb | — | — |
+| occurred_at | TIMESTAMPTZ | no | — | — | — |
+| status | VARCHAR(32) | no | 'pending' | — | — |
+| attempts | INT | no | 0 | — | — |
+| last_error | TEXT | yes | — | — | — |
+| processed_at | TIMESTAMPTZ | yes | — | — | — |
+| created_at | TIMESTAMPTZ | no | NOW() | — | — |
+| updated_at | TIMESTAMPTZ | no | NOW() | — | — |
+
+Indexes: `idx_provider_commercial_events_customer(provider_org_id, customer_org_id, occurred_at DESC)`, `idx_provider_commercial_events_status(provider_org_id, status, occurred_at)`
+
+### provider_commercial_links
+
+- Domain: `cloud` · Feature gate: `#[cfg(feature = "cloud")]` · Migration: `6.10.0-provider-commercial-workspace`
+- Rust source: `botschema/src/cloud.rs`
+
+| Column | SQL type | Null | Default | Key | References |
+|---|---|---|---|---|---|
+| id | UUID | no | gen_random_uuid() | PK | — |
+| provider_org_id | UUID | no | — | FK | branches.org_id |
+| provider_branch_id | UUID | no | — | — | — |
+| customer_org_id | UUID | no | — | — | — |
+| customer_branch_id | UUID | yes | — | — | — |
+| relationship_key | VARCHAR(255) | no | — | — | — |
+| link_kind | VARCHAR(40) | no | — | — | — |
+| entity_id | UUID | yes | — | — | — |
+| external_ref | VARCHAR(255) | yes | — | — | — |
+| metadata | JSONB | no | '{}'::jsonb | — | — |
+| created_at | TIMESTAMPTZ | no | NOW() | — | — |
+| updated_at | TIMESTAMPTZ | no | NOW() | — | — |
+
+Indexes: `idx_provider_commercial_links_customer(provider_org_id, customer_org_id, link_kind)`
+
+### provider_offers
+
+- Domain: `cloud` · Feature gate: `#[cfg(feature = "cloud")]` · Migration: `6.10.0-provider-commercial-workspace`
+- Rust source: `botschema/src/cloud.rs`
+
+| Column | SQL type | Null | Default | Key | References |
+|---|---|---|---|---|---|
+| id | UUID | no | gen_random_uuid() | PK | — |
+| provider_org_id | UUID | no | — | FK | branches.org_id |
+| provider_branch_id | UUID | no | — | — | — |
+| product_id | UUID | yes | — | — | — |
+| plan | VARCHAR(120) | no | — | — | — |
+| name | VARCHAR(255) | no | — | — | — |
+| description | TEXT | yes | — | — | — |
+| amount | NUMERIC(14, 2) | no | — | — | — |
+| currency | VARCHAR(3) | no | — | — | — |
+| billing_period | VARCHAR(32) | no | 'monthly' | — | — |
+| revision | INT | no | 1 | — | — |
+| is_active | BOOLEAN | no | true | — | — |
+| requirements | JSONB | no | '[]'::jsonb | — | — |
+| created_by | UUID | yes | — | — | — |
+| created_by_email | VARCHAR(255) | yes | — | — | — |
+| created_at | TIMESTAMPTZ | no | NOW() | — | — |
+
+### provider_review_items
+
+- Domain: `cloud` · Feature gate: `#[cfg(feature = "cloud")]` · Migration: `6.10.0-provider-commercial-workspace`
+- Rust source: `botschema/src/cloud.rs`
+
+| Column | SQL type | Null | Default | Key | References |
+|---|---|---|---|---|---|
+| id | UUID | no | gen_random_uuid() | PK | — |
+| provider_org_id | UUID | no | — | FK | organizations.org_id |
+| provider_branch_id | UUID | yes | — | — | — |
+| customer_org_id | UUID | yes | — | — | — |
+| event_id | UUID | yes | — | FK | provider_commercial_events.id |
+| kind | VARCHAR(64) | no | — | — | — |
+| summary | TEXT | no | — | — | — |
+| status | VARCHAR(32) | no | 'open' | — | — |
+| resolved_by | UUID | yes | — | — | — |
+| resolved_at | TIMESTAMPTZ | yes | — | — | — |
+| created_at | TIMESTAMPTZ | no | NOW() | — | — |
+| updated_at | TIMESTAMPTZ | no | NOW() | — | — |
+
+Indexes: `idx_provider_review_items_open(provider_org_id, customer_org_id, status)`
+
+### provider_workspace_grants
+
+- Domain: `cloud` · Feature gate: `#[cfg(feature = "cloud")]` · Migration: `6.10.0-provider-commercial-workspace`
+- Rust source: `botschema/src/cloud.rs`
+
+| Column | SQL type | Null | Default | Key | References |
+|---|---|---|---|---|---|
+| id | UUID | no | gen_random_uuid() | PK | — |
+| provider_org_id | UUID | no | — | FK | organizations.org_id |
+| user_id | UUID | yes | — | — | — |
+| user_email | VARCHAR(255) | no | — | — | — |
+| role | VARCHAR(40) | no | — | — | — |
+| extra_scopes | JSONB | no | '[]'::jsonb | — | — |
+| granted_by | UUID | yes | — | — | — |
+| granted_by_email | VARCHAR(255) | yes | — | — | — |
+| granted_at | TIMESTAMPTZ | no | NOW() | — | — |
+| revoked_at | TIMESTAMPTZ | yes | — | — | — |
+| revoked_by | UUID | yes | — | — | — |
+| revoked_by_email | VARCHAR(255) | yes | — | — | — |
+| updated_at | TIMESTAMPTZ | no | NOW() | — | — |
+
+Indexes: `idx_provider_workspace_grants_actor(provider_org_id, lower(user_email)`

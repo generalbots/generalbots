@@ -32,15 +32,20 @@ secrets vault and never enter a prompt, a log or this page.
 | [Developer](./developer.md) | 24 | 2 | 22 | 0 | 0 |
 | [Startups](./startups.md) | 23 | 5 | 18 | 0 | 0 |
 | [Small Business](./small_business.md) | 18 | 2 | 14 | 0 | 2 |
-| [Finance](./finance.md) | 8 | 1 | 6 | 0 | 1 |
+| [Finance](./finance.md) | 7 | 1 | 5 | 0 | 1 |
+| [Banking](./banking.md) | 4 | 1 | 2 | 0 | 1 |
 | [Social & Messaging](./social_messaging.md) | 16 | 0 | 15 | 0 | 1 |
 | [Lifestyle](./lifestyle.md) | 8 | 0 | 8 | 0 | 0 |
-| **Total** | **162** | **16** | **141** | **0** | **5** |
+| **Total** | **165** | **17** | **142** | **0** | **6** |
 
 ## All providers
 
 | Provider | Slug | Category | Auth | Actions | Status | Docs |
 |---|---|---|---|---:|---|---|
+| [Plaid](./banking.md#plaid-plaid) | `plaid` | Banking | OAuth 2.0 | 5 | built | [docs](https://plaid.com/docs/institutions/) |
+| [Pluggy](./banking.md#pluggy-pluggy) | `pluggy` | Banking | OAuth 2.0 | 5 | unsupported | [docs](https://docs.pluggy.ai/en/docs/open-finance/overview) |
+| [TrueLayer](./banking.md#truelayer-truelayer) | `truelayer` | Banking | OAuth 2.0 | 5 | partial | [docs](https://docs.truelayer.com/docs/data-api-basics) |
+| [Wise](./banking.md#wise-wise) | `wise` | Banking | Token | 5 | partial | [docs](https://docs.wise.com/api-docs/api-reference) |
 | [Algolia](./developer.md#algolia-algolia) | `algolia` | Developer | API key | 5 | partial | [docs](https://www.algolia.com/doc/rest-api/search/) |
 | [Amplitude](./developer.md#amplitude-amplitude) | `amplitude` | Developer | API key | 5 | partial | [docs](https://amplitude.com/docs/apis) |
 | [AWS](./developer.md#aws-aws) | `aws` | Developer | Access key | 13 | built | — |
@@ -85,7 +90,6 @@ secrets vault and never enter a prompt, a log or this page.
 | [Qik](./finance.md#qik-qik) | `qik` | Finance | Unsupported | 5 | unsupported | [docs](https://rest.docs.qik.dev/) |
 | [Robinhood](./finance.md#robinhood-robinhood) | `robinhood` | Finance | Unknown | 5 | partial | [docs](https://robinhood.com/) |
 | [Stripe](./finance.md#stripe-stripe) | `stripe` | Finance | API key | 10 | built | [docs](https://docs.stripe.com/api) |
-| [Wise](./finance.md#wise-wise) | `wise` | Finance | Token | 5 | partial | [docs](https://docs.wise.com/api-docs/api-reference) |
 | [You Need a Budget](./finance.md#you-need-a-budget-ynab) | `ynab` | Finance | OAuth 2.0 | 6 | partial | [docs](https://api.ynab.com/) |
 | [Eight Sleep](./lifestyle.md#eight-sleep-eight_sleep) | `eight_sleep` | Lifestyle | Unsupported | 5 | partial | [docs](https://www.eightsleep.com/) |
 | [Fitbit](./lifestyle.md#fitbit-fitbit) | `fitbit` | Lifestyle | OAuth 2.0 | 5 | partial | [docs](https://dev.fitbit.com/build/reference/web-api/) |

@@ -20,7 +20,7 @@ Part of the [generated database reference](./index.md).
 
 ### attendant_agent_status
 
-- Domain: `attendant` · Feature gate: `#[cfg(feature = "attendant")]` · Migration: `6.5.15.1-consolidated`
+- Domain: `attendant` · Feature gate: `#[cfg(feature = "attendant")]` · Migration: `6.10.11-attendant-branch-id`
 - Rust source: `botschema/src/attendant.rs`
 
 | Column | SQL type | Null | Default | Key | References |
@@ -58,7 +58,7 @@ Part of the [generated database reference](./index.md).
 
 ### attendant_canned_responses
 
-- Domain: `attendant` · Feature gate: `#[cfg(feature = "attendant")]` · Migration: `6.5.15.1-consolidated`
+- Domain: `attendant` · Feature gate: `#[cfg(feature = "attendant")]` · Migration: `6.10.11-attendant-branch-id`
 - Rust source: `botschema/src/attendant.rs`
 
 | Column | SQL type | Null | Default | Key | References |
@@ -96,7 +96,7 @@ Part of the [generated database reference](./index.md).
 
 ### attendant_queues
 
-- Domain: `attendant` · Feature gate: `#[cfg(feature = "attendant")]` · Migration: `6.5.15.1-consolidated`
+- Domain: `attendant` · Feature gate: `#[cfg(feature = "attendant")]` · Migration: `6.10.11-attendant-branch-id`
 - Rust source: `botschema/src/attendant.rs`
 
 | Column | SQL type | Null | Default | Key | References |
@@ -151,7 +151,7 @@ Part of the [generated database reference](./index.md).
 
 ### attendant_sessions
 
-- Domain: `attendant` · Feature gate: `#[cfg(feature = "attendant")]` · Migration: `6.5.15.1-consolidated`
+- Domain: `attendant` · Feature gate: `#[cfg(feature = "attendant")]` · Migration: `6.10.11-attendant-branch-id`
 - Rust source: `botschema/src/attendant.rs`
 
 | Column | SQL type | Null | Default | Key | References |
@@ -188,7 +188,7 @@ Part of the [generated database reference](./index.md).
 
 ### attendant_tags
 
-- Domain: `attendant` · Feature gate: `#[cfg(feature = "attendant")]` · Migration: `6.5.15.1-consolidated`
+- Domain: `attendant` · Feature gate: `#[cfg(feature = "attendant")]` · Migration: `6.10.11-attendant-branch-id`
 - Rust source: `botschema/src/attendant.rs`
 
 | Column | SQL type | Null | Default | Key | References |
@@ -205,7 +205,7 @@ Part of the [generated database reference](./index.md).
 
 ### attendant_transfers
 
-- Domain: `attendant` · Feature gate: `#[cfg(feature = "attendant")]` · Migration: `6.5.15.1-consolidated`
+- Domain: `attendant` · Feature gate: `#[cfg(feature = "attendant")]` · Migration: `6.10.10-attendant-transfer-audit-only`
 - Rust source: `botschema/src/attendant.rs`
 
 | Column | SQL type | Null | Default | Key | References |
@@ -217,11 +217,12 @@ Part of the [generated database reference](./index.md).
 | to_queue_id | UUID | yes | — | FK | attendant_queues.id |
 | reason | VARCHAR(255) | yes | — | — | — |
 | notes | TEXT | yes | — | — | — |
+| audit_only | BOOLEAN | no | FALSE | — | — |
 | created_at | TIMESTAMPTZ | no | NOW() | — | — |
 
 ### attendant_wrap_up_codes
 
-- Domain: `attendant` · Feature gate: `#[cfg(feature = "attendant")]` · Migration: `6.5.15.1-consolidated`
+- Domain: `attendant` · Feature gate: `#[cfg(feature = "attendant")]` · Migration: `6.10.11-attendant-branch-id`
 - Rust source: `botschema/src/attendant.rs`
 
 | Column | SQL type | Null | Default | Key | References |

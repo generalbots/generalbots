@@ -7,6 +7,9 @@ nullable foreign keys.
 
 ```mermaid
 graph LR
+  goal_milestone_events -->|key_result_id| okr_key_results
+  goal_milestone_events -->|link_id| goal_milestone_links
+  goal_milestone_links -->|key_result_id| okr_key_results
   goal_runs -.->|key_result_id| okr_key_results
   goal_runs -->|objective_id| okr_objectives
   okr_activity_log -.->|branch_id| branches
@@ -23,6 +26,9 @@ graph LR
   okr_comments -.->|objective_id| okr_objectives
   okr_comments -->|org_id| organizations
   okr_comments -.->|parent_comment_id| okr_comments
+  okr_commitment_revisions -->|branch_id| branches
+  okr_commitment_revisions -->|key_result_id| okr_key_results
+  okr_commitment_revisions -->|objective_id| okr_objectives
   okr_key_results -.->|branch_id| branches
   okr_key_results -->|objective_id| okr_objectives
   okr_key_results -->|org_id| organizations
@@ -41,6 +47,9 @@ graph LR
 
 | From | Column | To | Nullable | Source |
 |---|---|---|---|---|
+| `goal_milestone_events` | `key_result_id` | `okr_key_results` | no | joinable! |
+| `goal_milestone_events` | `link_id` | `goal_milestone_links` | no | joinable! |
+| `goal_milestone_links` | `key_result_id` | `okr_key_results` | no | joinable! |
 | `goal_runs` | `key_result_id` | `okr_key_results` | yes | joinable! |
 | `goal_runs` | `objective_id` | `okr_objectives` | no | joinable! |
 | `okr_activity_log` | `branch_id` | `branches` | yes | joinable! |
@@ -57,6 +66,9 @@ graph LR
 | `okr_comments` | `objective_id` | `okr_objectives` | yes | migrations |
 | `okr_comments` | `org_id` | `organizations` | no | migrations |
 | `okr_comments` | `parent_comment_id` | `okr_comments` | yes | migrations |
+| `okr_commitment_revisions` | `branch_id` | `branches` | no | joinable! |
+| `okr_commitment_revisions` | `key_result_id` | `okr_key_results` | no | joinable! |
+| `okr_commitment_revisions` | `objective_id` | `okr_objectives` | no | joinable! |
 | `okr_key_results` | `branch_id` | `branches` | yes | joinable! |
 | `okr_key_results` | `objective_id` | `okr_objectives` | no | joinable! |
 | `okr_key_results` | `org_id` | `organizations` | no | migrations |

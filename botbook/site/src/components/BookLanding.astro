@@ -43,7 +43,7 @@ const screen = `/assets/screen-atlas/en/${screens[book]}`;
           <div class="hero-actions">
             <a class="btn btn-dark" href={first.href}>{meta.cta}</a>
             <a class="btn btn-ghost" href="#contents">See all {nav.parts.length} parts ↓</a>
-            <a class="btn btn-ghost" href="/reference/index.html">Complete reference →</a>
+            <a class="btn btn-ghost" href="/reference/index.html">Reference index →</a>
           </div>
           <div class="hero-meta">
             <span>{nav.pageCount} pages</span>
@@ -110,17 +110,16 @@ const screen = `/assets/screen-atlas/en/${screens[book]}`;
       <div class="parts-grid">
         {
           nav.parts.map((part) => (
-            <a class="part-card" href={part.pages[0].href}>
+            <section class="part-card static">
               <span class="n">PART {String(part.index).padStart(2, "0")}</span>
               <span class="t">{shortPart(part.title)}</span>
               <span class="p">{part.pages.length} chapters</span>
-              <span class="pages">
+              <ul class="chapter-list">
                 {part.pages.map((page) => (
-                  <span>{page.title}</span>
+                  <li><a href={page.href}>{page.title}</a></li>
                 ))}
-              </span>
-              <span class="more">Open part →</span>
-            </a>
+              </ul>
+            </section>
           ))
         }
       </div>

@@ -2,7 +2,7 @@
 
 # API / vibe
 
-133 routes in the `vibe` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+137 routes in the `vibe` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -45,6 +45,8 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/vibe/issues` | schema not modeled | no | `botserver/crates/botvibe/src/issues.rs` |
 | GET | `/api/vibe/issues/:param` | schema not modeled | no | `botserver/crates/botvibe/src/issues.rs` |
 | PATCH | `/api/vibe/issues/:param` | schema not modeled | no | `botserver/crates/botvibe/src/issues.rs` |
+| GET | `/api/vibe/mcp` | discovery document for the authenticated Vibe MCP surface | yes | `botserver/crates/botvibe/src/api/tools.rs` |
+| POST | `/api/vibe/mcp` | authenticated Vibe MCP JSON-RPC surface (initialize, tools/list, tools/call; MCP 2025-06-18/2025-03-26/2024-11-05) | yes | `botserver/crates/botvibe/src/api/tools.rs` |
 | GET | `/api/vibe/metering/limits` | schema not modeled | no | `botserver/crates/botvibe/src/metering_api.rs` |
 | GET | `/api/vibe/metrics` | registered in crates/botvibe/src/api.rs | yes | `botserver/crates/botvibe/src/api/tools.rs` |
 | GET | `/api/vibe/metrics/:param` | registered in crates/botvibe/src/api.rs | yes | `botserver/crates/botvibe/src/api/tools.rs` |
@@ -78,6 +80,7 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/vibe/projects/:param/bot/run-test` | schema not modeled | no | `botserver/crates/botvibe/src/projects_api/workspace.rs` |
 | GET | `/api/vibe/projects/:param/branches` | schema not modeled | no | `botserver/crates/botvibe/src/projects_api/workspace.rs` |
 | POST | `/api/vibe/projects/:param/branches/:param` | schema not modeled | no | `botserver/crates/botvibe/src/projects_api/workspace.rs` |
+| POST | `/api/vibe/projects/:param/checkout/retry` | schema not modeled | no | `botserver/crates/botvibe/src/projects_api/workspace.rs` |
 | GET | `/api/vibe/projects/:param/conversation` | schema not modeled | no | `botserver/crates/botvibe/src/api/tools.rs` |
 | GET | `/api/vibe/projects/:param/deployments` | schema not modeled | no | `botserver/crates/botvibe/src/ops_api.rs` |
 | POST | `/api/vibe/projects/:param/deployments/:param/rollback` | schema not modeled | no | `botserver/crates/botvibe/src/ops_api.rs` |
@@ -118,6 +121,7 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/vibe/run/:param/cancel` | registered in crates/botvibe/src/api.rs | yes | `botserver/crates/botvibe/src/api/tools.rs` |
 | POST | `/api/vibe/run/:param/execute` | registered in crates/botvibe/src/api.rs | yes | `botserver/crates/botvibe/src/api/tools.rs` |
 | GET | `/api/vibe/run/:param/grounding` | registered in crates/botvibe/src/grounding.rs | yes | `botserver/crates/botvibe/src/api/tools.rs` |
+| POST | `/api/vibe/run/:param/retry` | schema not modeled | no | `botserver/crates/botvibe/src/api/tools.rs` |
 | GET | `/api/vibe/runs` | registered in crates/botvibe/src/api.rs | yes | `botserver/crates/botvibe/src/api/tools.rs` |
 | GET | `/api/vibe/sessions` | schema not modeled | no | `botserver/crates/botvibe/src/sessions.rs` |
 | POST | `/api/vibe/sessions` | schema not modeled | no | `botserver/crates/botvibe/src/sessions.rs` |

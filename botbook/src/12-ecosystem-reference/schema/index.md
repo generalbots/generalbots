@@ -10,7 +10,7 @@ This reference is generated from `botschema/src/**` (`table!`, `joinable!`) and
 python3 scripts/gen_schema_reference.py
 ```
 
-Tables: **344** · columns: **4067** · domains: **42** · join edges: **198** · `allow_tables_to_appear_in_same_query!` groups: **20**
+Tables: **391** · columns: **4783** · domains: **44** · join edges: **204** · `allow_tables_to_appear_in_same_query!` groups: **20**
 
 ## Domains
 
@@ -20,13 +20,15 @@ Tables: **344** · columns: **4067** · domains: **42** · join edges: **198** �
 | `analytics` | 1 | [analytics](./analytics.md) |
 | `attendant` | 11 | [attendant](./attendant.md) |
 | `autotask` | 6 | [autotask](./autotask.md) |
-| `billing` | 25 | [billing-2](./billing-2.md) · [billing](./billing.md) |
+| `banking` | 15 | [banking-2](./banking-2.md) · [banking](./banking.md) |
+| `billing` | 33 | [billing-2](./billing-2.md) · [billing-3](./billing-3.md) · [billing](./billing.md) |
 | `browse` | 3 | [browse](./browse.md) |
 | `business_plan_tables` | 1 | [business_plan_tables](./business_plan_tables.md) |
 | `calendar` | 5 | [calendar](./calendar.md) |
 | `canvas` | 5 | [canvas](./canvas.md) |
 | `channels` | 2 | [channels](./channels.md) |
-| `cloud` | 8 | [cloud](./cloud.md) |
+| `cloud` | 18 | [cloud-2](./cloud-2.md) · [cloud](./cloud.md) |
+| `commercial` | 11 | [commercial](./commercial.md) |
 | `compliance` | 18 | [compliance-2](./compliance-2.md) · [compliance](./compliance.md) |
 | `consent` | 2 | [consent](./consent.md) |
 | `core` | 34 | [core-2](./core-2.md) · [core](./core.md) |
@@ -35,7 +37,7 @@ Tables: **344** · columns: **4067** · domains: **42** · join edges: **198** �
 | `desktop` | 2 | [desktop](./desktop.md) |
 | `drive` | 4 | [drive](./drive.md) |
 | `email_integration` | 6 | [email_integration](./email_integration.md) |
-| `goals` | 12 | [goals](./goals.md) |
+| `goals` | 15 | [goals-2](./goals-2.md) · [goals](./goals.md) |
 | `integrations` | 7 | [integrations](./integrations.md) |
 | `learn` | 7 | [learn](./learn.md) |
 | `mail` | 15 | [mail](./mail.md) |
@@ -67,16 +69,16 @@ Tables: **344** · columns: **4067** · domains: **42** · join edges: **198** �
 | `#[cfg(feature = "analytics")]` | 1 |
 | `#[cfg(feature = "attendant")]` | 11 |
 | `#[cfg(feature = "autotask")]` | 6 |
-| `#[cfg(feature = "billing")]` | 25 |
+| `#[cfg(feature = "billing")]` | 33 |
 | `#[cfg(feature = "browse")]` | 3 |
 | `#[cfg(feature = "calendar")]` | 5 |
 | `#[cfg(feature = "canvas")]` | 5 |
 | `#[cfg(feature = "channels")]` | 2 |
-| `#[cfg(feature = "cloud")]` | 12 |
+| `#[cfg(feature = "cloud")]` | 33 |
 | `#[cfg(feature = "compliance")]` | 18 |
 | `#[cfg(feature = "consent")]` | 2 |
 | `#[cfg(feature = "dashboards")]` | 5 |
-| `#[cfg(feature = "goals")]` | 13 |
+| `#[cfg(feature = "goals")]` | 16 |
 | `#[cfg(feature = "integrations")]` | 7 |
 | `#[cfg(feature = "learn")]` | 7 |
 | `#[cfg(feature = "mail")]` | 15 |
@@ -91,7 +93,7 @@ Tables: **344** · columns: **4067** · domains: **42** · join edges: **198** �
 | `#[cfg(feature = "tickets")]` | 6 |
 | `#[cfg(feature = "video")]` | 8 |
 | `#[cfg(feature = "workspaces")]` | 14 |
-| `always available` | 78 |
+| `always available` | 93 |
 
 ## See also
 

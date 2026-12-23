@@ -8,12 +8,14 @@ import type { BookId } from "../lib/books";
 interface Props {
   title: string;
   description?: string;
+  canonical?: string;
   active?: BookId | "home" | "legacy";
 }
 const {
   title,
   description = "The General Bots book: Lite, Standard, Ops and Dev, rebuilt as a fast static site.",
   active = "home",
+  canonical = Astro.url.pathname,
 } = Astro.props;
 ---
 
@@ -42,7 +44,7 @@ const {
     <meta name="theme-color" content="#fbf8f3" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#141419" media="(prefers-color-scheme: dark)" />
     <link rel="icon" href="/img/favicon.png" type="image/png" />
-    <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
+    <link rel="canonical" href={new URL(canonical, Astro.site)} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:type" content="website" />

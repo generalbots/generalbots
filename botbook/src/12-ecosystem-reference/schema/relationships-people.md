@@ -21,7 +21,7 @@ graph LR
   marketing_campaigns -->|org_id| organizations
   marketing_contacts -->|branch_id| branches
   marketing_contacts -.->|list_id| marketing_lists
-  marketing_list_contacts -->|contact_id| xrm_contacts
+  marketing_list_contacts -->|contact_id| marketing_contacts
   marketing_list_contacts -->|list_id| marketing_lists
   marketing_lists -.->|branch_id| branches
   marketing_lists -->|org_id| organizations
@@ -130,7 +130,7 @@ graph LR
 | `marketing_campaigns` | `org_id` | `organizations` | no | migrations |
 | `marketing_contacts` | `branch_id` | `branches` | no | migrations |
 | `marketing_contacts` | `list_id` | `marketing_lists` | yes | migrations |
-| `marketing_list_contacts` | `contact_id` | `xrm_contacts` | no | migrations |
+| `marketing_list_contacts` | `contact_id` | `marketing_contacts` | no | migrations |
 | `marketing_list_contacts` | `list_id` | `marketing_lists` | no | migrations |
 | `marketing_lists` | `branch_id` | `branches` | yes | migrations |
 | `marketing_lists` | `org_id` | `organizations` | no | migrations |

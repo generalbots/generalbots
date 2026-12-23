@@ -3,7 +3,7 @@ import { books, type BookId } from "./books";
 
 export type NavPage = {
   title: string;
-  slug: string;
+  pageSlug: string;
   href: string;
   description: string;
   minutes: number;
@@ -15,8 +15,8 @@ export type NavPart = {
   pages: NavPage[];
 };
 
-export type BookNav = {
-  book: BookId;
+export type BookNav<Id extends string = BookId> = {
+  book: Id;
   locale: string;
   pageCount: number;
   parts: NavPart[];
@@ -29,11 +29,8 @@ export type FlatPage = NavPage & {
   order: number;
 };
 
-const nav = data as { locale: string; books: Record<BookId, BookNav> };
-
-export const bookNav = nav.books;
-
-export const legacyNav: BookNav = (nav.books as Record<string, BookNav>)["legacy"];
+export const bookNav = data.books as Record<BookId, BookNav>;
+export const legacyNav = data.books.legacy as BookNav<"legacy">;
 
 export function getBook(id: string): BookNav {
   return bookNav[id as BookId];
@@ -56,7 +53,7 @@ export function flatPagesFor(book: BookId): FlatPage[] {
 }
 
 export function pageBySlug(book: BookId, slug: string): FlatPage | undefined {
-  return flatPagesFor(book).find((page) => page.slug === slug);
+  return flatPagesFor(book).find((page) => page.pageSlug === slug);
 }
 
 export function neighbours(
@@ -64,7 +61,7 @@ export function neighbours(
   slug: string,
 ): { previous?: FlatPage; next?: FlatPage } {
   const pages = flatPagesFor(book);
-  const index = pages.findIndex((page) => page.slug === slug);
+  const index = pages.findIndex((page) => page.pageSlug === slug);
   if (index === -1) return {};
   return {
     previous: index > 0 ? pages[index - 1] : undefined,

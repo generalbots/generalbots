@@ -302,10 +302,10 @@ p {
   flex: none;
 }
 .brand-wordmark {
-  height: 18px;
+  height: 24px;
   width: auto;
   display: block;
-  filter: var(--gb-logo-filter, invert(0.93));
+  filter: var(--gb-logo-filter, none);
 }
 .brand-tag {
   height: 20px;
@@ -459,20 +459,6 @@ p {
   opacity: 0.88;
 }
 
-@media (max-width: 900px) {
-  .repo-link span,
-  .search-trigger {
-    display: none;
-  }
-}
-@media (max-width: 720px) {
-  .header-nav {
-    display: none;
-  }
-  .cta-mini span {
-    display: none;
-  }
-}
 .icon-btn .moon {
   display: none;
 }
@@ -1610,7 +1596,7 @@ dialog.search::backdrop {
 .footer-brand img {
   height: 16px;
   width: auto;
-  filter: var(--gb-logo-filter, invert(0.93));
+  filter: var(--gb-logo-filter, none);
 }
 .footer-inner nav {
   display: flex;
@@ -1641,9 +1627,18 @@ dialog.search::backdrop {
 }
 
 @media (max-width: 1080px) {
+  :root { --header-h: 96px; }
+  .header-inner { flex-wrap: wrap; justify-content: space-between; row-gap: 0; }
   .header-nav {
-    display: none;
+    order: 3;
+    display: flex;
+    flex-basis: 100%;
+    justify-content: space-between;
+    height: 40px;
+    gap: 0;
   }
+  .header-nav a { padding: 0 4px; }
+  .cta-mini, .repo-link { display: none; }
   .docs-shell {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1731,11 +1726,8 @@ dialog.search::backdrop {
   .search-trigger kbd {
     display: none;
   }
-  .brand-docs {
-    display: none;
-  }
   .header-inner {
-    gap: 10px;
+    column-gap: 10px;
     padding: 0 14px;
   }
   .header-tools .btn-dark {
@@ -2061,4 +2053,25 @@ dialog.search::backdrop {
   border: 1px solid var(--line);
   border-radius: 6px;
   background: #050505;
+}
+
+.chapter-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+.chapter-list a {
+  display: block;
+  padding-block: 6px;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--muted);
+}
+.chapter-list a:hover { color: var(--ink); }
+.crumbs { flex-wrap: wrap; }
+html[data-theme="light"] { --gb-logo-filter: invert(1); }
+
+@media (max-width: 420px) {
+  .brand-tag { display: none; }
+  .header-nav a { padding: 0 2px; font-size: 12px; }
 }

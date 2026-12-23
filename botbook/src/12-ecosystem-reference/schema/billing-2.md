@@ -6,6 +6,14 @@ Part of the [generated database reference](./index.md).
 
 ## Table of Contents
 
+- [billing_receipt_traces](#billing_receipt_traces)
+- [billing_recurring](#billing_recurring)
+- [billing_tax_rates](#billing_tax_rates)
+- [billing_usage_alerts](#billing_usage_alerts)
+- [inventory_movements](#inventory_movements)
+- [pos_sales](#pos_sales)
+- [pos_sessions](#pos_sessions)
+- [price_list_items](#price_list_items)
 - [price_lists](#price_lists)
 - [product_categories](#product_categories)
 - [product_price_lists](#product_price_lists)
@@ -14,8 +22,198 @@ Part of the [generated database reference](./index.md).
 - [product_stock](#product_stock)
 - [product_variants](#product_variants)
 - [product_variations](#product_variations)
-- [products](#products)
-- [services](#services)
+
+### billing_receipt_traces
+
+- Domain: `billing` · Feature gate: `#[cfg(feature = "billing")]` · Migration: `6.10.5-receipt-tracing`
+- Rust source: `botschema/src/billing/integrity.rs`
+
+| Column | SQL type | Null | Default | Key | References |
+|---|---|---|---|---|---|
+| id | UUID | no | — | PK | — |
+| org_id | UUID | no | — | — | — |
+| branch_id | UUID | no | — | — | — |
+| bot_id | UUID | yes | — | — | — |
+| operation_id | TEXT | no | — | — | — |
+| event_type | VARCHAR(60) | no | — | — | — |
+| actor | TEXT | no | 'system' | — | — |
+| event_time | TIMESTAMPTZ | no | NOW() | — | — |
+| source | VARCHAR(60) | no | 'billing' | — | — |
+| reason | TEXT | yes | — | — | — |
+| receipt_id | UUID | no | — | — | — |
+| payment_id | UUID | yes | — | — | — |
+| invoice_id | UUID | yes | — | — | — |
+| source_transaction_id | UUID | yes | — | — | — |
+| import_run_id | TEXT | yes | — | — | — |
+| consent_connection_id | UUID | yes | — | — | — |
+| account_masked | TEXT | yes | — | — | — |
+| reviewer_id | TEXT | yes | — | — | — |
+| reviewer_decision | VARCHAR(40) | yes | — | — | — |
+| reviewed_at | TIMESTAMPTZ | yes | — | — | — |
+| amount | NUMERIC(15,2) | no | 0 | — | — |
+| currency | VARCHAR(3) | no | — | — | — |
+| before_amount | NUMERIC(15,2) | yes | — | — | — |
+| after_amount | NUMERIC(15,2) | yes | — | — | — |
+| booking_date | DATE | yes | — | — | — |
+| payment_date | DATE | yes | — | — | — |
+| invoice_date | DATE | yes | — | — | — |
+| reversal_of_payment_id | UUID | yes | — | — | — |
+| erp_entry_id | UUID | yes | — | — | — |
+| erp_account_code | TEXT | yes | — | — | — |
+| erp_journal_id | TEXT | yes | — | — | — |
+| erp_posting_path | TEXT | yes | — | — | — |
+| metadata | JSONB | no | '{}'::jsonb | — | — |
+| created_at | TIMESTAMPTZ | no | NOW() | — | — |
+
+Indexes: `idx_billing_receipt_traces_consent(branch_id, consent_connection_id, event_time)`, `idx_billing_receipt_traces_invoice(branch_id, invoice_id, event_time)`, `idx_billing_receipt_traces_payment(branch_id, payment_id)`, `idx_billing_receipt_traces_scope(org_id, branch_id, currency, event_time)`, `idx_billing_receipt_traces_source(branch_id, source_transaction_id)`, `uq_billing_receipt_traces_operation(branch_id, operation_id)`
+
+### billing_recurring
+
+- Domain: `billing` · Feature gate: `#[cfg(feature = "billing")]` · Migration: `6.5.23-branch-scope-cleanup`
+- Rust source: `botschema/src/billing/payments.rs`
+
+| Column | SQL type | Null | Default | Key | References |
+|---|---|---|---|---|---|
+| id | UUID | no | gen_random_uuid() | PK | — |
+| org_id | UUID | no | — | FK | branches.id |
+| bot_id | UUID | no | — | — | — |
+| customer_id | UUID | yes | — | — | — |
+| customer_name | VARCHAR(255) | no | — | — | — |
+| customer_email | VARCHAR(255) | yes | — | — | — |
+| status | VARCHAR(255) | no | 'active' | — | — |
+| frequency | VARCHAR(255) | no | 'monthly' | — | — |
+| interval_count | INTEGER | no | 1 | — | — |
+| amount | NUMERIC | no | — | — | — |
+| currency | VARCHAR(255) | no | 'USD' | — | — |
+| description | TEXT | yes | — | — | — |
+| next_invoice_date | VARCHAR(255) | no | — | — | — |
+| last_invoice_date | VARCHAR(255) | yes | — | — | — |
+| last_invoice_id | UUID | yes | — | FK | billing_invoices.id |
+| start_date | VARCHAR(255) | no | — | — | — |
+| end_date | VARCHAR(255) | yes | — | — | — |
+| invoices_generated | INTEGER | no | 0 | — | — |
+| created_at | TIMESTAMPTZ | no | NOW() | — | — |
+| updated_at | TIMESTAMPTZ | no | NOW() | — | — |
+| branch_id | UUID | yes | — | FK | branches.id |
+
+### billing_tax_rates
+
+- Domain: `billing` · Feature gate: `#[cfg(feature = "billing")]` · Migration: `6.5.23-branch-scope-cleanup`
+- Rust source: `botschema/src/billing/payments.rs`
+
+| Column | SQL type | Null | Default | Key | References |
+|---|---|---|---|---|---|
+| id | UUID | no | gen_random_uuid() | PK | — |
+| org_id | UUID | no | — | FK | organizations.org_id |
+| bot_id | UUID | no | — | — | — |
+| name | VARCHAR(255) | no | — | — | — |
+| rate | NUMERIC | no | — | — | — |
+| description | TEXT | yes | — | — | — |
+| region | VARCHAR(255) | yes | — | — | — |
+| is_default | BOOLEAN | no | FALSE | — | — |
+| is_active | BOOLEAN | no | TRUE | — | — |
+| created_at | TIMESTAMPTZ | no | NOW() | — | — |
+| branch_id | UUID | yes | — | FK | branches.id |
+
+### billing_usage_alerts
+
+- Domain: `billing` · Feature gate: `#[cfg(feature = "billing")]` · Migration: `6.5.23-branch-scope-cleanup`
+- Rust source: `botschema/src/billing/alerts.rs`
+
+| Column | SQL type | Null | Default | Key | References |
+|---|---|---|---|---|---|
+| id | UUID | no | gen_random_uuid() | PK | — |
+| org_id | UUID | no | — | FK | organizations.org_id |
+| bot_id | UUID | no | — | — | — |
+| metric | VARCHAR(255) | no | — | — | — |
+| severity | VARCHAR(255) | no | — | — | — |
+| current_usage | BIGINT | no | — | — | — |
+| usage_limit | BIGINT | no | — | — | — |
+| percentage | NUMERIC | no | — | — | — |
+| threshold | NUMERIC | no | — | — | — |
+| message | TEXT | no | — | — | — |
+| acknowledged_at | TIMESTAMPTZ | yes | — | — | — |
+| acknowledged_by | UUID | yes | — | — | — |
+| notification_sent | BOOLEAN | no | FALSE | — | — |
+| notification_channels | JSONB | no | '[]'::jsonb | — | — |
+| created_at | TIMESTAMPTZ | no | NOW() | — | — |
+| updated_at | TIMESTAMPTZ | no | NOW() | — | — |
+| branch_id | UUID | yes | — | FK | branches.id |
+
+### inventory_movements
+
+- Domain: `billing` · Feature gate: `#[cfg(feature = "billing")]` · Migration: `6.5.23-branch-scope-cleanup`
+- Rust source: `botschema/src/billing/inventory.rs`
+
+| Column | SQL type | Null | Default | Key | References |
+|---|---|---|---|---|---|
+| id | UUID | no | gen_random_uuid() | PK | — |
+| org_id | UUID | no | — | FK | organizations.org_id |
+| bot_id | UUID | no | — | — | — |
+| product_id | UUID | no | — | FK | products.id |
+| movement_type | VARCHAR(255) | no | — | — | — |
+| quantity | INTEGER | no | — | — | — |
+| reference_type | VARCHAR(255) | yes | — | — | — |
+| reference_id | UUID | yes | — | — | — |
+| notes | TEXT | yes | — | — | — |
+| created_by | UUID | yes | — | — | — |
+| created_at | TIMESTAMPTZ | no | NOW() | — | — |
+| branch_id | UUID | yes | — | FK | branches.id |
+
+Drift: in migrations only: `item_id`
+
+### pos_sales
+
+- Domain: `billing` · Feature gate: `#[cfg(feature = "billing")]` · Migration: `6.5.23-branch-scope-cleanup`
+- Rust source: `botschema/src/billing/pos.rs`
+
+| Column | SQL type | Null | Default | Key | References |
+|---|---|---|---|---|---|
+| id | UUID | no | gen_random_uuid() | PK | — |
+| bot_id | UUID | no | — | — | — |
+| session_id | UUID | no | — | FK | pos_sessions.id |
+| sale_number | INTEGER | no | — | — | — |
+| items | JSONB | no | — | — | — |
+| subtotal | NUMERIC(12,2) | no | — | — | — |
+| discount | NUMERIC(12,2) | yes | — | — | — |
+| tax | NUMERIC(12,2) | yes | — | — | — |
+| total | NUMERIC(12,2) | no | — | — | — |
+| payment_method | VARCHAR(50) | no | — | — | — |
+| nfse_id | UUID | yes | — | — | — |
+| created_at | TIMESTAMPTZ | no | NOW() | — | — |
+| branch_id | UUID | yes | — | FK | branches.id |
+
+### pos_sessions
+
+- Domain: `billing` · Feature gate: `#[cfg(feature = "billing")]` · Migration: `6.5.23-branch-scope-cleanup`
+- Rust source: `botschema/src/billing/pos.rs`
+
+| Column | SQL type | Null | Default | Key | References |
+|---|---|---|---|---|---|
+| id | UUID | no | gen_random_uuid() | PK | — |
+| bot_id | UUID | no | — | — | — |
+| branch_id | UUID | no | — | FK | branches.id |
+| operator_id | UUID | no | — | — | — |
+| started_at | TIMESTAMPTZ | no | NOW() | — | — |
+| closed_at | TIMESTAMPTZ | yes | — | — | — |
+| opening_amount | NUMERIC(12,2) | no | 0 | — | — |
+| closing_amount | NUMERIC(12,2) | yes | — | — | — |
+| status | VARCHAR(20) | no | 'open' | — | — |
+
+### price_list_items
+
+- Domain: `billing` · Feature gate: `#[cfg(feature = "billing")]` · Migration: `6.5.15.1-consolidated`
+- Rust source: `botschema/src/billing/catalog.rs`
+
+| Column | SQL type | Null | Default | Key | References |
+|---|---|---|---|---|---|
+| id | UUID | no | gen_random_uuid() | PK | — |
+| price_list_id | UUID | no | — | FK | price_lists.id |
+| product_id | UUID | yes | — | FK | products.id |
+| service_id | UUID | yes | — | FK | services.id |
+| price | NUMERIC | no | — | — | — |
+| min_quantity | INTEGER | no | 1 | — | — |
+| created_at | TIMESTAMPTZ | no | NOW() | — | — |
 
 ### price_lists
 
@@ -177,63 +375,3 @@ Drift: in migrations only: `slug`
 | is_active | BOOLEAN | no | true | — | — |
 | created_at | TIMESTAMPTZ | no | NOW() | — | — |
 | branch_id | UUID | yes | — | FK | branches.id |
-
-### products
-
-- Domain: `billing` · Feature gate: `#[cfg(feature = "billing")]` · Migration: `6.8.15-products-trim-columns`
-- Rust source: `botschema/src/billing/catalog.rs`
-
-| Column | SQL type | Null | Default | Key | References |
-|---|---|---|---|---|---|
-| id | UUID | no | gen_random_uuid() | PK | — |
-| org_id | UUID | no | — | FK | organizations.org_id |
-| bot_id | UUID | no | — | — | — |
-| sku | VARCHAR(255) | yes | — | — | — |
-| name | VARCHAR(255) | no | — | — | — |
-| description | TEXT | yes | — | — | — |
-| category | VARCHAR(255) | yes | — | — | — |
-| product_type | VARCHAR(255) | no | 'physical' | — | — |
-| price | NUMERIC | no | 0 | — | — |
-| cost | NUMERIC | yes | — | — | — |
-| currency | VARCHAR(255) | no | 'USD' | — | — |
-| tax_rate | NUMERIC | no | 0 | — | — |
-| unit | VARCHAR(255) | no | 'unit' | — | — |
-| stock_quantity | INTEGER | no | 0 | — | — |
-| low_stock_threshold | INTEGER | no | 10 | — | — |
-| is_active | BOOLEAN | no | TRUE | — | — |
-| images | JSONB | no | '[]' | — | — |
-| attributes | JSONB | no | '{}' | — | — |
-| created_at | TIMESTAMPTZ | no | NOW() | — | — |
-| updated_at | TIMESTAMPTZ | no | NOW() | — | — |
-| branch_id | UUID | yes | — | FK | branches.id |
-| category_id | UUID | yes | — | — | — |
-| is_public | BOOLEAN | no | true | — | — |
-
-Indexes: `idx_products_is_public(is_public)`, `idx_unified_search_products(to_tsvector('english', COALESCE(name::text, '')`
-
-Drift: in migrations only: `barcode`, `batch_number`, `brand`, `color`, `dimensions`, `excise_tax_code`, `excise_tax_rate`, `expiration_date`, `external_category_id`, `external_id`, `external_metadata`, `fiscal_code`, `gender`, `global_trade_number`, `gross_weight`, `height`, `length`, `manufacture_date`, `material`, `max_stock`, `meta_description`, `meta_title`, `min_stock`, `model`, `net_weight`, `origin_code`, `package_count`, `profit_margin`, `reorder_point`, `sale_end`, `sale_price`, `sale_start`, `sales_tax_code`, `sales_tax_rate`, `service_tax_code`, `service_tax_rate`, `shipping_cost`, `size`, `slug`, `tags`, `tax_class`, `tax_code`, `tax_unit_code`, `vat_code`, `vat_rate`, `warehouse_location`, `weight`, `width`
-
-### services
-
-- Domain: `billing` · Feature gate: `#[cfg(feature = "billing")]` · Migration: `6.5.40-services-tax`
-- Rust source: `botschema/src/billing/catalog.rs`
-
-| Column | SQL type | Null | Default | Key | References |
-|---|---|---|---|---|---|
-| id | UUID | no | gen_random_uuid() | PK | — |
-| org_id | UUID | no | — | FK | organizations.org_id |
-| bot_id | UUID | no | — | — | — |
-| branch_id | UUID | yes | — | FK | branches.id |
-| name | VARCHAR(255) | no | — | — | — |
-| description | TEXT | yes | — | — | — |
-| category | VARCHAR(255) | yes | — | — | — |
-| service_type | VARCHAR(255) | no | 'hourly' | — | — |
-| hourly_rate | NUMERIC | yes | — | — | — |
-| fixed_price | NUMERIC | yes | — | — | — |
-| currency | VARCHAR(255) | no | 'USD' | — | — |
-| duration_minutes | INTEGER | yes | — | — | — |
-| is_active | BOOLEAN | no | TRUE | — | — |
-| attributes | JSONB | no | '{}' | — | — |
-| created_at | TIMESTAMPTZ | no | NOW() | — | — |
-| updated_at | TIMESTAMPTZ | no | NOW() | — | — |
-| tax_rate | DECIMAL(5,2) | no | 0 | — | — |

@@ -4,6 +4,13 @@
 
 Families with fewer than 8 routes, grouped so the book stays navigable. `Inventory` and `Registered in` mean the same as on the family pages.
 
+## `dns`
+
+| Method | Path | Summary | Inventory | Registered in |
+|---|---|---|---|---|
+| POST | `/api/dns/remove` | schema not modeled | no | `botserver/src/main_module/routes/misc_handlers/handle_dns_remove.rs` |
+| GET | `/api/dns/search` | schema not modeled | no | `botserver/src/main_module/routes/misc_handlers/handle_dns_remove.rs` |
+
 ## `domains`
 
 | Method | Path | Summary | Inventory | Registered in |
@@ -109,11 +116,13 @@ Families with fewer than 8 routes, grouped so the book stays navigable. `Invento
 
 | Method | Path | Summary | Inventory | Registered in |
 |---|---|---|---|---|
+| POST | `/api/integrations/banking/events/:param` | registered in crates/botintegrations/src/routes.rs; authenticated, coalesced bank-feed provider event notification | yes | `botserver/crates/botintegrations/src/routes.rs` |
 | GET | `/api/integrations/connectors` | registered in crates/botintegrations/src/routes.rs | yes | `botserver/src/apps/integration_catalog/tests.rs` |
 | POST | `/api/integrations/connectors/:param/connect` | registered in crates/botintegrations/src/routes.rs | yes | `botserver/src/core/bot/endpoint_inventory_editor_email.rs` |
 | POST | `/api/integrations/connectors/:param/disconnect` | registered in crates/botintegrations/src/routes.rs | yes | `botserver/src/core/bot/endpoint_inventory_editor_email.rs` |
 | GET | `/api/integrations/etl` | registered in crates/botintegrations/src/routes.rs | yes | `botserver/src/core/bot/endpoint_inventory_editor_email.rs` |
 | GET | `/api/integrations/oauth/:param/callback` | schema not modeled | no | `botserver/crates/botintegrations/src/routes.rs` |
+| POST | `/api/integrations/plaid/webhook` | registered in crates/botintegrations/src/routes.rs; verifies Plaid webhook signature and body digest before coalesced refresh | yes | `botserver/crates/botintegrations/src/routes.rs` |
 
 ## `invitations`
 
@@ -264,9 +273,5 @@ Families with fewer than 8 routes, grouped so the book stays navigable. `Invento
 |---|---|---|---|---|
 | POST | `/api/migration/import` | upload an external assistant export bundle and answer its dry-run plan; nothing is imported; admin-only | yes | `botserver/src/main_module/migration/handlers.rs` |
 | POST | `/api/migration/import/:param/apply` | apply a dry-run plan; idempotent, so a second apply creates no duplicates; admin-only | yes | `botserver/src/main_module/migration/handlers.rs` |
-| GET | `/api/migration/import/:param/audit` | every audit event of one import, oldest first | yes | `botserver/src/main_module/migration/handlers.rs` |
-| GET | `/api/migration/import/:param/report` | download the verification report of one import as JSON | yes | `botserver/src/main_module/migration/handlers.rs` |
-| GET | `/api/migration/imports` | this workspace's import history, newest first | yes | `botserver/src/main_module/migration/handlers.rs` |
-| GET | `/api/migration/inventory` | what a migration import can carry: accepted bundle shape, sections, targets, limits, statuses, refusal and reason codes | yes | `botserver/src/main_module/migration/handlers.rs` |
 
 [All families](./README.md)

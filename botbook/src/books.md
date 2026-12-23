@@ -1,15 +1,11 @@
-# Book editions
+# General Bots guides
 
-The new BotBook is split into four books. Each book is available in the same
-ten languages as [generalbots.org](https://generalbots.org).
+| Book | Start here to |
+|---|---|
+| [GB Lite](/lite/en/) | Chat on your computer and manage files |
+| [Standard](/standard/en/) | Work in suite apps and automate everyday tasks |
+| [Ops](/ops/en/) | Install, monitor and recover a deployment |
+| [Dev](/dev/en/) | Build integrations and extend the platform |
 
-| Book | Reader | Languages |
-|---|---|---|
-| [Lite](/lite/) | people who want the simplest path | 10 |
-| [Standard](/standard/) | office users | 10 |
-| [Ops](/ops/) | operators and installers | 10 |
-| [Dev](/dev/) | developers and architects | 10 |
-
-Open the [edition portal](/books/) to choose a book and language.
-
-The full existing reference remains at the [documentation root](/).
+Open the [reference index](/reference/index.html) to find a specific command,
+route, keyword, table or setting. The [book selector](/books/) lists all four guides.

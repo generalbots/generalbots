@@ -6,7 +6,7 @@ Part of the [generated database reference](./index.md).
 
 ### bank_transactions
 
-- Domain: `integrations` · Feature gate: `#[cfg(feature = "integrations")]` · Migration: `6.5.23-branch-scope-cleanup`
+- Domain: `integrations` · Feature gate: `#[cfg(feature = "integrations")]` · Migration: `6.10.7-banking-feed-ingestion`
 - Rust source: `botschema/src/integrations.rs`
 
 | Column | SQL type | Null | Default | Key | References |
@@ -25,6 +25,8 @@ Part of the [generated database reference](./index.md).
 | matched_delivery_id | UUID | yes | — | FK | delivery_transactions.id |
 | created_at | TIMESTAMPTZ | no | NOW() | — | — |
 | branch_id | UUID | yes | — | FK | branches.id |
+
+Drift: in migrations only: `provenance`
 
 ### connector_connections
 

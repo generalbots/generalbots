@@ -2,7 +2,7 @@
 
 # API / erp
 
-20 routes in the `erp` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+21 routes in the `erp` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -29,5 +29,6 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/erp/inventory/purchase-orders` | schema not modeled | no | `botserver/crates/botinventory/src/handlers.rs` |
 | GET | `/api/erp/inventory/purchase-orders/:param` | registered in crates/botinventory/src/handlers.rs | yes | `botserver/crates/botinventory/src/handlers.rs` |
 | GET | `/api/erp/procurement` | registered in crates/boterp/src/routes.rs | yes | `botserver/crates/boterp/src/routes.rs` |
+| GET | `/api/erp/receipts` | registered in crates/boterp/src/routes.rs; explicit unposted ERP receipt trace | yes | `botserver/crates/boterp/src/routes.rs` |
 
 [All families](./README.md)

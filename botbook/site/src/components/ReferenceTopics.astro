@@ -1,0 +1,43 @@
+---
+import { referenceUrl, topics, type Topic } from "../lib/reference";
+
+interface Props {
+  current?: Topic;
+}
+const { current } = Astro.props;
+---
+
+<nav aria-label="Reference topics" class="topics">
+  <a class="eyebrow" href={current ? referenceUrl : "#main"}>Reference index</a>
+  <ul>
+    {topics.map((topic) => (
+      <li>
+        <a href={`${current ? referenceUrl : ""}#${topic.id}`}
+           aria-current={topic === current ? "location" : undefined}>
+          {topic.title}<span>{topic.pages.length}</span>
+        </a>
+      </li>
+    ))}
+  </ul>
+</nav>
+
+<style>
+  .topics a { text-decoration: none; }
+  ul { padding: 0; margin: 12px 0 0; list-style: none; }
+  li a {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 8px;
+    color: var(--text);
+    font-size: 13px;
+    border-radius: var(--id-radius-sm);
+  }
+  span { color: var(--muted); font: 11px var(--font-mono); }
+  a:hover, a[aria-current], a:focus-visible { color: var(--ink); background: var(--accent-soft); }
+  @media (max-width: 1080px) {
+    ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 228px), 1fr)); }
+    li a { padding: 9px 4px; border-bottom: 1px solid var(--line-soft); }
+  }
+</style>

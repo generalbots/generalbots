@@ -1,34 +1,171 @@
 ---
+import { getCollection } from "astro:content";
+import { lookupTerms } from "../../lib/reference-terms";
 import Shell from "../../layouts/Shell.astro";
+import ReferenceTopics from "../../components/ReferenceTopics.astro";
+import { books } from "../../lib/books";
 import { legacyNav } from "../../lib/nav";
+import { referenceUrl, shortcuts, topics } from "../../lib/reference";
+
+const entries = await getCollection("docs", ({ data }) => data.book === "legacy");
+const terms = new Map(entries.map(({ data, body }) => [data.pageSlug, lookupTerms(data.pageSlug, body ?? "")]));
 ---
 
-<Shell title="Reference · Complete chapter library" description="The complete chapter library behind the four General Bots books." active="legacy">
-  <main id="main" class="portal-hero" style="padding-bottom:48px">
-    <p class="eyebrow"><b>//</b> COMPLETE REFERENCE</p>
-    <h1 class="hero-headline" style="margin-top:14px">The complete<br /><span class="sweep">chapter library.</span></h1>
-    <p class="hero-lede" style="color:var(--muted)">
-      {legacyNav.pageCount} chapters across {legacyNav.parts.length} parts: the full reference
-      behind the four editions, kept at stable URLs and indexed by the same search.
-    </p>
-
-    <div class="parts-grid" style="margin-top:28px">
-      {
-        legacyNav.parts.map((part) => (
-          <section class="part-card static" id={`part-${part.index}`} style="gap:12px">
-            <span class="n">{String(part.index).padStart(2, "0")} · {part.pages.length} PAGES</span>
-            <span class="t">{part.title.replace(/^Part\s+[IVXLCDM]+\s*[—–-]\s*/i, "")}</span>
-            <span class="p" style="display:flex;flex-direction:column;gap:6px">
-              {part.pages.slice(0, 8).map((page) => (
-                <a href={page.href} style="color:var(--text);text-decoration:none">{page.title} →</a>
-              ))}
-              {part.pages.length > 8 && (
-                <span style="color:var(--muted)">+ {part.pages.length - 8} more in this part</span>
-              )}
-            </span>
+<Shell title="Reference index · General Bots" canonical={referenceUrl} active="legacy"
+  description="Look up General Bots API routes, BASIC keywords, database tables, settings and runbooks. Open the Lite, Standard, Ops and Dev guides.">
+  <main id="main" class="reference">
+    <header>
+      <p class="eyebrow">General Bots · {legacyNav.pageCount} pages</p>
+      <h1>Reference index</h1>
+      <nav aria-label="Open a guide" class="guides">
+        {books.map((book) => (
+          <a href={`/${book.id}/en/`}>
+            <strong>{book.name} <span aria-hidden="true">→</span></strong>
+            {book.audience}
+          </a>
+        ))}
+      </nav>
+      <nav aria-label="Quick links" class="shortcuts">
+        {shortcuts.map(({ title, href }) => <a href={href}>{title}</a>)}
+      </nav>
+    </header>
+    <div class="directory">
+      <aside><ReferenceTopics /></aside>
+      <div>
+        <div id="lookup" hidden>
+          <label for="filter" class="eyebrow">Filter by topic, name or path</label>
+          <div class="controls">
+            <input type="search" id="filter" placeholder="Try TALK or /api/chat" autocomplete="off" />
+            <button type="button" id="reset">Clear</button>
+          </div>
+          <p role="status" aria-live="polite" id="matches"></p>
+        </div>
+        {topics.map(({ id, title, pages, aliases }) => (
+          <section id={id} data-topic={title}>
+            {aliases.map((alias) => <span class="alias" id={alias}></span>)}
+            <div class="heading">
+              <h2><a href={`#${id}`}>{title}</a></h2>
+              <a href="#main">Back to top ↑</a>
+            </div>
+            <ul>
+              {pages.map((page) => <li data-terms={terms.get(page.pageSlug)}><a href={page.href}>{page.title}</a></li>)}
+            </ul>
           </section>
-        ))
-      }
+        ))}
+      </div>
     </div>
   </main>
 </Shell>
+
+<script>
+  const input = document.querySelector<HTMLInputElement>("#filter")!;
+  const status = document.querySelector("#matches")!;
+  const normalize = (s: string) => s.toLowerCase().replace(/[-_./]+/g, " ");
+  const groups = Array.from(document.querySelectorAll<HTMLElement>("[data-topic]"), section => ({
+    section,
+    items: Array.from(section.querySelectorAll("li"), item => ({
+      item,
+      search: normalize([section.dataset.topic, item.textContent, item.querySelector("a")!.pathname].join(" ")),
+      terms: normalize(item.dataset.terms ?? "").split("|"),
+    })),
+  }));
+
+  function filter() {
+    const words = normalize(input.value).split(/\s+/).filter(Boolean);
+    let total = 0;
+    for (const { section, items } of groups) {
+      let count = 0;
+      for (const { item, search, terms } of items) {
+        const missing = words.filter(word => !search.includes(word));
+        item.hidden = missing.length > 0 && !terms.some(term => missing.every(word => term.includes(word)));
+        if (!item.hidden) count++;
+      }
+      section.hidden = !count;
+      total += count;
+    }
+    status.textContent = !words.length ? "" : total
+      ? `${total} matching ${total === 1 ? "page" : "pages"}`
+      : "No matching pages. Try a shorter term or search the full text with Ctrl or ⌘ + K.";
+  }
+
+  function clearFilter() {
+    input.value = "";
+    filter();
+  }
+
+  document.querySelector<HTMLElement>("#lookup")!.hidden = false;
+  input.addEventListener("input", filter);
+  document.querySelector("#reset")!.addEventListener("click", () => {
+    clearFilter();
+    input.focus();
+  });
+  // A topic link must still work after a filter hid its target.
+  document.querySelector(".directory aside")!.addEventListener("click", event => {
+    if ((event.target as Element).closest("a")) clearFilter();
+  });
+  window.addEventListener("pageshow", filter);
+</script>
+
+<style>
+  .reference {
+    max-width: var(--page-max);
+    margin: 0 auto;
+    padding: clamp(24px, 4vw, 48px) clamp(16px, 3vw, 36px) 80px;
+  }
+  h1 { margin: 8px 0 24px; font-size: clamp(36px, 5vw, 60px); line-height: 1.1; letter-spacing: -.055em; }
+  a { text-decoration: none; }
+  a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
+  .guides { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .guides a {
+    padding: 12px 16px;
+    border: 1px solid var(--line);
+    border-radius: var(--id-radius);
+    background: var(--surface);
+    color: var(--text);
+    font-size: 13px;
+  }
+  .guides a:hover { background: var(--accent-soft); text-decoration: none; border-color: var(--muted); }
+  strong { display: flex; justify-content: space-between; font-size: 17px; color: var(--ink); }
+  .shortcuts { display: flex; flex-wrap: wrap; gap: 8px 20px; padding: 20px 0; font-size: 14px; }
+  .shortcuts a { text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--muted); }
+  .directory {
+    display: grid;
+    grid-template-columns: 248px minmax(0, 1fr);
+    gap: 40px;
+    border-top: 1px solid var(--line);
+    padding-top: 28px;
+  }
+  aside { position: sticky; top: calc(var(--header-h) + 16px); max-height: calc(100dvh - var(--header-h) - 32px); overflow: auto; }
+  .controls { display: flex; gap: 8px; margin-top: 8px; }
+  .controls > * {
+    border: 1px solid var(--line-strong);
+    border-radius: var(--id-radius-control);
+    background: var(--surface-solid);
+    font: inherit;
+    color: var(--ink);
+    padding: 10px 14px;
+  }
+  input { flex: 1; min-width: 0; }
+  button { cursor: pointer; }
+  button:hover { border-color: var(--muted); }
+  #matches { font-size: 14px; color: var(--text); margin: 8px 0; }
+  .alias { display: block; }
+  .heading { display: flex; gap: 12px; align-items: baseline; justify-content: space-between; margin: 28px 0 10px; }
+  .heading > a { font-size: 12px; color: var(--muted); white-space: nowrap; }
+  h2 { font-size: 22px; margin: 0; }
+  ul { columns: 2; column-gap: 32px; list-style: none; padding: 0; margin: 0; }
+  li { break-inside: avoid; border-top: 1px solid var(--line); }
+  li a { display: block; padding: 9px 0; font-size: 15px; line-height: 1.45; overflow-wrap: anywhere; }
+  @media (max-width: 1080px) {
+    .directory { display: flex; flex-direction: column; gap: 0; }
+    aside { position: static; max-height: none; margin-bottom: 20px; }
+    .directory > div { display: contents; }
+    #lookup { order: -1; margin-bottom: 16px; }
+    .directory:has(#filter:not(:placeholder-shown)) aside { display: none; }
+  }
+  @media (max-width: 700px) {
+    .guides { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .guides a { padding: 10px; }
+    ul { columns: 1; }
+  }
+</style>

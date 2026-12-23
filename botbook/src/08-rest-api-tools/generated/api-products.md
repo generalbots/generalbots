@@ -2,7 +2,7 @@
 
 # API / products
 
-23 routes in the `products` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+31 routes in the `products` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -11,6 +11,13 @@ Base URL: `http://localhost:8080` — see
 |---|---|---|---|---|
 | GET | `/api/products/categories` | schema not modeled | no | `botserver/crates/botproducts/src/list_price_lists.rs` |
 | POST | `/api/products/categories` | schema not modeled | no | `botserver/crates/botproducts/src/list_price_lists.rs` |
+| GET | `/api/products/cloud-offers` | schema not modeled | no | `botserver/crates/botproducts/src/list_price_lists.rs` |
+| POST | `/api/products/cloud-offers` | schema not modeled | no | `botserver/crates/botproducts/src/list_price_lists.rs` |
+| GET | `/api/products/cloud-offers/:param` | schema not modeled | no | `botserver/crates/botproducts/src/list_price_lists.rs` |
+| GET | `/api/products/cloud-offers/:param/revisions/:param` | schema not modeled | no | `botserver/crates/botproducts/src/list_price_lists.rs` |
+| POST | `/api/products/cloud-offers/preview` | schema not modeled | no | `botserver/crates/botproducts/src/list_price_lists.rs` |
+| POST | `/api/products/cloud-offers/publish` | schema not modeled | no | `botserver/crates/botproducts/src/list_price_lists.rs` |
+| POST | `/api/products/cloud-offers/retire` | schema not modeled | no | `botserver/crates/botproducts/src/list_price_lists.rs` |
 | POST | `/api/products/inventory/adjust` | schema not modeled | no | `botserver/crates/botproducts/src/routes.rs` |
 | POST | `/api/products/inventory/build` | schema not modeled | no | `botserver/crates/botproducts/src/routes.rs` |
 | POST | `/api/products/inventory/quote/:param` | schema not modeled | no | `botserver/crates/botproducts/src/routes.rs` |
@@ -24,6 +31,7 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/products/low-stock` | schema not modeled | no | `botserver/crates/botproducts/src/list_price_lists.rs` |
 | GET | `/api/products/price-lists` | schema not modeled | no | `botserver/crates/botproducts/src/list_price_lists.rs` |
 | POST | `/api/products/price-lists` | schema not modeled | no | `botserver/crates/botproducts/src/list_price_lists.rs` |
+| GET | `/api/products/price-lists/:param/items` | schema not modeled | no | `botserver/crates/botproducts/src/list_price_lists.rs` |
 | GET | `/api/products/pricelists` | schema not modeled | no | `botserver/src/main_module/routes/misc_handlers/handle_dns_remove.rs` |
 | GET | `/api/products/services` | schema not modeled | no | `botserver/crates/botproducts/src/list_price_lists.rs` |
 | POST | `/api/products/services` | schema not modeled | no | `botserver/crates/botproducts/src/list_price_lists.rs` |

@@ -1,7 +1,7 @@
 {
   "book": "botbook/editions/absorbed.json",
   "purpose": "Every published narrative chapter of botbook/src has exactly one owner page in exactly one edition (#3275).",
-  "generated_pages": "the 196 pages under */generated/ and 12-ecosystem-reference/schema/ are Reference material, not narrative",
+  "generated_pages": "Pages under */generated/ and 12-ecosystem-reference/schema/ are Reference material, not narrative",
   "editions": [
     "lite",
     "standard",
@@ -43,6 +43,7 @@
       "02-architecture-packages/kubernetes-deployment.md"
     ],
     "dev/02-build-run-scale/scaling-and-infrastructure": [
+      "11-hardware-scaling/hyperscale-cells.md",
       "02-architecture-packages/infrastructure.md",
       "02-architecture-packages/scaling.md",
       "11-hardware-scaling/sharding.md"
@@ -154,6 +155,7 @@
       "06-channels/signature-matrix.md"
     ],
     "dev/08-apis/api-catalog-endpoints": [
+      "06-channels/connectors/banking.md",
       "06-channels/connectors/developer-2.md",
       "06-channels/connectors/developer.md",
       "06-channels/connectors/featured.md",
@@ -487,6 +489,7 @@
       "09-security/rbac-overview.md"
     ],
     "ops/07-people/tenants-organizations": [
+      "10-configuration-deployment/cloud-multi-seller-scope.md",
       "06-channels/directory.md",
       "09-security/multi-tenant-isolation.md",
       "09-security/organizations.md"
@@ -559,6 +562,7 @@
       "10-configuration-deployment/environment-variables.md"
     ],
     "ops/13-reference/hardware-scale": [
+      "11-hardware-scaling/multi-machine.md",
       "06-channels/nvidia.md",
       "08-rest-api-tools/nvidia-gpu-setup.md",
       "10-configuration-deployment/system-limits.md",
@@ -629,6 +633,7 @@
       "07-user-interface/apps/drive.md"
     ],
     "standard/03-write/office-files-pdfs": [
+      "09-security/office-active-content.md",
       "02-architecture-packages/template-office.md",
       "07-user-interface/apps/office-fidelity.md",
       "07-user-interface/apps/slides.md",

@@ -2,7 +2,7 @@
 
 # API / billing
 
-34 routes in the `billing` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+42 routes in the `billing` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -17,6 +17,12 @@ Base URL: `http://localhost:8080` — see
 | DELETE | `/api/billing/invoices/:param` | schema not modeled | no | `botserver/crates/botbilling/src/api/accept_quote.rs` |
 | GET | `/api/billing/invoices/:param` | registered in crates/botbilling/src/api.rs | yes | `botserver/crates/botbilling/src/api/accept_quote.rs` |
 | PUT | `/api/billing/invoices/:param` | schema not modeled | no | `botserver/crates/botbilling/src/api/accept_quote.rs` |
+| GET | `/api/billing/invoices/:param/credit-review` | registered in crates/botbilling/src/credit_review/mod.rs; read-only imported-credit review | yes | `botserver/crates/botbilling/src/credit_review/mod.rs` |
+| POST | `/api/billing/invoices/:param/credit-review/cancel` | registered in crates/botbilling/src/credit_review/mod.rs; leaves invoice unchanged | yes | `botserver/crates/botbilling/src/credit_review/mod.rs` |
+| POST | `/api/billing/invoices/:param/credit-review/confirm` | registered in crates/botbilling/src/credit_review/mod.rs; atomic idempotent confirmation | yes | `botserver/crates/botbilling/src/credit_review/mod.rs` |
+| POST | `/api/billing/invoices/:param/credit-review/discrepancies/:param/resolve` | registered in crates/botbilling/src/credit_review/mod.rs; traceable correction decision | yes | `botserver/crates/botbilling/src/credit_review/mod.rs` |
+| POST | `/api/billing/invoices/:param/credit-review/dismiss` | registered in crates/botbilling/src/credit_review/mod.rs; records reviewer dismissal | yes | `botserver/crates/botbilling/src/credit_review/mod.rs` |
+| POST | `/api/billing/invoices/:param/credit-review/preview` | registered in crates/botbilling/src/credit_review/mod.rs; preview without writes | yes | `botserver/crates/botbilling/src/credit_review/mod.rs` |
 | PUT | `/api/billing/invoices/:param/send` | registered in crates/botbilling/src/api.rs | yes | `botserver/crates/botbilling/src/api/accept_quote.rs` |
 | PUT | `/api/billing/invoices/:param/void` | registered in crates/botbilling/src/api.rs | yes | `botserver/crates/botbilling/src/api/accept_quote.rs` |
 | GET | `/api/billing/invoices/export` | registered in crates/botbilling/src/billing_admin.rs | yes | `botserver/crates/botbilling/src/billing_admin/bd_to_f64.rs` |
@@ -27,6 +33,8 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/billing/payments` | registered in crates/botbilling/src/api.rs | yes | `botserver/crates/botbilling/src/api/accept_quote.rs` |
 | POST | `/api/billing/payments` | schema not modeled | no | `botserver/crates/botbilling/src/api/accept_quote.rs` |
 | GET | `/api/billing/payments/:param` | registered in crates/botbilling/src/api.rs | yes | `botserver/crates/botbilling/src/api/accept_quote.rs` |
+| POST | `/api/billing/payments/:param/reverse` | registered in crates/botbilling/src/api.rs; linked idempotent reversal restoring invoice balance | yes | `botserver/crates/botbilling/src/api/accept_quote.rs` |
+| GET | `/api/billing/payments/:param/trace` | registered in crates/botbilling/src/api.rs; sanitized receipt trace and amount states | yes | `botserver/crates/botbilling/src/api/accept_quote.rs` |
 | GET | `/api/billing/quotes` | registered in crates/botbilling/src/api.rs | yes | `botserver/crates/botbilling/src/api/accept_quote.rs` |
 | POST | `/api/billing/quotes` | schema not modeled | no | `botserver/crates/botbilling/src/api/accept_quote.rs` |
 | DELETE | `/api/billing/quotes/:param` | schema not modeled | no | `botserver/crates/botbilling/src/api/accept_quote.rs` |
