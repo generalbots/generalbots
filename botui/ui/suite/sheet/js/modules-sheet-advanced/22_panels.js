@@ -27,6 +27,27 @@
   // #3788 — bind the pivot to the tab active when the dialog opens, not at Run.
   // An unknown tab is never tab 0: no signal means the dialog must refuse
   // instead of silently reading worksheet 1 (`null` index => no worksheet).
+  function liveWorksheet(sheet, index, inst) {
+    var ws = sheet && sheet.worksheets && index !== null ? sheet.worksheets[index] || null : null;
+    if (!ws) return null;
+    var activeIndex = inst && typeof inst.worksheetIndex === "number" ? Math.floor(inst.worksheetIndex) : null;
+    if (activeIndex === null && window.SheetCore && typeof window.SheetCore.wsIndex === "function") {
+      activeIndex = Math.floor(Number(window.SheetCore.wsIndex()) || 0);
+    }
+    var grid = (inst && inst.grid) ||
+      (window.SheetCore && typeof window.SheetCore.getGrid === "function" ? window.SheetCore.getGrid() : null) ||
+      (window.SheetDefaults && window.SheetDefaults.virtualGrid) || window.SheetVirtualGrid || null;
+    if (index !== activeIndex || !grid || !grid.cells) return ws;
+    var data = Object.assign({}, ws.data || {});
+    function overlay(cell, key) {
+      if (!key || !cell || typeof cell !== "object") return;
+      data[key] = Object.assign({}, data[key] || {}, cell);
+    }
+    if (typeof grid.cells.forEach === "function") grid.cells.forEach(overlay);
+    else Object.keys(grid.cells).forEach(function (key) { overlay(grid.cells[key], key); });
+    return Object.assign({}, ws, { data: data });
+  }
+
   function pivotContext() {
     var defaults = window.SheetDefaults, inst = null;
     try {
@@ -40,7 +61,7 @@
       index = Math.floor(window.SheetCore.wsIndex());
     }
     if (!(index >= 0)) index = null;
-    var worksheet = sheet && sheet.worksheets && index !== null ? sheet.worksheets[index] || null : null;
+    var worksheet = liveWorksheet(sheet, index, inst);
     return {
       sheet: sheet, worksheet: worksheet,
       worksheetIndex: worksheet ? index : null, worksheetName: worksheet ? worksheet.name : "",
