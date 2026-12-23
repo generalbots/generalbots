@@ -406,6 +406,171 @@ async fn edited_table_style_patches_and_empty_rows_refuse() -> Result<(), String
     Ok(())
 }
 
+fn blank_cell_storage_docx() -> Result<Vec<u8>, String> {
+    let document_xml = concat!(
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#,
+        r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>"#,
+        r#"<w:p><w:r><w:t>Before</w:t></w:r></w:p>"#,
+        r#"<w:tbl><w:tblPr><w:tblStyle w:val="TableGrid"/>"#,
+        r#"<w:tblBorders><w:top w:val="single" w:sz="4" w:space="0" w:color="112233"/>"#,
+        r#"<w:bottom w:val="single" w:sz="4" w:space="0" w:color="112233"/></w:tblBorders></w:tblPr>"#,
+        r#"<w:tblGrid><w:gridCol w:w="3000"/><w:gridCol w:w="3000"/></w:tblGrid>"#,
+        r#"<w:tr>"#,
+        r#"<w:tc><w:tcPr><w:tcW w:w="3000" w:type="dxa"/>"#,
+        r#"<w:shd w:val="clear" w:color="auto" w:fill="D9E2F3"/></w:tcPr>"#,
+        r#"<w:p><w:r><w:t>Header</w:t></w:r></w:p></w:tc>"#,
+        r#"<w:tc><w:tcPr><w:tcW w:w="3000" w:type="dxa"/>"#,
+        r#"<w:shd w:val="clear" w:color="auto" w:fill="FCE4D6"/></w:tcPr>"#,
+        r#"<w:p><w:pPr><w:pStyle w:val="CellQuote"/></w:pPr></w:p></w:tc>"#,
+        r#"</w:tr>"#,
+        r#"<w:tr>"#,
+        r#"<w:tc><w:tcPr><w:tcW w:w="3000" w:type="dxa"/></w:tcPr>"#,
+        r#"<w:p><w:r><w:t>Sibling</w:t></w:r></w:p></w:tc>"#,
+        r#"<w:tc><w:tcPr><w:tcW w:w="3000" w:type="dxa"/></w:tcPr>"#,
+        r#"<w:p><w:r><w:t>Other</w:t></w:r></w:p></w:tc>"#,
+        r#"</w:tr></w:tbl>"#,
+        r#"<w:p><w:r><w:t>After</w:t></w:r></w:p>"#,
+        r#"</w:body></w:document>"#
+    );
+    let seed = Docx::new()
+        .add_paragraph(Paragraph::new().add_run(Run::new().add_text("seed")))
+        .build();
+    let mut buffer = std::io::Cursor::new(Vec::new());
+    seed.pack(&mut buffer)
+        .map_err(|error| format!("pack seed: {error}"))?;
+    let seed = buffer.into_inner();
+    crate::package_zip::rewrite_package(
+        &seed,
+        &[crate::docx_patch::DOCUMENT_PART],
+        |name, _content| {
+            if name == crate::docx_patch::DOCUMENT_PART {
+                Ok(Some(document_xml.as_bytes().to_vec()))
+            } else {
+                Ok(None)
+            }
+        },
+    )
+    .map_err(|error| format!("rewrite package: {error}"))
+}
+
+/// #4679 — blank cell -> text -> blank survives two storage reopen/save
+/// cycles while preserving cell/table/paragraph style and sibling cells.
+#[tokio::test]
+async fn blank_table_cell_roundtrips_through_storage_blank_text_blank() -> Result<(), String> {
+    let original = blank_cell_storage_docx()?;
+    let baseline = crate::storage_docx::convert_docx_to_html(&original)
+        .map_err(|error| format!("import: {error}"))?;
+    assert_eq!(
+        baseline.matches("<p><br></p>").count(),
+        1,
+        "fixture has one blank cell paragraph: {baseline}"
+    );
+    let typed_html = baseline.replace("<p><br></p>", "<p>Typed storage text</p>");
+    assert_ne!(typed_html, baseline);
+
+    let store = MemoryStore::default();
+    let doc_id = new_doc_id("blank-cell");
+    persist_original_to(&store, "carol", &doc_id, &original, &baseline)
+        .await
+        .map_err(|error| format!("persist: {error}"))?;
+    crate::storage_core::remove_from_cache(&doc_id).await;
+
+    let saved = bytes_with_fidelity_from(
+        &store,
+        "carol",
+        &doc_id,
+        "Blank cell",
+        &typed_html,
+        DocxRegenerate::Refuse,
+    )
+    .await
+    .map_err(|error| format!("blank->text save: {error}"))?;
+    assert_eq!(saved.fidelity, DocxFidelity::Preserved);
+    assert!(saved.patch.warnings.is_empty(), "{}", saved.patch.warning_codes());
+    assert_eq!(saved.patch.re_emitted, 1);
+    let saved_xml = document_xml(&saved.bytes);
+    let original_xml = document_xml(&original);
+    assert!(saved_xml.contains("<w:t>Typed storage text</w:t>"), "{saved_xml}");
+    assert!(
+        saved_xml.contains(
+            r#"<w:p><w:pPr><w:pStyle w:val="CellQuote"/></w:pPr><w:r><w:t>Typed storage text</w:t></w:r></w:p>"#
+        ),
+        "{saved_xml}"
+    );
+    for preserved in [
+        r#"w:fill="FCE4D6""#,
+        "<w:tblBorders>",
+        "TableGrid",
+        r#"<w:gridCol w:w="3000"/><w:gridCol w:w="3000"/>"#,
+        "<w:t>Sibling</w:t>",
+        "<w:t>Other</w:t>",
+    ] {
+        assert!(saved_xml.contains(preserved), "lost {preserved}: {saved_xml}");
+    }
+    assert_eq!(
+        saved_xml.matches("<w:tr>").count(),
+        original_xml.matches("<w:tr>").count()
+    );
+    assert_eq!(
+        saved_xml.matches("<w:tc>").count(),
+        original_xml.matches("<w:tc>").count()
+    );
+
+    let reopened_html = crate::storage_docx::convert_docx_to_html(&saved.bytes)
+        .map_err(|error| format!("reopen: {error}"))?;
+    assert!(reopened_html.contains("Typed storage text"));
+
+    // Reopen from storage: persist the saved package as the new source before
+    // clearing the cell back to blank.
+    persist_original_to(&store, "carol", &doc_id, &saved.bytes, &reopened_html)
+        .await
+        .map_err(|error| format!("re-persist: {error}"))?;
+    crate::storage_core::remove_from_cache(&doc_id).await;
+    let cleared_html = reopened_html.replace("<p>Typed storage text</p>", "<p><br></p>");
+    assert_ne!(cleared_html, reopened_html);
+    let blanked = bytes_with_fidelity_from(
+        &store,
+        "carol",
+        &doc_id,
+        "Blank cell",
+        &cleared_html,
+        DocxRegenerate::Refuse,
+    )
+    .await
+    .map_err(|error| format!("text->blank save: {error}"))?;
+    assert_eq!(blanked.fidelity, DocxFidelity::Preserved);
+    assert!(blanked.patch.warnings.is_empty(), "{}", blanked.patch.warning_codes());
+    let blanked_xml = document_xml(&blanked.bytes);
+    assert!(!blanked_xml.contains("Typed storage text"), "{blanked_xml}");
+    for preserved in [
+        r#"<w:p><w:pPr><w:pStyle w:val="CellQuote"/></w:pPr></w:p>"#,
+        r#"w:fill="FCE4D6""#,
+        "<w:tblBorders>",
+        "TableGrid",
+        r#"<w:gridCol w:w="3000"/><w:gridCol w:w="3000"/>"#,
+        "<w:t>Sibling</w:t>",
+        "<w:t>Other</w:t>",
+    ] {
+        assert!(blanked_xml.contains(preserved), "lost {preserved}: {blanked_xml}");
+    }
+    assert_eq!(
+        blanked_xml.matches("<w:tr>").count(),
+        original_xml.matches("<w:tr>").count()
+    );
+    assert_eq!(
+        blanked_xml.matches("<w:tc>").count(),
+        original_xml.matches("<w:tc>").count()
+    );
+    assert_eq!(
+        blanked_xml.matches("<w:p").count(),
+        original_xml.matches("<w:p").count()
+    );
+    let final_html = crate::storage_docx::convert_docx_to_html(&blanked.bytes)
+        .map_err(|error| format!("reopen blank: {error}"))?;
+    assert!(final_html.contains("<p><br></p>"), "{final_html}");
+    Ok(())
+}
+
 /// Paragraph count of every `<td>` of every table, in document order.
 fn table_cell_paragraph_counts(html: &str) -> Vec<Vec<usize>> {
     html.split("<table")
